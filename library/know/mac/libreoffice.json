@@ -1,0 +1,124 @@
+{
+ "sequences": {
+  "summary-row": {
+   "id": "1fa2a9ac56c87159",
+   "about": "fill the first free row under a table with a label and two formulas",
+   "needs": [
+    "label",
+    "first",
+    "second"
+   ],
+   "steps": [
+    [
+     "key",
+     "*",
+     "cmd+up"
+    ],
+    [
+     "key",
+     "*",
+     "cmd+down"
+    ],
+    [
+     "key",
+     "*",
+     "down"
+    ],
+    [
+     "type",
+     "*",
+     "{label}"
+    ],
+    [
+     "key",
+     "*",
+     "tab"
+    ],
+    [
+     "type",
+     "*",
+     "{first}"
+    ],
+    [
+     "key",
+     "*",
+     "tab"
+    ],
+    [
+     "type",
+     "*",
+     "{second}"
+    ],
+    [
+     "key",
+     "*",
+     "return"
+    ]
+   ],
+   "roles": [
+    "key",
+    "key",
+    "key",
+    "text",
+    "key",
+    "text",
+    "key",
+    "text",
+    "key"
+   ],
+   "lang": "en",
+   "people": 1,
+   "worked": 0,
+   "failed": 0
+  },
+  "save-as": {
+   "id": "5f6ba93aecc856a4",
+   "about": "save the open sheet under a new name in the same folder, as another file type",
+   "needs": [
+    "type",
+    "name"
+   ],
+   "steps": [
+    [
+     "key",
+     "*",
+     "cmd+shift+s"
+    ],
+    [
+     "wait",
+     "*",
+     "File type"
+    ],
+    [
+     "type",
+     "*",
+     "{type}",
+     "File type"
+    ],
+    [
+     "type",
+     "*",
+     "{name}",
+     "Save As"
+    ],
+    [
+     "click",
+     "*",
+     "Save"
+    ]
+   ],
+   "roles": [
+    "key",
+    "combobox",
+    "text",
+    "text",
+    "button"
+   ],
+   "lang": "en",
+   "people": 1,
+   "worked": 0,
+   "failed": 0
+  }
+ },
+ "controls": []
+}
