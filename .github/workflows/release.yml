@@ -18,7 +18,9 @@ jobs:
       - uses: actions/checkout@v5
       - name: the line from the README
         shell: powershell
-        run: irm "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/install.ps1" | iex
+        run: |  # under the script policy a normal Windows 11 has
+          powershell -NoProfile -ExecutionPolicy Restricted -Command "irm https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/install.ps1 | iex"
+          if ($LASTEXITCODE) { throw 'install' }
       - name: use real programs
         timeout-minutes: 4
         shell: bash
