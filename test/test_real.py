@@ -1,0 +1,51 @@
+# Drives real programs on a real desktop through the installed pc command, and checks what truly happened (files, not messages).
+import json, os, pathlib, subprocess, sys, tempfile, time
+sys.stdout.reconfigure(encoding='utf-8'); os.environ['PC_TIME'] = '1'; HOME = pathlib.Path.home(); BIN = HOME / '.pc' / 'bin'; PC = str(BIN / ('pc.exe' if sys.platform == 'win32' else 'pc')); T = pathlib.Path(tempfile.mkdtemp()); bad = []
+def pc(*a, stdin=None, secs=40):
+    s = time.time(); r = subprocess.run([PC, *a], input=stdin, capture_output=True, encoding='utf-8', errors='replace', timeout=secs); t = time.time() - s
+    print(f"  $ pc {' '.join(a)[:100]}  [{t:.2f} s, exit {r.returncode}]\n    " + (r.stdout + r.stderr).strip().replace('\n', '\n    ')[:1500], flush=True); return r, t
+def check(name, ok): print(('PASS ' if ok else 'FAIL ') + name, flush=True); bad.append(name) if not ok else None
+def part(f):
+    print(f'\n== {f.__name__}', flush=True)
+    try: f()
+    except Exception as e: check(f'{f.__name__} ({e!r})', False)
+def notepad():
+    pc('open', 'notepad'); pc('see', 'notepad'); one, two = T / 'one.txt', T / 'two.txt'
+    pc('type', 'notepad', 'milk and 鸡蛋'); r, _ = pc('type', 'notepad', 'gone', 'Text Editor'); check('a full page is not replaced', 'already holds text' in r.stderr); r, _ = pc('see', 'notepad', 'milk'); check('and is still there', 'milk' in r.stdout); pc('key', 'notepad', 'ctrl+shift+s'); time.sleep(1.5); pc('see'); pc('see', 'notepad', 'name'); pc('see', 'notepad', 'Save'); pc('key', 'notepad', 'escape')
+    r, t1 = pc('do', stdin=f'key notepad ctrl+shift+s\nwait notepad "Save as"\ntype notepad "{one}"\nkey notepad return\nwait notepad one\n'); time.sleep(1)
+    check('Notepad: typed and saved under a name', one.exists() and 'milk' in one.read_bytes().decode('utf-8', 'replace')); print('   file:', one.read_bytes()[:60] if one.exists() else None)
+    r, _ = pc('save', 'notepad', 'save-as', 'save under a new name', f'path={one}', 'title=one'); check('sequence kept', r.returncode == 0); pc('know', 'notepad')
+    slow = T / 'slow.txt'; pc('do', stdin=f'key notepad ctrl+shift+s\ntype notepad "{slow}" "File name:"\nclick notepad Save\nwait notepad slow\n'); check('the slower way, by field and button', slow.exists())
+    pc('type', 'notepad', ' and bread'); pc('see', 'notepad', 'milk'); r, t2 = pc('run', 'notepad', 'save-as', f'path={two}', 'title=two'); time.sleep(1)
+    pc('see'); pc('see', 'notepad', 'name'); pc('see', 'notepad', 'two'); print('   folder:', [f.name for f in T.iterdir()]); check('sequence repeated with another file', two.exists() and 'bread' in two.read_bytes().decode('utf-8', 'replace')); pc('learn', 'notepad'); pc('shot', 'notepad')
+def blind():
+    log = T / 'blind.log'; py = sys.executable; subprocess.Popen([py, str(pathlib.Path(__file__).with_name('blind.py')), str(log)]); time.sleep(4); read = lambda: log.read_text('utf-8') if log.exists() else ''
+    pc('see', 'Blind App'); pc('click', 'Blind App', 'CONTINUE'); time.sleep(.5); check('pressed a drawn button by its word', 'clicked CONTINUE' in read())
+    pc('type', 'Blind App', 'hello'); time.sleep(.5); check('typed into a program with no fields', 'typed hello' in read())
+    p = subprocess.Popen([PC, 'click', 'Blind App', 'SEND'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace'); time.sleep(12)
+    ad = str(BIN / 'agent-desktop'); w = [x for x in json.loads(subprocess.run([ad, 'list-windows'], capture_output=True, encoding='utf-8').stdout)['data'] if x['title'] == 'pc asks']
+    check('SEND asks the person first', bool(w) and 'clicked SEND' not in read()); r, _ = pc('see'); check('the question window is hidden from agents', 'pc asks' not in r.stdout)
+    if w: subprocess.run([ad, '--headed', 'press', 'alt+f4', '--window-id', w[0]['id']], capture_output=True)
+    print('   ', p.communicate(timeout=130)[0][:400]); check('no answer means no', p.returncode == 1 and 'clicked SEND' not in read())
+    p = subprocess.Popen([PC, 'click', 'Blind App', '308,203'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace'); time.sleep(10)
+    w = [x for x in json.loads(subprocess.run([ad, 'list-windows'], capture_output=True, encoding='utf-8').stdout)['data'] if x['title'] == 'pc asks']; check('pressing that spot asks too', bool(w) and 'clicked SEND' not in read())
+    subprocess.run(['taskkill', '/PID', str(p.pid), '/T', '/F'], capture_output=True); time.sleep(1)
+    pc('yolo', 'on'); pc('click', 'Blind App', 'SEND'); time.sleep(.5); check('YOLO does not ask', 'clicked SEND' in read()); pc('yolo', 'off')
+def web():
+    code = 'new_tab("https://example.com")\nwait_for_load()\nprint(js("document.title"), "|", js("navigator.platform"), "|", js("navigator.userAgentData.platform"))\n'
+    r, _ = pc('web', stdin=code); check('browser: opened a page and read it', 'Example Domain' in r.stdout); pc('web-as', 'mac'); r, _ = pc('web', stdin=code); check('websites are told Mac', 'macOS' in r.stdout); pc('web-as', 'real')
+def popup():
+    pc('open', 'notepad'); pc('see', 'notepad', 'Text Editor'); log = T / 'popup.log'; read = lambda: log.read_text('utf-8') if log.exists() else ''
+    show = lambda *a: (subprocess.Popen([sys.executable, str(pathlib.Path(__file__).with_name('popup.py')), str(log), *a]), time.sleep(2.5))
+    show('Software Update', 'A new version is available.', 'Install now', 'Remind me later'); r, t = pc('type', 'notepad', 'still writing'); time.sleep(.5)
+    check(f'an update popup is refused by itself ({t:.1f} s with the step)', read().strip() == 'Remind me later'); r, _ = pc('see', 'notepad', 'still'); check('and the step went through', 'still writing' in r.stdout)
+    show('Notes', 'Save changes before closing?', 'Save', "Don't save", 'Cancel'); pc('type', 'notepad', ' more'); time.sleep(.5); check('a question about saving is left alone', read().strip() == 'Remind me later')
+    show('Software Update', 'You have unsaved work.', 'Restart now', 'Close'); pc('type', 'notepad', ' again'); time.sleep(.5); check('an update window that speaks of unsaved work is left alone', read().strip() == 'Remind me later'); show('Music', 'Log in to listen.', 'Log in', 'Cancel'); pc('type', 'notepad', ' x'); time.sleep(.5); check("another program's own window is left alone", read().strip() == 'Remind me later'); r, _ = pc('popups'); check('only the first was closed', r.stdout.count('pressed') == 1)
+    page = "data:text/html,<title>shop</title><div style='position:fixed;bottom:0'>We use cookies <button onclick=document.title='accepted'>Accept all</button><button onclick=document.title='rejected'>Reject all</button></div>"
+    r, _ = pc('web', stdin=f'new_tab({page!r})\nwait_for_load()\nprint("TITLE", js("document.title"))\n'); check('cookies are refused on a page', 'rejected' in r.stdout)
+def shelf():
+    if not (HOME / '.pc' / 'library.json').exists(): return print('no library on this machine, skipped')
+    k = HOME / '.pc' / 'know' / 'notepad.json'; k.unlink(missing_ok=True); r, _ = pc('know', 'notepad'); check('a computer that never learned it gets it from the library', 'save-as' in r.stdout)
+pc('check'); names = sys.argv[1:] or ['notepad', 'blind', 'web', 'shelf']
+for n in names: part(globals()[n])
+print('\nFAILED: ' + ', '.join(bad) if bad else '\nall passed'); sys.exit(bool(bad))

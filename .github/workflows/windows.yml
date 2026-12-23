@@ -1,0 +1,17 @@
+name: windows
+on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  real-desktop:
+    strategy: { fail-fast: false, matrix: { os: [windows-2025], test: [notepad, blind, web, popup], include: [{ os: windows-2022, test: notepad }] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: install from this copy
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1
+      - name: use real programs
+        timeout-minutes: 6
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe test/test_rules.py && ~/.pc/py/Scripts/python.exe test/test_real.py ${{ matrix.test }}

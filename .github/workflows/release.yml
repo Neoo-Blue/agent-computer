@@ -1,0 +1,38 @@
+name: release
+on: { push: { tags: ["v*"] } }
+permissions: { contents: write }
+jobs:
+  files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          bash build.sh out "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" ""
+          gh release create "$GITHUB_REF_NAME" out/* --title "$GITHUB_REF_NAME" --generate-notes
+        env: { GH_TOKEN: "${{ github.token }}" }
+  install-the-release:
+    needs: files
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - name: the line from the README
+        shell: powershell
+        run: irm "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/install.ps1" | iex
+      - name: use real programs
+        timeout-minutes: 4
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe test/test_real.py notepad
+      - name: as an agent calls it, from a new Git Bash and a new PowerShell
+        timeout-minutes: 2
+        shell: powershell
+        run: |
+          $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')
+          & "C:\Program Files\Git\bin\bash.exe" -lc "command -v pc && pc do <<'STEPS'
+          type notepad ' eggs'
+          wait notepad eggs
+          STEPS"
+          if ($LASTEXITCODE) { throw 'bash' }
+          "type notepad `" bread`"`nwait notepad bread" | Set-Content steps.txt; pc do steps.txt; if ($LASTEXITCODE) { throw 'powershell' }
+          pc type notepad ' AT&T 100%'; pc wait notepad 'AT&T 100%'; if ($LASTEXITCODE) { throw 'special signs' }
+          Get-ChildItem $HOME\.claude\skills\pc

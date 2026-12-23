@@ -1,0 +1,85 @@
+# agent-computer
+
+Lets an AI agent such as Claude Code, Codex or OpenCode use the programs on your computer: see what is on the screen, click, type, open and save, in any program and on any web page. It learns a program once and then repeats what it learned in one go.
+
+It is one command, `pc`, plus a one-page guide that the agent reads by itself. No virtual machine is needed.
+
+中文说明在[下面](#中文)。
+
+## Install on Windows
+
+In PowerShell:
+
+```powershell
+irm https://github.com/Neoo-Blue/agent-computer/releases/latest/download/install.ps1 | iex
+```
+
+Then open a **new** terminal, start `claude`, and say what you want, for example:
+
+> Use this computer: open Notepad, write a shopping list and save it to my Documents.
+
+Everything goes into `%USERPROFILE%\.pc`, plus the guide in `.claude\skills\pc` and `.agents\skills\pc`, and one entry in your user PATH. Delete those to remove it. No administrator rights are needed. `pc check` tells you whether everything works.
+
+You need Windows 10 or 11 and, for web pages, Chrome or Edge.
+
+## What it does
+
+| | |
+|---|---|
+| `pc see notepad` | lists the buttons, fields and text of a program |
+| `pc click notepad "Save"` | presses a control by its name, or a word on the picture if the program draws its own buttons |
+| `pc type notepad "hello"` | types where the cursor is; with a field's name it fills that field, or picks from that drop-down list |
+| `pc do` | many steps in one go |
+| `pc save` / `pc run` | keeps those steps with blanks for what was typed, and repeats them later |
+| `pc web` | drives a browser of its own, where you sign in once |
+| `pc popups` | lists the popups it dealt with |
+
+Run `pc` alone for the full list.
+
+**Commands, keyboard and mouse work together.** For each step the agent takes what is fastest and sure: a command to look something up or check a file, keys for shortcuts and typing, a click for a dialog, words read from the picture when a program shows no buttons. All of it can go into one call. Many steps run in the background; some need the real mouse and the window in front.
+
+**Popups.** Nagging windows that appear during the work (updates, tips, ratings) are answered with "later" or "not now". On web pages, cookie banners and offers are refused or closed. It never agrees to anything, and never presses "close" or "cancel" on a program's window. Windows about saving, deleting, paying or permission are left alone, and so are all windows that were open before the work began. `pc popups off` turns it off.
+
+**What it learns** stays on your computer, unless you set up [your own library](library), a small Cloudflare Worker that shares it between your computers. Shared are the names of buttons, menus and fields, the order of the steps, and the short description the agent wrote. Typed text is shared only as a blank such as `{path}`. Steps that press a cell, a tab or a word on a picture stay on your computer, and so does anything that looks like an address, a longer number or a file name. It cannot tell that the name on a button is a person's.
+
+## Safety
+
+- Before pressing a button that pays, sends or deletes in a program, a window asks you: No, Just once, or Always here. It goes by the words on the button, in English, Chinese, Japanese, Korean, Russian, German, French, Spanish, Portuguese and Italian. **It does not cover keyboard shortcuts such as ctrl+enter, nor web pages.** There only the guide tells the agent to ask you first.
+- `pc yolo on` turns those questions off. An agent can then do anything you can do. Use it on a computer where that is acceptable.
+- Passwords, codes and CAPTCHAs are left to you. It does not try to get past checks that ask whether you are a person.
+- `PC_ONLY=notepad,excel`, set before the agent starts, keeps `pc` to those programs. It is a guard rail against mistakes, not a lock: an agent with a shell can still do other things there.
+- What an agent reads on the screen goes to the AI service that runs the agent.
+
+## How far it is tested
+
+Learning pays off. The same task three times on a Mac, each time by a fresh Claude Code (open a table in LibreOffice, add averages, save it as Excel, check the file): 375 seconds, then 232 with what the first run had learned, then 145 after the guide changed to mixing commands, keys and clicks and the program was fixed where the agent had got stuck. One run each, so take it as an example and not as a benchmark. All three files were correct. A fourth run, between the last two, was stopped after about six and a half minutes without being faster.
+
+Every change is tested on Windows Server 2022 and 2025 with real programs: Notepad, a program that draws its own buttons, web pages and popups. The tests check the files that were written, not the messages.
+
+- **Windows 10 and 11:** not tested yet. They use the same parts, so please report what fails. The tools are not signed, so Windows or a virus scanner may warn about them, and Smart App Control may block them.
+- **Windows on ARM:** the installer supports it, not tested.
+- **Mac:** works with LibreOffice and Calculator, but there is no installer yet. See [AGENTS.md](AGENTS.md).
+- **Linux:** runs, but some programs crash when a button is pressed by name. No installer yet.
+- A locked Windows screen, and programs that run as administrator, cannot be controlled.
+
+## Built on
+
+[agent-desktop](https://github.com/vercel-labs/agent-desktop) for controls, [browser-use](https://github.com/browser-use/browser-use) for web pages, [uv](https://github.com/astral-sh/uv) for the installation, and the text reader built into Windows and macOS.
+
+Apache-2.0.
+
+## 中文
+
+让 Claude Code、Codex 或 OpenCode 直接使用你电脑上的程序：看屏幕、点击、打字、打开和保存，任何程序、任何网页都行。学会一次之后，下次一口气做完。不需要虚拟机。
+
+在 PowerShell 里运行：
+
+```powershell
+irm https://github.com/Neoo-Blue/agent-computer/releases/latest/download/install.ps1 | iex
+```
+
+然后**新开**一个终端，启动 `claude`，直接说要做什么，比如：
+
+> 用这台电脑：打开记事本，写一个购物清单，存到我的文档里。
+
+按付款、发送、删除的按钮之前会先弹窗问你。快捷键和网页不在内，那里只靠说明书要求 agent 先问。`pc yolo on` 可以关掉所有询问。密码、验证码由你自己来。
