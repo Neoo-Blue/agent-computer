@@ -17,27 +17,35 @@ function Fetch($url, $sha, $out) {
   if ($sha -notlike '__*' -and (Get-FileHash $out -Algorithm SHA256).Hash -ne $sha) { Remove-Item $out; throw "The download of $url is not the expected file. Nothing was installed from it." }
 }
 function Run($exe) { $ErrorActionPreference = 'Continue'; & $exe @args 2>&1 | ForEach-Object { "$_" } | Out-File -Append $log; if ($LASTEXITCODE) { Get-Content $log -Tail 15; throw "$exe $args failed" } }
+function Swap($new, $to) {  # a program that is running can be renamed but not replaced, and one that is the same is left alone
+  if (Test-Path $to) { if ((Get-FileHash $to).Hash -eq (Get-FileHash $new).Hash) { return }; Move-Item $to "$to-$(Get-Random).old" -Force }
+  Copy-Item $new $to
+}
+function Unpack($name, $url, $sha) {
+  Fetch $url $sha "$root\$name"; if (Test-Path "$root\new") { Remove-Item "$root\new" -Recurse -Force }; New-Item -ItemType Directory "$root\new" | Out-Null
+  Run $tar -xf $name -C new; Get-ChildItem "$root\new" -Recurse -File | ForEach-Object { Swap $_.FullName "$bin\$($_.Name)" }; Remove-Item "$root\new", "$root\$name" -Recurse -Force
+}
 # Python, its packages and the downloads stay inside .pc, and packages are taken as they were on this day
 $ours = @{ UV_PYTHON_INSTALL_DIR = "$root\python"; UV_TOOL_DIR = "$root\tools"; UV_TOOL_BIN_DIR = $bin; UV_CACHE_DIR = "$root\cache"; UV_PYTHON_PREFERENCE = 'only-managed'; UV_NO_CONFIG = '1'; UV_EXCLUDE_NEWER = '2026-12-23T00:00:00Z' }
 $old = @{}; foreach ($k in $ours.Keys) { $old[$k] = [Environment]::GetEnvironmentVariable($k); [Environment]::SetEnvironmentVariable($k, $ours[$k]) }
 Push-Location $root  # tar cannot read a path with letters from another language, so it gets none
 try {
-  $have = "uv 0.14.0, agent-desktop 1.4.1, packages of $($ours.UV_EXCLUDE_NEWER)"; $same = (Test-Path $py) -and (Test-Path "$root\tools.txt") -and ([IO.File]::ReadAllText("$root\tools.txt") -eq $have)
+  $have = "uv 0.14.0, agent-desktop 1.4.1, packages of $($ours.UV_EXCLUDE_NEWER)"; $was = ''
+  if (Test-Path "$root\tools.txt") { $was = [IO.File]::ReadAllText("$root\tools.txt") }
+  elseif (-not ("$bin\uv.exe", "$bin\agent-desktop.exe", "$bin\browser-use.exe" | Where-Object { -not (Test-Path $_) })) { $was = 'uv 0.14.0, agent-desktop 1.4.1, packages of 2026-12-23T00:00:00Z' }  # version 0.1.0 did not write it down
+  $same = (Test-Path $py) -and $was -eq $have
+  Get-ChildItem "$bin\*.old" | Remove-Item -ErrorAction SilentlyContinue
   if (-not $same) {  # an update mostly changes pc alone
     Write-Host '1/4 tools'
     Get-Process agent-desktop -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$bin*" } | Stop-Process -Force
-    Fetch "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-$cpu-pc-windows-msvc.zip" $uvSha "$root\uv.zip"
-    Run $tar -xf uv.zip -C bin; Remove-Item "$root\uv.zip"
-    Fetch "https://github.com/vercel-labs/agent-desktop/releases/download/v1.4.1/agent-desktop-v1.4.1-$cpu-pc-windows-msvc.tar.gz" $adSha "$root\ad.tgz"
-    Run $tar -xzf ad.tgz -C bin; Remove-Item "$root\ad.tgz"
+    Unpack uv.zip "https://github.com/astral-sh/uv/releases/download/0.14.0/uv-$cpu-pc-windows-msvc.zip" $uvSha
+    Unpack ad.tgz "https://github.com/vercel-labs/agent-desktop/releases/download/v1.4.1/agent-desktop-v1.4.1-$cpu-pc-windows-msvc.tar.gz" $adSha
   }
   Write-Host '2/4 the pc command and its guide'
   foreach ($f in 'pc.py', 'pyproject.toml') { Fetch "$from/$f" $want[$f] "$app\$f" }
   if (-not (Test-Path $py)) { Run "$bin\uv.exe" venv --python 3.12 "$root\py" }
   Run "$bin\uv.exe" pip install --python $py --reinstall-package agent-computer $app
-  Get-ChildItem "$bin\*.old" | Remove-Item -ErrorAction SilentlyContinue
-  if (Test-Path "$bin\pc.exe") { Move-Item "$bin\pc.exe" "$bin\pc-$(Get-Random).old" }  # may be running; it can be renamed but not replaced
-  Copy-Item "$root\py\Scripts\pc.exe" "$bin\pc.exe"
+  Swap "$root\py\Scripts\pc.exe" "$bin\pc.exe"
   foreach ($f in 'pc.cmd', 'pc', 'pc.py') { if (Test-Path "$bin\$f") { Remove-Item "$bin\$f" } }  # from earlier versions
   $guide = if (Test-Path "$from/skill/SKILL.md") { "$from/skill/SKILL.md" } else { "$from/SKILL.md" }
   foreach ($d in "$me\.claude\skills\pc", "$me\.agents\skills\pc") { New-Item -ItemType Directory -Force $d | Out-Null; Fetch $guide $want['SKILL.md'] "$d\SKILL.md" }

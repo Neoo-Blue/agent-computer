@@ -22,7 +22,7 @@
   pc yolo on|off             on: nothing asks the person        pc allowed   what the person has allowed; pc allowed none takes it back
   pc agent claude|codex|opencode TASK   start an agent that uses this computer        pc check   is everything working
   pc update [on|off]         get the newest version now; it also looks once a day by itself unless that is off"""
-VERSION = '0.2.0'
+VERSION = '0.2.1'
 import atexit, difflib, json, locale, os, pathlib, re, shlex, shutil, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 WIN, MAC = sys.platform == 'win32', sys.platform == 'darwin'
 SYS = 'windows' if WIN else 'mac' if MAC else 'linux'

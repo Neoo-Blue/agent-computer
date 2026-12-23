@@ -15,3 +15,20 @@ jobs:
         timeout-minutes: 6
         shell: bash
         run: ~/.pc/py/Scripts/python.exe test/test_rules.py && ~/.pc/py/Scripts/python.exe test/test_real.py ${{ matrix.test }}
+  over-an-old-one:  # somebody has the first version, and its files are in use
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - shell: powershell
+        run: |
+          irm https://github.com/Neoo-Blue/agent-computer/releases/download/v0.1.0/install.ps1 | iex
+          $bin = "$HOME\.pc\bin"; $held = Get-ChildItem "$bin\*.exe" | ForEach-Object { [IO.File]::Open($_.FullName, 'Open', 'Read', 'Read') }
+          $held | Where-Object { $_.Name -like '*\pc.exe' } | ForEach-Object { $_.Close() }
+          powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1; if ($LASTEXITCODE) { throw 'install' }
+          $now = & "$bin\pc.exe" check; $now; $want = (Select-String "^VERSION = '(.*)'" pc.py).Matches[0].Groups[1].Value
+          if ("$now" -notlike "*pc $want *") { throw 'still the old one' }
+          Remove-Item "$HOME\.pc\tools.txt"; Remove-Item "$bin\uv.exe" -ErrorAction SilentlyContinue; $held | ForEach-Object { $_.Close() }  # and once more with the tools themselves replaced while one of them runs
+          Set-Content "$HOME\.pc\tools.txt" 'older'; $run = Start-Process "$bin\uvx.exe" -ArgumentList '--from','cowsay','python','-c','"import time; time.sleep(60)"' -PassThru -WindowStyle Hidden; Add-Content "$bin\uvx.exe" ' ' -ErrorAction SilentlyContinue
+          powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1; if ($LASTEXITCODE) { throw 'second install' }
+          Get-ChildItem $bin | Select-Object Name, Length
