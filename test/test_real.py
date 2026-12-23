@@ -49,7 +49,7 @@ def shelf():  # learned on one computer, there on the next. On a shelf for tests
     k.unlink(missing_ok=True); time.sleep(1); r, _ = pc('open', 'notepad'); check('a computer that never learned it is told when it opens the program', 'pc run notepad save-as' in r.stdout)
     r, _ = pc('run', 'notepad', 'save-as', f'path={two}', 'title=four'); time.sleep(1); check('and does it at once', two.exists()); r, _ = pc('know', 'notepad'); check('the library knows that it worked', 'worked for 1' in r.stdout); (HOME / '.pc' / 'library-url').unlink(); pc('library', 'read')
 def website():  # a website is learned the same way, with the same words
-    pc('library', 'read'); pc('web', stdin='new_tab("https://example.com")\nwait_for_load()\n'); time.sleep(1); pc('see', 'chrome'); r, _ = pc('do', stdin='click chrome "Learn more"\nwait chrome "Example Domains"\n'); check('a link pressed by its name', r.returncode == 0)
+    pc('library', 'read'); pc('web', stdin='new_tab("https://example.com")\nwait_for_load()\n'); time.sleep(1); pc('see', 'chrome', 'xample'); pc('see', 'chrome', 'link'); r, _ = pc('do', stdin='click chrome "Learn more"\nwait chrome "Example Domains"\n'); check('a link pressed by its name', r.returncode == 0)
     pc('web', stdin='new_tab("https://example.com")\nwait_for_load()\n'); time.sleep(1); r, _ = pc('save', 'chrome', 'more', 'open the page with more about it', '1'); r, _ = pc('know', 'example.com'); check('kept under the name of the website', 'pc run example.com more' in r.stdout); r, _ = pc('run', 'chrome', 'more'); check('and repeated', r.returncode == 0)
 pc('library', 'read'); pc('check', secs=60); names = sys.argv[1:] or ['notepad', 'blind', 'web', 'website', 'popup', 'shelf']
 for n in names: part(globals()[n])

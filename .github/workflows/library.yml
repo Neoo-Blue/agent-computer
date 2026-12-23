@@ -1,0 +1,13 @@
+name: library
+on: { schedule: [{ cron: "23 5 * * *" }], workflow_dispatch: {} }
+permissions: { contents: write }
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          python3 library/copy.py
+          git add library/know; git diff --cached --quiet && exit 0
+          git -c user.name=Neoo-Blue -c user.email=11490236+Neoo-Blue@users.noreply.github.com commit -m "Copy of the public library"
+          git push

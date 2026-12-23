@@ -422,9 +422,12 @@ def typing(app, text, field=None, secs=3):
         except Fail as e:
             if e.sent: raise
     else:
-        w = same(app)
-        try: r = next((c['ref_id'] for c in tree(w, 'focused') if 'focused' in (c.get('states') or []) and c.get('ref_id')), None)
-        except Fail: r = None
+        w = same(app); r = None; end = time.time() + 2
+        while True:
+            try: r = next((c['ref_id'] for c in tree(w, 'focused') if 'focused' in (c.get('states') or []) and c.get('ref_id')), None)
+            except Fail: pass
+            if r or time.time() > end or time.time() - load(FIRST, {}).get('ids', {}).get(w['id'], 0) > 6: break
+            time.sleep(.15); w = window(app)  # a window that just came up may not have its cursor yet; what is typed then is lost
     if r:
         try: return act('type', ref_id=r, text=text)
         except Fail as e:
@@ -558,6 +561,7 @@ const inUse=x=>[...x.querySelectorAll('input,textarea')].some(i=>i.type=='passwo
 for(const b of document.querySelectorAll('button,[role=button],a,input[type=button]')){const t=(b.innerText||b.value||b.getAttribute('aria-label')||b.title||'').trim().replace(/\s+/g,' ');if(!no.test(t)||!b.getClientRects().length)continue;let box=null;for(let p=b;p&&p!==document.body;p=p.parentElement){if(getComputedStyle(p).position==='fixed'||/dialog/.test(p.getAttribute('role')||'')||p.tagName==='DIALOG')box=p}
 if(!box||!box.isConnected||inUse(box)||box.querySelector('nav,main,[role=navigation],[role=main]'))continue;const x=(box.innerText||'').slice(0,3000);if(/^(reject|decline|deny|refuse|全部拒绝|拒绝)/i.test(t)&&!/cookie|privacy|consent|隐私/i.test(x))continue;if(nag.test(x)&&!keep.test(x)){b.click();done.push(t);if(done.length>3)break}}return done.join(', ')})()'''
 def web(code):
+    code = '_new_tab = new_tab\ndef new_tab(*a, **k):\n    t = _new_tab(*a, **k); cdp("Page.bringToFront"); return t\n' + code  # where the person can see it, and pc click can reach it
     if not NOPOP.exists(): code = f'_load = wait_for_load\ndef close_popups(): return js({NO_WEB!r})\ndef wait_for_load(*a, **k):\n    r = _load(*a, **k); n = close_popups()\n    if n: print("(closed popups on the page with: " + str(n) + ")")\n    return r\n' + code
     v = browser()['Browser'].split('/')[1]; f = ROOT / 'web-as'; me = f.read_text().strip() if f.exists() else 'real'
     if me in WEB_AS and me != SYS:  # the browser's own name for itself and its client hints; nothing else about the machine is changed

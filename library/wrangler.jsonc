@@ -7,5 +7,5 @@
   "d1_databases": [{ "binding": "DB", "database_name": "pc-library-public", "database_id": "83eac751-e819-42b6-b06a-54251e42cf2c" }],
   "ai": { "binding": "AI" },
   "ratelimits": [{ "name": "LIMIT", "namespace_id": "2201", "simple": { "limit": 30, "period": 60 } }],
-  "observability": { "enabled": true }
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } }
 }
