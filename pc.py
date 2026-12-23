@@ -10,18 +10,20 @@
   pc do [FILE]               many steps at once, one per line on stdin or in FILE, same words without "pc". Much faster than one at a time
   pc save APP NAME ABOUT [x=VALUE ..]   keep the last pc do; every VALUE typed in it becomes {x}
   pc steps                   the last steps that worked, numbered; pc save APP NAME ABOUT 3-6,8 [x=VALUE ..] keeps those without doing them again
-  pc know APP                everything learned about the APP: sequences, notes, controls. Read this first
+  pc know APP|SITE.com       everything learned about a program or website, by you or by others: sequences, notes, controls. Read this first
   pc run APP NAME [x=VALUE ..]          repeat a learned sequence in one go
   pc forget APP NAME         drop a learned sequence that is wrong or out of date, on all computers
   pc learn APP               remember the names of its controls and menus       pc note APP TEXT   add a line about the APP
   pc web                     run browser Python from stdin (new_tab, wait_for_load, page_info, js, click_at_xy ...)
   pc web-as windows|mac|linux|real      which system websites are told this is
   pc popups [on|off]         what was closed by itself: popups nobody asked for, always with "later" or "not now"
-  pc library URL|off         share what is learned between your own computers; asks for the code of your library
+  pc library [on|ask|read|off|URL]   the public library: what others learned comes from there, what you learn goes there. on: always share, ask: ask the person, read: only take
   pc wake                    wake the screen; opens it when it has no password
   pc yolo on|off             on: nothing asks the person        pc allowed   what the person has allowed; pc allowed none takes it back
-  pc agent claude|codex|opencode TASK   start an agent that uses this computer        pc check   is everything working"""
-import atexit, difflib, json, locale, os, pathlib, re, shlex, shutil, subprocess, sys, threading, time, urllib.error, urllib.request
+  pc agent claude|codex|opencode TASK   start an agent that uses this computer        pc check   is everything working
+  pc update [on|off]         get the newest version now; it also looks once a day by itself unless that is off"""
+VERSION = '0.2.0'
+import atexit, difflib, json, locale, os, pathlib, re, shlex, shutil, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 WIN, MAC = sys.platform == 'win32', sys.platform == 'darwin'
 SYS = 'windows' if WIN else 'mac' if MAC else 'linux'
 HOME = pathlib.Path.home(); ROOT = pathlib.Path(os.environ.get('PC_HOME') or HOME / '.pc'); BIN = ROOT / 'bin'
@@ -280,36 +282,76 @@ def popups(app, target=None, blocked=False):  # small windows lying over the APP
     return n
 
 # ---- what was learned. Names of buttons and menus only, never what a person typed, opened or received
-PARTS = {'button', 'menuitem', 'menubutton', 'menu', 'tab', 'checkbox', 'radiobutton', 'combobox', 'textfield', 'togglebutton', 'splitbutton', 'switch', 'disclosure', 'toolbar', 'word', 'cell', 'spinbutton', 'incrementor', 'slider', 'searchfield'}
+PARTS = {'button', 'menuitem', 'menubutton', 'menu', 'tab', 'checkbox', 'radiobutton', 'combobox', 'textfield', 'togglebutton', 'splitbutton', 'switch', 'disclosure', 'toolbar', 'word', 'cell', 'spinbutton', 'incrementor', 'slider', 'searchfield', 'link', 'window'}
 SHARED = PARTS - {'cell', 'word', 'tab'}  # a cell, a tab or a word on a picture is often somebody's name or the title of a document
 PERSONAL = re.compile(r'@|\d{3,}|https?:|www\.|[\\/~]|\.[A-Za-z]{2,4}\b|[$€£¥]\s*\d')
-def key_of(w): return re.sub(r'\W+', '-', w['app_name'].lower().removesuffix('.exe')).strip('-')
+BROWSERS = {'chrome', 'google chrome', 'msedge', 'microsoft edge', 'chromium', 'brave', 'firefox', 'safari'}
+HOST = re.compile(r'(?=.{4,60}$)([a-z0-9-]+\.)+[a-z]{2,}'); APPS = {'docs', 'mail', 'drive', 'calendar', 'maps', 'meet', 'studio', 'ads', 'business', 'console', 'admin'}
+def site(host):  # the part everybody shares: yourcompany.slack.com and slack.com are one website, docs.google.com is one of its own
+    p = host.lower().split('.'); n = 3 if len(p) > 2 and len(p[-1]) == 2 and p[-2] in ('co', 'com', 'org', 'net', 'gov', 'ac', 'edu') else 2
+    return '.'.join(p[-n - 1:] if len(p) == n + 1 and p[0] in APPS else p[-n:])
+def key_of(w):  # what is learned belongs to a program, or to a website when the window is the browser of pc
+    n = short(w)
+    if n in BROWSERS and w.get('title'):
+        try: tabs = json.loads(urllib.request.urlopen('http://127.0.0.1:9222/json', timeout=.5).read())
+        except (OSError, ValueError): tabs = []
+        for t in tabs:
+            if t.get('type') == 'page' and t.get('title') and w['title'].startswith(t['title'][:60]) and HOST.fullmatch(h := urllib.parse.urlsplit(t['url']).hostname or ''): return 'web_' + site(h)
+    return 'web_' + site(n) if HOST.fullmatch(n) else re.sub(r'\W+', '-', n).strip('-')
 def known(app): return load(KNOW / f'{app}.json', {'app': app, 'system': SYS, 'sequences': {}, 'controls': [], 'notes': []})
-def library(app, put=None):  # the shared shelf: look there first, put back what was learned. Works without it too
-    c = load(ROOT / 'library.json', {})
-    if not c.get('url'): return None
-    try: return json.loads(urllib.request.urlopen(urllib.request.Request(f"{c['url']}/v1/{SYS}/{app}", None if put is None else json.dumps(put).encode(), {'Authorization': 'Bearer ' + c['code'], 'Content-Type': 'application/json', 'User-Agent': 'pc/1'}), timeout=8).read())
+SHARE = ROOT / 'library-mode'; WHERE = ROOT / 'library-url'
+def mode(): return SHARE.read_text().strip() if SHARE.exists() else 'ask'
+def library(app, put=None, more=''):  # the public library. Works without it too
+    if mode() == 'off': return None
+    u = (WHERE.read_text().strip() if WHERE.exists() else 'https://pc.cooli.ai') + '/v1/' + (f'web/{app[4:]}' if app.startswith('web_') else f'{SYS}/{urllib.parse.quote(app)}') + more
+    try: return json.loads(urllib.request.urlopen(urllib.request.Request(u, None if put is None else json.dumps(put).encode(), {'Content-Type': 'application/json', 'User-Agent': f'pc/{VERSION}'}), timeout=5 if put is None else 40).read())
     except (OSError, ValueError) as e: print(f'(library not reached: {e})', file=sys.stderr)
-def shareable(name, q, app):  # one sequence: addressed to its own program by name, not to a window by its title; typed text and words waited for are {blanks}, everything pressed is a real button, menu or field, and nothing looks personal
-    r = q.get('roles') or []; blank = lambda x: re.fullmatch(r'\{\w+\}', x)
-    if len(r) != len(q['steps']) or PERSONAL.search(f"{name} {q['about']}") or any((k := key_of({'app_name': t[1]})) not in app or not k for t in q['steps']): return False
-    return all(not PERSONAL.search(' '.join(t[1:])) and {'type': lambda: blank(t[2]), 'key': lambda: True}.get(t[0], lambda: blank(t[2]) or z in SHARED)() for t, z in zip(q['steps'], r))
+def tongue():  # the language of the menus: buttons have other names in another one
+    if WIN:
+        import ctypes
+        return locale.windows_locale.get(ctypes.windll.kernel32.GetUserDefaultUILanguage(), 'en')[:2]
+    if MAC: return (re.findall(r'[a-z]{2}', subprocess.run(['defaults', 'read', '-g', 'AppleLanguages'], capture_output=True, text=True).stdout) or ['en'])[0]
+    return os.environ.get('LANG', 'en')[:2]
+def calm(steps):  # keys that leave the program, delete or send are not for sharing, nor words spelled out with single keys. The library has the same rule
+    row = 0
+    for t in steps:
+        if t[0] != 'key': row = 0
+        for k in t[2:] if t[0] == 'key' else []:
+            *held, last = k.lower().replace('enter', 'return').split('+'); row = row + 1 if not held and len(last) == 1 else 0
+            if row > 2 or {'win', 'super', 'meta'} & {*held, last} or last in ('delete', 'del', 'backspace') or last == 'return' and held or last in ('tab', 'space', 'f4', 'escape') and {'cmd', 'alt', 'option', 'command'} & set(held) or 'ctrl' in held and ('alt' in held or last == 'escape'): return False
+    return True
+def private(name, q):  # why a sequence stays on this computer; '' when it may go to everyone
+    blank = lambda x: re.fullmatch(r'\{\w+\}', x); r = q.get('roles') or []
+    if PERSONAL.search(f"{name} {q['about']}"): return 'its name or description looks personal'
+    if len(r) != len(q['steps']): return 'it is from an older version'
+    for t, z in zip(q['steps'], r):
+        if t[1] != '*': return f'it also uses "{t[1]}"'
+        if t[0] == 'type' and not blank(t[2]): return 'it types a fixed text. Give it as x=VALUE'
+        if t[0] not in ('type', 'key') and not blank(t[2]) and z not in SHARED: return f'"{t[2]}" is not a plain button, menu or field'
+        if PERSONAL.search(' '.join(t[2:])): return f'{shlex.join(t[2:])} looks personal'
+    return '' if calm(q['steps']) else 'it uses keys that delete, send or leave the program'
 STEPS = {'click', 'double', 'right', 'type', 'key', 'wait'}
-def sound(s): return isinstance(s, dict) and isinstance(s.get('steps'), list) and all(isinstance(t, list) and t and t[0] in STEPS and all(isinstance(q, str) and not re.fullmatch(r'#\d+', q) for q in t) for t in s['steps'])
-def fetch(app):
+def sound(s): return isinstance(s, dict) and isinstance(s.get('id'), str) and isinstance(s.get('about'), str) and isinstance(s.get('needs'), list) and isinstance(s.get('steps'), list) and all(isinstance(t, list) and len(t) > 2 and t[0] in STEPS and all(isinstance(q, str) for q in t) for t in s['steps']) and not private('', s)
+def fetch(app):  # data only: steps this program knows, for this one app, never a command. Checked again here, whatever the library says
     k = known(app); got = library(app)
-    if got:  # data only: steps this program knows, for this one app, never a command
-        for n, s in (got.get('sequences') or {}).items():
-            if n not in k['sequences'] and sound(s): k['sequences'][n] = s
-        for n in got.get('gone') or []:  # forgotten on another computer; what was only ever kept here stays
-            if (q := k['sequences'].get(n)) and shareable(n, q, app): del k['sequences'][n]
-        k['controls'] = list(dict.fromkeys(k['controls'] + [c for c in got.get('controls') or [] if isinstance(c, str)]))
-        store(KNOW / f'{app}.json', k)
+    if got:
+        new = {n: q for n, q in (got.get('sequences') or {}).items() if re.fullmatch(r'[\w-]{1,70}', n) and sound(q) and q['id'] not in k.get('wrong', [])}
+        mine = {n: q for n, q in k['sequences'].items() if 'id' not in q}; k['sequences'] = {**new, **mine}  # what was learned here goes first; what the library dropped goes
+        k['controls'] = list(dict.fromkeys(k['controls'] + [c for c in got.get('controls') or [] if isinstance(c, str)])); store(KNOW / f'{app}.json', k)
     return k
-def keep(app, k, name=None):  # puts the sequence called NAME and the controls on the shelf
-    store(KNOW / f'{app}.json', k); q = k['sequences'].get(name); ok = bool(q) and shareable(name, q, app)
-    if library(app, {'sequences': {name: q} if ok else {}, 'controls': [c for c in k['controls'] if not PERSONAL.search(c)]}) is None: return
-    print('shared with your other computers' if ok or not q else 'kept on this computer only: it holds typed text, or presses or waits for something that is not a plain button, menu or field')
+def told(app, q, ok):  # whether a sequence from the library worked, so that the good ones come first and the broken ones go
+    if q.get('id') and mode() != 'off': threading.Thread(target=library, args=(app, {'id': q['id'], 'ok': ok}, '/ran')).start()
+def line_for(name, app, q): return f"pc run {app} {name} {' '.join(x + '=...' for x in q['needs'])}  # {q['about']}" + (f" (from the library, worked for {q.get('worked', 0)})" if 'id' in q else '')
+def share(app, k, name=None):  # what was just learned goes to everyone, once the person said so
+    q = k['sequences'].get(name); why = private(name, q) if q else ''; m = mode()
+    if m in ('off', 'read') or not name and m != 'on': return
+    if why: return print(f'kept on this computer only: {why}')
+    if name and m == 'ask' and not YOLO.exists():
+        a = ask(f'Share this with everyone who uses this tool?\n\n{app.removeprefix("web_")}: {name}, {q["about"]}\n' + '\n'.join('   ' + shlex.join([t[0], *t[2:]]) for t in q['steps'][:14]) + '\n\nOnly these names and steps, nothing that was typed.', 'Just this', 'Always')
+        if a == 'No': SHARE.write_text('read'); return print('kept on this computer only: the person does not want to share. They can change it with: pc library on')
+        if a == 'Always': SHARE.write_text('on')
+    r = library(app, {'lang': tongue(), 'sequences': {name: q} if q else {}, 'controls': [c for c in k['controls'] if not PERSONAL.search(c)] if mode() == 'on' else []})
+    if r and name: print('shared with everyone' if name in r['shared'] else 'sent to the library; others see it once a second person learned the same' if name in r['waiting'] else f"kept on this computer only: the library refused it ({r['refused'].get(name)})")
 
 # ---- the steps
 def exact(w, name, role=None):  # quick: ask for this very name instead of reading the whole window
@@ -422,6 +464,7 @@ def wait(app, word, secs=20):
             ws = matching(app, windows()); w = ws[0]
             title = any(clean(word) in clean(v['title']) for v in ws); cs = controls(w); has = [c for c in cs if clean(word) in clean(c.get('name'))]
             if c := next((c for c in has if c['role'] in SHARED), None): return 'ok', c['role']
+            if any(clean(word) in clean(v['title']) for v in ws if v is not max(ws, key=lambda v: v['bounds']['width'] * v['bounds']['height'])): return 'ok', 'window'  # the title of a dialog
             if title or has or any(clean(word) in clean(c.get('value')) for c in cs): return 'ok', 'text'
             if not cs and pick(words(shot(w)), word): return 'ok', 'text'
         except Fail: pass
@@ -525,6 +568,20 @@ def web(code):
     return subprocess.run([exe], input=code, encoding='utf-8', env={**os.environ, 'BU_CDP_URL': 'http://127.0.0.1:9222', 'ANONYMIZED_TELEMETRY': 'false', 'PYTHONIOENCODING': 'utf-8'}).returncode
 
 RUN = {'claude': (['claude'], ['-p'], ['--dangerously-skip-permissions']), 'codex': (['codex'], ['exec', '--skip-git-repo-check'], ['--dangerously-bypass-approvals-and-sandbox']), 'opencode': (['opencode'], ['run'], ['--auto'])}
+NEWS = 'https://github.com/Neoo-Blue/agent-computer/releases/latest'; LOOKED = ROOT / 'looked-for-update'; NOUP = ROOT / 'update-off'
+def update():  # the newest release, by its own installer, which checks every file. Returns its number when it is newer than this one
+    new = urllib.request.urlopen(urllib.request.Request(NEWS, method='HEAD', headers={'User-Agent': 'pc'}), timeout=4).url.rsplit('/v', 1)[-1]; n = lambda v: [int(x) for x in v.split('.')]
+    if n(new) <= n(VERSION): return None
+    if not WIN: raise Fail(f'version {new} is out. Here: git pull')
+    r = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', f"$ErrorActionPreference = 'Stop'; irm {NEWS}/download/install.ps1 | iex"], env={**os.environ, 'PC_UPDATE': '1'}, stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8', errors='replace', timeout=400, **QUIET)
+    if r.returncode: raise Fail('the update did not work, the version before it stays: ' + (r.stderr or r.stdout).strip()[-600:])
+    return new
+def daily():  # at the start of a call, never in the middle of one
+    if not WIN or NOUP.exists() or ROOT not in pathlib.Path(__file__).parents or LOOKED.exists() and time.time() - LOOKED.stat().st_mtime < 86400: return
+    LOOKED.touch()
+    try:
+        if new := update(): print(f'(pc is now version {new})', file=sys.stderr)
+    except (Fail, OSError, ValueError, subprocess.SubprocessError): pass  # no network, for example: tomorrow again
 def written(p):  # PowerShell writes files in several ways
     b = p.read_bytes()
     if b[:2] in (b'\xff\xfe', b'\xfe\xff'): return b.decode('utf-16')
@@ -543,10 +600,16 @@ def main(a):
         if len(a) > 1: t = [n for n in t if a[1].lower() in f"{n.get('name') or ''} {n.get('value') or ''} {n['role']}".lower()]
         for n in t[:90]: print((f"[{n['page']}] " if n.get('page') else '') + f"{n['role']}: {n.get('name') or ''}" + (f" = {str(n['value'])[:80]}" if n.get('value') not in (None, '', n.get('name')) else '') + (' (off)' if 'disabled' in (n.get('states') or []) else ''))
         if len(t) > 90: print(f'... {len(t) - 90} more, add a WORD to filter')
-    elif c in STEPS | {'open'}: print(step([c, *a])[0])
+    elif c in STEPS | {'open'}:
+        print(step([c, *a])[0])
+        if c == 'open':  # what is known comes with it, so nobody has to ask
+            n = pathlib.Path(a[0]).stem
+            try: k = fetch(key_of(window(n)))
+            except Fail: return
+            if k['sequences']: print('learned before (pc know shows the steps):\n' + '\n'.join('  ' + line_for(x, n, q) for x, q in list(k['sequences'].items())[:15]))
     elif c == 'do': play([split(l) for l in (written(pathlib.Path(a[0])) if a else sys.stdin.read()).splitlines() if l.strip() and not l.startswith('#')]); print('worth keeping? pc save APP NAME "what it does" x=VALUE')
     elif c == 'save':
-        app, name, about, b = key_of(window(a[0])), a[1], a[2], blanks(a[3:]); s = []; roles = []; used = set(); past = load(PAST, []); r = next((x for x in a[3:] if re.fullmatch(r'\d+(-\d+)?(,\d+(-\d+)?)*', x)), None)
+        w = window(a[0]); app, name, about, b = key_of(w), a[1], a[2], blanks(a[3:]); s = []; roles = []; used = set(); past = load(PAST, []); r = next((x for x in a[3:] if re.fullmatch(r'\d+(-\d+)?(,\d+(-\d+)?)*', x)), None)
         pick_ = [i for q in r.split(',') for i in range(int(q.split('-')[0]), int(q.split('-')[-1]) + 1)] if r else []
         if any(not 0 < i <= len(past) for i in pick_): raise Fail(f'there are only steps 1 to {len(past)}: pc steps')
         text = {v: x for x, v in b.items() if v}; edge = lambda ch: next((g for g in (r'\d', '[A-Za-z]') if re.match(g, ch)), '(?!)')
@@ -555,32 +618,40 @@ def main(a):
         for *t, role in ([past[i - 1] for i in pick_] if r else load(LAST, [])):
             if t[0] == 'open': continue
             if role == 'mark' and t[2] in PARTS: raise Fail(f'step {shlex.join(t)}: that spot has no name and will be another number next time. Do that step another way, then save')
-            s.append([*t[:2], *(q if t[0] == 'key' else rx.sub(put, q) for q in t[2:])]); roles.append(role)
+            try: own = short(matching(t[1], SEEN)[0]) == short(w)
+            except Fail: own = False
+            s.append([t[0], '*' if own else t[1], *(q if t[0] == 'key' else rx.sub(put, q) for q in t[2:])]); roles.append(role)
         if not s: raise Fail('nothing to keep: run the steps with pc do first')
         if idle := [x for x in b if x not in used]: raise Fail('not kept, these values are not in the steps: ' + ' '.join(f'{x}={b[x]}' for x in idle))
-        k = known(app); k['sequences'][name] = {'about': about, 'needs': list(b), 'steps': s, 'roles': roles}; keep(app, k, name); print(f'kept {name}: {len(s)} steps. Next time: pc run {a[0]} {name} ' + ' '.join(f'{x}=...' for x in b))
+        k = known(app); k['sequences'][name] = {'about': about, 'needs': list(b), 'steps': s, 'roles': roles}; store(KNOW / f'{app}.json', k); print(f'kept {name}: {len(s)} steps. Next time: pc run {a[0]} {name} ' + ' '.join(f'{x}=...' for x in b)); share(app, k, name)
     elif c == 'run':
         app = key_of(window(a[0])); s = known(app)['sequences'].get(a[1]) or fetch(app)['sequences'].get(a[1]); b = blanks(a[2:])
         if not s: raise Fail(f'nothing called {a[1]} for {a[0]}: pc know {a[0]}')
         if miss := [x for x in s['needs'] if x not in b]: raise Fail('also give: ' + ' '.join(f'{x}=...' for x in miss))
-        fill = lambda q: re.sub(r'\{(\w+)\}', lambda m: b.get(m[1], m[0]), q); play([[t[0], *map(fill, t[1:])] for t in s['steps']], '. Finish by hand, then keep the better way with pc save')
+        fill = lambda q: re.sub(r'\{(\w+)\}', lambda m: b.get(m[1], m[0]), q)
+        try: play([[t[0], a[0] if t[1] == '*' else t[1], *map(fill, t[2:])] for t in s['steps']], '. Finish by hand, then keep the better way with pc save')
+        except Fail: told(app, s, False); raise
+        told(app, s, True)
     elif c == 'know':
         try: app = key_of(window(a[0]))
         except Fail: app = key_of({'app_name': a[0]})  # not open yet: go by the name given
         k = fetch(app)
-        for n, s in k['sequences'].items(): print(f"pc run {a[0]} {n} {' '.join(x + '=...' for x in s['needs'])}  # {s['about']}\n    " + '; '.join(shlex.join([t[0], *t[2:]]) for t in s['steps']))
+        for n, s in k['sequences'].items(): print(line_for(n, a[0], s) + '\n    ' + '; '.join(shlex.join([t[0], *t[2:]]) for t in s['steps']))
         for n in k['notes']: print('- ' + n)
         if k['controls']: print('controls: ' + ' | '.join(k['controls'][:120]))
-        if not (k['sequences'] or k['notes'] or k['controls']): print(f'nothing yet. Work it out, then: pc learn {a[0]}, pc save, pc note')
+        if not (k['sequences'] or k['notes'] or k['controls']): print(f'nothing yet, here or in the library. Work it out, then: pc learn {a[0]}, pc save, pc note')
     elif c == 'learn':
         w = window(a[0]); k = known(key_of(w)); titles = {q for v in EVERY for q in [clean(v['title']), *re.split(r' [-|] ', clean(v['title']))]}
-        n = [clean(i['name']) for i in controls(w, menus=MAC) if i.get('name') and i['role'] in SHARED - {'textfield'} and len(i['name']) < 48 and clean(i['name']) not in titles]  # a menu of open windows lists documents
-        k['controls'] = list(dict.fromkeys(k['controls'] + [x for x in n if not PERSONAL.search(x)]))[:600]; keep(key_of(w), k); print(f"{len(k['controls'])} controls remembered")
+        n = [clean(i['name']) for i in controls(w, menus=MAC) if i.get('name') and i['role'] in SHARED - {'textfield', 'link'} and len(i['name']) < 48 and clean(i['name']) not in titles]  # a menu of open windows lists documents
+        k['controls'] = list(dict.fromkeys(k['controls'] + [x for x in n if not PERSONAL.search(x)]))[:600]; store(KNOW / f'{key_of(w)}.json', k); share(key_of(w), k); print(f"{len(k['controls'])} controls remembered")
     elif c == 'steps':
         for i, (*t, role) in enumerate(load(PAST, []), 1): print(i, shlex.join(t))
         print('keep some without doing them again: pc save APP NAME "what it does" 3-6,8 x=VALUE')
-    elif c == 'forget':  # a sequence that no longer works, on this computer and on the shelf
-        app = key_of(window(a[0])); k = known(app); k['sequences'].pop(a[1], None); store(KNOW / f'{app}.json', k); library(app, {'forget': a[1]}); print(f'forgot {a[1]}')
+    elif c == 'forget':  # one that does not work. One from the library is not taken again, and the library hears about it
+        app = key_of(window(a[0])); k = known(app); q = k['sequences'].pop(a[1], None)
+        if not q: raise Fail(f'nothing called {a[1]} for {a[0]}')
+        if 'id' in q: k.setdefault('wrong', []).append(q['id']); told(app, q, False)
+        store(KNOW / f'{app}.json', k); print(f'forgot {a[1]}')
     elif c == 'note': app = key_of(window(a[0])); k = known(app); k['notes'].append(a[1]); store(KNOW / f'{app}.json', k); print('noted, on this computer only')
     elif c == 'shot':
         if not a: within('the whole screen')
@@ -617,19 +688,28 @@ def main(a):
     elif c == 'agent':
         exe, once, yolo = RUN[a[0]]; return subprocess.run([shutil.which(exe[0]) or exe[0], *(once if a[1:] else []), *(yolo if YOLO.exists() else []), *a[1:]]).returncode
     elif c == 'check':
-        s = ad('status'); print('system:', SYS, '| control tool', s.get('version'), '| screen', (s.get('session') or {}).get('state')); print('permissions:', ', '.join(f"{k} {v['state']}" for k, v in s['permissions'].items())); print('windows:', len(windows()))
+        s = ad('status'); print('pc', VERSION, '| system:', SYS, '| control tool', s.get('version'), '| screen', (s.get('session') or {}).get('state')); print('permissions:', ', '.join(f"{k} {v['state']}" for k, v in s['permissions'].items())); print('windows:', len(windows()))
         try: print('reading pictures: ok,', len(words(shot())), 'words on the screen')
         except Exception as e: print('reading pictures: NOT working,', repr(e)[:200])
         try: print('browser:', browser()['Browser'])
         except Fail as e: print('browser: NOT working,', e)
-        print('library:', 'ok' if library('check') is not None else 'off, what is learned stays on this computer (pc library)')
-    elif c == 'library':  # the code is asked for, never given as an argument, so it stays out of histories and transcripts
-        if a[0] == 'off': (ROOT / 'library.json').unlink(missing_ok=True); return print('library off')
-        if not a[0].startswith('https://'): raise Fail('give the https address of your library')
-        import getpass
-        store(ROOT / 'library.json', {'url': a[0].rstrip('/'), 'code': (getpass.getpass('code: ') if sys.stdin.isatty() else sys.stdin.readline()).strip()}); print('library:', 'ok' if library('check') is not None else 'not reached')
+        print('library:', mode() if mode() == 'off' else ('ok, ' if library('check') is not None else 'NOT reached, ') + mode())
+    elif c == 'update':
+        if a[:1] == ['off']: NOUP.touch()
+        elif a[:1] == ['on']: NOUP.unlink(missing_ok=True)
+        else:
+            try: new = update()
+            except (OSError, ValueError, subprocess.SubprocessError) as e: raise Fail(f'could not look for a new version: {e}')
+            print(f'updated from {VERSION} to {new}' if new else f'{VERSION} is the newest version')
+        print('looking for updates once a day is ' + ('off' if NOUP.exists() else 'on'))
+    elif c == 'library':
+        if a and a[0].startswith('https://'): WHERE.write_text(a[0].rstrip('/'))
+        elif a and a[0] in ('on', 'ask', 'read', 'off'): SHARE.write_text(a[0])
+        elif a: raise Fail('pc library on, ask, read, off, or the https address of a library of your own')
+        print({'on': 'takes from the library and shares what is learned here', 'ask': 'takes from the library and asks the person before sharing', 'read': 'takes from the library and shares nothing', 'off': 'the library is off'}[mode()])
     else: raise Fail(f'pc has no "{c}".\n{__doc__}')
 def start():
+    if sys.argv[1:2] not in (['update'], ['agent']): daily()
     try: sys.exit(main(sys.argv[1:]))
     except Fail as e: print(f'{e}', file=sys.stderr); sys.exit(1)
     except IndexError: print(__doc__, file=sys.stderr); sys.exit(2)

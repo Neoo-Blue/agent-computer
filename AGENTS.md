@@ -5,7 +5,7 @@
 ## Try a change
 - Windows: `powershell -ExecutionPolicy Bypass -File install.ps1`, then `~\.pc\py\Scripts\python.exe test\test_real.py notepad` (also `blind`, `web`, `popup`). It opens real windows; do not touch the mouse meanwhile.
 - Anywhere: `python test/test_rules.py` checks the rules on made-up windows: which button fits a name, what asks the person, which popups may be closed, what is kept and shared. Add a line there for every new rule. Do not try popup rules on a desktop somebody is using.
-- A new version: push a tag `v0.2.0`. The release workflow builds the files with their checksums and installs them on a clean Windows.
+- A new version: change `VERSION` in `pc.py` and push the same number as a tag, `v0.2.0`. Computers with an older one take it within a day. The release workflow builds the files with their checksums and installs them on a clean Windows.
 
 ## Rules that came from mistakes
 - "ok" from the control tool is not proof. A background click on a window that draws its own buttons reports success and does nothing, so those get the real mouse. Check the file, the control or the picture.

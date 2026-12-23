@@ -1,7 +1,11 @@
 {
-  "name": "agent-computer-library",
+  "name": "pc-library-public",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
-  "durable_objects": { "bindings": [{ "name": "SHELF", "class_name": "Shelf" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Shelf"] }]
+  "workers_dev": false,
+  "routes": [{ "pattern": "pc.cooli.ai", "custom_domain": true }],
+  "d1_databases": [{ "binding": "DB", "database_name": "pc-library-public", "database_id": "83eac751-e819-42b6-b06a-54251e42cf2c" }],
+  "ai": { "binding": "AI" },
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "2201", "simple": { "limit": 30, "period": 60 } }],
+  "observability": { "enabled": true }
 }

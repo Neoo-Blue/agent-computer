@@ -7,7 +7,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: |
-          bash build.sh out "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME" ""
+          grep -q "^VERSION = '${GITHUB_REF_NAME#v}'" pc.py
+          bash build.sh out "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
           gh release create "$GITHUB_REF_NAME" out/* --title "$GITHUB_REF_NAME" --generate-notes --prerelease
         env: { GH_TOKEN: "${{ github.token }}" }
   install-the-release:
@@ -44,3 +45,16 @@ jobs:
     steps:
       - run: gh release edit "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --prerelease=false --latest
         env: { GH_TOKEN: "${{ github.token }}" }
+  update-an-old-one:
+    needs: publish
+    runs-on: windows-2025
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - shell: powershell
+        run: |
+          (Get-Content pc.py -Raw -Encoding UTF8) -replace "(?m)^VERSION = .*$", "VERSION = '0.0.1'" | Set-Content pc.py -Encoding UTF8 -NoNewline
+          $env:PC_UPDATE = '1'; powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1; $env:PC_UPDATE = $null
+          & "$HOME\.pc\bin\pc.exe" see  # looks for a new version by itself
+          $now = & "$HOME\.pc\bin\pc.exe" update; $now
+          if ("$now" -notlike "*$($env:GITHUB_REF_NAME.Substring(1)) is the newest*") { throw 'not updated' }

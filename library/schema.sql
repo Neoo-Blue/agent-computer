@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS seq (app TEXT, id TEXT, name TEXT, lang TEXT, body TEXT, open INTEGER, at INTEGER, PRIMARY KEY (app, id));
+CREATE TABLE IF NOT EXISTS label (app TEXT, name TEXT, open INTEGER, PRIMARY KEY (app, name));
+CREATE TABLE IF NOT EXISTS said (app TEXT, what TEXT, who TEXT, PRIMARY KEY (app, what, who));
+CREATE TABLE IF NOT EXISTS used (day TEXT PRIMARY KEY, n INTEGER);

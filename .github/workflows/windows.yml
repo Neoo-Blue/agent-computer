@@ -3,7 +3,7 @@ on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
 permissions: { contents: read }
 jobs:
   real-desktop:
-    strategy: { fail-fast: false, matrix: { os: [windows-2025], test: [notepad, blind, web, popup], include: [{ os: windows-2022, test: notepad }] } }
+    strategy: { fail-fast: false, matrix: { os: [windows-2025], test: [notepad, blind, web, website, popup, shelf], include: [{ os: windows-2022, test: notepad }] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:

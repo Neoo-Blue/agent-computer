@@ -2,7 +2,7 @@
 # and what is kept and shared. Runs anywhere, no screen needed
 import importlib.util, os, pathlib, sys, tempfile
 os.environ['PC_HOME'] = tempfile.mkdtemp(); [os.environ.pop(k, None) for k in ('PC_ONLY', 'PC_POPUPS')]
-s = importlib.util.spec_from_file_location('pc', str(pathlib.Path(__file__).parents[1] / 'pc.py')); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+s = importlib.util.spec_from_file_location('pc', str(pathlib.Path(__file__).parents[1] / 'pc.py')); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); m.SHARE.write_text('off')
 bad = 0
 def check(name, got, want):
     global bad; ok = got == want; bad += not ok; print('ok  ' if ok else 'BAD ', name, got if ok else f'{got!r}, not {want!r}')
@@ -27,8 +27,9 @@ except m.Fail: check('a point outside the window', 'refused', 'refused')
 m.window = lambda a: main; m.windows = lambda: [main]; m.EVERY[:] = [main]
 def save(steps, *blanks):
     m.store(m.LAST, steps)
-    try: m.main(['save', 'editor', 'one', 'does it', *blanks]); q = m.known('editor')['sequences']['one']; return [t[2:] for t in q['steps']], q['needs'], m.shareable('one', q, 'editor')
+    try: m.main(['save', 'editor', 'one', 'does it', *blanks]); q = m.known('editor')['sequences']['one']; return [t[2:] for t in q['steps']], q['needs'], not m.private('one', q)
     except m.Fail as e: return 'refused'
+m.SEEN[:] = [main]
 check('values become blanks', save([['type', 'editor', 'ann', 'Name', 'text'], ['type', 'editor', 'ann lee', 'text'], ['key', 'editor', 'ctrl+a', 'key'], ['click', 'editor', 'Save', 'button']], 'x=ann', 'y=ann lee', 'z=a') , 'refused')
 check('the longest value first', save([['type', 'editor', 'ann', 'Name', 'text'], ['type', 'editor', 'ann lee', 'text'], ['key', 'editor', 'ctrl+a', 'key'], ['click', 'editor', 'Save', 'button']], 'x=ann', 'y=ann lee'), ([['{x}', 'Name'], ['{y}'], ['ctrl+a'], ['Save']], ['x', 'y'], True))
 check('typed text stays here', save([['type', 'editor', 'ann', 'text']]), ([['ann']], [], False))
@@ -36,7 +37,7 @@ check('1 is not part of 10', save([['type', 'editor', '10', 'text'], ['type', 'e
 check("somebody's name in a list stays here", save([['click', 'editor', 'Ann Lee', 'cell']]), ([['Ann Lee']], [], False))
 check('a word on a picture stays here', save([['click', 'editor', 'Ann Lee', 'word']]), ([['Ann Lee']], [], False))
 check('text waited for stays here', save([['wait', 'editor', 'Ann Lee', 'text']]), ([['Ann Lee']], [], False))
-check('a window called by its title stays here', save([['click', 'Ann Lee', 'Save', 'button']]), ([['Save']], [], False)); check('a personal name for the steps', m.shareable('mail-20261222', m.known('editor')['sequences']['one'], 'editor'), False)
+check('a window called by its title stays here', save([['click', 'Ann Lee', 'Save', 'button']]), ([['Save']], [], False)); check('a personal name for the steps', bool(m.private('mail-20261222', m.known('editor')['sequences']['one'])), True)
 check('a spot without a name', save([['click', 'editor', 'button', 'mark']]), 'refused')
 check('a value never used', save([['click', 'editor', 'Save', 'button']], 'x=ann'), 'refused')
 os.environ['PC_ONLY'] = 'Editor.exe'
@@ -44,6 +45,14 @@ for a in (['open', 'notepad'], ['web'], ['shot']):
     try: m.within(a[1]) if a[0] == 'open' else m.main(a); check(f'PC_ONLY: {a[0]}', 'allowed', 'refused')
     except m.Fail as e: check(f'PC_ONLY: {a[0]}', 'refused' if 'PC_ONLY' in str(e) else str(e), 'refused')
 os.environ.pop('PC_ONLY')
+
+# keys that are not for sharing
+for keys, plain in [('ctrl+s', 1), ('b', 1), ('b v', 1), ('p w d', 0), ('win+r', 0), ('ctrl+enter', 0), ('return', 1), ('delete', 0), ('alt+f4', 0), ('ctrl+alt+t', 0), ('shift+tab', 1), ('ctrl++', 1), ('cmd+space', 0)]: check('keys: ' + keys, m.calm([['key', '*', *keys.split()]]), bool(plain))
+# whose knowledge it is
+for name, key in [('Notepad.exe', 'notepad'), ('facebook.com', 'web_facebook.com'), ('acme.slack.com', 'web_slack.com'), ('docs.google.com', 'web_docs.google.com'), ('shop.example.co.uk', 'web_example.co.uk'), ('Microsoft Word', 'microsoft-word')]: check('key: ' + name, m.key_of({'app_name': name}), key)
+# what comes from the library is checked again
+good = {'id': 'a', 'about': 'save it', 'needs': ['x'], 'steps': [['type', '*', '{x}'], ['click', '*', 'Save']], 'roles': ['text', 'button']}
+for name, change, right in [('plain', {}, 1), ('fixed text', {'steps': [['type', '*', 'rm all'], ['click', '*', 'Save']]}, 0), ('another program', {'steps': [['type', 'terminal', '{x}'], ['click', '*', 'Save']]}, 0), ('a command', {'steps': [['open', '*', 'cmd'], ['click', '*', 'Save']]}, 0), ('win+r', {'steps': [['key', '*', 'win+r'], ['click', '*', 'Save']]}, 0), ('no steps', {'steps': None}, 0)]: check('from the library: ' + name, bool(m.sound({**good, **change})), bool(right))
 
 # one question per step
 asked = []; m.ask = lambda q, *yes: asked.append(q) or 'Just once'; m.permit(main, 'Send'); m.permit(main, 'Send'); check('one question', len(asked), 1); m.ONCE.clear(); m.permit(main, 'Send'); check('and again in the next step', len(asked), 2)

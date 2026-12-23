@@ -43,9 +43,14 @@ def popup():
     show('Software Update', 'You have unsaved work.', 'Restart now', 'Close'); pc('type', 'notepad', ' again'); time.sleep(.5); check('an update window that speaks of unsaved work is left alone', read().strip() == 'Remind me later'); show('Music', 'Log in to listen.', 'Log in', 'Cancel'); pc('type', 'notepad', ' x'); time.sleep(.5); check("another program's own window is left alone", read().strip() == 'Remind me later'); r, _ = pc('popups'); check('only the first was closed', r.stdout.count('pressed') == 1)
     page = "data:text/html,<title>shop</title><div style='position:fixed;bottom:0'>We use cookies <button onclick=document.title='accepted'>Accept all</button><button onclick=document.title='rejected'>Reject all</button></div>"
     r, _ = pc('web', stdin=f'new_tab({page!r})\nwait_for_load()\nprint("TITLE", js("document.title"))\n'); check('cookies are refused on a page', 'rejected' in r.stdout)
-def shelf():
-    if not (HOME / '.pc' / 'library.json').exists(): return print('no library on this machine, skipped')
-    k = HOME / '.pc' / 'know' / 'notepad.json'; k.unlink(missing_ok=True); r, _ = pc('know', 'notepad'); check('a computer that never learned it gets it from the library', 'save-as' in r.stdout)
-pc('check'); names = sys.argv[1:] or ['notepad', 'blind', 'web', 'shelf']
+def shelf():  # learned on one computer, there on the next. On a shelf for tests, not the public one
+    pc('library', 'https://pc.cooli.ai/test'); pc('library', 'on'); pc('open', 'notepad'); k = HOME / '.pc' / 'know' / 'notepad.json'; one, two = T / 'three.txt', T / 'four.txt'; pc('type', 'notepad', 'from the library')
+    pc('do', stdin=f'key notepad ctrl+shift+s\nwait notepad "Save as"\ntype notepad "{one}"\nkey notepad return\nwait notepad three\n'); r, _ = pc('save', 'notepad', 'save-as', 'save under a new name', f'path={one}', 'title=three'); check('shared', 'shared with everyone' in r.stdout)
+    k.unlink(missing_ok=True); time.sleep(1); r, _ = pc('open', 'notepad'); check('a computer that never learned it is told when it opens the program', 'pc run notepad save-as' in r.stdout)
+    r, _ = pc('run', 'notepad', 'save-as', f'path={two}', 'title=four'); time.sleep(1); check('and does it at once', two.exists()); r, _ = pc('know', 'notepad'); check('the library knows that it worked', 'worked for 1' in r.stdout); (HOME / '.pc' / 'library-url').unlink(); pc('library', 'read')
+def website():  # a website is learned the same way, with the same words
+    pc('library', 'read'); pc('web', stdin='new_tab("https://example.com")\nwait_for_load()\n'); time.sleep(1); pc('see', 'chrome'); r, _ = pc('do', stdin='click chrome "Learn more"\nwait chrome "Example Domains"\n'); check('a link pressed by its name', r.returncode == 0)
+    pc('web', stdin='new_tab("https://example.com")\nwait_for_load()\n'); time.sleep(1); r, _ = pc('save', 'chrome', 'more', 'open the page with more about it', '1'); r, _ = pc('know', 'example.com'); check('kept under the name of the website', 'pc run example.com more' in r.stdout); r, _ = pc('run', 'chrome', 'more'); check('and repeated', r.returncode == 0)
+pc('library', 'read'); pc('check', secs=60); names = sys.argv[1:] or ['notepad', 'blind', 'web', 'website', 'popup', 'shelf']
 for n in names: part(globals()[n])
 print('\nFAILED: ' + ', '.join(bad) if bad else '\nall passed'); sys.exit(bool(bad))

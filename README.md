@@ -18,6 +18,8 @@ Then open a **new** terminal, start `claude`, and say what you want, for example
 
 > Use this computer: open Notepad, write a shopping list and save it to my Documents.
 
+It keeps itself up to date: once a day, at the start of a call, it looks for a new release here and installs it, which takes a few seconds. `pc update` does it now, `pc update off` stops it.
+
 Everything goes into `%USERPROFILE%\.pc`, plus the guide in `.claude\skills\pc` and `.agents\skills\pc`, and one entry in your user PATH. Delete those to remove it. No administrator rights are needed. `pc check` tells you whether everything works.
 
 You need Windows 10 or 11 and, for web pages, Chrome or Edge.
@@ -33,6 +35,7 @@ You need Windows 10 or 11 and, for web pages, Chrome or Edge.
 | `pc save` / `pc run` | keeps those steps with blanks for what was typed, and repeats them later |
 | `pc web` | drives a browser of its own, where you sign in once |
 | `pc popups` | lists the popups it dealt with |
+| `pc update` | gets the newest version |
 
 Run `pc` alone for the full list.
 
