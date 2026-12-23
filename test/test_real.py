@@ -25,7 +25,7 @@ def blind():
     p = subprocess.Popen([PC, 'click', 'Blind App', 'SEND'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace'); time.sleep(12)
     ad = str(BIN / 'agent-desktop'); w = [x for x in json.loads(subprocess.run([ad, 'list-windows'], capture_output=True, encoding='utf-8').stdout)['data'] if x['title'] == 'pc asks']
     check('SEND asks the person first', bool(w) and 'clicked SEND' not in read()); r, _ = pc('see'); check('the question window is hidden from agents', 'pc asks' not in r.stdout)
-    if w: subprocess.run([ad, '--headed', 'press', 'alt+f4', '--window-id', w[0]['id']], capture_output=True)
+    u = __import__('ctypes').windll.user32; u.PostMessageW(u.FindWindowW(None, 'pc asks'), 0x10, 0, 0)  # the person closes the question without an answer
     print('   ', p.communicate(timeout=130)[0][:400]); check('no answer means no', p.returncode == 1 and 'clicked SEND' not in read())
     p = subprocess.Popen([PC, 'click', 'Blind App', '308,203'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace'); time.sleep(10)
     w = [x for x in json.loads(subprocess.run([ad, 'list-windows'], capture_output=True, encoding='utf-8').stdout)['data'] if x['title'] == 'pc asks']; check('pressing that spot asks too', bool(w) and 'clicked SEND' not in read())

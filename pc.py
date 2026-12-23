@@ -400,7 +400,7 @@ def press(verb, app, name, secs=3):
     permit(w, n.get('name'))
     says = '' if clean(n.get('name')) == clean(name) else f' (it says "{n.get("name")}")'
     if n['role'] == 'word': beside(w, *n['at']); return at(w, *n['at']) + f' (read "{n["name"]}" on the picture)', 'word'
-    try: return act(cmd, ref_id=n['ref_id']) + says, n['role']
+    try: return act(cmd, ref_id=n['ref_id'], timeout_ms=2000 if n['role'] == 'link' else None) + says, n['role']  # a link that opens a new page is waited for as long as this
     except Fail as e:
         if e.sent: raise
         b, o = n.get('bounds'), w['bounds']  # it can be seen but not pressed by name: press the spot

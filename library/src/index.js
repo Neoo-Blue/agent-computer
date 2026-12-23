@@ -60,7 +60,7 @@ Answer with JSON only, one word for every number you were given: {"texts":{"1":"
 
 // how many different people (networks) said something
 const COUNT = what => `(SELECT COUNT(*) FROM said WHERE said.app = s.app AND said.what = '${what}:' || s.id)`;
-const OPEN = `SELECT s.*, ${COUNT("seq")} people, ${COUNT("ok")} worked, ${COUNT("bad")} failed FROM seq s WHERE s.open = 1`;
+const OPEN = `SELECT s.*, ${COUNT("seq")} people, ${COUNT("ok")} worked, ${COUNT("bad")} failed FROM seq s WHERE 1`;
 const good = r => !(r.failed >= 2 && r.failed > r.worked);
 function shelf(rows, labels) {
   const sequences = {};  // of several with the same name the one that worked for the most people
@@ -70,30 +70,33 @@ function shelf(rows, labels) {
   }
   return { sequences, controls: labels.map(l => l.name) };
 }
+// Only what is public is written down. Of what has to wait, just a fingerprint is kept; the words come again with the second person
 async function add(env, app, who, b) {
-  const out = { shared: [], waiting: [], refused: {} }, lang = /^[a-z]{2}$/.test(b?.lang) ? b.lang : "en", DB = env.DB, fresh = [];
+  const out = { shared: [], waiting: [], refused: {} }, lang = /^[a-z]{2}$/.test(b?.lang) ? b.lang : "en", DB = env.DB, fresh = [], todo = [];
   for (const [name, s] of Object.entries(b?.sequences ?? {}).slice(0, 5)) {
-    const why = wrong(name, s); if (why) { out.refused[name] = why; continue; }
-    const body = { about: s.about, needs: s.needs, steps: s.steps, roles: s.roles }; fresh.push({ name, body, id: await hex(JSON.stringify([name, lang, s.steps])) });
+    const why = wrong(name, s); if (why) { out.refused[name.slice(0, 60)] = why; continue; }
+    fresh.push({ name, body: { about: s.about, needs: s.needs, steps: s.steps, roles: s.roles }, id: await hex(JSON.stringify([name, lang, s.steps])) });
   }
   const labels = [...new Set((Array.isArray(b?.controls) ? b.controls : []).filter(c => text(c, 48)))].slice(0, 300);
-  const have = new Map((await DB.prepare("SELECT id, open FROM seq WHERE app = ?").bind(app).all()).results.map(r => [r.id, r.open]));
-  const known = new Set((await DB.prepare("SELECT name FROM label WHERE app = ? AND open = 1").bind(app).all()).results.map(r => r.name));
-  const ask = fresh.filter(f => !have.get(f.id)), pressed = f => f.body.steps.flatMap(t => t[0] === "key" ? [] : t.slice(2).filter(q => !blank(q)));
+  const have = new Set((await DB.prepare("SELECT id FROM seq WHERE app = ?").bind(app).all()).results.map(r => r.id));
+  const known = new Set((await DB.prepare("SELECT name FROM label WHERE app = ?").bind(app).all()).results.map(r => r.name));
+  const ask = fresh.filter(f => !have.has(f.id)), pressed = f => f.body.steps.flatMap(t => t[0] === "key" ? [] : t.slice(2).filter(q => !blank(q)));
   const texts = [...new Set([...ask.flatMap(pressed), ...labels])].filter(x => !known.has(x));
   const v = await judge(env, app, texts, ask.map(f => `${f.name}: ${f.body.about}`)), plain = new Set([...known, ...texts.filter((_, i) => v.texts[i])]);
-  const now = Date.now(), todo = [], said = what => todo.push(DB.prepare("INSERT OR IGNORE INTO said VALUES (?, ?, ?)").bind(app, what, who));
+  const said = what => todo.push(DB.prepare("INSERT OR IGNORE INTO said VALUES (?, ?, ?)").bind(app, what, who));
+  const others = async what => (await DB.prepare("SELECT COUNT(*) n FROM said WHERE app = ? AND what = ? AND who <> ?").bind(app, what, who).first("n")) > 0;
   for (const f of fresh) {
-    const i = ask.indexOf(f), verdict = i < 0 ? "ok" : v.abouts[i];
+    const i = ask.indexOf(f), verdict = i < 0 ? "ok" : v.abouts[i], what = `seq:${f.id}`;
     if (verdict === "order") { out.refused[f.name] = "description"; continue; }
-    const others = await DB.prepare("SELECT COUNT(*) n FROM said WHERE app = ? AND what = ? AND who <> ?").bind(app, `seq:${f.id}`, who).first("n");
-    const open = i < 0 || (verdict === "ok" && pressed(f).every(x => plain.has(x))) || others > 0;
-    said(`seq:${f.id}`); (open ? out.shared : out.waiting).push(f.name);
-    todo.push(DB.prepare("INSERT INTO seq VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (app, id) DO UPDATE SET open = MAX(open, excluded.open)").bind(app, f.id, f.name, lang, JSON.stringify(f.body), +open, now));
+    said(what);
+    if (i < 0 || (verdict === "ok" && pressed(f).every(x => plain.has(x))) || await others(what)) {
+      out.shared.push(f.name); todo.push(DB.prepare("INSERT OR IGNORE INTO seq VALUES (?, ?, ?, ?, ?, ?)").bind(app, f.id, f.name, lang, JSON.stringify(f.body), Date.now()));
+    } else out.waiting.push(f.name);
   }
-  for (const l of labels) {
-    said(`label:${l}`);
-    todo.push(DB.prepare("INSERT INTO label VALUES (?1, ?2, ?3) ON CONFLICT (app, name) DO UPDATE SET open = MAX(open, excluded.open, (SELECT COUNT(*) > 1 FROM said WHERE app = ?1 AND what = 'label:' || ?2))").bind(app, l, +plain.has(l)));
+  for (const l of labels.filter(l => !known.has(l))) {
+    const what = `label:${await hex(l)}`; let open = plain.has(l);
+    if (!open) { open = await others(what); said(what); }
+    if (open) todo.push(DB.prepare("INSERT OR IGNORE INTO label VALUES (?, ?)").bind(app, l));
   }
   if (todo.length) await DB.batch(todo);
   return out;
@@ -103,14 +106,14 @@ export default {
     const path = decodeURIComponent(new URL(req.url).pathname), DB = env.DB;
     if (path === "/") return Response.redirect("https://github.com/Neoo-Blue/agent-computer/tree/main/library", 302);
     if (path === "/v1/all" && req.method === "GET") {
-      const all = {}, rows = (await DB.prepare(`${OPEN} AND s.app NOT LIKE 'test:%'`).all()).results, labels = (await DB.prepare("SELECT app, name FROM label WHERE open = 1 AND app NOT LIKE 'test:%' ORDER BY name").all()).results;
+      const all = {}, rows = (await DB.prepare(`${OPEN} AND s.app NOT LIKE 'test:%'`).all()).results, labels = (await DB.prepare("SELECT app, name FROM label WHERE app NOT LIKE 'test:%' ORDER BY name").all()).results;
       for (const app of new Set([...rows, ...labels].map(r => r.app))) all[app] = shelf(rows.filter(r => r.app === app), labels.filter(l => l.app === app));
       return Response.json(all, { headers: { "Cache-Control": "public, max-age=300" } });
     }
     const m = path.match(/^(?:\/test)?\/v1\/(windows|mac|linux|web)\/([\w\u4e00-\u9fff.-]{1,80}?)(\/ran)?$/);
     if (!m) return new Response("Not found", { status: 404 });
     const app = `${path.startsWith("/test") ? "test:" : ""}${m[1]}/${m[2].toLowerCase()}`;  // /test is a shelf of its own for trying things out
-    if (req.method === "GET" && !m[3]) return Response.json(shelf((await DB.prepare(`${OPEN} AND s.app = ?`).bind(app).all()).results, (await DB.prepare("SELECT name FROM label WHERE app = ? AND open = 1 LIMIT 1500").bind(app).all()).results));
+    if (req.method === "GET" && !m[3]) return Response.json(shelf((await DB.prepare(`${OPEN} AND s.app = ?`).bind(app).all()).results, (await DB.prepare("SELECT name FROM label WHERE app = ? LIMIT 1500").bind(app).all()).results));
     if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
     const ip = req.headers.get("CF-Connecting-IP") ?? "", net = ip.includes(":") ? ip.split(":").slice(0, 4).join(":") : ip;
     if (!(await env.LIMIT.limit({ key: net })).success) return new Response("Too many", { status: 429 });
