@@ -42,6 +42,7 @@ try {
     Unpack ad.tgz "https://github.com/vercel-labs/agent-desktop/releases/download/v1.4.1/agent-desktop-v1.4.1-$cpu-pc-windows-msvc.tar.gz" $adSha
   }
   Write-Host '2/4 the pc command and its guide'
+  Remove-Item $app -Recurse -Force; New-Item -ItemType Directory $app | Out-Null  # what the last build left there would be used again
   foreach ($f in 'pc.py', 'pyproject.toml') { Fetch "$from/$f" $want[$f] "$app\$f" }
   if (-not (Test-Path $py)) { Run "$bin\uv.exe" venv --python 3.12 "$root\py" }
   Run "$bin\uv.exe" pip install --python $py --reinstall-package agent-computer $app

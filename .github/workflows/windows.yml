@@ -28,7 +28,8 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1; if ($LASTEXITCODE) { throw 'install' }
           $now = & "$bin\pc.exe" check; $now; $want = (Select-String "^VERSION = '(.*)'" pc.py).Matches[0].Groups[1].Value
           if ("$now" -notlike "*pc $want *") { throw 'still the old one' }
-          Remove-Item "$HOME\.pc\tools.txt"; Remove-Item "$bin\uv.exe" -ErrorAction SilentlyContinue; $held | ForEach-Object { $_.Close() }  # and once more with the tools themselves replaced while one of them runs
-          Set-Content "$HOME\.pc\tools.txt" 'older'; $run = Start-Process "$bin\uvx.exe" -ArgumentList '--from','cowsay','python','-c','"import time; time.sleep(60)"' -PassThru -WindowStyle Hidden; Add-Content "$bin\uvx.exe" ' ' -ErrorAction SilentlyContinue
+          $held | ForEach-Object { $_.Close() }
+          $run = Start-Process "$bin\uv.exe" -ArgumentList 'run','--no-project','--python','3.12','python','-c','"import time; time.sleep(100)"' -PassThru -WindowStyle Hidden; Start-Sleep 4; if ($run.HasExited) { throw 'uv does not run' }
+          Set-Content "$HOME\.pc\tools.txt" 'other tools'  # as if this version came with new ones, while one of the old runs
           powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1; if ($LASTEXITCODE) { throw 'second install' }
           Get-ChildItem $bin | Select-Object Name, Length
