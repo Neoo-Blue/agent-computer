@@ -38,14 +38,15 @@ Run `pc` alone for the full list.
 
 **Commands, keyboard and mouse work together.** For each step the agent takes what is fastest and sure: a command to look something up or check a file, keys for shortcuts and typing, a click for a dialog, words read from the picture when a program shows no buttons. All of it can go into one call. Many steps run in the background; some need the real mouse and the window in front.
 
-**Popups.** Nagging windows that appear during the work (updates, tips, ratings) are answered with "later" or "not now". On web pages, cookie banners and offers are refused or closed. It never agrees to anything, and never presses "close" or "cancel" on a program's window. Windows about saving, deleting, paying or permission are left alone, and so are all windows that were open before the work began. `pc popups off` turns it off.
+**Popups.** Nagging windows that appear during the work (updates, tips, ratings) are answered with "later" or "not now". On web pages, cookie banners and offers are refused or closed. It never agrees to anything, and never presses "close" or "cancel" on a program's window. Meeting reminders and windows about saving, deleting, paying or permission are left alone, and so are all windows that were open before the work began. `pc popups off` turns it off.
 
-**What it learns** stays on your computer, unless you set up [your own library](library), a small Cloudflare Worker that shares it between your computers. Shared are the names of buttons, menus and fields, the order of the steps, and the short description the agent wrote. Typed text is shared only as a blank such as `{path}`. Steps that press a cell, a tab or a word on a picture stay on your computer, and so does anything that looks like an address, a longer number or a file name. It cannot tell that the name on a button is a person's.
+**What it learns** stays on your computer, unless you set up [your own library](library), a small Cloudflare Worker that shares it between your computers. Shared are the names of buttons, menus and fields, the order of the steps, and the short name and description the agent gave them. Typed text is shared only as a blank such as `{path}`. Steps that press a cell, a tab or a word on a picture stay on your computer, and so does anything that looks like an address, a longer number or a file name. It cannot tell that the name on a button is a person's.
 
 ## Safety
 
 - Before pressing a button that pays, sends or deletes in a program, a window asks you: No, Just once, or Always here. It goes by the words on the button, in English, Chinese, Japanese, Korean, Russian, German, French, Spanish, Portuguese and Italian. **It does not cover keyboard shortcuts such as ctrl+enter, nor web pages.** There only the guide tells the agent to ask you first.
-- `pc yolo on` turns those questions off. An agent can then do anything you can do. Use it on a computer where that is acceptable.
+- `pc yolo on` turns those questions off, after asking you once. An agent can then do anything you can do. Use it on a computer where that is acceptable.
+- These questions protect against mistakes, not against an agent that wants to get around them: it has a shell and runs with your rights.
 - Passwords, codes and CAPTCHAs are left to you. It does not try to get past checks that ask whether you are a person.
 - `PC_ONLY=notepad,excel`, set before the agent starts, keeps `pc` to those programs. It is a guard rail against mistakes, not a lock: an agent with a shell can still do other things there.
 - What an agent reads on the screen goes to the AI service that runs the agent.

@@ -30,7 +30,7 @@ def blind():
     p = subprocess.Popen([PC, 'click', 'Blind App', '308,203'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace'); time.sleep(10)
     w = [x for x in json.loads(subprocess.run([ad, 'list-windows'], capture_output=True, encoding='utf-8').stdout)['data'] if x['title'] == 'pc asks']; check('pressing that spot asks too', bool(w) and 'clicked SEND' not in read())
     subprocess.run(['taskkill', '/PID', str(p.pid), '/T', '/F'], capture_output=True); time.sleep(1)
-    pc('yolo', 'on'); pc('click', 'Blind App', 'SEND'); time.sleep(.5); check('YOLO does not ask', 'clicked SEND' in read()); pc('yolo', 'off')
+    (HOME / '.pc' / 'yolo').touch(); pc('click', 'Blind App', 'SEND'); time.sleep(.5); check('YOLO does not ask', 'clicked SEND' in read()); pc('yolo', 'off')
 def web():
     code = 'new_tab("https://example.com")\nwait_for_load()\nprint(js("document.title"), "|", js("navigator.platform"), "|", js("navigator.userAgentData.platform"))\n'
     r, _ = pc('web', stdin=code); check('browser: opened a page and read it', 'Example Domain' in r.stdout); pc('web-as', 'mac'); r, _ = pc('web', stdin=code); check('websites are told Mac', 'macOS' in r.stdout); pc('web-as', 'real')

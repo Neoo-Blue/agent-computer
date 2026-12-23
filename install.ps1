@@ -31,7 +31,9 @@ try {
   foreach ($f in 'pc.py', 'pyproject.toml') { Fetch "$from/$f" $want[$f] "$app\$f" }
   if (-not (Test-Path $py)) { Run "$bin\uv.exe" venv --python 3.12 "$root\py" }
   Run "$bin\uv.exe" pip install --python $py --reinstall-package agent-computer $app
-  Copy-Item "$root\py\Scripts\pc.exe" "$bin\pc.exe" -Force
+  Get-ChildItem "$bin\*.old" | Remove-Item -ErrorAction SilentlyContinue
+  if (Test-Path "$bin\pc.exe") { Move-Item "$bin\pc.exe" "$bin\pc-$(Get-Random).old" }  # may be running; it can be renamed but not replaced
+  Copy-Item "$root\py\Scripts\pc.exe" "$bin\pc.exe"
   foreach ($f in 'pc.cmd', 'pc', 'pc.py') { if (Test-Path "$bin\$f") { Remove-Item "$bin\$f" } }  # from earlier versions
   $guide = if (Test-Path "$from/skill/SKILL.md") { "$from/skill/SKILL.md" } else { "$from/SKILL.md" }
   foreach ($d in "$me\.claude\skills\pc", "$me\.agents\skills\pc") { New-Item -ItemType Directory -Force $d | Out-Null; Fetch $guide $want['SKILL.md'] "$d\SKILL.md" }
@@ -43,7 +45,7 @@ try {
   $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true); $p = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
   if (($p -split ';') -notcontains $bin) {
     $key.SetValue('Path', ((@($p.TrimEnd(';'), $bin) | Where-Object { $_ }) -join ';'), 'ExpandString')
-    [Environment]::SetEnvironmentVariable('PC_HELLO', '1', 'User'); [Environment]::SetEnvironmentVariable('PC_HELLO', $null, 'User')  # tells Windows that the variables changed
+    [Environment]::SetEnvironmentVariable('PC_HELLO', '1', 'User'); [Environment]::SetEnvironmentVariable('PC_HELLO', [NullString]::Value, 'User')  # tells Windows that the variables changed
   }
   $key.Close(); if (($env:Path -split ';') -notcontains $bin) { $env:Path = "$env:Path;$bin" }
   Write-Host '4/4 check'
@@ -51,5 +53,5 @@ try {
   Write-Host ''
   Write-Host 'Ready. Open a NEW terminal, start claude, and say for example:'
   Write-Host '  Use this computer: open Notepad, write a shopping list and save it to my Documents.'
-} finally { foreach ($k in $old.Keys) { [Environment]::SetEnvironmentVariable($k, $old[$k]) } }
+} finally { foreach ($k in $old.Keys) { if ($null -eq $old[$k]) { Remove-Item "Env:$k" } else { [Environment]::SetEnvironmentVariable($k, $old[$k]) } } }
 }

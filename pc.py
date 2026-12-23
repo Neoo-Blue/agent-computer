@@ -21,7 +21,7 @@
   pc wake                    wake the screen; opens it when it has no password
   pc yolo on|off             on: nothing asks the person        pc allowed   what the person has allowed; pc allowed none takes it back
   pc agent claude|codex|opencode TASK   start an agent that uses this computer        pc check   is everything working"""
-import atexit, difflib, json, os, pathlib, re, shlex, shutil, subprocess, sys, threading, time, urllib.error, urllib.request
+import atexit, difflib, json, locale, os, pathlib, re, shlex, shutil, subprocess, sys, threading, time, urllib.error, urllib.request
 WIN, MAC = sys.platform == 'win32', sys.platform == 'darwin'
 SYS = 'windows' if WIN else 'mac' if MAC else 'linux'
 HOME = pathlib.Path.home(); ROOT = pathlib.Path(os.environ.get('PC_HOME') or HOME / '.pc'); BIN = ROOT / 'bin'
@@ -139,13 +139,13 @@ def controls(w, menus=False):
         if p: return p
         raise
 def clean(s): return re.sub(r'\s+', ' ', re.sub(r'[\u2010-\u2015]', '-', re.sub(r'[\u200e\u200f&]|\.\.\.|\u2026|\t.*$', '', str(s or ''))).replace('\u2019', "'")).strip().rstrip(':：').lower()
-NOT = {"don't", 'dont', 'not', 'no', 'never', 'without', 'off', 'disable', 'stop', 'cancel', 'deny', 'block', 'delete', 'remove'}
+NOT = {"don't", 'dont', 'not', 'no', 'never', 'without', 'off', 'disable', 'stop', 'cancel', 'deny', 'block', 'delete', 'remove', 'nicht', 'kein', 'keine', 'ne', 'pas', 'non', 'não', 'не'}
 def near(n, t):  # how well the name on the screen fits the one asked for, 0 to 3. One that says the opposite never fits, nor one with another number
     if t == n: return 3
     if t.replace(' ', '') == n.replace(' ', ''): return 2.4
     if len(n) < (3 if n.isascii() else 2): return 0
     a, b = re.findall(r"[\w']+", n), re.findall(r"[\w']+", t)
-    if (set(b) - set(a)) & NOT or re.search('不|勿|禁|停|取消|删|刪|关闭|關閉|未|无|無', t.replace(n, '') if n in t else ''): return 0
+    if (set(b) - set(a)) & NOT or re.search('不|勿|禁|停|取消|删|刪|关闭|關閉|未|无|無|しない|(?<!\\w)안(?!\\w)', t.replace(n, '') if n in t else ''): return 0
     if re.search(r'(?<!\w)' + re.escape(n) + r'(?!\w)', t) if n.isascii() else n in t: return 2 if t.startswith(n) else 1.5
     if set(n.split()) <= set(t.split()): return 1.2
     # a slip in typing or reading: as many words, each beginning alike and nearly the same
@@ -169,6 +169,10 @@ def shot(w=None):
     for old in sorted(TMP.glob('shot-*.png'))[:-12]: old.unlink(missing_ok=True)
     ad('screenshot', output_path=p, **({'window_id': w['id']} if w else {'screen': 0}))
     if MAC and w: subprocess.run([str(BIN / 'hand'), 'trim', p, str(w['bounds']['width'])], check=True)  # cut the shadow, so points match the window
+    if WIN and w:  # a screen set to 125% or more: the picture is made as large as the window, so that a point in it is a point in the window
+        from PIL import Image
+        with Image.open(p) as im: big = im.copy() if not .9 < im.width / max(w['bounds']['width'], 1) < 1.1 else None
+        if big: big.resize((int(w['bounds']['width']), int(w['bounds']['height'])), Image.LANCZOS).save(p)
     return p
 def words(p):
     out = []
@@ -198,35 +202,42 @@ def words(p):
 RISKY = re.compile(r"\b(pay|payment|buy|purchase|donate|(place|submit|complete|confirm) (your |the |my )?order|order now|check ?out|subscribe|send|post|publish|tweet|transfer|delete|remove|erase|unsubscribe|uninstall|empty (the )?(trash|(recycle )?bin)"
     r"|(ab)?senden|löschen|entfernen|kaufen|(be)?zahlen|bestellen|überweisen|envoyer|supprimer|acheter|payer|commander|publier|virer|enviar|eliminar|borrar|comprar|pagar|publicar|excluir|apagar|invia|elimina|acquista|paga|pubblica|отправить|удалить|купить|оплатить|заказать)\b"
     r"|支付|付款|购买|購買|下单|下單|转账|轉帳|结账|結帳|发送|發送|傳送|送出|发布|發佈|删除|刪除|移除|清空|卸载|送信|削除|購入|注文|支払|投稿|보내기|전송|삭제|결제|구매|주문", re.I)
-PLAIN = {'yes', 'ok', 'confirm', 'submit', 'continue', 'proceed', 'ja', 'oui', 'sí', 'si', 'sim', 'да', 'はい', '예', '확인', '是', '确定', '確定', '确认', '確認', '好', '继续', '繼續', '提交'}  # these say nothing: go by the window's title
+PLAIN = {'yes', 'ok', 'confirm', 'submit', 'continue', 'proceed', 'ja', 'oui', 'sí', 'si', 'sì', 'sim', 'да', 'はい', '예', '확인', '是', '确定', '確定', '确认', '確認', '好', '继续', '繼續', '提交'}  # these say nothing: go by the window's title
 def beside(w, x, y):  # pressed by position: what is written there may be a send or pay button
     b = w['bounds']
     if not (0 <= x < b['width'] and 0 <= y < b['height']): raise Fail(f'{x},{y} is outside the window, which is {int(b["width"])} by {int(b["height"])}')
     if YOLO.exists(): return
     for c in words(shot(w)):
         if abs(c['at'][0] - x) < 90 and abs(c['at'][1] - y) < 22 and len(c['name']) < 60: permit(w, c['name'])
-def risk(w, name): return RISKY.search(w['title'] if clean(name) in PLAIN else name or '')
+def risk(w, name):  # without the (Y) at the end, and without the gaps the text reader leaves between Chinese, Japanese and Korean signs
+    n = re.sub(r'(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7a3])\s+(?=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7a3])', '', re.sub(r'\s*[(（]\w[)）]\s*$', '', name or ''))
+    return RISKY.search(w['title'] if clean(n) in PLAIN else n)
+ONCE = set()  # what "Just once" was said to, until the step is over
+def ask(q, *yes):  # our own question window; no answer means no
+    a = 'No'
+    if MAC:
+        names = ', '.join(f'"{x}"' for x in ('No', *yes)); r = subprocess.run(['osascript', '-e', 'on run a', '-e', f'display dialog (item 1 of a) with title "{ASKS}" buttons {{{names}}} default button "No" giving up after 100', '-e', 'end run', q], capture_output=True, text=True).stdout
+        a = next((x for x in yes if f'returned:{x}' in r), 'No')
+    elif WIN or os.environ.get('DISPLAY'):
+        import tkinter as tk
+        t = tk.Tk(); t.title(ASKS); t.attributes('-topmost', True); got = ['No']; tk.Label(t, text=q, font=('', 12), wraplength=460, justify='left', padx=24, pady=20).pack(); f = tk.Frame(t, pady=14); f.pack()
+        for x in ('No', *yes): tk.Button(f, text=x, width=13, command=lambda x=x: (got.__setitem__(0, x), t.destroy())).pack(side='left', padx=6)
+        t.after(100000, t.destroy); t.mainloop(); a = got[0]
+    return a
 def permit(w, name):
     m = risk(w, name)
     if not m or YOLO.exists(): return
     app = w['app_name'].lower().removesuffix('.exe'); key = f'{app}|{m[0].lower()}'; ok = load(ALLOW, {})
-    if key in ok: return
-    q = f'The AI wants to press "{name[:80]}" in {w["app_name"]}.\n\n{w["title"][:100]}'; a = 'no'
-    if MAC:
-        r = subprocess.run(['osascript', '-e', 'on run a', '-e', f'display dialog (item 1 of a) with title "{ASKS}" buttons {{"No", "Just once", "Always here"}} default button "No" giving up after 100', '-e', 'end run', q], capture_output=True, text=True).stdout
-        a = 'always' if 'Always' in r else 'once' if 'Just once' in r else 'no'
-    elif WIN or os.environ.get('DISPLAY'):
-        import tkinter as tk
-        t = tk.Tk(); t.title(ASKS); t.attributes('-topmost', True); got = ['no']; tk.Label(t, text=q, font=('', 12), wraplength=460, justify='left', padx=24, pady=20).pack(); f = tk.Frame(t, pady=14); f.pack()
-        for lab, v in (('No', 'no'), ('Just once', 'once'), ('Always here', 'always')): tk.Button(f, text=lab, width=13, command=lambda v=v: (got.__setitem__(0, v), t.destroy())).pack(side='left', padx=6)
-        t.after(100000, t.destroy); t.mainloop(); a = got[0]
-    if a == 'always': ok[key] = time.strftime('%Y-%m-%d'); store(ALLOW, ok)
-    if a == 'no': raise Fail(f'the person did not allow "{name}". Do not look for another way: tell them what is ready and stop')
+    if key in ok or key in ONCE: return
+    q = f'The AI wants to press "{name[:80]}" in {w["app_name"]}.\n\n{w["title"][:100]}'; a = ask(q, 'Just once', 'Always here')
+    if a == 'Always here': ok[key] = time.strftime('%Y-%m-%d'); store(ALLOW, ok)
+    if a == 'Just once': ONCE.add(key)
+    if a == 'No': raise Fail(f'the person did not allow "{name}". Do not look for another way: tell them what is ready and stop')
 
 # ---- popups nobody asked for. Fixed rules, no model, so it takes no time. Only ever refuses or postpones; never agrees, never types
 NAG = re.compile(r"\b(sign in|log ?in|updates?|upgrade|new version|restart|what.?s new|new features?|welcome|take a tour|tips?|did you know|rate|review|feedback|survey|trial|subscri\w+|newsletter|notifications?|default (browser|app)|recommended|back ?up|sync|activate|expire[sd]?|expiring)\b|登录|更新|升级|新版本|重启|重新启动|新功能|欢迎|小贴士|评分|评价|反馈|试用|订阅|通知|默认浏览器|激活|过期|备份", re.I)
 MATTERS = re.compile(r"\b(save|unsaved|changes|lose|lost|delete|remove|replace|overwrite|discard|pay|purchase|send|allow|permission|administrator|error|failed|virus|threat)\b|保存|更改|丢失|删除|替换|覆盖|支付|付款|发送|允许|权限|管理员|错误|失败|病毒", re.I)
-LATER = ('not now', 'remind me later', 'maybe later', 'later', 'ask me later', 'no thanks', 'no, thanks', 'skip', 'dismiss', '以后再说', '稍后提醒我', '稍后', '以后', '暂不', '不用了', '跳过')
+LATER = ('not now', 'remind me later', 'maybe later', 'later', 'ask me later', 'no thanks', 'no, thanks', '以后再说', '稍后提醒我', '稍后', '以后', '暂不', '不用了')  # not "dismiss": that ends a meeting reminder
 FRAME = ('close', 'minimize', 'maximize', 'restore', 'zoom', 'full screen', 'system', '关闭', '最小化', '最大化', '还原')
 CLOSED = ROOT / 'popups.json'; NOPOP = ROOT / 'popups-off'; LEFT = {}
 def popups(app, target=None, blocked=False):  # small windows lying over the APP that came up during the work. Returns how many it closed
@@ -279,9 +290,9 @@ def library(app, put=None):  # the shared shelf: look there first, put back what
     if not c.get('url'): return None
     try: return json.loads(urllib.request.urlopen(urllib.request.Request(f"{c['url']}/v1/{SYS}/{app}", None if put is None else json.dumps(put).encode(), {'Authorization': 'Bearer ' + c['code'], 'Content-Type': 'application/json', 'User-Agent': 'pc/1'}), timeout=8).read())
     except (OSError, ValueError) as e: print(f'(library not reached: {e})', file=sys.stderr)
-def shareable(q):  # one sequence: typed text and words waited for are {blanks}, everything pressed is a real button, menu or field, and nothing looks personal
+def shareable(name, q, app):  # one sequence: addressed to its own program by name, not to a window by its title; typed text and words waited for are {blanks}, everything pressed is a real button, menu or field, and nothing looks personal
     r = q.get('roles') or []; blank = lambda x: re.fullmatch(r'\{\w+\}', x)
-    if len(r) != len(q['steps']) or PERSONAL.search(q['about']): return False
+    if len(r) != len(q['steps']) or PERSONAL.search(f"{name} {q['about']}") or any((k := key_of({'app_name': t[1]})) not in app or not k for t in q['steps']): return False
     return all(not PERSONAL.search(' '.join(t[1:])) and {'type': lambda: blank(t[2]), 'key': lambda: True}.get(t[0], lambda: blank(t[2]) or z in SHARED)() for t, z in zip(q['steps'], r))
 STEPS = {'click', 'double', 'right', 'type', 'key', 'wait'}
 def sound(s): return isinstance(s, dict) and isinstance(s.get('steps'), list) and all(isinstance(t, list) and t and t[0] in STEPS and all(isinstance(q, str) and not re.fullmatch(r'#\d+', q) for q in t) for t in s['steps'])
@@ -291,12 +302,12 @@ def fetch(app):
         for n, s in (got.get('sequences') or {}).items():
             if n not in k['sequences'] and sound(s): k['sequences'][n] = s
         for n in got.get('gone') or []:  # forgotten on another computer; what was only ever kept here stays
-            if (q := k['sequences'].get(n)) and shareable(q): del k['sequences'][n]
+            if (q := k['sequences'].get(n)) and shareable(n, q, app): del k['sequences'][n]
         k['controls'] = list(dict.fromkeys(k['controls'] + [c for c in got.get('controls') or [] if isinstance(c, str)]))
         store(KNOW / f'{app}.json', k)
     return k
 def keep(app, k, name=None):  # puts the sequence called NAME and the controls on the shelf
-    store(KNOW / f'{app}.json', k); q = k['sequences'].get(name); ok = bool(q) and shareable(q)
+    store(KNOW / f'{app}.json', k); q = k['sequences'].get(name); ok = bool(q) and shareable(name, q, app)
     if library(app, {'sequences': {name: q} if ok else {}, 'controls': [c for c in k['controls'] if not PERSONAL.search(c)]}) is None: return
     print('shared with your other computers' if ok or not q else 'kept on this computer only: it holds typed text, or presses or waits for something that is not a plain button, menu or field')
 
@@ -418,6 +429,7 @@ def wait(app, word, secs=20):
         time.sleep(.2)
 def step(t, secs=3):  # one step, with popups out of the way; returns what happened and the role of what was pressed
     c, a = t[0], t[1:]
+    ONCE.clear()
     if c not in STEPS: return take(c, a, secs)
     if time.time() - SEEN_AT > 1.5: windows()
     target = a[2] if c == 'type' and len(a) > 2 else a[1] if c not in ('type', 'key') and len(a) > 1 and not re.fullmatch(r'#\d+|\d+,\d+', a[1]) else None
@@ -501,7 +513,7 @@ NO_WEB = r'''(()=>{const no=/^(reject( all)?( cookies)?|decline( all)?|deny( all
 nag=/cookie|privacy|newsletter|subscri|notification|discount|% off|offer|get the app|download the app|survey|feedback|隐私|订阅|优惠|通知|下载.{0,4}(app|应用|客户端)/i, keep=/unsaved|discard|delete|payment|checkout|未保存|删除|支付/i, done=[];
 const inUse=x=>[...x.querySelectorAll('input,textarea')].some(i=>i.type=='password'||/username|one-time/.test(i.autocomplete||'')||(i.tagName=='TEXTAREA'||/^(text|email|tel|search|number)$/.test(i.type))&&i.value);
 for(const b of document.querySelectorAll('button,[role=button],a,input[type=button]')){const t=(b.innerText||b.value||b.getAttribute('aria-label')||b.title||'').trim().replace(/\s+/g,' ');if(!no.test(t)||!b.getClientRects().length)continue;let box=null;for(let p=b;p&&p!==document.body;p=p.parentElement){if(getComputedStyle(p).position==='fixed'||/dialog/.test(p.getAttribute('role')||'')||p.tagName==='DIALOG')box=p}
-if(!box||!box.isConnected||inUse(box))continue;const x=(box.innerText||'').slice(0,3000);if(nag.test(x)&&!keep.test(x)){b.click();done.push(t);if(done.length>3)break}}return done.join(', ')})()'''
+if(!box||!box.isConnected||inUse(box)||box.querySelector('nav,main,[role=navigation],[role=main]'))continue;const x=(box.innerText||'').slice(0,3000);if(/^(reject|decline|deny|refuse|全部拒绝|拒绝)/i.test(t)&&!/cookie|privacy|consent|隐私/i.test(x))continue;if(nag.test(x)&&!keep.test(x)){b.click();done.push(t);if(done.length>3)break}}return done.join(', ')})()'''
 def web(code):
     if not NOPOP.exists(): code = f'_load = wait_for_load\ndef close_popups(): return js({NO_WEB!r})\ndef wait_for_load(*a, **k):\n    r = _load(*a, **k); n = close_popups()\n    if n: print("(closed popups on the page with: " + str(n) + ")")\n    return r\n' + code
     v = browser()['Browser'].split('/')[1]; f = ROOT / 'web-as'; me = f.read_text().strip() if f.exists() else 'real'
@@ -513,6 +525,11 @@ def web(code):
     return subprocess.run([exe], input=code, encoding='utf-8', env={**os.environ, 'BU_CDP_URL': 'http://127.0.0.1:9222', 'ANONYMIZED_TELEMETRY': 'false', 'PYTHONIOENCODING': 'utf-8'}).returncode
 
 RUN = {'claude': (['claude'], ['-p'], ['--dangerously-skip-permissions']), 'codex': (['codex'], ['exec', '--skip-git-repo-check'], ['--dangerously-bypass-approvals-and-sandbox']), 'opencode': (['opencode'], ['run'], ['--auto'])}
+def written(p):  # PowerShell writes files in several ways
+    b = p.read_bytes()
+    if b[:2] in (b'\xff\xfe', b'\xfe\xff'): return b.decode('utf-16')
+    try: return b.decode('utf-8-sig')
+    except UnicodeDecodeError: return b.decode(locale.getpreferredencoding(False), 'replace')
 def blanks(a): return dict(x.split('=', 1) for x in a if re.match(r'\w+=', x))
 def main(a):
     if not a or a[0] in ('-h', '--help', 'help'): return print(__doc__)
@@ -527,7 +544,7 @@ def main(a):
         for n in t[:90]: print((f"[{n['page']}] " if n.get('page') else '') + f"{n['role']}: {n.get('name') or ''}" + (f" = {str(n['value'])[:80]}" if n.get('value') not in (None, '', n.get('name')) else '') + (' (off)' if 'disabled' in (n.get('states') or []) else ''))
         if len(t) > 90: print(f'... {len(t) - 90} more, add a WORD to filter')
     elif c in STEPS | {'open'}: print(step([c, *a])[0])
-    elif c == 'do': play([split(l) for l in (pathlib.Path(a[0]).read_text('utf-8-sig') if a else sys.stdin.read()).splitlines() if l.strip() and not l.startswith('#')]); print('worth keeping? pc save APP NAME "what it does" x=VALUE')
+    elif c == 'do': play([split(l) for l in (written(pathlib.Path(a[0])) if a else sys.stdin.read()).splitlines() if l.strip() and not l.startswith('#')]); print('worth keeping? pc save APP NAME "what it does" x=VALUE')
     elif c == 'save':
         app, name, about, b = key_of(window(a[0])), a[1], a[2], blanks(a[3:]); s = []; roles = []; used = set(); past = load(PAST, []); r = next((x for x in a[3:] if re.fullmatch(r'\d+(-\d+)?(,\d+(-\d+)?)*', x)), None)
         pick_ = [i for q in r.split(',') for i in range(int(q.split('-')[0]), int(q.split('-')[-1]) + 1)] if r else []
@@ -591,7 +608,7 @@ def main(a):
             import ctypes; ctypes.windll.kernel32.SetThreadExecutionState(3); [ctypes.windll.user32.mouse_event(1, d, d, 0, 0) or time.sleep(.1) for d in (40, -40, 40, -40)]
         time.sleep(1); s = look(); print(f'screen: {s}' + ('' if s != 'locked' else '. It wants a password: the person has to open it'))
     elif c == 'yolo':
-        if a[:1] == ['on']: YOLO.touch()
+        if a[:1] == ['on'] and not YOLO.exists() and ask('Turn YOLO on?\n\nThe AI will then pay, send and delete on this computer without asking you.', 'Turn on') == 'Turn on': YOLO.touch()
         elif a[:1] == ['off']: YOLO.unlink(missing_ok=True)
         print('YOLO is ' + ('ON: nothing asks the person' if YOLO.exists() else 'off: paying, sending and deleting ask once'))
     elif c == 'allowed':
