@@ -40,7 +40,7 @@ $script:was = ''; $t = New-Object System.Windows.Forms.Timer; $t.Interval = 60; 
 [void]$f.ShowDialog()
 '''
 STATE = D / 'state.json'; A = 'Basics Exam'
-def state(): return json.loads(STATE.read_text('utf-8-sig'))
+def state(): return until(lambda: json.loads(STATE.read_text('utf-8-sig')))  # while the window writes it down there is no such file for a moment
 def is_(key, want, secs=3): return until(lambda: (want(state()[key]) if callable(want) else state()[key] == want), secs)
 def last(want, secs=3): return until(lambda: any(want in x for x in state()['log'][-6:]), secs)
 def begin():
