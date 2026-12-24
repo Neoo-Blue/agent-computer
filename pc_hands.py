@@ -261,7 +261,10 @@ def click(h, x, y, which='left', count=1, hold=(), calm=False):  # CALM: on some
                 here(h, x, y); send(move(x, y), button(which, 0)); down = True; time.sleep(.04); send(button(which, 1)); down = False
         finally: send(*([button(which, 1)] if down else []), *[key(q, 1, None) for q in reversed(k)]); pressed_at(x, y)
         return seen([(x, y)])
-    send(*[key(q, 0, None) for q in k], move(x, y), *[button(which, i) for _ in range(count) for i in (0, 1)], *[key(q, 1, None) for q in reversed(k)]); pressed_at(x, y); seen([(x, y)])
+    if not k: send(move(x, y), *[button(which, i) for _ in range(count) for i in (0, 1)]); pressed_at(x, y); return seen([(x, y)])
+    try: send(*[key(q, 0, None) for q in k], move(x, y)); time.sleep(.015); send(*[button(which, i) for _ in range(count) for i in (0, 1)]); pressed_at(x, y); time.sleep(.02); taken(h, .3)  # ctrl stays down until the click has been taken: a slow program looks at it only then
+    finally: send(*[key(q, 1, None) for q in reversed(k)])
+    seen([(x, y)])
 def lies_open(g, x, y):  # is it this very window that can be seen there, or something that hangs on it? Another window of the same program is not
     f = under(x, y); g = root(g)
     for _ in range(5):

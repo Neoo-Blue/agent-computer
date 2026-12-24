@@ -1168,6 +1168,14 @@ MENU_WORDS |= FIRST_MENUS
 MORE_MENUS = FIRST_MENUS | set('help tools window options format insert hilfe extras fenster einf\u00fcgen aide outils fen\u00eatre insertion ayuda herramientas ventana insertar aiuto strumenti finestra inserisci ajuda ferramentas janela inserir pomoc narz\u0119dzia okno \u0441\u043f\u0440\u0430\u0432\u043a\u0430 \u0441\u0435\u0440\u0432\u0438\u0441 \u043e\u043a\u043d\u043e \u5e2e\u52a9 \u5de5\u5177 \u7a97\u53e3 \u63d2\u5165 \u683c\u5f0f \u8aaa\u660e \u8996\u7a97 \u30d8\u30eb\u30d7 \u30c4\u30fc\u30eb \u30a6\u30a3\u30f3\u30c9\u30a6 \ub3c4\uc6c0\ub9d0 \ub3c4\uad6c \ucc3d'.split())
 def a_bar(names): n = [bare_menu(x) for x in names]; return bool(FIRST_MENUS & set(n[:2])) or len(MORE_MENUS & set(n)) > 1  # Media | Playback | .. | Tools | View | Help is a row of menus as well. Run | Settings | Help may be three buttons
 def bare_menu(s): return re.sub(r'\s*[(\uff08]\w[)\uff09]$', '', clean(s))  # \u6587\u4ef6(F)
+USUAL = set('new open save close print export import undo redo cut copy paste delete duplicate select all none find replace toggle show hide view zoom window full screen fullscreen help about preferences settings options recent quit exit as file files folder insert format tools reset lock unlock add remove edit rename group ungroup image render animation play stop record search next previous back forward up down left right top bottom first last page pages layout grid ruler status bar toolbar sidebar panel manual support report bug update updates check for license release notes community communities user users online documentation reload refresh revert recover session library link append clean purge data pack unpack external workspace repeat history last operation batch object objects mode modes active item menu screenshot editor system info console interface color colour colours colors theme language print preview properties project create load run debug build test send share convert merge split join align sort filter table column columns row rows cell cells text font style size'.split())
+def better_read(s, others):  # one line of a painted menu, read twice: that reading is right whose words are such as stand in menus. "Joggle Window" is Toggle Window, and the box before a word is no letter
+    def worth(t): q = re.findall(r'[a-z]+', t.lower()); return sum(x in USUAL for x in q) / max(len(q), 1), t[:1].isupper()
+    o = [x for x in others if same_words(x) and abs(len(same_words(x)) - len(same_words(s))) < 4 and len(set(same_words(x)) & set(same_words(s))) >= .6 * len(set(same_words(s)))]
+    s = max([s, *o], key=worth)
+    def right(m): w = m[0]; x = next((x for a, b in ('br', 'jt', 'fe', 'gc', 'qo', 'vu', 'it', 'lt') if w[0].lower() == a and (x := b + w[1:].lower()) in USUAL), None) if len(w) > 4 and w.lower() not in USUAL else None; return (x.capitalize() if w[0].isupper() else x) if x else w
+    s = re.sub(r'[A-Za-z]+', right, s)  # the first letters are taken for each other most often: Becent, Joggle
+    return m[1] if (m := re.fullmatch(r'\W*[A-Za-z0\d]\s+([A-Z][a-z]{2,}.*)', s)) and not re.match(r'(?i)a\s', s) else s
 def drawn_menus(w, keep, end, titles=()):
     """The menus of a program that draws them itself, so that no name of them is to be had (Tk, Java, Blender, many old and many beautiful ones). As a person does it: the first one is opened, the pointer goes along the row, and what comes up is read from the picture. How many there were."""
     from PIL import Image, ImageChops
@@ -1194,8 +1202,9 @@ def drawn_menus(w, keep, end, titles=()):
             if m[b:b + s, l:r].mean() > .05 if b < H_ else False: b = min(H_, b + s)
             if o == (l, t, r, b): break
         return (im.crop((l, t, r, b)), (l, t, r - l, b - t)) if r - l > 60 and b - t > 14 else None
-    was_ = None
-    for name, (x, y) in titles[:16]:
+    was_ = None; row_ = collections.deque(titles[:16]); again_ = True; before_ = set()
+    while row_:
+        name, (x, y) = row_.popleft()
         if time.time() > end: break
         got = None
         for how in ('glide', 'click') if up else ('click',):
@@ -1205,10 +1214,13 @@ def drawn_menus(w, keep, end, titles=()):
                 if v and last and last[1] == v[1] and v[1] != was_ and last[0].size == v[0].size and not ImageChops.difference(last[0], v[0]).getbbox(): got = v; break
                 last = v
             if got: break
-        if not got: up = False; continue
-        up = True; pic, was_ = got; lines = []; keys_there = []
+        if not got:
+            up = False
+            if again_ and not many and (np.abs((now_ := np.asarray(grab()).astype(np.int16)) - base).max(2) > 26).mean() > .002: base = now_; again_ = False; row_.appendleft((name, (x, y)))  # that click has only put away the welcome picture of the program
+            continue
+        up = True; pic, was_ = got; lines = []; keys_there = []; second_ = [c for c in words(pic, None, True) if not c.get('part')]; found_ = []
         def combo_(t): return N.combo(re.sub(r'(?i)\b(ctrl|alt|shift|strg|umschalt)\s*[^\w\s]?\s*(?=[\w\[\]/.,;=\\-])', r'\1+', t)) if re.match(r'(?i)\W*(ctrl|alt|shift|strg|umschalt|f\d{1,2}\b|del\b|ins\b|esc\b|home\b|end\b)', t) else None  # Ctrl* C is ctrl+c
-        for c in words(pic, None, True): (k2 := combo_(c['name'])) and not c.get('part') and keys_there.append((c['at'][1], k2))
+        for c in second_: (k2 := combo_(c['name'])) and keys_there.append((c['at'][1], k2))
         for c in sorted((c for c in words(pic) if not c.get('part')), key=lambda c: c['at'][1]):
             if lines and abs(lines[-1][0]['at'][1] - c['at'][1]) < .6 * (c['box'][3] - c['box'][1]): lines[-1].append(c)
             else: lines.append([c])
@@ -1221,9 +1233,12 @@ def drawn_menus(w, keep, end, titles=()):
             elif m := re.match(r'(.*?\S)\s+((?:(?:ctrl|alt|shift|cmd|win)\b.*|F\d{1,2}|del|ins))$', t[0], re.I): k = N.combo(m[2]) or ''; t = [m[1]] if k else t
             k = k or next((k2 for y2, k2 in keys_there if abs(y2 - l[0]['at'][1]) < .5 * (l[0]['box'][3] - l[0]['box'][1])), '')  # the second reading had it
             if len(t) == 1 and combo_(t[0]) and not re.search(r'[a-z]{4,}', re.sub(r'(?i)ctrl|shift|alt', '', t[0])): continue  # only the keys were read, and not what they do
-            s = max(t, key=len).strip(' >\u25b6\u25ba\u2713\u2022'); s = re.sub(r'(?<=\w)\s?(\.\s?\.\s?\.|\u2026)$', '...', s)
-            if len(s) > 1 and plain_name(w, {'name': s, 'role': 'menuitem'}): keep(s, 'menuitem', [[name, 'menuitem']], k, ''); n += 1
-        many += bool(n)
+            s = max(t, key=len); s = better_read(s, [c['name'] for c in second_ if abs(c['at'][1] - l[0]['at'][1]) < .5 * (l[0]['box'][3] - l[0]['box'][1])]).strip(' >\u25b6\u25ba\u2713\u2022'); s = re.sub(r'(?<=\w)\s?(\.\s?\.\s?\.|\u2026)$', '...', s)
+            if len(s) > 1 and plain_name(w, {'name': s, 'role': 'menuitem'}): found_.append((s, k))
+        mine_ = {clean(s) for s, _ in found_}
+        if len(mine_) > 2 and len(mine_ & before_) > .7 * len(mine_): up = False; continue  # the menu beside it is still open: this word has none
+        for s, k in found_: keep(s, 'menuitem', [[name, 'menuitem']], k, ''); n += 1
+        before_ = mine_; many += bool(n)
     for _ in range(3):
         if not (H.popup_open() or set(E.popups(w['pid'])) - had if real_ else any(new(*at_) for _, at_ in titles[:16])): break  # one escape too many closes the window itself
         H.press(h, 'escape'); H.settle(.03, .3)
@@ -3239,7 +3254,7 @@ def place_of(app, name, secs=3):  # where on the screen that is: a point X,Y in 
         except Fail: pass
     r = n.get('bounds') or {}
     if not r.get('width'): raise Fail(f'"{name}" is not to be seen')
-    return w, (int(r['x'] + r['width'] / 2), int(r['y'] + min(r['height'] / 2, 60 if n['role'] in ('option', 'listitem') else 1e9))), n
+    return w, (int(r['x'] + (min(r['width'] / 2, 1.7 * r['height']) if n['role'] in ('option', 'listitem', 'row', 'treeitem') and r['width'] > 8 * r['height'] else r['width'] / 2)), int(r['y'] + min(r['height'] / 2, 60 if n['role'] in ('option', 'listitem') else 1e9))), n  # a wide row of a list is taken where its name stands: its middle may lie beyond the edge of the window
 THROWN = re.compile(r'recycle bin|papierkorb|corbeille|papelera|cestino|lixeira|prullenbak|\u56de\u6536\u7ad9|\u3054\u307f\u7bb1|\ud734\uc9c0\ud1b5|\u043a\u043e\u0440\u0437\u0438\u043d', re.I)
 def carried_over(app, a, other, b, held=''):  # drag and drop: something by its name or place, onto something in the same window or in another program
     w, p, n = place_of(app, a); to = other or app; hold = [q for q in held.split('+') if q in ('ctrl', 'shift', 'alt')]
@@ -3257,11 +3272,16 @@ def carried_over(app, a, other, b, held=''):  # drag and drop: something by its 
         w, p, n = place_of(app, a); g, q, m = goal(); q = q if low or b else o; low and beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y'])); end = time.time() + 1  # asked now: a question of ours would bring another window to the front afterwards
         while low and not H.is_front(w['hwnd']) and time.time() < end: H.send(H.In(0, H.Either(m=H.MouseIn()))); H.U.SetForegroundWindow(w['hwnd']); time.sleep(.03)  # so it has the cursor and stays below
     elif H.front(w['hwnd']) and g['hwnd'] != w['hwnd'] and (g.get('minimized') or not H.lies_open(g['hwnd'], *q)):  # one of them lies over the place in the other: side by side, as a person would put them
-        x, y, c, t = H.room(w['hwnd'])
+        x, y, c, t = H.room(w['hwnd']); o_ = None if g.get('minimized') else H.frame(g['hwnd']); far_ = o_ and q[0] - o_[0]
         if g.get('minimized'): H.U.ShowWindowAsync(H.root(g['hwnd']), 9); time.sleep(.3)
         H.lay(w['hwnd'], x, y, c // 2, t); r_ = H.lay(g['hwnd'], x + c // 2, y, c - c // 2, t)
         if r_[0] + r_[2] > x + c + 4: H.lay(w['hwnd'], x, y, max(c - r_[2], c // 4), t); H.lay(g['hwnd'], x + c - r_[2], y, r_[2], t)  # it does not get as narrow as that, and a part of it would lie beyond the edge of the screen
         H.front(g['hwnd']); H.front(w['hwnd']); H.settle(.05, .8); w, p, n = place_of(app, a); g, q, m = goal(); H.front(w['hwnd']); aside_ = '. The two windows were put side by side for that'
+        if o_ and not H.lies_open(g['hwnd'], *q):  # in the narrow window that place is cut off: it is as large again as it was, and the other one lies over it only where it is not in the way
+            b_, h_ = min(o_[2], c), min(o_[3], t); left = c - b_ + far_ - 12; right = c - far_ - 60
+            if left >= right: H.lay(g['hwnd'], x + c - b_, y, b_, h_); H.lay(w['hwnd'], x, y, max(min(left, c // 2), 200), t)
+            else: H.lay(g['hwnd'], x, y, b_, h_); H.lay(w['hwnd'], x + far_ + 60, y, max(right, 200), t)
+            H.front(g['hwnd']); H.front(w['hwnd']); H.settle(.05, .8); w, p, n = place_of(app, a); g, q, m = goal(); H.front(w['hwnd'])
     beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y'])); H.carry(w['hwnd'], p, g['hwnd'], q, 'right' if 'right' in held else 'left', hold); return 'ok (with the real mouse)' + aside_
 def dragged(app, points):  # drag APP X,Y X,Y ..  drag APP FROM TO [ctrl]  drag APP FROM to APP2 [TO] [ctrl]
     a = [q if isinstance(q, str) else str(q) for q in points]; held = a.pop().lower() if len(a) > 2 and re.fullmatch(r'(ctrl|shift|alt|right)(\+(ctrl|shift|alt|right))*', a[-1].lower()) else ''

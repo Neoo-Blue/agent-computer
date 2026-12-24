@@ -13,6 +13,8 @@ for asked, there in (('Unmute all participants', 'Mute all participants'), ('Imp
     check(f'{asked} is not pressed on {there}', not M.pick_word([line(there)], asked) and not M.told_by([line(there)], asked))
 for asked, there in (('Settings', 'Settlngs'), ('Import settings', 'lmport settlngs'), ('remote', 'rernote'), ('OK', '0K'), ('Initial Commit Message', 'Initial Commit Messagc'), ('Unstaged Changes', 'Unstaged Changcs')):
     check(f'{asked} is found though it was read as {there}', bool(M.pick_word([line(there)], asked)) and M.told_by([line(there)], asked))
+for read, others, want in (('Joggle Window', [], 'Toggle Window'), ('Open Becent', ['Open Recent'], 'Open Recent'), ('O Lock Interface', [], 'Lock Interface'), ('Save As...', ['5ave As...'], 'Save As...'), ('A new one', [], 'A new one'), ('Brush', [], 'Brush'), ('Bevel', [], 'Bevel')):
+    check(f'{read} in a menu is {want}', M.better_read(read, others) == want, M.better_read(read, others))
 WORDS = ['Options', 'Continue', 'New folder', 'Level 12', 'Health 85', 'Save as', 'Press any key', 'Directory:', 'Commit message', 'Cancel', 'Apply', 'Browse']
 def page(size, back=(240, 240, 240), ink=(20, 20, 20)):  # two columns of words, the last ones beside a white field with a frame
     f = ImageFont.truetype('segoeui.ttf', size); im = Image.new('RGB', (size * 34, size * 16), back); d = ImageDraw.Draw(im)

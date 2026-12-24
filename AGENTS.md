@@ -187,6 +187,9 @@ From the doll (75 minutes of a fresh agent in Blender and PrusaSlicer) and from 
 - A button that is switched off can be read on the picture all the same, and a click on it does nothing. When a control is known, the picture has no say in whether it can be pressed.
 - The picture that a program shows while it starts is not its window, and a row of titles is a menu bar when two of them are such as every program has: Media, Playback, .., Tools, View, Help.
 - Most computers hide the endings of file names: letter.docx is shown as "letter", in the File Explorer, in the windows for opening files and in titles. Whoever says letter.docx means that one (`as_shown`). Found by the robots, for the computer it was written on shows them.
+- The first click in a program that has just come up may only put its welcome picture away: the menu it was meant for (File, in Blender) is opened once more. And the first letter of a painted word is the one that is taken for another (`better_read`).
+- Two windows side by side on a small screen: a window that is made narrow cuts off what stands at its right, and says nothing. The place that is meant has to be in sight afterwards (`carried_over`). A robot with 1024 points showed that; ask it for a picture (`PC_PICS`) before guessing.
+- ctrl that is held for a click goes up only when the click has been taken.
 - A window without a name is not the program as long as that one is still loading, whatever its style says. And whoever finds two windows of one program, one with a name and one without, means the one with a name.
 - The prompt on a slide has gone, and nothing stands in its place: the first letters came while it was still opening. That can be seen (`nothing_in`), so they are typed again.
 - The offer of an update swallows a key as well as a click. When a window was waited for that did not come, that key has done nothing, and it is pressed again, also one that makes letters slant in other programs.
