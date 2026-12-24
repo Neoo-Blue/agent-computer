@@ -4,18 +4,15 @@ jobs:
   try:
     strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 20
+    env: { PC: "${{ github.workspace }}/pc", PC_PICS: "${{ github.workspace }}/pics", PYTHONIOENCODING: utf-8 }
     steps:
       - uses: actions/checkout@v5
-      - name: what may be done here
-        run: |
-          sw_vers; uname -m; python3 -V; which uv clang swift || true; ls /Applications | head -40
-          python3 - <<'P'
-          import ctypes, subprocess
-          A = ctypes.CDLL('/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices'); G = ctypes.CDLL('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
-          print('accessibility', bool(A.AXIsProcessTrusted()), 'screen', bool(G.CGPreflightScreenCaptureAccess()), 'post', bool(G.CGPreflightPostEventAccess()), 'listen', bool(G.CGPreflightListenEventAccess()))
-          P
-          open -a TextEdit; sleep 3; screencapture -x s.png; ls -la s.png; osascript -e 'tell application "System Events" to get name of every window of every process whose visible is true' || true
-          system_profiler SPDisplaysDataType | tail -12
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - run: |
+          pip install -q pillow numpy; mkdir -p pics; printf '#!/bin/sh\nexec "%s" "%s/pc_go.py" "$@"\n' "$(which python)" "$PWD" > pc; chmod +x pc; sw_vers -productVersion; ./pc check || true
+      - run: if [ -f try.sh ]; then bash try.sh; fi
       - uses: actions/upload-artifact@v5
-        with: { name: "screen-${{ matrix.os }}", path: s.png }
+        if: always()
+        with: { name: "pics-${{ matrix.os }}", path: pics }
