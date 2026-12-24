@@ -620,11 +620,11 @@ FINER = 1; READER = []; ONE_READER = threading.Lock()
 EAST = '\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3\uff00-\uffef\u3000-\u303f'
 def read(g):  # the lines of text in a gray picture, each as [(word, x, y, width, height)]
     import numpy as np
+    if min(g.size) < 4 or (e := g.getextrema())[1] - e[0] < 12: return []  # nothing at all is written there
     with ONE_READER:
         if not READER:
             import logging; from rapidocr import RapidOCR; logging.getLogger('RapidOCR').setLevel(logging.ERROR)
             READER.append(RapidOCR(params={'Global.log_level': 'error', 'Global.use_cls': False, 'EngineConfig.onnxruntime.intra_op_num_threads': min(8, os.cpu_count() or 4)}))
-        if min(g.size) < 4: return []
         a = np.asarray(g); r = READER[0](np.stack([a] * 3, 2), use_cls=False, return_word_box=True)
     out = []
     for text, bits in zip(r.txts or (), r.word_results or ()):  # with Chinese in a line it tells every letter by itself: they are put together as the text of the line has them
@@ -639,6 +639,7 @@ def names_on(): return (session().ask([(BUS, '/org/freedesktop/DBus', BUS, 'List
 
 # ---- D-Bus: only what is needed to ask many questions at once and to read the answers. A program answers thousands of them in a tenth of a second when none waits for the one before
 BUS = 'org.freedesktop.DBus'; SIZES = {'y': 1, 'b': 4, 'n': 2, 'q': 2, 'i': 4, 'u': 4, 'x': 8, 't': 8, 'd': 8, 's': 4, 'o': 4, 'a': 4, 'h': 4, '(': 8, '{': 8, 'g': 1, 'v': 1}; CODE = {'n': '<h', 'q': '<H', 'i': '<i', 'u': '<I', 'x': '<q', 't': '<Q', 'd': '<d', 'b': '<I'}
+@functools.lru_cache(None)
 def split(sig_):  # a signature as its single types
     out, i = [], 0
     while i < len(sig_):
@@ -652,7 +653,6 @@ def split(sig_):  # a signature as its single types
         else: j += 1
         out.append(sig_[i:j]); i = j
     return tuple(out)
-split = functools.lru_cache(None)(split)
 def pack(kinds_, values, at=0):
     b = bytearray(at)
     def go(k, v):
@@ -773,7 +773,7 @@ class line_open:  # one of the lines to the programs, for as long as it is neede
         with LINES: len(POOL) < 6 and POOL.append(s.b)
 
 # ---- controls. An element: (which program, which object)
-A = 'org.a11y.atspi.'; ACC, ACT, COMP, TEXT, EDIT_, VAL, SEL, TAB, PROPS = (A + x for x in ('Accessible', 'Action', 'Component', 'Text', 'EditableText', 'Value', 'Selection', 'Table', '')) ; PROPS = 'org.freedesktop.DBus.Properties'
+A = 'org.a11y.atspi.'; ACC, ACT, COMP, TEXT, EDIT_, VAL, SEL, TAB = (A + x for x in ('Accessible', 'Action', 'Component', 'Text', 'EditableText', 'Value', 'Selection', 'Table')); PROPS = 'org.freedesktop.DBus.Properties'
 NONE = '/org/a11y/atspi/null'; REG = ('org.a11y.atspi.Registry', '/org/a11y/atspi/accessible/root')
 ROLE = {n: r for r, ns in {'unknown': (0, 67, 70, 107, 106), 'statictext': (1, 29, 81, 83, 116, 73, 105, 119, 120, 121, 122, 123, 127, 128, 108, 109), 'dialog': (2, 9, 16, 19, 22), 'image': (3, 26, 27, 80, 100, 13), 'group': (4, 5, 6, 14, 15, 17, 18, 20, 21, 24, 28, 30, 36, 39, 46, 49, 53, 68, 71, 72, 74, 78, 84, 85, 86, 87, 99, 102, 103, 104, 110, 111, 112, 113, 114, 115, 117, 118, 124, 125, 126, 25), 'checkbox': (7,), 'menuitem': (8, 35, 45, 59), 'column': (10,),
         'combobox': (11,), 'textfield': (12, 40, 76, 77, 79), 'window': (23, 69), 'list': (31,), 'option': (32,), 'menu': (33, 41), 'tab': (37,), 'tablist': (38,), 'progressbar': (42,), 'button': (43,), 'radiobutton': (44,), 'cell': (47, 56, 57, 58), 'scrollbar': (48,), 'separator': (50,), 'slider': (51,), 'incrementor': (52,), 'status': (54, 101), 'table': (55, 66), 'text': (60, 61), 'switch': (62, 130), 'toolbar': (63,), 'tooltip': (64,), 'outline': (65,),
@@ -817,16 +817,28 @@ def offset(h, s, k, secs):  # GTK 4 counts from the corner of its own window, ot
     if not a or b[2] < 2: return
     x, y, _ = spot(h); TOPS[h][2:] = (x, y) if b[0] == b[1] == 0 and (abs(x) > 2 or abs(y) > 2) and abs(b[2] - a.w) < 80 else (0, 0)
 def shift(h): k = TOPS.get(h); return (k[2], k[3]) if k else (0, 0)
+ASTRAY = {}  # what lies in the inner pane of LibreOffice -> (that pane, what holds it). Whenever its window has changed size that pane forgets the menu bar above it, and all in it is told too high, until the pointer comes in. What holds it is told right, but the pane names another as its parent: so whoever has only one thing in it is noted down on the way (ALONE)
+ALONE = {}
+def lies(e): return (*e, COMP, 'GetExtents', 'u', (0,))
+def lag(off, r):  # R: where the pane says it is, and what holds it
+    a, z = (x[0] if x else None for x in r) if len(r) == 2 else (None, None); return (off[0] + z[0] - a[0], off[1] + z[1] - a[1]) if a and z and a[2:] == z[2:] else off
+def aside(e, off): return lag(off, ask([*map(lies, ASTRAY[e])])) if e in ASTRAY else off
+def heirs(e, kids):
+    if p := ASTRAY.get(e): len(ASTRAY) > 50000 and ASTRAY.clear(); ASTRAY.update(dict.fromkeys(kids, p))
+    return kids
 SOME = 300; BINDING = re.compile(r'<(\w+)>')
 def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
     """What these elements are: [(node or None, [what lies in it])]. A node has the words of pc; kids that nobody can see (a closed menu) are left out, but for MENUS and for what is only scrolled out of sight (PANES: what lies in something that scrolls)."""
     if b is None:
         with line_open() as b: return look(es, full, secs, off, menus, b, panes)
-    end = time.monotonic() + secs; left = lambda: max(.01, end - time.monotonic())
-    r = b.ask([q for e in es for q in ((*e, ACC, 'GetRole', '', ()), (*e, ACC, 'GetState', '', ()), get(e, ACC, 'Name'), (*e, ACC, 'GetInterfaces', '', ()), get(e, ACC, 'ChildCount'), (*e, COMP, 'GetExtents', 'u', (0,)))], left()); out = []; more, whose = [], []; kids, of = [], []
+    end = time.monotonic() + secs; left = lambda: max(.01, end - time.monotonic()); pairs = list({ASTRAY[e] for e in es if e in ASTRAY})
+    r = b.ask([q for e in es for q in ((*e, ACC, 'GetRole', '', ()), (*e, ACC, 'GetState', '', ()), get(e, ACC, 'Name'), (*e, ACC, 'GetInterfaces', '', ()), get(e, ACC, 'ChildCount'), lies(e))] + [lies(x) for p in pairs for x in p], left()); out = []; more, whose = [], []; kids, of = [], []
+    offs = {p: lag(off, r[6 * len(es) + 2 * j:][:2]) for j, p in enumerate(pairs)}
     for i, e in enumerate(es):
         role, st, name, ifs, n, box = (x[0] if x else None for x in r[6 * i:6 * i + 6])
         if role is None and st is None: out.append([None, [], None]); continue
+        if role == 46 and e in ALONE and e not in ASTRAY: ASTRAY[e] = (e, ALONE[e])
+        dx, dy = offs.get(ASTRAY.get(e), off)
         st = bits(st); ifs = {x[len(A):] for x in ifs or [] if x.startswith(A)}; has = lambda k: bool(st >> k & 1); k = ROLE.get(role, 'unknown'); x, y, w, t = box or (0, 0, 0, 0); n = n if isinstance(n, int) else 0
         edit = has(EDITABLE) and not has(READONLY); secret = role == 40; name = (name or '').strip(); nowhere = w <= 0 or t <= 0 or x < -20000 or y < -20000
         if ((nowhere or not has(VISIBLE)) and not has(SHOWING) or nowhere and k == 'cell') and not menus and k != 'application' and not (e in panes and has(VISIBLE) and k != 'cell'): out.append([None, [], None]); continue  # a page of a dialog that is not the one in front, a closed menu: nobody sees it, nor what lies in it
@@ -846,7 +858,7 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
         if role == 49 or k == 'scrollbar': do('Scroll')
         if 'Component' in ifs and k not in ('window', 'dialog'): do('ScrollTo')
         if has(FOCUSABLE): do('SetFocus')
-        node = {'role': k, 'name': name[:2048] or None, 'value': None, 'states': states, 'bounds': {'x': x + off[0], 'y': y + off[1], 'width': max(0, w), 'height': max(0, t)} if not nowhere else {'x': 0, 'y': 0, 'width': 0, 'height': 0}, 'available_actions': can, 'aid': None, 'cls': str(role), 'ifs': ifs, 'n': n}
+        node = {'role': k, 'name': name[:2048] or None, 'value': None, 'states': states, 'bounds': {'x': x + dx, 'y': y + dy, 'width': max(0, w), 'height': max(0, t)} if not nowhere else {'x': 0, 'y': 0, 'width': 0, 'height': 0}, 'available_actions': can, 'aid': None, 'cls': str(role), 'ifs': ifs, 'n': n}
         out.append([node, [], None]); used = k not in ('group', 'window', 'separator', 'scrollbar', 'unknown', 'toolbar', 'image', 'menubar', 'status', 'dialog', 'list', 'table')
         def want(what, *q): more.append(q if len(q) > 4 else (*e, *q)); whose.append((i, what))
         if not secret and 'Text' in ifs and (k in ('textfield', 'combobox', 'incrementor') or k == 'cell' or not name and k in ('statictext', 'group', 'document', 'link')): want('text', TEXT, 'GetText', 'ii', (0, -1 if k == 'cell' or role == 73 else 2048))  # LibreOffice says nothing at all when more is asked for than there is
@@ -875,7 +887,9 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
         elif what == 'labels':
             for kind, to in v:
                 if kind == 2 and to: second.append(get(tuple(to[0]), ACC, 'Name')); whom.append((i, 'label'))
-    for i, v in zip(of, a[len(more):]): out[i][1] = [tuple(x) for x in (v[0] if v else []) if x[1] != NONE]
+    for i, v in zip(of, a[len(more):]):
+        out[i][1] = heirs(es[i], [tuple(x) for x in (v[0] if v else []) if x[1] != NONE])
+        if out[i][0]['cls'] == '39' and len(out[i][1]) == 1: len(ALONE) > 5000 and ALONE.clear(); ALONE[out[i][1][0]] = es[i]
     for (i, what), v in zip(whom, b.ask(second, left()) if second else []):
         if v and v[0]: out[i][0]['value' if what == 'value' else 'name'] = v[0].replace('\ufffc', '').strip('\n')[:2048] or None
     for x in out:
@@ -890,15 +904,16 @@ def bound(node, v):  # "n;<Alt>f:n;<Primary>s": the letter in an open menu, the 
     if len(p) > 2 and p[2]: node['keys'] = say(p[2])
     elif len(p) == 1 and '<' in v or re.fullmatch(r'(Ctrl|Alt|Shift|Super)\+.+|F\d+', v): node['keys'] = say(v)
     if len(p) > 1 and p[1]: node['letters'] = ', '.join(say(x) for x in p[1].split(':') if x)
-def box(e, off=(0, 0)): r = ask([(*e, COMP, 'GetExtents', 'u', (0,))])[0]; return r and (r[0][0] + off[0], r[0][1] + off[1], r[0][2], r[0][3])
+def box(e, off=(0, 0)): r, *p = ask([*map(lies, (e, *ASTRAY.get(e, ())))]); off = lag(off, p); return r and (r[0][0] + off[0], r[0][1] + off[1], r[0][2], r[0][3])
 def parent(e): r = ask([get(e, ACC, 'Parent')])[0]; return tuple(r[0]) if r and r[0][1] != NONE else None
 def at(x, y, h):  # the innermost control at a point of this window
-    e = next(iter(tops(h)), None); o = shift(h); seen = set()
+    e = next(iter(tops(h)), None); seen = set(); last = None
     while e:
-        r = ask([(*e, COMP, 'GetAccessibleAtPoint', 'iiu', (int(x) - o[0], int(y) - o[1], 0))])[0]
+        o = aside(e, shift(h)); r, role = ask([(*e, COMP, 'GetAccessibleAtPoint', 'iiu', (int(x) - o[0], int(y) - o[1], 0)), (*e, ACC, 'GetRole', '', ())])
+        if last and role and role[0] == 46 and e not in ASTRAY: ASTRAY[e] = (e, last); continue
         k = tuple(r[0]) if r and r[0][1] != NONE else None
         if not k or k == e or k in seen: return e
-        seen.add(k); e = k
+        seen.add(k); heirs(e, [k]); last, e = e, k
 def in_table(e, b, off, secs):  # the cells of a big table between the first and the last one that can be seen
     _, _, W, H = screen(); l, t, r, u = max(b[0], 0), max(b[1], 0), min(b[0] + b[2], W), min(b[1] + b[3], H); put = lambda x, y: (*e, COMP, 'GetAccessibleAtPoint', 'iiu', (x - off[0], y - off[1], 0)); ok = lambda v: tuple(v[0]) if v and v[0][1] != NONE else None
     a, z = (next(filter(None, map(ok, ask([put(x + i * d, y + j * d) for j in range(12) for i in range(12)], secs))), None) for x, y, d in ((l + 2, t + 2, 6), (r - 3, u - 3, -6)))
@@ -907,9 +922,9 @@ def in_table(e, b, off, secs):  # the cells of a big table between the first and
     if not 0 < (r1 - r0 + 1) * (c1 - c0 + 1) <= 4000: return []
     return [k for v in ask([(*e, TAB, 'GetAccessibleAt', 'ii', (y, x)) for y in range(r0, r1 + 1) for x in range(c0, c1 + 1)], secs) if (k := ok(v))]
 def in_sight(e, off, secs, rows=60):  # of a list with very many entries those that can be seen: asked by what lies at each place
-    b = box(e, off)
+    b = box(e, off); off = aside(e, off)
     if not b or b[2] < 4 or b[3] < 4: return []
-    if cells := in_table(e, b, off, secs): return cells
+    if cells := in_table(e, b, off, secs): return heirs(e, cells)
     _, _, W, H = screen(); x0, y0, x1, y1 = max(b[0], 0), max(b[1], 0), min(b[0] + b[2], W), min(b[1] + b[3], H); end = time.monotonic() + secs; out, seen = [], set(); ys = range(y0 + 6, y1 - 2, max(9, (y1 - y0) // (rows * 2))); xs = range(x0 + 12, x1 - 2, max(24, (x1 - x0) // 40))
     pts = [(x, y) for y in ys for x in xs]
     for i in range(0, len(pts), 600):
@@ -917,7 +932,7 @@ def in_sight(e, off, secs, rows=60):  # of a list with very many entries those t
         for r in ask([(*e, COMP, 'GetAccessibleAtPoint', 'iiu', (x - off[0], y - off[1], 0)) for x, y in pts[i:i + 600]], max(.1, end - time.monotonic())):
             k = tuple(r[0]) if r and r[0][1] != NONE else None
             if k and k != e and k not in seen: seen.add(k); out.append(k)
-    return out
+    return heirs(e, out)
 FOCUS = [None]; TOLD = [None]; WITHIN = {}  # who has the cursor, and in a big table which cell of it
 class Told(threading.Thread):  # programs tell by themselves when another control gets the cursor
     def __init__(s): super().__init__(name='focus', daemon=True); s.b = Bus(listening()); s.b.ask([(BUS, '/org/freedesktop/DBus', BUS, 'AddMatch', 's', (f"type='signal',interface='org.a11y.atspi.Event.Object',member={m}",)) for m in ("'StateChanged',arg0='focused'", "'ActiveDescendantChanged'")] + [('org.a11y.atspi.Registry', '/org/a11y/atspi/registry', 'org.a11y.atspi.Registry', 'RegisterEvent', 's', (n,)) for n in ('object:state-changed:focused', 'object:active-descendant-changed')]); s.start()

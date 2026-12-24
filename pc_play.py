@@ -14,7 +14,7 @@ class Log(list):  # what happened, the last few hundred of it
 
 class Digits:
     """Reads the numbers on the screen of a game, in a few thousandths of a second. It knows the digits of the fonts of this computer and those of clocks and machines; what looks like none of them a slower reader is asked about once (SLOW, gives the text of a small picture or '')."""
-    FONTS = 'arialbd arial impact consolab consola courbd verdanab verdana tahomabd trebucbd segoeuib segoeui timesbd georgiab calibrib bahnschrift comicbd framd ariblk lucon micross cambriab palab seguibl DejaVuSans-Bold DejaVuSansMono LiberationSans-Bold Helvetica Menlo'.split(); KNOWN = None
+    FONTS = 'arialbd arial impact consolab consola courbd verdanab verdana tahomabd trebucbd segoeuib segoeui timesbd georgiab calibrib bahnschrift comicbd framd ariblk lucon micross cambriab palab seguibl DejaVuSans-Bold DejaVuSansMono LiberationSans-Bold LiberationMono-Bold Ubuntu-B FreeSansBold Helvetica Menlo'.split() + ['Arial Bold', 'Arial', 'Impact', 'Verdana Bold', 'Verdana', 'Tahoma Bold', 'Trebuchet MS Bold', 'Georgia Bold', 'Courier New Bold', 'Times New Roman Bold', 'Comic Sans MS Bold', 'Arial Black']; KNOWN = None
     def __init__(s, slow=None): s.slow, s.signs, s.asked, s.value, s.by = slow, [], -9.0, None, None
     @staticmethod
     def cut(p, low=.38, tall=48, by=None):  # the signs of a picture, from left to right: (x, y, width, height, their shape on 10 x 14 squares). What touches the edge does not count. BY: 'colour' or 'light' makes them out from what lies along the edge, where a number fills most of its field

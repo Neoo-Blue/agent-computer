@@ -1,11 +1,10 @@
-# The pc that stays awake in the background, on its own: a copy of the code, a home and a door of its own, no windows and no mouse. Windows only.
+# The pc that stays awake in the background, on its own: a copy of the code, a home and a door of its own, no windows and no mouse.
 import os, pathlib, shutil, subprocess, sys, tempfile, time
-if sys.platform != 'win32': print('Windows only'); sys.exit(0)
 sys.stdout.reconfigure(encoding='utf-8'); D = pathlib.Path(tempfile.mkdtemp(prefix='pcawake')); import atexit, shutil; atexit.register(shutil.rmtree, D, True); [shutil.copy(p, D) for p in pathlib.Path(__file__).parents[1].glob('pc*.py')]; (D / 'home').mkdir()
 ENV = {**{k: v for k, v in os.environ.items() if not k.startswith('PC_')}, 'PC_HOME': str(D / 'home'), 'PYTHONIOENCODING': 'utf-8'}; GO = [sys.executable, str(D / 'pc_go.py')]; bad = 0
 def check(name, ok, more=''): global bad; bad += not ok; print('ok  ' if ok else 'BAD ', name, '' if ok else more)
 def pc(*a, text=None, env=None, cwd=None): return subprocess.run([*GO, *a], input=text, capture_output=True, encoding='utf-8', errors='replace', env={**ENV, **(env or {})}, timeout=60, cwd=cwd)
-awake = subprocess.Popen([*GO, 'serve'], env=ENV, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=0x08000000); time.sleep(3)
+awake = subprocess.Popen([*GO, 'serve'], env=ENV, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **({'creationflags': 0x08000000} if sys.platform == 'win32' else {})); time.sleep(3)
 t = time.perf_counter(); r = pc('py', text='print("\u4f60\u597d", 6 * 7)'); check('a program, and what it prints', r.stdout.strip() == '\u4f60\u597d 42' and r.returncode == 0, repr((r.stdout, r.stderr))); print(f'     {1000 * (time.perf_counter() - t):.0f} ms')
 r = pc('py', text='import os; print(os.environ.get("SETTING"), os.getcwd())', env={'SETTING': 'mine'}, cwd=str(D / 'home')); check('the surroundings are those of the caller', r.stdout.split() == ['mine', str(D / 'home')], r.stdout); r = pc('py', text='import os; print(os.environ.get("SETTING"))'); check('and nothing of them stays', r.stdout.strip() == 'None', r.stdout)
 r = pc('py', text='1 / 0'); check('a mistake is told with its line', r.returncode == 1 and 'line 1: 1 / 0' in r.stderr and 'ZeroDivisionError' in r.stderr, r.stderr); r = pc('py', text='raise SystemExit("not signed in")'); check('and why a program gave up', r.returncode == 1 and 'not signed in' in r.stderr, repr((r.returncode, r.stdout, r.stderr)))

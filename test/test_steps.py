@@ -74,6 +74,7 @@ class Held:
     def crashed(s): return PC.alive.get(s.pid) == 'crashed'
 class H:
     LAST = [0]; SLOW = ()
+    if sys.platform != 'win32': import pc_hands_else as real_; S = real_.S; read = staticmethod(real_.read)  # the text reader is the true one
     DOWN = {}; WHO = [lambda: None]; SHARED = [lambda: False]; BARE = [False]
     def let_go(*names, of=None): PC.did.append('let go')
     def loose_pointer(): return False
@@ -308,7 +309,7 @@ with Slow(w.h, .2) as s_: r, d = timed('wait', 'winword', 'Save As')
 end_(); check('a dialog that was called for: seen at once, and the program is left alone until then', (r, d < .75, len(s_.at)), ('ok', True, 0))
 w = office(); H.LAST[0] = time.time(); step('key', 'winword', 'return'); H.RANG[w.pid] = time.time() + 99; later(.4, lambda: setattr(w, 'title', 'plan - Word'))
 with Slow(w.h, .2) as s_: r, d = timed('wait', 'winword', 'plan')
-H.RANG.clear(); check('and so is one that is saving a file', (r, d < .6, len(s_.at)), ('ok', True, 0))
+H.RANG.clear(); check('and so is one that is saving a file', (r, d < .6 or round(d, 2), len(s_.at)), ('ok', True, 0))
 w = office(); pc.COST.clear()
 with Slow(w.h, .1) as s_: later(1.6, lambda: w.c.append(Control('button', 'Finished', 60))); r, d = timed('wait', 'winword', 'Finished')
 check('no more than a quarter of the time goes into reading', (r, len(s_.at) <= 6, d < 2.3), ('ok', True, True))

@@ -103,8 +103,9 @@ while W.t < 25: m.round(); W.step(1 / 60); W.step(1 / 60)
 check('it sees where the road goes and stays on it', W.out == 0 and abs(W.x) < 2, f'off the road {W.out:.1f} s of 25')
 
 # ---- a number is read by its signs, once somebody slower has said what they are
-try: font = ImageFont.truetype('arialbd.ttf', 60)
-except OSError: font = ImageFont.load_default(60)
+for f_ in ('arialbd.ttf', 'Arial Bold.ttf', 'LiberationSans-Bold.ttf', 'DejaVuSans-Bold.ttf'):
+    try: font = ImageFont.truetype(f_, 60); break
+    except OSError: font = ImageFont.load_default(60)
 asked = []; now = [0]
 def number(n, back=(20, 30, 25)): im = Image.new('RGB', (260, 90), back); d = ImageDraw.Draw(im); d.rectangle((10, 35, 40, 50), fill=(250, 250, 250)); d.rectangle((18, 25, 32, 62), fill=(250, 250, 250)); d.text((90, 8), str(n), font=font, fill=(250, 250, 250)); return np.asarray(im)
 D = Y.Digits(lambda p: (asked.append(1), str(now[0]))[1]); wrong = []
