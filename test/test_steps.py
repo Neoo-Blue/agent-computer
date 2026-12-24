@@ -886,4 +886,7 @@ r = pc.labelled([dict(n) for n in t], None); check('a list and a box that a prog
 w = Window('book.exe', 'Book', Control('button', 'Delete...', 10), Control('button', 'Other', 50)); n_ = [0]; w.c[0].on = lambda: n_.__setitem__(0, n_[0] + 1); reset(w); PC.answer = 'Just once'; do('click book Other\nclick book "Delete..."'); check('one yes, one press', n_[0] <= 1, True); PC.answer = 'No'
 check('waiting for step 2 of 3 is not over at step 1 of 3', pc.misread('converted', 'converter') or pc.misread('installed', 'installer'), False)
 
+w = Window('explorer.exe', 'papers - File Explorer', Control('option', 'letter', 60), Control('option', 'list', 100), cls='CabinetWClass'); reset(w)
+if pc.WIN: check('a file goes by its whole name also where Windows does not show the ending', (step('click', 'explorer', 'letter.docx')[:2], presses(), step('wait', 'explorer', 'list.txt', '1')[:2]), ('ok', ['letter'], 'ok'))
+
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))

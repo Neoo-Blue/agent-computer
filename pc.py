@@ -493,12 +493,21 @@ def near(n, t):  # how well the name on the screen fits the one asked for, 0 to 
     return .9 if a and len(a) == len(b) and re.findall(r'\d+', n) == re.findall(r'\d+', t) and all(map(slip, a, b)) else 0
 def pick(items, name): return best(items, name)[0]
 HINT = [(), 0]  # which kinds are more likely to be meant, and by how much: whoever says double means an entry of a list or a tree, and no button of the same name. One click on it goes there in a tree, in a list it only marks it
+ENDINGS = {}  # which endings of file names Windows knows. Those it hides unless it is told otherwise: letter.docx is shown as "letter"
+def as_shown(n):  # how a list of files shows a file of that name then; None when that is no file name
+    m = re.fullmatch(r'(.*[^\s.].*)\.(\w{1,5})', n)
+    if not m or not WIN: return None
+    if m[2] not in ENDINGS:
+        import winreg
+        try: winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, '.' + m[2])); ENDINGS[m[2]] = True
+        except OSError: ENDINGS[m[2]] = False
+    return m[1] if ENDINGS[m[2]] else None
 def best(items, name):
-    n = clean(name); found, top = None, 0
+    n = clean(name); found, top = None, 0; file_ = as_shown(n)
     for i in items:
         t = clean(i.get('name') or (i.get('value') if i.get('role') == 'combobox' else ''))  # a list without a name goes by what it shows
         if not t and not i.get('inside') or t == 'system' and i.get('role') in ('menu', 'menuitem') and (i.get('bounds') or {}).get('width', 0) <= 40: continue  # the little picture in the corner of every window is called System, and nobody means that
-        s = max(near(n, t) if t else 0, 2.5 if clean(i.get('inside')) == n and i['role'] == 'textfield' else 0)
+        s = max(near(n, t) if t else 0, 2.5 if clean(i.get('inside')) == n and i['role'] == 'textfield' else 0, 2.8 if file_ and t == file_ and i.get('role') in ('option', 'listitem', 'row', 'cell', 'dataitem', 'treeitem') else 0)
         if not s: continue
         st = i.get('states') or []; s += .3 * bool({'Click', 'SetValue', 'Toggle', 'Select', 'Expand'} & set(i.get('available_actions') or [])) + .1 * bool(i.get('page')) - .6 * ('disabled' in st) - .4 * ('offscreen' in st) - .3 * ('readonly' in st and i.get('role') in ('button', 'group', 'option', 'listitem')) + HINT[1] * (i.get('role') in HINT[0]) - .001 * len(t)
         if s > top: found, top = i, s
@@ -2758,7 +2767,7 @@ def comes_up(title, secs):  # until a window of that name is there, whatever pro
 def waited(app, word, secs=None):
     firm = secs is not None; secs = 20 if secs is None else secs; calls = None; kinds = lambda cs: {(c['role'], re.sub(r'\d+', '', str(c.get('name')))) for c in cs if c['role'] in ('button', 'menuitem', 'menubutton', 'tab', 'option', 'listitem', 'link', 'checkbox', 'combobox')}
     def idle(w): n = H.cpu(w['pid']); time.sleep(.17); return H.cpu(w['pid']) - n < .02  # nothing moves, and the program does no work either. Looked at while nobody asks it anything: being read is work too
-    painted = None; asked_ = []; peek_ = 0; nagged = NAGGED[0] if (not NAT or NAGGED[0] > H.LAST[0]) and time.time() - NAGGED[0] < 2 else 0
+    file_ = as_shown(clean(word)); painted = None; asked_ = []; peek_ = 0; nagged = NAGGED[0] if (not NAT or NAGGED[0] > H.LAST[0]) and time.time() - NAGGED[0] < 2 else 0
     t0 = time.time(); end = t0 + secs; was = None; calm = t0; ws = []; cs = []; read = 0; pace = before_ = None; force = False; work = Work(); peek = 0; early = NAT and time.time() - CALLED[0] < .4 and clean(word) in ANSWERS | {'find', 'replace', 'save as', 'options', 'properties', 'page setup', 'font', 'paragraph', 'format cells', 'export', 'import', '另存为', '查找', '选项'} and not (clean(word) in ('find', 'replace', '查找', '替换') and H.modern(H.U.GetForegroundWindow())); pressed = bool(NAT and t0 - LAST_KEY[0] < 1 and re.search(r'ctrl|alt|^f\d', LAST_KEY[1]) and not re.search(r'ctrl\+(shift\+)?(v|x|z|y|d|w|t|n|b|i|u|return|enter|delete|backspace)$|^f5$|alt\+f4', LAST_KEY[1]))  # not one that would do something twice
     while True:
         wanted()
@@ -2782,7 +2791,7 @@ def waited(app, word, secs=None):
                         if new_there(before_[0], look(w), word): return 'ok', 'text'
                     except Fail: pass
                 nap(.03, True); continue  # a button Open in the main window is not the dialog Open that was just called
-            title = any(clean(word) in clean(v['title']) for v in ws)
+            title = any(clean(word) in clean(v['title']) or file_ and re.search(r'(?<!\w)' + re.escape(file_) + r'(?!\w)', clean(v['title'])) for v in ws)
             if NAT and not title and deaf(w): raise Fail(f'{app} does not answer right now', 'APP_UNRESPONSIVE')  # a question about its controls would wait for seconds
             if title: return 'ok', 'text'
             if not early and NAT and time.time() - peek > .09 and (time.time() - max(CALLED[0], LAST_KEY[0]) < 3) and (not pace.cost or pace.cost > .05) and work.still(w) < .3 and E.clear(w['hwnd']):
@@ -2793,7 +2802,7 @@ def waited(app, word, secs=None):
             heavy = not pace.cost or pace.cost > .12; called_ = heavy and time.time() - CALLED[0] < 2.2 and there_are(CALLED[1]) <= CALLED[1]
             new = force or not called_ and (work.still(w) > .02 or not heavy or time.time() - max(t0, pace.end) > 1.2) and not pace.left(w['pid'], sign, (not calls or time.time() - CALLED[0] > 1.6) and (pace.sign is not None or bool(pressed) or t0 - LAST_KEY[0] > 1)); force = False  # after a return it may be saving a file: that goes before
             if new: cs = pace.read(lambda: controls(w), sign)
-            has = [c for c in cs if clean(word) in clean(c.get('name'))] if new else []  # what was read a while ago says nothing about now
+            has = [c for c in cs if clean(word) in clean(c.get('name')) or file_ and clean(c.get('name')) == file_ and c['role'] in ('option', 'listitem', 'row', 'cell', 'dataitem', 'treeitem')] if new else []  # what was read a while ago says nothing about now
             if c := next((c for c in has if c['role'] in SHARED), None): return 'ok', c['role']
             if v := next((v for v in ws if v is not max(ws, key=lambda v: v['bounds']['width'] * v['bounds']['height']) and clean(word) in clean(v['title'])), None): return 'ok', 'window' if a_dialog(v) else 'text'
             if title or has or new and any(clean(word) in clean(c.get('value')) for c in cs): return 'ok', 'text'
