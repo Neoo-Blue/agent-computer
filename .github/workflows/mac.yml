@@ -1,0 +1,21 @@
+name: mac
+on: { push: { branches: ["mac-try**"] }, workflow_dispatch: {} }
+jobs:
+  try:
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: what may be done here
+        run: |
+          sw_vers; uname -m; python3 -V; which uv clang swift; ls /Applications | head -40
+          python3 - <<'P'
+          import ctypes, subprocess
+          A = ctypes.CDLL('/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices'); G = ctypes.CDLL('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
+          print('accessibility', bool(A.AXIsProcessTrusted()), 'screen', bool(G.CGPreflightScreenCaptureAccess()), 'post', bool(G.CGPreflightPostEventAccess()), 'listen', bool(G.CGPreflightListenEventAccess()))
+          P
+          open -a TextEdit; sleep 3; screencapture -x s.png; ls -la s.png; osascript -e 'tell application "System Events" to get name of every window of every process whose visible is true' || true
+          system_profiler SPDisplaysDataType | tail -12
+      - uses: actions/upload-artifact@v5
+        with: { name: "screen-${{ matrix.os }}", path: s.png }
