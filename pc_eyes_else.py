@@ -1,0 +1,235 @@
+"""The eyes of pc on Linux and Mac: what pc_eyes.py is on Windows, under the same names: which windows there are, which controls are in them, where the cursor is, and what can be done with a control without the mouse.
+The system itself is asked in pc_linux.py or pc_mac.py. An element there is anything that can be compared; here it gets a name to hold on to (Ref)."""
+import re, sys, threading, time
+if sys.platform == 'darwin': import pc_mac as S
+else: import pc_linux as S
+
+class Eyes(Exception):
+    def __init__(self, code, text, sent=False): super().__init__(text); self.code, self.sent = code, sent
+SAYS = {'TIMEOUT': 'the program did not answer in time', 'STALE_REF': 'that control is gone, look again', 'WINDOW_NOT_FOUND': 'that window is gone', 'ACTION_NOT_SUPPORTED': 'that control cannot do this'}
+ASIDE = [lambda f, *a: f(*a)]; WHO = [lambda: 0]  # what others may do while an answer is waited for, and who asks
+SAFE = [False]; OURS = [lambda: False]; PRESSED = ['']; FREEZES, AFTER, PIECED, STRAYS, PARTED, ALWAYS = {}, {}, {}, {}, {}, set()  # what pc keeps about programs of Windows that must be read with care. Here there are none so far
+def _noted(): pass
+def for_good(k): return False
+def brought_down(app): pass
+def _built(h): return S.pid(h), ()
+def _parts(h): return []
+def _shown_inside(top, home): return False
+def get_ready(): S.listening()
+def asked(f, *a):  # a question to a program, with the errors that pc knows
+    try: return ASIDE[0](f, *a)
+    except TimeoutError: raise Eyes('TIMEOUT', SAYS['TIMEOUT']) from None
+    except (OSError, EOFError) as e: raise Eyes('ACTION_FAILED', f'what this system tells about controls cannot be reached: {e}') from None
+
+# ---- windows
+def _box(b): return {'x': b[0], 'y': b[1], 'width': max(b[2], 0), 'height': max(b[3], 0)}
+def _handles(): return [s.h for s in S.stack()]  # from the top of the stack down
+def box(h): s = S.win(h); return _box(s.box if s else (0, 0, 0, 0))
+def windows():
+    """The windows a person means: the front one first, then from the top of the stack down."""
+    import pc_hands_else as H; front, out = S.front(), []
+    for s in S.stack():
+        if s.kind not in ('window', 'dialog') and not (s.kind == 'tool' and (s.title or s.h == front)): continue
+        out.append({'id': f'w-{s.h}', 'app_name': s.app, 'title': s.title, 'pid': s.pid, 'bounds': _box(s.box), 'is_focused': s.h == front, 'visible': True, 'minimized': s.small, 'accessible': True, 'hwnd': s.h, 'cls': H.cls(s.h)})
+    return sorted(out, key=lambda w: not w['is_focused'])
+def popups(pid): return [s.h for s in S.stack() if s.kind == 'menu' and s.pid == pid]  # open menus and drop-down lists of a process, the topmost first
+def hints(pid): return [s.h for s in S.stack() if s.kind == 'hint' and s.pid == pid]  # the little explanations that come up under the pointer
+def _belongs(k, h):  # was the window K called up by the window H?
+    for _ in range(5):
+        if not k or k == h: return bool(k)
+        k = S.owner(k)
+    return False
+def clear(h, own=False):  # nothing lies over it and all of it is on the screen: what the screen shows there is this window. OWN: with whatever belongs to it and lies on it, a menu, a dialog
+    X, Y, W, T = S.screen(); me = S.win(h)
+    if not me or me.small or me.x < X or me.y < Y or me.x + me.w > X + W or me.y + me.t > Y + T: return False
+    for s in S.stack():
+        if s.h == h: return True
+        if s.small or s.kind == 'hint' or own and (s.pid == me.pid and s.kind == 'menu' or _belongs(s.h, h)): continue
+        w, t = min(me.x + me.w, s.x + s.w) - max(me.x, s.x), min(me.y + me.t, s.y + s.t) - max(me.y, s.y)
+        if w > 0 and t > 0 and w * t > 200: return False
+    return False
+
+# ---- reading a whole window
+class Nodes(list):
+    took = 0  # seconds that the reading needed
+    cut = ''  # 'limit' or 'time' when there is more than what was read
+    strays = False
+class Ref(str):  # a name for a control that holds on to the control itself
+    def __new__(cls, name, element, window): r = super().__new__(cls, name); r.element, r.window = element, window; return r
+COUNT = [0]
+def _ref(e, h): COUNT[0] += 1; return Ref(f'u{COUNT[0]}', e, h)
+def _find(ref):
+    if not isinstance(ref, Ref): raise Eyes('INVALID_ARGS', f'"{str(ref)[:40]}" is not a reference from tree(), find() or focused()')
+    return ref.element, ref.window
+def _handle(hwnd):  # 123 or 'w-123'
+    n = str(hwnd).removeprefix('w-')
+    if not n.isdecimal() or not int(n): raise Eyes('INVALID_ARGS', f'"{str(hwnd)[:40]}" is not a window')
+    if not S.there(int(n)): raise Eyes('WINDOW_NOT_FOUND', SAYS['WINDOW_NOT_FOUND'])
+    return int(n)
+INTERACTIVE = {'button', 'cell', 'checkbox', 'combobox', 'incrementor', 'link', 'listbox', 'menubutton', 'menuitem', 'option', 'radiobutton', 'slider', 'switch', 'tab', 'textfield', 'treeitem', 'menu'}
+KEYS_BEHIND = re.compile(r'(.*\S)\s+((?:(?:Ctrl|Strg|Alt|Shift|Umschalt|Meta)\+)+[^\s+]+|F\d\d?|Del|Ins|Esc|Backspace|PgUp|PgDown)$')
+def _finish(n, full):  # what only this side knows: which shortcut stands in the name, and the words that pc expects
+    if n['role'] == 'menuitem' and (m := KEYS_BEHIND.match(n['name'] or '')): n['name'] = m[1]; full and n.setdefault('keys', m[2])
+    if full: n.setdefault('keys', None); n.setdefault('letters', None); n.setdefault('most', None)
+    return n
+def _useful(n): return n['role'] in INTERACTIVE or bool(set(n['available_actions']) - {'ScrollTo', 'SetFocus', 'Scroll'})
+def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=lambda n: True):
+    """All that lies below these elements, asked level by level and written down in reading order"""
+    off = S.shift(h); got = {}; under = {}; panes = set(); level = list(tops); out = Nodes(); seen = set(level)
+    while level:
+        left = end - time.monotonic()
+        if left <= .02 or len(got) >= limit: out.cut = 'time' if left <= .02 else 'limit'; break
+        try: r = S.look(level, full, left, off, menus, panes=panes)
+        except TimeoutError:
+            if not got: raise
+            out.cut = 'time'; break
+        deeper = []
+        for e, (n, kids) in zip(level, r):
+            if not n: continue
+            if n.pop('long', False): kids = S.in_sight(e, off, min(.8, max(.1, end - time.monotonic())))  # of thousands only those that can be seen
+            if n['role'] in ('menu', 'menuitem') and not menus and e not in tops: kids = []  # what is in a closed menu nobody sees, though some say it can be seen. An open one is a window of its own
+            got[e] = n; under[e] = kids = [k for k in kids if k not in seen]; seen.update(kids); deeper += kids
+            if n['cls'] == '49' and 'offscreen' not in n['states'] or e in panes and n['role'] not in ('tab', 'tablist'): panes.update(kids)
+        level = deeper[:limit]
+    for e, n in got.items():
+        if n['role'] != 'cell': continue
+        if n['value'] == n['name']: n['value'] = None
+        some = [k for k in under.get(e, ()) if k in got and got[k]['role'] == 'cell' and got[k]['name']]  # a cell of several parts, a picture and a word: one thing for whoever looks
+        if not n['name'] and len(some) == 1: n['name'] = got[some[0]]['name']; n['value'] = got[some[0]]['value'] if got[some[0]]['value'] != n['name'] else None; under[e] = [k for k in under[e] if k in got and got[k]['role'] != 'cell']
+        elif some: under[e] = [k for k in under[e] if k in some or k in got and got[k]['role'] != 'cell']
+    stack = [(e, 0, None) for e in reversed(tops)]
+    while stack:
+        e, depth, up = stack.pop(); n = got.get(e)
+        if not n: continue
+        use = _useful(n)
+        if (use or everything or n['value'] or n['name'] or n['role'] == 'window') and keep(n):
+            n.pop('ifs', None); n.pop('n', None); n.update(ref_id=_ref(e, h) if use else None, depth=depth, up=up); out.append(_finish(n, full)); up, depth = len(out) - 1, depth + 1
+        stack += [(k, depth, up) for k in reversed(under.get(e, ()))]
+    return out
+def _hollow(nodes):  # browsers build the tree of a page only once somebody asks, and answer meanwhile with a page that has no name, no address and nothing in it
+    pages = [i for i, n in enumerate(nodes) if n['aid'] == 'RootWebArea']; return bool(pages) and not any(nodes[i]['name'] or nodes[i]['value'] or any(n['up'] == i for n in nodes) for i in pages)
+def _menu(h, s, limit, end, full):  # a menu tells its entries as part of the window it belongs to: those that lie where it lies
+    tops = S.tops(h)
+    if tops: return _walk(tops, h, limit, end, full, menus=True, keep=lambda n: n['role'] != 'window')
+    out = Nodes(); l, t, r, u = s.x - 2, s.y - 2, s.x + s.w + 2, s.y + s.t + 2; lies = lambda n: (b := n['bounds'])['width'] > 0 and l <= b['x'] and t <= b['y'] and b['x'] + b['width'] <= r and b['y'] + b['height'] <= u
+    for v in S.stack():
+        if v.pid != s.pid or v.kind not in ('window', 'dialog', 'tool') or not (tops := S.tops(v.h)): continue
+        some = _walk(tops, v.h, limit, end, full, keep=lambda n: n['role'] in ('menu', 'menuitem', 'option', 'treeitem', 'cell', 'separator', 'button', 'textfield') and lies(n))
+        if len(some) > len(out): out = some
+    return out
+def tree(hwnd, limit=4000, secs=4.0, view='useful', full=False):
+    """The controls of a window: ref_id, role, name, value, states, bounds, available_actions, depth, aid, cls, up (place of the parent in the list).
+    VIEW 'useful' leaves out layout without a name, a value or anything to do with it. FULL also asks for the shortcut of each (keys, letters). The list has .cut = 'limit' or 'time' when there is more."""
+    if view not in ('useful', 'all', 'control', 'screen'): raise Eyes('INVALID_ARGS', f'there is no view "{view}"')
+    h = _handle(hwnd); start = time.monotonic(); end = start + secs; s = S.win(h)
+    if not s: raise Eyes('WINDOW_NOT_FOUND', SAYS['WINDOW_NOT_FOUND'])
+    def work():
+        if s.kind in ('menu', 'hint'): return _menu(h, s, limit, end, full)
+        pause = .04
+        while True:
+            tops = S.tops(h, max(.1, end - time.monotonic())); r = _walk(tops, h, limit, end, full, view == 'all')
+            if not _hollow(r) or time.monotonic() + pause > min(end - .3, start + 2): return r
+            time.sleep(pause); pause *= 1.5
+    r = asked(work)
+    if not r and s.kind not in ('menu', 'hint'): r.append(_finish({'ref_id': None, 'role': 'window', 'name': s.title or None, 'value': None, 'states': [], 'bounds': _box(s.box), 'available_actions': [], 'aid': None, 'cls': s.cls, 'depth': 0, 'up': None}, full))  # it tells nothing of its controls
+    if r and r[0]['role'] in ('window', 'dialog') and r[0]['depth'] == 0: r[0]['bounds'] = _box(s.box)  # without the shadow that some count in
+    r.took = time.monotonic() - start; return r
+
+# ---- one control
+def _node(e, h, full=False, secs=1.0):
+    r = S.look([e], full, secs, S.shift(h), True)
+    if not r or not r[0][0]: return None
+    n = r[0][0]; [n.pop(k, None) for k in ('ifs', 'n', 'long')]; n.update(ref_id=_ref(e, h), depth=0, up=None); return _finish(n, full)
+def focused(secs=1.0):
+    """The control that has the keyboard: a node as in tree(), always with a ref_id, and with pid and hwnd (the window in front). None when nothing has it."""
+    def work():
+        e, h = S.focused(); n = _node(e, h, True, secs) if e else None
+        if n and n['role'] == 'cell' and 'focused' not in n['states']: n['states'].append('focused')
+        return n and {**n, 'pid': S.pid(h), 'hwnd': h}
+    try: return asked(work)
+    except Eyes: return None
+def text_of(ref_id, secs=2.0):  # all the text in a control. '' when it is empty, None when it has none to give or hides it
+    try: t = asked(S.text, _find(ref_id)[0]); return None if t is None else t.replace('\r\n', '\n').replace('\r', '\n')
+    except Eyes: return None
+NO_PRESS = ('soffice', 'libreoffice')  # these fell when a control was pressed from outside: only with the mouse
+def act(ref_id, what, value=None, secs=2.0):
+    """press, set (needs VALUE), focus, select (with VALUE: the entry of that name), expand, collapse, show, back. 'ok' once the program took it, or an Eyes error. That is not yet proof that anything happened"""
+    if what not in ('press', 'set', 'focus', 'select', 'expand', 'collapse', 'show', 'back'): raise Eyes('INVALID_ARGS', f'"{str(what)[:40]}" is not something to do: press set focus select expand collapse show back')
+    if what == 'set' and value is None: raise Eyes('INVALID_ARGS', 'set needs a value')
+    e, h = _find(ref_id); s = S.win(h); value = None if value is None else str(value)
+    def work():
+        n = S.look([e], False, secs, (0, 0), True)[0][0]
+        if not n: raise Eyes('STALE_REF', SAYS['STALE_REF'])
+        if what in ('expand', 'collapse') and (what == 'expand' and 'expanded' or 'collapsed') in n['states']: return True
+        if what in ('press', 'expand', 'collapse', 'select') and s and s.app.startswith(NO_PRESS): return False
+        if what in ('press', 'set', 'select') and 'disabled' in n['states']: raise Eyes('ACTION_FAILED', 'that control is switched off right now')
+        if what == 'select' and value is not None and n['name'] != value:
+            for k in _walk([e], h, 800, time.monotonic() + secs, menus=True):
+                if k['name'] == value and k['ref_id'] and k['ref_id'].element != e: return S.act(k['ref_id'].element, 'select') or S.act(k['ref_id'].element, 'press')
+            raise Eyes('ELEMENT_NOT_FOUND', 'that list has no such entry')
+        return S.act(e, what, value)
+    if not asked(work): raise Eyes('ACTION_NOT_SUPPORTED', SAYS['ACTION_NOT_SUPPORTED'])
+    return 'ok'
+def mark_text(ref_id, first, last='', nth=1, secs=3.0):
+    """Marks these words in a text, the NTH place where they stand; with LAST everything from FIRST to there. The marked text. None: this control has no text that can be marked; a number: only so often do they stand there."""
+    e, _ = _find(ref_id); t = asked(S.text, e)
+    if t is None: return None
+    a = z = -1
+    for i in range(nth):
+        m = re.compile(re.escape(first), re.I).search(t, a + 1)
+        if not m: return i
+        a, z = m.span()
+    if last:
+        if not (m := re.compile(re.escape(last), re.I).search(t, z)): return 0
+        z = m.end()
+    return t[a:z] if asked(S.marks, e, a, z) else None
+def cell(ref_id, at=None, down=0, right=0, secs=1.0):
+    """What one cell of a table holds: the one in row and column AT, or the one so many rows further down and columns further right of this one. With at='where' the (row, column) of this one. None when that cannot be told"""
+    try: return asked(S.cell, _find(ref_id)[0], at, down, right)
+    except Eyes: return None
+def inside(ref_id, secs=1.0, most=80):  # what lies in a control: the line to type into of a list, the entries of an open one
+    e, h = _find(ref_id)
+    try: r = asked(lambda: _walk([e], h, max(most, 200), time.monotonic() + secs, everything=True, menus=True))
+    except Eyes: return []
+    return [n for n in r if not n['ref_id'] or n['ref_id'].element != e][:most]
+def find(hwnd, name, secs=2.0, most=12, by='Name'):  # the controls of a window with exactly this name, upper and lower case alike
+    q = name.lower(); return [{**n, 'up': None, 'depth': 0} for n in tree(hwnd, secs=secs) if (n['ref_id'] or n['aid'] == 'RootWebArea') and (n['name' if by == 'Name' else 'aid'] or '').lower() == q][:most]
+def where(ref_id, secs=1.0):
+    e, h = _find(ref_id); b = asked(S.box, e, S.shift(h))
+    if not b: raise Eyes('STALE_REF', SAYS['STALE_REF'])
+    return _box(b)
+def at(x, y, aid=None, secs=1.0):  # the control under a point of the screen, with a reference; None when there is none. With AID the first one from there outwards that is called this
+    def work():
+        h = S.under(x, y); e = S.at(x, y, h) if h else None
+        for _ in range(5):
+            if not e: return None
+            n = _node(e, h, False, secs)
+            if n and (aid is None or n['aid'] == aid): return n
+            e = S.parent(e)
+    try: return asked(work)
+    except Eyes: return None
+def now(ref_id, secs=1.0):  # how a control is at this moment, without looking for it again. None when it is gone
+    try: e, h = _find(ref_id); return asked(_node, e, h, False, secs)
+    except Eyes: return None
+def same(a, b, secs=1.0): return isinstance(a, Ref) and isinstance(b, Ref) and a.element == b.element
+def hits(ref_id, x, y, secs=1.0):
+    """Would a click at this point reach the control? Yes when it, something in it, or the box it lies in is there; no when something else lies over it. None when nobody can tell."""
+    e, h = _find(ref_id)
+    def climbs(a, b, levels):
+        for _ in range(levels):
+            if a == b: return True
+            a = S.parent(a)
+            if not a: return False
+        return False
+    def work():
+        u = S.under(x, y)
+        if u and S.pid(u) != S.pid(h): return False
+        if u != h: return None  # a menu on top of it, or in the place of it
+        f = S.at(x, y, h)
+        if not f: return None
+        if climbs(f, e, 9) or climbs(e, f, 5): return True
+        a, b = S.box(f), S.box(e)
+        if not a or not b: return None
+        both = max(min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]), 0) * max(min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]), 0); return b[2] * b[3] > 0 and both > .6 * b[2] * b[3] and a[2] * a[3] < 2.5 * b[2] * b[3]
+    try: return asked(work)
+    except Eyes: return None

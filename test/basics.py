@@ -1,7 +1,7 @@
 # What everybody does at a computer all day, each of it once, with a program of its own, the File Explorer, the editor of Windows and a page in pc's own browser, and what counts is what truly happened there.
-#   python test/basics.py [mouse keys controls drops files windows pages reading system words]     Word is used where it is installed. Windows only
+#   python test/basics.py [mouse keys controls drops files windows pages reading system words]     Word is used where it is installed. On Linux: files windows pages reading system as far as they are the same there, and the window is test/window_gtk.py
 import json, os, pathlib, re, shutil, subprocess, sys, tempfile, time; sys.stdout.reconfigure(encoding='utf-8')
-PC = pathlib.Path.home() / '.pc/bin/pc.exe'; D = pathlib.Path(tempfile.mkdtemp(prefix='pcbasics-')); import atexit, shutil; atexit.register(shutil.rmtree, D, True); bad = []; times = {}
+WIN = sys.platform == 'win32'; HERE = pathlib.Path(__file__).resolve().parent; PC = pathlib.Path(os.environ.get('PC') or pathlib.Path.home() / ('.pc/bin/pc.exe' if WIN else '.pc/bin/pc')); D = pathlib.Path(tempfile.mkdtemp(prefix='pcbasics-')); import atexit, shutil; atexit.register(shutil.rmtree, D, True); bad = []; times = {}
 def pc(*a, text=None, secs=90): r = subprocess.run([str(PC), *map(str, a)], input=text, capture_output=True, encoding='utf-8', errors='replace', timeout=secs); return (r.stdout + r.stderr).strip()
 def do(*lines): return pc('do', text='\n'.join(lines))
 def until(f, secs=4):
@@ -16,7 +16,7 @@ def check(name, ok, more=''):
     bad.append(name) if not ok else None; print('ok  ' if ok else 'BAD ', name, '' if ok else str(more)[-600:], flush=True)
     if not ok and os.environ.get('PC_PICS'):  # on a computer that nobody can look at: how the screen looked, what was open, and whether something has crashed
         p = pathlib.Path(os.environ['PC_PICS']); p.mkdir(parents=True, exist_ok=True); s = pc('shot').splitlines()[:1]; s and os.path.exists(s[0]) and shutil.copy(s[0], p / f'{len(bad):02d}-{"-".join(name.split())[:50]}.png')
-        w = subprocess.run(['wevtutil', 'qe', 'Application', "/q:*[System[Provider[@Name='Application Error'] and TimeCreated[timediff(@SystemTime) <= 120000]]]", '/c:3', '/rd:true', '/f:text'], capture_output=True, encoding='utf-8', errors='replace').stdout
+        w = '' if not WIN else subprocess.run(['wevtutil', 'qe', 'Application', "/q:*[System[Provider[@Name='Application Error'] and TimeCreated[timediff(@SystemTime) <= 120000]]]", '/c:3', '/rd:true', '/f:text'], capture_output=True, encoding='utf-8', errors='replace').stdout
         print('     open:', ' | '.join(l[:70] for l in pc('see').splitlines()), '\n     crashed:', ' '.join(l.strip() for l in w.splitlines() if 'ault' in l)[:400] or 'nothing', flush=True)
     return ok
 # the window writes down how it stands whenever something has changed. Only what has truly been written counts as written: the exam may be reading the file in that very moment, and then it is tried again a moment later
@@ -44,6 +44,7 @@ def state(): return until(lambda: json.loads(STATE.read_text('utf-8-sig')))  # w
 def is_(key, want, secs=3): return until(lambda: (want(state()[key]) if callable(want) else state()[key] == want), secs)
 def last(want, secs=3): return until(lambda: any(want in x for x in state()['log'][-6:]), secs)
 def begin():
+    if not WIN: p = subprocess.Popen(['/usr/bin/python3', str(HERE / 'window_gtk.py'), str(STATE)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); assert until(lambda: STATE.exists(), 25), 'the window of the exam did not come up'; time.sleep(.5); return p
     f = D / 'window.ps1'; f.write_text(WINDOW, 'utf-8-sig'); p = subprocess.Popen(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(f), str(STATE)], creationflags=0x08000000); assert until(lambda: STATE.exists(), 25), 'the window of the exam did not come up'; time.sleep(.5); return p
 
 def controls():
@@ -56,28 +57,29 @@ def mouse():
     r = pc('click', A, 'Press me'); check('a click', last('Left1'), r); r = pc('right', A, 'Press me'); check('the right button', last('Right1'), r); pc('key', A, 'escape'); r = pc('click', A, 'Press me', 'middle'); check('the middle button', last('Middle1'), r); r = pc('double', A, 'Press me'); check('a double click', last('Left2'), r)
     r = pc('hover', A, 'Press me', 3); check('resting on something brings up its explanation', 'counts how often' in r, r); r = pc('scroll', A, 'down', 3, 'Far field'); check('scrolling down', is_('sy', lambda v: v > 60), (r, state())); r = pc('scroll', A, 'up', 3, 'Far field'); check('and up again', is_('sy', 0), (r, state()))
     r = pc('click', A, 'Far away'); check('a button far outside of what can be seen', last('far'), r)
-    r = pc('py', text=f'''import pc_eyes as E
-w = [v for v in see() if v["title"] == "{A}"][0]; c = [n for n in see("{A}") if n["name"] == "Canvas"][0]["bounds"]; x, y = c["x"] - w["bounds"]["x"], c["y"] - w["bounds"]["y"]
+    r = pc('py', text=f'''w = [v for v in see() if v["title"] == "{A}"][0]; c = [n for n in see("{A}") if n["name"] == "Canvas"][0]["bounds"]; x, y = c["x"] - w["bounds"]["x"], c["y"] - w["bounds"]["y"]
 drag("{A}", (x + 20, y + 20), (x + 200, y + 120)); drag("{A}", (x + 30, y + 30), (x + 60, y + 90), (x + 120, y + 40), (x + 160, y + 100)); scroll("{A}", "up", 2, "Canvas")''')
     check('a frame drawn from corner to corner', last('line'), r); check('the wheel over a drawing', last('wheel 240') or last('wheel 120'), (r, state()['log'][-5:]))
 def keys():
-    r = pc('key', A, 'ctrl+shift+p'); check('a shortcut with two keys held', last('key P, Shift, Control') or last('key P, Control, Shift'), (r, state()['log'][-3:])); r = pc('key', A, 'f6', 'ctrl+f5'); check('function keys', last('key F6') and last('key F5, Control'), r); r = pc('key', A, 'ctrl+n'); check('a shortcut of a menu', last('new'), r)
+    r = pc('key', A, 'ctrl+shift+p'); check('a shortcut with two keys held', last('key P, Shift, Control') or last('key P, Control, Shift'), (r, state()['log'][-3:])); r = pc('key', A, 'f6', 'shift+f5'); check('function keys', last('key F6') and last('key F5, Shift'), r); r = pc('key', A, 'ctrl+n'); check('a shortcut of a menu', last('new'), r)
     r = do(f'type "{A}" "Zoë \u4f60\u597d \u20ac \U0001F600 \u0416" Name'); check('letters of every kind', is_('name', 'Zo\u00eb \u4f60\u597d \u20ac \U0001F600 \u0416'), (r, state()['name']))
     r = do(f'click "{A}" Remarks', f'key "{A}" ctrl+a', f'type "{A}" "one two three"', f'key "{A}" ctrl+home shift+ctrl+right shift+ctrl+right', f'key "{A}" ctrl+c'); t = pc('clip'); check('marking and copying with the keys', t.strip() == 'one two', (r, t)); r = do(f'click "{A}" Name', f'key "{A}" ctrl+a ctrl+v'); check('and putting it in elsewhere', is_('name', lambda v: v.strip() == 'one two'), (r, state()['name']))
     r = pc('mark', A, 'two three'); check('marking words by themselves', is_('mark', 'two three'), (r, state().get('mark')))
 def drops():
-    r = pc('drag', A, 'Drag me', 'Drop here'); check('drag and drop inside a window', last('drop Move the blue card'), (r, state()['log'][-3:])); r = pc('drag', A, 'Drag me', 'Drop here', 'ctrl'); check('and with ctrl held, for a copy', last('drop Copy the blue card'), (r, state()['log'][-3:]))
+    r = pc('drag', A, 'Drag me', 'Drop here', *(() if WIN else ('shift',))); check('drag and drop inside a window', last('drop Move the blue card'), (r, state()['log'][-3:])); r = pc('drag', A, 'Drag me', 'Drop here', 'ctrl'); check('and with ctrl held, for a copy', last('drop Copy the blue card'), (r, state()['log'][-3:]))
 FOLDER = 'pcbasicsfolder'
+def twins(f):  # Windows hides some endings
+    (f / 'twin.url').write_text('[InternetShortcut]\nURL=https://example.com/\n'); shutil.copy(next(pathlib.Path(os.environ['ProgramData'], 'Microsoft/Windows/Start Menu/Programs').rglob('*.lnk')), f / 'twin.lnk'); until(lambda: pc('see', FOLDER, 'twin').count('twin') > 1)  # these two endings are hidden on every computer, whatever it is set to
+    for one, other in (('url', 'lnk'), ('lnk', 'url')): r = do(f'click {FOLDER} twin.{one}', f'key {FOLDER} ctrl+c'); q = pc('clip'); check(f'of two files shown under one name the one that is meant: .{one}', f'twin.{one}' in q and f'twin.{other}' not in q, (r, q))
+    r = pc('click', FOLDER, 'twin'); check('and where that stays open it is asked which one', 'twin#2' in r and 'Say which one' in r, r); (f / 'twin.url').unlink(); (f / 'twin.lnk').unlink(); until(lambda: 'twin' not in pc('see', FOLDER, 'twin'))
 def files():
     f = D / FOLDER; shutil.rmtree(f, True); f.mkdir(); (f / 'inner box').mkdir(); [(f / f'{n}.txt').write_text(f'this is {n}') for n in ('alpha', 'beta', 'gamma', 'delta')]; r = pc('open', f); until(lambda: FOLDER in pc('see'), 6)
     r = pc('drag', FOLDER, 'alpha.txt', 'inner box'); check('a file dragged into a folder', until(lambda: (f / 'inner box/alpha.txt').exists() and not (f / 'alpha.txt').exists()), r); r = pc('drag', FOLDER, 'beta.txt', 'inner box', 'ctrl'); check('and with ctrl held it is copied', until(lambda: (f / 'inner box/beta.txt').exists() and (f / 'beta.txt').exists()), r)
     r = do(f'click {FOLDER} gamma.txt', f'key {FOLDER} f2', f'type {FOLDER} "renamed"', f'key {FOLDER} return'); check('a new name for a file', until(lambda: (f / 'renamed.txt').exists() or (f / 'renamed').exists()), r)
-    (f / 'twin.url').write_text('[InternetShortcut]\nURL=https://example.com/\n'); shutil.copy(next(pathlib.Path(os.environ['ProgramData'], 'Microsoft/Windows/Start Menu/Programs').rglob('*.lnk')), f / 'twin.lnk'); until(lambda: pc('see', FOLDER, 'twin').count('twin') > 1)  # these two endings are hidden on every computer, whatever it is set to
-    for one, other in (('url', 'lnk'), ('lnk', 'url')): r = do(f'click {FOLDER} twin.{one}', f'key {FOLDER} ctrl+c'); q = pc('clip'); check(f'of two files shown under one name the one that is meant: .{one}', f'twin.{one}' in q and f'twin.{other}' not in q, (r, q))
-    r = pc('click', FOLDER, 'twin'); check('and where that stays open it is asked which one', 'twin#2' in r and 'Say which one' in r, r); (f / 'twin.url').unlink(); (f / 'twin.lnk').unlink(); until(lambda: 'twin' not in pc('see', FOLDER, 'twin'))
-    r = pc('py', text=f'''w = [v for v in see() if v["title"].startswith("{FOLDER}")][0]; o = w["bounds"]; q = [n for n in see("{FOLDER}") if n["role"] in ("option", "listitem", "row", "dataitem") and n["name"] and n["bounds"]["width"]]; print(len(q))
+    if WIN: twins(f)
+    r = pc('py', text=f'''w = [v for v in see() if v["title"].startswith("{FOLDER}")][0]; o = w["bounds"]; q = [n for n in see("{FOLDER}") if n["role"] in ("option", "listitem", "row", "dataitem") and n["name"] and n["bounds"]["width"]]; q = q or [dict(bounds=dict(x=o["x"] + n["at"][0] - 50, y=o["y"] + n["at"][1] - 70, width=100, height=80)) for n in words("{FOLDER}") if n["name"] in ("inner box", "beta.txt", "delta.txt", "renamed", "gamma.txt")]; print(len(q))
 l = min(n["bounds"]["x"] for n in q); t = min(n["bounds"]["y"] for n in q); r = max(n["bounds"]["x"] + n["bounds"]["width"] for n in q); b = max(n["bounds"]["y"] + n["bounds"]["height"] for n in q); X = int(min(r - o["x"] + 40, o["width"] - 40)); click("{FOLDER}", (X, int(b - o["y"] + 30))); drag("{FOLDER}", (X, int(b - o["y"] + 30)), (int(l - o["x"] + 14), int(t - o["y"] + 4))); key("{FOLDER}", "ctrl+c"); print(clip())''')
-    check('a frame drawn round several files marks them all', all(re.search(r'\\' + n + r'(\.txt)?\b', r) for n in ('inner box', 'beta', 'delta', 'renamed')), r); r = pc('drag', FOLDER, 'delta.txt', 'to', A, 'Drop here'); check('a file dragged into another program', last('delta.txt'), (r, state()['log'][-3:]))
+    check('a frame drawn round several files marks them all', all(re.search(r'[\\/]' + n + r'(\.txt)?\b', r) for n in ('inner box', 'beta', 'delta', 'renamed')), r); r = pc('drag', FOLDER, 'delta.txt', 'to', A, 'Drop here'); check('a file dragged into another program', last('delta.txt'), (r, state()['log'][-3:]))
     (f / 'pasted').mkdir(); r = pc('clip', 'files', f / 'delta.txt'); pc('open', f / 'pasted'); until(lambda: 'pasted' in pc('see')); r += do('key pasted ctrl+v'); check('files put in from the clipboard', until(lambda: (f / 'pasted/delta.txt').exists()), r)
     pc('place', 'pasted', 'left'); pc('click', FOLDER, 'beta.txt'); r = pc('drag', FOLDER, 'beta.txt', 'to', 'pasted'); check('a file dragged from one window to another', until(lambda: (f / 'pasted/beta.txt').exists()), r)
     pc('web', text=f'''new_tab("data:text/html,<title>dropzone page</title><body style='margin:0'><div id=z ondragover='event.preventDefault()' ondrop='event.preventDefault();document.title=%22got %22+[...event.dataTransfer.files].map(f=>f.name)' style='height:90vh;background:khaki;font:40px sans-serif'>Drop files here</div>"); wait_for_load()'''); r = pc('drag', FOLDER, 'delta.txt', 'to', 'dropzone page', 'Drop files here'); check('a file dragged onto a page', until(lambda: 'got delta.txt' in pc('see'), 5), r); pc('web', text='close_tab()')
@@ -105,7 +107,8 @@ def reading():  # one control that refuses, and the question for all of them at 
 def system():
     v = pc('volume').split(); r = pc('volume', 23); check('how loud the computer is', 'volume 23' in r or 'no loudspeaker' in r, r)
     if v[0] == 'volume' and v[1].strip(',').isdigit(): pc('volume', v[1].strip(','))
-    pc('clip', 'Gr\u00fc\u00dfe \u4f60\u597d \U0001F600'); r = pc('clip'); check('the clipboard, there and back', r.strip() == 'Gr\u00fc\u00dfe \u4f60\u597d \U0001F600', r); r = pc('see', 'taskbar', 'start'); check('the taskbar', 'Start' in r, r); r = pc('see', 'desktop'); check('the desktop', 'Desktop' in r or 'option' in r or 'listbox' in r, r)
+    pc('clip', 'Gr\u00fc\u00dfe \u4f60\u597d \U0001F600'); r = pc('clip'); check('the clipboard, there and back', r.strip() == 'Gr\u00fc\u00dfe \u4f60\u597d \U0001F600', r); r = pc('see', 'taskbar', *(('start',) if WIN else ())); check('the taskbar', ('Start' if WIN else 'button') in r, r); r = pc('see', 'desktop'); check('the desktop', 'Desktop' in r or 'option' in r or 'listbox' in r, r)
+    if not WIN: r = pc('key', 'windows', 'win+l'); return check('the computer is not locked', 'would lock' in r, r)
     before = pc('see').count('explorer.exe'); r = pc('key', 'windows', 'win+e'); n = until(lambda: pc('see').count('explorer.exe') > before, 6); check('keys for Windows itself: win+e', n, r)
     if n: r = next((l.split(': ', 1)[1] for l in pc('see').splitlines() if l.startswith('explorer.exe') and '(in front)' in l), ''); r and pc('close', r.replace('  (in front)', ''))
     r = pc('key', 'windows', 'win+l'); check('the computer is not locked', 'would lock' in r, r)
@@ -116,7 +119,7 @@ def words():
 if __name__ == '__main__':
     own = begin(); t0 = time.time()
     try:
-        for n in sys.argv[1:] or ['controls', 'mouse', 'keys', 'drops', 'files', 'windows', 'pages', 'reading', 'system', 'words']:
+        for n in sys.argv[1:] or (['controls', 'mouse', 'keys', 'drops', 'files', 'windows', 'pages', 'reading', 'system', 'words'] if WIN else ['controls', 'mouse', 'keys', 'drops', 'files', 'windows', 'pages', 'system']):
             print(f'== {n}', flush=True); t = time.time()
             try: globals()[n]()
             except Exception as e: check(f'{n}: {type(e).__name__}: {e}', False)

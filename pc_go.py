@@ -2,8 +2,11 @@
 Nobody there yet: this one does it alone, and wakes one for the next time. Only what Python has loaded anyway is used here: every import would cost more than the whole way there and back."""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ALONE = ('agent', 'update', 'serve', 'admin')  # these start programs of their own, or replace this one
-def door(admin=False): return r'\\.\pipe\pc-' + ('admin-' + ''.join(c for c in os.environ.get('USERNAME', '') if c.isalnum()) if admin else ''.join(c for c in os.environ.get('USERNAME', '') + '-' + os.path.normcase(os.environ.get('PC_HOME') or HERE) if c.isalnum() or c == '-')[-120:])  # the second one runs as administrator and is only there after "pc admin on"
-def state(): return '-'.join(str(os.stat(os.path.join(HERE, f)).st_mtime_ns) for f in ('pc.py', 'pc_eyes.py', 'pc_hands.py', 'pc_draw.py', 'pc_web.py', 'pc_lanes.py', 'pc_show.py', 'pc_look.py', 'pc_tips.py', 'pc_live.py', 'pc_learn.py', 'pc_play.py', 'pc_sight.py', 'pc_inside.py', 'pc_own.py', 'pc_again.py') if os.path.exists(os.path.join(HERE, f)))  # another version than the one that is awake
+def door(admin=False):
+    if sys.platform != 'win32':  # a socket in the folder of pc, which only this person may enter. One for each screen, and for each copy of the program
+        import binascii; return os.path.join(os.environ.get('PC_HOME') or os.path.expanduser('~/.pc'), 'run', '%08x' % binascii.crc32(f"{HERE} {os.environ.get('DISPLAY', '')}".encode()))
+    return r'\\.\pipe\pc-' + ('admin-' + ''.join(c for c in os.environ.get('USERNAME', '') if c.isalnum()) if admin else ''.join(c for c in os.environ.get('USERNAME', '') + '-' + os.path.normcase(os.environ.get('PC_HOME') or HERE) if c.isalnum() or c == '-')[-120:])  # the second one runs as administrator and is only there after "pc admin on"
+def state(): return '-'.join(str(os.stat(os.path.join(HERE, f)).st_mtime_ns) for f in ('pc.py', 'pc_eyes.py', 'pc_hands.py', 'pc_eyes_else.py', 'pc_hands_else.py', 'pc_linux.py', 'pc_mac.py', 'pc_draw.py', 'pc_web.py', 'pc_lanes.py', 'pc_show.py', 'pc_look.py', 'pc_tips.py', 'pc_live.py', 'pc_learn.py', 'pc_play.py', 'pc_sight.py', 'pc_inside.py', 'pc_own.py', 'pc_again.py') if os.path.exists(os.path.join(HERE, f)))  # another version than the one that is awake
 class Busy(Exception): pass
 def out_file():  # which file the output goes into
     if sys.platform == 'win32':
@@ -32,8 +35,10 @@ def alone_on_it():  # and is taken away where it stood, so that nothing but the 
 def knock(tries=1500, admin=False):  # it does one thing after the other: while it works for somebody else, wait
     import time
     for i in range(tries):
-        try: return open(door(admin), 'r+b', 0)
-        except (FileNotFoundError, PermissionError): return None  # nobody there, or one with other rights
+        try:
+            if sys.platform == 'win32': return open(door(admin), 'r+b', 0)
+            import _socket; k = _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM); k.connect(door()); return open(k.detach(), 'r+b', 0)
+        except (FileNotFoundError, PermissionError, ConnectionRefusedError): return None  # nobody there, or one with other rights
         except OSError: time.sleep(.02)
     raise Busy('pc is busy with another job. Nothing was done; try again when that is over')
 def told(secs=1.5):  # what is written to this call. Many who start a program leave a line open on which nothing is ever said: a call that can do without does not wait for it
@@ -44,7 +49,7 @@ def told(secs=1.5):  # what is written to this call. Many who start a program le
     if got: t.join(20)
     return b''.join(got)
 def start():
-    a = sys.argv[1:]; alone = sys.platform != 'win32' or not a or a[0] in ALONE or os.environ.get('PC_ALONE') or os.environ.get('PC_NATIVE') == 'off'; text = None
+    a = sys.argv[1:]; alone = not a or a[0] in ALONE or os.environ.get('PC_ALONE') or os.environ.get('PC_NATIVE') == 'off'; text = None
     if not alone and (a[0] in ('web', 'py') or a[0] == 'again' and not (sys.stdin and sys.stdin.isatty()) or a[0] == 'do' and len(a) < 2 or a[0] == 'draw' and all(x.startswith(('size=', 'save=', 'place=')) for x in a[2:])):  # what is to be done is read before the line is taken: whoever writes it may need pc too
         text = b'' if not sys.stdin else told() if a[0] == 'again' else sys.stdin.buffer.read()
         if text[:2] in (b'\xff\xfe', b'\xfe\xff'): text = text.decode('utf-16').encode()
@@ -65,7 +70,8 @@ def start():
         os._exit(code)
     except (EOFError, OSError): print('pc stopped in the middle of its work. Look what is done before you repeat it: pc see', file=sys.stderr); sys.exit(1)
 def talk(f, a, text, hear):  # one call to a pc that is awake: what it prints goes to HEAR. Its exit code, None when it is another version
-    said = '\x1e'.join([state(), os.getcwd(), '\x1f'.join(a), '\x1f'.join(f'{k}={v}' for k, v in os.environ.items())]).encode('utf-8', 'surrogatepass') + b'\x1e' + (text or b''); f.write(b'%010d' % len(said)); f.write(said)
+    said = '\x1e'.join([state(), os.getcwd(), '\x1f'.join(a), '\x1f'.join(f'{k}={v}' for k, v in os.environ.items())]).encode('utf-8', 'surrogatepass') + b'\x1e' + (text or b''); said = memoryview(b'%010d' % len(said) + said)
+    while said: said = said[f.write(said):]
     def get(n):
         d = b''
         while len(d) < n:
