@@ -6,3 +6,21 @@
   `key cmd+shift+s; wait 'File type'; type '{type}' 'File type'; type '{name}' 'Save As'; click Save`
 - `summary-row`: fill the first free row under a table with a label and two formulas  
   `key cmd+up; key cmd+down; key down; type '{label}'; key tab; type '{first}'; key tab; type '{second}'; key return`
+
+## [notepad](windows/notepad.json) (windows)
+
+- `save-as`: save under a new name  
+  `key ctrl+shift+s; wait 'Save as'; type '{path}'; key return; wait '{title}'`
+
+## [powerpnt](windows/powerpnt.json) (windows)
+
+- `home`: Design > Background Styles > Format Background > Close pane > Home  
+  `click Design; click 'Background Styles'; click 'Format Background'; click 'Close pane'; click Home`
+- `home-2`: Format Background > Close pane > Home  
+  `click 'Format Background'; click 'Close pane'; click Home`
+- `to-background-styles`: where to find Background Styles: Design  
+  `click Design; click 'Background Styles'`
+- `to-close-pane`: where to find Close pane: Design  
+  `click Design; click 'Close pane'`
+- `to-format-background`: where to find Format Background...: Design > Background Styles  
+  `click Design; click 'Background Styles'; click 'Format Background...'`

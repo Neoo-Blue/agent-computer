@@ -1,0 +1,51 @@
+{
+ "sequences": {
+  "save-as": {
+   "id": "6f5dfc0804218389",
+   "about": "save under a new name",
+   "needs": [
+    "path",
+    "title"
+   ],
+   "steps": [
+    [
+     "key",
+     "*",
+     "ctrl+shift+s"
+    ],
+    [
+     "wait",
+     "*",
+     "Save as"
+    ],
+    [
+     "type",
+     "*",
+     "{path}"
+    ],
+    [
+     "key",
+     "*",
+     "return"
+    ],
+    [
+     "wait",
+     "*",
+     "{title}"
+    ]
+   ],
+   "roles": [
+    "key",
+    "combobox",
+    "text",
+    "key",
+    "text"
+   ],
+   "lang": "en",
+   "people": 1,
+   "worked": 0,
+   "failed": 0
+  }
+ },
+ "controls": []
+}

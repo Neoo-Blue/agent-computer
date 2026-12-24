@@ -1,0 +1,160 @@
+{
+ "sequences": {
+  "to-background-styles": {
+   "id": "25170ca7a86b344e",
+   "about": "where to find Background Styles: Design",
+   "needs": [],
+   "steps": [
+    [
+     "click",
+     "*",
+     "Design"
+    ],
+    [
+     "click",
+     "*",
+     "Background Styles"
+    ]
+   ],
+   "roles": [
+    "button",
+    "menuitem"
+   ],
+   "lang": "en",
+   "people": 1,
+   "worked": 0,
+   "failed": 0
+  },
+  "to-close-pane": {
+   "id": "b3f4bef29cb80bf2",
+   "about": "where to find Close pane: Design",
+   "needs": [],
+   "steps": [
+    [
+     "click",
+     "*",
+     "Design"
+    ],
+    [
+     "click",
+     "*",
+     "Close pane"
+    ]
+   ],
+   "roles": [
+    "button",
+    "button"
+   ],
+   "lang": "en",
+   "people": 1,
+   "worked": 0,
+   "failed": 0
+  },
+  "home": {
+   "id": "5546f5a12725608f",
+   "about": "Design > Background Styles > Format Background > Close pane > Home",
+   "needs": [],
+   "steps": [
+    [
+     "click",
+     "*",
+     "Design"
+    ],
+    [
+     "click",
+     "*",
+     "Background Styles"
+    ],
+    [
+     "click",
+     "*",
+     "Format Background"
+    ],
+    [
+     "click",
+     "*",
+     "Close pane"
+    ],
+    [
+     "click",
+     "*",
+     "Home"
+    ]
+   ],
+   "roles": [
+    "button",
+    "menuitem",
+    "menuitem",
+    "button",
+    "button"
+   ],
+   "lang": "en",
+   "people": 1,
+   "worked": 0,
+   "failed": 0
+  },
+  "home-2": {
+   "id": "c1ecc368919490a5",
+   "about": "Format Background > Close pane > Home",
+   "needs": [],
+   "steps": [
+    [
+     "click",
+     "*",
+     "Format Background"
+    ],
+    [
+     "click",
+     "*",
+     "Close pane"
+    ],
+    [
+     "click",
+     "*",
+     "Home"
+    ]
+   ],
+   "roles": [
+    "menuitem",
+    "button",
+    "button"
+   ],
+   "lang": "en",
+   "people": 1,
+   "worked": 0,
+   "failed": 0
+  },
+  "to-format-background": {
+   "id": "a695e6157dfb857b",
+   "about": "where to find Format Background...: Design > Background Styles",
+   "needs": [],
+   "steps": [
+    [
+     "click",
+     "*",
+     "Design"
+    ],
+    [
+     "click",
+     "*",
+     "Background Styles"
+    ],
+    [
+     "click",
+     "*",
+     "Format Background..."
+    ]
+   ],
+   "roles": [
+    "button",
+    "menuitem",
+    "menuitem"
+   ],
+   "lang": "en",
+   "people": 1,
+   "worked": 0,
+   "failed": 0
+  }
+ },
+ "controls": []
+}
