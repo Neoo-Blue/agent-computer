@@ -1526,7 +1526,7 @@ def studied(name, want=''):  # one call, and it is known: opened, all its menus 
     TOLD_OF.add((L.me().agent, app)); [print('- ' + x) for x in tips_for(app)]
     for x in I.doors(exe): print('- ' + x)
     say_done(app, a, want)
-    if want and not DOING.get(L.me().agent, {}).get('again') and (d := DOING.setdefault(L.me().agent, {'at': time.time(), 'began': time.time(), 'apps': {}, 'want': {}, 'parts': []})): d['want'][app] = want; d['at'] = time.time()
+    if want and not DOING.get(L.me().agent, {}).get('again') and (d := DOING.setdefault(L.me().agent, {'at': time.time(), 'began': unlike(time.time()), 'apps': {}, 'want': {}, 'parts': []})): d['want'][app] = want; d['at'] = time.time()
     if m := re.search(r'Dispatch\("([\w.]+)"\)', ' '.join(I.doors(exe))):
         import pc_own as W_
         if x := W_.calls(m[1], want or 'new open save'): print(f'  in its own words, with constants by their names (acForm, xlUp, dbText, wdStory ..): ' + ' | '.join(x)[:1500])
@@ -4946,6 +4946,8 @@ DOING = {}  # what each agent has got done lately: {agent: {'at', 'apps', 'want'
 OF_OWN = {'word': 'winword', 'excel': 'excel', 'powerpoint': 'powerpnt', 'access': 'msaccess', 'outlook': 'outlook', 'publisher': 'mspub', 'visio': 'visio', 'photoshop': 'photoshop', 'illustrator': 'illustrator'}
 SPOTS = re.compile(r'(?m)^\??\s?(click|double|right|drag|hover|scroll)\s.*?\s"?(#\d+|\+?\d+,\d+)"?(\s|$)')  # a place read from a picture means nothing in another window
 OPENS_ = re.compile(r'(\s*(\[[^\]\n]*\]|#[^\n]*)\s*\n)*\??\s?open\b')
+LATEST = [0]
+def unlike(t): LATEST[0] = t = t if t > LATEST[0] else LATEST[0] + .001; return t  # a job is known by the moment it began, and two of them may begin within one tick of the clock
 def got_done(kind, text, apps, went=True):  # a piece of a job has been done: it is kept with the pieces before it, and offered when the program is opened the next time
     who = L.me().agent; now = time.time(); d = DOING.get(who)
     if d and d.get('again'): d['at'] = now; return  # the same job with other content: it is kept already
@@ -4956,8 +4958,8 @@ def got_done(kind, text, apps, went=True):  # a piece of a job has been done: it
     if d and d['apps'] and not d.get('cut'):  # is this another job? Two of them kept as one would both be done again, the letter and the mail that was sent after it
         form = A.blanks([[kind, text]])[1] if kind == 'do' and text.count('\n') > 1 else None; same_ = form and any(k == 'do' and A.blanks([[k, t]])[1] == form for k, t in d['parts'])  # the same steps with other content: the next job of this kind
         other = not set(apps) & set(d['apps']); begins = same_ or kind == 'do' and OPENS_.match(text) or other and kind == 'py' and re.search(r'\b(Dispatch|GetActiveObject)\(', text)
-        if begins or other and apps and NAT and not {re.sub(r'\W+', '-', short(w)).strip('-') for w in windows()} & set(d['apps']): d = {'want': d['want'] if not d.get('kept') else {}}; d = DOING[who] = {'at': now, 'began': now, 'apps': {}, 'want': d['want'], 'parts': []}
-    if not d or now - d['at'] > 1500: d = DOING[who] = {'at': now, 'began': now, 'apps': {}, 'want': {}, 'parts': []}
+        if begins or other and apps and NAT and not {re.sub(r'\W+', '-', short(w)).strip('-') for w in windows()} & set(d['apps']): d = {'want': d['want'] if not d.get('kept') else {}}; d = DOING[who] = {'at': now, 'began': unlike(now), 'apps': {}, 'want': d['want'], 'parts': []}
+    if not d or now - d['at'] > 1500: d = DOING[who] = {'at': now, 'began': unlike(now), 'apps': {}, 'want': {}, 'parts': []}
     d['at'] = now; last = d['parts'][-1] if d['parts'] else ['', '']
     if d.get('cut') == kind == 'do' == last[0]:  # the last one stopped, and this one begins with the step that had done nothing: that step counts once
         a, b = last[1].split('\n'), text.split('\n'); k = next((k for k in range(min(len(a), len(b)), 0, -1) if a[-k:] == b[:k]), 0); last[1] = '\n'.join(a[:len(a) - k])
