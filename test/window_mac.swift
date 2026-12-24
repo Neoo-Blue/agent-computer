@@ -13,7 +13,7 @@ class Press: NSButton {
 }
 class Canvas: NSView {
     override var isFlipped: Bool { true }
-    override func draw(_ r: NSRect) { NSColor.white.setFill(); r.fill() }
+    override func draw(_ r: NSRect) { NSColor.white.setFill(); bounds.fill() }  // not r: it may be larger than the view, and then all the others lie under the paint
     func at(_ e: NSEvent) -> String { let p = convert(e.locationInWindow, from: nil); return "\(Int(p.x)),\(Int(p.y))" }
     override func mouseDown(with e: NSEvent) { pts = 0; box = at(e) }
     override func mouseDragged(with e: NSEvent) { pts += 1 }

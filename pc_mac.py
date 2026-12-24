@@ -23,7 +23,7 @@ def sig(f, r, *a): f.restype = r; f.argtypes = a
 for f, r, *a in ((CF.CFRelease, None, PTR), (CF.CFRetain, PTR, PTR), (CF.CFHash, ULONG, PTR), (CF.CFEqual, C.c_ubyte, PTR, PTR), (CF.CFGetTypeID, ULONG, PTR), (CF.CFStringGetLength, LONG, PTR), (CF.CFStringGetCharacters, None, PTR, Span, PTR), (CF.CFStringCreateWithCharacters, PTR, PTR, PTR, LONG), (CF.CFNumberIsFloatType, C.c_ubyte, PTR), (CF.CFNumberGetValue, C.c_ubyte, PTR, LONG, PTR),
         (CF.CFNumberCreate, PTR, PTR, LONG, PTR), (CF.CFBooleanGetValue, C.c_ubyte, PTR), (CF.CFArrayGetCount, LONG, PTR), (CF.CFArrayGetValueAtIndex, PTR, PTR, LONG), (CF.CFArrayGetValues, None, PTR, Span, PTR), (CF.CFArrayCreate, PTR, PTR, PTR, LONG, PTR), (CF.CFDictionaryGetValue, PTR, PTR, PTR), (CF.CFDictionaryGetCount, LONG, PTR), (CF.CFDictionaryGetKeysAndValues, None, PTR, PTR, PTR), (CF.CFURLGetString, PTR, PTR), (CF.CFAttributedStringGetString, PTR, PTR),
         (CF.CFDateGetAbsoluteTime, REAL, PTR), (CF.CFDateCreate, PTR, PTR, REAL), (CF.CFDataGetLength, LONG, PTR), (CF.CFDataGetBytePtr, PTR, PTR), (CF.CFDataCreate, PTR, PTR, C.c_char_p, LONG), (CF.CFPreferencesCopyAppValue, PTR, PTR, PTR), (CF.CFPreferencesAppSynchronize, C.c_ubyte, PTR), (CF.CFMachPortCreateRunLoopSource, PTR, PTR, PTR, LONG), (CF.CFRunLoopGetCurrent, PTR), (CF.CFRunLoopAddSource, None, PTR, PTR, PTR), (CF.CFRunLoopRunInMode, INT, PTR, REAL, C.c_ubyte), (CF.CFMachPortInvalidate, None, PTR),
-        (AX.AXUIElementCreateApplication, PTR, INT), (AX.AXUIElementCreateSystemWide, PTR), (AX.AXUIElementCopyAttributeValue, INT, PTR, PTR, PTR), (AX.AXUIElementCopyMultipleAttributeValues, INT, PTR, PTR, UINT, PTR), (AX.AXUIElementCopyParameterizedAttributeValue, INT, PTR, PTR, PTR, PTR), (AX.AXUIElementSetAttributeValue, INT, PTR, PTR, PTR), (AX.AXUIElementIsAttributeSettable, INT, PTR, PTR, PTR), (AX.AXUIElementCopyActionNames, INT, PTR, PTR),
+        (AX.AXUIElementCreateApplication, PTR, INT), (AX.AXUIElementCreateSystemWide, PTR), (AX.AXUIElementCopyAttributeValue, INT, PTR, PTR, PTR), (AX.AXUIElementCopyMultipleAttributeValues, INT, PTR, PTR, UINT, PTR), (AX.AXUIElementCopyParameterizedAttributeValue, INT, PTR, PTR, PTR, PTR), (AX.AXUIElementSetAttributeValue, INT, PTR, PTR, PTR), (AX.AXUIElementIsAttributeSettable, INT, PTR, PTR, PTR), (AX.AXUIElementCopyActionNames, INT, PTR, PTR), (AX.AXUIElementCopyAttributeNames, INT, PTR, PTR),
         (AX.AXUIElementPerformAction, INT, PTR, PTR), (AX.AXUIElementCopyElementAtPosition, INT, PTR, C.c_float, C.c_float, PTR), (AX.AXUIElementSetMessagingTimeout, INT, PTR, C.c_float), (AX.AXUIElementGetPid, INT, PTR, PTR), (AX._AXUIElementGetWindow, INT, PTR, PTR), (AX.AXValueGetType, UINT, PTR), (AX.AXValueGetValue, C.c_ubyte, PTR, UINT, PTR), (AX.AXValueCreate, PTR, UINT, PTR), (AX.AXIsProcessTrusted, C.c_ubyte), (AX.AXIsProcessTrustedWithOptions, C.c_ubyte, PTR), (AX.GetProcessPID, INT, PTR, PTR), (AX.GetProcessForPID, INT, INT, PTR),
         (CG.CGWindowListCreate, PTR, UINT, UINT), (CG.CGWindowListCopyWindowInfo, PTR, UINT, UINT), (CG.CGWindowListCreateDescriptionFromArray, PTR, PTR), (CG.CGRectMakeWithDictionaryRepresentation, C.c_ubyte, PTR, PTR), (CG.CGMainDisplayID, UINT), (CG.CGDisplayBounds, Rect, UINT), (CG.CGGetActiveDisplayList, INT, UINT, PTR, PTR), (CG.CGSessionCopyCurrentDictionary, PTR), (CG.CGImageGetWidth, ULONG, PTR), (CG.CGImageGetHeight, ULONG, PTR), (CG.CGImageGetColorSpace, PTR, PTR), (CG.CGImageRelease, None, PTR),
         (CG.CGColorSpaceCreateDeviceRGB, PTR), (CG.CGColorSpaceCreateDeviceGray, PTR), (CG.CGBitmapContextCreate, PTR, PTR, ULONG, ULONG, ULONG, ULONG, PTR, UINT), (CG.CGBitmapContextCreateImage, PTR, PTR), (CG.CGContextDrawImage, None, PTR, Rect, PTR), (CG.CGContextRelease, None, PTR), (CG.CGEventSourceCreate, PTR, INT), (CG.CGEventSourceSetLocalEventsSuppressionInterval, None, PTR, REAL), (CG.CGEventSourceKeyState, C.c_ubyte, INT, C.c_uint16), (CG.CGEventSourceFlagsState, C.c_uint64, INT),
@@ -104,6 +104,7 @@ def about(e, name, v): q, a, t = cf(v), PTR(), time.monotonic(); r = AX.AXUIElem
 def put(e, name, v): q = cf(v); r = AX.AXUIElementSetAttributeValue(e, cs(name), q); CF.CFRelease(q); return r == 0
 def can_put(e, name): b = C.c_ubyte(); return not AX.AXUIElementIsAttributeSettable(e, cs(name), byref(b)) and bool(b.value)
 def actions(e): v = PTR(); return (take(v.value) or []) if not AX.AXUIElementCopyActionNames(e, byref(v)) and v.value else []
+def truly_has(e, name): v = PTR(); return name in ((take(v.value) or []) if not AX.AXUIElementCopyAttributeNames(e, byref(v)) and v.value else [])  # does it truly have this property? Some answer with a no for what they do not have
 def do(e, name):  # a list that opens answers only when it is shut again: then no answer is a yes
     t = time.monotonic(); r = AX.AXUIElementPerformAction(e, cs(name)); return r == 0 or r == SLOW_ and time.monotonic() - t > .8 * WAIT[0]
 APPS = {}
@@ -162,8 +163,15 @@ def lasting(h, p, layer, b, name, seen=True, name_=''):
     if sure: STAYS[h] = k
     return k
 def name_like(e): return bool(get(e, 'AXTitle')) or get(e, 'AXCloseButton') is not None
+DOCK = [0.0, None]
+def dock_box(p):  # its window is as large as the screen. What can be seen of it is the list in it
+    if time.monotonic() - DOCK[0] > 1:
+        try: patience(.2); e = next(iter(get(app(p), 'AXChildren') or ()), None); v = e and several(e, ('AXPosition', 'AXSize')); DOCK[:] = time.monotonic(), v and v[0] and v[1] and tuple(int(q) for q in (*v[0], *v[1]))
+        except TimeoutError: DOCK[0] = time.monotonic()
+    return DOCK[1]
 def describe(r, small=False):
     h, p, layer, b, title, seen, _, name = r; k = lasting(h, p, layer, b, name, seen, title); s = Win(); s.h, s.pid, s.title, s.app, s.cls, s.kind, s.fixed, s.modal = h, p, title, k[1], k[2], k[3], k[4], k[5]; s.outer = h; s.owner = 0; s.small = small; s.x, s.y, s.w, s.t = b; s.big = False
+    if layer == 20: s.x, s.y, s.w, s.t = dock_box(p) or b
     if s.kind == 'window' and s.w > 500: x, y, w, t = room(None, b); s.big = s.w >= w - 6 and s.t >= t - 6
     return s
 LIST = [None, 0.0, []]; AWAY = {}  # a process -> (its windows that cannot be seen, those of them that lie in the Dock)
@@ -178,9 +186,9 @@ def look_around(order):
         if h not in place_:
             if layer == 0 and w >= 100 and t >= 60: hidden.setdefault(p, []).append(r)
             continue
-        if layer > 500 or layer < WALL or w < 4 or t < 4 or not clear_ or x + w <= 0 or y + t <= 0 or x >= W or y >= H and len(screens()) < 2: continue  # what lies over a locked screen, the picture behind everything, what is kept out of sight
+        if layer > 499 or layer < WALL or w < 4 or t < 4 or not clear_ or x + w <= 0 or y + t <= 0 or x >= W or y >= H and len(screens()) < 2: continue  # what lies over a locked screen, what is being carried by the mouse (500), the picture behind everything, what is kept out of sight
         if layer == 24: bar = r; continue
-        if layer == 25 and y < 3 and t < 60 or name == 'Window Server': continue  # the symbols beside the clock: part of the menu bar
+        if layer == 25 and y + t < 46 or name == 'Window Server': continue  # the symbols beside the clock: part of the menu bar
         out.append((place_[h], r))
     out = [s for _, r in sorted(out, key=lambda x: x[0]) if (s := describe(r)).kind != 'back']
     if bar: i = next((i for i, s in enumerate(out) if s.kind != 'menu' and s.kind != 'hint'), len(out)); s = describe(bar); s.title = ''; dock = [d for d in out if d.kind == 'dock']; out = [d for d in out if d.kind != 'dock']; out[i:i] = [*dock, s]
@@ -210,7 +218,7 @@ def win(h):  # None when it is gone
     r = one(h) if h else None
     if not r: return None
     s = next((s for s in stack() if s.h == h), None)
-    if s and s.box == r[3] and s.title in (r[4], ''): return s
+    if s and (s.box == r[3] or r[2] == 20) and s.title in (r[4], ''): return s
     if not s: return describe(r, not r[5])
     q = describe(r, s.small); q.owner, q.modal = s.owner, s.modal; return q
 def there(h): return bool(h) and one(h) is not None
@@ -223,9 +231,13 @@ def front():  # the topmost window of the program in front
     p = front_process(); mine = [s for s in stack() if s.pid == p and not s.small]; return next((s.h for s in mine if s.kind in ('window', 'dialog')), 0) or next((s.h for s in mine if s.kind == 'tool' and s.title), 0) or next((s.h for s in mine if s.kind == 'desktop'), 0)
 def owner(h): return next((s.owner for s in stack() if s.h == h), 0)
 def pid(h): k = STAYS.get(h); return k[0] if k else (r[1] if h and (r := one(h)) else 0)
+FIND = getattr(SL, 'SLSFindWindowAndOwner', None)
+def lying(x, y):  # the number of the topmost window that takes clicks at this point, as the system sees it
+    n = UINT()
+    if FIND and not FIND(SL.SLSMainConnectionID(), 0, 1, 0, byref(Point(x + .5, y + .5)), byref(Point()), byref(n), byref(UINT())): return n.value
+    return next((s.h for s in stack() if not s.small and s.x <= x < s.x + s.w and s.y <= y < s.y + s.t and (s.kind != 'dock' or s.t < 60)), 0)
 def under(x, y):  # the window that a click at this point would reach. What lets clicks through does not count, and the menu bar belongs to the window in front
-    kit(); y_ = CG.CGDisplayBounds(CG.CGMainDisplayID()).h - y - .5
-    with pool(): h = msg('NSWindow', 'windowNumberAtPoint:belowWindowWithWindowNumber:', Point(x + .5, y_), 0, r=LONG, t=(Point, LONG))
+    h = lying(x, y)
     all_ = stack(); s = next((s for s in all_ if s.h == h), None); bar = next((s for s in all_ if s.kind == 'dock' and s.y == 0 and s.t < 60), None)
     if bar and bar.x <= x < bar.x + bar.w and bar.y <= y < bar.y + bar.t and (not s or s.kind == 'dock'): f = front(); e = hit(ALL, x, y); return f if f and e and process_of(e) == pid(f) else bar.h
     return h if s else next((s.h for s in all_ if s.kind == 'desktop'), 0) if h <= 0 or (r := one(h)) and r[2] <= WALL + 25 else h
@@ -380,8 +392,8 @@ def signs_on():  # what lies on each key, from the system. Only from the first t
     s = HI.TISCopyCurrentKeyboardLayoutInputSource(); d = s and HI.TISGetInputSourceProperty(s, const(HI, 'kTISPropertyUnicodeKeyLayoutData')); out = {}
     if d:
         at_ = CF.CFDataGetBytePtr(d); kind = HI.LMGetKbdType(); b, n, dead = (C.c_uint16 * 8)(), ULONG(), UINT()
-        for mod, a, z in ((0, 0, 0), (2, 1, 0), (8, 0, 1), (10, 1, 1)):
-            for k in [*range(65), *range(93, 127), *range(65, 93)]:  # those of the block of numbers last
+        for ks in ((*range(65), *range(93, 127)), range(65, 93)):  # those of the block of numbers last
+            for k, (mod, a, z) in ((k, m) for m in ((0, 0, 0), (2, 1, 0), (8, 0, 1), (10, 1, 1)) for k in ks):
                 dead.value = 0
                 if not HI.UCKeyTranslate(at_, k, 3, mod, kind, 1, byref(dead), 8, byref(n), b) and n.value and k not in (36, 48, 49, 51, 53, 71, 76): t = bytes(b)[:2 * n.value].decode('utf-16-le', 'replace'); t.isprintable() and not '\uf700' <= t[0] <= '\uf8ff' and out.setdefault(t, (k, a, z))
     s and CF.CFRelease(s); return out
@@ -429,7 +441,7 @@ def cursor():  # what the pointer looks like: 'text', 'none', 'wait' or ''. It i
     if SL.CGSGetGlobalCursorData(me, b, byref(n), byref(row), byref(r), byref(hot), byref(depth), byref(parts), byref(bits)) or depth.value != 32 or not row.value: return ''
     raw_ = bytes(b); h = n.value // row.value; w = row.value // 4; solid = [[raw_[y * row.value + 4 * x + 3] > 100 for x in range(w)] for y in range(h)]; there_ = [i for i, l in enumerate(solid) if any(l)]
     if not there_: return 'none'
-    a, z = there_[0], there_[-1]; mid = [sum(l) for l in solid[a + (z - a) * 2 // 5:a + (z - a) * 3 // 5 + 1]]; wide = max(map(sum, solid)); return 'text' if z - a > 8 and max(mid) * 5 <= z - a and wide * 2 < (z - a) * 1.6 and abs(hot.y - r.h / 2) < r.h / 4 else 'wait' if (u := next((s for s in stack() if s.x <= AT[1] < s.x + s.w and s.y <= AT[2] < s.y + s.t), None)) and hangs_(u.pid) else ''
+    a, z = there_[0], there_[-1]; mid = [sum(l) for l in solid[a + (z - a) * 2 // 5:a + (z - a) * 3 // 5 + 1]]; wide = max(map(sum, solid)); return 'text' if z - a > 8 and max(mid) * 3 <= z - a and wide * 2 < (z - a) * 1.6 and abs(hot.y - r.h / 2) < r.h / 4 else 'wait' if (u := next((s for s in stack() if s.x <= AT[1] < s.x + s.w and s.y <= AT[2] < s.y + s.t), None)) and hangs_(u.pid) else ''
 
 # ---- pictures
 def pixels(im, w, t, x=0, y=0, b=None, wide=0, tall=0):  # a picture of the system as BGRX, in this size, or put into a larger one
@@ -443,7 +455,8 @@ def grab(x, y, w, t):  # a piece of the screen as it looks now. What lies beyond
 def photo(r, which, h): return PHOTO(r, which, h, 1 | 16) if PHOTO else None  # 1: without the shadow, 16: a point for a point
 def picture(h):  # (width, height, BGRX) of a window, also when something lies over it. None: it gives none
     s = win(h)
-    if not s or s.small or s.kind in ('dock', 'desktop'): return None
+    if not s or s.small: return None
+    if s.kind == 'dock': return s.w, s.t, grab(*s.box)
     im = photo(Rect(float('inf'), float('inf'), 0, 0), 8, h)
     if not im: return None
     b = bytes(pixels(im, s.w, s.t)); CG.CGImageRelease(im); return s.w, s.t, b
@@ -569,6 +582,18 @@ def apps():  # [(name, its folder)], each under the name of its file and the one
                 if e.name.endswith('.app'): (not d.endswith('CoreServices') or e.name in ('Finder.app', 'Siri.app')) and add(e.path)
                 elif e.is_dir() and d != FOLDERS[3]: [add(f.path) for f in sorted(os.scandir(e.path), key=lambda e: e.name) if f.name.endswith('.app')]
     return out
+COMMON = {n: w.split('|') for ns, w in (('calculator', 'Calculator'), ('files|file manager|file explorer|explorer|finder', 'Finder'), ('browser|web browser|internet', 'https://example.com|Safari'), ('mail|email', 'mailto:a@example.com|Mail'), ('text editor|editor|notepad|textedit', 'TextEdit'), ('terminal|console|command prompt', 'Terminal'), ('settings|system settings|control panel|preferences', 'System Settings|System Preferences'),
+    ('paint|paint program|drawing program', 'Pinta|Paintbrush|Krita'), ('task manager|activity monitor|system monitor', 'Activity Monitor'), ('image viewer|picture viewer|pdf viewer|pdf reader|preview', 'Preview'), ('photos', 'Photos'), ('video player|media player', 'QuickTime Player|VLC|IINA'), ('music player', 'Music'), ('word processor', 'Microsoft Word|Pages|LibreOffice'), ('spreadsheet', 'Microsoft Excel|Numbers|LibreOffice'), ('presentation program', 'Microsoft PowerPoint|Keynote|LibreOffice'),
+    ('screenshot|snipping tool', 'Screenshot'), ('app store|software', 'App Store')) for n in ns.split('|')}  # what people call a kind of program
+def meant(q):  # the program of that kind that is used here: (its name, its folder). None: nobody calls a kind of program like that, or there is none
+    if q not in COMMON: return None
+    name = lambda p: os.path.basename(p)[:-4]; every = {name(p): p for _, p in reversed(apps())}
+    for w in COMMON[q]:
+        if ':' in w:
+            with pool(): u = msg(msg('NSWorkspace', 'sharedWorkspace'), 'URLForApplicationToOpenURL:', msg('NSURL', 'URLWithString:', cs(w))); p = py(msg(u, 'path')) if u else None
+        else: p = every.get(w)
+        if p: return name(p), p
+    return None
 def inside_of(p):  # the program in the folder that a Mac calls a program
     import plistlib
     try: n = plistlib.load(open(os.path.join(p, 'Contents/Info.plist'), 'rb')).get('CFBundleExecutable') or os.path.basename(p)[:-4]
@@ -647,7 +672,9 @@ def from16(t, i): return len(t.encode('utf-16-le')[:2 * i].decode('utf-16-le', '
 # ---- controls: what they are
 ROLE = {'AX' + n: r for r, ns in {'button': 'Button DisclosureTriangle ColorWell DockItem', 'link': 'Link', 'statictext': 'StaticText Heading', 'image': 'Image', 'textfield': 'TextField TextArea DateTimeArea DateField TimeField', 'checkbox': 'CheckBox', 'radiobutton': 'RadioButton', 'combobox': 'PopUpButton ComboBox', 'menubutton': 'MenuButton', 'menubar': 'MenuBar', 'menuitem': 'MenuBarItem MenuItem', 'menu': 'Menu', 'slider': 'Slider', 'incrementor': 'Incrementor', 'progressbar': 'ProgressIndicator BusyIndicator LevelIndicator RelevanceIndicator', 'scrollbar': 'ScrollBar', 'separator': 'Splitter',
         'group': 'Group ScrollArea SplitGroup RadioGroup LayoutArea LayoutItem Browser Grid Matte Page Ruler Popover', 'tablist': 'TabGroup', 'toolbar': 'Toolbar', 'window': 'Window', 'dialog': 'Sheet Drawer', 'table': 'Table', 'outline': 'Outline', 'list': 'List', 'row': 'Row', 'cell': 'Cell', 'document': 'WebArea', 'application': 'Application', 'tooltip': 'HelpTag', 'none': 'Column ValueIndicator Handle'}.items() for n in ns.split()}
-SUB = {'AXSwitch': 'switch', 'AXToggle': 'switch', 'AXTabButton': 'tab', 'AXOutlineRow': 'treeitem', 'AXSortButton': 'column', 'AXDialog': 'dialog', 'AXSystemDialog': 'dialog'}
+SUB = {'AXSwitch': 'switch', 'AXToggle': 'switch', 'AXTabButton': 'tab', 'AXOutlineRow': 'treeitem', 'AXSortButton': 'column', 'AXDialog': 'dialog', 'AXSystemDialog': 'dialog', 'AXSeparatorDockItem': 'separator', 'AXIncrementArrow': 'button', 'AXDecrementArrow': 'button'}
+FOLDS = 'button link menubutton combobox treeitem row option cell column tab checkbox switch'.split()
+NAMES = {'AXCloseButton': 'Close', 'AXMinimizeButton': 'Minimize', 'AXZoomButton': 'Maximize', 'AXFullScreenButton': 'Maximize', 'AXIncrementArrow': 'More', 'AXDecrementArrow': 'Less'}  # what says nothing of itself
 BASE_ = tuple('AX' + n for n in 'Role Subrole Title Description Value Position Size Enabled Focused Selected Expanded Children Identifier PlaceholderValue TitleUIElement Help DOMIdentifier Required ElementBusy'.split())
 PEEKED = {}  # what was already asked on the way, for a moment
 def raw(e, keep=False):
@@ -719,21 +746,22 @@ def tell(e, full, menus):
         got, fold = stands_in(kids); parts = [p for p, _ in got]; name = ' '.join(parts[:1] if k in ('treeitem', 'option') else parts)[:2048] if k != 'row' else ''
         if k == 'treeitem' and got and got[0][1][2] > 0: box_ = tuple(map(int, got[0][1]))
     if k == 'statictext': name = tidy(value) if isinstance(value, str) and value else name or tidy(says)
-    if not name and k != 'statictext': name = tidy(says)
+    if not name and k != 'statictext': name = NAMES.get(sub) or tidy(says)
     if not name and isinstance(label, El) and k not in ('window', 'dialog', 'group', 'document'):
         z = several(label, ('AXValue', 'AXTitle', 'AXDescription')) or (); name = next((tidy(q) for q in z if tidy(q)), '').rstrip(':')
     secret = sub == 'AXSecureTextField'
-    if k == 'textfield': text_ = '' if secret else str(value) if isinstance(value, Day) else value if isinstance(value, str) else ''; name = name or tidy(hint) or tidy(help_)
+    if k == 'textfield': text_ = '' if secret else str(value).removeprefix('1970-01-01 ') if isinstance(value, Day) else value if isinstance(value, str) else ''; name = name or tidy(hint) or tidy(help_)
     elif k == 'combobox': text_ = value if isinstance(value, str) else ''
     elif k in ('slider', 'incrementor', 'progressbar', 'scrollbar'): text_ = number_as(value) or ''
     elif k == 'document': text_ = get(e, 'AXURL') or ''
     if k in ('button', 'menubutton', 'checkbox', 'switch', 'radiobutton', 'image') and not name: name = tidy(help_) if k != 'image' else ''
     if f.text and k in ('statictext', 'group') and (k == 'group' and not name or name in f.text): name = ''  # only a piece of the text of the field it lies in
-    if k == 'incrementor' or k == 'slider' and full: z = several(e, ('AXMaxValue', 'AXValueDescription')) or (None, None); more['most'] = z[0] if isinstance(z[0], (int, float)) else None; k == 'incrementor' and isinstance(z[1], str) and z[1] and not z[1].isdigit() and (text_ := z[1] if text_ != '0' else '')
+    if k == 'incrementor' or k == 'slider' and full: z = several(e, ('AXMaxValue', 'AXValueDescription')) or (None, None); more['most'] = z[0] if isinstance(z[0], (int, float)) and abs(z[0]) < 1e15 else None; k == 'incrementor' and isinstance(z[1], str) and z[1] and not z[1].isdigit() and (text_ := z[1] if text_ != '0' else '')
     edit = k == 'textfield' and (secret or can_put(e, 'AXValue')); num = value if isinstance(value, (int, float)) and not isinstance(value, Day) else None
     if role == 'AXDisclosureTriangle': fold = bool(num)
-    unfolds = open_ if isinstance(open_, bool) and k not in ('statictext', 'group', 'document') else fold
-    for s, yes in (('disabled', on is False and k not in ('statictext', 'group', 'window', 'dialog', 'document', 'image')), ('secure', secret), ('offscreen', nowhere or not bar_ and min(both(box_, clip)[2:]) < 1), ('focused', focus is True), ('required', need is True), ('checked', k in ('checkbox', 'switch', 'radiobutton') and num == 1), ('indeterminate', k == 'checkbox' and num == 2), ('expanded', unfolds is True), ('collapsed', unfolds is False), ('selected', chosen is True and k != 'menuitem' or k == 'tab' and num == 1 or k == 'cell' and f.chosen), ('readonly', k == 'textfield' and not edit), ('busy', busy is True), ('haspopup', k == 'menubutton')): yes and states.append(s)
+    unfolds = open_ if isinstance(open_, bool) and k in FOLDS and (open_ or k == 'combobox' or truly_has(e, 'AXExpanded')) else fold
+    if k == 'menuitem' and (z := next((q[6] for x in kids if (q := raw(x, True)) and q[0] == 'AXMenu'), None)): unfolds = z[0] > 0
+    for s, yes in (('disabled', on is False and k not in ('statictext', 'group', 'window', 'dialog', 'document', 'image', 'separator', 'list', 'scrollbar', 'toolbar')), ('secure', secret), ('offscreen', nowhere or not bar_ and min(both(box_, clip)[2:]) < 1), ('focused', focus is True), ('required', need is True), ('checked', k in ('checkbox', 'switch', 'radiobutton') and num == 1), ('indeterminate', k == 'checkbox' and num == 2), ('expanded', unfolds is True), ('collapsed', unfolds is False), ('selected', chosen is True and k != 'menuitem' or k == 'tab' and num == 1 or k == 'cell' and f.chosen), ('readonly', k == 'textfield' and not edit), ('busy', busy is True), ('haspopup', k == 'menubutton')): yes and states.append(s)
     if k in ('window', 'dialog') and get(e, 'AXModal') is True: states.append('modal')
     if k == 'menuitem' and role == 'AXMenuItem':
         z = several(e, ('AXMenuItemMarkChar', 'AXMenuItemCmdChar', 'AXMenuItemCmdModifiers', 'AXMenuItemCmdVirtualKey', 'AXMenuItemCmdGlyph')) or [None] * 5
@@ -779,13 +807,29 @@ def tops(h, secs=2.0):  # the control that is this window, and the menu bar of i
         p = front_process(); return [m for q in dict.fromkeys([p, *(r[1] for r in rows(CG.CGWindowListCopyWindowInfo(1, 0)) if r[2] == 25)]) for n in (('AXMenuBar',) if q == p else ()) + ('AXExtrasMenuBar',) if q and (m := get(app(q), n))]
     if s.kind == 'hint' or s.kind == 'menu':
         e = same_window(h, s.pid, s.box)
-        if e: return [e]
+        if s.kind == 'menu': e = e or menu_there(s.pid, s.box); return [e] if e else []
+        if e and (v := raw(e)) and (t := next((tidy(q) for q in (v[4], v[2], v[3]) if tidy(q)), '') or ' '.join(q for q, _ in stands_in(v[11] or []))): return [Said(t, s.box)]
         x, y = pointer(); e = hit(app(s.pid), x, y)
         for _ in range(4):
             if e and (t := get(e, 'AXHelp')): return [Said(t, s.box)]
             e = e and get(e, 'AXParent')
-        return []
+        if h not in HINTS:  # it is only drawn: then it is read as it is drawn
+            from PIL import Image; w, t = s.w * FINER, s.t * FINER; HINTS[h] = ' '.join(x[0] for l in read(Image.frombuffer('RGB', (s.w, s.t), grab(*s.box), 'raw', 'BGRX', 0, 1).convert('L').resize((w, t))) for x in l)
+        return [Said(HINTS[h], s.box)] if HINTS[h] else []
     awake(s.pid); e = same_window(h, s.pid, s.box); bar = get(app(s.pid), 'AXMenuBar') if e and s.kind != 'tool' else None; return [x for x in (e, bar) if x]
+HINTS = {}; KNOWN.append(HINTS)
+def menu_there(p, b):  # the menu that lies there. It is a part of the thing it came out of: that has the cursor, or lies beside it or under it
+    def of(e):
+        for _ in range(6):
+            if not e: return None
+            for m in (e, get(e, 'AXShownMenuUIElement'), *(get(e, 'AXChildren') or ())[:3]):
+                if isinstance(m, El) and get(m, 'AXRole') == 'AXMenu' and (q := box(m)) and min(both(q, b)[2:]) > 4: return m
+            e = get(e, 'AXParent')
+    x, y = pointer(); a = app(p); m = b[0] + b[2] // 2
+    for e in (lambda: get(a, 'AXFocusedUIElement'), lambda: hit(a, x, y), *(lambda i=i: hit(a, m, i) for i in (b[1] - 12, *range(b[1] + 10, b[1] + b[3], 20), b[1] + b[3] + 12))):
+        try:
+            if q := of(e()): return q
+        except TimeoutError: return None
 def shift(h): return 0, 0
 def box(e, off=(0, 0)):
     if isinstance(e, Said): return e.b
@@ -859,20 +903,22 @@ def act(e, what, value=None):  # False: that control cannot do this
     if what == 'press':
         can = actions(e); n = next((n for n in ('AXPress', 'AXPick', 'AXConfirm', 'AXOpen') if n in can), None); return bool(n) and do(e, n)
     return False
-def reveal(e):  # what lies outside of the part that can be seen: the bars of all that it lies in are moved until it can
+def reveal(e):  # what lies outside of the part that can be seen: the bars of all that it lies in are moved until it can. How far it goes with the bar shows only when it is moved
     done = False; u = e
     for _ in range(25):
         u = get(u, 'AXParent')
         if not u: break
-        role, at_, size, bars, inner = several(u, ('AXRole', 'AXPosition', 'AXSize', 'AXHorizontalScrollBar', 'AXContents')) or [None] * 5
+        role, at_, size, *bars = several(u, ('AXRole', 'AXPosition', 'AXSize', 'AXHorizontalScrollBar', 'AXVerticalScrollBar')) or [None] * 5
         if role == 'AXScrollArea' and at_ and size:
-            b = box(e); c = next((x for q in inner or [] if (x := box(q))), None)
-            if not b or not c: continue
-            for i, bar in ((0, bars), (1, get(u, 'AXVerticalScrollBar'))):
-                room_ = c[2 + i] - size[i]; far = b[i] + b[2 + i] / 2 - at_[i] - size[i] / 2
-                if isinstance(bar, El) and room_ > 1 and not (at_[i] <= b[i] and b[i] + b[2 + i] <= at_[i] + size[i]): done = put(bar, 'AXValue', float(min(1, max(0, (at_[i] - c[i] + far) / room_)))) or done
-                elif not isinstance(bar, El): continue
-            done = done or at_[0] <= b[0] and at_[1] <= b[1] and b[0] + b[2] <= at_[0] + size[0] and b[1] + b[3] <= at_[1] + size[1]
+            for i, bar in enumerate(bars):
+                b = box(e)
+                if not b: return done
+                if at_[i] <= b[i] and b[i] + min(b[2 + i], size[i]) <= at_[i] + size[i]: done = True; continue
+                v = get(bar, 'AXValue') if isinstance(bar, El) else None
+                if not isinstance(v, (int, float)): return done
+                t = v + (.25 if v < .5 else -.25)
+                if not put(bar, 'AXValue', float(t)) or not (c := box(e)) or abs(b[i] - c[i]) < 2: return done
+                far = c[i] + c[2 + i] / 2 - at_[i] - size[i] / 2; done = put(bar, 'AXValue', float(min(1, max(0, t + far * (t - v) / (b[i] - c[i])))))
         if role in ('AXWindow', 'AXSheet'): break
     return done
 def insert(e, words): return can_put(e, 'AXSelectedText') and put(e, 'AXSelectedText', words)
