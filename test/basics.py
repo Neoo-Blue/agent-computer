@@ -12,7 +12,13 @@ def until(f, secs=4):
         except (OSError, ValueError, KeyError, IndexError, TypeError): pass
         time.sleep(.05)
     return None
-def check(name, ok, more=''): bad.append(name) if not ok else None; print('ok  ' if ok else 'BAD ', name, '' if ok else str(more)[-600:], flush=True); return ok
+def check(name, ok, more=''):
+    bad.append(name) if not ok else None; print('ok  ' if ok else 'BAD ', name, '' if ok else str(more)[-600:], flush=True)
+    if not ok and os.environ.get('PC_PICS'):  # on a computer that nobody can look at: how the screen looked, what was open, and whether something has crashed
+        p = pathlib.Path(os.environ['PC_PICS']); p.mkdir(parents=True, exist_ok=True); s = pc('shot').splitlines()[:1]; s and os.path.exists(s[0]) and shutil.copy(s[0], p / f'{len(bad):02d}-{"-".join(name.split())[:50]}.png')
+        w = subprocess.run(['wevtutil', 'qe', 'Application', "/q:*[System[Provider[@Name='Application Error'] and TimeCreated[timediff(@SystemTime) <= 120000]]]", '/c:3', '/rd:true', '/f:text'], capture_output=True, encoding='utf-8', errors='replace').stdout
+        print('     open:', ' | '.join(l[:70] for l in pc('see').splitlines()), '\n     crashed:', ' '.join(l.strip() for l in w.splitlines() if 'ault' in l)[:400] or 'nothing', flush=True)
+    return ok
 WINDOW = r'''
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing; [System.Windows.Forms.Application]::EnableVisualStyles(); $script:log = New-Object System.Collections.ArrayList; $out = $args[0]
 $f = New-Object System.Windows.Forms.Form; $f.Text = 'Basics Exam'; $f.Size = '900,680'; $f.StartPosition = 'Manual'; $f.Location = '60,40'; $f.KeyPreview = $true
@@ -66,7 +72,7 @@ def files():
     r = pc('drag', FOLDER, 'alpha.txt', 'inner box'); check('a file dragged into a folder', until(lambda: (f / 'inner box/alpha.txt').exists() and not (f / 'alpha.txt').exists()), r); r = pc('drag', FOLDER, 'beta.txt', 'inner box', 'ctrl'); check('and with ctrl held it is copied', until(lambda: (f / 'inner box/beta.txt').exists() and (f / 'beta.txt').exists()), r)
     r = do(f'click {FOLDER} gamma.txt', f'key {FOLDER} f2', f'type {FOLDER} "renamed"', f'key {FOLDER} return'); check('a new name for a file', until(lambda: (f / 'renamed.txt').exists() or (f / 'renamed').exists()), r)
     r = pc('py', text=f'''w = [v for v in see() if v["title"].startswith("{FOLDER}")][0]; o = w["bounds"]; q = [n for n in see("{FOLDER}") if n["role"] in ("option", "listitem", "row", "dataitem") and n["name"] and n["bounds"]["width"]]; print(len(q))
-l = min(n["bounds"]["x"] for n in q); t = min(n["bounds"]["y"] for n in q); r = max(n["bounds"]["x"] + n["bounds"]["width"] for n in q); b = max(n["bounds"]["y"] + n["bounds"]["height"] for n in q); click("{FOLDER}", (int(r - o["x"] + 40), int(b - o["y"] + 30))); drag("{FOLDER}", (int(r - o["x"] + 40), int(b - o["y"] + 30)), (int(l - o["x"] + 14), int(t - o["y"] + 4))); key("{FOLDER}", "ctrl+c"); print(clip())''')
+l = min(n["bounds"]["x"] for n in q); t = min(n["bounds"]["y"] for n in q); r = max(n["bounds"]["x"] + n["bounds"]["width"] for n in q); b = max(n["bounds"]["y"] + n["bounds"]["height"] for n in q); X = int(min(r - o["x"] + 40, o["width"] - 40)); click("{FOLDER}", (X, int(b - o["y"] + 30))); drag("{FOLDER}", (X, int(b - o["y"] + 30)), (int(l - o["x"] + 14), int(t - o["y"] + 4))); key("{FOLDER}", "ctrl+c"); print(clip())''')
     check('a frame drawn round several files marks them all', r.count('.txt') >= 3 or r.count(FOLDER) >= 4, r); r = pc('drag', FOLDER, 'delta.txt', 'to', A, 'Drop here'); check('a file dragged into another program', last('delta.txt'), (r, state()['log'][-3:]))
     (f / 'pasted').mkdir(); r = pc('clip', 'files', f / 'delta.txt'); pc('open', f / 'pasted'); until(lambda: 'pasted' in pc('see')); r += do('key pasted ctrl+v'); check('files put in from the clipboard', until(lambda: (f / 'pasted/delta.txt').exists()), r)
     pc('place', 'pasted', 'left'); pc('click', FOLDER, 'beta.txt'); r = pc('drag', FOLDER, 'beta.txt', 'to', 'pasted'); check('a file dragged from one window to another', until(lambda: (f / 'pasted/beta.txt').exists()), r)

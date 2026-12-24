@@ -47,7 +47,12 @@ jobs:
       - name: the exam
         timeout-minutes: 8
         shell: bash
+        env: { PC_PICS: "${{ runner.temp }}/pics" }
         run: ~/.pc/py/Scripts/python.exe test/basics.py controls mouse keys drops files windows system
+      - name: how the screen looked where something went wrong
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: "basics-${{ matrix.os }}", path: "${{ runner.temp }}/pics" }
   over-an-old-one:  # somebody has the first version, and its files are in use
     runs-on: windows-2025
     timeout-minutes: 8

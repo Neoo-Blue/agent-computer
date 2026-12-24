@@ -2923,7 +2923,7 @@ def step(t, secs=3, redo=None):  # one step, with popups out of the way; returns
         if said := rescue(a[0], e, redo) if a else None: x = Fail(said, 'RESTARTED', True); x.pid = ENDED[0]; raise x
         if e.sent: raise
         if NAT and e.code == 'COVERED' and 'TrayWnd' in str(e) and w_ and H.LAST[0] <= last_in and H.into_sight(w_['hwnd']): H.settle(.05, .6); windows(); return done(go())  # that place lay behind the taskbar
-        if NAT and e.code == 'APP_UNRESPONSIVE' and (c == 'wait' or not begun or H.LAST[0] <= last_in): return done(go())  # it has come back in the last moment, and nothing was done in it yet
+        if NAT and e.code in ('APP_UNRESPONSIVE', 'ACTION_FAILED') and (c == 'wait' and e.code != 'ACTION_FAILED' or not begun or H.LAST[0] <= last_in): return done(go())  # it has come back in the last moment, and nothing was done in it yet
         windows(); [LEFT.pop(k) for k in list(LEFT)]
         if popups(a[0], target, blocked=True): return done(go())
         if names := [f'"{v}"' for v in LEFT.values() if v]: raise Fail(f"{e}\nOpen in front of it, maybe in the way (pc see shows what it says): " + ', '.join(names), e.code)
@@ -3259,7 +3259,9 @@ def carried_over(app, a, other, b, held=''):  # drag and drop: something by its 
     elif H.front(w['hwnd']) and g['hwnd'] != w['hwnd'] and (g.get('minimized') or not H.lies_open(g['hwnd'], *q)):  # one of them lies over the place in the other: side by side, as a person would put them
         x, y, c, t = H.room(w['hwnd'])
         if g.get('minimized'): H.U.ShowWindowAsync(H.root(g['hwnd']), 9); time.sleep(.3)
-        H.lay(w['hwnd'], x, y, c // 2, t); H.lay(g['hwnd'], x + c // 2, y, c - c // 2, t); H.front(g['hwnd']); H.front(w['hwnd']); H.settle(.05, .8); w, p, n = place_of(app, a); g, q, m = goal(); H.front(w['hwnd']); aside_ = '. The two windows were put side by side for that'
+        H.lay(w['hwnd'], x, y, c // 2, t); r_ = H.lay(g['hwnd'], x + c // 2, y, c - c // 2, t)
+        if r_[0] + r_[2] > x + c + 4: H.lay(w['hwnd'], x, y, max(c - r_[2], c // 4), t); H.lay(g['hwnd'], x + c - r_[2], y, r_[2], t)  # it does not get as narrow as that, and a part of it would lie beyond the edge of the screen
+        H.front(g['hwnd']); H.front(w['hwnd']); H.settle(.05, .8); w, p, n = place_of(app, a); g, q, m = goal(); H.front(w['hwnd']); aside_ = '. The two windows were put side by side for that'
     beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y'])); H.carry(w['hwnd'], p, g['hwnd'], q, 'right' if 'right' in held else 'left', hold); return 'ok (with the real mouse)' + aside_
 def dragged(app, points):  # drag APP X,Y X,Y ..  drag APP FROM TO [ctrl]  drag APP FROM to APP2 [TO] [ctrl]
     a = [q if isinstance(q, str) else str(q) for q in points]; held = a.pop().lower() if len(a) > 2 and re.fullmatch(r'(ctrl|shift|alt|right)(\+(ctrl|shift|alt|right))*', a[-1].lower()) else ''

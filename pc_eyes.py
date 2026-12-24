@@ -694,7 +694,7 @@ def tree(hwnd, limit=4000, secs=4.0, view='useful', full=False):
         if not root: raise Eyes('WINDOW_NOT_FOUND', 'that window shows nothing')
         return _walk(root, held, limit, end - .05, full=full, everything=view == 'all', asleep=asleep, outside=outside), held
     def work(w):
-        for again in (.05, .15, None):  # a program that is just starting or closing refuses now and then
+        for again in (.05, .15, .3, .5, .5, None):  # a program that is just starting or closing refuses now and then, and a browser while it goes from one page to the next
             t = time.monotonic()
             try: r = look(w); spent[0] = time.monotonic() - t; break
             except Eyes as e:
