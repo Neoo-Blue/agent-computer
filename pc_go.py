@@ -1,0 +1,79 @@
+"""The pc command. A pc that is already awake in the background does the work, so nothing has to be loaded and every call starts at once.
+Nobody there yet: this one does it alone, and wakes one for the next time. Only what Python has loaded anyway is used here: every import would cost more than the whole way there and back."""
+import os, sys
+HERE = os.path.dirname(os.path.abspath(__file__)); ALONE = ('agent', 'update', 'serve', 'admin')  # these start programs of their own, or replace this one
+def door(admin=False): return r'\\.\pipe\pc-' + ('admin-' + ''.join(c for c in os.environ.get('USERNAME', '') if c.isalnum()) if admin else ''.join(c for c in os.environ.get('USERNAME', '') + '-' + os.path.normcase(os.environ.get('PC_HOME') or HERE) if c.isalnum() or c == '-')[-120:])  # the second one runs as administrator and is only there after "pc admin on"
+def state(): return '-'.join(str(os.stat(os.path.join(HERE, f)).st_mtime_ns) for f in ('pc.py', 'pc_eyes.py', 'pc_hands.py', 'pc_draw.py', 'pc_web.py', 'pc_lanes.py', 'pc_show.py', 'pc_look.py', 'pc_tips.py', 'pc_live.py', 'pc_learn.py', 'pc_play.py', 'pc_sight.py', 'pc_inside.py', 'pc_own.py', 'pc_again.py') if os.path.exists(os.path.join(HERE, f)))  # another version than the one that is awake
+class Busy(Exception): pass
+def out_file():  # which file the output goes into
+    if sys.platform == 'win32':
+        import ctypes, msvcrt; b = ctypes.create_unicode_buffer(1024); f = ctypes.WinDLL('kernel32').GetFinalPathNameByHandleW; f.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_uint]
+        return b.value if 0 < f(msvcrt.get_osfhandle(1), b, 1024, 0) < 1024 else ''
+    if sys.platform == 'darwin': import fcntl; return fcntl.fcntl(1, 50, bytes(1024)).split(b'\0')[0].decode()  # F_GETPATH
+    return os.readlink('/proc/self/fd/1')
+def eyes(a, text):  # Claude Code takes a command whose whole output is a picture for a picture. Only when it goes into the file of Claude Code itself: any other file belongs to somebody who wants the words. What commands before this one have printed in the same call would stand before it: it goes into the picture instead
+    os.environ['PC_SEES'] = os.environ['PC_BEFORE'] = ''
+    if not os.environ.get('CLAUDECODE') or not (a[:1] in (['look'], ['do']) or a[:1] in (['py'], ['web']) and any(w in (text or b'look(') for w in (b'look(', b'show('))): return
+    try:
+        o = os.fstat(1)
+        if o.st_mode & 0o170000 != 0o100000 or o.st_size > 30000: return
+        p = out_file(); q = p.replace('\\', '/').split('/')
+        if len(q) < 3 or q[-2] != 'tasks' or not q[-1].endswith('.output'): return
+        if o.st_size:
+            with open(p, 'rb') as g: d = g.read()
+            if b'data:image/' in d: return
+            os.environ['PC_BEFORE'] = d.decode('utf-8', 'replace').replace('\x1e', ' ').replace('\x1f', ' ').replace('\0', '')
+        os.environ['PC_SEES'] = '1'
+    except (OSError, AttributeError, ValueError): pass
+def alone_on_it():  # and is taken away where it stood, so that nothing but the picture is there
+    if os.environ.get('PC_BEFORE'):
+        try: os.ftruncate(1, 0); os.lseek(1, 0, 0)
+        except OSError: pass
+def knock(tries=1500, admin=False):  # it does one thing after the other: while it works for somebody else, wait
+    import time
+    for i in range(tries):
+        try: return open(door(admin), 'r+b', 0)
+        except (FileNotFoundError, PermissionError): return None  # nobody there, or one with other rights
+        except OSError: time.sleep(.02)
+    raise Busy('pc is busy with another job. Nothing was done; try again when that is over')
+def told(secs=1.5):  # what is written to this call. Many who start a program leave a line open on which nothing is ever said: a call that can do without does not wait for it
+    import threading; got = []
+    def hear():
+        while x := os.read(0, 65536): got.append(x)
+    t = threading.Thread(target=hear, daemon=True); t.start(); t.join(secs)
+    if got: t.join(20)
+    return b''.join(got)
+def start():
+    a = sys.argv[1:]; alone = sys.platform != 'win32' or not a or a[0] in ALONE or os.environ.get('PC_ALONE') or os.environ.get('PC_NATIVE') == 'off'; text = None
+    if not alone and (a[0] in ('web', 'py') or a[0] == 'again' and not (sys.stdin and sys.stdin.isatty()) or a[0] == 'do' and len(a) < 2 or a[0] == 'draw' and all(x.startswith(('size=', 'save=', 'place=')) for x in a[2:])):  # what is to be done is read before the line is taken: whoever writes it may need pc too
+        text = b'' if not sys.stdin else told() if a[0] == 'again' else sys.stdin.buffer.read()
+        if text[:2] in (b'\xff\xfe', b'\xfe\xff'): text = text.decode('utf-16').encode()
+    eyes(a, text)
+    try: f = None if alone else knock()
+    except Busy as e: print(e, file=sys.stderr); sys.exit(1)  # two of them would type on one keyboard
+    if not f and a[:1] == ['sleep']: return
+    if not f: import pc; return pc.start(text)
+    shut = []
+    def hear(k, d):  # what it prints. Somebody may want only the first lines (| head): the work goes on all the same
+        o = sys.stdout if k == b'o' else sys.stderr
+        if k == b'o' and d[:11] == b'data:image/': alone_on_it()
+        try: k in shut or (o.buffer.write(d), o.buffer.flush())
+        except OSError: shut.append(k)
+    try:
+        code = talk(f, a, text, hear)
+        if code is None: import pc; return pc.start(text)  # it is of another version and goes to sleep; this one does the work
+        os._exit(code)
+    except (EOFError, OSError): print('pc stopped in the middle of its work. Look what is done before you repeat it: pc see', file=sys.stderr); sys.exit(1)
+def talk(f, a, text, hear):  # one call to a pc that is awake: what it prints goes to HEAR. Its exit code, None when it is another version
+    said = '\x1e'.join([state(), os.getcwd(), '\x1f'.join(a), '\x1f'.join(f'{k}={v}' for k, v in os.environ.items())]).encode('utf-8', 'surrogatepass') + b'\x1e' + (text or b''); f.write(b'%010d' % len(said)); f.write(said)
+    def get(n):
+        d = b''
+        while len(d) < n:
+            if not (p := f.read(n - len(d))): raise EOFError
+            d += p
+        return d
+    while True:
+        h = get(11); d = get(int(h[1:]))
+        if h[:1] == b'x': return None if d == b'other' else int(d)
+        hear(h[:1], d)
+if __name__ == '__main__': start()

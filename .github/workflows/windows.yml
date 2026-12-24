@@ -15,6 +15,39 @@ jobs:
         timeout-minutes: 6
         shell: bash
         run: ~/.pc/py/Scripts/python.exe test/test_rules.py && ~/.pc/py/Scripts/python.exe test/test_real.py ${{ matrix.test }}
+  skills:  # the single skills in real programs that every Windows has, and the web helpers in an invisible browser
+    runs-on: windows-2025
+    timeout-minutes: 34
+    steps:
+      - uses: actions/checkout@v5
+      - name: install from this copy
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1
+      - name: the steps on a made-up computer, the drawing planner, the background process, the web helpers
+        timeout-minutes: 22
+        shell: bash
+        run: for t in steps bell draw live learn play sight awake web inside own again read; do ~/.pc/py/Scripts/python.exe test/test_$t.py || exit 1; done
+      - name: the skills
+        timeout-minutes: 6
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe test/parts.py notepad_save notepad_replace notepad_append notepad_two_windows character_map system_information control_panel explorer_folder explorer_rename drawn_program covered_window web_form frozen_program
+      - name: a program that is new here, mastered with a stop watch
+        timeout-minutes: 3
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe test/mastery.py "character map"
+  basics:  # what everybody does at a computer, each of it once
+    strategy: { fail-fast: false, matrix: { os: [windows-2025, windows-2022] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v5
+      - name: install from this copy
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1
+      - name: the exam
+        timeout-minutes: 8
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe test/basics.py controls mouse keys drops files windows system
   over-an-old-one:  # somebody has the first version, and its files are in use
     runs-on: windows-2025
     timeout-minutes: 8

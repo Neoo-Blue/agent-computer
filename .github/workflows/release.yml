@@ -55,6 +55,8 @@ jobs:
         run: |
           (Get-Content pc.py -Raw -Encoding UTF8) -replace "(?m)^VERSION = .*$", "VERSION = '0.0.1'" | Set-Content pc.py -Encoding UTF8 -NoNewline
           $env:PC_UPDATE = '1'; powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1; $env:PC_UPDATE = $null
-          & "$HOME\.pc\bin\pc.exe" see  # looks for a new version by itself
-          $now = & "$HOME\.pc\bin\pc.exe" update; $now
-          if ("$now" -notlike "*$($env:GITHUB_REF_NAME.Substring(1)) is the newest*") { throw 'not updated' }
+          & "$HOME\.pc\bin\pc.exe" see  # wakes the one in the background, which looks for a new version by itself once nobody has needed it for a minute
+          $code = "$HOME\.pc\py\Lib\site-packages\pc.py"; $want = $env:GITHUB_REF_NAME.Substring(1)
+          foreach ($i in 1..60) { Start-Sleep 4; if ((Test-Path $code) -and (Select-String -Path $code -Pattern "^VERSION = '$want'" -Quiet)) { break } }
+          $now = & "$HOME\.pc\bin\pc.exe" check; $now
+          if ("$now" -notlike "*pc $want *") { throw 'not updated' }

@@ -1,0 +1,41 @@
+"""What is worth knowing about a program before the first step, found out by agents at work and tried again before it was written down here. pc know APP shows it.
+Only what cannot be seen in the program itself, or what cost somebody time. Nothing is taken from strangers: whoever wants to add something sends a change to this file."""
+TIPS = {
+ 'powerpnt': [
+  'Whole presentations: pc py with app = Dispatch("PowerPoint.Application"); app.Visible = True; p = app.Presentations.Add(); s = p.Slides.Add(1, 12). 12 is an empty slide, a wide one has 960 x 540 points, a colour is 0xBBGGRR.',
+  'A chart: c = s.Shapes.AddChart2(-1, 51, x, y, w, h, True).Chart; c.ChartData.Activate(); wb = c.ChartData.Workbook; ws = wb.Worksheets(1); ws.ListObjects(1).Resize(ws.Range("A1:B6")); fill the cells, set series, labels and axes, and only then wb.Close(). Whoever reads a series after that brings PowerPoint down.',
+  'A link to another slide: shape.ActionSettings(1).Hyperlink.SubAddress = f"{t.SlideID},{t.SlideIndex},Slide {t.SlideIndex}".',
+  'Paragraphs of a text: shape.TextFrame.TextRange.Paragraphs(1). TextFrame2.TextRange.Paragraphs(1) fails from Python.',
+  'To see slides without turning pages: s.Export(file, "PNG", 1280, 720), then show(Image.open(file)), several at once on one sheet.',
+  'To play it: st = p.SlideShowSettings; st.StartingSlide = 1; st.EndingSlide = p.Slides.Count; st.Run(). With only the start set it ends at once. In the show the slide fills the screen: x * width / 960, and the black bars above and below. p.SlideShowWindow.View.CurrentShowPosition is 0 while one slide turns into the next.',
+  'By hand: a picture from Paint (ctrl+a, ctrl+c) of 1280 x 720 fills a slide exactly after ctrl+v, ctrl+shift+[ puts it behind the text. A chart copied in Excel takes the colours of the slide.'],
+ 'excel': [
+  'Whole tables: pc py with x = GetActiveObject("Excel.Application") for the one that is open, or Dispatch("Excel.Application"); x.Visible = True; b = x.Workbooks.Add(); b.Worksheets(1).Range("A1:B3").Value = (("Month", "Sales"), ("May", 120), ("June", 90)).',
+  'By hand: an empty first cell makes the first column the names below a chart: table excel "|Sold" "2024|9". alt+f1 makes the chart from where the cursor is.'],
+ 'winword': [
+  'Long documents: pc py with w = GetActiveObject("Word.Application"), d = w.ActiveDocument, styles by number (-2 is Heading 1, -3 Heading 2, -1 Normal), so that they work in every language.',
+  'By hand: ctrl+alt+1 to 3 are headings. A picture or chart comes in with ctrl+v; its size stands on the tab that appears then.'],
+ 'msaccess': [
+  '''A whole database in one pc py, tried and right as it stands; put your own tables, rows and words in:
+a = Dispatch("Access.Application"); a.NewCurrentDatabase(r"C:\\work\\club.accdb"); db = a.CurrentDb(); run = lambda s: db.Execute(s, 128)
+run("CREATE TABLE People (PersonID COUNTER PRIMARY KEY, FullName TEXT(60) NOT NULL, Since DATETIME)")
+run("CREATE TABLE Loans (LoanID COUNTER PRIMARY KEY, PersonID LONG NOT NULL CONSTRAINT PeopleLoans REFERENCES People (PersonID), LentOn DATETIME NOT NULL, BackOn DATETIME)")  # a link that is kept to
+for r in ("'Ann', #2026-03-04#", "'Ben', #2026-05-01#"): run(f"INSERT INTO People (FullName, Since) VALUES ({r})")
+db.CreateQueryDef("Out now", "SELECT FullName, LentOn, Date() - LentOn AS Days FROM People INNER JOIN Loans ON People.PersonID = Loans.PersonID WHERE BackOn Is Null")
+f = a.CreateForm(); f.RecordSource = "Loans"; f.Caption = "Enter a loan"; n = f.Name
+for i, (field, kind) in enumerate((("PersonID", acComboBox), ("LentOn", acTextBox), ("BackOn", acTextBox))):
+    c = a.CreateControl(n, kind, acDetail, "", field, 2200, 300 + 450 * i, 4000, 320); a.CreateControl(n, acLabel, acDetail, c.Name, "", 300, 300 + 450 * i, 1700, 320).Caption = field
+    if kind == acComboBox: c.RowSource = "SELECT PersonID, FullName FROM People"; c.ColumnCount = 2; c.ColumnWidths = "0;4000"
+a.DoCmd.Close(acForm, n, acSaveYes); a.DoCmd.Rename("Enter a loan", acForm, n); a.DoCmd.OpenForm("Enter a loan"); a.DoCmd.OpenQuery("Out now"); print(a.DCount("*", "People"))  # RecordCount says 0 until all was read
+The file is held by Access alone until it is opened again. Dispatch gives the Access whose window is to be seen.''',
+  'By hand: click "New blank database", and a window for the file comes up, or a line "File Name" with a button Create: the whole path goes there. In the first cell of a new table: click "Click to Add", choose the kind, type the name of the column, return, and so on. Then table msaccess fills the rows.',
+  'A query in SQL: Create, Query Design, close the list of tables, SQL View, then type the whole statement and press Run.'],
+ 'mspaint': [
+  'pc draw paint size=1600x900 "save=..." <<SVG paints any SVG with the mouse, in as many colours as you like: a simple one in ten seconds, a scene with five hundred parts in a minute. Curves, thick lines and areas without outlines come out best. Meanwhile other parts of a pc do go on.'],
+ 'prusa-slicer': [
+  'key ctrl+i brings a model in: wait "Choose one or more files", type the whole path, return. ctrl+r slices it, done when "Used Filament (g)" can be read (give that wait 60 seconds or more), ctrl+g saves the G-code. When it starts, a window "App Update available" may lie in front: ?click "App Update available" Cancel.'],
+ 'vlc': [
+  'key ctrl+o opens files (type the whole path, return), ctrl+y saves the playlist. When it starts, a window about updates may lie in front.'],
+ 'chrome': [
+  'To look something up: pc web with print(search("words")) and print(*read_all([address, address], about="cost|price"), sep="\\n\\n"). It is much faster than turning pages, and nobody has to see it.'],
+}

@@ -3,7 +3,9 @@
 & {  # in a scope of its own, so that nothing of this stays behind in your window
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-$from = '__FROM__'; $want = @{ 'pc.py' = '__PC_SHA__'; 'pyproject.toml' = '__TOML_SHA__'; 'SKILL.md' = '__SKILL_SHA__' }
+$from = '__FROM__'; $sums = '__SUMS__'; $parts = 'pc.py', 'pc_go.py', 'pc_eyes.py', 'pc_hands.py', 'pc_draw.py', 'pc_web.py', 'pc_lanes.py', 'pc_show.py', 'pc_look.py', 'pc_tips.py', 'pc_live.py', 'pc_learn.py', 'pc_play.py', 'pc_sight.py', 'pc_inside.py', 'pc_own.py', 'pc_again.py', 'pyproject.toml'
+$want = @{ 'SKILL.md' = '__' }; foreach ($f in $parts) { $want[$f] = '__' }
+if ($sums -notlike '__*') { foreach ($p in $sums -split ';') { $k, $v = $p -split '='; $want[$k] = $v } }
 if ($from -like '__*') { $from = $PSScriptRoot }  # run from a copy of the repository
 $me = $env:USERPROFILE; $root = Join-Path $me '.pc'; $bin = Join-Path $root 'bin'; $app = Join-Path $root 'app'; $py = Join-Path $root 'py\Scripts\python.exe'
 $tar = "$env:SystemRoot\System32\tar.exe"; $log = Join-Path $root 'install.log'
@@ -43,7 +45,7 @@ try {
   }
   Write-Host '2/4 the pc command and its guide'
   Remove-Item $app -Recurse -Force; New-Item -ItemType Directory $app | Out-Null  # what the last build left there would be used again
-  foreach ($f in 'pc.py', 'pyproject.toml') { Fetch "$from/$f" $want[$f] "$app\$f" }
+  foreach ($f in $parts) { Fetch "$from/$f" $want[$f] "$app\$f" }
   if (-not (Test-Path $py)) { Run "$bin\uv.exe" venv --python 3.12 "$root\py" }
   Run "$bin\uv.exe" pip install --python $py --reinstall-package agent-computer $app
   Swap "$root\py\Scripts\pc.exe" "$bin\pc.exe"
