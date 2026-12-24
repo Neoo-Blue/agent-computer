@@ -870,6 +870,7 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
         if k == 'button' and has(POPS): k = 'menubutton'
         if role == 62 and w and t and not (w > 1.5 * t and w < 90 and not name): k = 'switch'  # a button that stays down
         if k == 'cell' and role in (57, 10): k = 'column'
+        if k == 'option': name = name.lstrip('\u2022 ')
         states = [s for s, on in (('disabled', not has(SENSITIVE) and not has(ENABLED)), ('secure', secret), ('offscreen', not has(SHOWING) or nowhere), ('focused', has(FOCUSED)), ('required', has(REQUIRED)), ('checked', has(CHECKED) or role == 62 and has(PRESSED)), ('indeterminate', has(MIXED)), ('expanded', has(EXPANDED)), ('collapsed', not has(EXPANDED) and (has(COLLAPSED) or has(EXPANDABLE))), ('selected', has(SELECTED)), ('readonly', has(READONLY) or k == 'textfield' and not edit and role != 60), ('multiselectable', has(MANY)), ('modal', has(MODAL)), ('busy', has(BUSY)), ('haspopup', has(POPS))) if on]
         can = []; do = can.append
         if 'Action' in ifs and k not in ('statictext', 'group', 'window', 'dialog', 'image', 'document', 'scrollbar', 'table', 'list', 'separator') or k in ('button', 'link', 'menuitem', 'checkbox', 'radiobutton', 'switch', 'tab', 'menubutton', 'option', 'treeitem', 'cell', 'combobox'): do('Click')
@@ -885,15 +886,15 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
         out.append([node, [], None]); used = k not in ('group', 'window', 'separator', 'scrollbar', 'unknown', 'toolbar', 'image', 'menubar', 'status', 'dialog', 'list', 'table')
         def want(what, *q): more.append(q if len(q) > 4 else (*e, *q)); whose.append((i, what))
         hyper = 'Hypertext' in ifs and not edit and not secret and k in FLOWS
-        if hyper: want('flow', TEXT, 'GetText', 'ii', (0, -1 if k == 'cell' or role == 73 else 2048))
-        elif not secret and 'Text' in ifs and (k in ('textfield', 'combobox', 'incrementor') or k == 'cell' or not name and k in ('statictext', 'group', 'document', 'link')): want('text', TEXT, 'GetText', 'ii', (0, -1 if k == 'cell' or role == 73 else 2048))  # LibreOffice says nothing at all when more is asked for than there is
+        if hyper: want('flow', TEXT, 'GetText', 'ii', (0, -1))  # Firefox and LibreOffice say nothing at all when more is asked for than there is
+        elif not secret and 'Text' in ifs and (k in ('textfield', 'combobox', 'incrementor') or k == 'cell' or not name and k in ('statictext', 'group', 'document', 'link')): want('text', TEXT, 'GetText', 'ii', (0, -1 if k == 'cell' or role == 73 else 2048))
         if 'Value' in ifs and k in ('slider', 'incrementor', 'progressbar', 'scrollbar'): want('value', *get(e, VAL, 'CurrentValue')); full and want('most', *get(e, VAL, 'MaximumValue'))
         if 'Document' in ifs and role in (82, 95): want('url', A + 'Document', 'GetAttributeValue', 's', ('DocURL',))
-        if k == 'combobox' and 'Selection' in ifs: want('chosen', SEL, 'GetSelectedChild', 'i', (0,))
+        if k in ('combobox', 'listbox') and 'Selection' in ifs: want('chosen', SEL, 'GetSelectedChild', 'i', (0,))
         if used and (not name or k in ('textfield', 'combobox')) or full and used or k == 'incrementor' and 'Document' in ifs: want('attrs', ACC, 'GetAttributes', '', ())
         if not name and (used or k == 'image'): want('about', *get(e, ACC, 'Description')); used and want('labels', ACC, 'GetRelationSet', '', ())
         if full and 'Action' in ifs and used: want('keys', ACT, 'GetKeyBinding', 'i', (0,))
-        if n and not (hyper and k != 'group' and k != 'document') and (k not in ('statictext', 'button') and not (k == 'cell' and name and 'Text' in ifs) or k == 'button' and n < 9):
+        if n and not (hyper and k != 'group') and (k not in ('statictext', 'button') and not (k == 'cell' and name and 'Text' in ifs) or k == 'button' and n < 9):
             if n > SOME or n < 0: node['long'] = True
             else: kids.append((*e, ACC, 'GetChildren', '', ())); of.append(i)
     a = b.ask(more + kids, left()); second, whom = [], []
@@ -928,7 +929,9 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
             n.pop('hint', None)
             if n['cls'] == '95' and not n['aid']: n['aid'] = 'RootWebArea'  # the page of a browser, as it is called on Windows
     return [(a, k) for a, k, _ in out]
-FLOWS = ('statictext', 'cell', 'column', 'option', 'link', 'button', 'group', 'document')
+FLOWS = ('statictext', 'cell', 'column', 'option', 'link', 'button', 'group')
+def pieces(wanted, off, secs=1.0):  # [(element, from, to)]: where these letters of a text lie
+    return [r and (r[0] + off[0], r[1] + off[1], r[2], r[3]) for r in ask([(*e, TEXT, 'GetRangeExtents', 'iiu', (a, z, 0)) for e, a, z in wanted], secs)]
 def bound(node, v):  # "n;<Alt>f:n;<Primary>s": the letter in an open menu, the way there, the shortcut
     p = v.split(';'); say = lambda s: '+'.join([*({'primary': 'Ctrl', 'control': 'Ctrl'}.get(x.lower(), x) for x in BINDING.findall(s)), BINDING.sub('', s).upper()]) if s else ''
     if len(p) > 2 and p[2]: node['keys'] = say(p[2])
@@ -1013,11 +1016,11 @@ def focused():  # (the control with the cursor, its window). As the programs hav
 def text(e, most=200000):  # all the text in it. None: it has none, or keeps it to itself
     r = ask([(*e, ACC, 'GetRole', '', ()), (*e, ACC, 'GetInterfaces', '', ()), get(e, TEXT, 'CharacterCount'), get(e, ACC, 'ChildCount')])
     if not r[0] or r[0][0] == 40: return None
+    if r[0][0] in (31, 98) and r[1] and SEL in r[1][0]:  # of a list what is chosen in it
+        n = ask([get(e, SEL, 'NSelectedChildren')])[0]; k = [x[0] for x in ask([(*e, SEL, 'GetSelectedChild', 'i', (i,)) for i in range(min(n[0], 50) if n else 0)]) if x and x[0][1] != NONE]; return ', '.join(x[0] for x in ask([get(tuple(x), ACC, 'Name') for x in k]) if x)
     if not r[1] or TEXT not in r[1][0]:  # a page of paragraphs, each of them a text of its own
         if r[0][0] not in (82, 92, 93, 94, 95, 73, 85, 39) or not r[3]: return None
         k = [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())])[0] or [[]])[0] if x[1] != NONE][:3000]; p = ask([(*x, TEXT, 'GetText', 'ii', (0, -1)) for x in k], 3); return '\n'.join(x[0] for x in p if x)[:most] if any(p) else None
-    if r[0][0] in (31, 98) and SEL in r[1][0]:  # of a list what is chosen in it
-        n = ask([get(e, SEL, 'NSelectedChildren')])[0]; k = [x[0] for x in ask([(*e, SEL, 'GetSelectedChild', 'i', (i,)) for i in range(min(n[0], 50) if n else 0)]) if x and x[0][1] != NONE]; return ', '.join(x[0] for x in ask([get(tuple(x), ACC, 'Name') for x in k]) if x)
     v = ask([(*e, TEXT, 'GetText', 'ii', (0, min(r[2][0], most) if r[2] and r[2][0] >= 0 else -1))], 3)[0]; t = v[0] if v else None
     if t and '\ufffc' in t and r[3] and r[3][0]: k = [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())])[0] or [[]])[0] if x[1] != NONE]; p = ask([q for x in k for q in ((*x, ACC, 'GetRole', '', ()), (*x, TEXT, 'GetText', 'ii', (0, -1)))], 3); p = iter([v[0] if v else '' for a, v in zip(p[::2], p[1::2]) if a != [116]]); t = re.sub('\ufffc', lambda m: next(p, ''), t)
     if not t and VAL in r[1][0] and (n := ask([get(e, VAL, 'CurrentValue')])[0]): return str(int(n[0])) if n[0] == int(n[0]) else repr(round(n[0], 6))  # a slider of a page

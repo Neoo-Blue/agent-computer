@@ -85,16 +85,20 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
         except TimeoutError:
             if not got: raise
             out.cut = 'time'; break
-        deeper = []
+        deeper = []; open_ = [n['bounds'] for n, _ in r if n and n['cls'] == '28' and 'offscreen' not in n['states']]
         for e, (n, kids) in zip(level, r):
-            if not n: continue
+            if not n or n['cls'] == '28' and 'offscreen' in n['states'] and n['bounds'] in open_: continue  # a tab of Firefox behind the one that is open: it lies in the same place
             if n.pop('long', False): kids = S.in_sight(e, off, min(.8, max(.1, end - time.monotonic())))  # of thousands only those that can be seen
             if n['role'] in ('menu', 'menuitem') and not menus and e not in tops: kids = []  # what is in a closed menu nobody sees, though some say it can be seen. An open one is a window of its own
             got[e] = n; under[e] = kids = [k for k in kids if k not in seen]; seen.update(kids); deeper += kids
             if n['cls'] == '49' and 'offscreen' not in n['states'] or e in panes and n['role'] not in ('tab', 'tablist'): panes.update(kids)
         level = deeper[:limit]
-    _flow(got, under)
+    _flow(got, under, off, max(.05, min(1, end - time.monotonic())))
     for e, n in got.items():
+        if n['cls'] == '12' and n['name']:  # the parts of a date. In Chrome each is called "Month Birthday", in Firefox only "Month"
+            row = list(under.get(e, ()))
+            for k in row:
+                if k in got: row += under.get(k, ()); q = got[k]; q['role'] in ('incrementor', 'textfield') and q['name'] and n['name'] not in q['name'] and q.update(name=f"{q['name']} {n['name']}")
         if n['role'] != 'cell': continue
         if n['value'] == n['name']: n['value'] = None
         some = [k for k in under.get(e, ()) if k in got and got[k]['role'] == 'cell' and got[k]['name']]  # a cell of several parts, a picture and a word: one thing for whoever looks
@@ -110,19 +114,24 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
         stack += [(k, depth, up) for k in reversed(under.get(e, ()))]
     return out
 WORDS = ('statictext', 'link', 'button', 'cell', 'column', 'option', 'switch', 'tab', 'checkbox', 'radiobutton', 'menubutton', 'menuitem', 'treeitem')
-def _flow(got, under):
+def _flow(got, under, off=(0, 0), secs=1.0):
     """A sentence with links in it: one text with the names of the links where they stand, and each link once more by itself, for it can be pressed. What only repeats the words of the thing it lies in is left out.
     With a field or a button in it the pieces stay as they are, each in its own place: the words beside a field are its name."""
-    mixed = set(); plain = lambda t: ' '.join((t or '').split())
+    mixed = set(); plain = lambda t: ' '.join((t or '').split()); loose = []
     for e in reversed(list(got)):
         n = got[e]; flow = n.pop('flow', None); ks = [k for k in under.get(e, ()) if k in got]
         if not ks: continue
         if any(k in mixed or got[k]['role'] not in ('link', 'statictext', 'image') for k in ks): mixed.add(e)
         if flow:
             own = [k for k in under[e] if k not in got or got[k]['cls'] != '116']; parts = flow.split('\ufffc')
+            if e in mixed and len(own) == len(under[e]) == len(parts) - 1: loose += [(e, i, len('\ufffc'.join(parts[:i])) + bool(i) + len(p) - len(p.lstrip()), p.strip()) for i, p in enumerate(parts) if p.strip()]  # Firefox does not tell the words between the fields one by one
             if e in mixed or not flow.strip('\ufffc \n\xa0\u2022'): n['name'] = None
             elif len(own) == len(parts) - 1: n['name'] = plain(''.join(a + b for a, b in zip(parts, [*((got[k]['name'] or '') if k in got else '' for k in own), ''])))[:2048].strip(' \u2022') or None
         if n['name'] and e not in mixed and (flow or n['role'] in WORDS): name = plain(n['name']); under[e] = [k for k in under[e] if k in got and not (got[k]['role'] == 'statictext' and not any(x in got for x in under.get(k, ())) and plain(got[k]['name']) in name)]
+    more = {}
+    for (e, i, a, t), b in zip(loose, S.pieces([(e, a, a + len(t)) for e, _, a, t in loose], off, secs) if loose else ()):
+        if b and b[2] > 0: k = e[0], f'{e[1]}#{i}'; got[k] = {'role': 'statictext', 'name': plain(t), 'value': None, 'states': [], 'bounds': _box(b), 'available_actions': [], 'aid': None, 'cls': '116'}; more.setdefault(e, {})[i] = k
+    for e, ks in more.items(): old = under[e]; under[e] = [x for i in range(len(old) + 1) for x in (ks.get(i), old[i] if i < len(old) else None) if x]
 def _hollow(nodes):  # browsers build the tree of a page only once somebody asks, and answer meanwhile with a page that has no name, no address and nothing in it
     pages = [i for i, n in enumerate(nodes) if n['aid'] == 'RootWebArea']; return bool(pages) and not any(nodes[i]['name'] or nodes[i]['value'] or any(n['up'] == i for n in nodes) for i in pages)
 def _menu(h, s, limit, end, full):  # a menu tells its entries as part of the window it belongs to: those that lie where it lies

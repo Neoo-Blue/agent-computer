@@ -2470,16 +2470,24 @@ def dated(app, text, field):  # a field for a date or a time: it has a part for 
     b = n['bounds']
     if 'datetimepick' not in str(n.get('cls')).lower():  # a page: it takes the date as it is written here, if it has the parts of one
         if sum(c['role'] in ('incrementor', 'spinbutton') for c in E.inside(n['ref_id'], most=12)) < 2: return None
-        lies = lambda c: c['role'] in ('incrementor', 'spinbutton') and b['x'] <= c['bounds']['x'] < b['x'] + b['width'] and b['y'] - 2 <= c['bounds']['y'] < b['y'] + b['height']; kids = [c for c in E.tree(w['hwnd'], full=True) if c.get('ref_id') and lies(c)]; left_ = [y, mo, d, hh, mi, ss]; todo = []
+        half = lambda c: c['role'] == 'textfield' or c.get('most') == 2  # before noon or after it. In Firefox that part takes text
+        lies = lambda c: (c['role'] in ('incrementor', 'spinbutton') or c['role'] == 'textfield' and c['bounds']['width'] < .6 * b['width']) and b['x'] <= c['bounds']['x'] < b['x'] + b['width'] and b['y'] - 2 <= c['bounds']['y'] < b['y'] + b['height']; kids = [c for c in E.tree(w['hwnd'], full=True) if c.get('ref_id') and lies(c)]; left_ = [y, mo, d, hh, mi, ss]; todo = []
+        for c in kids:  # Firefox does not say what the largest number is, but the key End goes there
+            if c.get('most') or half(c): continue
+            if len(str(c.get('value') or '')) > 3: c['most'] = 9999; continue  # 0001, yyyy: a year always has four signs there, and does not know that key
+            E.act(c['ref_id'], 'focus'); H.settle(.016, .2); H.press(w['hwnd'], 'end'); end = time.time() + .5; was = c.get('value')
+            while time.time() < end and not (was != (now := E.text_of(c['ref_id'])) and str(now).isdigit()): time.sleep(.015)
+            c['most'] = int(now) if str(now).isdigit() else 0
         for c in kids:  # what each part is, its largest number tells
-            m_ = c.get('most') or 0; i = 0 if m_ > 1000 else 1 if m_ == 12 and left_[1] is not None else 2 if 27 < m_ < 32 else 3 if m_ in (11, 12, 23, 24) else 4 if m_ == 59 and left_[4] is not None else 5 if m_ == 59 else 6
+            m_ = c.get('most') or 0; i = 6 if half(c) else 0 if m_ > 1000 else 1 if m_ == 12 and left_[1] is not None else 2 if 27 < m_ < 32 else 3 if m_ in (11, 12, 23, 24) else 4 if m_ == 59 and left_[4] is not None else 5 if m_ == 59 else 7
+            if i == 7: raise Fail(f'"{field}" has a part that says nothing of itself: "{c.get("name")}". Type each part by its name')
             if i == 6: todo.append((c, 2 if (hh or 0) > 11 else 1)); continue  # before noon or after it
             v = left_[i]
             if v is not None: left_[i] = None; todo.append((c, (v % 12 or 12) if i == 3 and m_ == 12 else v % 12 if i == 3 and m_ == 11 else v))
         H.front(w['hwnd'])
-        for c, v in todo: E.act(c['ref_id'], 'focus'); H.settle(.016, .2); H.signs(H.front(w['hwnd']), ('p' if v == 2 else 'a') if (c.get('most') or 0) == 2 else f'{v:02d}')
+        for c, v in todo: E.act(c['ref_id'], 'focus'); H.settle(.016, .2); H.signs(H.front(w['hwnd']), ('p' if v == 2 else 'a') if half(c) else f'{v:02d}')
         H.settle(.03, .4); now_ = [str(c.get('value') or '') for c in E.tree(w['hwnd']) if lies(c)]; num = lambda v: int(float(v)) if re.fullmatch(r'\d+(\.\d+)?', v) else None
-        if len(now_) != len(kids) or any(not now_[kids.index(c)] or (c.get('most') or 0) != 2 and num(now_[kids.index(c)]) not in (v, None) for c, v in todo): raise Fail(f'"{field}" did not take {text}: it shows {now_}', sent=True)
+        if len(now_) != len(kids) or any(not now_[kids.index(c)] or not half(c) and num(now_[kids.index(c)]) not in (v, None) or half(c) and now_[kids.index(c)].upper() == ('AM' if v == 2 else 'PM') for c, v in todo): raise Fail(f'"{field}" did not take {text}: it shows {now_}', sent=True)
         return 'ok'
     if y and not d: return None
     H.front(w['hwnd']); k = H.child(int(b['x'] + b['width'] / 3), int(b['y'] + b['height'] / 2)); shown_ = lambda: H.says(k); was = shown_(); nums = re.findall(r'\d+|[^\W\d_]+', was); import calendar
@@ -4162,7 +4170,7 @@ def started(a, before):
     try: return started_(a, before)
     finally: EXPECTED.pop(L.me(), None)
 def started_(a, before):  # the window is told by its program, never by just being new: something else may come up at the same moment
-    go, fits = target(a[0], a[1:]); t0 = time.time(); EXPECTED[L.me()] = fits, before; guessed = set(); shown_ = next((clean(pathlib.PureWindowsPath(str(x)).stem) for x in a[1:] if re.search(r'\.\w{2,5}$', str(x)) and not str(x).startswith(('/', '-'))), None)  # the file it is to show: first there is a window that only says that it is opening
+    go, fits = target(a[0], a[1:]); t0 = time.time(); EXPECTED[L.me()] = fits, before; guessed = set(); shown_ = next((clean(pathlib.PureWindowsPath(str(x)).stem) for x in a[1:] if re.search(r'\.\w{2,5}$', str(x)) and not str(x).startswith(('/', '-')) and '://' not in str(x)), None)  # the file it is to show: first there is a window that only says that it is opening
     def theirs(w): return foreign(w) if w['id'] in CLAIMED or not fits(w) else False  # another part of the job, or another agent, has started something too
     up = len(a) > 1 and a[-1] == 'admin'; a = a[:-1] if up else a; plain_ = False
     if up and not RAISED: return by_admin(['open', *a, 'admin'])
