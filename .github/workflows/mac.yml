@@ -9,7 +9,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: what may be done here
         run: |
-          sw_vers; uname -m; python3 -V; which uv clang swift; ls /Applications | head -40
+          sw_vers; uname -m; python3 -V; which uv clang swift || true; ls /Applications | head -40
           python3 - <<'P'
           import ctypes, subprocess
           A = ctypes.CDLL('/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices'); G = ctypes.CDLL('/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics')
