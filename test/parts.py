@@ -6,7 +6,7 @@
 import json, os, pathlib, re, struct, subprocess, sys, tempfile, time, wave, zipfile
 HERE = pathlib.Path(__file__).resolve().parent; sys.path.insert(0, str(HERE.parent)); sys.stdout.reconfigure(encoding='utf-8')
 import pc_eyes as E, pc_hands as H  # only for looking, and for tidying up afterwards
-HOME = pathlib.Path.home(); T = pathlib.Path(tempfile.mkdtemp(prefix='pcbench')); args = sys.argv[1:]; other = args[args.index('--pc') + 1] if '--pc' in args else None
+HOME = pathlib.Path.home(); T = pathlib.Path(tempfile.mkdtemp(prefix='pcbench')); import atexit, shutil; atexit.register(shutil.rmtree, T, True); args = sys.argv[1:]; other = args[args.index('--pc') + 1] if '--pc' in args else None
 PC = [str(HOME / '.pc/py/Scripts/python.exe'), other or str(HERE.parent / 'pc.py')] if other or '--dev' in args else [str(HOME / '.pc/bin/pc.exe')]; names = [a for i, a in enumerate(args) if not a.startswith('--') and (not i or args[i - 1] != '--pc')]
 if '--dev' in args:  # a copy, so that nobody can change it in the middle of a run
     import shutil; COPY = T / 'pc'; COPY.mkdir(); [shutil.copy(p, COPY) for p in HERE.parent.glob('pc*.py')]; PC = [PC[0], str(COPY / 'pc_go.py')]

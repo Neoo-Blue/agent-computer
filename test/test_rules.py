@@ -1,7 +1,7 @@
 # The rules on made-up windows: which button fits a name, what asks the person, which popups may be closed and, more important, which may not,
 # and what is kept and shared. Runs anywhere, no screen needed
 import importlib.util, os, pathlib, sys, tempfile; sys.stdout.reconfigure(encoding='utf-8')
-os.environ['PC_HOME'] = tempfile.mkdtemp(); os.environ['PC_NATIVE'] = 'off'; [os.environ.pop(k, None) for k in ('PC_ONLY', 'PC_POPUPS')]  # without the real eyes and hands, also where they are installed: those are tested in test_steps.py
+os.environ['PC_HOME'] = tempfile.mkdtemp(); import atexit, shutil; atexit.register(shutil.rmtree, os.environ['PC_HOME'], True); os.environ['PC_NATIVE'] = 'off'; [os.environ.pop(k, None) for k in ('PC_ONLY', 'PC_POPUPS')]  # without the real eyes and hands, also where they are installed: those are tested in test_steps.py
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1])); s = importlib.util.spec_from_file_location('pc', str(pathlib.Path(__file__).parents[1] / 'pc.py')); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); m.SHARE.write_text('off')
 bad = 0
 def check(name, got, want):

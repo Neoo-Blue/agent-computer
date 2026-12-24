@@ -1,7 +1,7 @@
 # A shooting range: a view that the mouse turns, with things that stand, walk and run, and a field where things have to be clicked. A small program with nothing but the words of pc has to hit them. Windows only, in pc's own browser.
 #   python test/range.py            all of it: how many were hit, how many shots that took, and how fast
 import json, pathlib, subprocess, sys, tempfile, time; sys.stdout.reconfigure(encoding='utf-8')
-PC = pathlib.Path.home() / '.pc/bin/pc.exe'; D = pathlib.Path(tempfile.mkdtemp(prefix='pcrange-')); bad = 0
+PC = pathlib.Path.home() / '.pc/bin/pc.exe'; D = pathlib.Path(tempfile.mkdtemp(prefix='pcrange-')); import atexit, shutil; atexit.register(shutil.rmtree, D, True); bad = 0
 def pc(*a, text=None): r = subprocess.run([str(PC), *a], input=text, capture_output=True, encoding='utf-8', errors='replace', timeout=150); return r.stdout + r.stderr
 def check(name, ok, more=''): global bad; bad += not ok; print('ok  ' if ok else 'BAD ', name, more if more else '')
 PAGE = r'''<!doctype html><title>Shooting range</title><body style="margin:0;background:#234;height:100vh;overflow:hidden"><canvas id=c style="display:block"></canvas><script>

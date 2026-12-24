@@ -160,14 +160,31 @@ def filled(names, parts, new):
             if n.targets[0].id == 'change' and 'change' not in names: change = ast.literal_eval(n.value); continue  # {'old': 'new'}: a word that stands in it as it is
             if n.targets[0].id not in names: raise ValueError(f'there is no "{n.targets[0].id}" in it. It has: ' + ', '.join(names))
             given[n.targets[0].id] = ast.unparse(n.value)
+    if change and (not isinstance(change, dict) or not all(isinstance(x, str) for q in change.items() for x in q)): raise ValueError("change has to look like {'old': 'new'}")
+    edge = lambda x: (r'(?<!\w)' if x[:1].isascii() else '') + re.escape(x) + (r'(?!\w)' if x[-1:].isascii() else '')  # Chinese has no gaps between words
+    rx = re.compile('|'.join(edge(x) for x in sorted(change, key=len, reverse=True))) if change else None
+    if change:
+        if '' in change: raise ValueError("'' does not stand in it, as a word of its own")
+        bare = [re.sub(r'\{\w+(\.\w+)?\}', ' ', t) if k == 'do' else t for k, t in parts]; used = set()
+        def deep(v):  # the same word in what fills a blank: whoever says "this instead of that" means it wherever it stands
+            if isinstance(v, str): used.update(rx.findall(v)); return rx.sub(lambda m: change[m[0]], v)
+            if type(v) in (int, float) and str(v) in change:
+                used.add(str(v)); s = change[str(v)]
+                try: return type(v)(s)
+                except ValueError: return s
+            return type(v)(deep(x) for x in v) if isinstance(v, (list, tuple)) else {deep(k): deep(x) for k, x in v.items()} if isinstance(v, dict) else v
+        for n, v in names.items():
+            if KEPT_OUT in v: continue
+            if n in given: used.update(rx.findall(v)); continue  # it has been told already what stands there from now on
+            try: was = ast.literal_eval(v)
+            except (ValueError, SyntaxError): continue
+            if (new_ := deep(was)) != was: given[n] = repr(new_)
+        lost = [x for x in change if x not in used and not any(re.search(edge(x), re.sub(r'\b(' + '|'.join(names) + r')\b', ' ', t) if k == 'py' and x in names else t) for (k, _), t in zip(parts, bare))]
+        for x in [x for x in lost if x in names]: given.setdefault(x, repr(change[x])); lost.remove(x)  # one of the blanks, called by its name
+        if lost: raise ValueError(f'{", ".join(map(repr, lost))} does not stand in it, as a word of its own')
     if miss := [n for n, v in names.items() if KEPT_OUT in v and n not in given]: raise ValueError(f'{", ".join(miss)}: such a thing is never kept, so it has to be given')
     now = {**names, **given}; out = []
     if change:
-        if not isinstance(change, dict) or not all(isinstance(x, str) for q in change.items() for x in q): raise ValueError("change has to look like {'old': 'new'}")
-        edge = lambda x: (r'(?<!\w)' if x[:1].isascii() else '') + re.escape(x) + (r'(?!\w)' if x[-1:].isascii() else '')  # Chinese has no gaps between words
-        bare = [re.sub(r'\{\w+(\.\w+)?\}', ' ', t) if k == 'do' else t for k, t in parts]
-        if miss := [x for x in change if not x or x in names or not any(re.search(edge(x), t) for t in bare)]: raise ValueError(f'{", ".join(map(repr, miss))} does not stand in it, as a word of its own')
-        rx = re.compile('|'.join(edge(x) for x in sorted(change, key=len, reverse=True)))
         def turned(k, t):
             if k == 'py': return rx.sub(lambda m: m[0] if m[0] in names else change[m[0]], t)
             rows = []

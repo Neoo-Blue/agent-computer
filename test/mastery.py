@@ -3,7 +3,7 @@
   the second time  from the moment it is started a whole job is done, in one go, without looking or learning anything. The result is checked in the file, not on the screen
 mastery.py [WORD ..]   only those with this word. 30 seconds is the limit for the first time; the second time nothing may be learned any more."""
 import json, os, pathlib, re, shutil, subprocess, sys, tempfile, time
-HOME = pathlib.Path.home() / '.pc'; PC = str(HOME / 'bin' / 'pc.exe'); T = pathlib.Path(tempfile.mkdtemp(prefix='pcmastery')); (T / 'pack').mkdir(); [(T / 'pack' / f'note{i}.txt').write_text('hello ' * 50) for i in range(3)]
+HOME = pathlib.Path.home() / '.pc'; PC = str(HOME / 'bin' / 'pc.exe'); T = pathlib.Path(tempfile.mkdtemp(prefix='pcmastery')); import atexit, shutil; atexit.register(shutil.rmtree, T, True); (T / 'pack').mkdir(); [(T / 'pack' / f'note{i}.txt').write_text('hello ' * 50) for i in range(3)]
 def pc(*a, text=None, secs=90): r = subprocess.run([PC, *a], input=text, capture_output=True, encoding='utf-8', errors='replace', timeout=secs, env={**os.environ, 'PYTHONIOENCODING': 'utf-8'}); return r.returncode, r.stdout + r.stderr
 def clip(): return pc('clip')[1].strip()
 out = T / 'out'; out.mkdir(); q = lambda p: str(p)

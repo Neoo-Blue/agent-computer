@@ -3,7 +3,7 @@ import pathlib, shutil, sys, tempfile, time; sys.stdout.reconfigure(encoding='ut
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent)); import pc_own as O
 bad = []
 def check(what, ok, more=''): print('ok   ' if ok else 'WRONG', what, more); ok or bad.append(what)
-O.KEPT = pathlib.Path(tempfile.mkdtemp()); READ = O.READ
+O.KEPT = pathlib.Path(tempfile.mkdtemp()); import atexit, shutil; atexit.register(shutil.rmtree, O.KEPT, True); READ = O.READ
 O.READ['shop-application'] = {'const': {'shRed': 3, 'shBlue': 5}, 'calls': [['Application', 'CreateForm', ['Name', 'Kind']], ['Form2', 'BeforeForm', []], ['Application', 'NewCurrentDatabase', ['Path']], ['Database', 'CreateRelation', ['Name', 'Table']], ['Form', 'Width', []], ['Invoice', 'Send', ['To']]]}
 check('constants by their names, only those that are asked for', O.constants('Shop.Application', {'shRed', 'shGreen'}) == {'shRed': 3})
 got = O.calls('Shop.Application', 'a database with relationships and a form'); check('the calls that fit, with what they take', got[0].startswith('Application.NewCurrentDatabase') and any(x.startswith('Database.CreateRelation(Name') for x in got) and any(x.startswith('Application.CreateForm(') for x in got) and not any('Invoice' in x for x in got), str(got))

@@ -502,6 +502,31 @@ def as_shown(n):  # how a list of files shows a file of that name then; None whe
         try: winreg.CloseKey(winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, '.' + m[2])); ENDINGS[m[2]] = True
         except OSError: ENDINGS[m[2]] = False
     return m[1] if ENDINGS[m[2]] else None
+KINDS = {}
+def kind_of(ending):  # what a list of files says under Type for one with that ending, in the language of this Windows. No such file has to exist
+    if ending not in KINDS:
+        import ctypes; from ctypes import wintypes as W
+        class Info(ctypes.Structure): _fields_ = [('icon', ctypes.c_void_p), ('place', ctypes.c_int), ('what', W.DWORD), ('name', W.WCHAR * 260), ('kind', W.WCHAR * 80)]
+        i = Info(); ask = ctypes.WinDLL('shell32').SHGetFileInfoW; ask.argtypes = [W.LPCWSTR, W.DWORD, ctypes.c_void_p, W.UINT, W.UINT]; ask.restype = ctypes.c_size_t
+        KINDS[ending] = i.kind if ask(f'x.{ending}', 0x80, ctypes.byref(i), ctypes.sizeof(i), 0x410) else ''
+    return KINDS[ending]
+ROWS = ('option', 'listitem', 'row', 'treeitem', 'dataitem')
+def cells_of(t, c):  # what stands in the other columns of a row: [(the column as the program calls it, text)]
+    b = c['bounds']; plain_ = lambda s: re.sub('[\u200e\u200f\u202a-\u202e\u2066-\u2069]', '', str(s or '')).strip(); r = []
+    for o in t:
+        q = o.get('bounds') or {}; s = plain_(o.get('value') or o.get('name'))
+        if o is not c and o['role'] in ('textfield', 'statictext', 'cell') and q.get('width') and q['x'] >= b['x'] - 2 and q['y'] >= b['y'] - 2 and q['y'] + q['height'] <= b['y'] + b['height'] + 2 and q['x'] < b['x'] + b['width'] and clean(s) not in ('', clean(c.get('name'))): r.append((o.get('aid') or '', s))
+    return r
+def other_kind(t, c, name):  # the file that is shown under this name is of another kind than the ending that was asked for: its kind, or '' when it may be the one
+    kind = kind_of(clean(name).rsplit('.', 1)[1]); says = next((s for a, s in cells_of(t, c) if a == 'System.ItemTypeText'), ''); return says if kind and clean(says) not in ('', clean(kind)) else ''
+def the_file(app, w, n, name):  # Windows hides the endings: two files may be shown under one name, or the one that is there is of another kind. (the one that is meant, its number among those of that name). The column Type tells it where there is one; whatever that leaves open is asked, for the wrong file would be gone
+    short_ = as_shown(clean(name))
+    if not NAT or not short_ or n.get('role') not in ROWS or not n.get('ref_id') or clean(n.get('name')) != short_: return n, 0
+    t = tree(w); rows = [c for c in t if c['role'] == n['role'] and c.get('ref_id') and clean(c.get('name')) == short_ and 'offscreen' not in (c.get('states') or []) and (c.get('bounds') or {}).get('width')] or [n]
+    others = [other_kind(t, c, name) for c in rows]; may = [i for i, s in enumerate(others) if not s]; its = n['name']
+    if not may: ending = clean(name).rsplit('.', 1)[1]; raise Fail(f'there is no "{name}" in {app}: what is shown as "{its}" there is ' + ' and '.join(f'"{s}"' for s in dict.fromkeys(others)) + f', and .{ending} is "{kind_of(ending)}". If it is meant all the same, call it "{its}"', 'NOT_THERE')
+    if len(may) > 1 and FIRST_ONE[0]: LOOKED_AT.extend(t); raise Fail(f'{len(may)} files are shown as "{its}" in {app}, for Windows hides their endings: ' + ', '.join(f'"{its}#{i + 1}" {beside_what(rows[i])}' for i in may[:9]) + '. Say which one')
+    return {**rows[may[0]], **({'win': n['win']} if 'win' in n else {})}, may[0] + 1 if len(rows) > 1 else 0
 def best(items, name):
     n = clean(name); found, top = None, 0; file_ = as_shown(n)
     for i in items:
@@ -1934,7 +1959,8 @@ def numbered_name(app, name):  # "Name#2" is the second one called Name, unless 
     try: w = window(app); own_ = exact(w, name) or next((c for c in tree(w) if c.get('ref_id') and clean(c.get('name')) == clean(name)), None)  # also one that goes by the label beside it
     except Fail: own_ = None
     return (name, 0) if own_ else (m[1], int(m[2]))
-def beside_what(c):  # the text that stands nearest, to tell controls of the same name apart
+def beside_what(c):  # the text that stands nearest, to tell controls of the same name apart. A row of a list is told by what stands in its other columns
+    if c['role'] in ROWS and (s := ', '.join(dict.fromkeys(x for _, x in cells_of(LOOKED_AT, c)))): return f'({s[:70]})'
     b = c['bounds']; m = lambda o: (abs(o['y'] + o['height'] / 2 - b['y'] - b['height'] / 2) * 3 + abs(o['x'] - b['x'])); t = [o for o in LOOKED_AT if o['role'] in ('statictext', 'textfield', 'group', 'option', 'cell') and o.get('name') and clean(o['name']) != clean(c['name']) and (o.get('bounds') or {}).get('width')]
     return f'by "{min(t, key=lambda o: m(o["bounds"]))["name"][:40]}"' if t else f'at {int(b["x"])},{int(b["y"])}'
 def marked(w=None):  # what pc marks has numbered. The numbers belong to that window, as it stood then
@@ -2019,6 +2045,7 @@ def press(verb, app, name, secs=3, held=''):  # HELD: ctrl, shift or both, as ct
         w = window(app)
         if NAT and w['id'] in PARTLY and (q := next((q for q in reads(w) if not q.get('part') and clean(q['name']) == clean(name)), None)): permit(w, name); return at(w, *q['at']) + ' (read from the picture: only a part of its controls could be read in time)', 'word'
         raise Fail(missing(app, name), 'NOT_THERE')
+    if not nth: n, nth = the_file(app, w, n, name)
     end = time.time() + min(secs, 5) + 5 * (secs > 2 and NAT and time.time() - before_ < 15 and 'disabled' in (n.get('states') or []) and short(w) not in BROWSERS); last_ = end + 10  # a step before it has just set something going: some programs only wait for another one then, and nothing of that is to be seen
     while NAT and 'disabled' in (n.get('states') or []) and time.time() < end:  # Next is often switched on a moment after the last field was filled
         k_, t_, i_ = H.worked(w['pid']), time.perf_counter(), H.io(w['pid']); nap(.1); busy_ = (H.worked(w['pid']) - k_ > .08 * (time.perf_counter() - t_) or H.io(w['pid']) - i_ > 4000) and not never_rests(w['pid']); at_ = time.time(); v, m = locate(app, name, .3); busy_ = busy_ or time.time() - at_ > 1; w, n = (v, m) if m and m.get('role') != 'word' else (w, n)  # measured while nobody reads its window: that is work for it too. When it is too busy to be read its picture shows the name all the same, and that says nothing about whether it can be pressed
@@ -2822,7 +2849,7 @@ def waited(app, word, secs=None):
             heavy = not pace.cost or pace.cost > .12; called_ = heavy and time.time() - CALLED[0] < 2.2 and there_are(CALLED[1]) <= CALLED[1]
             new = force or not called_ and (work.still(w) > .02 or not heavy or time.time() - max(t0, pace.end) > 1.2) and not pace.left(w['pid'], sign, (not calls or time.time() - CALLED[0] > 1.6) and (pace.sign is not None or bool(pressed) or t0 - LAST_KEY[0] > 1)); force = False  # after a return it may be saving a file: that goes before
             if new: cs = pace.read(lambda: controls(w), sign)
-            has = [c for c in cs if clean(word) in clean(c.get('name')) or file_ and clean(c.get('name')) == file_ and c['role'] in ('option', 'listitem', 'row', 'cell', 'dataitem', 'treeitem')] if new else []  # what was read a while ago says nothing about now
+            has = [c for c in cs if clean(word) in clean(c.get('name')) or file_ and clean(c.get('name')) == file_ and c['role'] in ('option', 'listitem', 'row', 'cell', 'dataitem', 'treeitem') and not other_kind(cs, c, word)] if new else []  # what was read a while ago says nothing about now
             if c := next((c for c in has if c['role'] in SHARED), None): return 'ok', c['role']
             if v := next((v for v in ws if v is not max(ws, key=lambda v: v['bounds']['width'] * v['bounds']['height']) and clean(word) in clean(v['title'])), None): return 'ok', 'window' if a_dialog(v) else 'text'
             if title or has or new and any(clean(word) in clean(c.get('value')) for c in cs): return 'ok', 'text'
@@ -3252,7 +3279,10 @@ def place_of(app, name, secs=3):  # where on the screen that is: a point X,Y in 
     if not n: w, n = locate(app, name, secs)
     if not n: raise Fail(missing(app, name), 'NOT_THERE')
     b = w['bounds']
-    if nth: n = one_of(app, w, n, name, nth)
+    if not nth: n, nth = the_file(app, w, n, name)
+    if nth or n['role'] in ROWS and n.get('ref_id'):
+        if NAT and not any(c['role'] == n['role'] and c.get('ref_id') and clean(c.get('name')) == clean(n.get('name')) for c in LOOKED_AT): LOOKED_AT.extend({**c, 'win': n.get('win')} for c in tree(w))
+        n = one_of(app, w, n, n['name'], nth)  # which of two rows of that name is asked here as well: what is pulled somewhere else has left its place
     if n['role'] == 'word': return w, (int(b['x'] + n['at'][0]), int(b['y'] + n['at'][1])), n
     if 'offscreen' in (n.get('states') or []):
         try: E.act(n['ref_id'], 'show'); H.settle(.03, .5); n = {**n, 'bounds': E.where(n['ref_id'])}
@@ -5048,7 +5078,7 @@ def blanks_told(app, a, want='', most=3300):  # the one that fits best, ready to
         if left > 0 and len(more) == 0 and len(s) <= left: print(s); left -= len(s)
         else: more.append(x)
     if more: print(f'  and {", ".join(more[:30])}: pc know {a} {n} shows all')
-    print("  change = {'old': 'new'}   for any other word that stands in it")
+    print("  change = {'old': 'new'}   for any word that stands in it, wherever that is")
 def files_told(steps, t0):  # the files that these steps were to write: are they there? The model need not look for itself
     for p in list(dict.fromkeys(str(t[2]) for t in steps if t[0].lstrip('?') == 'type' and len(t) > 2 and re.fullmatch(r'[A-Za-z]:[\\/][^\r\n<>|"?*]+\.\w{1,6}', str(t[2]).strip())))[:5]:
         f = pathlib.Path(p.strip()); end = time.time() + 1.5; new = lambda: f.is_file() and f.stat().st_mtime >= t0 - 1

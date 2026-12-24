@@ -3,7 +3,7 @@ import math, pathlib, re, statistics, sys, time, xml.etree.ElementTree as ET
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1])); sys.stdout.reconfigure(encoding='utf-8')
 import pc_draw as draw
 from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter
-import tempfile; HERE = pathlib.Path(tempfile.mkdtemp(prefix='pcdraw')); (HERE / 'work').mkdir(); bad = 0
+import tempfile; HERE = pathlib.Path(tempfile.mkdtemp(prefix='pcdraw')); import atexit, shutil; atexit.register(shutil.rmtree, HERE, True); (HERE / 'work').mkdir(); bad = 0
 def check(name, ok, about=''):
     global bad; bad += not ok; print('ok  ' if ok else 'BAD ', name, about)
 

@@ -1,7 +1,7 @@
 # A made-up computer: windows, controls, a cursor, a keyboard. What is really pressed, typed, closed, ended and repeated by the steps on Windows, without a screen. Runs anywhere.
 # Every check here was a mistake once, found by using it or by reviewers.
 import importlib.util, io, os, pathlib, sys, tempfile, time, types
-os.environ['PC_HOME'] = tempfile.mkdtemp(); os.environ['PC_NATIVE'] = 'off'; [os.environ.pop(k, None) for k in ('PC_ONLY', 'PC_POPUPS', 'PC_HANDS')]; sys.stdout.reconfigure(encoding='utf-8')
+os.environ['PC_HOME'] = tempfile.mkdtemp(); import atexit, shutil; atexit.register(shutil.rmtree, os.environ['PC_HOME'], True); os.environ['PC_NATIVE'] = 'off'; [os.environ.pop(k, None) for k in ('PC_ONLY', 'PC_POPUPS', 'PC_HANDS')]; sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1])); s = importlib.util.spec_from_file_location('pc', str(pathlib.Path(__file__).parents[1] / 'pc.py')); pc = importlib.util.module_from_spec(s); s.loader.exec_module(pc); pc.SHARE.write_text('off'); Fail = pc.Fail
 bad = 0
 def check(name, got, want):
@@ -12,7 +12,7 @@ CAN = {'button': ['Click'], 'option': ['Click', 'Select'], 'tab': ['Click', 'Sel
 class Control:
     n = 0
     def __init__(s, role, name, y, value=None, x=10, w=200, h=30, press=None, takes=True, entries=(), form=None): Control.n += 1; s.ref = f'r{Control.n}'; s.role, s.name, s.value, s.b, s.on, s.takes, s.entries, s.form, s.gone = role, name, value, B(x, y, w, h), press, takes, list(entries), form, False
-    def node(s): return {'ref_id': s.ref if s.role in CAN else None, 'role': s.role, 'name': s.name, 'value': s.value, 'states': [], 'bounds': dict(s.b), 'available_actions': [a for a in CAN.get(s.role, []) if a != 'SetValue' or s.takes], 'aid': None, 'cls': '', 'depth': 1, 'up': None, 'hwnd': None}
+    def node(s): return {'ref_id': s.ref if s.role in CAN else None, 'role': s.role, 'name': s.name, 'value': s.value, 'states': [], 'bounds': dict(s.b), 'available_actions': [a for a in CAN.get(s.role, []) if a != 'SetValue' or s.takes], 'aid': getattr(s, 'aid', None), 'cls': '', 'depth': 1, 'up': None, 'hwnd': None}
 class Window:
     n = 0
     def __init__(s, app, title, *controls, pid=None, b=None, cls='App'): Window.n += 1; s.h = 100 + Window.n; s.app, s.title, s.c, s.pid, s.b, s.cls, s.open = app, title, list(controls), pid or 1000 + Window.n, b or B(0, 0, 900, 700), cls, True
@@ -394,7 +394,7 @@ if sys.platform == 'win32':  # whom a thread waits for, asked of Windows itself,
 try: from PIL import Image
 except ImportError: Image = None
 if Image:
-    sys.path.insert(0, str(pathlib.Path(__file__).parents[1])); import pc_draw as D; T = pathlib.Path(tempfile.mkdtemp()); SVG = '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#ed1c24"/></svg>'; E.SAFE = [False]
+    sys.path.insert(0, str(pathlib.Path(__file__).parents[1])); import pc_draw as D; T = pathlib.Path(tempfile.mkdtemp()); import atexit, shutil; atexit.register(shutil.rmtree, T, True); SVG = '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#ed1c24"/></svg>'; E.SAFE = [False]
     class Paint(D.Paint):  # the hand, with a canvas that belongs to the made-up window
         def look(s): s.w = win(s.h); s.size = s.w.canvas; s.image = {'x': 0, 'y': 0, 'width': s.size[0], 'height': s.size[1]}; s.view = {'width': 1400, 'height': 1000}; s.scale = 1
         def resize(s, *z): PC.did.append(f'size {z}'); s.w.canvas = z; s.look()
@@ -821,6 +821,9 @@ shelf_ = Window('shelf.exe', 'Shelf', Control('option', 'photo.jpg', 50), Contro
 for a, want in ((('photo.jpg', 'Old things'), 'carry photo.jpg to Old things'), (('photo.jpg', 'to', 'Desk', 'Drop here'), 'carry photo.jpg to Drop here'), (('letter.txt', 'Old things', 'ctrl'), 'carry letter.txt to Old things with ctrl'), (('photo.jpg', 'to', 'Desk'), 'carry photo.jpg to Desk')):
     reset(shelf_, desk_); r = step('drag', 'shelf', *a, secs=1); check(f'drag shelf {" ".join(a)}', PC.did[-1] if PC.did else r, want)
 reset(shelf_, desk_); r = step('drag', 'shelf', 'nothing.png', 'Old things', secs=.5); check('what is not there is not dragged', (any(x.startswith('carry') for x in PC.did), 'nothing.png' in str(r)), (False, True))
+two_ = Window('shelf.exe', 'Shelf', Control('option', 'report', 50), Control('option', 'report', 90), Control('option', 'Old things', 130))
+for asked in ('report', *(['report.txt'] if pc.WIN else [])): reset(two_); r = str(step('drag', 'shelf', asked, 'Old things', secs=.5)); check(f'nothing is pulled away as long as it is open which of two is meant: {asked}', (any(x.startswith('carry') for x in PC.did), 'report#2' in r and 'Say which one' in r), (False, True))
+reset(two_); r = step('drag', 'shelf', 'report#2', 'Old things', secs=.5); check('the number is the answer there too', PC.did[-1] if PC.did else r, 'carry report to Old things')
 reset(shelf_); step('key', 'windows', 'win+e', 'volumeup'); check('keys for Windows itself go to no window', PC.did, ['chord win+e', 'chord volumeup'])
 # ---- what is known about a program: from itself, from the web, from what comes with the tool
 reset(shelf_); pc.store(pc.MAPS / 'shelf.json', {'lang': pc.tongue_(), 'items': {'page number': ['Page Number', 'button', [['Insert', 'tab']], '', 'alt n n u'], 'bold': ['Bold', 'switch', [['Home', 'tab']], 'ctrl+b', 'alt h 1'], 'recent': ['Recent', 'button', [], '', '']}, 'web': {'keys': [['Turn the photo to the left', 'ctrl+l'], ['Make it bold', 'ctrl+b']]}})
@@ -870,7 +873,7 @@ try: pc.parts(pc.script('click "Oven"')); r = ''
 except Fail as e: r = str(e)
 check('the first line has to name one', 'does not say in which program' in r, True)
 check('what belongs to no program gets none', [pc.named_in(t, 'bake') for t in (['wait', 'file', r'C:\x\film.mp4', '60'], ['click', 'screen', '300,200'], ['wait', 'done', '5'])], [['wait', 'file', r'C:\x\film.mp4', '60'], ['click', 'screen', '300,200'], ['wait', 'bake', 'done', '5']])
-import tempfile as _t, threading; f_ = pathlib.Path(_t.mkdtemp()) / 'film.mp4'
+import tempfile as _t, threading; f_ = pathlib.Path(_t.mkdtemp()) / 'film.mp4'; atexit.register(shutil.rmtree, f_.parent, True)
 threading.Timer(.3, lambda: f_.with_name('film.mp4.crdownload').write_bytes(b'x' * 50)).start(); threading.Timer(.9, lambda: (f_.write_bytes(b'x' * 100), f_.with_name('film.mp4.crdownload').unlink())).start(); ours_ = pc.H.K if hasattr(pc.H, 'K') else None
 pc.H.H = int; pc.H.K = types.SimpleNamespace(CreateFileW=lambda *a: 5, CloseHandle=lambda h: 1); t0 = time.time(); r = pc.filed(str(f_), 8); check('a file is waited for until it is whole', ('100 bytes' in r, time.time() - t0 > .8), (True, True))
 try: pc.filed(str(f_.with_name('never.txt')), .5); r = ''
@@ -888,5 +891,22 @@ check('waiting for step 2 of 3 is not over at step 1 of 3', pc.misread('converte
 
 w = Window('explorer.exe', 'papers - File Explorer', Control('option', 'letter', 60), Control('option', 'list', 100), cls='CabinetWClass'); reset(w)
 if pc.WIN: check('a file goes by its whole name also where Windows does not show the ending', (step('click', 'explorer', 'letter.docx')[:2], presses(), step('wait', 'explorer', 'list.txt', '1')[:2]), ('ok', ['letter'], 'ok'))
+
+if pc.WIN:
+    def shelf_of(*files):  # a list of files as Windows shows it, without the endings: (name, what stands under Type)
+        c = []
+        for i, (n, kind) in enumerate(files):
+            c.append(Control('option', n, 60 + 40 * i, w=600))
+            if kind: k = Control('textfield', 'Type', 62 + 40 * i, value=kind, x=300, w=150, h=24); k.aid = 'System.ItemTypeText'; c.append(k)
+        return Window('explorer.exe', 'papers - File Explorer', *c, cls='CabinetWClass')
+    text, link = pc.kind_of('txt'), pc.kind_of('url'); check('Windows tells what it calls a kind of file', bool(text and link and text != link), True)
+    for files, asked, y in (((('report', text), ('report', link)), 'report.txt', 0), ((('report', text), ('report', link)), 'report.url', 1), ((('report', link), ('report', text)), 'report.txt', 1)):
+        w = shelf_of(*files); reset(w); r = step('click', 'explorer', asked); check(f'of two files shown as "report" the one that is meant: {asked} is number {y + 1}', (r[:2], presses()), ('ok', [files[y][0]]))
+    w = shelf_of(('report', ''), ('report', '')); reset(w); r = str(step('click', 'explorer', 'report.txt')); check('where nothing tells them apart it is asked which one', (presses(), 'report#1' in r, 'report#2' in r, 'Say which one' in r), ([], True, True, True))
+    w = shelf_of(('report', text), ('report', text)); reset(w); r = str(step('click', 'explorer', 'report')); check('and by the name that is shown as well', (presses(), 'report#2' in r, 'Say which one' in r), ([], True, True))
+    r = step('click', 'explorer', 'report#2'); check('the number is the answer', r[:2], 'ok')
+    w = shelf_of(('only one', link)); reset(w); r = str(step('click', 'explorer', 'only one.txt', secs=.5)); check('one of another kind is not taken for it', (presses(), link in r, text in r), ([], True, True))
+    r = step('click', 'explorer', 'only one.url'); check('the right one is', r[:2], 'ok')
+    check('nor is it what is waited for', 'ok' == step('wait', 'explorer', 'only one.txt', '1')[:2], False)
 
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))

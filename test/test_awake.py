@@ -1,7 +1,7 @@
 # The pc that stays awake in the background, on its own: a copy of the code, a home and a door of its own, no windows and no mouse. Windows only.
 import os, pathlib, shutil, subprocess, sys, tempfile, time
 if sys.platform != 'win32': print('Windows only'); sys.exit(0)
-sys.stdout.reconfigure(encoding='utf-8'); D = pathlib.Path(tempfile.mkdtemp(prefix='pcawake')); [shutil.copy(p, D) for p in pathlib.Path(__file__).parents[1].glob('pc*.py')]; (D / 'home').mkdir()
+sys.stdout.reconfigure(encoding='utf-8'); D = pathlib.Path(tempfile.mkdtemp(prefix='pcawake')); import atexit, shutil; atexit.register(shutil.rmtree, D, True); [shutil.copy(p, D) for p in pathlib.Path(__file__).parents[1].glob('pc*.py')]; (D / 'home').mkdir()
 ENV = {**{k: v for k, v in os.environ.items() if not k.startswith('PC_')}, 'PC_HOME': str(D / 'home'), 'PYTHONIOENCODING': 'utf-8'}; GO = [sys.executable, str(D / 'pc_go.py')]; bad = 0
 def check(name, ok, more=''): global bad; bad += not ok; print('ok  ' if ok else 'BAD ', name, '' if ok else more)
 def pc(*a, text=None, env=None, cwd=None): return subprocess.run([*GO, *a], input=text, capture_output=True, encoding='utf-8', errors='replace', env={**ENV, **(env or {})}, timeout=60, cwd=cwd)
