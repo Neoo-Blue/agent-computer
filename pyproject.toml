@@ -28,4 +28,4 @@ pc = "pc_go:start"
 version = { attr = "pc.VERSION" }
 
 [tool.setuptools]
-py-modules = ["pc", "pc_go", "pc_eyes", "pc_hands", "pc_draw", "pc_web", "pc_lanes", "pc_show", "pc_look", "pc_tips", "pc_live", "pc_learn", "pc_play", "pc_sight", "pc_inside", "pc_own", "pc_again"]
+py-modules = ["pc", "pc_go", "pc_eyes", "pc_hands", "pc_draw", "pc_web", "pc_lanes", "pc_show", "pc_look", "pc_tips", "pc_system", "pc_live", "pc_learn", "pc_play", "pc_sight", "pc_inside", "pc_own", "pc_again"]

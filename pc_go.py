@@ -6,7 +6,7 @@ def door(admin=False):
     if sys.platform != 'win32':  # a socket in the folder of pc, which only this person may enter. One for each screen, and for each copy of the program
         import binascii; return os.path.join(os.environ.get('PC_HOME') or os.path.expanduser('~/.pc'), 'run', '%08x' % binascii.crc32(f"{HERE} {os.environ.get('DISPLAY', '')}".encode()))
     return r'\\.\pipe\pc-' + ('admin-' + ''.join(c for c in os.environ.get('USERNAME', '') if c.isalnum()) if admin else ''.join(c for c in os.environ.get('USERNAME', '') + '-' + os.path.normcase(os.environ.get('PC_HOME') or HERE) if c.isalnum() or c == '-')[-120:])  # the second one runs as administrator and is only there after "pc admin on"
-def state(): return '-'.join(str(os.stat(os.path.join(HERE, f)).st_mtime_ns) for f in ('pc.py', 'pc_eyes.py', 'pc_hands.py', 'pc_eyes_else.py', 'pc_hands_else.py', 'pc_linux.py', 'pc_mac.py', 'pc_draw.py', 'pc_web.py', 'pc_lanes.py', 'pc_show.py', 'pc_look.py', 'pc_tips.py', 'pc_live.py', 'pc_learn.py', 'pc_play.py', 'pc_sight.py', 'pc_inside.py', 'pc_own.py', 'pc_again.py') if os.path.exists(os.path.join(HERE, f)))  # another version than the one that is awake
+def state(): return '-'.join(str(os.stat(os.path.join(HERE, f)).st_mtime_ns) for f in ('pc.py', 'pc_eyes.py', 'pc_hands.py', 'pc_eyes_else.py', 'pc_hands_else.py', 'pc_linux.py', 'pc_mac.py', 'pc_draw.py', 'pc_system.py', 'pc_web.py', 'pc_lanes.py', 'pc_show.py', 'pc_look.py', 'pc_tips.py', 'pc_live.py', 'pc_learn.py', 'pc_play.py', 'pc_sight.py', 'pc_inside.py', 'pc_own.py', 'pc_again.py') if os.path.exists(os.path.join(HERE, f)))  # another version than the one that is awake
 class Busy(Exception): pass
 def out_file():  # which file the output goes into
     if sys.platform == 'win32':

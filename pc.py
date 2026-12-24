@@ -45,6 +45,7 @@
   pc library [on|ask|read|off|URL]   the public library: what others learned comes from there, what you learn goes there. on: always share, ask: ask the person, read: only take
   pc pointer on|off          the blue pointer that shows where something is being done; one in another colour for everybody who works at the same time
   pc wake                    wake the screen; opens it when it has no password
+  pc system                  this computer and how its system works: settings, installing, where files and settings lie, what is dangerous. Read it before you change anything outside a program
   pc yolo on|off             on: nothing asks the person        pc allowed   what the person has allowed; pc allowed none takes it back
   pc agent claude|codex|opencode TASK   start an agent that uses this computer        pc check   is everything working
   pc update [on|off]         get the newest version now; it also looks once a day by itself unless that is off"""
@@ -5348,6 +5349,7 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
         if a[:1] == ['off']: STILL_.touch()
         elif a[:1] == ['on']: STILL_.unlink(missing_ok=True)
         print('the drawn pointer is ' + ('off' if STILL_.exists() else 'on'))
+    elif c == 'system': from pc_system import page; print(page())
     elif c == 'wake':
         look = lambda: ('locked' if H.locked() else 'unlocked') if NAT else ((ad('status') or {}).get('session') or {}).get('state', 'unknown')
         if NAT and not WIN: H.S.wake()
