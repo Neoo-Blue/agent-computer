@@ -296,7 +296,7 @@ def windows():
     SEEN[:] = [w for w in d if not o or short(w) in o]; SEEN_AT = time.time(); return list(SEEN)
 WHOSE = ROOT / 'browser-mine'
 NAMES = TMP / 'names.json'  # what a program was called when it was opened, and what its file is called: Clock is time.exe
-KNOWN = {'word': 'winword', 'powerpoint': 'powerpnt', 'access': 'msaccess', 'paint': 'mspaint', 'edge': 'msedge', 'microsoft edge': 'msedge', 'google chrome': 'chrome', 'calculator': 'calculatorapp', 'settings': 'systemsettings', 'file explorer': 'explorer', 'clock': 'time', 'terminal': 'windowsterminal', 'snipping tool': 'snippingtool', '7-zip': '7zfm', 'visual studio code': 'code', 'vs code': 'code', 'character map': 'charmap', 'system information': 'msinfo32', 'task manager': 'taskmgr'}
+KNOWN = {'word': 'winword', 'powerpoint': 'powerpnt', 'access': 'msaccess', 'paint': 'mspaint', 'edge': 'msedge', 'microsoft edge': 'msedge', 'google chrome': 'chrome', 'calculator': 'calculatorapp', 'settings': 'systemsettings', 'file explorer': 'explorer', 'clock': 'time', 'terminal': 'windowsterminal', 'snipping tool': 'snippingtool', '7-zip': '7zfm', 'visual studio code': 'code', 'vs code': 'code', 'character map': 'charmap', 'system information': 'msinfo32', 'task manager': 'taskmgr'} if WIN else {'google chrome': 'chrome', 'visual studio code': 'code', 'vs code': 'code'}
 RUNNING = [0, frozenset()]
 def runs(q):  # does a program of that name run, with or without a window?
     if not NAT: return False
@@ -3019,7 +3019,9 @@ def one_key(w, k, again=False):
         while spot_() == was and time.time() < end and not calm.look(.1): nap(.01)  # or until it is proven that there was nothing to close
         return
     if len(k) == 1: H.shut(H.front(w['hwnd']))
-    if not H.press(w['hwnd'], k.lower().replace('enter', 'return'), k.lower() == 'alt+f4' and came_up(w)): act('press', combo=k.lower().replace('enter', 'return'), window_id=w['id'])
+    if not H.press(w['hwnd'], k.lower().replace('enter', 'return'), k.lower() == 'alt+f4' and came_up(w)):
+        if not WIN: raise Fail(f'there is no key called "{k}". Letters, digits and signs are pressed as they are written, the others are return, tab, escape, space, backspace, delete, insert, up, down, left, right, home, end, pageup, pagedown, f1 to f24, with ctrl+, alt+, shift+, {"cmd+" if MAC else "win+"} in front')
+        act('press', combo=k.lower().replace('enter', 'return'), window_id=w['id'])
     if re.search(r'ctrl|alt|f\d', k.lower()): CALLED[:] = [time.time(), {v['id'] for v in windows()}]
     if was_ and k.lower() in ('return', 'enter', 'backspace') and H.many_lines(g):  # what is typed next must not overtake it, and a key can get lost while the computer is busy: then once more
         end = time.time() + .5
@@ -4083,6 +4085,7 @@ def target(name, args=()):  # Windows: (what to start, how to tell its window)
     for fresh in (False, True):
         menu = start_apps(fresh); hit = next((m for m in menu if clean(m['name']) == q), None); disk = None if hit else on_disk(q)
         if disk: real_ = os.path.basename(os.path.realpath(disk)); return disk, (lambda w: {pathlib.Path(disk).stem.lower(), pathlib.Path(real_).stem.lower(), real_.lower()} & {short(w), also_called(w)})
+        if not hit and not WIN and (m := H.meant(q)): hit = {'name': m[0], 'id': m[1]}; print(f'({m[0]} is the {q} here)')
         if hit := hit or pick(menu, name): break
     if not hit: import difflib; raise Fail(f'no program called "{name}" here. Names that come near: ' + (', '.join(difflib.get_close_matches(name, [m['name'] for m in menu], 6, .4)) or 'none'))
     i = hit['id']; go = 'shell:AppsFolder\\' + i; file, own = H.aimed(i) if not WIN or '!' not in i else ('', ''); e = re.search(r'([^\\/]+)\.exe$', i, re.I) or re.search(r'\.(\w+)\.EXE\.\d+$', i)

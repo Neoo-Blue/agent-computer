@@ -583,7 +583,7 @@ def entry(f):  # (name, line to start it) of a .desktop file. None: not for peop
     except OSError: return None
     m = re.search(r'^\[Desktop Entry\]\s*$(.*?)(?=^\[|\Z)', t, re.M | re.S); d = dict(re.findall(r'^([\w\[\]@.-]+)\s*=\s*(.*?)\s*$', m[1], re.M)) if m else {}; lang = (os.environ.get('LC_ALL') or os.environ.get('LC_MESSAGES') or os.environ.get('LANG') or '').split('.')[0]
     if d.get('Type') != 'Application' or d.get('NoDisplay') == 'true' or d.get('Hidden') == 'true' or not d.get('Exec'): return None
-    return d.get(f'Name[{lang}]') or d.get(f'Name[{lang.split("_")[0]}]') or d.get('Name', ''), d['Exec'], d.get('Path') or None, d.get('Terminal') == 'true', d.get('Name', '')
+    return d.get(f'Name[{lang}]') or d.get(f'Name[{lang.split("_")[0]}]') or d.get('Name', ''), d['Exec'], d.get('Path') or None, d.get('Terminal') == 'true', d.get('Name', ''), f"{d.get('GenericName', '')};{d.get('Categories', '')}"
 def folders(): return [os.path.join(p, 'applications') for p in [os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), *(os.environ.get('XDG_DATA_DIRS') or '/usr/local/share:/usr/share').split(':'), '/var/lib/snapd/desktop', '/var/lib/flatpak/exports/share', os.path.expanduser('~/.local/share/flatpak/exports/share')] if p]
 def apps():  # [(name, its file)]
     out, seen = [], set()
@@ -595,6 +595,22 @@ def apps():  # [(name, its file)]
                 seen.add(k); e = entry(os.path.join(r, f))
                 if e: out += [(n, os.path.join(r, f)) for n in dict.fromkeys((e[0], e[4])) if n]
     return out
+COMMON = {}  # what people call a kind of program -> (the kind of file that it opens, words that its entry says about itself, words in its name)
+for names_, *how_ in (('calculator', '', ';Calculator;', 'alculat|kcalc'), ('files|file manager|file explorer|explorer|finder', 'inode/directory', ';FileManager;', ''), ('browser|web browser|internet', 'x-scheme-handler/https', ';WebBrowser;', ''),
+                      ('text editor|editor|notepad|textedit', 'text/plain', ';TextEditor;', ''), ('terminal|console|command prompt', '', ';TerminalEmulator;', ''), ('paint|paint program|drawing program', '', ';RasterGraphics;', r'paint|^pinta$|^drawing$'),
+                      ('settings|system settings|control panel|preferences', '', '', r'^settings( manager)?$|^system settings$|^control cent'), ('task manager|activity monitor|system monitor', '', ';Monitor;', r'^(task manager|system monitor)$'), ('image viewer|picture viewer|photos|preview', 'image/png', '', 'image viewer'),
+                      ('pdf viewer|pdf reader', 'application/pdf', '', 'document viewer|pdf'), ('mail|email', 'x-scheme-handler/mailto', ';Email;', ''), ('video player|media player', 'video/mp4', ';Player;', ''), ('music player', 'audio/mpeg', ';Player;', ''), ('word processor', 'application/vnd.oasis.opendocument.text', ';WordProcessor;', ''),
+                      ('spreadsheet', 'application/vnd.oasis.opendocument.spreadsheet', ';Spreadsheet;', ''), ('presentation program', 'application/vnd.oasis.opendocument.presentation', ';Presentation;', ''), ('screenshot|snipping tool', '', '', 'screenshot'), ('app store|software', '', ';PackageManager;', '^software$')):
+    for n_ in names_.split('|'): COMMON[n_] = how_
+def meant(q):  # the program of that kind that is used here: (its name, its file). None: nobody calls a kind of program like that, or there is none
+    if q not in COMMON: return None
+    kind, says, named = COMMON[q]; every = apps(); last = lambda f: os.path.basename(f)
+    if kind:
+        try: d = subprocess.run(['xdg-mime', 'query', 'default', kind], capture_output=True, text=True, timeout=3).stdout.strip()
+        except (OSError, subprocess.SubprocessError): d = ''
+        if d and (x := next((x for x in every if last(x[1]) == d), None)): return x
+    desk = os.environ.get('XDG_CURRENT_DESKTOP', '').lower(); every.sort(key=lambda x: not (desk and desk.split(':')[-1] in last(x[1]).lower()))  # what belongs to this desktop first
+    return named and next((x for x in every if re.search(named, x[0], re.I)), None) or says and next((x for x in every if says in f';{entry(x[1])[5]};'), None) or None
 def aimed(i):  # (the file behind an entry of the menu, the words that go with it)
     import shlex, shutil; e = entry(i)
     if not e: return '', []
@@ -636,7 +652,7 @@ def missing():  # what pc check says about the parts of this system that it stan
     out = []; say = lambda what, ok, else_: out.append(f'{what}: ok' if ok else f'{what}: NOT working, {else_}')
     try: say('controls of programs', bool(ask([(*REG, ACC, 'GetChildren', '', ())])[0]), 'no program tells any: is the package at-spi2-core there?')
     except (OSError, EOFError, TimeoutError) as e: say('controls of programs', False, f'{e}. The package at-spi2-core is needed')
-    v = [INT() for _ in range(4)]; say('mouse and keys', T.XTestQueryExtension(PTR(D), *map(byref, v)), 'this screen has no XTEST'); say('pictures of covered windows', XC, 'the package libxcomposite1 is needed'); return out
+    v = [INT() for _ in range(4)]; say('mouse and keys', T.XTestQueryExtension(PTR(D), *map(byref, v)), 'this screen has no XTEST'); old = lib('libgtk-x11-2.0.so.0'); old and say('programs made with GTK 2', any(os.path.exists(f'{d}/gtk-2.0/modules/libatk-bridge.so') for d in (f'/usr/lib/{os.uname().machine}-linux-gnu', '/usr/lib64', '/usr/lib')), 'they are only read from the picture: the package libatk-adaptor is needed'); say('pictures of covered windows', XC, 'the package libxcomposite1 is needed'); return out
 FINER = 1; READER = []; ONE_READER = threading.Lock()
 EAST = '\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3\uff00-\uffef\u3000-\u303f'
 def read(g):  # the lines of text in a gray picture, each as [(word, x, y, width, height)]

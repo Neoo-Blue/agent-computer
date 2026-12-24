@@ -22,7 +22,11 @@ try:
         ok('an open file cannot be deleted', not gone)
         try: (D / 'CON').write_text('x'); real = (D / 'CON').is_file() and 'CON' in os.listdir(D)
         except OSError: real = False
-        ok('CON is no name for a file', not real, '' if not real else 'this Windows allows it')
+        ok('CON as the name of a file: only the newest Windows allows it', not real or sys.getwindowsversion().build >= 26100, 'allowed here' if real else 'not here')
+        for n in ('a?.txt', 'a|.txt', 'a"b.txt'):
+            try: (D / n).write_text('x'); real = True
+            except OSError: real = False
+            ok(f'{n} is not allowed', not real)
         import winreg
         for p in ('display', 'sound', 'network-wifi', 'bluetooth', 'printers', 'appsfeatures', 'defaultapps', 'startupapps', 'personalization', 'taskbar', 'dateandtime', 'regionlanguage', 'powersleep', 'storagesense', 'windowsupdate', 'privacy', 'about'): ok(f'names the page {p}', p in page)
         ok('schtasks, sc and Get-WinEvent answer', all(sh(*x)[0] == 0 for x in (('schtasks', '/query'), ('sc.exe', 'query', 'EventLog'))) and ps('Get-WinEvent -LogName Application -MaxEvents 1')[0] == 0)

@@ -529,6 +529,7 @@ def lay_down(what):  # text, a list of files, or a picture, onto the clipboard, 
 # ---- starting programs
 def shell(f): return f
 def apps(): return S.apps()  # everything the menu can start: [(name, id)]
+def meant(q): return S.meant(q)  # "calculator", "files", "browser": which program is that here? (its name, id)
 def aimed(i): f, a = S.aimed(i); return f, shlex.join(a)  # the file behind an entry of the menu, and the words it is started with
 def start(what, args=None, verb=None):  # a program, file, folder, entry of the menu or address. The number of its process when that is known
     what = str(what); what = what[16:] if what.startswith('shell:AppsFolder') else what; what = what.lstrip('\\')

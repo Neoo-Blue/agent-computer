@@ -24,7 +24,8 @@ def linux():
     by = {'apt': 'sudo apt install NAME', 'dnf': 'sudo dnf install NAME', 'pacman': 'sudo pacman -S NAME', 'zypper': 'sudo zypper install NAME', 'apk': 'sudo apk add NAME', 'snap': 'sudo snap install NAME', 'flatpak': 'flatpak install flathub ID', 'nix-env': 'nix-env -iA nixpkgs.NAME', 'brew': 'brew install NAME'}
     yield 'programs come with', '; '.join(by[n] for n in there(*by)) or 'no package manager found'
     yield 'rights', 'you are root: nothing here stops a wrong command' if os.getuid() == 0 else 'sudo works without a password' if subprocess.run(['sudo', '-n', 'true'], capture_output=True).returncode == 0 else 'sudo asks for a password: the person types that, in a terminal of theirs' if there('sudo') else 'no sudo here'
-    what = lambda *a: said(*a).removesuffix('.desktop')
+    lie = [pathlib.Path(d) / 'applications' for d in ((os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share')) + ':' + (os.environ.get('XDG_DATA_DIRS') or '/usr/local/share:/usr/share') + ':/var/lib/snapd/desktop:/var/lib/flatpak/exports/share').split(':')]
+    what = lambda *a: next((v.removesuffix('.desktop') for v in [said(*a)] if v and any((d / v).exists() for d in lie)), '')  # some are named there that are not installed
     yield 'opens with', ', '.join(f'{n}: {v}' for n, t in (('web', 'text/html'), ('folders', 'inode/directory'), ('text', 'text/plain'), ('PDF', 'application/pdf'), ('pictures', 'image/png')) if (v := what('xdg-mime', 'query', 'default', t))) or 'nothing is set (xdg-mime query default TYPE)'
     f = pathlib.Path(os.environ.get('XDG_CONFIG_HOME') or pathlib.Path.home() / '.config') / 'user-dirs.dirs'; d = dict(re.findall(r'^XDG_(\w+)_DIR="([^"]+)"', f.read_text(errors='replace') if f.exists() else '', re.M))
     yield 'folders', ', '.join(f'{k.lower()} {os.path.expandvars(v)}' for k, v in d.items() if k in ('DESKTOP', 'DOWNLOAD', 'DOCUMENTS', 'PICTURES')) or f'{pathlib.Path.home()} (this desktop has named no others)'
@@ -62,7 +63,7 @@ def windows():
     yield 'shell', 'PowerShell ' + (said('powershell', '-NoProfile', '-Command', '$PSVersionTable.PSVersion.ToString()') or '5.1') + (', and a newer one as pwsh' if there('pwsh') else '')
     yield 'long paths', 'allowed' if reg('HKEY_LOCAL_MACHINE', r'SYSTEM\CurrentControlSet\Control\FileSystem', 'LongPathsEnabled') == 1 else 'end at 260 signs'
     yield 'disk', free(os.environ.get('SystemDrive', 'C:') + '\\')
-WINDOWS = r'''Names of files: a.txt and A.txt are the same file. Not allowed in a name: < > : " / \ | ? * and the names CON, PRN, AUX, NUL, COM1, LPT1. The ending says what opens a file, and Explorer hides it: a file shown as "letter" may be letter.docx.
+WINDOWS = r'''Names of files: a.txt and A.txt are the same file. Not allowed in a name: < > : " / \ | ? *, a dot or a space at the end, and on all but the newest Windows the names CON, PRN, AUX, NUL, COM1, LPT1. The ending says what opens a file, and Explorer hides it: a file shown as "letter" may be letter.docx.
 A file that a program has open cannot be replaced, moved or deleted. Close it there first, and never end the program for it while something is not saved.
 Remove-Item and del delete for good. Into the bin: select it in Explorer and press delete, or in PowerShell: Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile("WHOLE PATH", "OnlyErrorDialogs", "SendToRecycleBin").
 A program keeps its settings in %APPDATA%\NAME or %LOCALAPPDATA%\NAME, those for all people in C:\ProgramData, and many in the registry: HKCU for this person, HKLM for all (needs administrator). Before a change there: reg export KEY file.reg.
