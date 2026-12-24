@@ -914,7 +914,7 @@ def _answers(h):
     except Eyes: return False
 
 def act(ref_id, what, value=None, secs=2.0):
-    """press, set (needs VALUE), focus, select (with VALUE: the entry of that name), expand, collapse, show. 'ok' once the program took it, or an Eyes error.
+    """press, set (needs VALUE), focus, select (with VALUE: the entry of that name), expand, collapse, show, back (to the beginning of the lines, in a list that was pushed aside). 'ok' once the program took it, or an Eyes error.
     'ok' is not yet proof that anything happened: look at the result, with text_of() after 'set'."""
     way = {'press': Hand.press, 'set': Hand.set, 'focus': Hand.focus, 'select': Hand.select, 'expand': Hand.expand_, 'collapse': Hand.collapse, 'show': Hand.show, 'back': Hand.back}.get(what)
     if not way: raise Eyes('INVALID_ARGS', f'"{str(what)[:40]}" is not something to do: press set focus select expand collapse show back')

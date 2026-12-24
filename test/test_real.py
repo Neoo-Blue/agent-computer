@@ -49,7 +49,10 @@ def popup():
 def shelf():  # learned on one computer, there on the next. On a shelf for tests, not the public one
     pc('library', 'https://pc.cooli.ai/test'); pc('library', 'on'); pc('open', 'notepad'); k = HOME / '.pc' / 'know' / 'notepad.json'; one, two = T / 'three.txt', T / 'four.txt'; pc('type', 'notepad', 'from the library')
     pc('do', stdin=f'key notepad ctrl+shift+s\nwait notepad "Save as"\ntype notepad "{one}"\nkey notepad return\nwait notepad three\n'); r, _ = pc('save', 'notepad', 'save-as', 'save under a new name', f'path={one}', 'title=three'); check('shared', 'shared with everyone' in r.stdout)
-    k.unlink(missing_ok=True); time.sleep(1); r, _ = pc('open', 'notepad'); check('a computer that never learned it is told when it opens the program', 'pc run notepad save-as' in r.stdout)
+    for _ in range(8):  # what was learned is written down after the answer has been given: it has to be gone for good
+        k.unlink(missing_ok=True); time.sleep(1)
+        if not k.exists(): break
+    r, _ = pc('open', 'notepad'); check('a computer that never learned it is told when it opens the program', 'pc run notepad save-as' in r.stdout)
     r, _ = pc('run', 'notepad', 'save-as', f'path={two}', 'title=four'); time.sleep(1); check('and does it at once', two.exists()); r, _ = pc('know', 'notepad'); check('the library knows that it worked', 'worked for 0' not in r.stdout and 'worked for' in r.stdout); (HOME / '.pc' / 'library-url').unlink(); pc('library', 'read')
 def website():  # a website is learned the same way, with the same words
     pc('library', 'read'); pc('web', stdin='new_tab("https://example.com")\nwait_for_load()\n'); time.sleep(1); pc('see', 'chrome', 'xample'); pc('see', 'chrome', 'link'); r, _ = pc('do', stdin='click chrome "Learn more"\nwait chrome "Example Domains"\n'); check('a link pressed by its name', r.returncode == 0)
