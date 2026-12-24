@@ -408,8 +408,7 @@ def as_before(w):  # such a window is not asked again for every step. As long as
         for c in again.values(): now = E.now(c['ref_id']); c.update({k: now[k] for k in ('value', 'states', 'bounds')})
         s[0] = im; return [dict(n) for n in s[1]]
     except (LookupError, TypeError, OSError, Fail): SLOW.pop(w['hwnd'], None); return None
-LAG = {}  # window: how long it took the last time to say what is in it
-def slow_to_tell(w, took): len(LAG) > 300 and LAG.clear(); LAG[w['hwnd']] = took; took > .25 and short(w) not in BROWSERS and SLUGS.update((w['hwnd'], (w['app_name'], w.get('cls')))); len(SLUGS) > 300 and SLUGS.clear()
+def slow_to_tell(w, took): took > .25 and short(w) not in BROWSERS and SLUGS.update((w['hwnd'], (w['app_name'], w.get('cls')))); len(SLUGS) > 300 and SLUGS.clear()
 def sluggish(w): return w['hwnd'] in SLUGS or (w['app_name'], w.get('cls')) in SLUGS  # what it says is kept as long as it looks the same. Its next window will take its time as well
 def flat(n, out, inside=''):  # inside: the name of the box around it, for a field that has no name of its own
     if n.get('role') not in ('window', 'application') and (n.get('name') or n.get('value') or n.get('ref_id')): out.append(n); n['inside'] = inside
@@ -2212,6 +2211,7 @@ def own_press(verb, w, n, more):  # Windows
                 except Fail: raise Fail(f'"{n.get("name")}" has gone meanwhile, the program shows something else now', 'STALE_REF') from None
             if p and on is False and b['width'] > 40:  # its middle is covered: try nearer to its beginning
                 q = int(b['x'] + min(14, b['width'] / 4)), p[1]; p, on = (q, True) if hits(w, n, q) else (p, False)
+                if on is False and (q := in_reach(w, n, p)) != p: p, on = q, True
             if p and on is not False:
                 try: H.click(w['hwnd'], *p, more.get('button', 'left'), more.get('count', 1), more.get('hold', ())); return 'ok'
                 except Fail as e:
@@ -2221,7 +2221,11 @@ def own_press(verb, w, n, more):  # Windows
     if verb != 'click' or not can: raise Fail(f'"{n.get("name")}" cannot be reached with the mouse: ' + ('something lies over it' if hands else 'the real mouse is off (PC_HANDS)'))
     if not b.get('width') or not b.get('height'): raise Fail(f'"{n.get("name")}" is there but not to be seen, so it was not pressed', 'OFF')
     E.act(n['ref_id'], 'press'); H.seen([spot_(b)]) if inside(spot_(b)) else None; return 'ok (without the mouse, it is covered or out of sight)' if hands else 'ok'
-def hits(w, n, p): return H.family(H.under(*p), w['hwnd']) if LAG.get(w['hwnd'], 0) > .7 else E.hits(n['ref_id'], *p)  # would a click there reach it? A window that needs most of a second for that answer is only looked at from outside
+TELLS = {}  # window: how long it took the last time to say what lies at a place
+def hits(w, n, p):  # would a click there reach it? Another part of the same window may lie over it, so the program itself is asked. Only one that needs half a second for that answer is looked at from outside afterwards
+    k = w['hwnd']
+    if TELLS.get(k, 0) > .5: return H.family(H.under(*p), k)
+    len(TELLS) > 300 and TELLS.clear(); t = time.monotonic(); r = E.hits(n['ref_id'], *p); TELLS[k] = time.monotonic() - t; return r
 UNSET = set()  # fields of these kinds in these windows do not take a text as a whole: no need to try again
 FIELDS = ('textfield', 'searchfield', 'textarea', 'document', 'spinbutton', 'incrementor', 'cell', 'combobox', 'slider')
 def same_number(a, b):  # 10 became "10.00 cm": the same number, with what the program adds. 9 is not 9.5
@@ -3274,10 +3278,11 @@ def in_reach(w, n, p):  # something is taken where it can be seen: the name of a
     o = w['bounds']; a, z = max(b['x'], o['x']) + 3, min(b['x'] + b['width'], o['x'] + o['width']) - 3; v = next((x for x in (int(a + (z - a) * k / 24) for k in range(25)) if E.hits(ref, x, p[1])), None) if z > a else None
     if v is None: return p
     if b['width'] > 8 * b['height']:
-        H.wheel(w['hwnd'], v + 6, p[1], -12, True); H.settle(.08, .8)
-        try: b = E.where(ref); q = int(b['x'] + min(b['width'] / 2, 1.7 * b['height'])), int(b['y'] + b['height'] / 2)
-        except Fail: return p
-        if E.hits(ref, *q): return q
+        for way in (lambda: E.act(ref, 'back'), lambda: H.wheel(w['hwnd'], v + 6, p[1], -12, True)):  # many a list knows nothing of a wheel that turns sideways
+            try: way(); H.settle(.08, .8); b = E.where(ref)
+            except Fail: continue
+            q = int(b['x'] + min(b['width'] / 2, 1.7 * b['height'])), int(b['y'] + b['height'] / 2)
+            if E.hits(ref, *q): return q
         v = next((x for x in (int(a + (z - a) * k / 24) for k in range(25)) if E.hits(ref, x, q[1])), v)
     return v + 8, p[1]
 THROWN = re.compile(r'recycle bin|papierkorb|corbeille|papelera|cestino|lixeira|prullenbak|\u56de\u6536\u7ad9|\u3054\u307f\u7bb1|\ud734\uc9c0\ud1b5|\u043a\u043e\u0440\u0437\u0438\u043d', re.I)

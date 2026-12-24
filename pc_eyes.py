@@ -140,8 +140,8 @@ INTERFACE = {
     'IUIAutomationSelectionItemPattern': 'A8EFA66A-0FDA-421A-9194-38021F3578EA', 'IUIAutomationValuePattern': 'A94CD8B1-0844-4CD6-9D2D-640537AB39E9',
     'IUIAutomationRangeValuePattern': '59213F4F-7346-49E5-B120-80555987A148', 'IUIAutomationLegacyIAccessiblePattern': '828055AD-355B-4435-86D5-3B51C14A9B1B',
     'IUIAutomationGridPattern': '414C3CDC-856B-4F5B-8538-3131C6302550', 'IUIAutomationGridItemPattern': '78F8EF57-66C3-4E09-BD7C-E79B2004894D',
-    'IUIAutomationScrollItemPattern': 'B488300F-D015-4F19-9C29-BB595E3645EF', 'IUIAutomationTextPattern': '32EBA289-3583-42C9-9C59-3B6D9A1E9B6A'}
-PATTERN = {'Invoke': 10000, 'Value': 10002, 'RangeValue': 10003, 'ExpandCollapse': 10005, 'Grid': 10006, 'GridItem': 10007, 'SelectionItem': 10010, 'Text': 10014, 'Toggle': 10015, 'ScrollItem': 10017, 'LegacyIAccessible': 10018}
+    'IUIAutomationScrollItemPattern': 'B488300F-D015-4F19-9C29-BB595E3645EF', 'IUIAutomationScrollPattern': '88F4D42A-E881-459D-A77C-73BBBB7E02DC', 'IUIAutomationTextPattern': '32EBA289-3583-42C9-9C59-3B6D9A1E9B6A'}
+PATTERN = {'Invoke': 10000, 'Value': 10002, 'RangeValue': 10003, 'ExpandCollapse': 10005, 'Grid': 10006, 'GridItem': 10007, 'SelectionItem': 10010, 'Scroll': 10004, 'Text': 10014, 'Toggle': 10015, 'ScrollItem': 10017, 'LegacyIAccessible': 10018}
 PROPERTY = {  # fetched along with every control
     'BoundingRectangle': 30001, 'ControlType': 30003, 'Name': 30005, 'HasKeyboardFocus': 30008, 'IsKeyboardFocusable': 30009, 'IsEnabled': 30010, 'AutomationId': 30011,
     'ProcessId': 30002, 'ClassName': 30012, 'HelpText': 30013, 'LabeledBy': 30018, 'IsPassword': 30019, 'NativeWindowHandle': 30020, 'IsOffscreen': 30022, 'IsRequiredForForm': 30025, 'IsGridItemPatternAvailable': 30029, 'IsGridPatternAvailable': 30030,
@@ -179,7 +179,7 @@ METHOD = {'IUIAutomationElement.get_CurrentBoundingRectangle': (43, OUT),
     'IUIAutomationElement.get_CachedIsRequiredForForm': (73, OUT), 'IUIAutomationElement.get_CachedBoundingRectangle': (75, OUT), 'IUIAutomationElement.get_CachedLabeledBy': (76, OUT),
     'IUIAutomationInvokePattern.Invoke': (3,), 'IUIAutomationTogglePattern.Toggle': (3,), 'IUIAutomationExpandCollapsePattern.Expand': (3,), 'IUIAutomationExpandCollapsePattern.Collapse': (4,),
     'IUIAutomationSelectionItemPattern.Select': (3,), 'IUIAutomationValuePattern.SetValue': (3, c_void_p), 'IUIAutomationRangeValuePattern.SetValue': (3, c_double),
-    'IUIAutomationLegacyIAccessiblePattern.Select': (3, c_long), 'IUIAutomationLegacyIAccessiblePattern.DoDefaultAction': (4,), 'IUIAutomationScrollItemPattern.ScrollIntoView': (3,),
+    'IUIAutomationLegacyIAccessiblePattern.Select': (3, c_long), 'IUIAutomationLegacyIAccessiblePattern.DoDefaultAction': (4,), 'IUIAutomationScrollItemPattern.ScrollIntoView': (3,), 'IUIAutomationScrollPattern.SetScrollPercent': (4, c_double, c_double), 'IUIAutomationScrollPattern.get_CurrentHorizontallyScrollable': (9, OUT),
     'IUIAutomationGridPattern.GetItem': (3, c_int, c_int, OUT), 'IUIAutomationGridItemPattern.get_CurrentContainingGrid': (3, OUT), 'IUIAutomationGridItemPattern.get_CurrentRow': (4, OUT), 'IUIAutomationGridItemPattern.get_CurrentColumn': (5, OUT),
     'IUIAutomationTextPattern.get_DocumentRange': (7, OUT), 'IUIAutomationTextRange.GetText': (12, c_int, OUT), 'IUIAutomationTextRange.Clone': (3, OUT), 'IUIAutomationTextRange.FindText': (8, c_void_p, c_int, c_int, OUT),
     'IUIAutomationTextRange.MoveEndpointByRange': (15, c_int, c_void_p, c_int), 'IUIAutomationTextRange.Select': (16,), 'IUIAutomationTextRange.ScrollIntoView': (19, c_int)}
@@ -830,6 +830,19 @@ class Hand:
     def focus(self, _=None): self.gate.through(); _check_sent(_call('IUIAutomationElement.SetFocus', self.e), 'SetFocus')
     def show(self, _=None):
         if not self.do('ScrollItem', 'ScrollIntoView'): raise self.cannot()
+    def back(self, _=None):  # the list or page it lies in is pushed back to the beginning of its lines, where the names stand
+        walker = _get('IUIAutomation.get_RawViewWalker', self.w.uia); e, mine = self.e, False
+        try:
+            for _ in range(9):
+                p, side = c_void_p(), c_int(); _call('IUIAutomationElement.GetCurrentPatternAs', e, PATTERN['Scroll'], byref(_guid(INTERFACE['IUIAutomationScrollPattern'])), byref(p))
+                if p.value:
+                    try:
+                        if _call('IUIAutomationScrollPattern.get_CurrentHorizontallyScrollable', p.value, byref(side)) >= 0 and side.value: self.gate.through(); _check_sent(_call('IUIAutomationScrollPattern.SetScrollPercent', p.value, 0.0, -1.0), 'SetScrollPercent'); return  # -1: up and down it stays where it is
+                    finally: _drop(p.value)
+                up = _get('IUIAutomationTreeWalker.GetParentElement', walker, e); mine and _drop(e); e, mine = up, True
+                if not e: break
+        finally: mine and _drop(e); _drop(walker)
+        raise self.cannot()
     def expand_(self, _=None): self.turn(1, 'Expand')
     def collapse(self, _=None): self.turn(0, 'Collapse')
     def turn(self, wanted, method):  # nothing to do when it is open or closed already
@@ -903,8 +916,8 @@ def _answers(h):
 def act(ref_id, what, value=None, secs=2.0):
     """press, set (needs VALUE), focus, select (with VALUE: the entry of that name), expand, collapse, show. 'ok' once the program took it, or an Eyes error.
     'ok' is not yet proof that anything happened: look at the result, with text_of() after 'set'."""
-    way = {'press': Hand.press, 'set': Hand.set, 'focus': Hand.focus, 'select': Hand.select, 'expand': Hand.expand_, 'collapse': Hand.collapse, 'show': Hand.show}.get(what)
-    if not way: raise Eyes('INVALID_ARGS', f'"{str(what)[:40]}" is not something to do: press set focus select expand collapse show')
+    way = {'press': Hand.press, 'set': Hand.set, 'focus': Hand.focus, 'select': Hand.select, 'expand': Hand.expand_, 'collapse': Hand.collapse, 'show': Hand.show, 'back': Hand.back}.get(what)
+    if not way: raise Eyes('INVALID_ARGS', f'"{str(what)[:40]}" is not something to do: press set focus select expand collapse show back')
     if what == 'set' and value is None: raise Eyes('INVALID_ARGS', 'set needs a value')
     if value is not None and what not in ('set', 'select'): raise Eyes('INVALID_ARGS', f'{what} takes no value')
     e, h = _find(ref_id); end = time.monotonic() + secs; gate = Gate(); value = None if value is None else str(value)
