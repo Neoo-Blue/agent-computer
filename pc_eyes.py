@@ -551,7 +551,7 @@ def _long(h, many=300):  # lists with so many entries that reading them all woul
         return True
     child(h, None); user32.EnumChildWindows(h, EACH(child), None); return out  # H itself may be the list
 def _in_sight(w, c, q, end):  # the entries of a long list that are to be seen just now, found by asking what lies at each place
-    r, b0, out, walker = _rect(c), _box(_rect(c)), [], _get('IUIAutomation.get_RawViewWalker', w.uia); near = lambda a, b: all(abs(a[k] - b[k]) < 5 for k in ('x', 'y', 'width', 'height')); y = r.top + 3; seen = set()
+    r, b0, out, walker = _rect(c), _box(_rect(c)), [], _get('IUIAutomation.get_RawViewWalker', w.uia); near = lambda a, b: all(abs(a[k] - b[k]) < 5 for k in ('x', 'y', 'width', 'height')); y = r.top + 3; seen = set(); lines = []  # LINES: how many entries stood in each line so far
     def at_(x, y):
         p = c_void_p()
         if _call('IUIAutomation.ElementFromPointBuildCache', w.uia, POINT(int(x), int(y)), q, byref(p)) < 0 or not p.value: return None, None
@@ -565,8 +565,8 @@ def _in_sight(w, c, q, end):  # the entries of a long list that are to be seen j
         _drop(e); return None, None
     try:
         while y < r.bottom - 3 and len(out) < 150 and time.monotonic() < end - .3:
-            x, low, miss = r.left + 14, 0, 0
-            while x < r.right - 4:
+            x, low, miss, n = r.left + 14, 0, 0, len(out)
+            while x < r.right - 4 and not (len(out) > n and lines[:2] == [1, 1]):  # one below the other: nothing stands beside them, and asking there again for each line took ten times as long as the line itself
                 e, b = at_(x, y)
                 if not e:  # a gap between two entries, or the end of the line
                     miss += 1; x += 20
@@ -576,6 +576,7 @@ def _in_sight(w, c, q, end):  # the entries of a long list that are to be seen j
                 if k in seen or not b['width']: _drop(e)
                 else: seen.add(k); out.append(e)
                 if b['width'] > .5 * b0['width']: break
+            if len(out) > n: lines.append(len(out) - n)
             y = low if low > y else y + 12
         return out
     except BaseException: _drop(*out); raise

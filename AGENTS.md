@@ -190,6 +190,9 @@ From the doll (75 minutes of a fresh agent in Blender and PrusaSlicer) and from 
 - The first click in a program that has just come up may only put its welcome picture away: the menu it was meant for (File, in Blender) is opened once more. And the first letter of a painted word is the one that is taken for another (`better_read`).
 - Two windows side by side on a small screen: a window that is made narrow cuts off what stands at its right, and says nothing. The place that is meant has to be in sight afterwards (`carried_over`). A robot with 1024 points showed that; ask it for a picture (`PC_PICS`) before guessing.
 - ctrl that is held for a click goes up only when the click has been taken.
+- "Put it into that window" does not mean its middle: in a narrow file manager the middle is the list of folders, and the file lands in Music. `landing` looks for the part that holds the content and for an empty place in it.
+- What is taken has to be in sight itself, not only its box: a narrow list is pushed aside, and the name lies behind the panel at its left (`in_reach`).
+- In a long list each line was asked twelve times whether something stands beside it. When the first two lines hold one entry each, all do: 0.9 s instead of 4.4 s for a folder with 2700 files.
 - A window without a name is not the program as long as that one is still loading, whatever its style says. And whoever finds two windows of one program, one with a name and one without, means the one with a name.
 - The prompt on a slide has gone, and nothing stands in its place: the first letters came while it was still opening. That can be seen (`nothing_in`), so they are typed again.
 - The offer of an update swallows a key as well as a click. When a window was waited for that did not come, that key has done nothing, and it is pressed again, also one that makes letters slant in other programs.
