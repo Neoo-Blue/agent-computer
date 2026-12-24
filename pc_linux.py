@@ -265,7 +265,9 @@ def by_hand(ring, needed):  # calls RING(how much) for what the person does with
 BUTTON = {'left': 1, 'middle': 2, 'right': 3}
 def pointer(): r, c, x, y, a, b, m = ID(), ID(), INT(), INT(), INT(), INT(), UINT(); X.XQueryPointer(D, ROOT, byref(r), byref(c), byref(x), byref(y), byref(a), byref(b), byref(m)); return x.value, y.value
 HOLD = threading.Lock()
+SENT = [0.0]  # when the last key or click went out
 def send(events):
+    SENT[0] = time.monotonic()
     with HOLD:
         for e in events:
             if e[0] == 'move': T.XTestFakeMotionEvent(D, -1, int(e[1]), int(e[2]), 0)
@@ -510,10 +512,17 @@ def processes():  # (number, that of the one that started it, name) of all that 
     for n in os.listdir('/proc'):
         if n.isdigit() and (s := stat(n)) and s[1] != b'Z': out.append((int(n), int(s[2]), (os.path.basename(e) if (e := line(int(n), True)) else s[0]).lower()))
     return out
+def apart(a):  # Chrome and all that is built on it write their words into one, with blanks between them
+    if len(a) != 1 or ' -' not in a[0] and ' /' not in a[0] or os.path.exists(a[0]): return a
+    out = []
+    for w in a[0].split(' '):
+        if out and out[-1].startswith('/') and not os.path.exists(out[-1]) and os.path.isdir(os.path.dirname(out[-1])): out[-1] += ' ' + w  # a blank in the name of a file
+        else: out.append(w)
+    return out
 def line(p, first=False):  # the words it was started with
     try:
         with open(f'/proc/{p}/cmdline', 'rb') as f: a = f.read(200 if first else -1).decode('utf-8', 'replace').split('\0')
-        return a[0].split(' ')[0] if first else [x for x in a[:-1] if x] if a[-1] == '' else a
+        return a[0].split(' ')[0] if first else apart([x for x in a if x] if a[-1] == '' else a)
     except OSError: return '' if first else []
 def alive(p): s = stat(p); return bool(s) and s[1] not in (b'Z', b'X')
 def up(p): s = stat(p); return int(s[2]) if s else 0
@@ -616,6 +625,18 @@ def volume(to=None, mute=None):
 def locked():
     try: return any(session().ask([(n, p, n, 'GetActive', '', ())], .3)[0] == [True] for n, p in (('org.freedesktop.ScreenSaver', '/org/freedesktop/ScreenSaver'), ('org.xfce.ScreenSaver', '/org/xfce/ScreenSaver'), ('org.gnome.ScreenSaver', '/org/gnome/ScreenSaver')) if n in names_on())
     except (OSError, EOFError, TimeoutError): return False
+def wake():  # a dark screen comes on. One that wants a password goes on wanting it
+    X.XResetScreenSaver(PTR(D)); xe = lib('libXext.so.6'); a, b = INT(), INT()
+    if xe and xe.DPMSQueryExtension(PTR(D), byref(a), byref(b)): xe.DPMSForceLevel(PTR(D), C.c_ushort(0))
+    for n, p in (('org.freedesktop.ScreenSaver', '/org/freedesktop/ScreenSaver'), ('org.xfce.ScreenSaver', '/org/xfce/ScreenSaver'), ('org.gnome.ScreenSaver', '/org/gnome/ScreenSaver')):
+        try: n in names_on() and session().ask([(n, p, n, 'SimulateUserActivity', '', ())], .5)
+        except (OSError, EOFError, TimeoutError): pass
+    for d in (3, -3): send([('by', d, 0)]); time.sleep(.05)
+def missing():  # what pc check says about the parts of this system that it stands on
+    out = []; say = lambda what, ok, else_: out.append(f'{what}: ok' if ok else f'{what}: NOT working, {else_}')
+    try: say('controls of programs', bool(ask([(*REG, ACC, 'GetChildren', '', ())])[0]), 'no program tells any: is the package at-spi2-core there?')
+    except (OSError, EOFError, TimeoutError) as e: say('controls of programs', False, f'{e}. The package at-spi2-core is needed')
+    v = [INT() for _ in range(4)]; say('mouse and keys', T.XTestQueryExtension(PTR(D), *map(byref, v)), 'this screen has no XTEST'); say('pictures of covered windows', XC, 'the package libxcomposite1 is needed'); return out
 FINER = 1; READER = []; ONE_READER = threading.Lock()
 EAST = '\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3\uff00-\uffef\u3000-\u303f'
 def read(g):  # the lines of text in a gray picture, each as [(word, x, y, width, height)]
@@ -826,6 +847,7 @@ def aside(e, off): return lag(off, ask([*map(lies, ASTRAY[e])])) if e in ASTRAY 
 def heirs(e, kids):
     if p := ASTRAY.get(e): len(ASTRAY) > 50000 and ASTRAY.clear(); ASTRAY.update(dict.fromkeys(kids, p))
     return kids
+SIGNS_ONLY = re.compile('[\ue000-\uf8ff]+')  # letters of a font that holds only little pictures
 SOME = 300; BINDING = re.compile(r'<(\w+)>')
 def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
     """What these elements are: [(node or None, [what lies in it])]. A node has the words of pc; kids that nobody can see (a closed menu) are left out, but for MENUS and for what is only scrolled out of sight (PANES: what lies in something that scrolls)."""
@@ -840,7 +862,8 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
         if role == 46 and e in ALONE and e not in ASTRAY: ASTRAY[e] = (e, ALONE[e])
         dx, dy = offs.get(ASTRAY.get(e), off)
         st = bits(st); ifs = {x[len(A):] for x in ifs or [] if x.startswith(A)}; has = lambda k: bool(st >> k & 1); k = ROLE.get(role, 'unknown'); x, y, w, t = box or (0, 0, 0, 0); n = n if isinstance(n, int) else 0
-        edit = has(EDITABLE) and not has(READONLY); secret = role == 40; name = (name or '').strip(); nowhere = w <= 0 or t <= 0 or x < -20000 or y < -20000
+        edit = (has(EDITABLE) or role == 12) and not has(READONLY);  # a field for a date takes no text itself, its parts do
+        secret = role == 40; name = SIGNS_ONLY.sub('', name or '').strip(); nowhere = w <= 0 or t <= 0 or x < -20000 or y < -20000
         if ((nowhere or not has(VISIBLE)) and not has(SHOWING) or nowhere and k == 'cell') and not menus and k != 'application' and not (e in panes and has(VISIBLE) and k != 'cell'): out.append([None, [], None]); continue  # a page of a dialog that is not the one in front, a closed menu: nobody sees it, nor what lies in it
         if k == 'text': k = 'textfield' if edit or role == 60 else 'statictext'
         if k in ('statictext', 'group', 'document') and edit and 'EditableText' in ifs and has(FOCUSABLE): k = 'textfield'
@@ -861,26 +884,31 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
         node = {'role': k, 'name': name[:2048] or None, 'value': None, 'states': states, 'bounds': {'x': x + dx, 'y': y + dy, 'width': max(0, w), 'height': max(0, t)} if not nowhere else {'x': 0, 'y': 0, 'width': 0, 'height': 0}, 'available_actions': can, 'aid': None, 'cls': str(role), 'ifs': ifs, 'n': n}
         out.append([node, [], None]); used = k not in ('group', 'window', 'separator', 'scrollbar', 'unknown', 'toolbar', 'image', 'menubar', 'status', 'dialog', 'list', 'table')
         def want(what, *q): more.append(q if len(q) > 4 else (*e, *q)); whose.append((i, what))
-        if not secret and 'Text' in ifs and (k in ('textfield', 'combobox', 'incrementor') or k == 'cell' or not name and k in ('statictext', 'group', 'document', 'link')): want('text', TEXT, 'GetText', 'ii', (0, -1 if k == 'cell' or role == 73 else 2048))  # LibreOffice says nothing at all when more is asked for than there is
+        hyper = 'Hypertext' in ifs and not edit and not secret and k in FLOWS
+        if hyper: want('flow', TEXT, 'GetText', 'ii', (0, -1 if k == 'cell' or role == 73 else 2048))
+        elif not secret and 'Text' in ifs and (k in ('textfield', 'combobox', 'incrementor') or k == 'cell' or not name and k in ('statictext', 'group', 'document', 'link')): want('text', TEXT, 'GetText', 'ii', (0, -1 if k == 'cell' or role == 73 else 2048))  # LibreOffice says nothing at all when more is asked for than there is
         if 'Value' in ifs and k in ('slider', 'incrementor', 'progressbar', 'scrollbar'): want('value', *get(e, VAL, 'CurrentValue')); full and want('most', *get(e, VAL, 'MaximumValue'))
         if 'Document' in ifs and role in (82, 95): want('url', A + 'Document', 'GetAttributeValue', 's', ('DocURL',))
         if k == 'combobox' and 'Selection' in ifs: want('chosen', SEL, 'GetSelectedChild', 'i', (0,))
-        if used and (not name or k in ('textfield', 'combobox')) or full and used: want('attrs', ACC, 'GetAttributes', '', ())
+        if used and (not name or k in ('textfield', 'combobox')) or full and used or k == 'incrementor' and 'Document' in ifs: want('attrs', ACC, 'GetAttributes', '', ())
         if not name and (used or k == 'image'): want('about', *get(e, ACC, 'Description')); used and want('labels', ACC, 'GetRelationSet', '', ())
         if full and 'Action' in ifs and used: want('keys', ACT, 'GetKeyBinding', 'i', (0,))
-        if n and k not in ('statictext', 'button') and not (k == 'cell' and name and 'Text' in ifs) or n and k == 'button' and n < 9:
+        if n and not (hyper and k != 'group' and k != 'document') and (k not in ('statictext', 'button') and not (k == 'cell' and name and 'Text' in ifs) or k == 'button' and n < 9):
             if n > SOME or n < 0: node['long'] = True
             else: kids.append((*e, ACC, 'GetChildren', '', ())); of.append(i)
     a = b.ask(more + kids, left()); second, whom = [], []
     for (i, what), v in zip(whose, a):
         node = out[i][0]; v = v[0] if v else None
         if v is None: continue
-        if what == 'text' and v == '' and node['role'] != 'cell' and node['cls'] != '73': second.append((*es[i], TEXT, 'GetText', 'ii', (0, -1))); whom.append((i, 'value' if node['role'] not in ('statictext', 'group', 'link') else 'label'))
+        if what == 'flow':  # a text in which a sign stands for each link, field or picture. Only then is there more to it than its words; but GTK tells the links of a label without a sign
+            if node['n'] and node['role'] not in ('group', 'document') and ('\ufffc' in v or node['cls'] == '29'): second.append((*es[i], ACC, 'GetChildren', '', ())); whom.append((i, 'kids'))
+            if not node['name'] and node['role'] != 'button': node['name'] = v.replace('\ufffc', '')[:2048].strip(' \n\u2022') or None; '\ufffc' in v and node.update(flow=v[:2048])
+        elif what == 'text' and v == '' and node['role'] != 'cell' and node['cls'] != '73': second.append((*es[i], TEXT, 'GetText', 'ii', (0, -1))); whom.append((i, 'value' if node['role'] not in ('statictext', 'group', 'link') else 'label'))
         elif what == 'text': v = v.replace('\ufffc', '').strip('\n')[:2048]; node['value' if node['role'] not in ('statictext', 'group', 'link') and (node['name'] or node['role'] != 'cell') else 'name'] = v or None
         elif what == 'url': node['value'] = v or None
         elif what == 'value': node['value'] = str(int(v)) if v == int(v) else repr(round(v, 6)) if abs(v) < 1e15 else None
         elif what == 'most': node['most'] = v
-        elif what == 'attrs' and isinstance(v, dict): node['aid'] = v.get('id') or None; node['hint'] = v.get('placeholder-text'); node['cls'] = v.get('class') or node['cls']; v.get('keyshortcuts') and node.update(keys=v['keyshortcuts'])
+        elif what == 'attrs' and isinstance(v, dict): node['aid'] = v.get('id') or None; node['hint'] = v.get('placeholder-text'); node['cls'] = v.get('class') or node['cls']; v.get('keyshortcuts') and node.update(keys=v['keyshortcuts']); node['role'] == 'incrementor' and 'valuetext' in v and not v['valuetext'].isdigit() and node.update(value=v['valuetext'] if node['value'] != '0' else None)  # PM; a part of a date that is still empty
         elif what == 'about' and not node['name']: node['name'] = v[:2048] or None
         elif what == 'keys' and v: bound(node, v)
         elif what == 'chosen' and v[1] != NONE: second.append(get(tuple(v), ACC, 'Name')); whom.append((i, 'value'))
@@ -891,6 +919,7 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
         out[i][1] = heirs(es[i], [tuple(x) for x in (v[0] if v else []) if x[1] != NONE])
         if out[i][0]['cls'] == '39' and len(out[i][1]) == 1: len(ALONE) > 5000 and ALONE.clear(); ALONE[out[i][1][0]] = es[i]
     for (i, what), v in zip(whom, b.ask(second, left()) if second else []):
+        if what == 'kids': out[i][1] = heirs(es[i], [tuple(x) for x in (v[0] if v else []) if x[1] != NONE]); continue
         if v and v[0]: out[i][0]['value' if what == 'value' else 'name'] = v[0].replace('\ufffc', '').strip('\n')[:2048] or None
     for x in out:
         if n := x[0]:
@@ -899,6 +928,7 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
             n.pop('hint', None)
             if n['cls'] == '95' and not n['aid']: n['aid'] = 'RootWebArea'  # the page of a browser, as it is called on Windows
     return [(a, k) for a, k, _ in out]
+FLOWS = ('statictext', 'cell', 'column', 'option', 'link', 'button', 'group', 'document')
 def bound(node, v):  # "n;<Alt>f:n;<Primary>s": the letter in an open menu, the way there, the shortcut
     p = v.split(';'); say = lambda s: '+'.join([*({'primary': 'Ctrl', 'control': 'Ctrl'}.get(x.lower(), x) for x in BINDING.findall(s)), BINDING.sub('', s).upper()]) if s else ''
     if len(p) > 2 and p[2]: node['keys'] = say(p[2])
@@ -986,8 +1016,11 @@ def text(e, most=200000):  # all the text in it. None: it has none, or keeps it 
     if not r[1] or TEXT not in r[1][0]:  # a page of paragraphs, each of them a text of its own
         if r[0][0] not in (82, 92, 93, 94, 95, 73, 85, 39) or not r[3]: return None
         k = [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())])[0] or [[]])[0] if x[1] != NONE][:3000]; p = ask([(*x, TEXT, 'GetText', 'ii', (0, -1)) for x in k], 3); return '\n'.join(x[0] for x in p if x)[:most] if any(p) else None
+    if r[0][0] in (31, 98) and SEL in r[1][0]:  # of a list what is chosen in it
+        n = ask([get(e, SEL, 'NSelectedChildren')])[0]; k = [x[0] for x in ask([(*e, SEL, 'GetSelectedChild', 'i', (i,)) for i in range(min(n[0], 50) if n else 0)]) if x and x[0][1] != NONE]; return ', '.join(x[0] for x in ask([get(tuple(x), ACC, 'Name') for x in k]) if x)
     v = ask([(*e, TEXT, 'GetText', 'ii', (0, min(r[2][0], most) if r[2] and r[2][0] >= 0 else -1))], 3)[0]; t = v[0] if v else None
-    if t and '\ufffc' in t and r[3] and r[3][0]: k = [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())])[0] or [[]])[0] if x[1] != NONE]; p = iter([x[0] if x else '' for x in ask([(*x, TEXT, 'GetText', 'ii', (0, -1)) for x in k], 3)]); t = re.sub('\ufffc', lambda m: next(p, ''), t)
+    if t and '\ufffc' in t and r[3] and r[3][0]: k = [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())])[0] or [[]])[0] if x[1] != NONE]; p = ask([q for x in k for q in ((*x, ACC, 'GetRole', '', ()), (*x, TEXT, 'GetText', 'ii', (0, -1)))], 3); p = iter([v[0] if v else '' for a, v in zip(p[::2], p[1::2]) if a != [116]]); t = re.sub('\ufffc', lambda m: next(p, ''), t)
+    if not t and VAL in r[1][0] and (n := ask([get(e, VAL, 'CurrentValue')])[0]): return str(int(n[0])) if n[0] == int(n[0]) else repr(round(n[0], 6))  # a slider of a page
     return t
 def act(e, what, value=None):  # False: that control cannot do this
     does = lambda c: (r := ask([c], 2)[0]) is not None and (not r or r[0] is not False)
@@ -998,6 +1031,7 @@ def act(e, what, value=None):  # False: that control cannot do this
         try: v = float(value)
         except ValueError: return False
         return does((*e, PROPS, 'Set', 'ssv', (VAL, 'CurrentValue', ('d', v))))
+    if what == 'back': return False  # a list that has slid sideways: only the wheel brings it back
     if what == 'select':
         if value is not None: return False
         up_ = parent(e); i = ask([(*e, ACC, 'GetIndexInParent', '', ())])[0]

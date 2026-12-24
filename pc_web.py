@@ -9,7 +9,7 @@ As agents know them:     new_tab  goto_url  wait_for_load  wait_for_element  wai
                          fill_input  list_tabs  current_tab  switch_tab  activate_tab  close_tab  ensure_real_tab  capture_screenshot  upload_file  dispatch_key  http_get  cdp"""
 import ast, base64, io, json, os, re, socket, struct, sys, time, weakref
 
-FLAGS = ('--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling')  # a page in a window that is covered stays awake
+FLAGS = ('--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--hide-crash-restore-bubble')  # a page in a window that is covered stays awake
 ELSEWHERE = {'drain_events', 'release_tabs', 'list_browsers', 'use_browser', 'name_session', 'mark_tab', 'iframe_target', 'solve_captcha', 'captcha_note'}  # helpers only browser-use has
 BLANK = ('about:blank', 'chrome://newtab/', 'chrome://new-tab-page/')
 MADE = [lambda t: None]  # hears of every page that was opened here

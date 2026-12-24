@@ -67,8 +67,10 @@ def _handle(hwnd):  # 123 or 'w-123'
     if not S.there(int(n)): raise Eyes('WINDOW_NOT_FOUND', SAYS['WINDOW_NOT_FOUND'])
     return int(n)
 INTERACTIVE = {'button', 'cell', 'checkbox', 'combobox', 'incrementor', 'link', 'listbox', 'menubutton', 'menuitem', 'option', 'radiobutton', 'slider', 'switch', 'tab', 'textfield', 'treeitem', 'menu'}
+MEMORY = re.compile(r' - [^-]{4,30} - [\d.,]+ [KMG]B$')  # Chrome says behind the name of a tab how much memory it takes
 KEYS_BEHIND = re.compile(r'(.*\S)\s+((?:(?:Ctrl|Strg|Alt|Shift|Umschalt|Meta)\+)+[^\s+]+|F\d\d?|Del|Ins|Esc|Backspace|PgUp|PgDown)$')
 def _finish(n, full):  # what only this side knows: which shortcut stands in the name, and the words that pc expects
+    if n['role'] == 'tab' and n['name']: n['name'] = MEMORY.sub('', n['name'])
     if n['role'] == 'menuitem' and (m := KEYS_BEHIND.match(n['name'] or '')): n['name'] = m[1]; full and n.setdefault('keys', m[2])
     if full: n.setdefault('keys', None); n.setdefault('letters', None); n.setdefault('most', None)
     return n
@@ -91,6 +93,7 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
             got[e] = n; under[e] = kids = [k for k in kids if k not in seen]; seen.update(kids); deeper += kids
             if n['cls'] == '49' and 'offscreen' not in n['states'] or e in panes and n['role'] not in ('tab', 'tablist'): panes.update(kids)
         level = deeper[:limit]
+    _flow(got, under)
     for e, n in got.items():
         if n['role'] != 'cell': continue
         if n['value'] == n['name']: n['value'] = None
@@ -106,6 +109,20 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
             n.pop('ifs', None); n.pop('n', None); n.update(ref_id=_ref(e, h) if use else None, depth=depth, up=up); out.append(_finish(n, full)); up, depth = len(out) - 1, depth + 1
         stack += [(k, depth, up) for k in reversed(under.get(e, ()))]
     return out
+WORDS = ('statictext', 'link', 'button', 'cell', 'column', 'option', 'switch', 'tab', 'checkbox', 'radiobutton', 'menubutton', 'menuitem', 'treeitem')
+def _flow(got, under):
+    """A sentence with links in it: one text with the names of the links where they stand, and each link once more by itself, for it can be pressed. What only repeats the words of the thing it lies in is left out.
+    With a field or a button in it the pieces stay as they are, each in its own place: the words beside a field are its name."""
+    mixed = set(); plain = lambda t: ' '.join((t or '').split())
+    for e in reversed(list(got)):
+        n = got[e]; flow = n.pop('flow', None); ks = [k for k in under.get(e, ()) if k in got]
+        if not ks: continue
+        if any(k in mixed or got[k]['role'] not in ('link', 'statictext', 'image') for k in ks): mixed.add(e)
+        if flow:
+            own = [k for k in under[e] if k not in got or got[k]['cls'] != '116']; parts = flow.split('\ufffc')
+            if e in mixed or not flow.strip('\ufffc \n\xa0\u2022'): n['name'] = None
+            elif len(own) == len(parts) - 1: n['name'] = plain(''.join(a + b for a, b in zip(parts, [*((got[k]['name'] or '') if k in got else '' for k in own), ''])))[:2048].strip(' \u2022') or None
+        if n['name'] and e not in mixed and (flow or n['role'] in WORDS): name = plain(n['name']); under[e] = [k for k in under[e] if k in got and not (got[k]['role'] == 'statictext' and not any(x in got for x in under.get(k, ())) and plain(got[k]['name']) in name)]
 def _hollow(nodes):  # browsers build the tree of a page only once somebody asks, and answer meanwhile with a page that has no name, no address and nothing in it
     pages = [i for i, n in enumerate(nodes) if n['aid'] == 'RootWebArea']; return bool(pages) and not any(nodes[i]['name'] or nodes[i]['value'] or any(n['up'] == i for n in nodes) for i in pages)
 def _menu(h, s, limit, end, full):  # a menu tells its entries as part of the window it belongs to: those that lie where it lies
@@ -157,6 +174,7 @@ def act(ref_id, what, value=None, secs=2.0):
     if what not in ('press', 'set', 'focus', 'select', 'expand', 'collapse', 'show', 'back'): raise Eyes('INVALID_ARGS', f'"{str(what)[:40]}" is not something to do: press set focus select expand collapse show back')
     if what == 'set' and value is None: raise Eyes('INVALID_ARGS', 'set needs a value')
     e, h = _find(ref_id); s = S.win(h); value = None if value is None else str(value)
+    if s and time.monotonic() - S.SENT[0] < .5 and S.answers(h, .5): time.sleep(.02)  # what is done to a control goes another way than keys, and would overtake them
     def work():
         n = S.look([e], False, secs, (0, 0), True)[0][0]
         if not n: raise Eyes('STALE_REF', SAYS['STALE_REF'])

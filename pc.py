@@ -273,6 +273,7 @@ def guest(p, host):  # the program that really runs in there: git-gui in wish.ex
     if len(GUESTS) > 300: GUESTS.clear()
     GUESTS[p, host] = got = re.sub(r'[^\w.-]+', '-', got.lower()).strip('-.'); return got
 def host_of(w): return w.get('host', '')
+def also_called(w): return w.get('host') or w.get('file', '')  # what its file is called, where that is another name
 def windows():
     global SEEN_AT
     if NAT and time.time() - SEEN_AT < .012 and SEEN and H.topped() < SEEN_AT and not L.several(): return list(SEEN)  # listed a moment ago, and no window has come, gone or changed its name since
@@ -281,6 +282,7 @@ def windows():
     d = [w for w in d if w.get('accessible') is not False or w['app_name'] not in real]  # helper windows a program keeps hidden
     for w in d if NAT else []:
         if HOSTS.match(h := w['app_name'].lower().removesuffix('.exe')) and (g := guest(w['pid'], h)): w['host'] = h; w['app_name'] = g
+        elif not WIN and (g := H.who(w['pid'])[0]) != h: w['file'] = g  # vscode is what its window says, code is what everybody calls it and what its file is called
     now = time.time(); old = load(FIRST, {}); old = old if now - old.get('at', 0) < 900 else {}  # what was open before the work began belongs to the person
     ids = {w['id']: old['ids'].get(w['id'], now) if old else 0 for w in d}; EVERY[:] = d
     if not old or now - old['at'] > 60 or any(old['ids'].get(k) != v for k, v in ids.items()): hidden = {f'w-{h}' for h in E._handles()} if NAT else set(); store(FIRST, {'at': now, 'ids': {**({k: v for k, v in old['ids'].items() if k in hidden} if old else dict.fromkeys(hidden, 0)), **ids}})  # also those that cannot be seen at the moment: a chat that comes back to the screen later was there before
@@ -342,7 +344,7 @@ def helper_of(p):  # some programs let another one of theirs ask or do something
 def matching(app, ws):  # the APP's windows, the one in front first; dialogs are windows too. A piece of a word is no match: "word" is not in 1Password
     if NAT and clean(app) in OF_WINDOWS and (s := of_windows(clean(app))): return [s]
     q = clean(app).removesuffix('.exe'); other = load(NAMES, {}).get(q) or KNOWN.get(q); whole = lambda t: re.search(r'(?<!\w)' + re.escape(q) + r'(?!\w)', t); last = lambda t: re.split(r' [-|\u2013\u2014] ', t)[-1]; m = []; by = 'title'
-    for by, fits_ in (('id', lambda w: w['id'] == q), ('name', lambda w: short(w) == q), ('name', lambda w: host_of(w) == q), ('other', lambda w: other and other in (short(w), host_of(w))), ('name', lambda w: whole(short(w).replace('-', ' ').replace('_', ' ')) or whole(short(w))), ('name', lambda w: len(q) > 3 and short(w).startswith(q)), ('title', lambda w: bare_title(w) == q), ('title', lambda w: q in re.split(r' [-|\u2013\u2014] ', bare_title(w))), ('title', lambda w: last(clean(w['title'])) != clean(w['title']) and whole(last(clean(w['title']))))):
+    for by, fits_ in (('id', lambda w: w['id'] == q), ('name', lambda w: short(w) == q), ('name', lambda w: also_called(w) == q), ('other', lambda w: other and other in (short(w), also_called(w))), ('name', lambda w: whole(short(w).replace('-', ' ').replace('_', ' ')) or whole(short(w))), ('name', lambda w: len(q) > 3 and short(w).startswith(q)), ('title', lambda w: bare_title(w) == q), ('title', lambda w: q in re.split(r' [-|\u2013\u2014] ', bare_title(w))), ('title', lambda w: last(clean(w['title'])) != clean(w['title']) and whole(last(clean(w['title']))))):
         if m := [w for w in ws if fits_(w)]: break
     if not m and not is_program(q) and not runs(q):  # a window that only speaks of a program is not that program: the terminal of the agent may be called "Write a letter in Word"
         for fits_ in (lambda w: whole(clean(w['title'])), lambda w: len(q) > 3 and re.search(r'(?<!\w)' + re.escape(q), clean(w['title']))):
@@ -2398,7 +2400,7 @@ def put_text(w, text, again=False, over=False):  # Windows: puts text where the 
             time.sleep(.05)
             try:
                 im = look(w); moved = moved or seen_change(was_, im)
-                if moved and written_new(was_, im, text, box if asked else None): WORD[2] = 0; PROVEN[:] = (w['hwnd'], g), time.time(); TOOK.add(w['id']); return how  # what is typed after this may stand further down
+                if moved and ('secure' in (n.get('states') or []) or written_new(was_, im, text, box if asked else None)): WORD[2] = 0; PROVEN[:] = (w['hwnd'], g), time.time(); TOOK.add(w['id']); return how  # what is typed after this may stand further down
             except Fail: return how
         if not moved and not many and not asked and its_ is None and draws_itself(w):  # nothing at all has happened: it may look at the keyboard itself (Blender, many a game), or take only what is pasted. What works is remembered
             for way in ('paste', 'keys'):  # pasted it comes as it is; with keys a capital may get lost when the program is slow
@@ -2459,7 +2461,7 @@ def fill_(w, n, text, app, field, nth=0):  # the program may still be at work wi
             if not m or m['role'] != n['role']: raise e from None
             w, n = v, one_of(app, v, m, field, nth)
         return fill(w, n, text)
-DATED = re.compile(r'(?:(\d{4})-(\d{1,2})-(\d{1,2}))?(?:[ T]?(\d{1,2}):(\d{2})(?::(\d{2}))?)?$')  # 2027-03-14, 14:35, or both
+DATED = re.compile(r'(?:(\d{4})-(\d{1,2})(?:-(\d{1,2}))?)?(?:[ T]?(\d{1,2}):(\d{2})(?::(\d{2}))?)?$')  # 2027-03-14, 14:35, or both; 2027-03 for a month
 def dated(app, text, field):  # a field for a date or a time: it has a part for each number, in an order that depends on the country. None: that is no such field
     w = window(app); t = tree(w); m = DATED.match(text); y, mo, d, hh, mi, ss = (int(v) if v else None for v in m.groups()); n = pick([c for c in t if c['bounds']['width'] and ('datetimepick' in str(c.get('cls')).lower() or c.get('ref_id') and 'SetValue' in c['available_actions'] and c['role'] in ('textfield', 'group'))], field)
     if not n and (l := pick([c for c in t if c['role'] == 'statictext' and c['bounds']['width']], field)):  # the words in front of it belong to nobody
@@ -2476,9 +2478,10 @@ def dated(app, text, field):  # a field for a date or a time: it has a part for 
             if v is not None: left_[i] = None; todo.append((c, (v % 12 or 12) if i == 3 and m_ == 12 else v % 12 if i == 3 and m_ == 11 else v))
         H.front(w['hwnd'])
         for c, v in todo: E.act(c['ref_id'], 'focus'); H.settle(.016, .2); H.signs(H.front(w['hwnd']), ('p' if v == 2 else 'a') if (c.get('most') or 0) == 2 else f'{v:02d}')
-        H.settle(.03, .4); now_ = [int(float(c['value'])) for c in E.tree(w['hwnd']) if lies(c) and re.fullmatch(r'\d+(\.\d+)?', str(c.get('value') or ''))]
-        if sorted(now_) != sorted(v for c, v in todo if (c.get('most') or 0) != 2): raise Fail(f'"{field}" did not take {text}: it shows {now_}', sent=True)
+        H.settle(.03, .4); now_ = [str(c.get('value') or '') for c in E.tree(w['hwnd']) if lies(c)]; num = lambda v: int(float(v)) if re.fullmatch(r'\d+(\.\d+)?', v) else None
+        if len(now_) != len(kids) or any(not now_[kids.index(c)] or (c.get('most') or 0) != 2 and num(now_[kids.index(c)]) not in (v, None) for c, v in todo): raise Fail(f'"{field}" did not take {text}: it shows {now_}', sent=True)
         return 'ok'
+    if y and not d: return None
     H.front(w['hwnd']); k = H.child(int(b['x'] + b['width'] / 3), int(b['y'] + b['height'] / 2)); shown_ = lambda: H.says(k); was = shown_(); nums = re.findall(r'\d+|[^\W\d_]+', was); import calendar
     names = {clean(x): i % 13 for q in (calendar.month_name, calendar.month_abbr) for i, x in enumerate(q) if x}; date_ = [x for x in nums if x.isdigit() or clean(x) in names or len(x) > 2]; first = lambda: re.match(r'\s*[^\W\d_]{3,}[, ]', was) and clean(nums[0]) not in names
     order = []; ds = [x for x in nums if x.isdigit() or clean(x) in names]
@@ -4063,14 +4066,14 @@ def is_file_of_program(p):  # is this file itself a program?
     except OSError: return False
 class Aimed(str): own = ()  # a program file, and the words its entry in the Start menu gives it
 def target(name, args=()):  # Windows: (what to start, how to tell its window)
-    p = pathlib.Path(name).expanduser(); q = clean(name).removesuffix('.exe'); exe = lambda n: lambda w: n.lower() in (short(w), host_of(w))
+    p = pathlib.Path(name).expanduser(); q = clean(name).removesuffix('.exe'); exe = lambda n: lambda w: n.lower() in (short(w), also_called(w))
     if re.match(r'ms-settings:', name): return name, exe('systemsettings')
     bare_ = not re.search(r'[\\/]', name) and (p.is_dir() or not p.suffix)  # a folder called Paint in the folder where the agent works is not what "open Paint" means
     if p.exists() and not is_file_of_program(p) and not (bare_ and any(clean(m['name']) == q for m in start_apps())): return str(p.resolve()), lambda w: re.search(r'(?<!\w)' + re.escape(clean(p.stem)) + r'(?!\w)', clean(w['title'])) or short(w) == 'openwith'
     if p.is_file() or MAC and p.suffix == '.app' and p.is_dir(): return str(p.resolve()), exe(p.stem if WIN or MAC else p.name)
     for fresh in (False, True):
         menu = start_apps(fresh); hit = next((m for m in menu if clean(m['name']) == q), None); disk = None if hit else on_disk(q)
-        if disk: real_ = os.path.basename(os.path.realpath(disk)); return disk, (lambda w: {pathlib.Path(disk).stem.lower(), pathlib.Path(real_).stem.lower(), real_.lower()} & {short(w), host_of(w)})
+        if disk: real_ = os.path.basename(os.path.realpath(disk)); return disk, (lambda w: {pathlib.Path(disk).stem.lower(), pathlib.Path(real_).stem.lower(), real_.lower()} & {short(w), also_called(w)})
         if hit := hit or pick(menu, name): break
     if not hit: import difflib; raise Fail(f'no program called "{name}" here. Names that come near: ' + (', '.join(difflib.get_close_matches(name, [m['name'] for m in menu], 6, .4)) or 'none'))
     i = hit['id']; go = 'shell:AppsFolder\\' + i; file, own = H.aimed(i) if not WIN or '!' not in i else ('', ''); e = re.search(r'([^\\/]+)\.exe$', i, re.I) or re.search(r'\.(\w+)\.EXE\.\d+$', i)
@@ -4078,7 +4081,7 @@ def target(name, args=()):  # Windows: (what to start, how to tell its window)
     elif e and args: real = real_path(go); go = real if os.path.isfile(real) else on_disk(e[1].lower()) or go
     if WIN and '!' in i: return go, lambda w: H.who(w['pid'])[1].lower() == i.lower()
     if e: return go, exe(e[1])
-    return go, lambda w: file and pathlib.PureWindowsPath(file).stem.lower() in (short(w), host_of(w)) or any(near(clean(x), clean(y)) >= 1.5 for x in (hit['name'], name) for y in (w['title'], short(w)) if clean(y))
+    return go, lambda w: file and pathlib.PureWindowsPath(file).stem.lower() in (short(w), also_called(w)) or any(near(clean(x), clean(y)) >= 1.5 for x in (hit['name'], name) for y in (w['title'], short(w)) if clean(y))
 def opened(a):
     try: return opened_(a)
     finally: FREE[0] = 0
@@ -4275,7 +4278,7 @@ def revive(app, p, h=None, wait_=5, redo=None):  # starts it again. Never withou
     elif exe: begun(exe, subprocess.list2cmdline(a) or None, not RAISED and modest(exe))
     else: OPENED.pop(app, None); return opened([app])
     while time.time() - t0 < 20:
-        if w := next((w for w in windows() if w['id'] not in before and short(w) == name and w['bounds']['width'] > 90), None):
+        if w := next((w for w in windows() if w['id'] not in before and name in (short(w), also_called(w)) and w['bounds']['width'] > 90), None):
             style = H.U.GetWindowLongW(w['hwnd'], -16)
             if time.time() - held.setdefault(w['id'], time.time()) < (.06 if style & 0xC00000 == 0xC00000 or style & 0x80000 else .9) or H.stuck(w['hwnd'], 250): time.sleep(.015); continue  # a welcome picture without a title bar goes away again
             filled(w); is_ours(w['pid'], t0); OPENED[app] = w; return f'{name} {how}: it was {"" if gone else "ended and "}started again. What was not saved in it is gone'
@@ -5339,7 +5342,8 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
         print('the drawn pointer is ' + ('off' if STILL_.exists() else 'on'))
     elif c == 'wake':
         look = lambda: ('locked' if H.locked() else 'unlocked') if NAT else ((ad('status') or {}).get('session') or {}).get('state', 'unknown')
-        if MAC:
+        if NAT and not WIN: H.S.wake()
+        elif MAC:
             subprocess.Popen(['caffeinate', '-u', '-t', '5']); subprocess.run([str(BIN / 'hand'), 'nudge']); time.sleep(1)
             if look() == 'locked': subprocess.run([str(BIN / 'hand'), 'nudge', 'click'])  # a click opens it when there is no password
         elif WIN:
@@ -5355,7 +5359,8 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
     elif c == 'agent':
         import shutil; exe, once, yolo = RUN[a[0]]; return subprocess.run([shutil.which(exe[0]) or exe[0], *(once if a[1:] else []), *(yolo if YOLO.exists() else []), *a[1:]]).returncode
     elif c == 'check':
-        s = ad('status'); print('pc', VERSION, '| system:', SYS, '| control tool', s.get('version'), '| screen', ('locked' if H.locked() else 'unlocked') if NAT else (s.get('session') or {}).get('state')); print('permissions:', ', '.join(f"{k} {v['state']}" for k, v in s['permissions'].items())); print('windows:', len(windows()))
+        if NAT and not WIN: print('pc', VERSION, '| system:', SYS, '| screen', 'locked' if H.locked() else 'unlocked'); [print(x) for x in H.S.missing()]; print('windows:', len(windows()))
+        else: s = ad('status'); print('pc', VERSION, '| system:', SYS, '| control tool', s.get('version'), '| screen', ('locked' if H.locked() else 'unlocked') if NAT else (s.get('session') or {}).get('state')); print('permissions:', ', '.join(f"{k} {v['state']}" for k, v in s['permissions'].items())); print('windows:', len(windows()))
         try: print('reading pictures: ok,', len(words(shot())), 'words on the screen')
         except Exception as e: print('reading pictures: NOT working,', repr(e)[:200])
         try: print('browser:', browser()['Browser'])
