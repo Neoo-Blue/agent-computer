@@ -475,7 +475,15 @@ def _border(h):  # says of a window handle whether it lies outside of H
         (fine if not user32.IsWindow(k) or _belongs(k, home, pid) else far).add(k); return k in far
     return outside
 
-def _walk(root, held, limit, end, ask=None, outside=None, **how):
+def _covered(h):  # a browser in which several pages are awake at once, each for an agent of its own: each is a window, and the first of them covers the others. What stands in those nobody can see, and a press there would go to a page that is not meant
+    seen, out = [], set(); both = lambda a, b: max(min(a['x'] + a['width'], b['x'] + b['width']) - max(a['x'], b['x']), 0) * max(min(a['y'] + a['height'], b['y'] + b['height']) - max(a['y'], b['y']), 0)
+    def child(c, _):
+        if _class(c) == 'Chrome_RenderWidgetHostHWND' and user32.IsWindowVisible(c) and min((r := _box(_rect(c)))['width'], r['height']) > 150:  # what is smaller is no page but a button of the browser
+            out.add(c & 0xffffffff) if any(both(q, r) > .5 * r['width'] * r['height'] for q in seen) else seen.append(r)
+        return True
+    if _program(_pid(h)).lower() in ('chrome.exe', 'msedge.exe', 'brave.exe', 'vivaldi.exe', 'opera.exe', 'chromium.exe'): user32.EnumChildWindows(h, EACH(child), None)
+    return out
+def _walk(root, held, limit, end, ask=None, outside=None, skip=(), **how):
     """The cached tree below ROOT as a flat list in reading order. HELD takes the elements that something can be done with; all others are given back at once."""
     table = c_void_p.from_address(root).value; read = _reader(table, **how); nodes, above = Nodes(), []  # ABOVE: for every element (can be chosen, holds a list, its parent)
     kids, release = _bind(table, 'IUIAutomationElement.GetCachedChildren', PYFUNCTYPE), _bind(table, 'IUnknown.Release', PYFUNCTYPE); size = item = None
@@ -486,6 +494,7 @@ def _walk(root, held, limit, end, ask=None, outside=None, **how):
             e, depth, up, over = stack.pop(); held_ = False
             if not nodes.cut and nodes and (len(nodes) >= limit or not len(above) & 127 and time.monotonic() > end): nodes.cut = 'limit' if len(nodes) >= limit else 'time'
             if nodes.cut: release(e); continue
+            if skip and above and (read.ask(30020, e) or 0) & 0xffffffff in skip: release(e); continue
             if outside and above and (k := read.ask(30020, e)) and outside(k & 0xffffffff): nodes.strays = True; release(e); continue
             node, item_, list_, row = read(e); me = len(above); above.append((item_, list_, over)); held_ = False
             if node:
@@ -688,17 +697,19 @@ def tree(hwnd, limit=4000, secs=4.0, view='useful', full=False):
     if not web and _pieced(h, _program(_pid(h)).lower()) is not None: return _by_pieces(h, limit, secs, view, full)
     asked = view if web or view != 'useful' else 'all'  # leaving layout out inside the program pays off for web pages; for others it is done here
     load = _load(); app = _program(_pid(h)).lower(); careful, outside = _by_level(h), _border(h); spent = [0]; first = 2.4 if not careful and not web and secs > 3 and _built(h) not in STRAYS and (app, _bare_class(h)) not in GOOD else secs  # a tree that leads out into other windows takes for ever: a window that is not known yet gets a second, and is then read level by level
+    skip = _covered(h) if web else (); broken = []
     def look(w):
         w.client(min(end - time.monotonic(), first) - .1); held = {}; long_ = [] if web or asleep else _long(h)
-        if careful or long_ or _touchy(w, h, app): return _carefully(w, h, app, held, limit, end - .05, long_, full=full, everything=view == 'all', asleep=asleep, outside=outside), held
+        if careful or long_ or len(broken) > 2 or _touchy(w, h, app): return _carefully(w, h, app, held, limit, end - .05, long_, full=full, everything=view == 'all', asleep=asleep, outside=outside, skip=skip), held  # BROKEN: one control that refuses, and the question for all of them at once is refused. Asked box by box the rest can be read
         root = _get('IUIAutomation.ElementFromHandleBuildCache', w.uia, h, w.question(SUBTREE, asked, full))
         if not root: raise Eyes('WINDOW_NOT_FOUND', 'that window shows nothing')
-        return _walk(root, held, limit, end - .05, full=full, everything=view == 'all', asleep=asleep, outside=outside), held
+        return _walk(root, held, limit, end - .05, full=full, everything=view == 'all', asleep=asleep, outside=outside, skip=skip), held
     def work(w):
         for again in (.05, .15, .3, .5, .5, None):  # a program that is just starting or closing refuses now and then, and a browser while it goes from one page to the next
             t = time.monotonic()
             try: r = look(w); spent[0] = time.monotonic() - t; break
             except Eyes as e:
+                e.code == 'ACTION_FAILED' and broken.append(1)
                 if not again or e.code not in ('ACTION_FAILED', 'APP_UNRESPONSIVE', 'STALE_REF') or time.monotonic() + again > end - .2 or not user32.IsWindow(h): raise
                 time.sleep(again)
         pause = .04
@@ -1079,7 +1090,7 @@ def find(hwnd, name, secs=2.0, most=12, by='Name'):
         return hits
     def work(w):
         w.client(secs)
-        if _by_level(h) or _touchy(w, h, app) or not kind[1].startswith('Chrome_WidgetWin') and _long(h, 1500): return None  # looked for by name, every one of the thousands in the list would be asked
+        if _by_level(h) or _touchy(w, h, app) or _covered(h) or not kind[1].startswith('Chrome_WidgetWin') and _long(h, 1500): return None  # looked for by name, every one of the thousands in the list would be asked
         c = w.where(by, name, 1); nodes, held = Nodes(), {}; t = time.monotonic()
         try:
             for k in parts or [h]:

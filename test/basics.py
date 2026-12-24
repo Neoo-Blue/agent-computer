@@ -1,5 +1,5 @@
 # What everybody does at a computer all day, each of it once, with a program of its own, the File Explorer, the editor of Windows and a page in pc's own browser, and what counts is what truly happened there.
-#   python test/basics.py [mouse keys controls drops files windows system words]     Word is used where it is installed. Windows only
+#   python test/basics.py [mouse keys controls drops files windows pages reading system words]     Word is used where it is installed. Windows only
 import json, os, pathlib, re, shutil, subprocess, sys, tempfile, time; sys.stdout.reconfigure(encoding='utf-8')
 PC = pathlib.Path.home() / '.pc/bin/pc.exe'; D = pathlib.Path(tempfile.mkdtemp(prefix='pcbasics-')); import atexit, shutil; atexit.register(shutil.rmtree, D, True); bad = []; times = {}
 def pc(*a, text=None, secs=90): r = subprocess.run([str(PC), *map(str, a)], input=text, capture_output=True, encoding='utf-8', errors='replace', timeout=secs); return (r.stdout + r.stderr).strip()
@@ -86,6 +86,22 @@ def windows():
     r = pc('place', A, 'max'); check('as large as the screen', is_('state', 'Maximized'), r); r = pc('place', A, 'restore'); check('and as it was', is_('state', 'Normal'), r); r = pc('place', A, 'min'); check('down to the taskbar', is_('state', 'Minimized'), r); r = pc('place', A, 'restore'); check('and back', is_('state', 'Normal'), (r, state()['state'])); r = pc('place', A, '10,10,40,60'); a = state()['at']; check('to a place of its own', until(lambda: (b := state()['at'])[0] > 0 and b[2] < 2000), (r, a))
     r = pc('py', text=f'''w = [v for v in see() if v["title"] == "{A}"][0]["bounds"]; drag("{A}", (w["width"] // 2, 14), (w["width"] // 2 + 60, 74)); v = [v for v in see() if v["title"] == "{A}"][0]["bounds"]; print("moved", v["x"] - w["x"], v["y"] - w["y"])
 drag("{A}", (v["width"] - 2, v["height"] - 2), (v["width"] + 78, v["height"] + 38)); u = [u for u in see() if u["title"] == "{A}"][0]["bounds"]; print("grown", u["width"] - v["width"], u["height"] - v["height"])'''); m = [int(x) for x in r.replace('moved', '').replace('grown', '').split() if x.lstrip('-').isdigit()]; check('pulled along by its bar', len(m) > 1 and abs(m[0] - 60) < 9 and abs(m[1] - 60) < 9, r); check('and made larger at its corner', len(m) > 3 and abs(m[2] - 80) < 12 and abs(m[3] - 40) < 12, r)
+def pages():  # several pages are awake at once in pc's browser, each for an agent of its own. Only the one in front counts for whoever looks and clicks
+    for t in ('Apple', 'Pear', 'Plum'): pc('web', text=f'''new_tab("data:text/html,<title>{t}</title><button onclick=\\"document.title='{t} pressed'\\">Go on</button><button>Only in {t}</button>"); wait_for_load()''')
+    until(lambda: 'Plum' in pc('see')); r = pc('see', 'Plum'); check('of three pages the one in front is seen', 'Only in Plum' in r and 'Only in Apple' not in r and 'Only in Pear' not in r, r); r = pc('click', 'Plum', 'Go on'); names = lambda: pc('web', text='print([t["title"] for t in list_tabs()])')
+    check('a button that all three have is pressed on that one', until(lambda: 'Plum pressed' in (n := names()) and 'Pear pressed' not in n and 'Apple pressed' not in n), (r, names())); r = pc('click', 'Plum', 'Only in Pear', secs=30); check('and one that only a page behind has is not there', 'nothing called' in r, r)
+    pc('web', text='''for t in list_tabs():\n    if any(x in t["title"] for x in ("Apple", "Pear", "Plum")): close_tab(t)''')
+def reading():  # one control that refuses, and the question for all of them at once is refused, for as long as that one is there. Then the window is read box by box
+    import ctypes; sys.path.insert(0, str(pathlib.Path(__file__).parents[1])); import pc_eyes as E
+    h = ctypes.windll.user32.FindWindowW(None, A); says = lambda: [(n['role'], n['name']) for n in E.tree(h)]; usual = says(); get, question = E._get, E.Worker.question; whole = set()
+    def asked(s, scope, *a, **k): q = question(s, scope, *a, **k); scope == E.SUBTREE and whole.add(q); return q
+    def refuse(name, this, *a):
+        if name == 'IUIAutomation.ElementFromHandleBuildCache' and any(x in whole for x in a): raise E.Eyes('ACTION_FAILED', 'made up')
+        return get(name, this, *a)
+    E._get, E.Worker.question = refuse, asked
+    try: got = says()
+    finally: E._get, E.Worker.question = get, question
+    check('a window that refuses to be read as a whole is read box by box', len(usual) > 20 and got == usual and whole, (len(usual), len(got), len(whole)))
 def system():
     v = pc('volume').split(); r = pc('volume', 23); check('how loud the computer is', 'volume 23' in r or 'no loudspeaker' in r, r)
     if v[0] == 'volume' and v[1].strip(',').isdigit(): pc('volume', v[1].strip(','))
@@ -100,7 +116,7 @@ def words():
 if __name__ == '__main__':
     own = begin(); t0 = time.time()
     try:
-        for n in sys.argv[1:] or ['controls', 'mouse', 'keys', 'drops', 'files', 'windows', 'system', 'words']:
+        for n in sys.argv[1:] or ['controls', 'mouse', 'keys', 'drops', 'files', 'windows', 'pages', 'reading', 'system', 'words']:
             print(f'== {n}', flush=True); t = time.time()
             try: globals()[n]()
             except Exception as e: check(f'{n}: {type(e).__name__}: {e}', False)

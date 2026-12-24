@@ -2201,6 +2201,7 @@ def panel(w, lists):  # says whether a good part of the window has changed since
         if not same or im.size != first.size: return False
         b = ImageChops.difference(im, first).point(lambda v: 255 if v > 6 else 0).getbbox(); return bool(b) and (b[2] - b[0]) * (b[3] - b[1]) > .08 * most
     return changed
+def held_(more): return more.get('hold') or more.get('count', 1) > 1 or more.get('button', 'left') != 'left'
 def own_press(verb, w, n, more):  # Windows
     E.PRESSED[:] = [clean(n.get('name')), str(n.get('aid') or '').lower()]
     if 'disabled' in (n.get('states') or []): raise Fail(f'"{n.get("name")}" is there but switched off', 'OFF')
@@ -2240,6 +2241,7 @@ def own_press(verb, w, n, more):  # Windows
                 q = int(b['x'] + min(14, b['width'] / 4)), p[1]; p, on = (q, True) if hits(w, n, q) else (p, False)
                 if on is False and (q := in_reach(w, n, p)) != p: p, on = q, True
             if p and on is not False:
+                if n['role'] in ROWS and verb == 'click' and not held_(more): H.apart(*p)  # the same row pressed twice in quick succession would be opened
                 try: H.click(w['hwnd'], *p, more.get('button', 'left'), more.get('count', 1), more.get('hold', ())); return 'ok'
                 except Fail as e:
                     if e.sent or e.code != 'COVERED' or verb != 'click' or not can: raise
