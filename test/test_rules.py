@@ -1,8 +1,8 @@
 # The rules on made-up windows: which button fits a name, what asks the person, which popups may be closed and, more important, which may not,
 # and what is kept and shared. Runs anywhere, no screen needed
-import importlib.util, os, pathlib, sys, tempfile
-os.environ['PC_HOME'] = tempfile.mkdtemp(); [os.environ.pop(k, None) for k in ('PC_ONLY', 'PC_POPUPS')]
-s = importlib.util.spec_from_file_location('pc', str(pathlib.Path(__file__).parents[1] / 'pc.py')); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); m.SHARE.write_text('off')
+import importlib.util, os, pathlib, sys, tempfile; sys.stdout.reconfigure(encoding='utf-8')
+os.environ['PC_HOME'] = tempfile.mkdtemp(); import atexit, shutil; atexit.register(shutil.rmtree, os.environ['PC_HOME'], True); os.environ['PC_NATIVE'] = 'off'; [os.environ.pop(k, None) for k in ('PC_ONLY', 'PC_POPUPS')]  # without the real eyes and hands, also where they are installed: those are tested in test_steps.py
+sys.path.insert(0, str(pathlib.Path(__file__).parents[1])); s = importlib.util.spec_from_file_location('pc', str(pathlib.Path(__file__).parents[1] / 'pc.py')); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); m.SHARE.write_text('off')
 bad = 0
 def check(name, got, want):
     global bad; ok = got == want; bad += not ok; print('ok  ' if ok else 'BAD ', name, got if ok else f'{got!r}, not {want!r}')
@@ -15,6 +15,40 @@ for want, names, right in [
     ('Excel 2010-365 (.xlsx)', ('Excel 2007 (.xlsx)', 'Excel 2010\u2013365 Spreadsheet (.xlsx)'), 'Excel 2010\u2013365 Spreadsheet (.xlsx)'), ('Sheet1', ('Sheet2',), None), ('File type', ('File name', 'File type:'), 'File type:'),
     ('Save', ('Save As...', 'Save'), 'Save'), ('Save', ("Don't save", 'Cancel'), None), ('Save', ('Don\u2019t Save',), None), ('Setings', ('Settings',), 'Settings'), ('Install', ('Uninstall',), None), ('Turn on', ('Turn off',), None), ('Mute', ('Unmute',), None),
     ('Allow', ("Don't allow",), None), ('Enable', ('Disable',), None), ('Insert above', ('Insert below',), None), ('Lock', ('Unlock',), None), ('发送', ('不发送', '取消发送'), None), ('保存', ('不保存', '保存(S)'), '保存(S)'), ('Row 1', ('Row 10',), None), ('Speichern', ('Nicht speichern',), None), ('Enregistrer', ('Ne pas enregistrer',), None), ('保存', ('保存しない(N)',), None), ('Salvar', ('Não salvar',), None), ('저장', ('저장 안 함',), None), ('저장', ('저장(S)',), '저장(S)')]: check(f'name: {want}', P(want, *names), right)
+
+for want, names, right in [('Close', ('Close all tabs',), None), ('Yes', ('Yes to all',), None), ('Replace', ('Replace All',), None), ('Clear', ('Clear all',), None), ('Quit', ('Force quit',), None), ('Follow', ('Following',), None), ('Save', ('Saved',), None), ('Mute', ('Muted',), None), ('Adress', ('Address',), 'Address'), ('Mars rover', ('Mars rover finds no water on the red planet after all',), 'Mars rover finds no water on the red planet after all'), ('Bluetooth & devices', ('Bluetooth devices settings',), None), ('File', ('&File',), '&File'), ('Rotate 90°', ('Rotate 90º',), 'Rotate 90º')]: check(f'a name that means more: {want}', P(want, *names), right)
+# the lines of pc do
+for line, words in [("type notepad don't", ['type', 'notepad', "don't"]), ('type notepad "say ""hi"" to them"', ['type', 'notepad', 'say "hi" to them']), ('type app "C:\\my files\\"', ['type', 'app', 'C:\\my files\\']), ("click app 'a \"b\" c'", ['click', 'app', 'a "b" c']), ('type app ""', ['type', 'app', '']), ('open x path="a b"', ['open', 'x', 'path=a b'])]: check('line: ' + line, m.split(line), words)
+check('a text of several lines', m.script('type app <<END\n  one\ntwo\nEND\nkey app tab'), [['type', 'app', '  one\ntwo'], ['key', 'app', 'tab']])
+for bad_line in ('type app "open', 'jump app', 'type app <<END\nno end'):
+    try: m.script(bad_line); check('refused: ' + bad_line, 'taken', 'refused')
+    except m.Fail as e: check('refused: ' + bad_line, 'refused' if 'Nothing was done' in str(e) else str(e), 'refused')
+# which program is meant
+WS = [W('1', '1Password.exe', 1, B(0, 0, 9, 9), title='1Password'), W('2', 'chrome.exe', 2, B(0, 0, 9, 9), title='How to use Word - Google Chrome'), W('3', 'WINWORD.EXE', 3, B(0, 0, 9, 9), title='Letter - Word'), W('4', 'notepad.exe', 4, B(0, 0, 9, 9), title='sales.txt - Notepad')]
+for app, right in [('word', '3'), ('winword', '3'), ('sales.txt', '4'), ('1password', '1')]: check('program: ' + app, m.matching(app, WS)[0]['id'], right)
+for app, ws in [('word', WS[:1]), ('pass', WS[2:])]:
+    try: check('no such program: ' + app, m.matching(app, ws)[0]['title'], 'refused')
+    except m.Fail: check('no such program: ' + app, 'refused', 'refused')
+m.store(m.MENU, {'at': 0, 'list': [{'name': 'Camera', 'id': 'x'}]}); check('a folder with the name of a program', m.matching('camera', [W('5', 'explorer.exe', 5, B(0, 0, 9, 9), title='camera - File Explorer')])[0]['id'], '5')
+for title in ('A camera for the garden', 'Write about the camera'):
+    try: check('not what only speaks of it: ' + title, m.matching('camera', [W('6', 'chrome.exe', 6, B(0, 0, 9, 9), title=title)])[0]['title'], 'refused')
+    except m.Fail: check('not what only speaks of it: ' + title, 'refused', 'refused')
+m.LATE.clear(); m.MENU.unlink(missing_ok=True)
+big, little = W('b', 'App', 7, B(0, 0, 900, 700)), W('l', 'App', 7, B(100, 100, 200, 100)); check('a small window in front is asked first', m.matching('App', [little, big])[0]['id'], 'l'); check('but not one that is hidden behind', m.matching('App', [big, little])[0]['id'], 'b')
+
+# what is read from a picture: only the words that are meant, not the whole line they stand in
+L = lambda y, *bits: {'name': m.joined([(t, x, y, w, 20) for t, x, w in bits]), 'role': 'word', 'at': (300, y + 10), 'box': (bits[0][1], y, bits[-1][1] + bits[-1][2], y + 20), 'bits': [(t, x, y, w, 20) for t, x, w in bits]}
+read = [L(10, ('I', 0, 10), ('agree', 20, 60), ('to', 90, 20), ('the', 120, 30), ('Privacy', 160, 70), ('Policy', 240, 60)), L(50, ('用', 0, 20), ('户', 20, 20), ('协', 40, 20), ('议', 60, 20), ('和', 80, 20), ('私', 100, 20), ('政', 120, 20), ('策', 140, 20)), L(90, ('取', 0, 20), ('氵', 20, 8), ('肖', 28, 14))]
+for want, at in [('Privacy Policy', (230, 20)), ('用户协议', (40, 60)), ('隐私政策', (130, 60)), ('取消', None), ('Terms', None)]: n = m.pick_word(read, want); check('on a picture: ' + want, n and (n['at'] if at else 'found'), at or ('found' if want == '取消' else None))
+more = [L(130, ('Clear', 0, 50), ('all', 60, 30)), {'name': 'Clear', 'role': 'word', 'at': (25, 140), 'box': (0, 130, 50, 150), 'part': True, 'beside': ('', 'all'), 'of': 'Clear all'}, L(170, ('不', 0, 20), ('保', 20, 20), ('存', 40, 20), ('文', 60, 20), ('件', 80, 20)), L(200, ('Do', 0, 20), ('you', 30, 30), ('want', 70, 40), ('to', 120, 20), ('save', 150, 40), ('the', 200, 30), ('changes?', 240, 80)), L(230, ('저장', 0, 40), ('안', 50, 20), ('함', 80, 20))]
+for want in ('Clear', '保存文件', '发送邮件', 'Save', '저장'): check('not on the picture: ' + want, m.pick_word(more, want), None)
+# a table is read line by line, and a list tells what it shows
+T_ = lambda depth, role, name, value=None, b=None, **more: {'depth': depth, 'role': role, 'name': name, 'value': value, 'states': [], 'bounds': b or B(0, 0, 0, 0), **more}
+check('a line of a table with all its columns', m.listed([T_(1, 'option', 'Maker'), T_(2, 'statictext', 'Maker'), T_(2, 'statictext', 'LENOVO'), T_(1, 'option', 'Model'), T_(2, 'statictext', 'Model'), T_(2, 'statictext', 'LENOVO')]), ['option: Maker = LENOVO | Model = LENOVO'])
+lab = lambda *t: [(n['name'], n.get('value')) for n in m.labelled(list(t), 'focused') if n['role'] in ('textfield', 'combobox')]
+check('a list shows its entry', lab(T_(1, 'combobox', 'Scale'), T_(2, 'option', '150%')), [('Scale', '150%')])
+check('a field goes by the label before it, wherever that comes in the list', lab(T_(1, 'textfield', None, '15%', B(100, 50, 80, 25)), T_(1, 'statictext', 'Infill: ', None, B(50, 50, 45, 25)), T_(1, 'statictext', 'Brim: ', None, B(200, 50, 45, 25))), [('Infill: ', '15%')])
+check('or by the one above it', lab(T_(1, 'statictext', 'Street', None, B(100, 20, 60, 20)), T_(1, 'statictext', 'far away', None, B(700, 48, 60, 20)), T_(1, 'textfield', None, None, B(100, 45, 300, 28))), [('Street', None)])
 
 # what asks the person
 main = W('m', 'Editor', 1, B(0, 0, 1000, 800))
@@ -77,4 +111,10 @@ for name, w, items, new, more, want in [
     ('a meeting reminder', other, [txt('1 Reminder: Weekly sync'), btn('Dismiss'), btn('Snooze')], 1, {}, []), ('about unsaved work', other, [txt('Update now? You have unsaved changes'), btn('Restart'), btn('Later')], 1, {}, []), ('PC_ONLY names another program', other, up, 1, {'only': 'editor'}, []),
     ('its own, new, the step wants something behind it', own, up, 1, {'target': 'Bold'}, ['Not now']), ('its own, the step wants it', own, up, 1, {'target': 'Install'}, []), ('its own, the step only types', own, up, 1, {}, []), ('its own, open before the work', own, up, 0, {'target': 'Bold', 'blocked': True}, []),
     ('its own, about saving', own, [txt('Save changes before the update?'), btn('Save'), btn('Later')], 1, {'target': 'Bold', 'blocked': True}, [])]: check('popup: ' + name, run(w, items, new, **more), want)
+# the second function of a name takes the place of the first one without a word
+import ast, collections, pathlib as _p
+for f_ in sorted(_p.Path(__file__).resolve().parent.parent.glob('pc*.py')):
+    body_ = ast.parse(f_.read_text('utf-8')).body; names_ = [n.name for n in body_ if isinstance(n, (ast.FunctionDef, ast.ClassDef))] + [x.id for n in body_ if isinstance(n, ast.Assign) for y in n.targets for x in (y.elts if isinstance(y, ast.Tuple) else [y]) if isinstance(x, ast.Name)]
+    twice_ = [k for k, v in collections.Counter(names_).items() if v > 1]; check(f'every name in {f_.name} stands for one thing', twice_, [])
+
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))

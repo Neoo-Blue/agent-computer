@@ -1,0 +1,466 @@
+"""pc web: Python for web pages, straight over the DevTools port of a running Chrome or Edge. No second program is loaded, so a call starts in milliseconds.
+
+  can(code)            True when every helper the code uses is here; otherwise browser-use has to run it
+  Browser(port, path)  a connection, for one call or for as long as pc is awake
+  run(code, browser)   runs the code with the helpers below as global names. Its exit code
+
+By what the page says:   see(words)  click("text" or number)  fill("label" or number, value)  text(selector)  wait_for("text", secs)
+As agents know them:     new_tab  goto_url  wait_for_load  wait_for_element  wait_for_network_idle  wait  page_info  js  click_at_xy  type_text  press_key  scroll
+                         fill_input  list_tabs  current_tab  switch_tab  activate_tab  close_tab  ensure_real_tab  capture_screenshot  upload_file  dispatch_key  http_get  cdp"""
+import ast, base64, io, json, os, re, socket, struct, sys, time, weakref
+
+FLAGS = ('--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling')  # a page in a window that is covered stays awake
+ELSEWHERE = {'drain_events', 'release_tabs', 'list_browsers', 'use_browser', 'name_session', 'mark_tab', 'iframe_target', 'solve_captcha', 'captcha_note'}  # helpers only browser-use has
+BLANK = ('about:blank', 'chrome://newtab/', 'chrome://new-tab-page/')
+MADE = [lambda t: None]  # hears of every page that was opened here
+STOP = [lambda: None]  # asked again and again while something is waited for: raises when nobody wants the answer any more
+now = time.monotonic
+class Fail(RuntimeError):  # pc puts its own in this place
+    def __init__(s, text, code='', sent=False): super().__init__(text); s.code, s.sent = code, sent
+def can(code):
+    try: return not {n.id for n in ast.walk(ast.parse(code)) if isinstance(n, ast.Name)} & ELSEWHERE
+    except SyntaxError: return True  # it is told where the mistake is
+
+
+# ---- the wire: a WebSocket, as much of it as DevTools needs
+class Wire:
+    def __init__(s, port, path, secs=5):
+        s.s = socket.create_connection(('127.0.0.1', port), min(secs, 5)); s.s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1); s.s.settimeout(secs)
+        s.s.sendall(f'GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {base64.b64encode(os.urandom(16)).decode()}\r\nSec-WebSocket-Version: 13\r\n\r\n'.encode()); b = b''
+        while b'\r\n\r\n' not in b:
+            if not (d := s.s.recv(65536)): raise OSError('the browser closed the connection')
+            b += d
+        head, s.rest = b.split(b'\r\n\r\n', 1)
+        if b' 101' not in head.split(b'\r\n')[0]: raise OSError('the browser refused: ' + head.split(b'\r\n')[0].decode('latin-1'))
+    def send(s, text):
+        d = text.encode(); n = len(d); m = os.urandom(4); k = int.from_bytes((m * (n // 4 + 1))[:n], 'big'); d = (int.from_bytes(d, 'big') ^ k).to_bytes(n, 'big')
+        s.s.settimeout(20); s.s.sendall((struct.pack('>BB', 129, 128 | n) if n < 126 else struct.pack('>BBH', 129, 254, n) if n < 65536 else struct.pack('>BBQ', 129, 255, n)) + m + d)
+    def take(s, n, end):
+        while len(s.rest) < n:
+            s.s.settimeout(max(end - now(), .001))
+            if not (d := s.s.recv(1 << 20)): raise OSError('the browser is gone')
+            s.rest += d
+        d, s.rest = s.rest[:n], s.rest[n:]; return d
+    def read(s, end):  # one message, None when none comes in time
+        out = b''
+        while True:
+            keep = s.rest
+            try:
+                a, b = s.take(2, end); end_ = end if not out else now() + 20; n = b & 127
+                if n > 125: n = int.from_bytes(s.take(2 if n == 126 else 8, max(end_, now() + 5)), 'big')
+                d = s.take(n, max(end_, now() + 20))
+            except TimeoutError: s.rest = keep if len(keep) >= len(s.rest) else s.rest; return None
+            if a & 15 == 8: raise OSError('the browser closed the connection')
+            if a & 15 == 9: continue
+            out += d
+            if a & 128: return out.decode('utf-8', 'replace')
+    def shut(s):
+        try: s.s.close()
+        except OSError: pass
+
+
+# ---- the browser
+ALL = weakref.WeakSet()  # the connections there are. Each belongs to one agent, or to one part of a job, and has a current tab of its own
+class Browser:
+    def __init__(s, port=9222, path=None, secs=5, own=True, tabfile=None, dress=None):
+        """PATH: of the browser itself, when it does not tell (a Chrome the person uses). OWN: every tab is ours; otherwise only those we have opened."""
+        if not path: path = '/' + json.loads(web_get(f'http://127.0.0.1:{port}/json/version', secs=3))['webSocketDebuggerUrl'].split('/', 3)[3]
+        s.w = Wire(port, path, secs); s.n = 0; s.got, s.sessions, s.open, s.fresh, s.notes = {}, {}, {}, [], []; s.own, s.file, s.dress, s.tab, s.mine = own, tabfile, dress, None, set(); s.used = False; s.going = set(); s.blank, s.broken, s.falls = set(), {}, {}; s.at, s.pulled = {}, None; ALL.add(s); s.call('Target.setDiscoverTargets', discover=True)
+    def theirs(s): return {t for b in list(ALL) if b is not s for t in (*b.sessions, *b.mine)}  # the tabs of the others
+    def call(s, method, session=None, secs=30, **params):
+        STOP[0](); i = s.post(method, session, **params); end = now() + secs
+        while i not in s.got:
+            if session in s.broken and method.startswith('Runtime.'): raise Fail('the page broke down (a fault of the browser). It is being loaded again, and what was typed into it is gone: wait_for_load(), then once more', 'CRASHED')
+            if not s.pump(min(end, now() + .5)) and now() > end: raise Fail(f'the page did not answer within {secs:g} s ({method})', 'TIMEOUT')
+        r = s.got.pop(i)
+        if 'error' in r: raise Fail(f"{method}: {r['error'].get('message')}", str(r['error'].get('code')))
+        return r.get('result') or {}
+    def post(s, method, session=None, **params): s.n += 1; s.w.send(json.dumps({'id': s.n, 'method': method, 'params': params, **({'sessionId': session} if session else {})})); return s.n
+    def pump(s, end):
+        STOP[0]()
+        if (m := s.w.read(end)) is None: return False
+        d = json.loads(m)
+        if 'id' in d: s.got[d['id']] = d
+        else: s.heard(d.get('method'), d.get('params') or {}, d.get('sessionId'))
+        return True
+    def heard(s, m, p, sid):
+        if m == 'Input.dragIntercepted': s.pulled = p.get('data'); return
+        if m == 'Target.attachedToTarget': s.at[p['sessionId']] = p['targetInfo'].get('url') or ''  # the address of every page: what has broken down is fetched from there
+        elif m == 'Page.frameNavigated' and not p.get('frame', {}).get('parentId'): s.at[sid] = p['frame'].get('url') or ''
+        o = s.open.setdefault(sid, {})
+        if m == 'Network.requestWillBeSent' and p.get('type') not in ('EventSource', 'WebSocket', 'Ping', 'Media', 'Other', 'Manifest', 'Prefetch'): o[p['requestId']] = now()
+        elif m in ('Network.loadingFinished', 'Network.loadingFailed', 'Network.requestServedFromCache'): o.pop(p.get('requestId'), None)
+        elif m == 'Page.javascriptDialogOpening':  # nobody is there to answer: a notice is closed, a question gets no, and leaving a page is allowed
+            yes = p.get('type') in ('alert', 'beforeunload'); s.post('Page.handleJavaScriptDialog', sid, accept=yes); s.notes.append(f'(the page said: "{p.get("message", "")[:200]}"' + (')' if yes else ', answered with cancel)'))
+        elif m == 'Target.attachedToTarget' and p['targetInfo'].get('url', '') in ('', *BLANK): s.blank.add(p['sessionId'])
+        elif m == 'Page.frameNavigated' and not p.get('frame', {}).get('parentId'): s.broken.pop(sid, None)
+        elif m == 'Page.domContentEventFired' and sid in s.blank: s.blank.discard(sid); s.post('Emulation.setFocusEmulationEnabled', sid, enabled=True)
+        elif m == 'Inspector.targetCrashed':  # nothing in it answers any more, and nobody would tell
+            s.broken[sid] = now(); s.falls[sid] = s.falls.get(sid, 0) + 1; s.falls[sid] < 5 and s.at.get(sid, '').startswith('http') and s.post('Page.navigate', sid, url=s.at[sid])  # not Page.reload: that would send a form a second time
+        elif m == 'Target.targetCreated' and p['targetInfo'].get('type') == 'page' and p['targetInfo'].get('openerId') in s.sessions: s.fresh.append(p['targetInfo']['targetId'])
+        elif m in ('Target.targetDestroyed', 'Target.detachedFromTarget'):
+            for t in [t for t, x in s.sessions.items() if t == p.get('targetId') or x == p.get('sessionId')]: s.sessions.pop(t)
+            if s.tab and s.tab not in s.sessions: s.tab = next(reversed(s.sessions), None)  # back to the tab before it
+    def alive(s):
+        try: s.call('Browser.getVersion', secs=3); return True
+        except (OSError, Fail, ValueError): return False
+    # tabs
+    def tabs(s): return [t for t in s.call('Target.getTargets')['targetInfos'] if t['type'] == 'page' and not t['url'].startswith('devtools://') and t['targetId'] not in s.going]  # GOING: they are just being closed
+    def attach(s, tid):
+        if tid not in s.sessions:
+            x = s.sessions[tid] = s.call('Target.attachToTarget', targetId=tid, flatten=True)['sessionId']; s.post('Page.enable', x); s.post('Network.enable', x)
+            if x not in s.blank: s.post('Emulation.setFocusEmulationEnabled', x, enabled=True)  # it behaves as if it were in front, although others may be. An empty page gets that when something has come into it: Chrome 159 breaks down when it is told so just before
+            if s.dress: s.post('Emulation.setUserAgentOverride', x, **s.dress)
+        s.tab = tid; s.sessions[tid] = s.sessions.pop(tid)  # the one used last stands last
+        if s.file:
+            try: s.file.write_text(tid)
+            except OSError: pass
+        return s.sessions[tid]
+    def here(s):  # the session of the current tab: the one used last, else any of ours, else a new one
+        if s.tab in s.sessions: return s.sessions[s.tab]
+        t = s.tabs(); last = s.file.read_text().strip() if s.file and s.file.exists() else None; away = s.theirs()
+        pick = next((x for x in t if x['targetId'] == last), None) or next((x for x in t if s.own and not away and not x['url'].startswith('chrome')), None) or next((x for x in t if s.own and x['url'] in BLANK and x['targetId'] not in away), None); return s.attach(pick['targetId'] if pick else s.make())
+    def make(s): t = s.call('Target.createTarget', url='about:blank')['targetId']; s.mine.add(t); MADE[0](t); return t
+    def tidy(s, old, most=12):  # closes pages that agents have opened long ago (OLD: their numbers) and that nobody is at work in, when there are many. Never one that somebody has in front
+        t = s.tabs(); away = s.theirs() | set(s.sessions); n = 0
+        for x in t:
+            if len(t) - n <= most: break
+            if x['targetId'] in old and x['targetId'] not in away:
+                try:
+                    q = s.call('Target.attachToTarget', targetId=x['targetId'], flatten=True, secs=3)['sessionId']
+                    if (s.call('Runtime.evaluate', q, 3, expression='document.visibilityState+document.hasFocus()').get('result') or {}).get('value') != 'visibletrue': s.going.add(x['targetId']); s.post('Target.closeTarget', targetId=x['targetId']); n += 1
+                    else: s.post('Target.detachFromTarget', sessionId=q)
+                except Fail: pass
+        return n
+    def do(s, method, secs=30, **p): return s.call(method, s.here(), secs, **p)
+
+
+def web_get(url, headers=None, secs=20.0):
+    from urllib.request import Request, urlopen
+    with urlopen(Request(url, headers={'User-Agent': 'Mozilla/5.0', 'Accept-Encoding': 'identity', **(headers or {})}), timeout=secs) as r: return r.read().decode(r.headers.get_content_charset() or 'utf-8', 'replace')
+
+# ---- inside the page. What can be used on it, what it is called, and where it is; also in open shadow roots and in frames of the same site
+LIB = r'''(()=>{if(window.__pc&&window.__pc.v==5)return;const P=window.__pc={v:5,list:[]};
+const norm=s=>(s||'').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\s+/g,' ').trim();P.norm=norm;
+P.all=function*(sel,root,dx,dy){root=root||document;dx=dx||0;dy=dy||0;for(const e of root.querySelectorAll('*')){if(e.matches(sel))yield[e,dx,dy];if(e.shadowRoot)yield*P.all(sel,e.shadowRoot,dx,dy);if(e.tagName=='IFRAME'||e.tagName=='FRAME'){let d=null;try{d=e.contentDocument}catch(x){}if(d){const r=e.getBoundingClientRect();yield*P.all(sel,d,dx+r.left+e.clientLeft,dy+r.top+e.clientTop)}}}};
+P.shown=e=>{const r=e.getBoundingClientRect();if(r.width<2||r.height<2)return e.type=='checkbox'||e.type=='radio'?P.label(e)!=null:false;const s=getComputedStyle(e);return s.visibility!='hidden'&&s.display!='none'&&+s.opacity>.02&&!e.closest('[aria-hidden=true],[inert]')};
+P.label=e=>{const l=e.labels&&e.labels[0]||e.closest('label');return l&&l!==e?l:null};
+P.name=e=>{const by=(e.getAttribute('aria-labelledby')||'').split(/\s+/).map(i=>i&&(e.getRootNode().getElementById||(()=>null)).call(e.getRootNode(),i)).filter(Boolean).map(x=>x.innerText).join(' ');const field=/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName)&&!/^(button|submit|reset|image)$/.test(e.type);
+let l=P.label(e),lt='';if(l){const c=l.cloneNode(true);c.querySelectorAll('input,select,textarea,option,script,style').forEach(x=>x.remove());lt=c.textContent}
+let near='';if(field&&!lt&&!by&&!e.getAttribute('aria-label')&&!e.placeholder&&!e.title){let p=e.previousElementSibling||e.parentElement&&e.parentElement.previousElementSibling;near=p?(p.innerText||'').slice(0,60):''}
+return norm(e.getAttribute('aria-label')||by||lt||(field?'':(e.innerText||'').slice(0,200)||(e.type&&e.value)||'')||e.placeholder||e.title||e.alt||(e.querySelector&&(e.querySelector('img[alt],svg title')||{}).alt||'')||near||(field?e.name||e.id:'')||'')};
+P.role=e=>{const r=e.getAttribute('role');if(r)return r;const t=e.tagName;return t=='A'?'link':t=='SELECT'?'list':t=='TEXTAREA'||e.isContentEditable?'field':t=='INPUT'?(/^(button|submit|reset|image)$/.test(e.type)?'button':/^(checkbox|radio|file|range)$/.test(e.type)?e.type:'field'):/^H\d$/.test(t)?'heading':t=='VIDEO'||t=='AUDIO'?t.toLowerCase():'button'};
+P.value=e=>e.tagName=='SELECT'?norm((e.selectedOptions[0]||{}).text):/^(checkbox|radio)$/.test(e.type)?(e.checked?'on':'off'):e.type=='password'?(e.value?'(filled)':''):e.isContentEditable?norm(e.innerText).slice(0,120):'value'in e&&P.role(e)!='button'?String(e.value).slice(0,120):e.getAttribute('aria-checked')||e.getAttribute('aria-selected')||e.getAttribute('aria-pressed')||'';
+P.USE='a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=checkbox],[role=switch],[role=radio],[role=option],[role=combobox],[role=textbox],[role=searchbox],[role=slider],[onclick],[contenteditable=""],[contenteditable=true],video';
+P.see=(words,most)=>{const q=norm(words).toLowerCase(),out=[],seen=new Set();P.list=[];let more=0;for(const[e]of P.all(P.USE+',h1,h2,h3')){if(!P.shown(e))continue;const n=P.name(e).slice(0,110),r=P.role(e),v=P.value(e);if(!n&&!v&&r!='field')continue;if(q&&!(n+' '+v+' '+r).toLowerCase().includes(q))continue;const k=r+'|'+n+'|'+v;if(r=='heading'||r=='link'){if(seen.has(k))continue;seen.add(k)}if(out.length>=most){more++;continue}P.list.push(e);out.push([P.list.length,r,n,v,e.disabled||e.getAttribute('aria-disabled')=='true'])}return{out,more}};
+P.NOT=new Set("don't dont not no never without all everything everywhere others anyway force permanently forever alle alles tout tous toutes todo todos todas tutti tutto все off disable stop cancel deny block delete remove nicht kein keine ne pas non não не".split(' '));P.ANTI=/不|勿|禁|停|全部|所有|すべて|全て|모두|取消|删|刪|关闭|關閉|未|无|無|しない/;
+P.words=s=>s.match(/[\p{L}\p{N}_']+/gu)||[];
+P.fit=(q,n)=>{n=n.toLowerCase().replace(/[\u2018\u2019]/g,"'");q=q.replace(/[\u2018\u2019]/g,"'");if(!n)return 0;if(n==q)return 100;const a=P.words(q),b=P.words(n);if(b.length<9&&b.some(x=>P.NOT.has(x)&&!a.includes(x))||P.ANTI.test(n.split(q).join(' '))&&!P.ANTI.test(q))return 0;const esc=q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),w=/^[\x00-\x7f]*$/.test(q)?new RegExp('(^|[^\\w])'+esc+'($|[^\\w])'):new RegExp(esc);if(w.test(n))return(n.startsWith(q)?70:50)-Math.min(30,(n.length-q.length)/6);return a.length>1&&a.every(x=>b.includes(x))?25-Math.min(15,n.length/20):0};
+P.find=(what,fields)=>{if(typeof what=='number')return P.list[what-1]&&P.list[what-1].isConnected?{e:P.list[what-1],s:100,twins:1}:null;const q=norm(what).toLowerCase();let best=null,top=0,twins=0;const F=/^(field|list|checkbox|radio|file|range|combobox|textbox|searchbox|switch|slider)$/;
+for(const[e]of P.all(P.USE+(fields?'':',label,[role=heading],img[alt],[tabindex],li,span,div,td'))){if(!P.shown(e))continue;const use=e.matches(P.USE),r=P.role(e);if(fields&&!F.test(r))continue;let n=use?P.name(e):norm(e.innerText).length>120?'':norm(e.innerText||e.alt);let s=P.fit(q,n);if(!s&&use)s=Math.max(P.fit(q,norm(e.placeholder)),P.fit(q,norm(e.title)),P.fit(q,norm(e.name)),r=='button'||r=='link'?0:P.fit(q,norm(P.value(e))))*.9;if(!s)continue;const b=e.getBoundingClientRect(),y=b.top+b.height/2;s+=use?20:0;s+=y>=0&&y<=innerHeight?6:0;s-=e.disabled?30:0;if(!use)s-=Math.min(9,b.width*b.height/2e5);if(Math.abs(s-top)<.01)twins++;if(s>top+.01){top=s;best=e;twins=1}}
+return best?{e:best,s:top,twins}:null};
+P.near=what=>{const q=norm(what).toLowerCase().split(' '),o=[];for(const[e]of P.all(P.USE)){if(!P.shown(e))continue;const n=P.name(e).slice(0,60);if(n&&!o.includes(n))o.push(n)}o.sort((a,b)=>q.filter(x=>b.toLowerCase().includes(x)).length-q.filter(x=>a.toLowerCase().includes(x)).length);return o.slice(0,25)};
+P.spot=(e,still)=>{if(!still)e.scrollIntoView({block:'center',inline:'center',behavior:'instant'});let dx=0,dy=0,w=e.ownerDocument.defaultView;while(w&&w!==window&&w.frameElement){const r=w.frameElement.getBoundingClientRect();dx+=r.left+w.frameElement.clientLeft;dy+=r.top+w.frameElement.clientTop;w=w.parent}
+let b=e.getBoundingClientRect();if((b.width<2||b.height<2)&&P.label(e)){e=P.label(e);b=e.getBoundingClientRect()}const top=(x,y)=>{let h=e.ownerDocument.elementFromPoint(x,y);while(h&&h.shadowRoot){const i=h.shadowRoot.elementFromPoint(x,y);if(!i||i===h)break;h=i}return h},ok=h=>{for(let x=h;x;x=x.parentNode||x.host)if(x===e)return true;return h&&h.contains&&h.contains(e)&&false};
+for(const[fx,fy]of[[.5,.5],[.25,.5],[.75,.5],[.5,.25],[.5,.75],[.1,.5],[.9,.5]]){const x=b.left+b.width*fx,y=b.top+b.height*fy;if(ok(top(x,y)))return[x+dx,y+dy]}return null};
+P.set=(e,v)=>{e.focus();if(e.tagName=='SELECT'){const q=norm(v).toLowerCase(),o=[...e.options],f=o.find(x=>norm(x.text).toLowerCase()==q)||o.find(x=>x.value.toLowerCase()==q)||o.find(x=>norm(x.text).toLowerCase().includes(q));if(!f)return'no such entry. It has: '+o.map(x=>norm(x.text)).slice(0,40).join(' | ');e.value=f.value;f.selected=true}else{const p=e.tagName=='TEXTAREA'?HTMLTextAreaElement:HTMLInputElement;Object.getOwnPropertyDescriptor(p.prototype,'value').set.call(e,v)}e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return''};
+P.state=()=>[location.href,document.title,(document.body||{}).innerText?document.body.innerText.length:0,document.querySelectorAll('*').length,!!document.querySelector('dialog[open],[role=dialog],[aria-modal=true]')];})()'''
+
+KEYS = {'enter': ('Enter', 13, '\r'), 'return': ('Enter', 13, '\r'), 'tab': ('Tab', 9, ''), 'escape': ('Escape', 27, ''), 'esc': ('Escape', 27, ''), 'backspace': ('Backspace', 8, ''), 'delete': ('Delete', 46, ''), 'space': (' ', 32, ' '), ' ': (' ', 32, ' '), 'arrowleft': ('ArrowLeft', 37, ''), 'arrowup': ('ArrowUp', 38, ''), 'arrowright': ('ArrowRight', 39, ''),
+        'arrowdown': ('ArrowDown', 40, ''), 'left': ('ArrowLeft', 37, ''), 'up': ('ArrowUp', 38, ''), 'right': ('ArrowRight', 39, ''), 'down': ('ArrowDown', 40, ''), 'home': ('Home', 36, ''), 'end': ('End', 35, ''), 'pageup': ('PageUp', 33, ''), 'pagedown': ('PageDown', 34, '')}
+
+SHOWS = [lambda im, title: None]  # who takes the pictures that a program wants to show
+def around(text, words, near=240, most=10):  # the places of a long text that speak of these words: several with | between them, each as it stands there; what does not stand there is taken for a pattern
+    t = re.sub(r'[ \t\xa0]+', ' ', text); spots = []; found = []; more = 0; cut_ = False
+    for q in [x for x in words.split('|') if x.strip()]:
+        hits = list(re.finditer(re.escape(q.strip()), t, re.I))
+        try: hits = hits or [m for m in re.finditer(q, t, re.I) if m.group()]
+        except re.error: cut_ = True  # the | stood inside a group: then the whole of it is one pattern
+        found += hits
+    if (cut_ or not found) and '|' in words:
+        try: found += [m for m in re.finditer(words, t, re.I) if m.group()]
+        except re.error: pass
+    for m in sorted(found, key=lambda m: m.start()):
+        a, z = max(0, m.start() - near), min(len(t), m.end() + near)
+        if spots and a <= spots[-1][1]: spots[-1][1] = max(z, spots[-1][1])
+        elif len(spots) < most: spots.append([a, z])
+        else: more += 1
+    cut = lambda a, z: re.sub(r'\s+', ' ', t[a:z]).strip(); return '\n'.join([f'- {"..." if a else ""}{cut(a, z)}{"..." if z < len(t) else ""}' for a, z in spots] + ([f'... and {more} more places'] if more else [])) or f'(nothing about {words} in {len(t)} signs)'
+
+def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where the agent is at work. A name without a folder means that one
+    in_folder = lambda p: os.path.abspath(os.path.join(folder, str(p)))
+    def open(file, *a, **k): return io.open(file if isinstance(file, int) else in_folder(file), *a, **k)
+    def raw(expression, secs=30, value=True):
+        r = b.do('Runtime.evaluate', secs, expression=expression, returnByValue=value, awaitPromise=True, userGesture=True)
+        if x := r.get('exceptionDetails'):
+            d = (x.get('exception') or {}).get('description') or x.get('text') or 'error'; raise Fail(f'JavaScript evaluation failed at line {x.get("lineNumber", 0)}, column {x.get("columnNumber", 0)}: {d[:600]}')
+        v = r['result']; u = v.get('unserializableValue'); return v.get('value') if u is None else float(u.replace('Infinity', 'inf')) if not u.endswith('n') else int(u[:-1])
+    def js(expression, target_id=None):
+        try: return raw(expression)
+        except Fail as e:
+            if 'Illegal return' in str(e): return raw('(()=>{' + expression + '\n})()')
+            raise
+    def page(code):  # with our own words in it
+        for _ in range(3):
+            try: return raw(LIB + ';' + code)
+            except Fail as e:
+                if not re.search('context was destroyed|Cannot find context|navigated', str(e)): raise
+                wait_for_load(5)
+        return raw(LIB + ';' + code)
+    def cdp(method, session_id=None, **p): return b.call(method, session_id or (None if method.startswith(('Browser.', 'Target.')) else b.here()), **p)
+    def new_tab(url='about:blank'):
+        t = b.tabs(); cur = next((x for x in t if x['targetId'] == b.tab), None); away = b.theirs()
+        if not cur and b.own: cur = next((x for x in t if x['url'] in BLANK and x['targetId'] not in away), None)
+        tid = cur['targetId'] if cur and cur['url'] in BLANK else b.make(); b.attach(tid); b.do('Page.bringToFront')
+        if url != 'about:blank': goto_url(url)
+        return tid
+    def goto_url(url):
+        if '://' not in url and not url.startswith(('about:', 'data:', 'file:')): url = 'https://' + url
+        b.open[b.here()] = {}; r = b.do('Page.navigate', 45, url=url)
+        if r.get('errorText') and 'ERR_ABORTED' not in r['errorText']: raise Fail(f'{url} did not open: {r["errorText"]}')
+        return r
+    def wait(seconds=1.0):
+        end = now() + seconds
+        while now() < end: b.pump(min(end, now() + .5))
+    def wait_for_load(timeout=15.0):  # the document is there and nothing has been fetched for a moment
+        end = now() + timeout; quiet = done = None; s = b.here()
+        while now() < end:
+            try: ready = raw('document.readyState', 5)
+            except Fail: ready = ''; done = None if s in b.broken else done
+            t = now(); o = {k: v for k, v in b.open.get(s, {}).items() if t - v < 8}; b.open[s] = o
+            if ready == 'complete': done = done or t
+            quiet = (quiet or t) if ready == 'complete' and not o else None
+            if quiet and t - quiet > .08 or done and t - done > 1.5: break
+            b.pump(now() + .02)
+        if popups and done:
+            try:
+                if n := raw(popups, 5): say(f'(closed popups on the page with: {n})')
+            except Fail: pass
+        return bool(done)
+    def page_info(): return raw('(()=>{const d=document.documentElement;return{url:location.href,title:document.title,w:innerWidth,h:innerHeight,sx:scrollX,sy:scrollY,pw:d.scrollWidth,ph:d.scrollHeight}})()')
+    def click_at_xy(x, y, button='left', clicks=1):
+        b.do('Input.dispatchMouseEvent', type='mouseMoved', x=x, y=y)
+        for i in range(1, clicks + 1): b.do('Input.dispatchMouseEvent', type='mousePressed', x=x, y=y, button=button, clickCount=i); b.do('Input.dispatchMouseEvent', type='mouseReleased', x=x, y=y, button=button, clickCount=i)
+    def places(whats):  # points as they are, and the middle of what is called by a name. All are found first and measured together at the end: looking for the second one moves the page, and the first one with it
+        names = []; page('(()=>{window.__pcD=[]})()')
+        for q in whats:
+            if isinstance(q, (tuple, list)): names.append(None); continue
+            names.append(look_for(q, False, 6)['name']); page('(()=>{__pcD.push(__pcE)})()')
+        at = page("(()=>{const r=__pcD.map(e=>e.getBoundingClientRect());if(r.length==1)return[__pc.spot(__pcD[0])];if(r.length)scrollBy({top:(Math.min(...r.map(x=>x.top))+Math.max(...r.map(x=>x.bottom))-innerHeight)/2,behavior:'instant'});return __pcD.map(e=>__pc.spot(e,1))})()") if any(names) else []
+        if not all(at): raise Fail('these cannot be seen on the screen at the same time: ' + ' and '.join(repr(n) for n in names if n))
+        at = iter(at); return [tuple(q) if n is None else tuple(next(at)) for q, n in zip(whats, names)], names
+    def drag(start, *to, secs=.3, button='left', modifiers=0):  # pulls from one place to the next ones, as a hand does: points (x, y) or names. It draws, moves, marks, pulls a slider or an edge, and drops things where the page takes them
+        pts, names = places([start, *to]); s_ = b.here(); last = pts[0]; down = done = False; n = max(4, round(secs / .02 / max(1, len(pts) - 1))); at_ = lambda p: dict(x=p[0], y=p[1], modifiers=modifiers)
+        if ask_first:
+            t = raw('document.title'); [ask_first(q, t) for q in names if q]
+            if names[-1] and re.search(r'\btrash\b|recycle|\bbin\b|papierkorb|corbeille|papelera|cestino|lixeira|\u56de\u6536\u7ad9|\u5e9f\u7eb8\u7bd3|\u5783\u573e|\u3054\u307f\u7bb1', names[-1], re.I): ask_first(f'Delete {names[0] or "this"}', t)
+        b.pulled = None
+        try: b.do('Input.setInterceptDrags', enabled=True)  # else the browser hands what is pulled to Windows, and it never arrives
+        except Fail as e:
+            if e.code != '-32601' and 'found' not in str(e): raise
+        try:
+            b.do('Input.dispatchMouseEvent', type='mouseMoved', **at_(last)); down = True; b.do('Input.dispatchMouseEvent', type='mousePressed', button=button, buttons=1 if button == 'left' else 2, clickCount=1, **at_(last))
+            for a, z in zip(pts, pts[1:]):
+                for i in range(1, n + 1):
+                    last = (a[0] + (z[0] - a[0]) * i / n, a[1] + (z[1] - a[1]) * i / n)
+                    if b.pulled is None: b.do('Input.dispatchMouseEvent', type='mouseMoved', button=button, buttons=1 if button == 'left' else 2, **at_(last))
+                    else: b.do('Input.dispatchDragEvent', type='dragOver', data=b.pulled, **at_(last))
+                    b.pump(now() + secs / (n * (len(pts) - 1)))
+            if b.pulled: [b.do('Input.dispatchDragEvent', type=t, data=b.pulled, **at_(last)) for t in ('dragEnter', 'dragOver', 'drop')]
+            done = True
+        finally:  # also when somebody has cut it off: only sent, never asked, or the button would stay down for good
+            if b.pulled and not done: b.post('Input.dispatchDragEvent', s_, type='dragCancel', data=b.pulled, **at_(last))
+            if down: b.post('Input.dispatchMouseEvent', s_, type='mouseReleased', button=button, clickCount=1, **at_(last))
+            b.post('Input.setInterceptDrags', s_, enabled=False)
+        wait(.03); return f'pulled to {last[0]:.0f},{last[1]:.0f}' + (', and dropped there' if b.pulled else '')
+    def type_text(text): b.do('Input.insertText', text=text)
+    def press_key(key, modifiers=0):
+        *held, key = key.split('+') if len(key) > 1 and '+' in key[:-1] else [key]; modifiers |= sum({'alt': 1, 'ctrl': 2, 'control': 2, 'meta': 4, 'cmd': 4, 'shift': 8}.get(h.lower(), 0) for h in held)
+        k, vk, t = KEYS.get(key.lower(), (key, ord(key.upper()) if len(key) == 1 else 0, key if len(key) == 1 else '')); t = '' if modifiers & 7 else t; q = dict(key=k, windowsVirtualKeyCode=vk, nativeVirtualKeyCode=vk, code=f'Key{k.upper()}' if len(k) == 1 and k.isalpha() else f'Digit{k}' if k.isdigit() else 'Space' if k == ' ' else k, modifiers=modifiers)
+        extra = {'commands': ['selectAll']} if modifiers & 6 and key.lower() == 'a' else {}; b.do('Input.dispatchKeyEvent', type='keyDown' if t else 'rawKeyDown', **q, **({'text': t} if t else {}), **extra); b.do('Input.dispatchKeyEvent', type='keyUp', **q)
+    def scroll(x, y, dy=-300, dx=0): b.do('Input.dispatchMouseEvent', type='mouseWheel', x=x, y=y, deltaX=dx, deltaY=dy)
+    def wait_for_element(selector, timeout=10.0, visible=False):
+        end = now() + timeout; q = json.dumps(selector); c = f'(()=>{{const e=document.querySelector({q});return !!e' + ('&&!!(e.offsetWidth||e.getClientRects().length)' if visible else '') + '})()'
+        while not raw(c):
+            if now() > end: return False
+            wait(.05)
+        return True
+    def wait_for_network_idle(timeout=10.0, idle_ms=500):
+        end = now() + timeout; q = now(); s = b.here()
+        while now() < end:
+            if b.open.get(s): q = now()
+            if now() - q > idle_ms / 1000: return True
+            b.pump(now() + .03)
+        return False
+    def fill_input(selector, text, clear_first=True, timeout=0.0):
+        if timeout and not wait_for_element(selector, timeout): raise Fail(f'no element fits {selector}')
+        page(f'(()=>{{const e=document.querySelector({json.dumps(selector)});if(!e)throw Error("no element fits");e.focus();{"e.select&&e.select();" if clear_first else ""}}})()'); type_text(text); raw(f'(()=>{{const e=document.querySelector({json.dumps(selector)});e.dispatchEvent(new Event("change",{{bubbles:true}}))}})()')
+    def dispatch_key(selector, key='Enter', event='keypress'): raw(f'document.querySelector({json.dumps(selector)}).dispatchEvent(new KeyboardEvent({json.dumps(event)},{{key:{json.dumps(key)},keyCode:{KEYS.get(key.lower(), (0, 0))[1]},bubbles:true}}))')
+    def capture_screenshot(path=None, full=False, max_dim=None):
+        z = {}
+        if full: i = page_info(); z = dict(captureBeyondViewport=True, clip=dict(x=0, y=0, width=i['pw'], height=min(i['ph'], 16000), scale=1))
+        d = base64.b64decode(b.do('Page.captureScreenshot', 60, format='png', **z)['data']); path = in_folder(path) if path else os.path.join(pictures, f'web-{int(time.time() * 1000)}.png'); io.open(path, 'wb').write(d)
+        if max_dim:
+            from PIL import Image
+            im = Image.open(path); im.thumbnail((max_dim, max_dim)); im.save(path)
+        return path
+    def show(full=False):  # the answer is a picture of the page, whether or not its window can be seen
+        from PIL import Image
+        SHOWS[0](Image.open(capture_screenshot(full=full)).convert('RGB'), page_info()['title'])
+    def list_tabs(include_chrome=True): return [{'targetId': t['targetId'], 'target_id': t['targetId'], 'title': t['title'], 'url': t['url'], 'owner': 'you' if b.own or t['targetId'] in b.mine else None} for t in b.tabs() if include_chrome or not t['url'].startswith('chrome')]
+    def tid(t): return t.get('targetId') or t.get('target_id') if isinstance(t, dict) else t
+    def current_tab(): b.here(); return next((t for t in list_tabs() if t['targetId'] == b.tab), None)
+    def switch_tab(target, activate=True): b.attach(tid(target)); activate and b.do('Page.bringToFront'); return tid(target)
+    def activate_tab(target): b.call('Target.activateTarget', targetId=tid(target))
+    def close_tab(target=None):
+        t = tid(target) if target else b.tab or (b.here(), b.tab)[1]
+        if not b.own and t not in b.mine: raise Fail('that tab belongs to the person: only tabs opened here are closed')
+        away = b.theirs()
+        if all(x['targetId'] == t or x['targetId'] in away for x in b.tabs()): b.make()  # a browser goes with its last tab, and with it everything that somebody has signed in to. The pages of others do not count: they may be closing theirs in this very moment
+        b.call('Target.closeTarget', targetId=t); end = now() + 2
+        while t in b.sessions and now() < end: b.pump(now() + .05)
+        if b.tab in b.sessions: b.attach(b.tab)
+    def ensure_real_tab(): b.here(); return current_tab()
+    def upload_file(target, path):
+        paths = [in_folder(p) for p in (path if isinstance(path, (list, tuple)) else [path])]; miss = [p for p in paths if not os.path.exists(p)]
+        if miss: raise Fail('no such file: ' + ', '.join(miss))
+        if isinstance(target, int): return b.do('DOM.setFileInputFiles', backendNodeId=target, files=paths)
+        r = b.do('Runtime.evaluate', expression=f'document.querySelector({json.dumps(target)})'); o = r['result'].get('objectId')
+        if not o: raise Fail(f'no element fits {target}')
+        b.do('DOM.setFileInputFiles', objectId=o, files=paths)
+    def http_get(url, headers=None, timeout=20.0): return web_get(url, headers, timeout)
+
+    # by what the page says
+    def see(words=None, most=60):
+        r = page(f'__pc.see({json.dumps(words or "")},{most})'); i = raw('[document.title,location.href,scrollY+innerHeight<document.documentElement.scrollHeight-40]'); out = [f'{i[0][:90]}  {i[1][:140]}'] + [f'{n} {role} "{name}"' + (f' = {v}' if v else '') + (' (off)' if off else '') for n, role, name, v, off in r['out']]
+        return '\n'.join(out + ([f'... {r["more"]} more: see("word") filters'] if r['more'] else []))
+    bare = lambda t: re.sub(r'[\s:*\u2026.]+$', '', re.sub(r'\s+', ' ', str(t)).replace('\u2019', "'")).strip().lower()
+    def look_for(what, fields, secs):
+        end = now() + secs; was = since = None
+        while True:
+            r = page(f'(()=>{{const f=__pc.find({json.dumps(what)},{json.dumps(fields)});if(!f)return null;window.__pcE=f.e;return{{role:__pc.role(f.e),name:__pc.name(f.e).slice(0,120),type:f.e.type||"",tag:f.e.tagName,off:!!f.e.disabled||f.e.getAttribute("aria-disabled")=="true",value:__pc.value(f.e),edit:!!f.e.isContentEditable,s:f.s,twins:f.twins}}}})()')
+            if r and (r['role'], r['name']) != was: was, since = (r['role'], r['name']), now()
+            if r: r['close'] = isinstance(what, str) and bare(r['name']) != bare(what)
+            if r and not r['off'] and (not r['close'] or now() - since > .35) or now() > end: break  # a name that is only close is looked at twice: the right one may still be on its way
+            b.pump(now() + .08)
+        if not r: raise Fail(f'nothing called {what!r} on this page' + (' that can be filled' if fields else '') + '. It has: ' + ' | '.join(page(f'__pc.near({json.dumps(str(what))})')))
+        if r['off']: raise Fail(f'"{r["name"]}" is switched off')
+        return r
+    def there(what):  # can something with this name be pressed right now?
+        try: return bool(look_for(what, False, 0))
+        except Fail: return False
+    def after(was, secs=.6):  # what a step has changed: a new tab, a new address, more text
+        end = now() + secs; q = None
+        while now() < end:
+            b.pump(now() + .03)
+            if b.fresh: t = b.fresh.pop(); b.attach(t); wait_for_load(10); return f' -> a new tab: {page_info()["url"][:150]}'
+            try: s = page('__pc.state()')
+            except Fail: s = None
+            if not s or s[0] != was[0]:
+                if s and s[0].split('#')[0] == was[0].split('#')[0]: return f' -> now at {s[0][:150]}'
+                wait_for_load(12); i = page_info(); return f' -> now at {i["url"][:150]} ({i["title"][:80]})'
+            if s != q: q, end = s, max(end, now() + .12) if s != was else end
+            elif s != was: break
+        return '' if not q or q == was else ' -> ' + ('a dialog opened' if q[4] and not was[4] else 'the page has changed')
+    def click(what, secs=6):
+        r = look_for(what, False, secs); ask_first and ask_first(r['name'], raw('document.title')); was = page('__pc.state()'); p = page('__pc.spot(__pcE)')
+        if p: wait(.02); p = page('__pc.spot(__pcE)') or p; click_at_xy(*p)
+        else: raw('__pcE.click()')  # something lies over all of it
+        return f'clicked {r["role"]} "{r["name"][:80]}"' + after(was) + ('' if r['twins'] < 2 else f' (there are {r["twins"]} like it, this was the first: see() numbers them)')
+    def fill(what, value, secs=6):
+        r = look_for(what, True, secs); e = '__pcE'
+        if r['tag'] not in ('INPUT', 'SELECT', 'TEXTAREA') and not r['edit'] and r['role'] not in ('field', 'list', 'checkbox', 'radio', 'switch', 'slider', 'textbox', 'searchbox', 'combobox') or r['type'] in ('button', 'submit', 'reset', 'image'): raise Fail(f'{"number " + str(what) if isinstance(what, int) else what!r} is the {r["role"]} "{r["name"][:60]}", not a field')
+        if r['close']: say(f'(the field is called "{r["name"][:80]}")')
+        if r['type'] == 'password': raise Fail('a password: the person types that')
+        if r['role'] in ('checkbox', 'radio', 'switch'):
+            on = value if isinstance(value, bool) else str(value).lower() in ('on', 'yes', 'true', '1')
+            if (r['value'] in ('on', 'true')) != on:
+                p = page('__pc.spot(__pcE)'); click_at_xy(*p) if p else raw('__pcE.click()'); wait(.03)
+            v = page('__pc.value(__pcE)')
+            if (v in ('on', 'true')) != on: raise Fail(f'"{r["name"]}" stays {v}')
+            return v
+        if r['type'] == 'file':
+            value = in_folder(value)
+            if not os.path.exists(value): raise Fail(f'no such file: {value}')
+            return b.do('DOM.setFileInputFiles', objectId=b.do('Runtime.evaluate', expression=e)['result']['objectId'], files=[str(value)]) or str(value)
+        value = str(value)
+        if r['tag'] == 'SELECT' or r['type'] in ('date', 'time', 'datetime-local', 'month', 'week', 'color', 'range'):
+            if bad := page(f'__pc.set({e},{json.dumps(value)})'): raise Fail(f'"{r["name"]}": {bad}')
+        else:
+            p = page('__pc.spot(__pcE)'); click_at_xy(*p) if p else None; page(f'(()=>{{const e={e};e.focus();if(e.isContentEditable){{const s=getSelection();s.selectAllChildren(e)}}else e.select&&e.select()}})()')
+            if value: type_text(value)
+            else: press_key('Backspace')
+            raw(f'{e}.dispatchEvent(new Event("change",{{bubbles:true}}))')
+        v = raw(f'(()=>{{const e={e};return e.tagName=="SELECT"?(e.selectedOptions[0]||{{}}).text:e.isContentEditable?e.innerText:e.value}})()') or ''; same = lambda a, c: re.sub(r'\s+', ' ', a).strip().lower() == re.sub(r'\s+', ' ', c).strip().lower()
+        if not same(v, value) and r['tag'] in ('INPUT', 'TEXTAREA'): page(f'__pc.set({e},{json.dumps(value)})'); v = raw(f'{e}.value') or ''
+        if not same(v, value) and value.lower() not in v.lower(): raise Fail(f'"{r["name"]}" now holds "{v[:80]}", not "{value[:80]}"')
+        return v
+    def read_all(urls, about='', limit=3500, secs=20):  # several pages at the same time, each in a tab of its own that nobody sees and that goes away again. For each its title, address and text; with ABOUT only what stands around these words
+        urls = [urls] if isinstance(urls, str) else list(urls); was = b.tab; tabs = []; done = {}; seen_ = {}; out = []
+        def ask(s, code):
+            r = b.call('Runtime.evaluate', s, 8, expression=code, returnByValue=True, awaitPromise=True); return (r.get('result') or {}).get('value')
+        try:
+            for u in urls: t = b.call('Target.createTarget', url='about:blank', background=True)['targetId']; b.mine.add(t); s = b.attach(t); b.post('Page.navigate', s, url=u if '://' in u else 'https://' + u); tabs.append((u, t, s))
+            end = now() + secs
+            while now() < end and len(done) < len(tabs):
+                for u, t, s in tabs:
+                    if t in done: continue
+                    try: state, size, at = ask(s, '[document.readyState,((document.body||{}).innerText||"").length,location.href]') or ('', 0, '')
+                    except Fail: continue
+                    if at != 'about:blank' and size > 150 and state != 'loading' and seen_.get(t, (0, 0))[0] == size and now() - seen_[t][1] > (.4 if state == 'complete' else 1.5): done[t] = True
+                    elif seen_.get(t, (0, 0))[0] != size: seen_[t] = size, now()
+                b.pump(now() + .1)
+            for u, t, s in tabs:
+                try: title, at, body = ask(s, '[document.title,location.href,((document.querySelector("main,article,[role=main]")||document.body).innerText||"").length>400?(document.querySelector("main,article,[role=main]")||document.body).innerText:document.body.innerText]')
+                except (Fail, TypeError): title, at, body = '', u, ''
+                body = re.sub(r'\n{3,}', '\n\n', body or '').strip(); say_ = (f'(only {len(body)} signs came. Such a page may want to see a person first: open it with new_tab and look)\n' if len(body) < 700 else '') + around(body, about) if about and body else body[:limit] + (f'\n... {len(body) - limit} more signs' if len(body) > limit else ''); out.append(f'== {title or "(did not load)"}  {at}\n{say_}')
+        finally:
+            for u, t, s in tabs: b.sessions.pop(t, None); b.going.add(t); b.post('Target.closeTarget', targetId=t)  # also when nobody waits for the answer any more
+            if was in b.sessions: b.attach(was)
+        return out
+    def search(words, most=10):  # looked up in a search engine: title, address and what is said about it, one below the other
+        from urllib.parse import quote
+        was = b.tab; t = b.call('Target.createTarget', url='about:blank', background=True)['targetId']; b.mine.add(t); s = b.attach(t); b.post('Page.navigate', s, url='https://duckduckgo.com/?q=' + quote(words)); end = now() + 10; r = []; n = since = 0; code = """(()=>{const own=location.hostname.split('.').slice(-2).join('.'),o=[],seen=new Set();for(const a of document.querySelectorAll('a[href]')){let u;try{u=new URL(a.href)}catch(e){continue}if(!/^http/.test(u.protocol)||u.hostname.endsWith(own)||a.closest('footer,nav,header,[role=navigation],[role=contentinfo],[role=dialog]'))continue;const t=a.innerText.replace(/\\s+/g,' ').trim();if(t.length<12||/^https?:|›/.test(t)||seen.has(u.href))continue;let p=a,x='';for(let i=0;i<7&&p.parentElement;i++){p=p.parentElement;x=p.innerText.replace(/\\s+/g,' ').trim();if(x.length>t.length+90)break}seen.add(u.href);o.push([t,u.href,x.replace(t,'').slice(0,260)])}return o})()"""
+        try:
+            while now() < end and len(r) < 5 and not (r and now() - since > 2.5):  # a rare thing has only a few
+                b.pump(now() + .15)
+                try: r = (b.call('Runtime.evaluate', s, 8, expression=code, returnByValue=True).get('result') or {}).get('value') or []
+                except Fail: pass
+                if len(r) != n: n, since = len(r), now()
+            if not r:  # there may really be nothing. But a page that did not load, or wants to know whether a person is there, looks the same from here
+                try: i = b.call('Runtime.evaluate', s, 8, expression='[document.title,location.href,((document.body||{}).innerText||"").replace(/\\s+/g," ").slice(0,300)]', returnByValue=True)['result']['value']
+                except (Fail, KeyError): i = ['', '', '']
+                return f'(no results came. The page is "{i[0]}" {i[1][:120]} and says: {i[2] or "nothing"})'
+        finally:
+            b.sessions.pop(t, None); b.going.add(t); b.post('Target.closeTarget', targetId=t)
+            if was in b.sessions: b.attach(was)
+        return '\n'.join(f'{i}. {t}\n   {u}\n   {x}' for i, (t, u, x) in enumerate(r[:most], 1))
+    def text(selector=None, limit=4000, about=''):
+        what = f'document.querySelector({json.dumps(selector)})' if selector else 'document.querySelector("main,article,[role=main]")||document.body'
+        t = raw('(()=>{const e=' + what + ';return e?(e.innerText||e.value||""):null})()')
+        if t is None: raise Fail(f'no element fits {selector}')
+        t = re.sub(r'\n{3,}', '\n\n', t).strip()
+        if about: return around(t, about)
+        return t if len(t) <= limit else t[:limit] + f'\n... {len(t) - limit} more signs'
+    def wait_for(what, secs=10):
+        end = now() + secs; q = json.dumps(what.lower())
+        while True:
+            try:
+                if raw(f'((document.body||{{}}).innerText||"").toLowerCase().includes({q})||location.href.toLowerCase().includes({q})||document.title.toLowerCase().includes({q})'): return True
+            except Fail: pass
+            if now() > end: raise Fail(f'"{what}" did not come up within {secs:g} s. The page is {page_info()["title"][:80]!r}')
+            b.pump(now() + .06)
+    return {k: v for k, v in locals().items() if callable(v) and k not in ('say', 'ask_first', 'raw', 'page', 'tid', 'look_for', 'after', 'bare', 'in_folder', 'places')} | {'json': json, 're': re, 'time': type('Time', (), {'__getattr__': lambda s, n: getattr(time, n), 'sleep': staticmethod(wait)})(), 'Fail': Fail}
+
+def run(code, b, say=print, ask_first=None, popups=None, pictures='.', carry=None, folder='.'):
+    b.notes.clear(); b.fresh.clear(); r = play(code, helpers(b, say, ask_first, popups, pictures, folder), carry); [say(n) for n in b.notes]; return r
+def play(code, names, carry=None):  # a program with these words. Its exit code; a mistake is told with its line. CARRY(code, names) runs it with what earlier programs have defined
+    if carry: return carry(code, names)
+    try: exec(compile(code, 'your program', 'exec'), {'__name__': '__main__', **names}); return 0
+    except SyntaxError as e: print(f'line {e.lineno}: {e.msg}: {(e.text or "").strip()}', file=sys.stderr); return 1
+    except SystemExit as e:
+        if isinstance(e.code, str): print(e.code, file=sys.stderr); return 1
+        return e.code or 0
+    except Exception as e:
+        import traceback
+        l = [f.lineno for f in traceback.extract_tb(e.__traceback__) if f.filename == 'your program']; src = code.splitlines(); print(f'line {l[-1] if l else "?"}' + (f' ({src[l[-1] - 1].strip()[:100]})' if l and l[-1] <= len(src) else '') + f': {"" if isinstance(e, Fail) else type(e).__name__ + ": "}{e}', file=sys.stderr); return 1

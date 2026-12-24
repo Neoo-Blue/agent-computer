@@ -9,6 +9,8 @@ description = "One command that lets an AI agent use a computer"
 requires-python = ">=3.12"
 dependencies = [
   "pillow",
+  "numpy",
+  "pywin32; sys_platform == 'win32'",
   "winrt-runtime; sys_platform == 'win32'",
   "winrt-Windows.Media.Ocr; sys_platform == 'win32'",
   "winrt-Windows.Graphics.Imaging; sys_platform == 'win32'",
@@ -20,10 +22,10 @@ dependencies = [
 ]
 
 [project.scripts]
-pc = "pc:start"
+pc = "pc_go:start"
 
 [tool.setuptools.dynamic]
 version = { attr = "pc.VERSION" }
 
 [tool.setuptools]
-py-modules = ["pc"]
+py-modules = ["pc", "pc_go", "pc_eyes", "pc_hands", "pc_draw", "pc_web", "pc_lanes", "pc_show", "pc_look", "pc_tips", "pc_live", "pc_learn", "pc_play", "pc_sight", "pc_inside", "pc_own", "pc_again"]

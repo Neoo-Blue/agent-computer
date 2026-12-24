@@ -30,7 +30,10 @@ def blind():
     p = subprocess.Popen([PC, 'click', 'Blind App', '308,203'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace'); time.sleep(10)
     w = [x for x in json.loads(subprocess.run([ad, 'list-windows'], capture_output=True, encoding='utf-8').stdout)['data'] if x['title'] == 'pc asks']; check('pressing that spot asks too', bool(w) and 'clicked SEND' not in read())
     subprocess.run(['taskkill', '/PID', str(p.pid), '/T', '/F'], capture_output=True); time.sleep(1)
-    (HOME / '.pc' / 'yolo').touch(); pc('click', 'Blind App', 'SEND'); time.sleep(.5); check('YOLO does not ask', 'clicked SEND' in read()); pc('yolo', 'off')
+    if os.environ.get('CI'):  # only on a computer that is nobody's: YOLO belongs to the person
+        (HOME / '.pc' / 'yolo').touch()
+        try: pc('click', 'Blind App', 'SEND'); time.sleep(.5); check('YOLO does not ask', 'clicked SEND' in read())
+        finally: pc('yolo', 'off')
 def web():
     code = 'new_tab("https://example.com")\nwait_for_load()\nprint(js("document.title"), "|", js("navigator.platform"), "|", js("navigator.userAgentData.platform"))\n'
     r, _ = pc('web', stdin=code); check('browser: opened a page and read it', 'Example Domain' in r.stdout); pc('web-as', 'mac'); r, _ = pc('web', stdin=code); check('websites are told Mac', 'macOS' in r.stdout); pc('web-as', 'real')
@@ -46,7 +49,10 @@ def popup():
 def shelf():  # learned on one computer, there on the next. On a shelf for tests, not the public one
     pc('library', 'https://pc.cooli.ai/test'); pc('library', 'on'); pc('open', 'notepad'); k = HOME / '.pc' / 'know' / 'notepad.json'; one, two = T / 'three.txt', T / 'four.txt'; pc('type', 'notepad', 'from the library')
     pc('do', stdin=f'key notepad ctrl+shift+s\nwait notepad "Save as"\ntype notepad "{one}"\nkey notepad return\nwait notepad three\n'); r, _ = pc('save', 'notepad', 'save-as', 'save under a new name', f'path={one}', 'title=three'); check('shared', 'shared with everyone' in r.stdout)
-    k.unlink(missing_ok=True); time.sleep(1); r, _ = pc('open', 'notepad'); check('a computer that never learned it is told when it opens the program', 'pc run notepad save-as' in r.stdout)
+    for _ in range(8):  # what was learned is written down after the answer has been given: it has to be gone for good
+        k.unlink(missing_ok=True); time.sleep(1)
+        if not k.exists(): break
+    r, _ = pc('open', 'notepad'); check('a computer that never learned it is told when it opens the program', 'pc run notepad save-as' in r.stdout)
     r, _ = pc('run', 'notepad', 'save-as', f'path={two}', 'title=four'); time.sleep(1); check('and does it at once', two.exists()); r, _ = pc('know', 'notepad'); check('the library knows that it worked', 'worked for 0' not in r.stdout and 'worked for' in r.stdout); (HOME / '.pc' / 'library-url').unlink(); pc('library', 'read')
 def website():  # a website is learned the same way, with the same words
     pc('library', 'read'); pc('web', stdin='new_tab("https://example.com")\nwait_for_load()\n'); time.sleep(1); pc('see', 'chrome', 'xample'); pc('see', 'chrome', 'link'); r, _ = pc('do', stdin='click chrome "Learn more"\nwait chrome "Example Domains"\n'); check('a link pressed by its name', r.returncode == 0)

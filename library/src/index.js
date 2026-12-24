@@ -3,7 +3,7 @@
 // POST /v1/SYSTEM/APP       { lang, sequences, controls } -> { shared: [NAME], waiting: [NAME], refused: { NAME: why } }
 // POST /v1/SYSTEM/APP/ran   { id, ok }   whether a sequence worked
 // GET  /v1/all              everything that is public
-const PERSONAL = /@|\d{3,}|https?:|www\.|[\\/~]|\.[A-Za-z]{2,4}\b|[$€£¥]\s*\d/;
+const PERSONAL = /@|\d{3,}|https?:|www\.|[\\/~]|\.[A-Za-z]\w{1,9}\b|[$€£¥]\s*\d/;
 const STEPS = new Set(["click", "double", "right", "type", "key", "wait"]);
 const ROLES = new Set(["button", "menuitem", "menubutton", "menu", "checkbox", "radiobutton", "combobox", "textfield", "togglebutton", "splitbutton", "switch", "disclosure", "toolbar", "spinbutton", "incrementor", "slider", "searchfield", "link", "window"]);
 const text = (s, max) => typeof s === "string" && s.trim() && s.length <= max && !PERSONAL.test(s);
@@ -18,7 +18,7 @@ export function calm(steps) {
     for (const k of t.slice(2)) {
       const p = k.toLowerCase().replace("enter", "return").split("+"), last = p.at(-1), held = p.slice(0, -1);
       row = !held.length && last.length === 1 ? row + 1 : 0;
-      if (row > 2 || p.some(x => ["win", "super", "meta"].includes(x)) || ["delete", "del", "backspace"].includes(last) || (last === "return" && held.length)
+      if (row > 2 || p.some(x => ["win", "super", "meta"].includes(x)) || last.includes("delete") || ["del", "backspace"].includes(last) || (last === "return" && held.length)
         || (["tab", "space", "f4", "escape"].includes(last) && held.some(x => ["cmd", "alt", "option", "command"].includes(x))) || (held.includes("ctrl") && (held.includes("alt") || last === "escape"))) return false;
     }
   }
