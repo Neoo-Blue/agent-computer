@@ -471,11 +471,13 @@ def window(app):
     except Fail as e:
         q = clean(app).removesuffix('.exe'); p = next((a for a, _, n in H.processes() if n.lower() == q + EXE and time.time() - H.born(a) < 40 and not (MAC and a in H.S.SHOWN)), None) if NAT and e.code == 'NOT_THERE' and runs(q) else None  # on a Mac a program goes on when its last window is closed
         if not p: raise
-        end = time.time() + 20  # it has just been started, and its window is still on its way
+        end = time.time() + 20; did = H.cpu(p), H.io(p); last = time.time()  # it has just been started, and its window is still on its way
         while time.time() < end and H.alive(p):
             wanted(); nap(.1, True)
             try: return matching(app, windows())[0]
             except Fail: pass
+            now = H.cpu(p), H.io(p); last = time.time() if now[0] > did[0] or now[1] - did[1] > 20000 else last; did = now
+            if time.time() - last > 1: break  # it does nothing: its window was closed a moment ago, and it only stays behind, as Photos and many others do
         raise
 def around(app, ws):  # of these windows of a program those in which a step may do something: the one that is worked in, what belongs to it, and what has just come up. Not the other documents: a button that is missing here is not looked for in a letter that somebody else has open
     if not NAT or len(ws) < 2: return ws
@@ -3114,11 +3116,23 @@ def comes_up(title, secs):  # until a window of that name is there, whatever pro
             except Fail: pass
         if time.time() - t0 > secs: raise Fail(f'nothing called "{title}" has come up in {secs:.0f} s. Open: ' + ', '.join(f'{short(v)} ({v["title"][:40]})' for v in ws[:8]), 'NOT_YET')
         k += 1; nap(.1, True)
+class Toil:  # a program that was set to work: has it come to its end? It computed, read or wrote for a second or more, and has done neither for a while. Whoever waits for a word that was guessed wrongly ("Done" where it says "Finished") must not wait out all the minutes they have given
+    def __init__(s): s.at = 0; s.was = None; s.work = 0; s.calm = None
+    def over(s, p):  # for how many seconds it has had nothing to do any more. 0: it still works, or never has
+        t = time.time()
+        if t - s.at > .5:
+            all_ = [p, *[a for a, b, _ in H.processes() if b == p]]; now = sum(H.cpu(q) for q in all_), sum(H.io(q) for q in all_)
+            if s.was:
+                busy = now[0] - s.was[0] > .1 * (t - s.at) or now[1] - s.was[1] > 60000 * (t - s.at)
+                if busy: s.work += t - s.at; s.calm = None
+                elif not s.calm: s.calm = t
+            s.was, s.at = now, t
+        return t - s.calm if s.calm and s.work > 1 else 0
 def waited(app, word, secs=None):
     firm = secs is not None; secs = 20 if secs is None else secs; calls = None; kinds = lambda cs: {(c['role'], re.sub(r'\d+', '', str(c.get('name')))) for c in cs if c['role'] in ('button', 'menuitem', 'menubutton', 'tab', 'option', 'listitem', 'link', 'checkbox', 'combobox')}
     def idle(w): n = H.cpu(w['pid']); time.sleep(.17); return H.cpu(w['pid']) - n < .02  # nothing moves, and the program does no work either. Looked at while nobody asks it anything: being read is work too
     file_ = as_shown(clean(word)); painted = None; asked_ = []; peek_ = 0; nagged = NAGGED[0] if (not NAT or NAGGED[0] > H.LAST[0]) and time.time() - NAGGED[0] < 2 else 0
-    t0 = time.time(); end = t0 + secs; was = None; calm = t0; ws = []; cs = []; read = 0; pace = before_ = None; force = False; work = Work(); peek = 0; early = NAT and time.time() - CALLED[0] < .4 and clean(word) in ANSWERS | {'find', 'replace', 'save as', 'options', 'properties', 'page setup', 'font', 'paragraph', 'format cells', 'export', 'import', '另存为', '查找', '选项'} and not (clean(word) in ('find', 'replace', '查找', '替换') and H.modern(H.U.GetForegroundWindow())); pressed = bool(NAT and t0 - LAST_KEY[0] < 1 and re.search(r'ctrl|alt|^f\d', LAST_KEY[1]) and not re.search(r'ctrl\+(shift\+)?(v|x|z|y|d|w|t|n|b|i|u|return|enter|delete|backspace)$|^f5$|alt\+f4', LAST_KEY[1]))  # not one that would do something twice
+    t0 = time.time(); end = t0 + secs; was = None; calm = t0; ws = []; cs = []; read = 0; pace = before_ = None; force = False; work = Work(); toil = Toil(); idle_ = 0; peek = 0; early = NAT and time.time() - CALLED[0] < .4 and clean(word) in ANSWERS | {'find', 'replace', 'save as', 'options', 'properties', 'page setup', 'font', 'paragraph', 'format cells', 'export', 'import', '另存为', '查找', '选项'} and not (clean(word) in ('find', 'replace', '查找', '替换') and H.modern(H.U.GetForegroundWindow())); pressed = bool(NAT and t0 - LAST_KEY[0] < 1 and re.search(r'ctrl|alt|^f\d', LAST_KEY[1]) and not re.search(r'ctrl\+(shift\+)?(v|x|z|y|d|w|t|n|b|i|u|return|enter|delete|backspace)$|^f5$|alt\+f4', LAST_KEY[1]))  # not one that would do something twice
     while True:
         wanted()
         try:
@@ -3188,12 +3202,13 @@ def waited(app, word, secs=None):
         if NAT and ws and cs and new and still > .5 and (q := question(ws[0], cs)) and still > (1.6 if q[1] else .5) and work.still(ws[0]) > .2: raise Fail(f'"{word}" cannot show in {app} now: {q[0]}', 'NOT_THERE')  # also when somebody has given a time: nothing comes before that is answered
         if NAT and not firm and still > min(2.5, secs):  # nothing has moved for a while: it will not come. Sooner when a question of its own lies in front, for nothing else can come before that is answered; later while the program is busy
             stop = still > min(5, secs) or any(not H.U.IsWindowEnabled(v['hwnd']) for v in ws); stop = stop and (not ws or idle(ws[0]) or still > min(10, secs))
+        if NAT and firm and secs >= 15 and ws and (idle_ := toil.over(ws[0]['pid'])) > 4 and still > 3: stop = True  # what it was given to do is done, or it waits for something: either way whoever asked has to know now
         if nagged and time.time() - max(nagged, calm) > .8 and ws and idle(ws[0]): stop = True  # it has swallowed the click before: play() does that once more
         if (time.time() > end or stop) and NAT and ws and not new: force = True; continue  # it is given up only after a look at how things are now
         if time.time() > end or stop:
             there = ' | '.join(dict.fromkeys(str(c['name'])[:40] for c in cs if c.get('name') and c['role'] not in ('statictext', 'group', 'image') and clean(c['name']).split()[:1] not in ([x] for x in FRAME)))
             there = there or ws and NAT and on_its_face(ws[0], 700) or ''
-            raise Fail(f'"{word}" did not show in {app} within {time.time() - t0:.0f} s' + ('' if time.time() > end else ', and nothing is moving there any more') + (f'. Open: {", ".join(repr(v["title"][:50]) for v in ws[:4])}. It has: {there[:900]}' if ws else f'. No window matches "{app}" now'), 'NOT_THERE')
+            raise Fail(f'"{word}" did not show in {app} within {time.time() - t0:.0f} s' + ('' if time.time() > end else f'. After {toil.work:.0f} s of work the program has had nothing to do for {idle_:.0f} s: it is done, or waits for something' if firm and idle_ > 4 else ', and nothing is moving there any more') + (f'. Open: {", ".join(repr(v["title"][:50]) for v in ws[:4])}. It has: {there[:900]}' if ws else f'. No window matches "{app}" now'), 'NOT_THERE')
         nap(.04 if NAT else .2, True)
 WORK = Work(); PICKED = []  # what was chosen last in a program that had only just come up: its window, the control, when
 RESTLESS = {}  # programs that never come to rest, a film or a game: how often that was so
@@ -3998,7 +4013,7 @@ def on_its_face(w, most=600):  # what a window says that tells nothing of its co
     except Fail: return ''
 def only_frame(lines): return not any(re.sub(r'^[a-z]+: *', '', l) and not all(clean(re.sub(r'\(\w+\)$', '', x)) in (*FRAME, '') for x in re.sub(r'^[a-z]+: *', '', l).split(' | ')) for l in lines if not re.match(r'(group|handle|window|titlebar|scrollbar):', l))
 def news(before, app=None):  # what the last steps have changed: new windows with what they say, and where the cursor is
-    if not NAT: return
+    if not NAT or getattr(L.me(), 'hushed', False): return  # between the parts of a job that is done again nobody reads it, and the next step waits for what it needs
     H.settle(.04, .5); p = getattr(RUNS.get(app), 'pid', 0) or next((w['pid'] for w in windows() if app and app.lower().removesuffix('.exe') in short(w)), 0); since = time.time(); end = since + 1.5; n, t = H.worked(p) if p else 0, time.perf_counter(); old = n, t; long = .13 if since - H.LAST[0] < .6 and (H.modern(H.U.GetForegroundWindow()) or H.stirred(p)) else .06  # when the last step has moved something, what it brings may take longer
     while p and time.time() < end:  # until the program has done what the last step has started: a complaint about it comes only then
         H.nap(.02, True); m, u, now = H.worked(p), time.perf_counter(), time.time(); steady = False
@@ -5779,6 +5794,7 @@ def again(name, n, new):
     DOING[L.me().agent] = {'at': time.time(), 'again': True, 'apps': {}, 'want': {}, 'parts': []}; typed_ = []
     try:
         for i, (k, t) in enumerate(row):
+            L.me().hushed = i < len(row) - 1
             more_ = f'After that {len(row) - i - 1} more of the {len(row)} parts of this job are still to be done: pc know {name} {j["n"]} shows them' if i < len(row) - 1 else ''
             if k == 'py':
                 if r := py(t): more_ and print(more_, file=sys.stderr); return r
@@ -5790,7 +5806,7 @@ def again(name, n, new):
                 try: perform(s_)
                 except Fail as e: raise Fail(f'{e}' + (f'\n{more_}' if more_ else ''), e.code, e.sent) from None
                 typed_ += s_
-    finally: DOING.pop(L.me().agent, None)
+    finally: DOING.pop(L.me().agent, None); L.me().hushed = False
     print(f'done again, with what was new, in {time.time() - t0:.1f} s (it was: {j["title"][:80]})'); files_told(typed_, t0)  # what comes after it is another job
 def done_before(app, n=None):  # the list of them, or one whole
     jobs = jobs_of(app)
