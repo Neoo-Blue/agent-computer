@@ -1791,7 +1791,7 @@ def main_of(w):  # the window of the program itself, when a small one of it lies
     if not NAT: return w
     o = {i: v for v in windows() if v['pid'] == w['pid'] for i in [v['id']]}; big = lambda v: v['bounds']['width'] * v['bounds']['height']
     while (up := next((o[i] for i in owners(w) if i in o), None)): w = up
-    return max((v for v in o.values() if not v.get('minimized')), key=big, default=w) if not H.menus(w['hwnd']) and not H.U.GetWindowLongW(w['hwnd'], -16) & 0x10000 and big(w) < .25 * max(map(big, o.values()), default=0) else w  # one that can be made as large as the screen is a window of its own, however small: the larger one may be a document of the person
+    return max((v for v in o.values() if not v.get('minimized')), key=big, default=w) if big(w) < .25 * max(map(big, o.values()), default=0) and not H.U.GetWindowLongW(w['hwnd'], -16) & 0x10000 and not H.menus(w['hwnd']) else w  # one that can be made as large as the screen is a window of its own, however small: the larger one may be a document of the person
 OWN = 'windows' if WIN else 'macos' if MAC else (os.environ.get('XDG_CURRENT_DESKTOP') or 'linux desktop').split(':')[-1].lower()  # what the system itself is kept under: on Linux each desktop has keys of its own
 NAMED.update({'macos': 'macOS', **{x.lower(): f'{x} desktop' for x in ('GNOME', 'KDE', 'Xfce', 'MATE', 'LXQt', 'X-Cinnamon')}})
 def program_of(name):  # (its key, its window when it is open)

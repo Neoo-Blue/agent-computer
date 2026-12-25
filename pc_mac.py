@@ -950,6 +950,7 @@ def shortcut(sign, mods, virtual, glyph):  # as it is pressed: Cmd+Shift+S
     if not k or not k.isprintable() or glyph == 28 or m & 24 == 24: return ''  # a key that few keyboards have, or one with fn: that one goes by its name
     return '+'.join([*(n for n, on in (('Control', m & 4), ('Alt', m & 2), ('Shift', m & 1), ('Cmd', not m & 8)) if on), k])
 MENU_ = tuple('AX' + n for n in 'Title Children MenuItemCmdChar MenuItemCmdModifiers MenuItemCmdVirtualKey MenuItemCmdGlyph'.split())
+SERVICES = set('Services|Dienste|Dịch vụ|Layanan|Palvelut|Perkhidmatan|Serveis|Servicii|Servicios|Servisler|Servizi|Serviços|Služby|Storitve|Szolgáltatások|Tjenester|Tjänster|Usluge|Usługi|Voorzieningen|Υπηρεσίες|Служби|Службы|שירותים|خدمات|सेवाएँ|บริการ|サービス|服务|服務|서비스'.split('|'))  # the menu with what other programs offer, in the languages of macOS. The system only fills it when somebody asks: that takes up to 3 s in every program
 def menus(h, secs=8):  # all that is in the menus of a program, without opening them. Not the first one, which belongs to the system: whoever clicks a row called Sleep does not mean the Sleep in there, and it tells what was opened lately. "Apple > Sleep" finds it all the same. -> [(word, [what is below])]. Behind a tab its keys. One question for each entry: one that has only just started takes long for every answer
     end = time.monotonic() + secs; patience(2)
     def sure(f, *a):
@@ -962,7 +963,7 @@ def menus(h, secs=8):  # all that is in the menus of a program, without opening 
         for k in [k for m in ms for k in sure(get, m, 'AXChildren') or []]:
             if time.monotonic() > end: break
             t, more, *z = sure(several, k, MENU_) or [None] * 6
-            if t := tidy(t): keys = shortcut(*z); out.append((t + (f'\t{keys}' if keys else ''), below(more, deep - 1) if more and deep else []))
+            if (t := tidy(t)) and not (more and deep == 4 and t in SERVICES): keys = shortcut(*z); out.append((t + (f'\t{keys}' if keys else ''), below(more, deep - 1) if more and deep else []))
         return out
     try: top = [sure(several, e, MENU_[:2]) for e in (sure(get, sure(get, app(pid(h)), 'AXMenuBar'), 'AXChildren') or [])[1:]]; return [(tidy(v[0]), below(v[1] or [], 4)) for v in top if v and tidy(v[0])]
     except TimeoutError: return []
