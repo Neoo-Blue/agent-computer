@@ -1,0 +1,55 @@
+{
+ "sequences": {
+  "to-front": {
+   "id": "4e938c04b2023431",
+   "about": "where to find Front: View",
+   "needs": [],
+   "steps": [
+    [
+     "click",
+     "*",
+     "View"
+    ],
+    [
+     "click",
+     "*",
+     "Front"
+    ]
+   ],
+   "roles": [
+    "menuitem",
+    "menuitem"
+   ],
+   "lang": "en",
+   "people": 1,
+   "worked": 0,
+   "failed": 0
+  },
+  "to-convert": {
+   "id": "7b28fe67800f50b6",
+   "about": "where to find Convert: File",
+   "needs": [],
+   "steps": [
+    [
+     "click",
+     "*",
+     "File"
+    ],
+    [
+     "click",
+     "*",
+     "Convert"
+    ]
+   ],
+   "roles": [
+    "menuitem",
+    "menuitem"
+   ],
+   "lang": "en",
+   "people": 1,
+   "worked": 0,
+   "failed": 0
+  }
+ },
+ "controls": []
+}

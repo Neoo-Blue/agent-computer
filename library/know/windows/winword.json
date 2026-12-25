@@ -1,0 +1,36 @@
+{
+ "sequences": {
+  "to-this-device": {
+   "id": "6c1b3ea01b51556a",
+   "about": "where to find This Device...: Insert > Pictures",
+   "needs": [],
+   "steps": [
+    [
+     "click",
+     "*",
+     "Insert"
+    ],
+    [
+     "click",
+     "*",
+     "Pictures"
+    ],
+    [
+     "click",
+     "*",
+     "This Device..."
+    ]
+   ],
+   "roles": [
+    "button",
+    "menuitem",
+    "menuitem"
+   ],
+   "lang": "en",
+   "people": 1,
+   "worked": 0,
+   "failed": 0
+  }
+ },
+ "controls": []
+}

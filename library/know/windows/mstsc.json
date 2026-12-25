@@ -1,0 +1,30 @@
+{
+ "sequences": {
+  "to-save-as": {
+   "id": "46b349c8f3f9dc8d",
+   "about": "where to find Save As...: General",
+   "needs": [],
+   "steps": [
+    [
+     "click",
+     "*",
+     "General"
+    ],
+    [
+     "click",
+     "*",
+     "Save As..."
+    ]
+   ],
+   "roles": [
+    "button",
+    "button"
+   ],
+   "lang": "en",
+   "people": 1,
+   "worked": 0,
+   "failed": 0
+  }
+ },
+ "controls": []
+}

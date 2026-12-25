@@ -1,0 +1,55 @@
+{
+ "sequences": {
+  "to-all-tasks": {
+   "id": "996576d731cefcd6",
+   "about": "where to find All Tasks: Action",
+   "needs": [],
+   "steps": [
+    [
+     "click",
+     "*",
+     "Action"
+    ],
+    [
+     "click",
+     "*",
+     "All Tasks"
+    ]
+   ],
+   "roles": [
+    "menuitem",
+    "menuitem"
+   ],
+   "lang": "en",
+   "people": 1,
+   "worked": 0,
+   "failed": 0
+  },
+  "to-export-list": {
+   "id": "efd7225698a72419",
+   "about": "where to find Export List...: All Tasks",
+   "needs": [],
+   "steps": [
+    [
+     "click",
+     "*",
+     "All Tasks"
+    ],
+    [
+     "click",
+     "*",
+     "Export List..."
+    ]
+   ],
+   "roles": [
+    "menuitem",
+    "menuitem"
+   ],
+   "lang": "en",
+   "people": 1,
+   "worked": 0,
+   "failed": 0
+  }
+ },
+ "controls": []
+}
