@@ -2,10 +2,11 @@
 
   blanks(parts)          parts: [['py' or 'do', text]]. ({name: how it was written}, the parts with the names in place of what was written)
   filled(names, parts, new)   the parts again, with NEW (lines of name = value) in place of what was there"""
-import ast, keyword, re
+import ast, io, keyword, re, tokenize
 DOES = re.compile(r'\b(Add\w*|Create\w*|Insert\w*|Execute\w*|Open\w*|New\w*|Save\w*|Set\w*|Append|Update|Delete|Rename|Run\w*|Close\w*|Quit|Copy\w*|Paste\w*|Apply\w*|Merge\w*|Import\w*|Export\w*|Transfer\w*|click|double|right|type|key|table|drag|draw|place|write|write_text|write_bytes)\s*\(')
-STAYS = {'Dispatch', 'DispatchEx', 'GetActiveObject', 'EnsureDispatch', 'getattr', 'setattr', 'hasattr', 'strftime', 'strptime', '__import__', 'print', 'show', 'look', 'key', 'wait'}
-LOOKS = {'print', 'show', 'look', 'tour', 'see', 'names', 'words', 'wait', 'sleep', 'len', 'str', 'repr'}
+STAYS = {'Dispatch', 'DispatchEx', 'GetActiveObject', 'EnsureDispatch', 'getattr', 'setattr', 'hasattr', 'strftime', 'strptime', '__import__', 'print', 'show', 'look', 'key', 'wait', 'press_key', 'there', 'see', 'text', 'wait_for', 'wait_for_element', 'js', 'dispatch_key'}
+LOOKS = {'print', 'show', 'look', 'tour', 'see', 'names', 'words', 'wait', 'sleep', 'len', 'str', 'repr', 'text', 'page_info', 'capture_screenshot', 'list_tabs', 'current_tab', 'there'}
+CODE = ('py', 'web')  # programs: for what is on the screen, and for the browser
 def does_something(code):  # looking, counting and printing need not be done again
     if DOES.search(code): return True
     try:
@@ -19,7 +20,7 @@ def needed(parts):  # what only looked is left out, unless something later goes 
         if k == 'do' and '<<' not in t:  # looking is needed once, at the end
             ls = t.split('\n'); word = lambda l: l.split(' ', 1)[0].lstrip('?'); t = '\n'.join(l for i, l in enumerate(ls) if word(l) not in ('see', 'text', 'shot', 'look', 'tour') or word(l) == 'look' and not keep and i == len(ls) - 1)
             if not t.strip(): continue
-        if k == 'py':
+        if k in CODE:
             try: tree = ast.parse(t)
             except SyntaxError: keep.append([k, t]); continue
             gives = {x.id for x in ast.walk(tree) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)} | {x.name for x in ast.walk(tree) if isinstance(x, (ast.FunctionDef, ast.ClassDef))} | {(y.asname or y.name).split('.')[0] for x in ast.walk(tree) if isinstance(x, (ast.Import, ast.ImportFrom)) for y in x.names}
@@ -55,8 +56,8 @@ def in_code(code, names, given, taken=()):  # takes them out of one program
             before = next((str(x.value) for x in n.args if isinstance(x, ast.Constant) and isinstance(x.value, str) and re.match(r'\w{2,24}$', x.value)), '')
             for i, x in enumerate(n.args):
                 if before and isinstance(x, (ast.List, ast.Tuple, ast.Dict)): walk(x, 'rows_' + before); continue  # the rows that go with that name
-                if who in STAYS or who == 'click' and i == 0 or who in ('type', 'table', 'drag', 'open') and i == 0 and len(n.args) > 1: continue
-                walk(x)
+                if who in STAYS or who == 'click' and i == 0 or who in ('type', 'table', 'drag', 'open', 'fill', 'fill_input', 'upload_file') and i == 0 and len(n.args) > 1: continue
+                walk(x, 'page' if who in ('new_tab', 'goto_url') else slug(n.args[0].value) if i and who in ('fill', 'fill_input') and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str) else '')  # called like the field it goes into
             for k in n.keywords: walk(k.value, k.arg or '')
             return
         if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name): walk(n.value, n.targets[0].id + '_'); return
@@ -95,7 +96,7 @@ def as_text(x):  # '' for rows, and for what has to be worked out first
     except (ValueError, SyntaxError): return ''
     return v if isinstance(v, str) else ''
 def in_steps(text, names, given, taken=()):  # and out of steps: what was typed, each called like the field it went into, which files were opened, and where these words stand once more
-    out = []; block = ''; lines = text.split('\n'); i = 0; path = lambda v: re.search(r'^[A-Za-z]:[\\/]|^~?/\w', v)
+    out = []; block = ''; lines = text.split('\n'); i = 0; into = ''; path = lambda v: re.search(r'^[A-Za-z]:[\\/]|^~?/\w', v)
     def blank(value, base):
         s = repr(value)
         if s in given and value != KEPT_OUT and (not base or re.sub(r'\d+$', '', given[s]) == base): return given[s]  # another field is another blank, though the same stood in it
@@ -112,20 +113,35 @@ def in_steps(text, names, given, taken=()):  # and out of steps: what was typed,
         if v == 'type' and len(p) > k:
             s, a, b = p[k]; field = plainly(p[k + 1][0]) if len(p) > k + 1 else ''
             if re.fullmatch(r'<<\w+', s) and (j := next((j for j in range(i, len(lines)) if lines[j].strip() == s[2:]), None)): out += [l, '{' + blank('\n'.join(lines[i:j]), slug(field)) + '}', lines[j]]; i = j + 1; continue
+            if not field and path(plainly(s)): field = plainly(p[1][0]) if k == 2 and ' ' in plainly(p[1][0]) else into  # the window that asks for it, or what was pressed last
             l = l[:a] + '{' + blank(plainly(s), slug(field)) + '}' + l[b:]
         elif v == 'table':
             ns = [(a, b, blank(plainly(s), 'row')) for s, a, b in p[k:] if s[:1] == '"' or '|' in s]
             for a, b, n in reversed(ns): l = l[:a] + '{' + n + '}' + l[b:]
         elif v == 'open':
-            for s, a, b in reversed(p[1:]): l = l[:a] + '{' + blank(plainly(s), '') + '}' + l[b:] if path(plainly(s)) else l
+            for s, a, b in reversed(p[1:]): l = l[:a] + '{' + blank(plainly(s), 'open_file' if re.search(r'\.\w{1,6}$', plainly(s)) else 'open_folder') + '}' + l[b:] if path(plainly(s)) else l
         elif entry and v in ('click', 'double', 'right') and len(p) > k: s, a, b = p[k]; l = l[:a] + '{' + blank(plainly(s), 'entry') + '}' + l[b:]
         def same(w):  # does that word stand for something that has a blank: the text itself, or the name of its file?
             return len(w) > 2 and (next((n for n, x in names.items() if as_text(x) == w), '') or next((f'{n}.{how}' for n, x in names.items() if (f := as_text(x)) and path(f) for how in ('name', 'stem') if part(f, how) == w), ''))
         q = pieces(l); q = q[1:] if q and q[0][0] == '?' else q
         for s, a, b in reversed(q[k - 1:] if v in ('wait', 'click', 'double', 'right', 'look', 'close', 'drag', 'mark') else q[1:2] if v in ('key', 'type', 'table', 'scroll', 'place', 'hover') and not block else []):
             if not re.fullmatch(r'\{[\w.]+\}', s) and (n := same(plainly(s))): l = l[:a] + '{' + n + '}' + l[b:]
+        if v in ('wait', 'click', 'double') and len(p) > k and plainly(p[k][0]).lower() not in ('still', 'idle') and plainly(p[1][0]).lower() != 'file': into = '' if path(plainly(p[k][0])) or re.search(r'\.\w{1,6}$|^\W*$', plainly(p[k][0])) else plainly(p[k][0])
         entry = False; out.append(l)
     return '\n'.join(out)
+def deeds(parts, most=6):  # what a job does, told by what is pressed in it, for one that nobody has given a name: "Edit > Rotate clockwise > Save as copy"
+    out = []
+    for k, t in parts:
+        if k == 'do':
+            entry = False
+            for l in t.split('\n'):
+                p = pieces(l.strip()); v = p[0][0].lstrip('?').lower() if p else ''
+                if l.strip() == '# entry': entry = True; continue
+                if v in ('click', 'double') and not entry and len(p) > 1: out.append(plainly(p[-1][0] if len(p) < 4 else p[2][0]))
+                entry = False
+        else: out += [a or b for _, a, b in re.findall(r"""\b(click|fill)\(\s*r?(?:"([^"\n]+)"|'([^'\n]+)')""", t)]
+    out = [x for x in dict.fromkeys(re.sub(r'[\s:.\u2026]+$', '', x.split('#')[0]) for x in out) if len(x) > 1 and not re.search(r'[\\/]|\.\w{2,4}$|^[\d\s,.+#-]+$', x)]
+    return ' > '.join(x[:32] for x in out[:most]) if len(out) > 1 else ''
 def part(f, how): f = re.split(r'[\\/]', f.rstrip('\\/'))[-1]; return f if how == 'name' else re.sub(r'(?<=.)\.\w{1,6}$', '', f)
 def without_secrets(kind, text):  # before a job is kept
     if kind != 'do':
@@ -145,15 +161,21 @@ def without_secrets(kind, text):  # before a job is kept
         out.append(l)
     return '\n'.join(out)
 def blanks(parts):
-    names, given, out = {}, {}, []; taken = {x for k, t in parts if k == 'py' for x in re.findall(r'[^\W\d]\w*', t)}  # no name that means something in any of its programs
+    names, given, out = {}, {}, []; taken = {x for k, t in parts if k in CODE for x in re.findall(r'[^\W\d]\w*', t)}  # no name that means something in any of its programs
     for k, t in needed(parts):
-        if k == 'py':
+        if k in CODE:
             try: out.append([k, in_code(t, names, given, taken)])
             except (SyntaxError, ValueError): return {}, parts
         else: out.append([k, in_steps(t, names, given, taken)])
-    order = sorted(names, key=lambda n: min((t.find(n) + 10 ** 6 * i for i, (_, t) in enumerate(out) if re.search(rf'\b{n}\b', t)), default=0)); return {n: names[n] for n in order}, out
+    order = sorted(names, key=lambda n: min((m.start() + 10 ** 6 * i for i, (k, t) in enumerate(out) if (m := re.search((r'\{' if k == 'do' else r'\b') + n + r'\b', t))), default=0)); return {n: names[n] for n in order}, out
+def as_written(new):  # 'C:\Users\me' as everybody writes it: for Python that is no text at all, or another one (\n, \t). A place on the disk is taken as it stands
+    rows = [f'{m[1]}{m[3]!r}' if (m := re.fullmatch(r"""(\s*\w+\s*=\s*)(['"])([A-Za-z]:\\(?!\\)[^'"]*)\2\s*""", l)) else l for l in new.split('\n')]; new = '\n'.join(rows)
+    try: found = [t for t in tokenize.generate_tokens(io.StringIO(new).readline) if t.type == tokenize.STRING and re.match(r"""(['"])[A-Za-z]:\\(?!\\)""", t.string) and t.start[0] == t.end[0]]
+    except (tokenize.TokenError, IndentationError, SyntaxError): return new
+    for t in reversed(found): i = t.start[0] - 1; rows[i] = rows[i][:t.start[1]] + repr(t.string[1:-1]) + rows[i][t.end[1]:]
+    return '\n'.join(rows)
 def filled(names, parts, new):
-    given = {}; change = {}
+    given = {}; change = {}; new = as_written(new)
     if new.strip():
         for n in ast.parse(new).body:
             if not isinstance(n, ast.Assign) or len(n.targets) != 1 or not isinstance(n.targets[0], ast.Name): raise ValueError(f'line {n.lineno}: only lines like name = value')
@@ -179,14 +201,14 @@ def filled(names, parts, new):
             try: was = ast.literal_eval(v)
             except (ValueError, SyntaxError): continue
             if (new_ := deep(was)) != was: given[n] = repr(new_)
-        lost = [x for x in change if x not in used and not any(re.search(edge(x), re.sub(r'\b(' + '|'.join(names) + r')\b', ' ', t) if k == 'py' and x in names else t) for (k, _), t in zip(parts, bare))]
+        lost = [x for x in change if x not in used and not any(re.search(edge(x), re.sub(r'\b(' + '|'.join(names) + r')\b', ' ', t) if k in CODE and x in names else t) for (k, _), t in zip(parts, bare))]
         for x in [x for x in lost if x in names]: given.setdefault(x, repr(change[x])); lost.remove(x)  # one of the blanks, called by its name
         if lost: raise ValueError(f'{", ".join(map(repr, lost))} does not stand in it, as a word of its own')
     if miss := [n for n, v in names.items() if KEPT_OUT in v and n not in given]: raise ValueError(f'{", ".join(miss)}: such a thing is never kept, so it has to be given')
     now = {**names, **given}; out = []
     if change:
         def turned(k, t):
-            if k == 'py': return rx.sub(lambda m: m[0] if m[0] in names else change[m[0]], t)
+            if k in CODE: return rx.sub(lambda m: m[0] if m[0] in names else change[m[0]], t)
             rows = []
             for l in t.split('\n'):
                 for s, a, b in reversed(pieces(l)[1:]):
@@ -195,7 +217,7 @@ def filled(names, parts, new):
             return '\n'.join(rows)
         parts = [[k, turned(k, t)] for k, t in parts]
     for k, t in parts:
-        if k == 'py':
+        if k in CODE:
             use = [n for n in now if re.search(rf'(?<![\w.]){n}(?!\w)', t)]; dates = 'from datetime import date, datetime, timedelta\n' if any(re.search(r'(?<![\w.])(date|datetime|timedelta)\(', given.get(n, '')) for n in use) else ''
             out.append([k, dates + (re.sub(r'(?<![\w.])(' + '|'.join(sorted(map(re.escape, use), key=len, reverse=True)) + r')(?!\w)', lambda m: now[m[1]], t) if use else t)])  # each back at its place: there everything that it needs is known already
         else:

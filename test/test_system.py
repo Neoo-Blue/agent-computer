@@ -15,7 +15,8 @@ try:
         ps(f"'x' > '{D}\\b.txt'"); ok('> writes UTF-16', (D / 'b.txt').read_bytes()[:2] == b'\xff\xfe'); ps(f"'x' | Out-File -Encoding utf8 '{D}\\c.txt'"); ok('Out-File -Encoding utf8 does not', b'\0' not in (D / 'c.txt').read_bytes())
         ok('&& does not exist', ps('echo 1 && echo 2')[0] != 0); ok('curl is not curl', 'Invoke-WebRequest' in ps('(Get-Alias curl).Definition')[1]); ok('curl.exe is', ps('curl.exe --version')[0] == 0)
         ps(f'Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile("{D}\\a.txt", "OnlyErrorDialogs", "SendToRecycleBin")'); ok('the line for the bin takes the file away', not (D / 'a.txt').exists())
-        ok('and it is in the bin', 'a.txt' in ps("(New-Object -ComObject Shell.Application).Namespace(10).Items() | % { $_.Name + ' ' + $_.Path }")[1] or 'a' in ps("(New-Object -ComObject Shell.Application).Namespace(10).Items() | % { $_.Name }")[1].split())
+        ours = ps(f"$b = (New-Object -ComObject Shell.Application).Namespace(10); $b.Items() | ? {{ $b.GetDetailsOf($_, 1) -eq '{D}' }} | % {{ $_.Path }}")[1].split('\n'); ok('and it is in the bin', len(ours) == 1 and '$R' in ours[0], ours)
+        for x in ours: [pathlib.Path(y).unlink(missing_ok=True) for y in (x.strip(), x.strip().replace('\\$R', '\\$I')) if '$Recycle.Bin' in y]  # it is the bin of a person: nothing of ours stays in it
         with open(D / 'open.txt', 'w') as f:
             try: os.remove(D / 'open.txt'); gone = True
             except PermissionError: gone = False
