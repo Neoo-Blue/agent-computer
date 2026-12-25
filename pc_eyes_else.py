@@ -72,6 +72,7 @@ KEYS_BEHIND = re.compile(r'(.*\S)\s+((?:(?:Ctrl|Strg|Alt|Shift|Umschalt|Meta)\+)
 def _finish(n, full):  # what only this side knows: which shortcut stands in the name, and the words that pc expects
     if n['role'] == 'tab' and n['name']: n['name'] = MEMORY.sub('', n['name'])
     if n['role'] == 'menuitem' and (m := KEYS_BEHIND.match(n['name'] or '')): n['name'] = m[1]; full and n.setdefault('keys', m[2])
+    if n['role'] == 'switch' and {'collapsed', 'expanded'} & set(n['states']) and n['name'] and (b := n['bounds'])['width'] > 8 * b['height'] > 0: b['width'] = min(b['width'], int((1.5 + .5 * len(n['name'])) * b['height']))  # a part that folds out: only its arrow and its words take a click, not the empty line behind them
     if full: n.setdefault('keys', None); n.setdefault('letters', None); n.setdefault('most', None)
     return n
 def _useful(n): return n['role'] in INTERACTIVE or bool(set(n['available_actions']) - {'ScrollTo', 'SetFocus', 'Scroll'})
@@ -81,7 +82,7 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
     while level:
         left = end - time.monotonic()
         if left <= .02 or len(got) >= limit: out.cut = 'time' if left <= .02 else 'limit'; break
-        try: r = S.look(level, full, left, off, menus, panes=panes)
+        try: r = S.look(level, full, left, off, bool(menus), panes=panes)
         except TimeoutError:
             if not got: raise
             out.cut = 'time'; break
@@ -89,10 +90,13 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
         for e, (n, kids) in zip(level, r):
             if not n or n['cls'] == '28' and 'offscreen' in n['states'] and n['bounds'] in open_: continue  # a tab of Firefox behind the one that is open: it lies in the same place
             if n.pop('long', False): kids = S.in_sight(e, off, min(.8, max(.1, end - time.monotonic())))  # of thousands only those that can be seen
-            if n['role'] in ('menu', 'menuitem') and not menus and e not in tops: kids = []  # what is in a closed menu nobody sees, though some say it can be seen. An open one is a window of its own
+            if n['role'] in ('menu', 'menuitem') and e not in tops and (not menus or menus == 'open' and not {'selected', 'expanded', 'focused'} & {*n['states']}): kids = []
+            if menus == 'open' and n['role'] in ('document', 'table', 'list', 'listbox', 'tree', 'canvas', 'textfield', 'combobox', 'dialog') and e not in tops: kids = []  # no menu bar in there  # what is in a closed menu nobody sees, though some say it can be seen. An open one is a window of its own
             got[e] = n; under[e] = kids = [k for k in kids if k not in seen]; seen.update(kids); deeper += kids
             if n['cls'] == '49' and 'offscreen' not in n['states'] or e in panes and n['role'] not in ('tab', 'tablist'): panes.update(kids)
         level = deeper[:limit]
+    bars = [e for e, n in got.items() if n['role'] == 'menubar']; hidden = [e for e in bars if 'offscreen' in got[e]['states']]  # LibreOffice tells of its menu bar twice: as GTK shows it, and as it would paint it itself, which nobody sees
+    if len(hidden) < len(bars): got = {e: n for e, n in got.items() if e not in hidden}
     _flow(got, under, off, max(.05, min(1, end - time.monotonic())))
     for e, n in got.items():
         if n['cls'] == '12' and n['name']:  # the parts of a date. In Chrome each is called "Month Birthday", in Firefox only "Month"
@@ -138,10 +142,13 @@ def _menu(h, s, limit, end, full):  # a menu tells its entries as part of the wi
     tops = S.tops(h)
     if tops: return _walk(tops, h, limit, end, full, menus=True, keep=lambda n: n['role'] != 'window')
     out = Nodes(); l, t, r, u = s.x - 2, s.y - 2, s.x + s.w + 2, s.y + s.t + 2; lies = lambda n: (b := n['bounds'])['width'] > 0 and l <= b['x'] and t <= b['y'] and b['x'] + b['width'] <= r and b['y'] + b['height'] <= u
-    for v in S.stack():
-        if v.pid != s.pid or v.kind not in ('window', 'dialog', 'tool') or not (tops := S.tops(v.h)): continue
-        some = _walk(tops, v.h, limit, end, full, keep=lambda n: n['role'] in ('menu', 'menuitem', 'option', 'treeitem', 'cell', 'separator', 'button', 'textfield') and lies(n))
-        if len(some) > len(out): out = some
+    own = S.owner(h); all_ = [v for v in S.stack() if v.pid == s.pid and v.kind in ('window', 'dialog', 'tool')]; all_ = [v for v in all_ if v.h == own] or all_
+    for roles in (('menu', 'menuitem', 'separator'), ('menu', 'menuitem', 'option', 'treeitem', 'cell', 'separator', 'button', 'textfield')):  # GTK keeps the entries of an open menu below the word that opened it. Only without any the rest counts, for a toolbar may lie under the menu
+        for v in all_:
+            if not (tops := S.tops(v.h)): continue
+            some = _walk(tops, v.h, limit, end, full, menus='open' if len(roles) == 3 else False, keep=lambda n: n['role'] in roles and lies(n))
+            if len(some) > len(out): out = some
+        if any(n['role'] != 'separator' for n in out): break
     return out
 def tree(hwnd, limit=4000, secs=4.0, view='useful', full=False):
     """The controls of a window: ref_id, role, name, value, states, bounds, available_actions, depth, aid, cls, up (place of the parent in the list).
@@ -221,6 +228,25 @@ def inside(ref_id, secs=1.0, most=80):  # what lies in a control: the line to ty
     return [n for n in r if not n['ref_id'] or n['ref_id'].element != e][:most]
 def find(hwnd, name, secs=2.0, most=12, by='Name'):  # the controls of a window with exactly this name, upper and lower case alike
     q = name.lower(); return [{**n, 'up': None, 'depth': 0} for n in tree(hwnd, secs=secs) if (n['ref_id'] or n['aid'] == 'RootWebArea') and (n['name' if by == 'Name' else 'aid'] or '').lower() == q][:most]
+def entry(hwnd, names, secs=1.5):
+    """The entry of a menu that nobody has opened: NAMES from the word in the bar down to its own. Programs here let it be pressed as it is, which takes neither the mouse nor any unfolding. None when there is no such thing, or when it is switched off: many a program looks only when the menu is opened at what can be used now"""
+    import pc_hands_else as hands
+    if not getattr(S, 'presses', lambda h: True)(_handle(hwnd)): return None
+    h = _handle(hwnd); bare = lambda s: (m[1] if (m := KEYS_BEHIND.match(s or '')) else s or '').lower().rstrip(' .\u2026')
+    def work():
+        at = next((e for e, n in hands.bar(h) if bare(n['name']) == bare(names[0])), None); n = None
+        for name in names[1:]:
+            kids = S.look([at], False, secs, (0, 0), True)[0][1] if at else []; at = None
+            for _ in range(2):  # some put another one in between that has no name
+                r = S.look(kids, False, secs, (0, 0), True) if kids else []; hit = next(((e, m) for e, (m, _) in zip(kids, r) if m and m['role'] != 'separator' and bare(m['name']) == bare(name)), None)
+                if hit: at, n = hit; break
+                kids = [k for m, ks in r if m and not m['name'] for k in ks]
+            if not at: return None
+        return at, n
+    try: got = asked(work)
+    except Eyes: return None
+    if not got or not got[1] or 'disabled' in got[1]['states'] or not got[1]['available_actions']: return None
+    e, n = got; n.pop('ifs', None); n.pop('n', None); n.pop('long', None); n.pop('flow', None); n.update(ref_id=_ref(e, h), depth=0, up=None, closed=True, bounds=_box((0, 0, 0, 0))); return _finish(n, False)
 def where(ref_id, secs=1.0):
     e, h = _find(ref_id); b = asked(S.box, e, S.shift(h))
     if not b: raise Eyes('STALE_REF', SAYS['STALE_REF'])

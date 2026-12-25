@@ -945,6 +945,11 @@ reset(z); H.LAST[0] = time.time() - 60; t0 = time.time(); r = step('type', 'No s
 ph = Window('photos.exe', 'lamp.png', Control('button', 'Edit', 60)); pk = Window('pickerhost.exe', 'Save As', Control('textfield', 'File name:', 60, 'lamp.png'), Control('button', 'Save', 300), cls='#32770'); reset(pk, ph); OWNER[pk.h] = ph.h
 check('a window that hangs on that of an app belongs to it', [w['app_name'] for w in pc.matching('photos', pc.windows())], ['pickerhost.exe', 'photos.exe']); r = step('type', 'photos', 'C:\\x\\new.png', 'File name:'); check('and is written in under the name of the app', (r[:2], pk.c[0].value), ('ok', 'C:\\x\\new.png')); OWNER.clear()
 
+# a program that is one single dialog is no welcome that has to be gone past
+if pc.WIN:
+    w = Window('dxdiag.exe', 'DirectX Diagnostic Tool', Control('button', 'Next Page', 60), Control('button', 'Save All Information...', 100), Control('button', 'Exit', 140), cls='#32770'); reset(w); pc.gone_past(w.row(), 2); check('nothing is pressed in a program that is a dialog itself', presses(), [])
+    w = Window('rundll32.exe', 'Sound', Control('button', 'OK', 60), Control('button', 'Cancel', 100), cls='#32770'); reset(w); pc.gone_past(w.row(), 2); check('and its OK does not close it', (presses(), w.open), ([], True))
+
 # a slider that takes no number from outside is moved with the keys, step by step
 CAN['slider'] = ['SetFocus', 'SetValue', 'TypeText']; sl = Control('slider', 'Volume', 10, '10', takes=False); w = Window('tune.exe', 'Tune', sl); press_ = H.press
 def notch(h, c, mine=False): v = int(sl.value); sl.value = str({'home': 0, 'end': 50, 'right': min(50, v + 2), 'left': max(0, v - 2)}.get(c, v)); return True
