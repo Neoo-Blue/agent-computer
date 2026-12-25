@@ -1595,7 +1595,7 @@ def studied(name, want=''):  # one call, and it is known: opened, all its menus 
             if map_of(app).get('items') or time.time() - t0 > 12: break
             time.sleep(.6); w = next((v for v in windows() if v['id'] == w['id']), None) or OPENED.get(name) or w  # some put another window in the place of their first one
         said_ and print(f'(its menus could not be read: {said_})')  # what the web knows is there all the same
-    k = map_of(app); there_ = I.inside(exe) if exe and not host_of(w) else {'dialogs': [], 'keys': []}; named = {clean(e[0]) for e in k.get('items', {}).values()}; e = where_known(app, want, 10) if want else []; peeks = []
+    k = map_of(app); there_ = I.inside(exe) if exe and not (w and host_of(w)) else {'dialogs': [], 'keys': []}; named = {clean(e[0]) for e in k.get('items', {}).values()}; e = where_known(app, want, 10) if want else []; peeks = []
     asks = k.setdefault('asks', {}); fresh_ = []; slow_ = 0
     for x in [x for x in e[:4] if x[0].endswith(('...', '\u2026'))][:0 if like else 2]:
         if x[0] in asks: peeks.append(asks[x[0]])
@@ -4208,7 +4208,8 @@ def opened(a):
 STARTS = {}  # under which name a program was opened here: {its key: that name}
 UNTOUCHED = {}  # windows that were opened only to learn: {window: (when, its process, by which name)}
 def opened_(a):
-    a = [*a]; k = load(MAPS / f'{clean(a[0]).removesuffix(".exe")}.json', {}) if NAT and not re.search(r'[\\/:]', a[0]) else {}  # the name of a program, never a file that lies beside something
+    a = [*a]; a = [a[2], a[0], *a[3:]] if len(a) > 2 and a[1].lower() == 'with' and os.path.exists(a[0]) else a  # open FILE with PROGRAM
+    k = load(MAPS / f'{clean(a[0]).removesuffix(".exe")}.json', {}) if NAT and not re.search(r'[\\/:]', a[0]) else {}  # the name of a program, never a file that lies beside something
     if k.get('start') and clean(k['start']) != clean(a[0]): a[0] = k['start']
     arrives(a[0])
     for i, (at, p, n) in list(UNTOUCHED.items()):  # it was opened a moment ago to be learned, and nobody has done anything in it: this one, not another

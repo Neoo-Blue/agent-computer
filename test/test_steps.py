@@ -950,6 +950,14 @@ if pc.WIN:
     w = Window('dxdiag.exe', 'DirectX Diagnostic Tool', Control('button', 'Next Page', 60), Control('button', 'Save All Information...', 100), Control('button', 'Exit', 140), cls='#32770'); reset(w); pc.gone_past(w.row(), 2); check('nothing is pressed in a program that is a dialog itself', presses(), [])
     w = Window('rundll32.exe', 'Sound', Control('button', 'OK', 60), Control('button', 'Cancel', 100), cls='#32770'); reset(w); pc.gone_past(w.row(), 2); check('and its OK does not close it', (presses(), w.open), ([], True))
 
+# what is known is told at once, and the program is opened while it is read
+import contextlib; reset(); H.apps = staticmethod(lambda: [('Sheets', 'sheets')]); pc.MAPS.mkdir(exist_ok=True); pc.store(pc.MAPS / 'sheets.json', {'items': {'save': ['Save', 'menuitem', [['File', 'menu']], 'ctrl+s', ''], 'print': ['Print...', 'menuitem', [['File', 'menu']], 'ctrl+p', '']}, 'lang': pc.tongue_(), 'at': time.time(), 'tabs': 0, 'menus': 1, 'exe': str(pathlib.Path(sys.executable))}); pc.L.HERE.lane = pc.L.Lane(); out = io.StringIO(); t0 = time.time(); said = ''
+try:
+    with contextlib.redirect_stdout(out): pc.studied('sheets', 'save under a new name')
+except Exception as e: said = f'{type(e).__name__}: {e}'
+finally: pc.L.HERE.lane = None
+check('a program that is known is told at once', (said, 'is being opened now' in out.getvalue(), 'Save' in out.getvalue(), time.time() - t0 < 3, [x[1] for x in pc.AFTER_CALL if x[0] is None]), ('', True, True, True, ['sheets'])); pc.AFTER_CALL.clear(); pc.MEANWHILE.clear(); pc.store(pc.MAPS / 'sheets.json', {}); pc.MENU.unlink(missing_ok=True)
+
 # a slider that takes no number from outside is moved with the keys, step by step
 CAN['slider'] = ['SetFocus', 'SetValue', 'TypeText']; sl = Control('slider', 'Volume', 10, '10', takes=False); w = Window('tune.exe', 'Tune', sl); press_ = H.press
 def notch(h, c, mine=False): v = int(sl.value); sl.value = str({'home': 0, 'end': 50, 'right': min(50, v + 2), 'left': max(0, v - 2)}.get(c, v)); return True
