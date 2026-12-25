@@ -49,6 +49,8 @@ class E:
         if not w: raise Fail('that window is closed', 'WINDOW_NOT_FOUND')
         return [c.node() for c in w.c if not c.gone]
     def find(h, name, secs=2.0, most=12): return [n for n in E.tree(h) if (n['name'] or '').lower() == name.lower()]
+    def far(h, secs=2.0): return []
+    def entries(ref, *a): return []
     def popups(pid): return [w.h for w in PC.windows if w.open and w.pid == pid and w.cls == 'menu']
     def hints(pid): return []
     def box(h): return dict(win(h).b)
@@ -80,6 +82,8 @@ class H:
     DOWN = {}; WHO = [lambda: None]; SHARED = [lambda: False]; BARE = [False]
     def let_go(*names, of=None): PC.did.append('let go')
     def loose_pointer(): return False
+    def of_root(p): return False
+    def on_path(n): return None
     def by_hand(secs=1.0): return False
     def hear(needed): pass
     def tap_at(h, x, y, which='left', count=1, secs=.02): PC.did.append(f'tap {x},{y}')
@@ -190,7 +194,7 @@ class H:
     def give_cursor(h, c): return False
     def free_board(most=.04): pass
     SHARED = [lambda: False]
-OWNER = {}; AGAIN = []; pc.NAT = True; pc.E = E; pc.H = H; pc.reads = lambda w, want=None: []; pc.ask = lambda q, *yes: PC.asked.append(q) or (PC.answer if PC.answer in yes else 'No'); pc.library = lambda *a, **k: None; pc.beside = lambda *a: None
+OWNER = {}; AGAIN = []; pc.NAT = True; pc.E = E; pc.H = H; pc.each_once = lambda: pc.LOOKED_AT; pc.reads = lambda w, want=None: []; pc.ask = lambda q, *yes: PC.asked.append(q) or (PC.answer if PC.answer in yes else 'No'); pc.library = lambda *a, **k: None; pc.beside = lambda *a: None
 def step(*t, secs=.4):
     out, sys.stdout = sys.stdout, io.StringIO()
     try: return pc.step(list(t), secs)[0]

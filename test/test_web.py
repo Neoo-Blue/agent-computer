@@ -65,7 +65,7 @@ threading.Timer(.4, lambda: W.STOP.__setitem__(0, nobody)).start(); t = time.tim
 go(code('form.html', 'print(js("document.title"))'), 'a page', 'Form'); t = time.time(); b.post('Page.crash', b.here()); go('wait_for_load()\nprint(js("document.title"))', 'a page that has broken down is there again by itself', '^Form$'); say_('and that is noticed at once', time.time() - t < 8, f'{time.time() - t:.1f} s')
 many_ = [b.make() for _ in range(15)]; n_ = b.tidy(set(many_[:9])); say_('old pages are closed when there are many, but not those that somebody still needs', n_ <= 9 and len(b.tabs()) >= 12 and all(x in {q['targetId'] for q in b.tabs()} for x in many_[9:]), f'{n_}, {len(b.tabs())}')
 second.shut_ = second.w.shut(); W.ALL.discard(second)
-for q in b.tabs()[1:]: b.call('Target.closeTarget', targetId=q['targetId'])
+for q in b.tabs()[1:]: b.going.add(q['targetId']); b.call('Target.closeTarget', targetId=q['targetId'])
 b.sessions.clear(); b.tab = None; b.here(); W.run('close_tab()', b, pictures=str(T)); say_('the last page is closed: another one stays, and with it the browser', len(b.tabs()) == 1)
 seen_ = '\nprint(json.dumps(js(' + repr('[...CSS.highlights.get("pc")].map(x=>[x.toString().replace(/\\s+/g," "),x.getBoundingClientRect()]).map(([t,q])=>[t,q.top>0&&q.bottom<innerHeight])') + ')))'
 go(code('report.html', 'print(mark("More than 43 million"))' + seen_), 'the place where a number stands is shown and marked, over the borders of its parts', r'has reached more than 43 million in 2025.*"more than 43 million", true')

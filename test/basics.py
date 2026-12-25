@@ -44,7 +44,8 @@ def state(): return until(lambda: json.loads(STATE.read_text('utf-8-sig')))  # w
 def is_(key, want, secs=3): return until(lambda: (want(state()[key]) if callable(want) else state()[key] == want), secs)
 def last(want, secs=3): return until(lambda: any(want in x for x in state()['log'][-6:]), secs)
 def begin():
-    if not WIN: p = subprocess.Popen(['/usr/bin/python3', str(HERE / 'window_gtk.py'), str(STATE)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); assert until(lambda: STATE.exists(), 25), 'the window of the exam did not come up'; time.sleep(.5); return p
+    if sys.platform == 'darwin': subprocess.run(['swiftc', '-O', str(HERE / 'window_mac.swift'), '-o', str(D / 'window')], check=True, stderr=subprocess.DEVNULL)
+    if not WIN: p = subprocess.Popen([str(D / 'window'), str(STATE)] if sys.platform == 'darwin' else ['/usr/bin/python3', str(HERE / 'window_gtk.py'), str(STATE)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); assert until(lambda: STATE.exists(), 25), 'the window of the exam did not come up'; time.sleep(.5); return p
     f = D / 'window.ps1'; f.write_text(WINDOW, 'utf-8-sig'); p = subprocess.Popen(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(f), str(STATE)], creationflags=0x08000000); assert until(lambda: STATE.exists(), 25), 'the window of the exam did not come up'; time.sleep(.5); return p
 
 def controls():
@@ -121,7 +122,7 @@ def system():
     v = pc('volume').split(); r = pc('volume', 23); check('how loud the computer is', 'volume 23' in r or 'no loudspeaker' in r, r)
     if v[0] == 'volume' and v[1].strip(',').isdigit(): pc('volume', v[1].strip(','))
     pc('clip', 'Gr\u00fc\u00dfe \u4f60\u597d \U0001F600'); r = pc('clip'); check('the clipboard, there and back', r.strip() == 'Gr\u00fc\u00dfe \u4f60\u597d \U0001F600', r); r = pc('see', 'taskbar', *(('start',) if WIN else ())); check('the taskbar', ('Start' if WIN else 'button') in r, r); r = pc('see', 'desktop'); check('the desktop', 'Desktop' in r or 'option' in r or 'listbox' in r, r)
-    if not WIN: r = pc('key', 'windows', 'win+l'); return check('the computer is not locked', 'would lock' in r, r)
+    if not WIN: r = pc('key', 'windows', 'control+cmd+q' if sys.platform == 'darwin' else 'win+l'); return check('the computer is not locked', 'would lock' in r, r)
     before = pc('see').count('explorer.exe'); r = pc('key', 'windows', 'win+e'); n = until(lambda: pc('see').count('explorer.exe') > before, 6); check('keys for Windows itself: win+e', n, r)
     if n: r = next((l.split(': ', 1)[1] for l in pc('see').splitlines() if l.startswith('explorer.exe') and '(in front)' in l), ''); r and pc('close', r.replace('  (in front)', ''))
     r = pc('key', 'windows', 'win+l'); check('the computer is not locked', 'would lock' in r, r)
