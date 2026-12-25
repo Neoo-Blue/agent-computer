@@ -19,7 +19,7 @@
   APP may also be taskbar, desktop or tray (the hidden symbols beside the clock); pc key windows win+e  presses keys for Windows itself, also volumeup, play, nexttrack
   pc restart APP             a program that is stuck: closes it with alt+f4 or ends it, and starts it again. Steps do this by themselves when a program freezes
   pc text APP [FIELD]        all the text where the cursor is, or in FIELD
-  pc look [APP]              see it: the answer is a picture of the window (of the one in front, or of the whole screen: pc look screen). X,Y in click and drag are read from it, whatever is looked at afterwards
+  pc look [APP|FILE]         see it: the answer is a picture of the window (of the one in front, or of the whole screen: pc look screen; or what is in a picture or PDF: pc look plan.pdf). X,Y in click and drag are read from it, whatever is looked at afterwards
   pc look APP X,Y,W,H        a part of it, enlarged: points on it are +X,Y                pc look APP 6 .5   six pictures, one every half second, for what moves
   pc look APP marks          a number on everything that can be pressed, then pc click APP '#12'      pc shot [APP]   only save a picture, as large as the window, and print its path
   pc tour APP [NAME ..] [back=NAME]   goes through all pages of a window (tabs, the list at the side of settings; or the ones you name) as fast as they come, and answers with a picture of each on one sheet, and what is on them
@@ -701,7 +701,25 @@ def not_black(take, w):  # a window that has just come up may not have been draw
     im = take(w); end = time.time() + .8
     while w is not None and max(b for _, b in im.convert('RGB').getextrema()) < 12 and time.time() < end: time.sleep(.12); im = take(w)
     return im
-def looked(a):  # look [APP|screen] [X,Y,WIDTH,HEIGHT] [HOW MANY [EVERY .. SECONDS]] [marks]
+def file_in(a):  # does one of these words name a file that can be looked at: /tmp/plan.pdf, plan.pdf
+    import pc_save as V
+    for x in a:
+        f = pathlib.Path(x).expanduser(); f = f if f.is_absolute() else pathlib.Path(L.me().cwd or os.getcwd()) / f; kind = f.suffix[1:].lower(); shows = kind == 'pdf' or V.SORT.get(kind) == 'picture'
+        if not re.search(r'[\\/]', x) and not (shows and f.is_file()): continue
+        if not f.is_file(): raise Fail(f'there is no file {f}', 'NOT_THERE')
+        if not shows: raise Fail(f'of a file only a picture or a PDF can be shown as it is. For {f.name}: open "{f}", then look')
+        return f
+def file_shown(f, first=1, most=6):  # look FILE [FROM PAGE]: what came out, not the window that it was made in
+    import pc_save as V; pics = p if (p := getattr(top_(), 'pics', None)) is not None else []
+    if f.suffix.lower() != '.pdf':
+        from PIL import Image
+        with Image.open(f) as im: z = im.convert('RGBA'); im = Image.new('RGBA', z.size, 'white'); im.alpha_composite(z); pics.append((im.convert('RGB'), f'{f.name}: {im.width} x {im.height}', 3, [])); print(f'({f.name}: {im.width} x {im.height} pixels)'); return
+    try: n, _, got = V.pdf(f, first, most)
+    except ImportError: raise Fail(f'PDFs cannot be shown here: pypdfium2 is missing. pc update brings it. Until then: open "{f}", then look') from None
+    if not got: raise Fail(f'{f.name} has {n} pages')
+    pics += [(im, f'{f.name}, page {i} of {n}', 1, []) for i, im in enumerate(got, first)]; print(f'({f.name}: ' + (f'page {first} of {n}' if len(got) == 1 else f'pages {first} to {first + len(got) - 1} of {n}') + (f'. The next ones: look "{f}" {first + len(got)}' if first + len(got) <= n else '') + ')')
+def looked(a):  # look [APP|screen] [X,Y,WIDTH,HEIGHT] [HOW MANY [EVERY .. SECONDS]] [marks], or look FILE [FROM PAGE]
+    if f := file_in(a): return file_shown(f, max(1, int(a[-1])) if a[-1].isdigit() else 1)
     a = list(a); marks = 'marks' in a and not a.remove('marks'); box = next((x for x in a if re.fullmatch(r'\+?\d+,\d+,\d+,\d+', x)), None); nums = []
     if box: a.remove(box)
     while a and len(nums) < 2 and re.fullmatch(r'\d*\.?\d+', a[-1]): nums.insert(0, float(a.pop()))
@@ -807,7 +825,7 @@ def answered(a, text, want):  # a call whose answer is a picture: what was print
     l.out = l.err = said = Said()
     try:
         code = called(a, text)
-        for w in ([want, []] if want else [[]]) if want is not False and not l.pics and not wanted() else []:  # it stopped before it came to that: what there is now is what has to be seen
+        for w in ([want, []] if want and not any(re.search(r'[\\/]|\.\w{3,4}$', x) for x in want) else [[]]) if want is not False and not l.pics and not wanted() else []:  # it stopped before it came to that: what there is now is what has to be seen
             try: looked(w); break
             except Fail: pass
             except Exception as e: print(f'no picture: {type(e).__name__}: {e}')
@@ -1769,7 +1787,11 @@ def peeked(w, e):  # what is asked in the window that this command opens: it is 
 def commands_of(k): return [(str(x[0]), [str(u[0]) for u in x[2] or []]) for x in k.get('items', {}).values()]
 def one_step(k, a):  # what comes at the end of nearly every job
     import pc_save as V
-    if not WIN and V.ways(commands_of(k), 'xyz'): print(f'- Saving or exporting is ONE step, the ending says the kind: save {a} "/path/name.png". It finds the command, the kind, the name, answers what is asked, and tells what the file holds')
+    if not WIN and V.ways(commands_of(k), 'xyz'): print(f'- Saving or exporting is ONE step, the ending says the kind: save {a} "/path/name.png". It finds the command, the kind, the name, answers what is asked, and tells what the file holds. The line look "/path/name.png" after it (or .pdf) shows the file itself')
+def asks_first(w):  # a question stands where the program should be: what is to become of the letters that were open when it crashed. What it says and offers, or ''. Its two buttons are not what the program can do
+    if not NAT or WIN or not a_dialog(w): return ''  # on Windows many a program is such a window itself
+    t = tree(w); b = [c for c in t if c['role'] in ('button', 'splitbutton') and clean(c.get('name')) not in FRAME]
+    return '\n'.join('  ' + x for x in listed(t, 24)) if 0 < len(b) < 5 and any(c['role'] in ('statictext', 'label', 'text', 'paragraph') and len(str(c.get('name') or '')) > 20 for c in t) and not any(c['role'] in ({*FIELDS} - {'cell'} | {'menu', 'menubar', 'menuitem', 'menubutton', 'tab', 'switch', 'checkbox', 'radiobutton'}) for c in t) else ''
 def handed_over(w, app, most=3600):  # what is known of a program, the moment it is there: whoever has learned it once begins at once
     k = map_of(app); a = short(w)
     if not k.get('items') or k.get('lang') != tongue_(): return False
@@ -1806,7 +1828,11 @@ def studied(name, want=''):  # one call, and it is known: opened, all its menus 
     if w and NAT and (not k.get('items') or k.get('lang') != tongue_() or time.time() - k.get('at', 0) > 60 * 86400) and short(w) not in BROWSERS and w['pid'] not in BOXES:  # one that takes code needs no menus, and nobody has to wait until they are read: pc learn does it
         for tries in range(3):  # one that has only just come up may show nothing yet, or be too busy to tell
             said_ = ''
-            try: answers(w); w = main_of(gone_past(w)); walked(w)
+            try:
+                answers(w); w = main_of(gone_past(w))
+                if q_ := asks_first(w): return print(f'{name} does not show its own window yet. This comes first:\n{q_}\nAnswer it: pc click {short(w)} "NAME", then the same study once more. What would be lost by an answer is for the person to decide')
+                walked(w)
+                if blocks_(w): w = main_of(gone_past(w))  # Impress asks for a template half a second after its own window has come up
             except Fail as e: said_ = str(e)
             if map_of(app).get('items') or time.time() - t0 > 12: break
             time.sleep(.6); w = next((v for v in windows() if v['id'] == w['id']), None) or OPENED.get(name) or w  # some put another window in the place of their first one
@@ -1983,8 +2009,12 @@ def reach(w, name, role=None):  # looks where small windows put what does not fi
     def learn(way):
         if ways.get(q) != way: k = known(app); k.setdefault('ways', {})[q] = way; store(KNOW / f'{app}.json', k)
     def press_it(c):
-        try: E.act(c['ref_id'], 'press'); H.settle(.06, 1); return True
-        except Fail: return False
+        try: E.act(c['ref_id'], 'press')
+        except Fail:
+            if WIN or not H.is_front(w['hwnd']): return False
+            try: own_press('click', w, c, {})  # LibreOffice takes no press from outside: with the mouse, as a person looks through the pages of a dialog
+            except Fail: return False
+        H.settle(.06, 1); return True
     had = {v['id'] for v in windows()}
     if lead(w, name, role):
         for h in E.popups(w['pid']):
@@ -2734,6 +2764,8 @@ ENDING = re.compile(r'[^./]\.(?=\w*[^\W\d])\w{1,5}$')
 def takes_place(w, n, had, text):  # is this the name of a file, meant to stand there instead of the one that does? Of that one only the part before the ending is marked, or nothing any more: typed as it is, list.txt became /home/new.txt.txt
     if WIN or not n.get('ref_id') or n.get('role') not in ('textfield', 'searchfield', 'combobox') or time.time() - LAST_KEY[0] < 6 and LAST_KEY[1] in ('end', 'home', 'left', 'right', 'ctrl+end', 'ctrl+home'): return False
     return bool(w.get('cls') == '#32770' and re.match('~?/.', text) and re.search(r'\w$', had) or ENDING.search(text) and ENDING.search(had) and E.marked(n['ref_id']) == (0, had.rindex('.')))
+def rows_in(t, text):  # how often these lines stand in T, one below the other and whatever number or sign a list has put before them. Only the last ones: a long text has pushed its beginning out of sight
+    b, q = ([plain(l) for l in x.strip('\n').split('\n')] for x in (t, text)); q = q[-6:]; return sum(all(l in b[i + j] if j == len(q) - 1 else b[i + j].endswith(l) for j, l in enumerate(q)) for i in range(len(b) - len(q) + 1))
 def put_text(w, text, again=False, over=False):  # Windows: puts text where the cursor is, by the surest way that this kind of field knows, and looks whether it arrived
     g, n = cursor(w); end = time.time() + 1
     while MAC and (n and n['role'] not in FIELDS or not n and short(w) == 'finder') and time.time() < end and time.time() - LAST_KEY[0] < 1.5: nap(.03); g, n = cursor(w)  # the field that this key has called for, as for the name of a new folder, is still on its way
@@ -2748,6 +2780,8 @@ def put_text(w, text, again=False, over=False):  # Windows: puts text where the 
         PENDING[:] = [at, n.get('name'), text] if at else []; return 'ok (as keys)'
     if not over and takes_place(w, n, had, text): H.press(H.front(w['hwnd']), 'ctrl+a'); over = True
     taken_up(w); unseen = bool(n.get('bounds')) and n['role'] in FIELDS and (n['bounds']['width'] < 12 or n['bounds']['height'] < 6)  # editors that draw their text themselves (VS Code, windows for SQL, many pages) take the keys in a field nobody sees. What that one holds says nothing
+    page = '\n' in text.strip() and not unseen and n.get('ref_id') and hasattr(E, 'page_of') and E.page_of(n['ref_id'])  # each line there is a control of its own, and this text makes several. Pasted they become that, set from outside one line with breaks in it. What stands around it is read afterwards: the line itself holds only the first, and all would be put in twice
+    if page: n = {**n, 'ref_id': page}; can = False
     if can and not unseen and 'secure' not in (n.get('states') or []) and not had.strip() and n['role'] in ('textfield', 'searchfield', 'combobox'):  # an empty field
         try:
             E.act(n['ref_id'], 'set', text); end = time.time() + .5; now = ''
@@ -2761,6 +2795,7 @@ def put_text(w, text, again=False, over=False):  # Windows: puts text where the 
     old = E.text_of(n['ref_id']) if n.get('ref_id') and not unseen else None; at_end = time.time() - LAST_KEY[0] < 3 and LAST_KEY[1] == 'ctrl+end'; over = over or time.time() - LAST_KEY[0] < 6 and LAST_KEY[1] in ('ctrl+a', 'cmd+a')
     def there():
         if old is None or (now := E.text_of(n['ref_id'])) is None: return False
+        if page and rows_in(now, text) > rows_in(old, text): return True
         a, b, c_ = plain(old), plain(now), plain(text)
         return b.count(c_) > a.count(c_) or over and bool(same_words(c_)) and same_words(b) == same_words(c_) or b != a and swapped(a, b, c_)
     try: was_ = look(w) if old is None and len(same_words(text)) > 2 else None  # it tells nothing of its text: then what can be seen has to do
@@ -3931,7 +3966,7 @@ def ready_for(w):  # a window for saving looks first whether there is such a fol
 WRITTEN = TMP / 'written.json'  # the files that pc save has written, and when: over these it may write again
 def saved(app, path, over=''):  # the document goes into this file: the command for it, the entry in the list of kinds, the name, and what is asked after that. pc_save.py knows what each window wants
     import pc_save as V
-    f = pathlib.Path(path).expanduser(); f = f if f.is_absolute() else pathlib.Path.cwd() / f; e = f.suffix[1:].lower(); own = load(WRITTEN, {}); was = f.stat() if f.exists() else None; lost = []; t0 = time.time(); how = ''
+    f = pathlib.Path(path).expanduser(); f = f if f.is_absolute() else pathlib.Path.cwd() / f; e = f.suffix[1:].lower(); own = load(WRITTEN, {}); was = f.stat() if f.exists() else None; lost = []; part = []
     if not e: raise Fail(f'"{f.name}" has no ending, and that says what kind of file is meant: .png, .pdf, .docx. Nothing was done')
     if not f.parent.is_dir(): raise Fail(f'there is no folder {f.parent}. Nothing was done', 'NOT_THERE')
     if was and over != 'over' and own.get(str(f)) != was.st_mtime_ns: raise Fail(f'{f} is there already, {was.st_size:,} bytes from {time.strftime("%Y-%m-%d %H:%M", time.localtime(was.st_mtime))}. Nothing was done. To write over it: save {app} "{f}" over')
@@ -3957,7 +3992,7 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
             if clean(str(now.get('value') or f)).endswith((clean(f.name), clean(f.stem))): return ''
         raise Fail(f'the name does not stay in the field "{c.get("name")}" of "{v["title"]}": "{str(now.get("value"))[:80]}" stands there again. Nothing was saved', sent=True)
     def through(had, way):  # from the window for the name to the file. '' when it is written, else why this command was not the right one
-        given = {}; page = None; t1 = time.time(); end = t1 + 25; begun = False; was_ = {}
+        given = {}; page = None; t1 = time.time(); end = t1 + 25; begun = False; was_ = {}; seen_ = set()
         def whole(v):  # what is in this window, once it has come up entirely: read half drawn, it had a button to save and no field for a name yet. None: not yet
             try: cs = controls(v)
             except Fail: return None  # it has gone meanwhile
@@ -3974,7 +4009,9 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
                 if way and q[0] == 'name': d = page = v['id']
                 elif not way or time.time() - t1 > 4: return 'no window for a file came up'
             if not d or v['id'] in given and time.time() - given[v['id']][0] < 1.5: nap(.04, True); continue
-            n = given.get(v['id'], (0, 0))[1]; cs = whole(v); q = V.asks(v['title'], cs, begun) if cs else ('wait', '')
+            n = given.get(v['id'], (0, 0))[1]; cs = whole(v)
+            if way and cs and page != v['id'] not in seen_ and (x := V.all_of(cs)): seen_.add(v['id']); part.append(x['name']); own_press('click', v, x, {}); H.settle(.03, .4)  # a chart is still selected, and that alone would be written: LibreOffice's PDF. Whoever wants that opens the window and chooses it
+            q = V.asks(v['title'], cs, begun) if cs else ('wait', '')
             if not begun and q[0] == 'wait' and time.time() - t1 > (8 if way else 1.5): return 'its window asks for no name'
             if q[0] == 'wait' or q[0] == 'press' and not begun and time.time() - was_[v['id']][1] < .7: nap(.05, True); continue  # a button before there is a name: only when it is certain that no field comes up
             if q[0] == 'says' or n > 2:
@@ -4020,7 +4057,7 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
         elif why.startswith('it knows no') and not last: todo.append(way)
         no.append(f'{way[1] if way else "the window that was open"}: {why}')
     else: raise Fail(f'{app} was not brought to write "{f.name}". ' + '; '.join(no), 'NOT_THERE', sent=bool(was))
-    store(WRITTEN, {**dict(list(own.items())[-300:]), str(f): f.stat().st_mtime_ns}); return f'ok, written: {f} ({", ".join(x for x in (f"{size:,} bytes", V.told(f)) if x)})' + (f' It asked: {" ".join(lost)[:300]}' if lost else '')
+    store(WRITTEN, {**dict(list(own.items())[-300:]), str(f): f.stat().st_mtime_ns}); return f'ok, written: {f} ({", ".join(x for x in (f"{size:,} bytes", V.told(f)) if x)})' + (f', "{part[-1]}" and not only what is selected' if part else '') + (f' It asked: {" ".join(lost)[:300]}' if lost else '')
 def take(c, a, secs):
     if NAT and a and clean(a[0]) in ('taskbar', 'tray') and (c in ('key', 'table') or c == 'type' and len(a) < 3) and window(a[0]):  # the mouse reaches these where they lie, but keys go to whatever has the cursor. That may be a panel of Windows which they are just opening (Start, Search, Task View), or an open menu
         f = lambda: H.root(H.U.GetForegroundWindow()) or 0; theirs = lambda: (k := H.cls(f())) in H.EDGE or k.startswith(('Windows.UI.Core', 'Xaml', 'ControlCenter')) or H.popup_open(); end = time.time() + min(secs, 1.5)
@@ -4106,10 +4143,11 @@ HOLDS = re.compile(r'(ctrl|shift|alt|middle|triple)(\+(ctrl|shift|alt|middle|tri
 class Block(str): pass  # a text of several lines, which some words take as their input
 class Said(str): pass  # it stood in quotes
 class Kept(list): pass  # a step that the word rest has brought back: it says already which program is meant
+KEYISH = re.compile(r'(ctrl|control|shift|alt|altgr|win|cmd|super|meta|option)\+.+|up|down|left|right|return|enter|escape|esc|tab|backspace|delete|home|end|pageup|pagedown|f\d\d?', re.I)  # no program is called like that: key ctrl+home shift+right
 def lacks(t):  # does this step leave out which program is meant?
     c, a = t[0].lstrip('?'), t[1:]
     if not c: c, a = a[0] if a else '', a[1:]
-    return c in ('open', 'close') and (not a or a == ['discard']) or c in ('click', 'double', 'right') and (len(a) == 1 or len(a) == 2 and bool(HOLDS.match(a[1].lower()))) or c == 'type' and len(a) == 1 or c == 'key' and len(a) == 1 or c == 'wait' and (len(a) == 1 or len(a) == 2 and bool(re.fullmatch(r'[\d.]+', a[1]))) or c == 'table' and bool(a) and '|' in a[0] or c == 'scroll' and (not a or a[0] in ('up', 'down', 'left', 'right')) or c in ('hover', 'mark') and len(a) == 1 or c == 'save' and (len(a) == 1 or a[1:] == ['over']) or c in ('see', 'text', 'shot') and not a
+    return c in ('open', 'close') and (not a or a == ['discard']) or c in ('click', 'double', 'right') and (len(a) == 1 or len(a) == 2 and bool(HOLDS.match(a[1].lower()))) or c == 'type' and len(a) == 1 or c == 'key' and (len(a) == 1 or bool(KEYISH.fullmatch(a[0] if a else ''))) or c == 'wait' and (len(a) == 1 or len(a) == 2 and bool(re.fullmatch(r'[\d.]+', a[1]))) or c == 'table' and bool(a) and '|' in a[0] or c == 'scroll' and (not a or a[0] in ('up', 'down', 'left', 'right')) or c in ('hover', 'mark') and len(a) == 1 or c == 'save' and (len(a) == 1 or a[1:] == ['over']) or c in ('see', 'text', 'shot') and not a
 def named_in(t, app):  # a line below [word] need not say word again
     c = t[0].lstrip('?'); i = 1 if c else 2
     if not c: c = t[1] if len(t) > 1 else ''
@@ -4633,7 +4671,7 @@ def play(steps, note='', quiet=False):  # QUIET: one of several parts; what is t
             store(LAST, [unsaid(x) for x in done]); news(before, t[1] if len(t) > 1 else None); raise stop_(f'step {i} of {len(steps)} ({shlex.join(t)}) stopped: {e}\nsteps before it are done{note or ""}', steps[i - 1:])
         except Exception as e: store(LAST, [unsaid(x) for x in done]); raise stop_(f'step {i} of {len(steps)} ({shlex.join(t)}) stopped: {broken(e, t[0])}\nsteps before it are done', steps[i - 1:])
         unfolds[i] = t[0] == 'click' and UNFOLDED[0]; at_[i] = time.time()  # only a popup that came after this moment can have swallowed it
-        done.append((load(PAST, []) or [[*t, role]])[-1] if t[0] in ('click', 'double', 'right') and role != 'admin' else [*t, role]); print(f'{i} {r}: {" ".join(t)[:90]}' + (f'  ({time.time() - s:.1f} s)' if time.time() - s > .45 else ''))
+        done.append((load(PAST, []) or [[*t, role]])[-1] if t[0] in ('click', 'double', 'right') and role != 'admin' else [*t, role]); print(f'{i} {r}: {" ".join(" ".join(t).split())[:90]}' + (f'  ({time.time() - s:.1f} s)' if time.time() - s > .45 else ''))
     store(LAST, [unsaid(x) for x in done]); learn_by_itself(); DIARY.clear(); print(f'{len(steps)} steps in {time.time() - t0:.1f} s'); news(before, steps[-1][1] if steps and len(steps[-1]) > 1 else None); return done
 MENU = TMP / 'programs.json'
 def start_apps(fresh=False):  # what the Start menu can start. Kept for a day; asked again at once when a name is not in it
@@ -6178,7 +6216,9 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
             if NAT and short(w) not in BROWSERS:
                 look_on(key_of(w), w); knows = handed_over(w, key_of(w))
                 if not knows and came_up(w) and not blocks_(w) and w['pid'] not in BOXES and not os.environ.get('PC_ALONE'):  # new here: learned at once, so that the next step can be the right one
-                    try: answers(w); w = main_of(gone_past(w)); walked(w); knows = handed_over(w, key_of(w))
+                    try:
+                        answers(w); w = main_of(gone_past(w))
+                        if not asks_first(w): walked(w); w = main_of(gone_past(w)) if blocks_(w) else w; knows = handed_over(w, key_of(w))
                     except Fail: pass
                 [print('- ' + x) for x in tips_for(key_of(w))]
                 if not knows: print(f'pc study {shlex.quote(short(w))} "what you want to do" looks it up on the web')

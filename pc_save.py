@@ -1,6 +1,6 @@
 """pc_save.py: a document goes into a file, in the kind that the ending of its name says. Which command of a program does that, which entry in its list of kinds is meant, what the windows after it want, and what has come of it. All of it is told by the words that stand there, never by the name of the program.
 Nothing in here touches the computer: it is told what is to be seen, and says what a person would do next"""
-import re, zipfile
+import io, re, threading, zipfile
 
 def bare(s):  # GTK 4 tells the name of a button and what it is for as one: Save Save
     s = re.sub(r'\s+', ' ', str(s or '').replace('&', '')).strip(' .\u2026:!*').lower(); return re.sub(r'^(.+) \1$', r'\1', s)
@@ -70,6 +70,15 @@ def list_of_kinds(c):  # may this be the list in which the kind of the file is c
     if c['role'] not in ('combobox', 'menubutton') or 'disabled' in (c.get('states') or []): return False
     s, v = bare(c.get('name')), str(c.get('value') or c.get('name') or '')
     return not re.search(r'look in|save in|folder|places|encoding|line end|units?$|zoom', s) and bool(re.search(r'\b(type|format|kind|filter|dateityp|formato?|tipo)\b|\u7c7b\u578b|\u683c\u5f0f|\u5f62\u5f0f', s) or re.search(r'\*?\.\w{2,9}\b', v) or ANY.search(v) or re.search(r'\b(files|documents|graphics|image|microsoft|spreadsheets)\b', v, re.I))
+PART = re.compile(r'((the|current|only|just) )*(selection|selected|marked|highlighted|auswahl|ausgew\xe4hlt|s\xe9lection|selecci|selezion)|\u9009\u4e2d|\u9009\u5b9a|\u6240\u9009|\u9078\u629e', re.I)
+ALL = ('all|everything|alles?|tout|todo|tutto|\u5168\u90e8|\u6240\u6709|\u5168\u3066|\u3059\u3079\u3066', r'(all|every|(the )?(whole|entire)|complete|alle|tou(te)?s|tod[oa]s|tutt[ei]) .+', 'page|document|workbook|drawing')
+def all_of(items):
+    """Something is selected, a chart or two cells, and so this window would write that alone. The radio button for all of it, of the same group: the nearest one. None: it writes all"""
+    r = [(bare(c.get('name')), c, bool({'checked', 'pressed', 'selected'} & set(c.get('states') or []))) for c in items if c['role'] == 'radiobutton' and 'disabled' not in (c.get('states') or [])]
+    at = lambda c: (c.get('bounds') or {}).get('y', 0) + (c.get('bounds') or {}).get('x', 0)
+    for s, c, on in r:
+        for rx in ALL if on and PART.match(s) else ():
+            if near := [x for t, x, on_ in r if not on_ and re.fullmatch(rx, t)]: return min(near, key=lambda x: abs(at(x) - at(c)))
 LEAVES = {'cancel', 'stop', 'abort', 'pause', 'hide', 'abbrechen', 'annuler', 'cancelar', 'annulla', '\u53d6\u6d88'}
 FRAME = {'close', 'minimize', 'maximize', 'restore', 'system', 'help', ''}
 THERE = re.compile(r'already exists|exists already|\boverwrit|\breplace (it|the|this|existing)|existiert bereits|existe d\xe9j\xe0|ya existe|esiste gi\xe0|\u5df2\u5b58\u5728|\u8986\u76d6|\u65e2\u306b\u5b58\u5728', re.I)
@@ -99,6 +108,13 @@ BEGIN = {'pdf': (b'%PDF',), 'png': (b'\x89PNG',), 'jpg': (b'\xff\xd8',), 'jpeg':
 def is_it(f):  # is there in it what its ending says? A program that knows no PDF writes its own kind under the name x.pdf
     b = BEGIN.get(f.suffix[1:].lower())
     with open(f, 'rb') as x: s = x.read(4096); return s.startswith(b) if b else f.suffix[1:].lower() not in PLAIN or b'\0' not in s and not s.startswith(b'PK\x03\x04')
+ONE = threading.Lock()  # that library does one thing at a time
+def pdf(f, first=1, most=0):  # how many pages, the words on the first one, and pictures of so many from there on
+    from pypdfium2 import PdfDocument
+    with ONE:
+        d = PdfDocument(f.read_bytes()); n = len(d)  # its bytes, so that the file is free again at once
+        try: return n, ' '.join(d[0].get_textpage().get_text_range().split()) if n else '', [d[i].render(scale=min(1500 / max(d[i].get_size()), 4)).to_pil().convert('RGB') for i in range(first - 1, min(first - 1 + most, n))]
+        finally: d.close()
 def told(f):
     """What this file holds, in a few words, for whoever would open it once more only to look: 800 x 600 pixels. '' when nothing is known of such files"""
     e = f.suffix[1:].lower(); some = lambda n, word: f'{n} {word}{"s" * (n != 1)}'
@@ -106,7 +122,10 @@ def told(f):
         if SORT.get(e) == 'picture':
             from PIL import Image
             with Image.open(f) as im: return f'{im.width} x {im.height} pixels'
-        if e == 'pdf': n = len(re.findall(rb'/Type\s*/Page(?![a-zA-Z])', f.read_bytes())); return some(n, 'page') if n else ''
+        if e == 'pdf':
+            try: n, s, _ = pdf(f)
+            except ImportError: n, s = len(re.findall(rb'/Type\s*/Page(?![a-zA-Z])', f.read_bytes())), ''
+            return some(n, 'page') * bool(n) + (f': "{s[:97] + "..." if len(s) > 100 else s}"' if s else '')
         if e == 'wav':
             import wave
             with wave.open(str(f)) as w: return f'{w.getnframes() / w.getframerate():.1f} s of sound'

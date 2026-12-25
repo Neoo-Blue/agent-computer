@@ -31,6 +31,17 @@ check('the list of kinds is not the one of folders, encodings, line ends or unit
 own = lambda i: V.only_writes((w := window(FILES[i])[1]), V.field_for(w)); check('a window that knows only the kind of the program itself, whatever ending is typed', [own(i) for i in (0, 1, 3, 6, 7, 9, 12, 14)] == ['', '', '', '', '', '', '', 'sla'] and V.only_writes((w := window('Save Diagram | field Name: = Diagram1.dia [focused] | button Save')[1]), V.field_for(w)) == 'dia', str([own(i) for i in (0, 1, 3, 6, 7, 9, 12, 14)]))
 check('half drawn, with no field yet: "Save" would go into a file of the name the program thinks of', ask('Save the current workbook as | button Save | button Cancel | list Gnumeric XML (*.gnumeric)')[0] == 'wait')
 check('options that come before the name', ask('PDF Options | field Pages: [disabled] | field Text: [disabled] | button Help | button Cancel | button Export') == ('press', 'Export'))
+RANGE = 'PDF Options | radiobutton Selection/Selected sheet(s) [checked] | radiobutton Pages: | radiobutton All | button Export'
+whole = lambda line: (V.all_of(window(line)[1]) or {}).get('name')
+check('a chart is selected, and the window would write that alone: all of it is meant', [whole(x) for x in (RANGE, RANGE.replace(' [checked]', '').replace(' All', ' All [checked]'), 'Print | radiobutton Current page [checked] | radiobutton All pages', 'Export | radiobutton Selected Audio [checked] | radiobutton Entire Project', 'Options | radiobutton Selection [checked] | radiobutton Pages: | radiobutton Page')] == ['All', None, None, 'Entire Project', 'Page'], str(whole(RANGE)))
+try: import pypdfium2
+except ImportError: pypdfium2 = None; print('--   pages of a PDF: not looked at, pypdfium2 is missing here')
+if pypdfium2:
+    import pathlib, tempfile
+    from PIL import Image
+    with tempfile.TemporaryDirectory() as d:
+        f = pathlib.Path(d) / 'two.pdf'; Image.new('RGB', (300, 200), 'red').save(f, save_all=True, append_images=[Image.new('RGB', (200, 300), 'blue')]); n, _, pages = V.pdf(f, 1, 6); hue = lambda p: 'red' if p.getpixel((9, 9))[0] > 200 else 'blue'; last = V.pdf(f, 2, 6)[2]
+        check('a PDF tells how many pages it has, and shows them', (n, len(pages), [hue(p) for p in pages], len(last), hue(last[0]), V.told(f)) == (2, 2, ['red', 'blue'], 1, 'blue', '2 pages'), str((n, [p.size for p in pages], [hue(p) for p in pages], V.told(f))))
 AFTER = (('Export Image as PNG | checkbox Interlacing | button Load Defaults | button Export | button Cancel', 'press', 'Export'),
          ('Edit Metadata Tags | button Add | button Load... | button Save... | button OK | button Cancel', 'press', 'OK'),  # Save... leads elsewhere
          ('Keep Current Format? | text This document may contain formatting or content that cannot be saved in the currently selected file format | button Keep Current Format! | button Use ODF Format!', 'press', 'Keep Current Format!'),

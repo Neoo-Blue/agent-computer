@@ -253,6 +253,10 @@ def act(ref_id, what, value=None, secs=2.0):
     if not asked(work): raise Eyes('ACTION_NOT_SUPPORTED', SAYS['ACTION_NOT_SUPPORTED'])
     if what == 'set': WROTE[0] = time.time()
     return 'ok'
+def page_of(ref_id):  # of a line of text that is a control of its own: the one that holds it and its neighbours. None: this is the whole text
+    e, h = _find(ref_id)
+    try: p = hasattr(S, 'page_of') and asked(S.page_of, e); return _ref(p, h) if p else None
+    except Eyes: return None
 def mark_text(ref_id, first, last='', nth=1, secs=3.0):
     """Marks these words in a text, the NTH place where they stand; with LAST everything from FIRST to there. The marked text. None: this control has no text that can be marked; a number: only so often do they stand there."""
     e, _ = _find(ref_id); t = asked(S.text, e)
