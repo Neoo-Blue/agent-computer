@@ -26,6 +26,7 @@
   pc then COMMAND ..         sends it ahead: the word comes back at once, and it is done behind what was sent before, while the next piece is being written. Every answer
                              tells how the pieces before it went; pc then alone waits for all of them. pc then do, pc then py, pc then in blender ..
   pc in blender              Python on stdin, done inside the open Blender, before the eyes of the person; names stay from piece to piece
+  pc in gimp                 Script-Fu on stdin for the open GIMP (Linux). img and layer are there, (export "/path.png") writes the picture
   pc do [FILE]               many steps at once, one per line on stdin or in FILE, same words without "pc", also open. With look as the last line the answer is a picture, the report below it.
                              A line that begins with ? is left out when its target is not there: ?click word "Got it". After a stop, the line rest goes on where it stopped
   pc draw APP [FILE] [size=1000x700] [save=FILE.png] [place=left|0,0,60,80]   draw an SVG (stdin or FILE) with the mouse in a paint program
@@ -1139,10 +1140,10 @@ def key_of(w):  # what is learned belongs to a program, or to a website when the
             if len(d) == 1 and HOST.fullmatch(h := urllib.parse.urlsplit(d[0]['value']).hostname or ''): return 'web_' + site(h)
     return 'web_' + site(n) if HOST.fullmatch(n) and not re.search(r'\.(exe|bin)$', w['app_name'], re.I) else re.sub(r'\W+', '-', n).strip('-')
 def tips_for(app):  # what comes with this tool
-    try: from pc_tips import TIPS
+    try: from pc_tips import LINUX, SAME, TIPS
     except ImportError: return []
     if app.startswith('web_'): return [*TIPS.get(app, []), *TIPS['chrome']]  # a website is the same on every system
-    return TIPS.get(app, []) if SYS == 'windows' or app == 'chrome' else []
+    return [*(TIPS.get(app, []) if WIN or app == 'chrome' else []), *(t for d in (LINUX, SAME) for k, v in d.items() if app.startswith(k) and (d is SAME or SYS == 'linux') for t in v)]
 def known(app): return load(KNOW / f'{app}.json', {'app': app, 'system': SYS, 'sequences': {}, 'controls': [], 'notes': []})
 SHARE = ROOT / 'library-mode'; WHERE = ROOT / 'library-url'; AUTO = ROOT / 'library-auto'  # the last: what the person has said to handing on by itself what is learned. An "Always" for sequences that somebody has saved is no answer to that
 def auto(): return mode() == 'on' and AUTO.exists() and AUTO.read_text().strip() == 'yes'
@@ -4821,6 +4822,11 @@ def in_program(app, code):  # pc in blender: a piece of Python that is done insi
     try: w = window(app)
     except Fail: opened([app]); w = window(app)
     box = BOXES.get(w['pid']) or load(TMP / 'boxes.json', {}).get(str(w['pid'])); name = short(w)
+    if name.startswith('gimp') and hasattr(H, 'S') and hasattr(H.S, 'session'):
+        import pc_gimp; n = 'org.gimp.GIMP.UI'; ok, said = pc_gimp.done(lambda *a: H.S.session().ask([(n, '/org/gimp/GIMP/UI', n, 'BatchRun', 'ss', a)], 9)[0] == [True], code, str(TMP), w['pid'], lambda: H.alive(w['pid']), lambda: (wanted(), nap(.02, True)))
+        if ok is None: raise Fail('this GIMP takes nothing from outside. click "Filters > Script-Fu > Console" and type it there')
+        if not ok: raise Fail(said)
+        return print(said or 'done')
     if not box or not os.path.isdir(box): raise Fail(f'{name} cannot be reached from here' + (': it was not opened with pc. Save what is in it, close it, and: pc open blender [FILE]' if name == 'blender' else '. In Word, Excel and PowerPoint: pc py with Dispatch("Word.Application"); in a page: pc web with js(..)'), 'NOT_THERE')
     end = time.time() + 40
     while not os.path.exists(os.path.join(box, 'ready')):
