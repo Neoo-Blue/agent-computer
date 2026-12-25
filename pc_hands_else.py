@@ -530,7 +530,8 @@ class Camera:  # the same as the one of pc_live.py for Windows, made of pictures
 def camera():
     if not EYE[0]: EYE[0] = Camera()
     return EYE[0]
-def read(g): return S.read(g)  # the text in a picture
+def tongue(want): return S.tongue(want) if hasattr(S, 'tongue') else 'all'  # which reader finds this word, where there are several
+def read(g, lang='all'): return S.read(g) if lang == 'all' else S.read(g, lang)  # the text in a picture
 def region(x, y, w, h): return S.grab(x, y, w, h)  # a piece of the screen as it looks now, as BGRX
 
 def file_of(p): return S.file(p) if p else ''

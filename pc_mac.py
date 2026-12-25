@@ -387,15 +387,17 @@ class Bell(threading.Thread):
     """RINGS: called with (what, window): came gone moved front name. TICK goes up with each of them"""
     def __init__(s): super().__init__(name='bell', daemon=True); s.rings = []; s.tick = 0; s.start()
     def run(s):
-        was, front_, how, looked = ids(), 0, {}, 0.0
+        was, front_, how, looked, said, p_ = ids(), 0, {}, 0.0, 0.0, 0
         while True:
-            now = time.monotonic(); busy = now - max(SENT[0], s.asked) < 2; time.sleep(.004 if busy else .05)
+            now = time.monotonic(); busy = now - max(SENT[0], s.asked) < 2; time.sleep(.01 if busy else .05)
             try:
                 n = ids(); new = []
                 if n != was:
                     a, b = set(was), set(n); new = [('came', h) for h in n if h not in a] + [('gone', h) for h in was if h not in b] or [('moved', n[0])]; was = n
                 if busy and now - looked > .03 or new:
-                    looked = now; all_ = {x.h: (x.title, x.box) for x in stack()}; f = front(); new += [('name' if how[h][0] != v[0] else 'moved', h) for h, v in all_.items() if h in how and how[h] != v]; how = all_
+                    looked = now; all_ = {x.h: (x.title, x.box) for x in stack()}; p = front_process(); f = front_
+                    if new or p != p_ or now - said > .15: f, said, p_ = front(), now, p  # the program itself is asked for this, and it has only one ear: whoever reads its controls waits as long
+                    new += [('name' if how[h][0] != v[0] else 'moved', h) for h, v in all_.items() if h in how and how[h] != v]; how = all_
                     if f != front_: front_ = f; new.append(('front', f))
             except Exception: continue  # whatever a program answers in the middle of its end, the bell goes on
             for k, h in new:
@@ -772,11 +774,15 @@ def missing():  # what pc check says about the parts of this system that it stan
 FINER = 2; ONE_READER = threading.Lock(); EAST = '\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3\uff00-\uffef\u3000-\u303f'
 def eastern():  # which of the scripts of the East the person reads: the reader has a model of its own for each, and one for all the others
     a = [str(x) for x in pref('AppleLanguages', 'NSGlobalDomain') or pref('AppleLanguages', '.GlobalPreferences') or []]; return next(({'zh': 'zh-Hant' if re.search('Hant|TW|HK', x) else 'zh-Hans', 'ja': 'ja-JP', 'ko': 'ko-KR'}[x[:2]] for x in a if x[:2] in ('zh', 'ja', 'ko')), None)
-def read(g):  # the lines of text in a gray picture, each as [(word, x, y, width, height)]
+OWN = {'ja-JP': '\u3040-\u30ff', 'ko-KR': '\uac00-\ud7a3', 'zh-Hans': '\u3400-\u9fff', 'th-TH': '\u0e00-\u0e7f', 'ar-SA': '\u0600-\u06ff'}  # signs the first reader knows nothing of. It has the Latin and the Cyrillic ones
+def tongue(want):  # which reader finds WANT. The first one is three times as quick as those of the East, and nobody needs both for one word
+    k = 'all' if want is None else next((k for k, signs in OWN.items() if re.search(f'[{signs}]', want)), 'en-US'); return eastern() or k if k == 'zh-Hans' else k
+def read(g, lang='all'):  # the lines of text in a gray picture, each as [(word, x, y, width, height)]
     if min(g.size) < 4 or (e := g.getextrema())[1] - e[0] < 12: return []  # nothing at all is written there
     needs('Vision'); W, H = g.size; b = C.create_string_buffer(g.tobytes(), W * H); s = CG.CGColorSpaceCreateDeviceGray(); c = CG.CGBitmapContextCreate(b, W, H, 8, W, s, 0); im = CG.CGBitmapContextCreateImage(c); east = eastern()
     try:
         with ONE_READER, pool():
+            if lang != 'all': return [r for _, r in seen_in(im, W, H, list(dict.fromkeys([lang, 'en-US'])))]
             got = seen_in(im, W, H, ['en-US'])
             if east or not got or any(sure < .5 for sure, _ in got):  # signs of the East are taken for letters by the first one, and it is not sure of them. These lines are taken from the other
                 mid = lambda r: (sum(x[2] + x[4] / 2 for x in r) / len(r), min(x[1] for x in r), max(x[1] + x[3] for x in r), max(x[4] for x in r))

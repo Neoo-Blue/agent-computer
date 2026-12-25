@@ -47,7 +47,7 @@ click safari "Find lamps"
 wait safari "Thank you"
 '''
 JOBS = {  # what it is called, its map, what must be known afterwards (name, keys), the job, its proof
- 'TextEdit': ('TextEdit', 'textedit', [('Make Plain Text', 'cmd+shift+t'), ('Export as PDF...', '')], f'''
+ 'TextEdit': ('TextEdit', 'textedit', [('Paste and Match Style', 'cmd+alt+shift+v'), ('Export as PDF...', '')], f'''
 open TextEdit
 key textedit cmd+n
 key textedit shift+cmd+t

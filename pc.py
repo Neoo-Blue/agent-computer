@@ -236,7 +236,22 @@ FREE = [0]  # from this moment on others may use mouse and keyboard, for this on
 TIED = [0]  # until this moment nobody is let in between: what the last click may have opened, a menu or a list, closes again as soon as its window is left
 def tied(): t, f = time.time(), H.U.GetForegroundWindow(); return t < TIED[0] or t - H.LAST[0] < .15 and t - H.LAST[0] < (.15 if H.modern(f) else .05) or H.popup_open() or bool(f and E.popups(H.pid(f)[0]))  # a key is lost when its window is left before it was dealt with
 def lend(f, *a):  # F only waits, or reads, or works on a picture: whoever else needs mouse and keyboard has them meanwhile
-    return L.aside(f, *a) if NAT and L.several() and L.TURN.wanted() and not tied() else f(*a)
+    return L.aside(f, *a) if NAT and L.several() and L.me() in L.ALL and L.TURN.wanted() and not tied() else f(*a)
+def sooner(f, ready):  # F reads a picture, and without a chip for that it takes a second or three. Meanwhile READY is asked again and again: what is looked for often comes in a control before that, and then nobody waits for the reader any more
+    if WIN: return f()
+    got = []; pause = .15
+    def work():
+        try: got.append((f(), None))
+        except Exception as e: got.append((None, e))
+    t = threading.Thread(target=work, daemon=True); t.start()
+    while not got:
+        lend(t.join, pause); wanted(); t0 = time.time()
+        try: r = not got and ready()
+        except Fail: r = None
+        if r: return r
+        pause = max(.07, 2 * (time.time() - t0))
+    if got[0][1]: raise got[0][1]
+    return got[0][0]
 # ---- eyes and hands
 def session():  # one session, so the person sees the agent's own pointer glide; it is drawn, their mouse stays free. Not on Windows, where the real one is used
     if NAT: return ''
@@ -874,10 +889,11 @@ def tongues():  # what Windows can read here: the quick one for Latin letters fi
     if not READERS: raise Fail('Windows has no text reader yet: Settings, Time and language, Language, add the optional feature "Optical character recognition"')
     return list(READERS)
 def tongues_for(want):  # those that are needed to find WANT; None: everything that may stand there
+    if NAT and not WIN: return [H.tongue(want)]
     t = tongues(); return t if want is None or not WIN else [t[0], *[k for k in t[1:] if re.search(f'[{SIGNS[k]}]', want)]]
 def lines_in(g, lang):  # the lines of text in a gray picture, each as [(word, x, y, width, height)]. It is cut into strips at rows where nothing is written, and all strips are read
     # at the same time: that is four times as fast, and something slanted in one place does not spoil the reading of all the rest
-    if not WIN: return H.read(g)
+    if not WIN: return H.read(g, lang)
     import asyncio, math
     from PIL import Image, ImageChops
     from winrt.windows.graphics.imaging import BitmapPixelFormat, SoftwareBitmap
@@ -936,8 +952,12 @@ def misread(q, t):  # is T the same as Q but for one letter in six, or two in th
         row = new
         if min(row) > most: return False
     return row[-1] <= most
-def legible(w, word):  # can WORD be read in the window?
-    return bool(same_words(word)) and (told_by(reads(w, word), word) or NAT and told_by(again_read(w, word), word))
+def legible(w, word, ready=None):  # can WORD be read in the window? READY: what may tell it sooner
+    if not same_words(word): return False
+    im = seen_as(w); f = lambda: told_by(reads(w, word, im), word) or NAT and told_by(again_read(w, word, im), word); return sooner(f, ready) if ready else f()
+def seen_as(w):  # its picture, for a reader that works beside everything else. None: it cannot be had, and the reader will say why
+    try: return look(w) if NAT else None
+    except Fail: return None
 def one_slip(a, b):  # every word begins alike, and a number that is asked for is that number: "Unmute" is no slip of "Mute", nor is "off" one of "on"
     x, y = (re.findall(r'\w+', clean(z)) for z in (a, b)); return re.findall(r'\d+', clean(a)) in ([], re.findall(r'\d+', clean(b))) and (len(x) != len(y) or all(likened(p)[:2] == likened(q)[:2] and (len(p) > 3 or likened(p) == likened(q)) for p, q in zip(x, y)))
 def begins_there(q, t):  # does Q stand in the line T, from the beginning of a word on? "Install updates" does not stand in "Uninstall updates", nor "save" in "do not save" where that is one word
@@ -954,10 +974,10 @@ def told_by(seen, word):
                 if len(q) > 1 and likened(q) == likened(k) and num in ([], re.findall(r'\d+', k)) or misread(q, k) and one_slip(word, r): return True
     return False
 SECOND = {}
-def again_read(w, want):  # the same picture read a second time in another size, when the first reading does not have what is looked for
-    im = look(w); had = SECOND.get(w['id'])
+def again_read(w, want, im=None):  # the same picture read a second time in another size, when the first reading does not have what is looked for
+    im = im or look(w); key = (w['id'], *tongues_for(want)); had = SECOND.get(key)
     if had and had[0].size == im.size and had[0].tobytes() == im.tobytes(): return had[1]
-    got = words(im, want, True); len(SECOND) > 3 and SECOND.clear(); SECOND[w['id']] = im, got; return got
+    got = words(im, want, True); len(SECOND) > 3 and SECOND.clear(); SECOND[key] = im, got; return got
 def words(p, want=None, other=False):  # of a picture in a file, or one just taken. WANT: what is looked for, when that is known
     out = []
     if WIN or NAT:
@@ -998,10 +1018,10 @@ def pick_word(seen, name):  # the word or words called NAME on a picture. In a l
     return n
 
 SIGHT = {}  # the last picture of a window and what was read in it: of the next one only what has changed is read again
-def reads(w, want=None):
+def reads(w, want=None, im=None):  # IM: its picture, if it was just taken
     if not NAT: return words(shot(w))
     from PIL import ImageChops
-    im = look(w); key = (w['id'], *tongues_for(want)); old, had = SIGHT.get(key, (None, [])); W, T = im.size; b = ImageChops.difference(im, old).getbbox() if old and old.size == im.size else (0, 0, W, T)
+    im = im or look(w); key = (w['id'], *tongues_for(want)); old, had = SIGHT.get(key, (None, [])); W, T = im.size; b = ImageChops.difference(im, old).getbbox() if old and old.size == im.size else (0, 0, W, T)
     if not b: return had
     l, t, r, u = max(0, b[0] - 30), max(0, b[1] - 12), min(W, b[2] + 30), min(T, b[3] + 12); grown = True; tries = 0
     while grown and had and tries < 40:  # whole words, never halves
@@ -1012,7 +1032,7 @@ def reads(w, want=None):
     if (r - l) * (u - t) > .6 * W * T: got = words(im, want)
     else: got = [x for x in had if not (x['box'][0] < r and x['box'][2] > l and x['box'][1] < u and x['box'][3] > t)] + [{**x, 'at': (x['at'][0] + l, x['at'][1] + t), 'box': (x['box'][0] + l, x['box'][1] + t, x['box'][2] + l, x['box'][3] + t), **({'bits': [(q, bx + l, by + t, bw, bh) for q, bx, by, bw, bh in x['bits']]} if 'bits' in x else {})} for x in words(im.crop((l, t, r, u)), want)]; got.sort(key=lambda x: (x['at'][1] // 8, x['at'][0]))
     SIGHT[key] = (im, got)
-    while len(SIGHT) > 4: SIGHT.pop(next(iter(SIGHT)))
+    while len(SIGHT) > 4: SIGHT.pop(next(iter(SIGHT)), None)
     return got
 
 # ---- the person's yes: paying, sending and deleting ask once, unless they already allowed it
@@ -2016,13 +2036,15 @@ def ask_to_share():  # once, when the work is over and there is something to sha
 def fits(role, c): return role is None or c['role'] == role or isinstance(role, tuple) and c['role'] in role
 MUTE = {}  # windows whose controls did not answer in time: when, and how often in a row
 def mute(w): at, n = MUTE.get((w['hwnd'], w['title']), (0, 0)); return n > 1 and time.time() - at < min(60, 8 * 2 ** (n - 2))  # once is only busy
-def exact(w, name, role=None):  # quick: ask for this very name instead of reading the whole window
+def exact(w, name, role=None, had=None):  # quick: ask for this very name instead of reading the whole window. HAD: {window: its controls}, what was read in this very moment. Only Windows can look for a name; elsewhere all of a window is read for that, and once is enough
     if NAT:
         if mute(w): return None
         try:
-            if sluggish(w): got = [n for n in tree(w) if clean(n.get('name')) == clean(name)]  # read once and kept: quicker than to ask for every name
+            t = None if had is None else had[w['hwnd']] if w['hwnd'] in had else had.setdefault(w['hwnd'], tree(w))
+            if t is not None and not sluggish(w): got = [n for n in t if str(n.get('name') or '').lower() == name.lower()]
+            elif sluggish(w): got = [n for n in (tree(w) if t is None else t) if clean(n.get('name')) == clean(name)]  # read once and kept: quicker than to ask for every name
             else: t0 = time.time(); got = labelled(E.find(w['hwnd'], name), None); slow_to_tell(w, time.time() - t0)
-            if not got and str(w.get('cls')).startswith(('Qt', 'gdkWindow', 'SunAwt', 'wxWindow')): got = [n for n in tree(w) if clean(n.get('name')) == clean(name)]  # these write the key into the name (Media Alt+M), and asked for the bare name they know nothing of it
+            if not got and str(w.get('cls')).startswith(('Qt', 'gdkWindow', 'SunAwt', 'wxWindow')): got = [n for n in (tree(w) if t is None else t) if clean(n.get('name')) == clean(name)]  # these write the key into the name (Media Alt+M), and asked for the bare name they know nothing of it
             [c.__setitem__('win', w['id']) for c in got]; LOOKED_AT.extend(got); return pick([n for n in got if n.get('ref_id') and fits(role, n)], name)
         except Fail as e:
             if e.code == 'APP_UNRESPONSIVE': raise
@@ -2165,18 +2187,23 @@ def button_drawn(w, n, name):  # a menu and a button of the same name, and the b
     low = b['y'] + b['height'] - w['bounds']['y']; hits = [x for x in reads(w) if same_words(x['name']) == same_words(name) and not x.get('part') and x['at'][1] > low + 6]; return hits[0] if len(hits) == 1 else None
 def locate(app, name, secs, role=None, menus=True):  # the control called NAME in the APP's windows, dialogs and open menus; None if there is none
     end = time.time() + secs; k = 0; was = one = None; calm = since = t0 = time.time(); unfolded = os.environ.get('PC_HANDS') == 'off'; short_ = lambda x: re.sub(r'\d+', '', str(x))  # numbers that count are no change
-    q = clean(name); way = [None]; draws = only = False; in_menu = ''; pace = Pace(); meant_ = lambda n: not only or clean(n.get('name')).rstrip('.\u2026') == q.split(' > ')[-1].rstrip('.\u2026')
+    q = clean(name); way = [None]; came_ = [False, 0]; had = None if WIN else {}; draws = only = False; in_menu = ''; pace = Pace(); meant_ = lambda n: not only or clean(n.get('name')).rstrip('.\u2026') == q.split(' > ')[-1].rstrip('.\u2026')
     def on_picture(w, strict=True):  # read what is written there. Where that is the only place a name can be found, it is looked for there first the next time. STRICT: only a line that says just this, as long as it may still be in a folded menu
         try:
             f = MAC and E.focused() or {}; f, o = f.get('role') in ('textfield', 'searchfield', 'combobox') and q in clean(f.get('value')) and f['bounds'], w['bounds']; but = lambda r: [x for x in r if not f or not (0 <= o['x'] + x['at'][0] - f['x'] < f['width'] and 0 <= o['y'] + x['at'][1] - f['y'] < f['height'])]  # what was just typed into the field to search in is not what is searched for
-            n = pick_word(but(reads(w, name)), name) or NAT and pick_word(but(again_read(w, name)), name)
+            had and had.clear(); im = seen_as(w); ids_ = lambda: {v['id'] for v in around(app, matching(app, windows()))}; had_ = None if WIN else ids_()
+            def come():  # the control itself, or a window that has come up meanwhile and has to be asked first
+                if came_[1] < 3 and ids_() != had_: came_[:] = True, came_[1] + 1; return {}, None
+                return (c := exact(w, name, role)) and (c, 'control')
+            n, is_ = sooner(lambda: (pick_word(but(reads(w, name, im)), name) or NAT and pick_word(but(again_read(w, name, im)), name), 'word'), come)
         except Fail: return None
+        if not n or is_ == 'control': return n or None
         if n and strict and near(clean(name), clean(n.get('line') or n['name'])) < 2.4 and same_words(n.get('line') or n['name']) != same_words(name.replace('&', 'and')): return None
         if n and MAC and (c := exact(w, name, role)): return c  # that took a moment, and the control itself has come meanwhile
         if n and NAT and way[0] != 'picture' and role is None and not E.popups(w['pid']): key = key_of(w); known_ = known(key); ways = {a: b for a, b in list(known_.get('ways', {}).items())[-300:] if a != q}; known_['ways'] = {**ways, q: 'picture'}; store(KNOW / f'{key}.json', known_)
         return n
     while True:
-        wanted(); begun = time.time()
+        wanted(); begun = time.time(); had and had.clear()
         if k or NAT or time.time() - SEEN_AT > 2: windows()
         found, top, at = None, 0, None; LOOKED_AT.clear(); drawn_ = False
         try: all_ = matching(app, SEEN); ws = around(app, all_)[:4]; ws = [v for v in ws if not NAT or H.U.IsWindowEnabled(v['hwnd']) or not any(u['pid'] == v['pid'] and v['id'] in owners(u) and H.U.IsWindowEnabled(u['hwnd']) for u in ws)]  # a window that a dialog has locked takes nothing: a field of that name in it is not the one that is meant, though the dialog may not show its own yet
@@ -2187,7 +2214,7 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
         if NAT and k == 0 and ws and menus and role is None and short(ws[0]) not in BROWSERS:
             ways_ = known(key_of(ws[0])).get('ways', {}); way[0] = ways_.get(q); draws = 'picture' in ways_.values()
             if way[0] == 'picture' and not E.popups(ws[0]['pid']):
-                if n := exact(ws[0], name, role): key = key_of(ws[0]); k_ = known(key); k_.get('ways', {}).pop(q, None); store(KNOW / f'{key}.json', k_); return ws[0], n  # it is a control after all, and that is surer than a word on a picture
+                if n := exact(ws[0], name, role, had): key = key_of(ws[0]); k_ = known(key); k_.get('ways', {}).pop(q, None); store(KNOW / f'{key}.json', k_); return ws[0], n  # it is a control after all, and that is surer than a word on a picture
                 if not coming(ws[0]) and (n := on_picture(ws[0])): return ws[0], n
             if way[0] == 'larger window' and not E.popups(ws[0]['pid']) and not exact(ws[0], name, role):  # there it was the last time
                 if not WIN and (n := further(ws[0], name, role)): return ws[0], n
@@ -2202,26 +2229,26 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
             elif not secs: return ws[0], None
             elif time.time() - max(t0, H.LAST[0]) < 1: nap(.05, True); continue  # it may just be closing
             else: raise Fail(f'"{name}" is in a menu, and "{ws[0]["title"][:60]}" lies in front and has to be answered or closed first', 'NOT_THERE')
-        if NAT and k == 0 and ws and menus and secs and ' > ' in name and not E.popups(ws[0]['pid']) and not any(q in x for x in (map_of(key_of(ws[0])).get('items', {}), known(key_of(ws[0])).get('paths', {}))) and not exact(ws[0], name, role) and (got := by_words(ws[0], name, role)): return got
+        if NAT and k == 0 and ws and menus and secs and ' > ' in name and not E.popups(ws[0]['pid']) and not any(q in x for x in (map_of(key_of(ws[0])).get('items', {}), known(key_of(ws[0])).get('paths', {}))) and not exact(ws[0], name, role, had) and (got := by_words(ws[0], name, role)): return got
         for h in pops(ws[0]['pid']) if NAT and ws and menus else []:  # an open menu comes first, as for a person. It is small, so this takes no time
             try: got = labelled(E.find(h, name), 'menu')
             except Fail: continue
             [c.__setitem__('win', h) for c in got]; LOOKED_AT.extend(got)
             if n := pick([c for c in got if c.get('ref_id') and fits(role, c)], name): return ws[0], n
             if not got and role is None and (n := in_popup(ws[0], h, name)): return ws[0], n
-        if NAT and k == 0 and ws and menus and secs and short(ws[0]) not in BROWSERS and ((heard := q in map_of(key_of(ws[0])).get('items', {}) or q in known(key_of(ws[0])).get('paths', {}) or known_as(ws[0], name) != name) or hasattr(E, 'behind')) and not E.popups(ws[0]['pid']) and not blocks(ws[0]) and not any(exact(v, name, role) for v in ws[:3]) and (heard or behind_button(ws[0], q)):  # not for whoever only asks whether it is there (SECS 0)
+        if NAT and k == 0 and ws and menus and secs and short(ws[0]) not in BROWSERS and ((heard := q in map_of(key_of(ws[0])).get('items', {}) or q in known(key_of(ws[0])).get('paths', {}) or known_as(ws[0], name) != name) or hasattr(E, 'behind')) and not E.popups(ws[0]['pid']) and not blocks(ws[0]) and not any(exact(v, name, role, had) for v in ws[:3]) and (heard or behind_button(ws[0], q)):  # not for whoever only asks whether it is there (SECS 0)
             asked_ = q in ANSWERS  # a shortcut may have called for a dialog, and its Print or Save is meant, not the entry of that name in a menu, which prints or writes over the old file: the menu only when no dialog has come. And a step with ? answers a question that may not have come up: it does not go looking for one in the menus
             while asked_ and secs >= 1 and (asked_ := ws[0]['id'] in CALLED[1] and time.time() - CALLED[0] < 4 and not re.search(r'(ctrl|cmd)\+[abciuvxyz]$|(home|end|left|right|up|down|pageup|pagedown|space|tab|delete|backspace)$', LAST_KEY[1])):
                 if not there_are(CALLED[1]) <= CALLED[1] or E.popups(ws[0]['pid']) or exact(ws[0], name, role): break
                 if SHOT[0] and lost_key(ws[0]): one_key(ws[0], LAST_KEY[1], True); SHOT[:] = [None, None]
-                wanted(); nap(.05, True)
+                wanted(); nap(.05, True); had and had.clear()
             if not asked_ and (got := by_map(ws[0], name, role)): LED[0] = LED[0] + f'; there is also {t_[1][1]}' if LED[0] and len(t_ := twins(ws[0], name)) > 1 else LED[0]; return got
-            only = not WIN  # it is known where the very one lies: another that is only called much like it is not meant
+            only = not WIN; had and had.clear()  # it is known where the very one lies: another that is only called much like it is not meant
         for v in ws:  # the dialog in front is read to the end before the big window behind it is asked
-            if (n := exact(v, name, role)) and 'disabled' in (n.get('states') or []) and len(ws) > 1 and time.time() - max(H.LAST[0] if NAT else 0, t0) < 1.5: break  # switched off, and the program has several windows: the one that is meant may only be on its way. It is not the one of that name in a window behind
+            if (n := exact(v, name, role, had)) and 'disabled' in (n.get('states') or []) and len(ws) > 1 and time.time() - max(H.LAST[0] if NAT else 0, t0) < 1.5: break  # switched off, and the program has several windows: the one that is meant may only be on its way. It is not the one of that name in a window behind
             if n: return v, (NAT and role is None and menus and n['role'] == 'menuitem' and button_drawn(v, n, name) or n)
             if draws and k == 0 and v is ws[0] and time.time() - H.LAST[0] > .2 and not coming(v) and not E.popups(v['pid']) and (n := on_picture(v)) and same_words(n.get('line') or n['name']) == same_words(name): return v, n  # a program where names were found on the picture before
-            try: t = tree(v)
+            try: t = had[v['hwnd']] if had and v['hwnd'] in had else tree(v)
             except Fail: continue
             [c.__setitem__('win', v['id']) for c in t]; LOOKED_AT.extend(t); drawn_ |= v is ws[0] and bare(t); n, sc = best([c for c in t if c.get('ref_id') and fits(role, c)], name)
             if sc >= 3: return v, n
@@ -2242,6 +2269,7 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
         if (drawn_ or (t - max(calm, H.LAST[0]) > .25 or not k and t - max(H.LAST[0], t0 - 1) > .5 if NAT else k)) and ws and menus and not found and (drawn_ or not coming(ws[0], end)):  # no such control, and nothing is on its way any more: read the words on the picture
             drew = True
             if n := on_picture(ws[0], NAT and not unfolded and not drawn_): return ws[0], n
+            if came_[0]: came_[0] = False; was = None; k += 1; continue
         if NAT and k and not found and ws and SHOT[0] and lost_key(ws[0]): one_key(ws[0], LAST_KEY[1], True); SHOT[:] = [None, None]; was = None; calm = since = time.time(); continue
         if PICKED and not found and ws and ws[0]['id'] == PICKED[0]['id'] and t - max(PICKED[2], t0) > .4 and t - PICKED[2] < 9:
             v, m, _ = PICKED; PICKED.clear(); now_ = E.now(m['ref_id'])
@@ -2794,16 +2822,19 @@ def taken_up(w):  # "Click to add title" was clicked: as long as it still stands
         time.sleep(.03)
     while not WORK.still(w) and time.time() < end: time.sleep(.013)
 PROMPT = re.compile(r'^\W*(click|tap|type|enter|write|search|add|insert|your|message|ask|klick|tippen|cliquez|tapez|haga clic|escrib|clique|digite|fare clic|нажмите|введите)|单击|点击|點擊|输入|輸入|键入|添加|搜索|クリック|入力|클릭|입력', re.I)  # what stands in a field as long as it is empty
-def written_new(was, now, text, near_=None):  # can the text be read in what has changed between two pictures of a window? One word of it is enough: long lines are cut, and the reader makes mistakes. NEAR_: the place that was clicked for it. Seen anywhere else it went into another field
+def written_new(was, now, text, near_=None, w=None):  # can the text be read in what has changed between two pictures of a window? One word of it is enough: long lines are cut, and the reader makes mistakes. NEAR_: the place that was clicked for it. Seen anywhere else it went into another field. W: the window, whose controls may tell it sooner than the picture does
     from PIL import ImageChops
     if was.size != now.size: return True
     b = ImageChops.difference(was, now).getbbox()
     if not b: return False
     l, o = max(0, b[0] - 40), max(0, b[1] - 16); t = plain(text)[:160]; u = same_words(t); q = [u[i:i + 2] for i in range(0, min(len(u), 12), 2)] if re.search(f'[{EAST}]', t) else [x.casefold() for x in re.findall(r'\w+', t) if len(x) > 3][:8] or [u[:6]]
-    for x in words(now.crop((l, o, min(now.width, b[2] + 40), min(now.height, b[3] + 16))), t):
-        if x.get('part') or not any(k in same_words(x['name']) for k in q): continue
-        if not near_ or abs((x['box'][1] + x['box'][3]) / 2 + o - (near_[1] + near_[3]) / 2) < 2.2 * (near_[3] - near_[1]) + 40 and x['box'][0] + l < near_[2] + 250 and x['box'][2] + l > near_[0] - 250: return True
-    return False
+    there_ = lambda x, y, r, u: not near_ or abs((y + u) / 2 - (near_[1] + near_[3]) / 2) < 2.2 * (near_[3] - near_[1]) + 40 and x < near_[2] + 250 and r > near_[0] - 250
+    def seen_(): return any(any(k in same_words(x['name']) for k in q) and there_(x['box'][0] + l, x['box'][1] + o, x['box'][2] + l, x['box'][3] + o) for x in words(now.crop((l, o, min(now.width, b[2] + 40), min(now.height, b[3] + 16))), t) if not x.get('part'))
+    def told_():  # all of it, in a control that lies where the picture has changed
+        for c in tree(w):
+            v = c.get('bounds') or {}; x, y = v.get('x', 0) - w['bounds']['x'], v.get('y', 0) - w['bounds']['y']; r, u = x + v.get('width', 0), y + v.get('height', 0)
+            if x < b[2] and r > b[0] and y < b[3] and u > b[1] and all(k in same_words(f"{c.get('name') or ''} {c.get('value') or ''}") for k in q) and there_(x, y, r, u): return True
+    return bool(sooner(seen_, told_) if w else seen_())
 def swapped(a, b, t):  # is B what A was, with one stretch of it replaced by T? That is what typing over a selection does
     i = b.find(t)
     while i >= 0:
@@ -2889,7 +2920,7 @@ def put_text(w, text, again=False, over=False):  # Windows: puts text where the 
             time.sleep(.05)
             try:
                 im = look(w); moved = moved or seen_change(was_, im) or dots() != dots_
-                if moved and ('secure' in (n.get('states') or []) or written_new(was_, im, text, box if asked else None)): WORD[2] = 0; PROVEN[:] = (w['hwnd'], g), time.time(); TOOK.add(w['id']); return how  # what is typed after this may stand further down
+                if moved and ('secure' in (n.get('states') or []) or written_new(was_, im, text, box if asked else None, w)): WORD[2] = 0; PROVEN[:] = (w['hwnd'], g), time.time(); TOOK.add(w['id']); return how  # what is typed after this may stand further down
             except Fail: return how
         if not moved and not many and not asked and its_ is None and draws_itself(w):  # nothing at all has happened: it may look at the keyboard itself (Blender, many a game), or take only what is pasted. What works is remembered
             for way in ('paste', 'keys'):  # pasted it comes as it is; with keys a capital may get lost when the program is slow
@@ -2897,7 +2928,7 @@ def put_text(w, text, again=False, over=False):  # Windows: puts text where the 
                 if not (H.struck(w['hwnd'], text) if way == 'keys' else H.paste(w['hwnd'], text)): continue
                 while time.time() < end:
                     time.sleep(.05); im = look(w); moved = moved or seen_change(was_, im)
-                    if moved and written_new(was_, im, text, None): break
+                    if moved and written_new(was_, im, text, None, w): break
                 if moved: k_ = key_of(w); q_ = known(k_); q_['types'] = way; store(KNOW / f'{k_}.json', q_); TOOK.add(w['id']); return ('ok (as keys)' if way == 'keys' else 'ok (pasted; the clipboard is as it was)') + ', the only way this program takes text'
         lost = moved and asked and nothing_in(look(w), box)  # the prompt has gone, the place is open, and there is nothing in it: the first letters came while it was still opening
         if lost and not again: return put_text(w, text, True, over)
@@ -3372,6 +3403,8 @@ class Toil:  # a program that was set to work: has it come to its end? It comput
                 elif not s.calm: s.calm = t
             s.was, s.at = now, t
         return t - s.calm if s.calm and s.work > 1 else 0
+def tells(app, word):  # does the title of a window or one of its controls have this word by now?
+    q = clean(word); ws = around(app, matching(app, windows())); return 'told' if any(q in clean(v['title']) for v in ws) or any(q in clean(c.get('name')) or q in clean(c.get('value')) for c in controls(ws[0])) else None
 def waited(app, word, secs=None):
     firm = secs is not None; secs = 20 if secs is None else secs; calls = None; kinds = lambda cs: {(c['role'], re.sub(r'\d+', '', str(c.get('name')))) for c in cs if c['role'] in ('button', 'menuitem', 'menubutton', 'tab', 'option', 'listitem', 'link', 'checkbox', 'combobox')}
     def idle(w): n = H.cpu(w['pid']); time.sleep(.17); return H.cpu(w['pid']) - n < .02  # nothing moves, and the program does no work either. Looked at while nobody asks it anything: being read is work too
@@ -3408,9 +3441,10 @@ def waited(app, word, secs=None):
                 if time.time() < end and not (idle_ > 4 and time.time() - calm > 3): nap(.08, True); continue
                 raise Fail(f'"{word}" did not show in {app} within {time.time() - t0:.0f} s' + (f'. After {toil.work:.0f} s of work it has had nothing to do for {idle_:.0f} s: it is done, or waits for something' if time.time() < end else '') + '. Its text ends with: ' + ' / '.join(l.strip() for l in said_.split('\n') if l.strip())[-400:], 'NOT_THERE')
             if not early and NAT and time.time() - peek > .09 and (time.time() - max(CALLED[0], LAST_KEY[0]) < 3) and (not pace.cost or pace.cost > .05) and work.still(w) < .3 and in_view(w):
-                peek = time.time(); q = same_words(word)
+                peek = time.time()
                 try:
-                    if q and legible(w, word): return 'ok', 'text'
+                    if (r := legible(w, word, lambda: tells(app, word))) is True: return 'ok', 'text'
+                    force = force or bool(r)
                 except Fail: pass
             heavy = not pace.cost or pace.cost > .12; called_ = heavy and time.time() - CALLED[0] < 2.2 and there_are(CALLED[1]) <= CALLED[1]
             new = force or not called_ and (work.still(w) > .02 or not heavy or time.time() - max(t0, pace.end) > 1.2) and not pace.left(w['pid'], sign, (not calls or time.time() - CALLED[0] > 1.6) and (pace.sign is not None or bool(pressed) or t0 - LAST_KEY[0] > 1)); force = False  # after a return it may be saving a file: that goes before
@@ -3422,8 +3456,9 @@ def waited(app, word, secs=None):
             if NAT and new and len(ws) > 1 and pace.more(lambda: any(clean(word) in clean(f"{c.get('name')} {c.get('value')}") for v in ws[1:3] for c in tree(v))): return 'ok', 'text'
             if NAT and painted is None and cs: painted = draws_itself(ws[0], cs)
             if cs and (NAT and (bare(cs) or painted and time.time() - read > .15 or time.time() - max(read, calm + .5) > .4) or not any(c.get('ref_id') for c in cs)) or new and not cs:  # what is drawn is in no control
-                read = time.time(); q = same_words(word)
-                if q and legible(w, word): return 'ok', 'text'
+                read = time.time()
+                if (r := legible(w, word, lambda: tells(app, word))) is True: return 'ok', 'text'
+                force = force or bool(r)
         except Fail as e:
             if e.code in ('APP_UNRESPONSIVE', 'TIMEOUT') and time.time() < end:  # it is at work, or stuck
                 if NAT and ws and frozen(*behind(ws[0]), 12 if firm else 0): raise  # who gives a time expects that it takes long
@@ -3650,7 +3685,7 @@ def in_svg(app):  # does this program keep its own documents as SVG? Inkscape do
     import pc_inside as I
     try: w = next(iter(matching(app, windows())), None)
     except Fail: w = None
-    n = None if w else pick(start_apps(), app); exe = H.file_of(w['pid']) if w else n and H.aimed(n['id'])[0]
+    n = None if w else pick(start_apps(), app) or pick(start_apps(True), app); exe = H.file_of(w['pid']) if w else H.aimed(n['id'])[0] if n else on_disk(clean(app))
     return bool(exe) and I.takes_svg(exe)
 def as_document(app, svg, o, m, g):  # there the drawing is no picture of the SVG but the SVG itself: nothing has to be drawn, and every shape in it stays one that can be changed
     import xml.etree.ElementTree as X
@@ -4083,7 +4118,7 @@ def ready_for(w):  # a window for saving looks first whether there is such a fol
 WRITTEN = TMP / 'written.json'  # the files that pc save has written, and when: over these it may write again
 def saved(app, path, over=''):  # the document goes into this file: the command for it, the entry in the list of kinds, the name, and what is asked after that. pc_save.py knows what each window wants
     import pc_save as V
-    f = pathlib.Path(path).expanduser(); f = f if f.is_absolute() else pathlib.Path.cwd() / f; e = f.suffix[1:].lower(); own = load(WRITTEN, {}); was = f.stat() if f.exists() else None; lost = []; part = []
+    f = pathlib.Path(path).expanduser(); f = f if f.is_absolute() else pathlib.Path.cwd() / f; e = f.suffix[1:].lower(); own = load(WRITTEN, {}); was = f.stat() if f.exists() else None; lost = []; part = []; aside = []
     if not e: raise Fail(f'"{f.name}" has no ending, and that says what kind of file is meant: .png, .pdf, .docx. Nothing was done')
     if not f.parent.is_dir(): raise Fail(f'there is no folder {f.parent}. Nothing was done', 'NOT_THERE')
     if was and over != 'over' and own.get(str(f)) != was.st_mtime_ns: raise Fail(f'{f} is there already, {was.st_size:,} bytes from {time.strftime("%Y-%m-%d %H:%M", time.localtime(was.st_mtime))}. Nothing was done. To write over it: save {app} "{f}" over')
@@ -4127,7 +4162,8 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
             if begun and not d and (x := next((x for x in f.parent.iterdir() if x.name.startswith(f.name + '.') and x.stat().st_mtime > t1 - 2), None)): return f'it has written {x.name}: its own kind, and with that ending'
             if not d and not begun and (time.time() - t1 > 1.2 or not way or still):  # no window came up: some have a page for it at the side (Inkscape), and it may lie open already
                 q = V.asks(v['title'], cs, False) if (cs := whole(v)) else ('', '')
-                if (way or still) and q[0] == 'name': d = page = v['id']
+                if (way or still) and q[0] == 'name':
+                    d = page = v['id']; way and still < 2 and aside.append((v['id'], V.bare(way[1].split(' > ')[-1])))
                 elif not way and not still or time.time() - t1 > (.8 if still > 1 else 4): return 'no window for a file came up'
             if not d or v['id'] in given and time.time() - given[v['id']][0] < 1.5: nap(.04, True); continue
             n = given.get(v['id'], (0, 0))[1]; cs = whole(v)
@@ -4166,6 +4202,9 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
     def lies_open():  # the page for it, beside the document (Inkscape): a field with the place of a file of this kind in it, and a button to write it
         try: v = top(); q = V.asks(v['title'], controls(v), False); return not a_dialog(v) and q[0] == 'name' and bool(re.search(r'[\\/].*\.' + re.escape(e) + '$', str(q[1].get('value') or ''), re.I))
         except Fail: return False
+    def put_away(i, name):  # the page that was opened for this at the side lies over a third of the document: it is closed as a person does it, with the middle button on its tab. One that was open before stays. The tab is called like the command, and that of a document never is
+        try: v = next(v for v in windows() if v['id'] == i); tab = next((c for c in controls(v) if c['role'] == 'tab' and V.bare(c['name']) == name), None); tab and own_press('click', v, tab, {'button': 'middle'})
+        except (Fail, StopIteration): pass  # the file is written, and that was the job
     def ways():
         v = window(app); k = map_of(key_of(v))
         if NAT and not WIN and not k.get('items') and not a_dialog(v) and short(v) not in BROWSERS: walked(v, 8); k = map_of(key_of(v))  # nobody has learned it yet
@@ -4193,7 +4232,8 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
         elif why.startswith('it knows no') and not last: todo.append(way)
         no.setdefault(why, []).append(way[1] if way else 'the window that was open')
     else: raise Fail(f'{app} was not brought to write "{f.name}". ' + '; '.join(f'{", ".join(dict.fromkeys(x))}: {why}' for why, x in no.items()), 'NOT_THERE', sent=bool(was))
-    store(WRITTEN, {**dict(list(own.items())[-300:]), str(f): f.stat().st_mtime_ns}); return f'ok, written: {f} ({", ".join(x for x in (f"{size:,} bytes", V.told(f)) if x)})' + (f', "{part[-1]}" and not only what is selected' if part else '') + (f' It asked: {" ".join(lost)[:300]}' if lost else '')
+    [put_away(*x) for x in aside[-1:]]; star = '*' not in w['title'] and any(v['id'] == w['id'] and '*' in v['title'] for v in windows())
+    store(WRITTEN, {**dict(list(own.items())[-300:]), str(f): f.stat().st_mtime_ns}); return f'ok, written: {f} ({", ".join(x for x in (f"{size:,} bytes", V.told(f)) if x)})' + (f', "{part[-1]}" and not only what is selected' if part else '') + (f' It asked: {" ".join(lost)[:300]}' if lost else '') + ('. The * in its title came with that and stands for no change of yours' if star else '')
 def take(c, a, secs):
     if NAT and a and clean(a[0]) in ('taskbar', 'tray') and (c in ('key', 'table') or c == 'type' and len(a) < 3) and window(a[0]):  # the mouse reaches these where they lie, but keys go to whatever has the cursor. That may be a panel of Windows which they are just opening (Start, Search, Task View), or an open menu
         f = lambda: H.root(H.U.GetForegroundWindow()) or 0; theirs = lambda: (k := H.cls(f())) in H.EDGE or k.startswith(('Windows.UI.Core', 'Xaml', 'ControlCenter')) or H.popup_open(); end = time.time() + min(secs, 1.5)
