@@ -1,7 +1,7 @@
 """The hands of pc on Linux and Mac: what pc_hands.py is on Windows, under the same names, so that pc.py needs to know nothing of the difference.
 Below it lies one file for each system (pc_linux.py, pc_mac.py) with the few things that are really different. Nothing is sent before it is proven that the right window is in front and lies under the pointer.
 What moves the mouse and holds keys is the same as in pc_hands.py, line by line: whoever changes it there changes it here."""
-import atexit, collections, ctypes as C, ctypes.wintypes as W, os, re, shlex, shutil, signal, sys, threading, time
+import atexit, collections, ctypes as C, ctypes.wintypes as W, os, re, shlex, shutil, signal, subprocess, sys, threading, time
 if sys.platform == 'darwin': import pc_mac as S
 else: import pc_linux as S
 
@@ -553,9 +553,18 @@ def meant(q): return S.meant(q)  # "calculator", "files", "browser": which progr
 def aimed(i): f, a = S.aimed(i); return f, shlex.join(a)  # the file behind an entry of the menu, and the words it is started with
 def start(what, args=None, verb=None):  # a program, file, folder, entry of the menu or address. The number of its process when that is known
     what = str(what); what = what[16:] if what.startswith('shell:AppsFolder') else what; what = what.lstrip('\\')
-    try: return S.start(what, shlex.split(args) if isinstance(args, str) else args or ())
+    if verb == 'runas' and not hasattr(S, 'as_root'): raise Fail('here the system itself asks the person when a program needs the rights of an administrator: open it without the word admin', 'PERM_DENIED')
+    try: return S.start(what, shlex.split(args) if isinstance(args, str) else args or (), *([True] if verb == 'runas' else []))
     except FileNotFoundError: raise Fail('there is no such program or file', 'APP_NOT_FOUND') from None
     except OSError as e: raise Fail(f'it could not be started: {e.strerror or e}') from None
+def held_up(p): return S.held_up(p) if hasattr(S, 'held_up') else None  # why a program that was started shows nothing: 'password', or (how it ended, its last words)
+def free_rights(): return hasattr(S, 'free_rights') and S.free_rights()  # does nobody ask for a password when something needs the rights of an administrator?
+def of_root(p):  # does it run with the rights of the administrator?
+    try: return (int(subprocess.run(['ps', '-o', 'uid=', '-p', str(p)], capture_output=True, text=True).stdout or -1) if MAC else os.stat(f'/proc/{p}').st_uid) == 0
+    except (OSError, ValueError): return False
+def admin(on):
+    if not hasattr(S, 'admin'): raise Fail('here the system itself asks the person when something needs the rights of an administrator', 'PERM_DENIED')
+    if e := S.admin(on): raise Fail(f'not set up: {e}')
 def who(p): return os.path.basename(S.file(p)).lower(), ''
 def born(p): return S.born(p)
 def line_of(p): return shlex.join(S.line(p))  # with what a process was started
@@ -582,7 +591,8 @@ def end(p, secs=4):  # ends a process and what it has started, and waits until i
         for x in all_:
             try: os.kill(x, how)
             except ProcessLookupError: pass
-            except PermissionError: raise Fail('that program belongs to somebody else and cannot be ended', 'PERM_DENIED') from None
+            except PermissionError:
+                if not free_rights() or subprocess.run(['sudo', '-n', 'kill', f'-{int(how)}', str(x)], capture_output=True).returncode and S.alive(x): raise Fail('that program belongs to somebody else and cannot be ended', 'PERM_DENIED') from None
         while time.monotonic() < until:
             if not any(map(S.alive, all_)): return True
             time.sleep(.02)

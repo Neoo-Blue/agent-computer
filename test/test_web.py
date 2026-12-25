@@ -15,8 +15,8 @@ for f, h in P.items(): (T / f).write_text('<!doctype html><meta charset=utf-8>' 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(T))); threading.Thread(target=srv.serve_forever, daemon=True).start(); U = f'http://127.0.0.1:{srv.server_port}/'
-exe = next(str(p) for r in ('PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA') for q in ('Google/Chrome/Application/chrome.exe', 'Microsoft/Edge/Application/msedge.exe') if os.environ.get(r) and (p := pathlib.Path(os.environ[r]) / q).exists())
-c = subprocess.Popen([exe, '--headless=new', '--remote-debugging-port=0', f'--user-data-dir={T / "profile"}', '--no-first-run', '--window-size=1200,800', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); a = T / 'profile/DevToolsActivePort'; end = time.time() + 15
+exe = next(str(p) for r in ('PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA') for q in ('Google/Chrome/Application/chrome.exe', 'Microsoft/Edge/Application/msedge.exe') if os.environ.get(r) and (p := pathlib.Path(os.environ[r]) / q).exists()) if os.name == 'nt' else shutil.which('google-chrome') or shutil.which('chromium') or '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+c = subprocess.Popen([exe, '--headless=new', '--remote-debugging-port=0', f'--user-data-dir={T / "profile"}', '--no-first-run', '--window-size=1200,800', *(['--password-store=basic', '--use-mock-keychain'] if os.name != 'nt' else []), 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); a = T / 'profile/DevToolsActivePort'; end = time.time() + 15
 while not (a.exists() and len(a.read_text().split()) > 1) and time.time() < end: time.sleep(.05)
 port, path = a.read_text().split()[:2]; POP = "(()=>{const b=[...document.querySelectorAll('[role=dialog] button')].find(b=>/reject/i.test(b.innerText));if(b){b.click();return b.innerText}return ''})()"
 b = W.Browser(int(port), path, tabfile=T / 'tab'); said = []
