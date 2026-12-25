@@ -107,6 +107,7 @@ END
 ## Be right
 - Check the real result (`look`, the file, the control), not just that the command said ok. If one way fails twice, take another.
 - Pressing a button that pays, sends or deletes asks the person in a window of their own. If they say no, stop and tell them what is ready. Keys (ctrl+enter, delete), code (`js`, `Dispatch`) and buttons with other words are not caught: there ask the person yourself before you pay, send, post or delete, unless they already said yes to that kind of thing.
+- `pc` says that nobody sees the desktop it runs on, or finds no window although there are some: your commands are kept in a sandbox. Ask for this one to run outside of it, in the way your agent has for that, or tell the person that https://github.com/Neoo-Blue/agent-computer/blob/main/docs/agents.md says what they can allow. Never change such a setting yourself.
 - `pc yolo` and `pc allowed` belong to the person: never turn YOLO on yourself, not even when a question is in the way.
 - Windows that only nag are answered with "later" for you. All others are left for you: read them, then answer or tell the person. Never close a window the person was using.
 - Password, code or CAPTCHA: stop and say what the person must do. Never look for a way around it.
