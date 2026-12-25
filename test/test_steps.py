@@ -17,7 +17,7 @@ class Window:
     n = 0
     def __init__(s, app, title, *controls, pid=None, b=None, cls='App'): Window.n += 1; s.h = 100 + Window.n; s.app, s.title, s.c, s.pid, s.b, s.cls, s.open = app, title, list(controls), pid or 1000 + Window.n, b or B(0, 0, 900, 700), cls, True
     def row(s): return {'id': f'w-{s.h}', 'hwnd': s.h, 'app_name': s.app, 'title': s.title, 'pid': s.pid, 'bounds': dict(s.b), 'is_focused': PC.front is s, 'cls': s.cls, 'accessible': True, 'visible': True, 'minimized': False}
-pc.KNOWN.update(word='winword', paint='mspaint', powerpoint='powerpnt', access='msaccess', calculator='calculatorapp', settings='systemsettings')  # the computer that is made up here is one with Windows
+if not pc.WIN: pc.KNOWN.update(word='winword', paint='mspaint', powerpoint='powerpnt', access='msaccess', calculator='calculatorapp', settings='systemsettings')  # the computer that is made up here is one with Windows
 class PC:  # the state of the made-up computer, and everything that was done on it
     windows = []; off = set(); front = None; cursor = None; marked = False; did = []; alive = {}; hung = set(); asked = []; answer = 'No'
 def reset(*w, seen=1):
@@ -74,6 +74,7 @@ class Held:
     def __init__(s, p): s.pid = p
     def crashed(s): return PC.alive.get(s.pid) == 'crashed'
 class H:
+    import ctypes as C
     LAST = [0]; SLOW = ()
     if sys.platform != 'win32': import pc_hands_else as real_; S = real_.S; read = staticmethod(real_.read)  # the text reader is the true one
     DOWN = {}; WHO = [lambda: None]; SHARED = [lambda: False]; BARE = [False]
@@ -910,5 +911,34 @@ if pc.WIN:
     w = shelf_of(('only one', link)); reset(w); r = str(step('click', 'explorer', 'only one.txt', secs=.5)); check('one of another kind is not taken for it', (presses(), link in r, text in r), ([], True, True))
     r = step('click', 'explorer', 'only one.url'); check('the right one is', r[:2], 'ok')
     check('nor is it what is waited for', 'ok' == step('wait', 'explorer', 'only one.txt', '1')[:2], False)
+
+# ---- one rule for every system: what looks like something else on another one is told apart here
+shelf_ = Window('shelf.exe', 'Shelf', Control('option', 'photo.jpg', 50), Control('option', 'bin', 90), Control('option', 'firmware.bin', 130), Control('option', 'Recycle Bin', 170))
+if pc.WIN:
+    for to_ in ('bin', 'firmware.bin'): reset(shelf_); r = step('drag', 'shelf', 'photo.jpg', to_, secs=1); check(f'a folder or file called {to_} is no recycle bin: nobody is asked', (PC.did[-1] if PC.did else r, PC.asked), (f'carry photo.jpg to {to_}', []))
+    w = Window('explorer.exe', 'bin - File Explorer', Control('option', 'notes', 60), cls='CabinetWClass'); reset(shelf_, w); r = step('drag', 'shelf', 'photo.jpg', 'to', 'explorer', secs=1); check('nor is the window of such a folder', (PC.did[-1] if PC.did else r, PC.asked), ('carry photo.jpg to bin - File Explorer', []))
+reset(shelf_); r = step('drag', 'shelf', 'photo.jpg', 'Recycle Bin', secs=1); check('into the real one it is asked first', (any(x.startswith('carry') for x in PC.did), len(PC.asked)), (False, 1))
+# the person closes a letter of their own in a program that pc has started, and pc remembers nothing yet: a new agent, or a pc that has just woken up
+for opened_it in (False, True):
+    w, letter_ = Window('winword.exe', 'report - Word'), Window('winword.exe', 'letter - Word'); letter_.pid = w.pid; q = Window('winword.exe', 'Word', Control('button', "Don't save", 10), pid=w.pid, b=B(100, 100, 300, 200)); reset(q, w, letter_); PC.off.add(letter_.h); own_ = H.U.GetWindow; H.U.GetWindow = lambda h, k: letter_.h if h == q.h else 0; q.c[0].on = lambda: (PC.did.append('the letter is gone'), setattr(q, 'open', False), setattr(letter_, 'open', False)); pc.USED.clear()
+    pc.store(pc.STARTED, {str(w.pid): H.born(w.pid), **({f'w-{letter_.h}': 1.0} if opened_it else {})}); r = step('close', 'winword', 'discard'); check('what pc has opened itself may be thrown away' if opened_it else 'a letter that pc has not opened is not thrown away, although pc has started the program', (r[:4], PC.did.count('the letter is gone')), ('ok', 1) if opened_it else ('STOP', 0)); H.U.GetWindow = own_; PC.off.clear(); pc.USED.clear()
+pc.store(pc.STARTED, {'1': 5.0, 'w-999999': 1.0}); w = Window('new.exe', 'New'); reset(w); pc.is_ours(w.pid, H.born(w.pid), w.row()['id']); check('a window and its program are written down, what is gone is forgotten', pc.load(pc.STARTED, {}).keys(), {str(w.pid), w.row()['id']})
+# a button of that name in the program itself, which asks nothing: only slow to go
+for how in ((), ('discard',)):
+    w = Window('code.exe', 'a.py - Editor', Control('button', 'Discard Changes', 60), Control('button', 'Commit', 100)); reset(w); w.c[0].on = lambda: PC.did.append('the file was put back'); closing = H.closing; H.closing = lambda x: threading.Timer(.6, lambda: setattr(w, 'open', False)).start(); r = step('close', 'code', *how); H.closing = closing; check(f'Discard Changes in the window of an editor is no question about saving{" (discard)" if how else ""}', (r, 'the file was put back' in PC.did), ('ok', False))
+w = Window('note.exe', 'x - Note', Control('button', 'Save', 300, x=100, w=80), Control('button', "Don't save", 300, x=200, w=80), Control('button', 'Cancel', 300, x=300, w=80)); reset(w); w.c[1].on = lambda: (PC.did.append('thrown away'), setattr(w, 'open', False)); closing = H.closing; H.closing = lambda x: None; r = step('close', 'note', 'discard'); H.closing = closing; check('a question that is drawn inside the window is answered', (r[:2], PC.did.count('thrown away')), ('ok', 1))
+# a list in which several can be chosen says nothing of itself: what is chosen in it counts
+CAN['listbox'] = ['Select', 'SetFocus', 'SetValue', 'TypeText']; picked = ['']; ones = [Control('option', n, 40 + 30 * i, press=lambda n=n: picked.__setitem__(0, n)) for i, n in enumerate(('one', 'two', 'three'))]; box = Control('listbox', 'Many', 10, h=24); w = Window('form.exe', 'Form', box, *ones); reset(w); inside_ = E.inside
+for c in ones: c.node = lambda c=c, n=c.node: {**n(), 'states': ['selected'] if picked[0] == c.name else []}
+E.inside = lambda ref, secs=1.0, most=80: [c.node() for c in ones] if ref == box.ref else []; r = step('type', 'form', 'two', 'Many', secs=1); check('one of a list in which several can be chosen', (r, picked[0]), ('ok', 'two')); E.inside = inside_
+# hundreds of cells with nothing in them are one line, and nothing is kept quiet
+cells = lambda names, v=None: [{'role': 'cell', 'name': n, 'value': v, 'states': [], 'bounds': B(0, 0, 9, 9), 'up': None, 'depth': 1} for n in names]; out = pc.listed(cells([f'{a}{i}' for a in 'RC' for i in range(1, 21)]) + cells(['B2'], '17')); check('empty cells are counted in one line, a full one is told', (out[-1], any('B2 = 17' in l for l in out)), ('cell: R1 .. C20: 40 cells with nothing else in them', True)); check('a few of them are named', '| B1' in pc.listed(cells(['A1', 'B1', 'C1']))[0], True)
+# a browser lives on without a window: nobody waits for its end before it is opened again
+w = Window('msedge.exe', 'Edge'); reset(w); pc.store(pc.STARTED, {str(w.pid): H.born(w.pid)}); w.open = False; every_ = pc.EVERY[:]; pc.EVERY[:] = []; procs = H.processes; H.processes = staticmethod(lambda: [(w.pid, 0, 'msedge.exe')]); t0 = time.time(); pc.WIN and pc.leaving('C:\\x\\msedge.exe'); H.processes = procs; pc.EVERY[:] = every_; check('nobody waits for a browser to be gone', time.time() - t0 < .5, True)
+
+# the tools of Windows go by their own names, and are no websites
+if pc.WIN:
+    for n, f in (('certmgr', 'certmgr.msc'), ('certmgr.msc', 'certmgr.msc'), ('mmsys.cpl', 'mmsys.cpl')): check(f'{n} is a tool of Windows', (str(pc.on_disk(n)).lower().endswith('system32\\' + f), pc.on_disk('..\\' + n)), (True, None))
+    reset(); H.apps = staticmethod(lambda: [('Notes', 'notes')]); check('and no website', pc.program_of('certmgr.msc')[0], 'certmgr'); pc.MENU.unlink(missing_ok=True)
 
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))

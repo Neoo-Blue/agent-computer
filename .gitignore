@@ -3,3 +3,5 @@ out/
 .wrangler/
 library.json
 .env*
+build/
+*.egg-info/
