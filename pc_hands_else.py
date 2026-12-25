@@ -203,11 +203,14 @@ def click(h, x, y, which='left', count=1, hold=(), calm=False):  # CALM: on some
 def lies_open(g, x, y): return hangs_on(under(x, y), g)  # is it this very window that can be seen there, or something that hangs on it? Another window of the same program is not
 def carry(h, a, g, b, which='left', hold=(), secs=.3):  # takes something at A in the window H and puts it down at B in the window G, the way a hand does it: a small pull that says "I am taking it", the way there, a moment over the place until it is ready, and only then the keys and the button
     front(h); apart(*a); send(move(*a)); here(h, *a); settle(.02, .3); k = [HELD[{'ctrl': 'alt', 'shift': 'cmd'}.get(q, q) if MAC else q] for q in hold]; n = max(10, round(secs / .012)); dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6); send(move(*a), button(which, 0)); down = []
+    def keys_():
+        for q in k: send(key(q, 0)); down.append(q)
     try:
         time.sleep(.07)
         for i in (1, 2, 3): send(move(a[0] + dx * i // 2, a[1] + dy * i // 2)); time.sleep(.02)
+        if MAC: keys_()  # there a busy program notices them late, and moves what was to be copied: it has the whole way for that
         for i in range(1, n + 1): t = i / n; e = t * t * (3 - 2 * t); send(move(round(a[0] + dx + (b[0] - a[0] - dx) * e), round(a[1] + dy + (b[1] - a[1] - dy) * e))); time.sleep(.012)
-        for q in k: send(key(q, 0)); down.append(q)
+        if not MAC: keys_()
         for i in range(2 if MAC else 9): send(move(b[0] + (i % 2) * 2, b[1])); time.sleep(.03)  # a Mac opens the folder over which something is held for half a second, and then stays in it
         if MAC: S.answers(g, .1)  # it has taken these moves then
         send(move(*b)); time.sleep(.02)
