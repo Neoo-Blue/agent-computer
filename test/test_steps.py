@@ -176,6 +176,7 @@ class H:
     def waits(h): return False
     def locked(): return False
     def behind(h): return h
+    def beyond(x, y): return False
     def alive(p): return PC.alive.get(p) == 1
     def born(p): return 1000.0 + p
     def who(p): return next((w.app.lower().removesuffix('.exe') for w in PC.windows if w.pid == p), ''), ''

@@ -70,9 +70,10 @@ def _handle(hwnd):  # 123 or 'w-123'
 INTERACTIVE = {'button', 'cell', 'checkbox', 'combobox', 'incrementor', 'link', 'listbox', 'menubutton', 'menuitem', 'option', 'radiobutton', 'slider', 'switch', 'tab', 'textfield', 'treeitem', 'menu'}
 MEMORY = re.compile(r' - [^-]{4,30} - [\d.,]+ [KMG]B$')  # Chrome says behind the name of a tab how much memory it takes
 KEYS_BEHIND = re.compile(r'(.*\S)\s+((?:(?:Ctrl|Strg|Alt|Shift|Umschalt|Meta)\+)+[^\s+]+|F\d\d?|Del|Ins|Esc|Backspace|PgUp|PgDown)$')
+KEYS_IN = re.compile(r'(.*\w)\s*[(\[]((?:(?:Ctrl|Strg|Alt|Shift|Umschalt|Super)\+)+[^\s+]+|F\d\d?|Del(?:ete)?|Esc(?:ape)?|Backspace)[)\]]$')  # New tab (Ctrl+T)
 def _finish(n, full):  # what only this side knows: which shortcut stands in the name, and the words that pc expects
     if n['role'] == 'tab' and n['name']: n['name'] = MEMORY.sub('', n['name'])
-    if n['role'] == 'menuitem' and (m := KEYS_BEHIND.match(n['name'] or '')): n['name'] = m[1]; full and n.setdefault('keys', m[2])
+    if n['role'] == 'menuitem' and (m := KEYS_BEHIND.match(n['name'] or '')) or n['role'] in ('button', 'switch', 'menubutton') and (m := KEYS_IN.match(n['name'] or '')): n['name'] = m[1]; full and n.update(keys=n.get('keys') or m[2])
     if n['role'] == 'switch' and {'collapsed', 'expanded'} & set(n['states']) and n['name'] and (b := n['bounds'])['width'] > 8 * b['height'] > 0: b['width'] = min(b['width'], int((1.5 + .5 * len(n['name'])) * b['height']))  # a part that folds out: only its arrow and its words take a click, not the empty line behind them
     if full: n.setdefault('keys', None); n.setdefault('letters', None); n.setdefault('most', None)
     return n
@@ -101,6 +102,7 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
     if len(hidden) < len(bars): got = {e: n for e, n in got.items() if e not in hidden}
     _flow(got, under, off, max(.05, min(1, end - time.monotonic())))
     for e, n in got.items():
+        _whole(e, n, got, under)
         if n['cls'] == '12' and n['name']:  # the parts of a date. In Chrome each is called "Month Birthday", in Firefox only "Month"
             row = list(under.get(e, ()))
             for k in row:
@@ -116,9 +118,47 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
         if not n: continue
         use = _useful(n)
         if (use or everything or n['value'] or n['name'] or n['role'] == 'window') and keep(n):
-            n.pop('ifs', None); n.pop('n', None); n.update(ref_id=_ref(e, h) if use else None, depth=depth, up=up); out.append(_finish(n, full)); up, depth = len(out) - 1, depth + 1
+            n.pop('ifs', None); n.pop('n', None); n.update(ref_id=_ref(n.pop('own', e), h) if use else None, depth=depth, up=up); out.append(_finish(n, full)); up, depth = len(out) - 1, depth + 1
         stack += [(k, depth, up) for k in reversed(under.get(e, ()))]
     return out
+KEYS = re.compile(r'((Ctrl|Strg|Alt|Shift|Umschalt|Super|Meta)\+)+\S.{0,9}|F\d\d?|Del(ete)?|Ins(ert)?|Backspace|Menu')
+def _whole(e, n, got, under):  # what GTK 4 tells in pieces: a button that unfolds something has the true one in it, and an entry of a menu a label with its keys
+    ks = [k for k in under.get(e, ()) if k in got]
+    if n['role'] == 'button' and ks and got[ks[0]]['role'] == 'button': n['role'] = 'menubutton'; n['name'] = n['name'] or got[ks[0]]['name']; n['available_actions'] = [*dict.fromkeys(n['available_actions'] + got[ks[0]]['available_actions'])]; n['own'] = ks[0]; under[e] = [*under.get(ks[0], ()), *ks[1:]]
+    if n['role'] == 'menuitem' and (k := next((k for k in ks if got[k]['role'] == 'statictext' and KEYS.fullmatch(got[k]['name'] or '')), None)): n['keys'] = got[k]['name']; under[e] = [x for x in ks if x != k]
+def untold(ref_id):  # does nobody tell whether this box is ticked? GTK 3 keeps it to itself for every line of a menu behind a button
+    e, h = _find(ref_id)
+    def work():
+        x = e
+        for _ in range(14 if hasattr(S, 'folds') and S.kit(h) == 'gtk' else 0):
+            if not (x := S.parent(x)): return False
+            if (n := S.look([x], False, 1, (0, 0), True)[0][0]) and n['role'] in ('switch', 'window'): return n['role'] == 'switch'
+        return False
+    try: return asked(work)
+    except Eyes: return False
+def behind(hwnd, nodes, secs=1.5):
+    """The menus that lie behind a button of the window, as the programs of GNOME have them, without opening one: [(the button, one of NODES; [(entry, [the entries of the same menu that lead to it])])]"""
+    if not hasattr(S, 'folds'): return []
+    h = _handle(hwnd); own = {n['ref_id'].element: n for n in nodes if n.get('ref_id') and n['role'] in ('button', 'switch', 'menubutton', 'splitbutton') and n['name']}; end = time.monotonic() + secs
+    def work():
+        out = []
+        for e, m in S.folds(h, list(own)).items():
+            if e not in own: continue  # it belongs to a part of the window that is not to be seen now
+            got, under, level = {}, {}, [m]
+            while level and (left := end - time.monotonic()) > .02:
+                r = S.look(level, True, left, S.shift(h), True); [(got.__setitem__(x, n), under.__setitem__(x, [k for k in ks if k not in got])) for x, (n, ks) in zip(level, r) if n]; level = [k for x in level for k in under.get(x, ())]
+            def rows(x, way):
+                rs, had = [], {}
+                for k in under.get(x, ()):
+                    if not (n := got.get(k)): continue
+                    if n['role'] in INTERACTIVE and n['name']: _whole(k, n, got, under); [n.pop(q, None) for q in ('ifs', 'n', 'long', 'flow', 'own')]; n.update(ref_id=_ref(k, h), depth=0, up=None, letters=None, keys=n.get('keys') if n['role'] == 'menuitem' else None); new = [(n, way)]
+                    elif (new := rows(k, way)) and new[0][0]['name'] in had and len(new) > 1: head = new[0][0]['name']; new = [(a, [*had[head], head, *w[len(way):]]) for a, w in new[1:]]  # a page of its own, on which the first line leads back to the entry of that name
+                    rs += new; [had.setdefault(a['name'], w) for a, w in new]
+                return rs
+            out.append((own[e], [(_finish(n, True), way) for n, way in rows(m, [])]))
+        return out
+    try: return asked(work)
+    except Eyes: return []
 WORDS = ('statictext', 'link', 'button', 'cell', 'column', 'option', 'switch', 'tab', 'checkbox', 'radiobutton', 'menubutton', 'menuitem', 'treeitem')
 def _flow(got, under, off=(0, 0), secs=1.0):
     """A sentence with links in it: one text with the names of the links where they stand, and each link once more by itself, for it can be pressed. What only repeats the words of the thing it lies in is left out.
@@ -145,7 +185,7 @@ def _opened_by(b, m):  # does the open menu M hang on this word or entry? A word
     return b['width'] > 0 and (abs(t - u) < 8 and (abs(l - x) < 4 or l < x and l + w > sum(S.screen()[::2]) - 8) or min(abs(l - r), abs(l + w - x)) < 12 and t - 12 < y < t + k)
 def _menu(h, s, limit, end, full):  # a menu tells its entries as part of the window it belongs to: those that lie where it lies
     tops = S.tops(h)
-    if tops: return _walk(tops, h, limit, end, full, menus=True, keep=lambda n: n['role'] != 'window')
+    if tops: four = hasattr(S, 'gtk4') and S.gtk4(tops[0]); return _walk(tops, h, limit, end, full, menus=True, keep=lambda n: n['role'] != 'window' and not (four and 'offscreen' in n['states']))  # GTK 4 tells of all its pages
     out = Nodes(); l, t, r, u = s.x - 2, s.y - 2, s.x + s.w + 2, s.y + s.t + 2; lies = lambda n: (b := n['bounds'])['width'] > 0 and l <= b['x'] and t <= b['y'] and b['x'] + b['width'] <= r and b['y'] + b['height'] <= u
     own = S.owner(h); all_ = [v for v in S.stack() if v.pid == s.pid and v.kind in ('window', 'dialog', 'tool')]; all_ = [v for v in all_ if v.h == own] or all_
     boxes = [v.box for v in S.stack() if v.pid == s.pid and v.kind == 'menu']
@@ -228,6 +268,10 @@ def mark_text(ref_id, first, last='', nth=1, secs=3.0):
 def marked(ref_id):  # from where to where the text in it is marked, or None
     try: return asked(S.marked, _find(ref_id)[0])
     except Eyes: return None
+if sys.platform != 'darwin':
+    def caret(ref_id, to=None):  # where the cursor stands in a text, or puts it there
+        try: r = asked(S.caret, _find(ref_id)[0], to); return r and r[1] if to is None else r
+        except Eyes: return None
 def cell(ref_id, at=None, down=0, right=0, secs=1.0):
     """What one cell of a table holds: the one in row and column AT, or the one so many rows further down and columns further right of this one. With at='where' the (row, column) of this one. None when that cannot be told"""
     try: return asked(S.cell, _find(ref_id)[0], at, down, right)

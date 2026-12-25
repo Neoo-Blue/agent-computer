@@ -98,6 +98,7 @@ def grow(h):  # makes a window as large as the screen. What it was before, to pu
 def back(h, p):
     if S.there(h): S.show(h, 'back'); time.sleep(.05); S.place(h, *p)
 def room(h=None): return S.room(h)
+def beyond(x, y): return not any(a <= x < a + c and b <= y < b + d for a, b, c, d in S.screens())  # on no screen at all: the pointer would stop at the edge, and press what lies there
 def into_sight(h):  # of which a part lies beyond the edge of the screen: wholly to where it can be seen and pressed. False when it is there already
     a, b, c, d = frame(h); x, y, w, t = room(h)
     if not c or a >= x - 1 and b >= y - 1 and a + c <= x + w + 1 and b + d <= y + t + 1 or S.big(h): return False
@@ -536,7 +537,7 @@ def bar(h):  # [(element, node)] of the words in the menu bar, looked for from t
         if m := next((k for n, k in r if n and n['role'] == 'menubar' and k and n['bounds']['width']), None): return [(e, n) for e, (n, _) in zip(m, S.look(m, True, 1, S.shift(h))) if n and n['name']]
         level = [k for n, ks in r if n and n['role'] not in ('document', 'table', 'outline', 'list', 'toolbar', 'textfield') for k in ks][:300]
     return []
-def menus(h, deep=3):  # what is in the menus of a program, without opening them: [(text, [what is below])]. Behind a tab its shortcut, as Windows writes it
+def menus(h, deep=7):  # what is in the menus of a program, without opening them: [(text, [what is below])]. Behind a tab its shortcut, as Windows writes it. Qt lays one without a name between a word and its entries: three floors of a menu are six there
     if hasattr(S, 'menus'): return S.menus(h)
     try:
         top = bar(h); out = [(n['name'], []) for _, n in top]; level = [(e, o[1]) for (e, _), o in zip(top, out)]

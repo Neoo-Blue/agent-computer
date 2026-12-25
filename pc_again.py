@@ -115,6 +115,7 @@ def in_steps(text, names, given, taken=()):  # and out of steps: what was typed,
             if re.fullmatch(r'<<\w+', s) and (j := next((j for j in range(i, len(lines)) if lines[j].strip() == s[2:]), None)): out += [l, '{' + blank('\n'.join(lines[i:j]), slug(field)) + '}', lines[j]]; i = j + 1; continue
             if not field and path(plainly(s)): field = plainly(p[1][0]) if k == 2 and ' ' in plainly(p[1][0]) else into  # the window that asks for it, or what was pressed last
             l = l[:a] + '{' + blank(plainly(s), slug(field)) + '}' + l[b:]
+        elif v == 'save' and len(p) > k and path(plainly(p[k][0])): s, a, b = p[k]; l = l[:a] + '{' + blank(plainly(s), 'save_as') + '}' + l[b:]
         elif v == 'table':
             ns = [(a, b, blank(plainly(s), 'row')) for s, a, b in p[k:] if s[:1] == '"' or '|' in s]
             for a, b, n in reversed(ns): l = l[:a] + '{' + n + '}' + l[b:]
