@@ -193,6 +193,7 @@ def click(h, x, y, which='left', count=1, hold=(), calm=False):  # CALM: on some
                 here(h, x, y); send(move(x, y), ('button', which, True, i + 1)); down = True; time.sleep(.04); send(('button', which, False, i + 1)); down = False
         finally: send(*([button(which, 1)] if down else []), *[key(q, 1) for q in reversed(k)]); pressed_at(x, y)
         return seen([(x, y)])
+    if MAC and not k and which == 'left' and count == 1 and S.one_of_several(h, x, y): press(h, 'ctrl+alt+a'); time.sleep(.05)  # Finder keeps all that is chosen when one of them is clicked
     if not k: send(move(x, y), *clicks(which, count)); pressed_at(x, y); return seen([(x, y)])
     try: send(*[key(q, 0) for q in k], move(x, y)); time.sleep(.015); send(*clicks(which, count)); pressed_at(x, y); time.sleep(.02); taken(h, .3)  # ctrl stays down until the click has been taken: a slow program looks at it only then
     finally: send(*[key(q, 1) for q in reversed(k)])
@@ -205,7 +206,8 @@ def carry(h, a, g, b, which='left', hold=(), secs=.3):  # takes something at A i
         for i in (1, 2, 3): send(move(a[0] + dx * i // 2, a[1] + dy * i // 2)); time.sleep(.02)
         for i in range(1, n + 1): t = i / n; e = t * t * (3 - 2 * t); send(move(round(a[0] + dx + (b[0] - a[0] - dx) * e), round(a[1] + dy + (b[1] - a[1] - dy) * e))); time.sleep(.012)
         for q in k: send(key(q, 0)); down.append(q)
-        for i in range(5 if MAC else 9): send(move(b[0] + (i % 2) * 2, b[1])); time.sleep(.03)  # a Mac opens the folder that something is held over for half a second
+        for i in range(2 if MAC else 9): send(move(b[0] + (i % 2) * 2, b[1])); time.sleep(.03)  # a Mac opens the folder over which something is held for half a second, and then stays in it
+        if MAC: S.answers(g, .1)  # it has taken these moves then
         send(move(*b)); time.sleep(.02)
         f = next((s for s in S.stack() if s.kind not in ('hint', 'menu', 'splash') and s.x <= b[0] < s.x + s.w and s.y <= b[1] < s.y + s.t), None)  # what is carried hangs under the pointer as a small window of its own
         if not f or not hangs_on(f.h, g): raise Fail(f'it was not put down: over that place lies "{f and (f.title[:60] or f.cls)}"', 'COVERED')
