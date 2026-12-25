@@ -430,6 +430,7 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
             row.append(x); n += len(x) + 3
         return ' -> ' + ('a dialog opened' if q[4] and not was[4] else 'the page has changed' if not row else 'came up') + (': ' + ' | '.join(row) + (f' .. and {len(new) - len(row)} more' if len(row) < len(new) else '') if row else '')
     def click(what, secs=6):
+        if type(what) in (int, float) and type(secs) in (int, float) and (type(what) is float or type(secs) is float or secs > 30): click_at_xy(what, secs); wait(.05); return f'clicked at {what:.0f},{secs:.0f}'  # click(300, 420) means the point, and not number 300 of the list within 420 seconds
         r = look_for(what, False, secs); ask_first and ask_first(r['name'], raw('document.title')); was = page('__pc.state()'); p = page('__pc.spot(__pcE)')
         if p: wait(.02); p = page('__pc.spot(__pcE)') or p; click_at_xy(*p)
         else: page('__pc.snap();__pcE.click()')  # something lies over all of it

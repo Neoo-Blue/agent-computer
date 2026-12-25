@@ -1849,7 +1849,8 @@ def studied(name, want=''):  # one call, and it is known: opened, all its menus 
             slow_ = time.time() - slow_
             if said: peeks.append(said); fresh_.append((x[0], said))
     if fresh_: mapped(app, lambda k: k.setdefault('asks', {}).update(fresh_))
-    while line.is_alive() and time.time() - t0 < (8 if not knew else 1.2 if at_once else 2.5): wanted(); L.aside(line.join, .1)
+    most_ = max(3.0, time.time() - t0 + .3) if on_web and not knew else 6 if not knew else 1.2 if at_once else 2.5  # the page itself is what counts: what others write about it comes with the next answer
+    while line.is_alive() and time.time() - t0 < most_: wanted(); L.aside(line.join, .1)
     k = map_of(app); n = len(k.get('items', {})); m = sum(bool(e_[3]) for e_ in k.get('items', {}).values()); g = k.get('web', {}).get('keys', []); a = short(w) if w else load(NAMES, {}).get(clean(name).removesuffix('.exe'), app) if at_once else name
     print(f'{q}, {"known already, ready" if knew else "learned"} in {time.time() - t0:.0f} s: ' + (f'{n} commands in {k.get("tabs", 0)} tabs and {k.get("menus", 0)} menus, {m} with keys. ' + ('It lies open in the browser of pc. In pc web: click("NAME"), press_key("KEYS"), fill("FIELD", "TEXT"), and on a drawing click_at_xy(x, y), drag' if on_web else f'Each goes by its name, wherever it is: pc click {a} "NAME"; its keys are quicker: pc key {a} KEYS. It can be started with a file or a folder: open {shlex.quote(str(k.get("start") or name))} "{"C:" + chr(92) if WIN else "/"}.."') if n else 'nothing to press was found by name; its words are read from the picture: pc look ' + str(a) if w else 'these keys work whatever is in front: pc key windows KEYS. More about this computer: pc system' if app == OWN else 'it is not open, so its menus were not seen'))
     TOLD_OF.add((L.me().agent, app)); one_step(k, a); [print('- ' + x) for x in tips_for(app)]
@@ -1878,7 +1879,12 @@ def studied(name, want=''):  # one call, and it is known: opened, all its menus 
     have = {e_[3] for e_ in k.get('items', {}).values() if e_[3]}; more = [x for x in keys_known(app) if x[3] != 'program' and x[1] not in have and x[1] not in {c for _, c in there_['keys']}]
     if more: print('  keys that stand in no menu: ' + ' | '.join(f'{x[0][:48]} {x[1]}' for x in more[:36]) + (f' .. {len(more) - 36} more: pc keys {a} WORD' if len(more) > 36 else ''))
     if d := [t for t, _ in there_['dialogs'] if t]: print('  its windows: ' + ' | '.join(list(dict.fromkeys(d))[:40]))
-    if line.is_alive(): print('  (the web is still being read: pc keys ' + str(a) + ' WORD has it in a moment)')
+    if line.is_alive():
+        agent_ = L.me().agent
+        def late():  # it has gone on reading while the agent thinks
+            line.join(15); how_ = r.get('how') or []; x = ([f'  how it is done, says {how_[0]}: {how_[1]}'] if how_ else []) + [f'  {u}: {t[:340]}' for u, t in [x for x in r.get('read', []) if not how_ or x[0] != how_[0]][:1 if how_ else 2]] + (['  keys: ' + ' | '.join(f'{s_[:48]} {c}' for s_, c in r['keys'][:24])] if r.get('keys') else [])
+            if x: LEARNED[agent_] = [*LEARNED.get(agent_, []), f'FROM THE WEB, about {q}:', *x]
+        threading.Thread(target=late, daemon=True).start(); print('  (the web is still being read: what it says about this comes with the next answer)')
 def twins(w, name):  # the commands of that name, when it stands in several menus: [(how deep, its whole way)], the one that lies least deep first
     q = clean(name); items = map_of(key_of(w)).get('items', {}); return sorted((len(x[2]), ' > '.join([*(s for s, _ in x[2]), x[0]])) for k, x in items.items() if k.endswith(' > ' + q)) if q not in items and ' > ' not in name else []
 def known_as(w, name):  # a command called by its whole way, as the page of the program shows it: File > Export > Export G-code
