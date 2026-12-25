@@ -180,7 +180,7 @@ def offer(r, e, new, led=False):
     if v and f: return (110 if new else 90) + f - min(long, 8)
     if new and f: return 100 + f - min(long, 12)
     if new and other: return 92 if role in ('combobox', 'list', 'button', 'menubutton') and NAMED.fullmatch(s) else 0  # "PNG" on a button of its own, and ours is nowhere: the list of kinds, folded up
-    if re.fullmatch(r'(save|speichern|sichern|enregistrer|guardar|salvar?|\u4fdd\u5b58|\u5132\u5b58|\u4fdd\u5b58\u3059\u308b|\uc800\uc7a5|\u0441\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c)( \w+)?', s) and not disk or ON.fullmatch(s): return 80 if new and led else 75 if led == 'kind' and not ON.fullmatch(s) else 0  # Save alone: many a website keeps it with itself then, or shows it to everybody. Only in what Export has opened it means a file, or when a kind of file was chosen before
+    if re.fullmatch(r'(save|speichern|sichern|enregistrer|guardar|salvar?|\u4fdd\u5b58|\u5132\u5b58|\u4fdd\u5b58\u3059\u308b|\uc800\uc7a5|\u0441\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c)( (?!as\b)\w+)?', s) and not disk and not sort or ON.fullmatch(s): return 80 if new and led else 75 if led == 'kind' and not ON.fullmatch(s) else 0  # Save alone: many a website keeps it with itself then, or shows it to everybody. Only in what Export has opened it means a file, or when a kind of file was chosen before
     if new and v: return 80 + 4 * bool(re.match(SAVES + r'|export|download', s)) + 3 * disk + 2 * (e in MADE and 'export' in s) - long
     if f > 5 and role != 'link': return 47 if short else 0
     if other and not v: return 0
