@@ -518,7 +518,7 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
         def right(f): k = os.path.splitext(f)[1][1:].lower(); return not e or not k or V.same_kind(k, e) or k == 'txt' and e in V.PLAIN or wrong.append(f)
         last = [{}]
         def offers(): last[0] = r = page(f'__pc.offers({json.dumps(V.FETCH.pattern)})'); return r['rows'], r['open']
-        def busy(): return bool(V.WORKS.search(last[0].get('says') or ''))
+        def busy(): return bool(V.WORKS.search(last[0].get('says') or '')) and not any(r['in'] and not r['off'] and r['role'] != 'entry' and not V.OUT.fullmatch(V.bare(r['name'])) for r in last[0]['rows'])  # and does not ask for something at the same time
         def do(step):
             if step[0] == 'choose': fill(step[1]['i'], step[2])
             elif step[0] == 'fill': fill(step[1]['i'], os.path.basename(stem))

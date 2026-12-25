@@ -146,10 +146,14 @@ AWAY = re.compile(r"\b(shar(e|ing)|publish|sign|log ?in|register|account|upgrade
 BOTH = re.compile(r'(import|open)\W{1,3}(and )?(export|save)|(export|save)\W{1,3}(and )?(import|open)', re.I)  # Import / Export: one door for both
 DISK = re.compile(r'\b(to|as|on) (a |the |your |my )?(local )?(disk|file|computer|device|pc|machine|hard drive)\b|\blocal(ly)?\b|\u672c\u5730|\u6587\u4ef6', re.I)
 DOORS = [(34, re.compile(r'file|datei|fichier|archivo|arquivo|\u0444\u0430\u0439\u043b|\u6587\u4ef6|\u6a94\u6848|\u30d5\u30a1\u30a4\u30eb|\ud30c\uc77c', re.I)), (30, re.compile(r'((main|page|app|file|project|document|toggle|open|show)[ -]?)*(menu|navigation)( button)?|hamburger([ -]?(menu|button))?|\u83dc\u5355|\u4e3b\u83dc\u5355|\u9078\u55ae|\u30e1\u30cb\u30e5\u30fc', re.I)), (20, re.compile(r'actions?|more( (actions|options|tools|formats))?|options|others?( formats)?|tools|kebab|\u66f4\u591a|\u64cd\u4f5c', re.I))]  # behind these such things are kept
+HERE = re.compile(r'((save|download|store) )?(to |on )?(this |my |the |your )?(downloads?|device|computer|disk|local( (file|disk|computer|storage))?|hard (disk|drive)|file)( folder)?|\u4e0b\u8f7d|\u672c\u5730|\u672c\u673a|\u6b64\u8bbe\u5907', re.I)  # of the places that a window offers, the one that is a file on this computer
+CLOUDS = re.compile(r'\b(google drive|drive|dropbox|one ?drive|icloud|cloud|github|gitlab|microsoft 365|sharepoint|gallery|server|trello|notion)\b|\u4e91|\u7f51\u76d8', re.I)
+PICKS = ('radio', 'option', 'menuitemradio', 'tab')
 ON = re.compile(r'(ok|okay|yes|continue|next|done|apply|create|generate|convert|start|confirm|go|get (it|file)|\u786e\u5b9a|\u786e\u8ba4|\u7ee7\u7eed|\u5b8c\u6210|weiter|fertig|continuer|valider|aceptar|continuar)', re.I)
 OUT = re.compile(r"(close|cancel|dismiss|not now|later|maybe later|no,? thanks|back|x|\xd7|\u2715|\u2716|\u5173\u95ed|\u53d6\u6d88|\u7a0d\u540e|schlie\xdfen|abbrechen|fermer|annuler|cerrar|cancelar)( .{0,24})?", re.I)
 WORKS = re.compile(r'\b(prepar|export|generat|render|convert|process|download|creat|build|load|sav)ing\b|please wait|one moment|\u6b63\u5728|\u8bf7\u7a0d|\u5904\u7406\u4e2d', re.I)
-apart = lambda s: re.sub(r'(?<=[a-z])(?=[A-Z][a-z])|(?<=[A-Za-z])_(?=[A-Za-z])', ' ', str(s))  # exportDocument, save_as: as programmers write them
+apart = lambda s: re.sub(r'(?<=[a-z])(?=[A-Z][a-z])|(?<=[A-Za-z])_(?=[A-Za-z])', ' ', re.sub(r'(?<=\S)\s*[(\[]?((ctrl|control|cmd|command|alt|option|shift|meta|[\u2318\u2325\u21e7\u2303])\s*\+?\s*)+\S{1,6}$', '', str(s), flags=re.I))  # exportDocument, save_as: as programmers write them. And without the keys behind it: Save Ctrl+S
+PARTLY = re.compile(r'\b(select(ed|ion)|layers?|frames?|slices?|visible|current (page|view|frame|layer)|thumbnail|preview|colou?r (lookup|table)|swatches|metadata)\b|\u9009\u4e2d|\u56fe\u5c42', re.I)  # only a part of what lies open
 SAME = ({'jpg', 'jpeg', 'jpe', 'jfif'}, {'htm', 'html', 'xhtml'}, {'tif', 'tiff'}, {'md', 'markdown'}, {'mid', 'midi'}, {'yml', 'yaml'}, {'mpg', 'mpeg'})
 def place(path, folder, over, Fail):
     """Where the file goes, and its ending. Nothing that is there already is lost by it"""
@@ -174,18 +178,20 @@ def offer(r, e, new, led=False):
     if 'door' in r: return 0 if r['shut'] or AWAY.search(bare(r['door'])) and not BOTH.search(bare(r['door'])) else max(offer({k: v for k, v in r.items() if k != 'door'}, e, new, led) - 12, 0)  # it is behind that one, and not to be seen yet
     s = bare(apart(r['name'])).strip('()'); role = r['role']; both = bool(BOTH.search(s))
     if not s or len(s) > 90 or r.get('off') or WORKS.match(s) or AWAY.search(s) and not both or role in ('heading', 'field', 'textbox', 'searchbox', 'slider', 'range', 'file', 'video', 'audio'): return 0
-    f = fits(r['name'], e) if e else 0; f *= f > 5 or not NAMED.search(s); v = bool(FETCH.search(s)); short = len(s) < 45; sort = bool(SORT.get(e) and re.search(CALLED.get(SORT[e], '(?!)'), s)); other = not f and bool(e) and bool(NAMED.search(s) or OWN.search(str(r['name']))) and not (sort and not short); long = 0 if short else 8 if FETCH.match(s) else 25; disk = bool(DISK.search(s))
+    made = e in MADE or e == 'svg'; f = fits(r['name'], e) if e else 0; f *= f > 5 or not NAMED.search(s); v = bool(FETCH.search(s)); short = len(s) < 45; sort = bool(SORT.get(e) and re.search(CALLED.get(SORT[e], '(?!)'), s)); other = not f and bool(e) and bool(NAMED.search(s) or OWN.search(str(r['name']))) and not (sort and not short); long = 0 if short else 8 if FETCH.match(s) else 25; disk = bool(DISK.search(s))
     if r.get('self') or r.get('away') and not (v and f): return 0  # Download CyberChef: that is the program, and not what was made with it. Download, in the head of a page, leads to where one gets the program: what was drawn here would be gone
+    if role in PICKS and new and HERE.fullmatch(s): return 98  # Where: Google Drive, OneDrive, Download
     if role in ('checkbox', 'switch', 'radio', 'menuitemradio', 'menuitemcheckbox') and not f: return 0
+    if v and PARTLY.search(s): return 30 if new else 12
     if v and f: return (110 if new else 90) + f - min(long, 8)
     if new and f: return 100 + f - min(long, 12)
     if new and other: return 92 if role in ('combobox', 'list', 'button', 'menubutton') and NAMED.fullmatch(s) else 0  # "PNG" on a button of its own, and ours is nowhere: the list of kinds, folded up
     if re.fullmatch(r'(save|speichern|sichern|enregistrer|guardar|salvar?|\u4fdd\u5b58|\u5132\u5b58|\u4fdd\u5b58\u3059\u308b|\uc800\uc7a5|\u0441\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c)( (?!as\b)\w+)?', s) and not disk and not sort or ON.fullmatch(s): return 80 if new and led else 75 if led == 'kind' and not ON.fullmatch(s) else 0  # Save alone: many a website keeps it with itself then, or shows it to everybody. Only in what Export has opened it means a file, or when a kind of file was chosen before
-    if new and v: return 80 + 4 * bool(re.match(SAVES + r'|export|download', s)) + 3 * disk + 2 * (e in MADE and 'export' in s) - long
+    if new and v: return 80 + 4 * bool(re.match(SAVES + r'|export|download', s)) + 3 * disk + 2 * (made and 'export' in s) - long
     if f > 5 and role != 'link': return 47 if short else 0
     if other and not v: return 0
     if v:
-        made = e in MADE or e == 'svg'; g = 78 if disk else 74 if re.search(r'save.{0,12} as\b|\u53e6\u5b58', s) else 72 if re.search(r'export|\u5bfc\u51fa', s) else 70 if re.search(r'download|\u4e0b\u8f7d', s) else 50
+        g = 78 if disk else 74 if re.search(r'save.{0,12} as\b|\u53e6\u5b58', s) else 72 if re.search(r'export|\u5bfc\u51fa', s) else 70 if re.search(r'download|\u4e0b\u8f7d', s) else 50
         g += 10 * (made and 'export' in s and not s.startswith('save')) + 4 * (made and 'download' in s) + 5 * sort - 12 * both - 40 * other - long; return max(g, 1)
     return next((n for n, x in DOORS if x.fullmatch(s)), 0)
 KEY = lambda r: ('behind' if 'door' in r else r['role'], bare(r['name']))
@@ -198,6 +204,7 @@ def next_step(rows, e, tried, open_=False):
         if r['opts'] and e and any(fits(x, e) for x in r['opts']) and CHOICE(r) not in tried and (x := kind_for(r['opts'], r['value'], e)): return 'choose', r, x
     done = {k[1] for k in tried}
     best = [(offer(r, e, r['new'] or r['in'], led) - (r['role'] == 'entry') * (6 if len(bare(r['name']).split()) < 4 else 30) - 15 * (KEY(r) in tried), -n, r) for n, r in enumerate(rows) if not (r['role'] == 'entry' and bare(r['name']) in done) and (KEY(r) not in tried or (FETCH.search(r['name']) or ON.fullmatch(bare(r['name']))) and tried[KEY(r)] < last)]; best = [b for b in best if b[0] > 0 and (b[2]['in'] or not open_)]  # nothing behind an open window can be pressed
+    if any(r['in'] and r['role'] in PICKS and CLOUDS.search(bare(r['name'])) for r in rows) and ('kind', 'here') not in tried: best = [b for b in best if b[0] == 98]  # it would go to a store on the net, one that somebody may be signed in to: only when this computer was chosen before
     if best:
         g, _, r = max(best, key=lambda b: b[:2]); f = here and g >= 60 and next((x for x in rows if x['in'] and x['role'] in ('field', 'textbox') and not x['value'] and not x['off'] and NAME.search(bare(x['name'])) and ('name', bare(x['name'])) not in tried), None)
         return ('fill', f) if f else ('press', r, g)  # it wants a name first
@@ -223,7 +230,8 @@ def hunt(e, end, offers, do, came, busy, right, way=(), clock=None):
         elif step[0] == 'fill': tried[('name', bare(step[1]['name']))] = n
         elif step[0] == 'press':
             tried[KEY(step[1])] = n; steps.append(re.sub(r'\s+', ' ', step[1].get('door', step[1]['name'])).strip()[:50] or 'a button without a name')
-            if e and 'door' not in step[1] and fits(step[1]['name'], e) and not FETCH.search(step[1]['name']): tried[('kind', bare(step[1]['name']))] = n
+            if step[2] == 98 and step[1]['role'] in PICKS: tried['kind', 'here'] = n
+            elif e and 'door' not in step[1] and fits(step[1]['name'], e) and not FETCH.search(step[1]['name']): tried[('kind', bare(step[1]['name']))] = n
         else:
             left += 1; tried[('left', str(left))] = n
             if left > 3: return None, steps
