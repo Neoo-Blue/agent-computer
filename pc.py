@@ -378,7 +378,7 @@ def matching(app, ws):  # the APP's windows, the one in front first; dialogs are
 def window(app):
     try: return matching(app, windows())[0]
     except Fail as e:
-        q = clean(app).removesuffix('.exe'); p = next((a for a, _, n in H.processes() if n.lower() == q + EXE and time.time() - H.born(a) < 40 and not (MAC and a in OF)), None) if NAT and e.code == 'NOT_THERE' and runs(q) else None  # on a Mac a program goes on when its last window is closed
+        q = clean(app).removesuffix('.exe'); p = next((a for a, _, n in H.processes() if n.lower() == q + EXE and time.time() - H.born(a) < 40 and not (MAC and a in H.S.SHOWN)), None) if NAT and e.code == 'NOT_THERE' and runs(q) else None  # on a Mac a program goes on when its last window is closed
         if not p: raise
         end = time.time() + 20  # it has just been started, and its window is still on its way
         while time.time() < end and H.alive(p):
@@ -1339,7 +1339,11 @@ def walked(w, secs=16):  # goes once through all tabs and menus and notes what i
         return mapped(app, add)
     if blocks_(w): return kept_(tabs=0, menus=menus_) if out else map_of(app)  # a question of the program lies over it: its tabs cannot be used now
     if w['id'] not in GROWN and (was := H.grow(h)): GROWN[w['id']] = (h, was); time.sleep(.2); H.settle(.05, 1)  # a small window folds things up
-    H.front(h); off_ = lambda t: (s := [c for c in t if c['role'] in ('menu', 'menuitem', 'menubutton', 'button') and c.get('name') and clean(c['name']) not in FRAME]) and all('disabled' in c['states'] for c in s)
+    try: H.front(h)
+    except Fail:
+        if not out: raise
+        return kept_(tabs=0, menus=menus_)  # something stands before it and stays there. What the menu bar has told is known all the same
+    off_ = lambda t: (s := [c for c in t if c['role'] in ('menu', 'menuitem', 'menubutton', 'button') and c.get('name') and clean(c['name']) not in FRAME]) and all('disabled' in c['states'] for c in s)
     try:
         t = E.tree(h, full=True); t0 = time.time()
         while off_(t) and time.time() - t0 < 15: wanted(); nap(.12, True); t = E.tree(h, full=True)  # everything in it is switched off: it is still loading
@@ -2353,7 +2357,7 @@ def fill(w, n, text):  # a field, whatever its kind: at once if it takes that, e
         if e.sent and e.code == 'TIMEOUT': raise
     UNSET.add(kind_); len(UNSET) > 300 and UNSET.clear()
     own_press('click', w, n, {}); H.settle(.03, .4); b = n.get('bounds') or {}; end = time.time() + .6
-    def elsewhere(g): a = (g or {}).get('bounds') or {}; return bool(g and (g.get('role') in ('button', 'menuitem', 'link') or a.get('width') and b.get('width') and not (a['x'] >= b['x'] - 12 and a['y'] >= b['y'] - 12 and a['x'] + a['width'] <= b['x'] + b['width'] + 12 and a['y'] + a['height'] <= b['y'] + b['height'] + 12)))
+    def elsewhere(g): a = (g or {}).get('bounds') or {}; return bool(g and getattr(g.get('ref_id'), 'element', 0) != getattr(n.get('ref_id'), 'element', 1) and (g.get('role') in ('button', 'menuitem', 'link') or a.get('width') and b.get('width') and not (a['x'] >= b['x'] - 12 and a['y'] >= b['y'] - 12 and a['x'] + a['width'] <= b['x'] + b['width'] + 12 and a['y'] + a['height'] <= b['y'] + b['height'] + 12)))
     while ((g := E.focused()) is None or elsewhere(g)) and time.time() < end: time.sleep(.03)
     if g is None: raise Fail(f'nothing was typed: it cannot be told whether the cursor is in the field "{n.get("name")}". Click it, then type without the name')
     if elsewhere(g): raise Fail(f'nothing was typed: the field "{n.get("name")}" did not take the cursor, it is in {g["role"]} "{(g.get("name") or "")[:50]}"')  # selecting everything there would replace a whole document
@@ -2668,6 +2672,7 @@ def typed(app, text, field=None, secs=3):
             if m and 'readonly' not in (m.get('states') or []): w, n = v, m
         if not n: have = list(dict.fromkeys(str(c['name'])[:40] for c in LOOKED_AT if c['role'] in FIELDS and c.get('name'))); raise Fail(f'no field called "{field}" in {app}' + (f'. Fields here: {" | ".join(have[:30])}' if have else '. To type where the cursor is, leave the name away'), 'NOT_THERE')
         n = one_of(app, w, n, field, nth); called = n.get('name'); box = n if n['role'] in ('incrementor', 'spinbutton') else None
+        if NAT and text and not nth and DATED.match(text) and (r := dated(app, text, field)): return r  # its page was still coming when it was looked for above
         if n.get('own'): return chosen_by_sight(w, n, text, field)
         if n['role'] != 'textfield':
             if NAT:  # it came along when the box was found, or lies in it
@@ -4257,6 +4262,7 @@ def filled(w, secs=1.5):  # drawn, but not yet filled. A program that draws ever
         time.sleep(.03)
 PLAYING = [False]  # the steps of a pc do
 def leaving(go):  # waits until the last one of this program has really gone, when it has no window any more and was started here
+    if MAC: return  # there it stays, and shows a new window when it is opened again
     e = re.search(r'([^\\/.]+)\.exe(\.\d+)?$', str(go), re.I) if WIN else None; end = time.time() + 4; e = e[1].lower() + '.exe' if e else '' if WIN else os.path.basename(H.aimed(str(go).split('\\')[-1])[0] if str(go).startswith('shell:') else str(go)).lower()
     if e in ('', 'explorer.exe'): return
     for p in [p for p, _, n in H.processes() if n.lower() == e and ours(p) and not any(w['pid'] == p for w in EVERY)]:

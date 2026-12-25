@@ -134,6 +134,16 @@ def called(f): m = re.search(r'([^/]+)\.app/Contents/MacOS/[^/]+$', f); q = (m[1
 KNOWN = []; STAYS = {}; KNOWN.append(STAYS)  # what a window never changes: its process, its class, its kind, whether its size is fixed, whether it wants an answer first, whether it hangs on another one
 HEADS = {}; KNOWN.append(HEADS)  # a question of a Mac has no title: then it is called by its first line
 TOPS = {}; KNOWN.append(TOPS); AGAIN = {}; KNOWN.append(AGAIN)  # a window -> the control that is the same window; and when to ask again for one that did not say
+BARE = 1 << 40; EMPTY, CLOSED, SHOWN = {}, {}, set()  # a program that has no window at all, as Preview before it has a file: while it is in front its menu bar can be used, so it is told as a window as large as the screen, under the number of its process and this. Since when that is so; when pc closed a window of it; and which programs have shown one
+def lonely(p):  # that window. None: the program is still starting, or its last window was closed on purpose
+    now = time.monotonic()
+    if p not in EMPTY:
+        try: patience(.25); m = get(app(p), 'AXMenuBar'); n = len(m and get(m, 'AXChildren') or ())
+        except TimeoutError: n = 0
+        if n < 3: return None  # not ready yet, or one that only asks something
+        EMPTY[p] = now if now - CLOSED.get(p, -99) > 10 else float('inf')
+    if now - EMPTY[p] < 3: return None
+    f = file(p); m = re.search(r'([^/]+)\.app/', f); s = Win(); s.h = s.outer = BARE | p; s.pid, s.app, s.kind, s.owner, s.small, s.big, s.fixed, s.modal = p, called(f), 'window', 0, False, True, True, False; s.title = s.cls = m[1] if m else os.path.basename(f); s.x, s.y, s.w, s.t = screen(); return s
 WALL = -2147483603; W_ = {k: cs('kCGWindow' + k) for k in ('Number', 'OwnerPID', 'OwnerName', 'Layer', 'Bounds', 'Name', 'IsOnscreen', 'Alpha')}
 def ids(): a = CG.CGWindowListCreate(1, 0); v = tuple(items(a)) if a else (); a and CF.CFRelease(a); return v  # all that can be seen, from the top down. A tenth of a millisecond
 def rows(a):  # (number, process, layer, box, title, can it be seen, how opaque, the name of its program)
@@ -148,6 +158,7 @@ def told_of(p, secs=.4):  # which control is which window, for all windows of a 
     return out
 def same_window(h, p, box=None):  # the control that is this window. A sheet and a bubble are in no list: they are found by what lies in the middle of them
     if h in TOPS: return TOPS[h]
+    if h >= BARE: return None
     try:
         if e := told_of(p).get(h): return e
         for w in {f for n in ('AXFocusedWindow', 'AXMainWindow') if (f := get(app(p), n))} | set(told_of(p).values()):
@@ -224,6 +235,9 @@ def look_around(order):
         n = tuple(r[0] for r in rs); a = AWAY.get(p)
         if not a or a[0] != n: a = AWAY[p] = n, put_away(p, n)
         out += [describe(r, True) for r in rs if r[0] in a[1]]
+    SHOWN.update(s.pid for s in out); p = front_process(); real = [i for i, s in enumerate(out) if s.kind in ('window', 'dialog', 'tool', 'desktop')]
+    if any(out[i].pid == p for i in real): EMPTY.pop(p, None)
+    elif bar and p and (s := lonely(p)): out.insert(real[0] if real else len(out), s)
     return out
 def put_away(p, n):  # which of these lie in the Dock, or belong to a program that is hidden as a whole
     try:
@@ -239,6 +253,7 @@ def hangs(s, below):  # a sheet hangs on its window, a question that must be ans
         except TimeoutError: pass
     return next((b.h for b in below if b.pid == s.pid and b.kind == 'window'), 0) if s.modal else 0
 def one(h):  # what the system says about one window: a line of rows(), or None
+    if h >= BARE: return next(((h, s.pid, 0, s.box, s.title, True, 1.0, s.cls) for s in stack() if s.h == h), None)
     a = CF.CFArrayCreate(None, (PTR * 1)(h), 1, None); r = rows(CG.CGWindowListCreateDescriptionFromArray(a)); CF.CFRelease(a); return r[0] if r else None
 def win(h):  # None when it is gone
     r = one(h) if h else None
@@ -268,7 +283,7 @@ def front():  # the window that takes the keys: mostly the topmost one of the pr
     if n and n not in (up[0].h, up[0].owner) and any(s.h == n for s in up): return n
     return up[0].h if up else next((s.h for s in mine if s.kind == 'tool' and s.title), 0) or next((s.h for s in mine if s.kind == 'desktop'), 0)
 def owner(h): return next((s.owner for s in stack() if s.h == h), 0)
-def pid(h): k = STAYS.get(h); return k[0] if k else (r[1] if h and (r := one(h)) else 0)
+def pid(h): k = STAYS.get(h); return k[0] if k else h - BARE if h and h >= BARE else (r[1] if h and (r := one(h)) else 0)
 FIND = getattr(SL, 'SLSFindWindowAndOwner', None)
 def lying(x, y):  # the number of the topmost window that takes clicks at this point, as the system sees it
     n = UINT()
@@ -302,7 +317,16 @@ def bring(h, hard=False):  # this window and no other one of its program. HARD: 
         while gray() and time.monotonic() < end: time.sleep(.01)
         keyed(p) < 0 and DEAF.add(p)
 def shut(h):
-    e = same_window(h, pid(h)); b = e and (got(e, 'AXCloseButton') or got(e, 'AXCancelButton')); return bool(b) and do(b, 'AXPress')
+    if h >= BARE:  # a program without a window: it is ended
+        needs(); p = h - BARE; end = time.monotonic() + 2
+        with pool(): msg(msg('NSRunningApplication', 'runningApplicationWithProcessIdentifier:', p, t=(INT,)), 'terminate', r=BOOL)
+        while alive(p) and time.monotonic() < end: time.sleep(.02)
+        return True
+    CLOSED[pid(h)] = time.monotonic()
+    e = same_window(h, pid(h)); b = e and (got(e, 'AXCloseButton') or got(e, 'AXCancelButton'))
+    if b: return do(b, 'AXPress')
+    if e and (s := win(h)) and s.kind in ('dialog', 'tool'): bring(h); k = code('escape'); send([('key', k, 1), ('key', k, 0)])  # one without a button for it, as the sheet that asks for a folder
+    return bool(e)
 def bare(on=True): AX.CoreDockSendNotification(PTR(cs('com.apple.showdesktop.awake')), 0)  # everything out of the way of the desktop, or back again
 SIZES = os.path.join(tempfile.gettempdir(), f'pc-sizes-{os.getuid()}.json')  # how large a window was before it became as large as the screen. The next call of pc is another process
 def sizes(new=None):
@@ -514,7 +538,7 @@ def photo(r, which, h): return PHOTO(r, which, h, 1 | 16) if PHOTO else None  # 
 def picture(h):  # (width, height, BGRX) of a window, also when something lies over it. None: it gives none
     s = win(h)
     if not s or s.small: return None
-    if s.kind == 'dock': return s.w, s.t, grab(*s.box)
+    if s.kind == 'dock' or h >= BARE: return s.w, s.t, grab(*s.box)
     im = photo(Rect(float('inf'), float('inf'), 0, 0), 8, h)
     if not im: return None
     b = bytes(pixels(im, s.w, s.t)); CG.CGImageRelease(im); return s.w, s.t, b
@@ -697,7 +721,7 @@ def start(what, args=(), root=False):  # a program, a file, a folder or an addre
     args = [*args]; what = os.path.expanduser(what) if what.startswith('~') else what
     if root: return run(as_root([inside_of(what) if what.endswith('.app') else what, *args]))  # not through the system's own way of starting, which knows only this person
     if what.endswith('.app') and os.path.isdir(what):
-        f = os.path.realpath(inside_of(what)); mine = lambda: [p for p in everybody() if file(p) == f]; was = mine()
+        f = os.path.realpath(inside_of(what)); mine = lambda: [p for p in everybody() if file(p) == f]; was = mine(); [d.pop(p, None) for p in was for d in (EMPTY, CLOSED)]
         things = [thing(x) for x in args]; more = args if None in things else []  # files and addresses are told to the program, also to one that is running. Options only count when it starts
         flag = ['--force-renderer-accessibility'] if made_of_chromium(what) and '--force-renderer-accessibility' not in more else []
         r = subprocess.Popen(['open', *(['-n'] if was and more else []), '-a', what, *([] if more else things), *(['--args', *flag, *more] if flag or more else [])], text=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
@@ -945,6 +969,7 @@ def tops(h, secs=2.0):  # the control that is this window, and the menu bar of i
     s = win(h)
     if not s: return []
     patience(min(secs, 1.0))
+    if h >= BARE: m = get(app(s.pid), 'AXMenuBar'); return [m] if m else []
     if s.kind == 'desktop': return [k for k in get(app(s.pid), 'AXChildren') or [] if get(k, 'AXRole') == 'AXScrollArea']
     if s.kind == 'dock':
         if s.y or s.t > 60: return get(app(s.pid), 'AXChildren') or []
@@ -995,11 +1020,14 @@ def in_sight(e, off, secs):  # of a list with very many entries those that can b
     for q in kids: CAME[q] = From(k, inner, False, '')
     return kids
 def all_in(e, secs=1.0): return [k for k in get(e, 'AXChildren') or [] if isinstance(k, El)]  # also of a long one, of which look() shows only what is in sight
+def first_words(e, deep=4):  # of a row: what stands in its first cell that says anything
+    role, value, title, kids = several(e, ('AXRole', 'AXValue', 'AXTitle', 'AXChildren')) or (None,) * 4
+    return role in ('AXStaticText', 'AXTextField') and tidy(value) or tidy(title) or next((t for k in (kids or ())[:6] if deep and (t := first_words(k, deep - 1))), '')
 def named_in(e, secs=1.5, most=6000):  # [(element, its name)]: all that lies in a long list, seen or not
     end = time.monotonic() + secs; out = []
     for k in (get(e, 'AXRows') or all_in(e))[:most]:
         if time.monotonic() > end: break
-        if n := ' '.join(t for t, _ in stands_in([k])[0]): out.append((k, n))
+        if n := first_words(k): out.append((k, n))
     return out
 def focused():  # (the control with the cursor, its window)
     h = front(); p = pid(h) if h else front_process()
@@ -1048,7 +1076,7 @@ def act(e, what, value=None):  # False: that control cannot do this
                     time.sleep(.01)
             return get(e, 'AXValue') != v[2] or stepped(e, n)  # it only stops at certain places, or takes nothing but steps
         if role in ('AXTextArea', 'AXTextField', 'AXComboBox') and not truly_has(e, 'AXDOMIdentifier'):  # of macOS itself
-            if role == 'AXTextArea': return False  # see corrects(): there it is typed or pasted
+            if role == 'AXTextArea' or '/' in value and value[0] in '/~' and get(e, 'AXIdentifier') == 'saveAsNameTextField': return False  # see corrects(): there it is typed or pasted. And see for_name()
             put(e, 'AXFocused', True)  # and a field to search in hears of it only when the cursor is in it
         return put(e, 'AXValue', value)
     if what == 'back': return False  # a list that has slid sideways: only the wheel brings it back
@@ -1116,6 +1144,17 @@ def reveal(e):  # what lies outside of the part that can be seen: the bars of al
         if role in ('AXWindow', 'AXSheet'): break
     return done
 def insert(e, words): return False  # see corrects(): what is put in from outside freezes the program at the next Cmd+S
+def for_name():  # the field for the name in the system's own window for saving, when the cursor is in it
+    try: e = focused()[0]; return e if e and get(e, 'AXIdentifier') == 'saveAsNameTextField' else None
+    except TimeoutError: return None
+def saves_in(e, folder):  # does the window that this field for a name stands in show that folder?
+    needs(); f = cf(folder)
+    with pool(): n = py(msg(msg('NSFileManager', 'defaultManager'), 'displayNameAtPath:', f))
+    CF.CFRelease(f); shows = lambda k, deep=6: get(k, 'AXRole') == 'AXPopUpButton' and get(k, 'AXValue') == n or deep > 0 and any(shows(c, deep - 1) for c in get(k, 'AXChildren') or ())
+    try:
+        while e and get(e, 'AXRole') not in ('AXWindow', 'AXSheet'): e = get(e, 'AXParent')
+        return bool(e) and shows(e)
+    except TimeoutError: return False
 def marks(e, a, z): t = get(e, 'AXValue'); return isinstance(t, str) and (put(e, 'AXFocused', True) or True) and put(e, 'AXSelectedTextRange', Span(u16(t, a), u16(t[a:], z - a)))
 def cell(e, where=None, down=0, right=0):  # (row, column) of a cell, or what another one of its table holds
     v = several(e, ('AXRowIndexRange', 'AXColumnIndexRange')) or (None, None); t = e

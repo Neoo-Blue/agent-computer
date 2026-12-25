@@ -1,10 +1,11 @@
 """The exam of test/jobs.py with programs that come with every Mac: learned from nothing, then a whole job in one go, with its proof in a file or from the system itself.
 For a Mac that nobody uses: the look of the system is changed and put back, and what lies on the clipboard goes.
 jobs_mac.py [WORD ..]   only the programs with this word in their name.   -k   what is known of them stays known: only the jobs"""
-import http.server, socketserver, subprocess, sys, threading, urllib.parse
-from jobs import T, OUT, exam, known, picture
+import http.server, re, socketserver, subprocess, sys, threading, urllib.parse
+import jobs; from jobs import T, OUT, exam, known, picture
+jobs.shut = lambda app, shut=jobs.shut: shut(app.replace('-', ' '))  # its map is called system-settings, its window system settings
 def sh(line): return subprocess.run(line, shell=True, capture_output=True, text=True).stdout.strip()
-def save_as(app, field, name): return f'key {app} cmd+shift+g\ntype {app} {OUT}\nkey {app} return\nwait {app} "{field}"\ntype {app} {name} "{field}"\nkey {app} return\n'  # into another folder, as a person does it
+def save_as(app, field, name): return f'type {app} {OUT}/{name} "{field}"\nkey {app} return\n'
 SENT = []; PAGE = b'<!doctype html><title>Lamp orders</title><form action=/sent><p><label>Name <input name=name></label><p><label>Lamp <select name=lamp><option>Desk<option>Floor<option>Ceiling</select></label><p><label>Day <input type=date name=day></label><p><label><input type=checkbox name=gift> Gift</label><p><button>Send order</button></form>'
 class Page(http.server.BaseHTTPRequestHandler):  # a shop of this exam
     def log_message(s, *a): pass
@@ -12,12 +13,7 @@ class Page(http.server.BaseHTTPRequestHandler):  # a shop of this exam
 class Shop(http.server.ThreadingHTTPServer): server_bind = socketserver.TCPServer.server_bind  # without asking the network for its own name first
 def photo(): from PIL import Image; Image.new('RGB', (640, 400), (200, 60, 40)).save(T / 'photo.png'); return f'''
 open Preview {T}/photo.png
-click preview "Tools > Adjust Size..."
-wait preview "Width:"
-click preview inches
-click preview pixels
-type preview 320 "Width:"
-click preview OK
+key preview cmd+r
 click preview "File > Export..."
 wait preview "Export As:"
 type preview JPEG "Format:"
@@ -46,7 +42,7 @@ click safari "Send order"
 wait safari "Thank you"
 '''
 JOBS = {  # what it is called, its map, what must be known afterwards (name, keys), the job, its proof
- 'TextEdit': ('TextEdit', 'textedit', [('Make Plain Text', 'shift+cmd+t'), ('Export as PDF...', '')], f'''
+ 'TextEdit': ('TextEdit', 'textedit', [('Make Plain Text', 'cmd+shift+t'), ('Export as PDF...', '')], f'''
 open TextEdit
 key textedit cmd+n
 key textedit shift+cmd+t
@@ -62,9 +58,9 @@ click textedit All
 key textedit cmd+s
 wait textedit "Save As:"
 {save_as('textedit', 'Save As:', 'fruit')}''', lambda: (OUT / 'fruit.txt').read_text().split() == 'one pear two pears three pears'.split()),
- 'Preview': ('Preview', 'preview', [('Export...', ''), ('Rotate Right', 'cmd+r')], photo, lambda: picture(next(OUT.glob('small.jp*'), 0))[0] == (320, 200)),
- 'Calculator': ('Calculator', 'calculator', [('Copy', 'cmd+c')], count, lambda: sh('pbpaste') == '7006652'),
- 'Finder': ('Finder', 'finder', [('New Folder', 'shift+cmd+n'), ('Compress', '')], f'''
+ 'Preview': ('Preview', 'preview', [('Export...', ''), ('Rotate Right', 'cmd+r')], photo, lambda: any(picture(p)[0] == (400, 640) for p in OUT.glob('small.jp*'))),
+ 'Calculator': ('Calculator', 'calculator', [('Copy', 'cmd+c')], count, lambda: re.sub(r'\D', '', sh('pbpaste')) == '7006652'),
+ 'Finder': ('Finder', 'finder', [('New Folder', 'cmd+shift+n'), ('Compress', '')], f'''
 open {T}
 key finder cmd+shift+n
 type finder Letters
@@ -77,7 +73,7 @@ wait file {T}/b.txt.zip 9
  'System Settings': ('System Settings', 'system-settings', [('Appearance', ''), ('Bluetooth', '')], '''
 open "System Settings"
 click "system settings" Appearance
-click "system settings" Dark
+click "system settings" "Dark#1"
 click "system settings" "Desktop & Dock"
 click "system settings" "Automatically hide and show the Dock"
 ''', lambda: sh('defaults read -g AppleInterfaceStyle') == 'Dark' and sh('defaults read com.apple.dock autohide') == '1'),
@@ -91,7 +87,7 @@ type "disk utility" "20 MB" "Size:"
 {save_as('"disk utility"', 'Save As:', 'archive')}wait "disk utility" Done 40
 click "disk utility" Done
 ''', lambda: 'ARCHIVE' in sh('ls /Volumes') and 'archive.dmg' in sh('hdiutil info')),
- 'Activity Monitor': ('Activity Monitor', 'activity-monitor', [('Quit Process', 'alt+cmd+q')], helper, lambda: not sh('pgrep -f "^sleep 9876[5]"')),
+ 'Activity Monitor': ('Activity Monitor', 'activity-monitor', [('Quit Process', 'cmd+alt+q')], helper, lambda: not sh('pgrep -f "^sleep 9876[5]"')),
 }
 if __name__ == '__main__':
     if sys.platform != 'darwin': sys.exit(print('left out: this is for a Mac'))

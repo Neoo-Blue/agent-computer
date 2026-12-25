@@ -4,7 +4,9 @@
 jobs.py [WORD ..]   only the programs with this word in their name.   -k   what is known of them stays known: only the jobs"""
 import csv, gzip, json, os, pathlib, re, shutil, sqlite3, subprocess, sys, time, wave, zipfile
 HOME = pathlib.Path.home() / '.pc'; PC = shutil.which('pc') or str(HOME / 'bin' / 'pc'); T = pathlib.Path('/tmp/pcjobs'); OUT = T / 'out'
-def pc(*a, text=None, secs=100): r = subprocess.run([PC, *a], input=text, capture_output=True, encoding='utf-8', errors='replace', timeout=secs); return r.returncode, r.stdout + r.stderr
+def pc(*a, text=None, secs=100):
+    try: r = subprocess.run([PC, *a], input=text, capture_output=True, encoding='utf-8', errors='replace', timeout=secs); return r.returncode, r.stdout + r.stderr
+    except subprocess.TimeoutExpired as e: return 1, (e.stdout or b'').decode(errors='replace') + f'no answer within {secs} s'
 def known(app):
     try: return json.loads((HOME / 'maps' / f'{app}.json').read_text('utf-8'))
     except (OSError, ValueError): return {}

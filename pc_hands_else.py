@@ -355,7 +355,17 @@ def opened(of=None, to=None):  # everything as it was before. OF: only what was 
         if to is not None: SHUT[g] = back, to; continue
         SHUT.pop(g, None); LOOKED[0] = None; taken(g, .1); back()
 SLOW = ('java', 'sun-awt')  # these look up a typed sign later, when the next one may already lie in its place
-def insert(h, text): return None  # straight into an ordinary text field: only Windows has such
+def insert(h, text):  # straight into an ordinary text field: only Windows has such. On a Mac a whole path to save under: pasted, the system goes to that folder and leaves the name there. Any other way it becomes one long name
+    e = MAC and re.match(r'[~/].*/.', text) and '\n' not in text and S.for_name(); folder, name = os.path.split(os.path.expanduser(text)); l = Lent(); ok = False
+    if not e: return None
+    if not os.path.isdir(folder): raise Fail(f'nothing was typed: there is no folder {folder}')
+    try:
+        if not l.put(f'{folder}/{name}'): return None
+        press(h, 'ctrl+a'); press(h, 'ctrl+v'); end = time.monotonic() + 3
+        while not (ok := S.saves_in(e, folder)) and time.monotonic() < end: time.sleep(.05)
+    finally: l.back()
+    if not ok or (S.text(e) or '') not in (name, os.path.splitext(name)[0]): raise Fail(f'that path was not taken: the name now reads "{(S.text(e) or "")[-120:]}". Go to the folder with cmd+shift+g, then type the name alone', sent=True)
+    return True
 def mark(h): return None
 def says(h): return ''
 def child(x, y): return under(x, y)
