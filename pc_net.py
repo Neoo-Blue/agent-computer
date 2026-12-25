@@ -111,12 +111,12 @@ say = lambda s, m: s.sendall(json.dumps(m, ensure_ascii=False).encode('utf-8') +
 # ---- the computer that is used
 class Door:
     """Lets those in who have a key, one after the other. SHOWS: bar(name) -> an object with .poll() (None while it lies there, 3 when Stop was pressed) and .kill()"""
-    def __init__(s, shows, does, port=PORT):
+    def __init__(s, shows, does, port=PORT, at=''):  # AT: '127.0.0.1' for a test, so that no firewall has to ask anybody
         s.shows, s.does = shows, does; s.live = {}; s.at = threading.RLock(); s.who = ''; s.until = 0; s.busy = 0; s.bar = None; s.over = False; s.trying = 0; s.here = set(mine()); s.asked = time.time(); c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.minimum_version = ssl.TLSVersion.TLSv1_3; c.load_cert_chain(*papers()); s.ctx = c
         for p in range(port, port + 6) if port else (0,):
             s.s = one_hop(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
             if WIN: s.s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-            try: s.s.bind(('', p)); break
+            try: s.s.bind((at, p)); break
             except OSError: s.s.close()
         else: raise No('no way in is free')
         s.s.listen(8); s.s.settimeout(.4); s.port = s.s.getsockname()[1]
