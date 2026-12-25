@@ -814,6 +814,28 @@ def start(what, args=None, verb=None):  # a program, file, folder, Start menu en
     if not S.ShellExecuteExW(C.byref(e)): n = C.get_last_error(); raise Fail(WHY.get(n, f'Windows could not start it (error {n})'), 'APP_NOT_FOUND' if n in (2, 3) else 'ACTION_FAILED')
     try: return K.GetProcessId(e.proc) if e.proc else 0
     finally: e.proc and K.CloseHandle(e.proc)
+@shell
+def able(ending):  # which programs open files with that ending, by the names that Windows shows
+    O, S = C.WinDLL('ole32'), C.WinDLL('shell32'); sig(O.CoTaskMemFree, None, H); sig(S.SHAssocEnumHandlers, C.c_long, W.LPCWSTR, C.c_int, C.POINTER(H)); e = H(); out = []
+    call = lambda o, n, *a: C.WINFUNCTYPE(C.c_long, H, *[t for t, _ in a])(C.cast(C.cast(o, C.POINTER(H))[0], C.POINTER(H))[n])(o, *[v for _, v in a])
+    if S.SHAssocEnumHandlers(ending, 0, C.byref(e)) or not e: return out
+    while not call(e, 3, (W.ULONG, 1), (C.POINTER(H), C.byref(h := H())), (C.POINTER(W.ULONG), C.byref(n := W.ULONG()))) and n.value and h:
+        s = H()
+        if not call(h, 4, (C.POINTER(H), C.byref(s))) and s: out.append(C.wstring_at(s.value)); O.CoTaskMemFree(s)
+        call(h, 2)
+    call(e, 2); return out
+@shell
+def hand(i, args):  # an app that came as a package (I: its id), with a file or with words. As an entry of the Start menu it would drop them without a sound. The number of its process
+    import os, subprocess; O, S = C.WinDLL('ole32'), C.WinDLL('shell32'); sig(O.CLSIDFromString, C.c_long, W.LPCWSTR, H); sig(O.CoCreateInstance, C.c_long, H, H, W.DWORD, H, C.POINTER(H)); sig(S.SHCreateItemFromParsingName, C.c_long, W.LPCWSTR, H, H, C.POINTER(H)); sig(S.SHCreateShellItemArrayFromShellItem, C.c_long, H, H, C.POINTER(H))
+    guid = lambda s: (O.CLSIDFromString(s, g := (C.c_ubyte * 16)()), g)[1]; call = lambda o, n, *a: C.WINFUNCTYPE(C.c_long, H, *[t for t, _ in a])(C.cast(C.cast(o, C.POINTER(H))[0], C.POINTER(H))[n])(o, *[v for _, v in a]); m, item, many, p = H(), H(), H(), W.DWORD(); hr = -1
+    if O.CoCreateInstance(guid('{45BA127D-10A8-46EA-8AB7-56EA9078943C}'), None, 4, guid('{2E941141-7F97-4756-BA1D-9DECDE894A3D}'), C.byref(m)) or not m: raise Fail('Windows could not start it', 'ACTION_FAILED')
+    send(In(0, Either(m=MouseIn())))  # as in start()
+    try:
+        if len(args) == 1 and os.path.exists(args[0]) and not S.SHCreateItemFromParsingName(os.path.abspath(args[0]), None, guid('{43826D1E-E718-42EE-BC55-A1E261C37BFE}'), C.byref(item)) and not S.SHCreateShellItemArrayFromShellItem(item, guid('{B63EA76D-1F85-456F-A19C-48159EFA858B}'), C.byref(many)): hr = call(m, 4, (W.LPCWSTR, i), (H, many), (W.LPCWSTR, None), (C.POINTER(W.DWORD), C.byref(p)))
+        if hr: hr = call(m, 3, (W.LPCWSTR, i), (W.LPCWSTR, subprocess.list2cmdline(args)), (C.c_int, 0), (C.POINTER(W.DWORD), C.byref(p)))  # it takes no such files that way: as words, if it reads any
+    finally: [call(o, 2) for o in (many, item, m) if o]
+    if hr: raise Fail(f'Windows could not start it (error {hr & 0xffffffff:x})', 'ACTION_FAILED')
+    return p.value
 def who(p):  # (file name of the program, its app id when it came as a package) of a process
     q = K.OpenProcess(0x1000, False, p)
     if not q: return '', ''

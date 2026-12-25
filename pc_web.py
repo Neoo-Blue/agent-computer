@@ -30,42 +30,43 @@ class Wire:
         while b'\r\n\r\n' not in b:
             if not (d := s.s.recv(65536)): raise OSError('the browser closed the connection')
             b += d
-        head, s.rest = b.split(b'\r\n\r\n', 1)
+        head, b = b.split(b'\r\n\r\n', 1); s.rest, s.i = bytearray(b), 0  # what has come and is not read yet, and up to where it is read
         if b' 101' not in head.split(b'\r\n')[0]: raise OSError('the browser refused: ' + head.split(b'\r\n')[0].decode('latin-1'))
     def send(s, text):
         d = text.encode(); n = len(d); m = os.urandom(4); k = int.from_bytes((m * (n // 4 + 1))[:n], 'big'); d = (int.from_bytes(d, 'big') ^ k).to_bytes(n, 'big')
         s.s.settimeout(20); s.s.sendall((struct.pack('>BB', 129, 128 | n) if n < 126 else struct.pack('>BBH', 129, 254, n) if n < 65536 else struct.pack('>BBQ', 129, 255, n)) + m + d)
     def take(s, n, end):
-        while len(s.rest) < n:
+        while len(s.rest) - s.i < n:
             s.s.settimeout(max(end - now(), .001))
             if not (d := s.s.recv(1 << 20)): raise OSError('the browser is gone')
             s.rest += d
-        d, s.rest = s.rest[:n], s.rest[n:]; return d
+        s.i += n; return bytes(s.rest[s.i - n:s.i])  # nothing is moved for that: thousands of messages may lie there, and to push the rest forward for each of them took twenty seconds
     def read(s, end):  # one message, None when none comes in time
-        out = b''
+        if s.i == len(s.rest) or s.i > 4 << 20: del s.rest[:s.i]; s.i = 0
+        out = b''; keep = s.i
         while True:
-            keep = s.rest
             try:
                 a, b = s.take(2, end); end_ = end if not out else now() + 20; n = b & 127
                 if n > 125: n = int.from_bytes(s.take(2 if n == 126 else 8, max(end_, now() + 5)), 'big')
                 d = s.take(n, max(end_, now() + 20))
-            except TimeoutError: s.rest = keep if len(keep) >= len(s.rest) else s.rest; return None
+            except TimeoutError: s.i = keep; return None  # the beginning of it is read again the next time
             if a & 15 == 8: raise OSError('the browser closed the connection')
-            if a & 15 == 9: continue
+            if a & 15 in (9, 10): keep = keep if out else s.i; continue
             out += d
-            if a & 128: return out.decode('utf-8', 'replace')
+            if a & 128: return out
     def shut(s):
         try: s.s.close()
         except OSError: pass
 
 
 # ---- the browser
+IDLE = re.compile(rb'\{"method":"Network\.(?!requestWillBeSent"|loadingFinished"|loadingFailed"|requestServedFromCache")')  # what nobody here asks for, and what most of the messages of a busy page are: they are not even taken apart
 ALL = weakref.WeakSet()  # the connections there are. Each belongs to one agent, or to one part of a job, and has a current tab of its own
 class Browser:
     def __init__(s, port=9222, path=None, secs=5, own=True, tabfile=None, dress=None):
         """PATH: of the browser itself, when it does not tell (a Chrome the person uses). OWN: every tab is ours; otherwise only those we have opened."""
         if not path: path = '/' + json.loads(web_get(f'http://127.0.0.1:{port}/json/version', secs=3))['webSocketDebuggerUrl'].split('/', 3)[3]
-        s.w = Wire(port, path, secs); s.n = 0; s.got, s.sessions, s.open, s.fresh, s.notes = {}, {}, {}, [], []; s.own, s.file, s.dress, s.tab, s.mine = own, tabfile, dress, None, set(); s.used = False; s.going = set(); s.blank, s.broken, s.falls = set(), {}, {}; s.at, s.pulled = {}, None; ALL.add(s); s.call('Target.setDiscoverTargets', discover=True)
+        s.w = Wire(port, path, secs); s.n = 0; s.got, s.sessions, s.open, s.fresh, s.notes = {}, {}, {}, [], []; s.own, s.file, s.dress, s.tab, s.mine = own, tabfile, dress, None, set(); s.used = False; s.going = set(); s.blank, s.broken, s.falls, s.deaf = set(), {}, {}, set(); s.at, s.pulled = {}, None; ALL.add(s); s.call('Target.setDiscoverTargets', discover=True)
     def theirs(s): return {t for b in list(ALL) if b is not s for t in (*b.sessions, *b.mine)}  # the tabs of the others
     def call(s, method, session=None, secs=30, **params):
         STOP[0](); i = s.post(method, session, **params); end = now() + secs
@@ -79,7 +80,8 @@ class Browser:
     def pump(s, end):
         STOP[0]()
         if (m := s.w.read(end)) is None: return False
-        d = json.loads(m)
+        if IDLE.match(m): return True
+        d = json.loads(m.decode('utf-8', 'replace'))
         if 'id' in d: s.got[d['id']] = d
         else: s.heard(d.get('method'), d.get('params') or {}, d.get('sessionId'))
         return True
@@ -111,11 +113,15 @@ class Browser:
             x = s.sessions[tid] = s.call('Target.attachToTarget', targetId=tid, flatten=True)['sessionId']; s.post('Page.enable', x); s.post('Network.enable', x)
             if x not in s.blank: s.post('Emulation.setFocusEmulationEnabled', x, enabled=True)  # it behaves as if it were in front, although others may be. An empty page gets that when something has come into it: Chrome 159 breaks down when it is told so just before
             if s.dress: s.post('Emulation.setUserAgentOverride', x, **s.dress)
+        if (x := s.sessions[tid]) in s.deaf: s.deaf.discard(x); s.post('Network.enable', x)
         s.tab = tid; s.sessions[tid] = s.sessions.pop(tid)  # the one used last stands last
         if s.file:
             try: s.file.write_text(tid)
             except OSError: pass
         return s.sessions[tid]
+    def rest(s):  # the program is over, and whoever has sent it is thinking: pages with games and advertisements tell thousands of things in that time, which the next call would have to read first. So they are asked to keep quiet, but for one that is still loading
+        for x in s.sessions.values():
+            if x not in s.deaf and not any(now() - t < 8 for t in s.open.get(x, {}).values()): s.post('Network.disable', x); s.deaf.add(x); s.open[x] = {}
     def here(s):  # the session of the current tab: the one used last, else any of ours, else a new one
         if s.tab in s.sessions: return s.sessions[s.tab]
         t = s.tabs(); last = s.file.read_text().strip() if s.file and s.file.exists() else None; away = s.theirs()
@@ -345,6 +351,8 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
             b.pump(now() + .08)
         if not r: raise Fail(f'nothing called {what!r} on this page' + (' that can be filled' if fields else '') + '. It has: ' + ' | '.join(page(f'__pc.near({json.dumps(str(what))})')))
         if r['off']: raise Fail(f'"{r["name"]}" is switched off')
+        if isinstance(what, int):  # a number counts only on the list it was read from. For whoever does the same again later: the name that leads to the same thing, None when there is none
+            name = next((n for n in (r['name'], *(f'{r["name"]}#{k}' for k in range(1, 9))) if r['name'] and page(f'(()=>{{const g=__pc.find({json.dumps(n)},{json.dumps(fields)});return !!g&&g.e===window.__pcE}})()')), None); b.numbers[what] = name if b.numbers.get(what, name) == name else None
         return r
     def there(what):  # can something with this name be pressed right now?
         try: return bool(look_for(what, False, 0))
@@ -442,6 +450,10 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
         t = re.sub(r'\n{3,}', '\n\n', t).strip()
         if about: return around(t, about)
         return t if len(t) <= limit else t[:limit] + f'\n... {len(t) - limit} more signs'
+    def quiet(secs=3.0):  # until nothing is added to the page any more. For whoever does again, without thinking in between, what somebody else has done with pauses
+        end = now() + secs
+        try: wait_for_load(min(secs, 8)); raw('new Promise(r=>{let t=performance.now(),l=t;const o=new MutationObserver(()=>{l=performance.now()});o.observe(document,{subtree:true,childList:true,characterData:true});const f=()=>{const n=performance.now();if(n-l>280||n-t>' + str(int(max(end - now(), .3) * 1000)) + '){o.disconnect();r(1)}else setTimeout(f,40)};f()})', secs + 3)
+        except Fail: pass
     def wait_for(what, secs=10):
         end = now() + secs; q = json.dumps(what.lower())
         while True:
@@ -453,7 +465,11 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
     return {k: v for k, v in locals().items() if callable(v) and k not in ('say', 'ask_first', 'raw', 'page', 'tid', 'look_for', 'after', 'bare', 'in_folder', 'places')} | {'json': json, 're': re, 'time': type('Time', (), {'__getattr__': lambda s, n: getattr(time, n), 'sleep': staticmethod(wait)})(), 'Fail': Fail}
 
 def run(code, b, say=print, ask_first=None, popups=None, pictures='.', carry=None, folder='.'):
-    b.notes.clear(); b.fresh.clear(); r = play(code, helpers(b, say, ask_first, popups, pictures, folder), carry); [say(n) for n in b.notes]; return r
+    b.numbers = {}; b.notes.clear(); b.fresh.clear(); b.tab in b.sessions and b.attach(b.tab)
+    try: r = play(code, helpers(b, say, ask_first, popups, pictures, folder), carry); [say(n) for n in b.notes]; return r
+    finally:
+        try: b.rest()
+        except OSError: pass
 def play(code, names, carry=None):  # a program with these words. Its exit code; a mistake is told with its line. CARRY(code, names) runs it with what earlier programs have defined
     if carry: return carry(code, names)
     try: exec(compile(code, 'your program', 'exec'), {'__name__': '__main__', **names}); return 0

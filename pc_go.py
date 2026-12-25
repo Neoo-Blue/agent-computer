@@ -66,7 +66,9 @@ def start():
         except OSError: shut.append(k)
     try:
         code = talk(f, a, text, hear)
-        if code is None: import pc; return pc.start(text)  # it is of another version and goes to sleep; this one does the work
+        if code is None:
+            if a[:1] == ['sleep']: return
+            import pc; return pc.start(text)  # it is of another version and goes to sleep; this one does the work
         os._exit(code)
     except (EOFError, OSError): print('pc stopped in the middle of its work. Look what is done before you repeat it: pc see', file=sys.stderr); sys.exit(1)
 def talk(f, a, text, hear):  # one call to a pc that is awake: what it prints goes to HEAR. Its exit code, None when it is another version
