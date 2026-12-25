@@ -37,12 +37,11 @@ main() {  # read to its end before any of it is done: a download that breaks off
   echo 'opencv-python; sys_platform == "never"' > "$app/instead.txt"; [ "$(uname -s)" = Darwin ] && eyes='' || eyes=opencv-python-headless  # the twin without windows of its own needs nothing from the system
   run "$bin/uv" pip install --python "$py" --override "$app/instead.txt" --reinstall-package agent-computer "$app" $eyes
   echo "$have" > "$root/tools.txt"; rm -rf "$root/cache"
-  ln -sf "$root/py/bin/pc" "$bin/pc"; other=''
+  ln -sf "$root/py/bin/pc" "$bin/pc"; other=''; [ -n "${PC_UPDATE:-}" ] || [ "$(uname -s)" = Darwin ] || needs
   if [ -e "$here/pc" ] && [ "$(readlink "$here/pc" || true)" != "$bin/pc" ]; then other="There is another program called pc: $here/pc. It was left alone; this one is $bin/pc"; else ln -sf "$bin/pc" "$here/pc"; fi
   said=$("$bin/pc" agents 2>&1) || stop "The guide could not be put in its place: $said"  # where each agent on this computer looks for guides
   [ -z "${PC_UPDATE:-}" ] || return 0
   case ":$PATH:" in *":$here:"*) new='' ;; *) paths; new='Open a NEW terminal, start' ;; esac
-  [ "$(uname -s)" = Darwin ] || needs
   echo '3/3 check'; "$bin/pc" check || true
   printf '\n%s\n\n%s\n  %s\n' "$said" "Ready. ${new:-Start} your agent, and say for example:" "Use this computer: open a text editor, write a shopping list and save it to my Documents."
   [ -z "$other" ] || printf '\n%s\n' "$other"
