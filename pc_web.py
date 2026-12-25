@@ -4,7 +4,7 @@
   Browser(port, path)  a connection, for one call or for as long as pc is awake
   run(code, browser)   runs the code with the helpers below as global names. Its exit code
 
-By what the page says:   see(words)  click("text" or number)  fill("label" or number, value)  text(selector)  wait_for("text", secs)
+By what the page says:   see(words)  click("text" or number)  fill("label" or number, value)  text(selector)  wait_for("text", secs)  save(path)
 As agents know them:     new_tab  goto_url  wait_for_load  wait_for_element  wait_for_network_idle  wait  page_info  js  click_at_xy  type_text  press_key  scroll
                          fill_input  list_tabs  current_tab  switch_tab  activate_tab  close_tab  ensure_real_tab  capture_screenshot  upload_file  dispatch_key  http_get  cdp"""
 import ast, base64, io, json, os, re, socket, struct, sys, time, weakref
@@ -62,12 +62,13 @@ class Wire:
 
 # ---- the browser
 IDLE = re.compile(rb'\{"method":"Network\.(?!requestWillBeSent"|loadingFinished"|loadingFailed"|requestServedFromCache")')  # what nobody here asks for, and what most of the messages of a busy page are: they are not even taken apart
+NO_PICKER = 'delete window.showSaveFilePicker'  # a website that may choose a place on the disk asks in a window of Windows, where no program for a page gets to. Without it all of them give the file as a download, as they do in every other browser
 ALL = weakref.WeakSet()  # the connections there are. Each belongs to one agent, or to one part of a job, and has a current tab of its own
 class Browser:
     def __init__(s, port=9222, path=None, secs=5, own=True, tabfile=None, dress=None):
         """PATH: of the browser itself, when it does not tell (a Chrome the person uses). OWN: every tab is ours; otherwise only those we have opened."""
         if not path: path = '/' + json.loads(web_get(f'http://127.0.0.1:{port}/json/version', secs=3))['webSocketDebuggerUrl'].split('/', 3)[3]
-        s.w = Wire(port, path, secs); s.n = 0; s.got, s.sessions, s.open, s.fresh, s.notes = {}, {}, {}, [], []; s.own, s.file, s.dress, s.tab, s.mine = own, tabfile, dress, None, set(); s.used = False; s.going = set(); s.blank, s.broken, s.falls, s.deaf = set(), {}, {}, set(); s.at, s.pulled = {}, None; ALL.add(s); s.call('Target.setDiscoverTargets', discover=True)
+        s.w = Wire(port, path, secs); s.n = 0; s.got, s.sessions, s.open, s.fresh, s.notes = {}, {}, {}, [], []; s.own, s.file, s.dress, s.tab, s.mine = own, tabfile, dress, None, set(); s.used = False; s.going = set(); s.blank, s.broken, s.falls, s.deaf = set(), {}, {}, set(); s.at, s.pulled = {}, None; s.loads, s.answer = {}, None; ALL.add(s); s.call('Target.setDiscoverTargets', discover=True)
     def theirs(s): return {t for b in list(ALL) if b is not s for t in (*b.sessions, *b.mine)}  # the tabs of the others
     def call(s, method, session=None, secs=30, **params):
         STOP[0](); i = s.post(method, session, **params); begun = now(); end = begun + secs; looked = secs < 3
@@ -94,6 +95,8 @@ class Browser:
         o = s.open.setdefault(sid, {})
         if m == 'Network.requestWillBeSent' and p.get('type') not in ('EventSource', 'WebSocket', 'Ping', 'Media', 'Other', 'Manifest', 'Prefetch'): o[p['requestId']] = now()
         elif m in ('Network.loadingFinished', 'Network.loadingFailed', 'Network.requestServedFromCache'): o.pop(p.get('requestId'), None)
+        elif m in ('Browser.downloadProgress', 'Browser.downloadWillBegin'): s.loads.setdefault(p['guid'], {}).update(p)
+        elif m == 'Page.javascriptDialogOpening' and p.get('type') == 'prompt' and s.answer: s.post('Page.handleJavaScriptDialog', sid, accept=True, promptText=s.answer)  # what the file is to be called
         elif m == 'Page.javascriptDialogOpening':  # nobody is there to answer: a notice is closed, a question gets no, and leaving a page is allowed
             yes = p.get('type') in ('alert', 'beforeunload'); s.post('Page.handleJavaScriptDialog', sid, accept=yes); s.notes.append(f'(the page said: "{p.get("message", "")[:200]}"' + (')' if yes else ', answered with cancel)'))
         elif m == 'Target.attachedToTarget' and p['targetInfo'].get('url', '') in ('', *BLANK): s.blank.add(p['sessionId'])
@@ -115,6 +118,7 @@ class Browser:
             x = s.sessions[tid] = s.call('Target.attachToTarget', targetId=tid, flatten=True)['sessionId']; s.post('Page.enable', x); s.post('Network.enable', x)
             if x not in s.blank: s.post('Emulation.setFocusEmulationEnabled', x, enabled=True)  # it behaves as if it were in front, although others may be. An empty page gets that when something has come into it: Chrome 159 breaks down when it is told so just before
             if s.dress: s.post('Emulation.setUserAgentOverride', x, **s.dress)
+            if s.own: s.post('Page.addScriptToEvaluateOnNewDocument', x, source=NO_PICKER); s.post('Runtime.evaluate', x, expression=NO_PICKER)
         if (x := s.sessions[tid]) in s.deaf: s.deaf.discard(x); s.post('Network.enable', x)
         s.tab = tid; s.sessions[tid] = s.sessions.pop(tid)  # the one used last stands last
         if s.file:
@@ -152,7 +156,7 @@ def web_get(url, headers=None, secs=20.0):
     with urlopen(Request(url, headers={'User-Agent': 'Mozilla/5.0', 'Accept-Encoding': 'identity', **(headers or {})}), timeout=secs) as r: return r.read().decode(r.headers.get_content_charset() or 'utf-8', 'replace')
 
 # ---- inside the page. What can be used on it, what it is called, and where it is; also in open shadow roots and in frames of the same site
-LIB = r'''(()=>{if(window.__pc&&window.__pc.v==10)return;const P=window.__pc={v:10,list:[]};
+LIB = r'''(()=>{if(window.__pc&&window.__pc.v==11)return;const P=window.__pc={v:11,list:[]};
 const norm=s=>(s||'').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\s+/g,' ').trim();P.norm=norm;
 P.all=function*(sel,root,dx,dy){root=root||document;dx=dx||0;dy=dy||0;for(const e of root.querySelectorAll('*')){if(e.matches(sel))yield[e,dx,dy];if(e.shadowRoot)yield*P.all(sel,e.shadowRoot,dx,dy);if(e.tagName=='IFRAME'||e.tagName=='FRAME'){let d=null;try{d=e.contentDocument}catch(x){}if(d){const r=e.getBoundingClientRect();yield*P.all(sel,d,dx+r.left+e.clientLeft,dy+r.top+e.clientTop)}}}};
 P.shown=e=>{const r=e.getBoundingClientRect();if(r.width<2||r.height<2)return e.type=='checkbox'||e.type=='radio'?P.label(e)!=null:false;const s=getComputedStyle(e);return s.visibility!='hidden'&&s.display!='none'&&+s.opacity>.02&&!e.closest('[aria-hidden=true],[inert]')};
@@ -192,6 +196,10 @@ P.paints=()=>{const g=new Map(),ids=new WeakMap();let n=0;const id=x=>x?ids.get(
 P.sw=new Map();for(const l of g.values())if(new Set(l.map(x=>x[1])).size>=5)for(const[e,c]of l)P.sw.set(e,c);return P.sw};  // many small boxes of one size without a word, each in another colour: there a colour is chosen
 P.colour=q=>{const h=P.hex(q.trim());if(!h)return null;const v=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)),a=v(h);let best=null,d=80;for(const[e,c]of P.paints()){const b=v(c),k=Math.hypot(...a.map((x,i)=>x-b[i]));if(k<d){d=k;best=e}}return best};
 P.set=(e,v)=>{e.focus();if(e.tagName=='SELECT'){const q=norm(v).toLowerCase(),o=[...e.options],f=o.find(x=>norm(x.text).toLowerCase()==q)||o.find(x=>x.value.toLowerCase()==q)||o.find(x=>norm(x.text).toLowerCase().includes(q));if(!f)return'no such entry. It has: '+o.map(x=>norm(x.text)).slice(0,40).join(' | ');e.value=f.value;f.selected=true}else{const p=e.tagName=='TEXTAREA'?HTMLTextAreaElement:HTMLInputElement;Object.getOwnPropertyDescriptor(p.prototype,'value').set.call(e,v)}e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return''};
+P.offers=()=>{const D=P.dialog(),o=[],f=new Map(P.news().map(x=>[x.e,x.n])),add=(e,r,n)=>{let a=false;if(e.tagName=='A'&&e.href&&!e.hasAttribute('download'))a=!/^(#|javascript:|blob:|data:|$)/i.test(e.getAttribute('href')||'')&&e.href.split('#')[0]!==location.href.split('#')[0];
+P.list.push(e);o.push({i:P.list.length,role:r,name:n.slice(0,110),value:P.value(e),off:!!e.disabled||e.getAttribute('aria-disabled')=='true',new:f.has(e),in:!!(D&&D.contains(e)),opts:e.tagName=='SELECT'?[...e.options].map(x=>norm(x.text)).slice(0,80):[],away:a})};P.list=[];
+for(const[e,t,u]of said()){if(u||f.has(e)||t.length>60||e.closest(P.USE)||getComputedStyle(e).cursor!='pointer')continue;add(e,'entry',t);f.delete(e)}
+for(const[e]of P.all(P.ANY))if(P.shown(e)&&P.can(e)){add(e,P.role(e),P.name(e));f.delete(e)}for(const[e,n]of f)if(!e.closest(P.USE))add(e,'entry',n);return{rows:o,open:!!D,says:norm((D||{}).innerText||'').slice(0,600)+' '+[...P.news()].slice(0,30).map(x=>x.n).join(' ')}};
 P.state=()=>[location.href,document.title,(document.body||{}).innerText?document.body.innerText.length:0,document.querySelectorAll('*').length,!!document.querySelector('dialog[open],[role=dialog],[aria-modal=true]')];})()'''
 
 KEYS = {'enter': ('Enter', 13, '\r'), 'return': ('Enter', 13, '\r'), 'tab': ('Tab', 9, ''), 'escape': ('Escape', 27, ''), 'esc': ('Escape', 27, ''), 'backspace': ('Backspace', 8, ''), 'delete': ('Delete', 46, ''), 'space': (' ', 32, ' '), ' ': (' ', 32, ' '), 'arrowleft': ('ArrowLeft', 37, ''), 'arrowup': ('ArrowUp', 38, ''), 'arrowright': ('ArrowRight', 39, ''),
@@ -204,7 +212,7 @@ def key_for(c):  # one sign as a keyboard sends it: (number of the key, its name
     if k in SIGNS: return *SIGNS[k], up
     if k == ' ': return 32, 'Space', False
     return (ord(k.upper()), ('Digit' if k.isdigit() else 'Key') + k.upper(), up) if k.isascii() and k.isalnum() else (0, '', up)
-SHOWS = [lambda im, title: None]  # who takes the pictures that a program wants to show
+SHOWS = [lambda im, title, points=False: None]  # who takes the pictures that a program wants to show. POINTS: they are those of the page, and should stay so
 WAYS = [lambda what, url: []]  # behind which menus something lies that is not in sight: known from when the page was learned
 def around(text, words, near=240, most=10):  # the places of a long text that speak of these words: several with | between them, each as it stands there; what does not stand there is taken for a pattern
     t = re.sub(r'[ \t\xa0]+', ' ', text); spots = []; found = []; more = 0; cut_ = False
@@ -358,9 +366,11 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
             from PIL import Image
             im = Image.open(path); im.thumbnail((max_dim, max_dim)); im.save(path)
         return path
-    def show(full=False):  # the answer is a picture of the page, whether or not its window can be seen
+    def show(full=False):  # the answer is a picture of the page, whether or not its window can be seen. Its points are those of the page, on every screen: what is read off it is right for click(x, y) and drag
         from PIL import Image
-        SHOWS[0](Image.open(capture_screenshot(full=full)).convert('RGB'), page_info()['title'])
+        im = Image.open(capture_screenshot(full=full)).convert('RGB'); i = page_info(); size = (i['w'], i['h'])
+        if not full and im.size != size and min(size) > 0: im = im.resize(size, Image.LANCZOS)  # a screen that is set to 150 %
+        SHOWS[0](im, i['title'], not full)
     def list_tabs(include_chrome=True): return [{'targetId': t['targetId'], 'target_id': t['targetId'], 'title': t['title'], 'url': t['url'], 'owner': 'you' if b.own or t['targetId'] in b.mine else None} for t in b.tabs() if include_chrome or not t['url'].startswith('chrome')]
     def tid(t): return t.get('targetId') or t.get('target_id') if isinstance(t, dict) else t
     def current_tab(): b.here(); return next((t for t in list_tabs() if t['targetId'] == b.tab), None)
@@ -413,7 +423,7 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
         except Fail: return False
     def after(was, secs=.6):  # what a step has changed: a new tab, a new address, more text
         end = now() + secs; q = None
-        while now() < end:
+        while now() < end and not b.loads:  # a file that comes is what was wanted
             b.pump(now() + .03)
             if b.fresh: t = b.fresh.pop(); b.attach(t); wait_for_load(10); return f' -> a new tab: {page_info()["url"][:150]}'
             try: s = page('__pc.state()')
@@ -465,6 +475,55 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
         if not same(v, value) and r['tag'] in ('INPUT', 'TEXTAREA'): page(f'__pc.set({e},{json.dumps(value)})'); v = raw(f'{e}.value') or ''
         if not same(v, value) and value.lower() not in v.lower(): raise Fail(f'"{r["name"]}" now holds "{v[:80]}", not "{value[:80]}"')
         return v
+    def save(path, *way, secs=60, over=False):  # what was made on this page goes into this file, in the kind that its ending says. Where that is done (Export, Download, a menu, a window with kinds) it finds by itself. WAY: names to go along first
+        import pc_save as V
+        p, e = V.place(path, folder, over, Fail); stem = os.path.splitext(p)[0]; end = now() + secs; seen_ = set(); wrong = []; home = b.tab; away = b.theirs()  # what the page of another agent gives is not ours
+        def came(most):
+            until = now() + most
+            while True:
+                for g, d in list(b.loads.items()):
+                    if g in seen_ or d.get('frameId') in away: continue
+                    if d.get('state') in (None, 'inProgress'):  # first it is only told that one will begin
+                        until = end
+                        if now() > end: raise Fail(f'the file is on its way, {d.get("receivedBytes", 0):,.0f} of {d.get("totalBytes") or 0:,.0f} bytes so far. It goes to the folder for downloads')
+                        break
+                    seen_.add(g)
+                    if d.get('state') == 'completed' and d.get('filePath'): return d['filePath']
+                if b.tab != home or not raw('/html/.test(document.contentType)'):  # the page shows it instead: a picture or a text in a tab of its own
+                    k = {'image/svg+xml': 'svg', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf', 'application/json': 'json', 'text/plain': 'txt', 'text/csv': 'csv', 'text/xml': 'xml', 'application/xml': 'xml'}.get(raw('document.contentType'))
+                    if k and (not e or V.same_kind(k, e) or k == 'txt' and e in V.PLAIN):
+                        d = base64.b64decode(raw("fetch(location.href).then(r=>r.arrayBuffer()).then(a=>{let s='';const u=new Uint8Array(a);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)})", 60)); f = os.path.join(pictures, f'page-{int(time.time() * 1000)}.{e or k}')
+                        with io.open(f, 'wb') as h: h.write(d)
+                        back(); return f
+                    back()
+                if now() > until: return None
+                b.pump(min(until, now() + .05))
+        def back():  # to the page where the work is
+            if b.tab != home and home in b.sessions: close_tab(); b.attach(home)
+            elif b.tab == home: raw('history.back()'); wait_for_load(5)
+        def right(f): k = os.path.splitext(f)[1][1:].lower(); return not e or not k or V.same_kind(k, e) or k == 'txt' and e in V.PLAIN or wrong.append(f)
+        last = [{}]
+        def offers(): last[0] = r = page('__pc.offers()'); return r['rows'], r['open']
+        def busy(): return bool(V.WORKS.search(last[0].get('says') or ''))
+        def do(step):
+            if step[0] == 'choose': fill(step[1]['i'], step[2])
+            elif step[0] == 'fill': fill(step[1]['i'], os.path.basename(stem))
+            elif step[0] == 'press': click(step[1]['i'])
+            elif step[1]: click(step[1]['i'])
+            else: press_key('Escape')
+        try:
+            b.loads.clear(); b.answer = os.path.basename(p); b.call('Browser.setDownloadBehavior', behavior='default', eventsEnabled=True)
+            for n in way: click(n)
+            f, steps = V.hunt(e, end, offers, do, came, busy, right, way)
+        finally:
+            b.answer = None; b.loads.clear(); b.post('Browser.setDownloadBehavior', behavior='default', eventsEnabled=False)
+        by = f', by {" > ".join(steps)}' if steps else ''
+        if f: [os.path.exists(x) and os.remove(x) for x in wrong]; return V.told_of(V.put(f, p if e else p + os.path.splitext(f)[1])) + by
+        if wrong: f = V.put(wrong[-1], stem + os.path.splitext(wrong[-1])[1]); [os.path.exists(x) and os.remove(x) for x in wrong]; raise Fail(f'no .{e} came out of this page, only {V.told_of(f)}{by}')
+        if e == 'pdf' and not steps:
+            with io.open(p, 'wb') as h: h.write(base64.b64decode(b.do('Page.printToPDF', 60, printBackground=True)['data']))
+            return V.told_of(p) + ', the page itself as it would be printed: it has no export of its own'
+        raise Fail(f'no file came out of this page{by}. ' + ('"Save" here may keep it with the website, for others to see too: save(path, "Save") presses it. ' if any(re.fullmatch('save( \\w+)?', V.bare(r['name'])) and not r['off'] for r in last[0].get('rows') or []) else '') + 'Go to where it is done yourself, then save(path) again, or save(path, "NAME", "NAME") along the names')
     def read_all(urls, about='', limit=3500, secs=20):  # several pages at the same time, each in a tab of its own that nobody sees and that goes away again. For each its title, address and text; with ABOUT only what stands around these words
         urls = [urls] if isinstance(urls, str) else list(urls); was = b.tab; tabs = []; done = {}; seen_ = {}; out = []
         def ask(s, code):

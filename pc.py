@@ -1852,7 +1852,7 @@ def studied(name, want=''):  # one call, and it is known: opened, all its menus 
     most_ = max(3.0, time.time() - t0 + .3) if on_web and not knew else 6 if not knew else 1.2 if at_once else 2.5  # the page itself is what counts: what others write about it comes with the next answer
     while line.is_alive() and time.time() - t0 < most_: wanted(); L.aside(line.join, .1)
     k = map_of(app); n = len(k.get('items', {})); m = sum(bool(e_[3]) for e_ in k.get('items', {}).values()); g = k.get('web', {}).get('keys', []); a = short(w) if w else load(NAMES, {}).get(clean(name).removesuffix('.exe'), app) if at_once else name
-    print(f'{q}, {"known already, ready" if knew else "learned"} in {time.time() - t0:.0f} s: ' + (f'{n} commands in {k.get("tabs", 0)} tabs and {k.get("menus", 0)} menus, {m} with keys. ' + ('It lies open in the browser of pc. In pc web: click("NAME"), press_key("KEYS"), fill("FIELD", "TEXT"), and on a drawing click_at_xy(x, y), drag' if on_web else f'Each goes by its name, wherever it is: pc click {a} "NAME"; its keys are quicker: pc key {a} KEYS. It can be started with a file or a folder: open {shlex.quote(str(k.get("start") or name))} "{"C:" + chr(92) if WIN else "/"}.."') if n else 'nothing to press was found by name; its words are read from the picture: pc look ' + str(a) if w else 'these keys work whatever is in front: pc key windows KEYS. More about this computer: pc system' if app == OWN else 'it is not open, so its menus were not seen'))
+    print(f'{q}, {"known already, ready" if knew else "learned"} in {time.time() - t0:.0f} s: ' + (f'{n} commands in {k.get("tabs", 0)} tabs and {k.get("menus", 0)} menus, {m} with keys. ' + ('It lies open in the browser of pc. In pc web: click("NAME"), press_key("KEYS"), fill("FIELD", "TEXT"), on a drawing click(x, y), drag(x1, y1, x2, y2), and save(r"PATH.svg") finds the export and puts the file there' if on_web else f'Each goes by its name, wherever it is: pc click {a} "NAME"; its keys are quicker: pc key {a} KEYS. It can be started with a file or a folder: open {shlex.quote(str(k.get("start") or name))} "{"C:" + chr(92) if WIN else "/"}.."') if n else 'nothing to press was found by name; its words are read from the picture: pc look ' + str(a) if w else 'these keys work whatever is in front: pc key windows KEYS. More about this computer: pc system' if app == OWN else 'it is not open, so its menus were not seen'))
     TOLD_OF.add((L.me().agent, app)); one_step(k, a); [print('- ' + x) for x in tips_for(app)]
     for x in I.doors(exe): print('- ' + x)
     say_done(who_ := who_did(app, name), a if who_ == app else name, want)
@@ -3223,7 +3223,7 @@ def at_rest(app, secs=30.0, calm=.7):  # until nothing moves in it any more: a f
         a = b
     return f'ok, at rest after {since - t0:.1f} s'
 def filed(name, secs=60.0):  # until that file is there, whole: nobody writes into it any more, and no half of it lies beside it, as during a download. NAME may hold a *
-    f = pathlib.Path(os.path.expandvars(os.path.expanduser(name))); t0 = since = time.time(); was = None; HALF = ('.crdownload', '.part', '.partial', '.opdownload', '.download')
+    f = pathlib.Path(os.path.expandvars(os.path.expanduser(name))); t0 = since = time.time(); was = None
     if not f.is_absolute() and not f.parent.name: f = downloads() / f if not f.exists() else f
     def there():  # (the file, how large it is, is half of it still beside it)
         try:
@@ -3252,10 +3252,11 @@ def downloads():  # where the browsers put what they fetch
             if s(g, 0, None, ctypes.byref(b)) == 0 and b.value: p = pathlib.Path(b.value); ctypes.windll.ole32.CoTaskMemFree(b); return p
         except (OSError, AttributeError): pass
     return pathlib.Path.home() / 'Downloads'
+HALF = ('.crdownload', '.part', '.partial', '.opdownload', '.download'); UNNAMED = re.compile(r'[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp|Unconfirmed \d+\.crdownload', re.I)  # what is not whole yet, and what has no name yet
 FETCHING = {}  # agent: [since when it uses a browser, which files it was told about, when it used one last]
 def surfing(): q = FETCHING.setdefault(L.me().agent, [time.time(), set(), 0]); time.time() - q[2] > 300 and q.__setitem__(slice(0, 2), [time.time(), q[1]]); q[2] = time.time()
 def fetched(since, told_, last_):  # what a browser has begun to fetch since then, or is still fetching: whoever has clicked on it need not go and look
-    HALF = ('.crdownload', '.part', '.partial', '.opdownload', '.download'); end = time.time() + 2; unnamed = lambda p: re.fullmatch(r'[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp|Unconfirmed \d+\.crdownload', p.name, re.I)
+    end = time.time() + 2; unnamed = lambda p: UNNAMED.fullmatch(p.name)
     while True:
         try: rows = [(pathlib.Path(x.path), s) for x in os.scandir(downloads()) if x.is_file() and max((s := x.stat()).st_ctime, s.st_mtime) >= since - 1]
         except OSError: return
@@ -5241,6 +5242,16 @@ def my_words(say):  # the same words as in pc's own browser (pc_web.py), as far 
         w, d, t = page(); yours(); b, o = d['bounds'], w['bounds']; ONCE.clear(); t_ = time.time(); beside({**w, 'app_name': urllib.parse.urlsplit(d.get('value') or '').hostname or w['app_name']}, b['x'] - o['x'] + x, b['y'] - o['y'] + y)
         if time.time() - t_ > 1.5 and page()[1].get('value') != d.get('value'): raise Fail('while the person was asked another page has come to the front: nothing was pressed', 'NOT_IN_FRONT')
         H.click(w['hwnd'], int(b['x'] + x), int(b['y'] + y)); return 'ok'
+    def save_(path, *way, secs=60, over=False):  # as in pc's own browser, but the way has to be named: here the person is signed in, and nothing is tried out
+        import pc_save as V
+        if not way: raise Fail('in the person\'s Chrome name what leads to the file: save(path, "File", "Export as SVG")')
+        p, e = V.place(path, L.me().cwd or os.getcwd(), over, Fail); d = downloads(); was = {x.name for x in os.scandir(d)}; [click(n) for n in way]; t0 = time.time()
+        while True:
+            wanted(); new = [x for x in os.scandir(d) if x.is_file() and x.name not in was]; f = [x for x in new if not x.name.endswith(HALF) and not UNNAMED.fullmatch(x.name) and x.stat().st_size]
+            if f and len(f) == len(new): break
+            if time.time() - t0 > (secs if new else 12): raise Fail(f'no file has come to {d}' if not new else f'the file is still on its way to {d}', 'NOT_YET')
+            time.sleep(.08)
+        f = max(f, key=lambda x: x.stat().st_mtime).path; k = os.path.splitext(f)[1]; same = not e or not k or V.same_kind(k, e); f = V.told_of(V.put(f, p if same and e else os.path.splitext(p)[0] + k)); return f if same else f'(this is no .{e}) {f}'
     def in_own(name):  # looking something up needs nobody who is signed in: that is done in pc's own browser
         def f(*a, **k):
             nonlocal own; import pc_web as W
@@ -5249,7 +5260,7 @@ def my_words(say):  # the same words as in pc's own browser (pc_web.py), as far 
             finally: b.w.shut()
         return f
     def only_own(*a, **k): raise Fail("js and cdp work only in pc's own browser (pc browser own). In the person's Chrome use see, click, fill, text, wait_for, press_key")
-    return {'new_tab': new_tab, 'goto_url': goto_url, 'wait_for_load': wait_for_load, 'page_info': page_info, 'see': see, 'click': click, 'fill': fill_, 'text': text, 'wait_for': wait_for, 'there': there, 'press_key': press_key, 'type_text': type_text, 'scroll': scroll, 'list_tabs': list_tabs, 'switch_tab': switch_tab, 'close_tab': close_tab, 'capture_screenshot': capture_screenshot, 'wait': lambda seconds=1.0: L.aside(time.sleep, seconds), 'js': only_own, 'cdp': only_own, 'search': in_own('search'), 'read_all': in_own('read_all'), 'click_at_xy': click_at, 're': re, 'time': time, 'json': json, 'Fail': Fail}
+    return {'new_tab': new_tab, 'goto_url': goto_url, 'wait_for_load': wait_for_load, 'page_info': page_info, 'see': see, 'click': click, 'fill': fill_, 'text': text, 'wait_for': wait_for, 'there': there, 'save': save_, 'press_key': press_key, 'type_text': type_text, 'scroll': scroll, 'list_tabs': list_tabs, 'switch_tab': switch_tab, 'close_tab': close_tab, 'capture_screenshot': capture_screenshot, 'wait': lambda seconds=1.0: L.aside(time.sleep, seconds), 'js': only_own, 'cdp': only_own, 'search': in_own('search'), 'read_all': in_own('read_all'), 'click_at_xy': click_at, 're': re, 'time': time, 'json': json, 'Fail': Fail}
 
 # ---- browser
 WEB_AS = {'windows': ('Windows NT 10.0; Win64; x64', 'Win32', 'Windows', '15.0.0', 'x86'), 'mac': ('Macintosh; Intel Mac OS X 10_15_7', 'MacIntel', 'macOS', '15.0.0', 'arm'), 'linux': ('X11; Linux x86_64', 'Linux x86_64', 'Linux', '', 'x86')}
@@ -5339,7 +5350,7 @@ def connected(W, who, part=None, opens_=True):  # the connection of this agent, 
 def surf(code):  # the quick way. None: this code needs browser-use
     try: import pc_web as W
     except (ImportError, SyntaxError): return None
-    l = L.me(); part = l if l.up else None; who = asker(); home = l.cwd or os.getcwd(); W.Fail = Fail; W.STOP[0] = wanted; W.MADE[0] = lambda t: store(MADE_, {**dict(list(load(MADE_, {}).items())[-300:]), t: round(time.time())}); W.WAYS[0] = web_way; W.SHOWS[0] = lambda im, title: (p := getattr(top_(), 'pics', None)) is not None and p.append((im, title, 1, []))
+    l = L.me(); part = l if l.up else None; who = asker(); home = l.cwd or os.getcwd(); W.Fail = Fail; W.STOP[0] = wanted; W.MADE[0] = lambda t: store(MADE_, {**dict(list(load(MADE_, {}).items())[-300:]), t: round(time.time())}); W.WAYS[0] = web_way; W.SHOWS[0] = lambda im, title, points=False: (p := getattr(top_(), 'pics', None)) is not None and p.append((im, title, 1 if points else .999, []))
     def carry(code, names):
         try: carried('web ' + (l.name if part else ''), code, names, who); return 0
         except SystemExit as e:
