@@ -67,6 +67,6 @@ needs() {  # what pc stands on in Linux, and most desktops have already
     if [ -n "$how" ] && { [ "$(id -u)" = 0 ] || sudo -n true 2>/dev/null; }; then echo " $want"; [ "$(id -u)" != 0 ] || want="${want# sudo}"; run $want
     else printf '\nSome packages of your system are still missing. Install them, then log in again:\n %s\n\n' "$want"; fi
   fi
-  if [ "${XDG_SESSION_TYPE:-}" = wayland ]; then printf '\nThis desktop runs on Wayland, where pc sees only the programs that still use X. To let it see all of them, log in to a session on X11: the login screen lists it as "Xorg" or "X11", or install one, for example Xfce.\n\n'; fi
+  if [ "${XDG_SESSION_TYPE:-}" = wayland ]; then printf '\nThis desktop runs on Wayland, where pc does not work yet. Log in to a session on X11: the login screen lists it as "Xorg" or "X11". If there is none, install a desktop that has one, for example Xfce.\n\n'; fi
 }
 main "$@"
