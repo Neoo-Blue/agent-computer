@@ -1,10 +1,10 @@
 ---
-name: pc
+name: use-this-computer
 description: How to use this computer. Read before controlling any window, program, game or web page on it, when the user asks to open, click, drag, type, fill in, draw, play, save or check something in a program or on a website, to learn an unknown program, or to use a program that has no command line.
 allowed-tools: Bash(pc:*), PowerShell(pc:*)
 ---
 # Using this computer
-`pc` sees and uses every program here; `pc` alone prints the full list. A step takes a tenth of a second or less, a call of yours takes several seconds of thinking. So **plan the whole job, send it as one `pc do`, and let it end with `look`**: the answer is then a picture of what came of it, with the report of the steps below.
+`pc` sees and uses every program here; `pc` alone prints the full list. A step takes a tenth of a second or less, a call of yours takes several seconds of thinking. So **a job of up to some fifteen steps goes out whole, as one `pc do` that ends with `look`**: the answer is then a picture of what came of it, with the report of the steps below. **Anything longer goes out in pieces, the first one at once: [write and do at the same time](#write-and-do-at-the-same-time).**
 ```
 pc do <<'STEPS'
 [word]
@@ -25,6 +25,18 @@ wait letter
 look word
 STEPS
 ```
+## Write and do at the same time
+A call begins only when you have written it to its end. Whoever writes two hundred lines first lets the person look at a window that stands still for minutes. So put `then` in front: `pc then do`, `pc then py`, `pc then web`, `pc then in blender`, any command.
+```
+pc then do <<'S'
+open word
+click word "Blank document"
+type word "The lamp maker's year"
+S
+```
+**The word comes back at once, and the piece is done while you write the next one**, one behind the other. The first piece goes out in your very first seconds: the program open, the first line, the first shape. No piece longer than fifteen steps or thirty lines of code, and each one leaves something to be seen. Every answer tells how the pieces before it went. One that stops at a mistake stops those behind it: put that right, then go on. An ordinary call, such as `pc look word`, waits for all of them first; so look when you need to know, not after every piece.
+
+## Steps
 - `[word]` on a line of its own: what follows is done in Word, so its lines need not name the program. Without it every step does: `click word "Insert"`.
 - **Several programs at the same time:** write several parts below each other, `[word]` ... `[excel]` ... `[paint]` ... While one of them loads, saves or computes, another one is worked in. `[end]` waits for all; what follows it may use what they have made. Two windows of one program: `[word: letter]`, `[word: list]`. A part may only hold what does not need the results of the others.
 - One step per line, quotes around words with spaces, `""` for a quote inside quotes, `<<END` for a text of several lines. In PowerShell write the lines to a file: `pc do FILE`.

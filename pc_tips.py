@@ -1,6 +1,11 @@
 """What is worth knowing about a program before the first step, found out by agents at work and tried again before it was written down here. pc know APP shows it.
 Only what cannot be seen in the program itself, or what cost somebody time. Nothing is taken from strangers: whoever wants to add something sends a change to this file."""
 TIPS = {
+ 'blender': [
+  "Python in its open window: pc in blender <<'E' .. E. Names stay from piece to piece, and bpy, bmesh, np, math, Vector are there. show() draws the window in the middle of a piece; view(turn=20, up=15, far=8, at=(0, 0, 1), shading=\"MATERIAL\", bare=True) turns the 3D view, bare without grid, handles and panels; whole() lets it fill the window; empty() clears the scene.",
+  "Send the pieces ahead, ten to thirty lines each: pc then in blender <<'E' .. E. The first shape stands there within seconds and grows while you write on. pc look blender in between waits for them and shows what has come of it.",
+  "A render that can be watched: bpy.ops.render.render(\"INVOKE_DEFAULT\", write_still=True), then pc wait file PATH 300. Any other call of an operator that takes long holds the window until it is over.",
+  "It must have been opened with pc open blender [FILE]: one that the person has started takes nothing from outside."],
  'powerpnt': [
   'Whole presentations: pc py with app = Dispatch("PowerPoint.Application"); app.Visible = True; p = app.Presentations.Add(); s = p.Slides.Add(1, 12). 12 is an empty slide, a wide one has 960 x 540 points, a colour is 0xBBGGRR.',
   'A chart: c = s.Shapes.AddChart2(-1, 51, x, y, w, h, True).Chart; c.ChartData.Activate(); wb = c.ChartData.Workbook; ws = wb.Worksheets(1); ws.ListObjects(1).Resize(ws.Range("A1:B6")); fill the cells, set series, labels and axes, and only then wb.Close(). Whoever reads a series after that brings PowerPoint down.',
