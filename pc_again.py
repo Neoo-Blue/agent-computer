@@ -203,6 +203,13 @@ def as_written(new):  # 'C:\Users\me' as everybody writes it: for Python that is
     except (tokenize.TokenError, IndentationError, SyntaxError): return new
     for t in reversed(found): i = t.start[0] - 1; rows[i] = rows[i][:t.start[1]] + repr(t.string[1:-1]) + rows[i][t.end[1]:]
     return '\n'.join(rows)
+def in_place(t, use, now):  # what fills the blanks, where they stand in a program as names. What stands inside a text is none: a blank called s is not the s of "%s"
+    try: q = [x for x in tokenize.generate_tokens(io.StringIO(t).readline)]
+    except (tokenize.TokenError, SyntaxError): return re.sub(r'(?<![\w.])(' + '|'.join(sorted(map(re.escape, use), key=len, reverse=True)) + r')(?!\w)', lambda m: now[m[1]], t)
+    at = [0]; [at.append(at[-1] + len(l)) for l in t.splitlines(True)]
+    for i, x in reversed(list(enumerate(q))):
+        if x.type == tokenize.NAME and x.string in use and not (i and q[i - 1].string == '.'): a = at[x.start[0] - 1] + x.start[1]; t = t[:a] + now[x.string] + t[a + len(x.string):]
+    return t
 def filled(names, parts, new):
     given = {}; change = {}; new = as_written(new)
     if new.strip():
@@ -250,7 +257,7 @@ def filled(names, parts, new):
     for k, t in parts:
         if k in CODE:
             use = [n for n in now if re.search(rf'(?<![\w.]){n}(?!\w)', t)]; dates = 'from datetime import date, datetime, timedelta\n' if any(re.search(r'(?<![\w.])(date|datetime|timedelta)\(', given.get(n, '')) for n in use) else ''
-            out.append([k, dates + (re.sub(r'(?<![\w.])(' + '|'.join(sorted(map(re.escape, use), key=len, reverse=True)) + r')(?!\w)', lambda m: now[m[1]], t) if use else t)])  # each back at its place: there everything that it needs is known already
+            out.append([k, dates + (in_place(t, use, now) if use else t)])  # each back at its place: there everything that it needs is known already
         else:
             said = lambda n: str(ast.literal_eval(now[n])); lines = []; rows = t.split('\n')
             for i, l in enumerate(rows):

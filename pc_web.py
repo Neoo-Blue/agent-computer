@@ -150,7 +150,7 @@ def web_get(url, headers=None, secs=20.0):
     with urlopen(Request(url, headers={'User-Agent': 'Mozilla/5.0', 'Accept-Encoding': 'identity', **(headers or {})}), timeout=secs) as r: return r.read().decode(r.headers.get_content_charset() or 'utf-8', 'replace')
 
 # ---- inside the page. What can be used on it, what it is called, and where it is; also in open shadow roots and in frames of the same site
-LIB = r'''(()=>{if(window.__pc&&window.__pc.v==5)return;const P=window.__pc={v:5,list:[]};
+LIB = r'''(()=>{if(window.__pc&&window.__pc.v==6)return;const P=window.__pc={v:6,list:[]};
 const norm=s=>(s||'').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\s+/g,' ').trim();P.norm=norm;
 P.all=function*(sel,root,dx,dy){root=root||document;dx=dx||0;dy=dy||0;for(const e of root.querySelectorAll('*')){if(e.matches(sel))yield[e,dx,dy];if(e.shadowRoot)yield*P.all(sel,e.shadowRoot,dx,dy);if(e.tagName=='IFRAME'||e.tagName=='FRAME'){let d=null;try{d=e.contentDocument}catch(x){}if(d){const r=e.getBoundingClientRect();yield*P.all(sel,d,dx+r.left+e.clientLeft,dy+r.top+e.clientTop)}}}};
 P.shown=e=>{const r=e.getBoundingClientRect();if(r.width<2||r.height<2)return e.type=='checkbox'||e.type=='radio'?P.label(e)!=null:false;const s=getComputedStyle(e);return s.visibility!='hidden'&&s.display!='none'&&+s.opacity>.02&&!e.closest('[aria-hidden=true],[inert]')};
@@ -162,7 +162,13 @@ return norm(e.getAttribute('aria-label')||by||lt||(field?'':(e.innerText||'').sl
 P.role=e=>{const r=e.getAttribute('role');if(r)return r;const t=e.tagName;return t=='A'?'link':t=='SELECT'?'list':t=='TEXTAREA'||e.isContentEditable?'field':t=='INPUT'?(/^(button|submit|reset|image)$/.test(e.type)?'button':/^(checkbox|radio|file|range)$/.test(e.type)?e.type:'field'):/^H\d$/.test(t)?'heading':t=='VIDEO'||t=='AUDIO'?t.toLowerCase():'button'};
 P.value=e=>e.tagName=='SELECT'?norm((e.selectedOptions[0]||{}).text):/^(checkbox|radio)$/.test(e.type)?(e.checked?'on':'off'):e.type=='password'?(e.value?'(filled)':''):e.isContentEditable?norm(e.innerText).slice(0,120):'value'in e&&P.role(e)!='button'?String(e.value).slice(0,120):e.getAttribute('aria-checked')||e.getAttribute('aria-selected')||e.getAttribute('aria-pressed')||'';
 P.USE='a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=checkbox],[role=switch],[role=radio],[role=option],[role=combobox],[role=textbox],[role=searchbox],[role=slider],[onclick],[contenteditable=""],[contenteditable=true],video';
-P.see=(words,most)=>{const q=norm(words).toLowerCase(),out=[],seen=new Set();P.list=[];let more=0;for(const[e]of P.all(P.USE+',h1,h2,h3')){if(!P.shown(e))continue;const n=P.name(e).slice(0,110),r=P.role(e),v=P.value(e);if(!n&&!v&&r!='field')continue;if(q&&!(n+' '+v+' '+r).toLowerCase().includes(q))continue;const k=r+'|'+n+'|'+v;if(r=='heading'||r=='link'){if(seen.has(k))continue;seen.add(k)}if(out.length>=most){more++;continue}P.list.push(e);out.push([P.list.length,r,n,v,e.disabled||e.getAttribute('aria-disabled')=='true'])}return{out,more}};
+const KEYS=/^(?:(?:ctrl|control|alt|option|shift|cmd|command|meta|strg|umschalt|[\u2318\u2325\u21e7\u2303])\s*\+?\s*)+(?:\S{1,9}|page ?up|page ?down)$|^F\d{1,2}$/i;
+const own=e=>{let s='';for(const c of e.childNodes)if(c.nodeType==3)s+=c.data;return norm(s)};const there=e=>e.getClientRects().length>0&&(e.checkVisibility?e.checkVisibility({opacityProperty:true,visibilityProperty:true}):P.shown(e));
+const said=function*(){for(const[e]of P.all('*')){if(/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|OPTION|HTML|HEAD|BODY)$/.test(e.tagName))continue;const u=e.matches(P.USE),t=own(e)||(u?norm(e.textContent).slice(0,80)||P.name(e):'');if(t&&there(e))yield[e,t.slice(0,80),u]}};
+P.snap=()=>{P.was=new WeakMap();for(const[e,t]of said())P.was.set(e,t)};
+P.news=()=>{const o=[];if(!P.was)return o;const have=new Map();for(const[e,t,u]of said()){if(P.was.get(e)===t||!u&&e.parentElement&&e.parentElement.closest(P.USE))continue;const n=u?P.name(e).slice(0,110):t;if(!n)continue;const l=o[o.length-1];if(!u&&KEYS.test(n)){if(l&&!l.k&&l.e.parentElement&&l.e.parentElement.contains(e))l.k=n;continue}if(!u&&(n.length>60||!/[\p{L}\p{N}]/u.test(n)))continue;const x={e,n,u,k:''},h=have.get(n);if(h){if(u&&!h.u)Object.assign(h,x);continue}have.set(n,x);o.push(x)}return o};
+P.see=(words,most)=>{const q=norm(words).toLowerCase(),out=[],seen=new Set();P.list=[];let more=0,fresh=0;for(const x of P.news()){if(q&&!x.n.toLowerCase().includes(q)||fresh>=40)continue;P.list.push(x.e);seen.add(x.e);fresh=P.list.length;out.push([fresh,x.u?P.role(x.e):'entry',x.n,x.u?P.value(x.e):x.k,!!x.e.disabled||x.e.getAttribute('aria-disabled')=='true'])}
+for(const[e]of P.all(P.USE+',h1,h2,h3')){if(seen.has(e)||!P.shown(e))continue;const n=P.name(e).slice(0,110),r=P.role(e),v=P.value(e);if(!n&&!v&&r!='field')continue;if(q&&!(n+' '+v+' '+r).toLowerCase().includes(q))continue;const k=r+'|'+n+'|'+v;if(r=='heading'||r=='link'){if(seen.has(k))continue;seen.add(k)}if(out.length>=most){more++;continue}P.list.push(e);out.push([P.list.length,r,n,v,e.disabled||e.getAttribute('aria-disabled')=='true'])}return{out,more,fresh}};
 P.NOT=new Set("don't dont not no never without all everything everywhere others anyway force permanently forever alle alles tout tous toutes todo todos todas tutti tutto все off disable stop cancel deny block delete remove nicht kein keine ne pas non não не".split(' '));P.ANTI=/不|勿|禁|停|全部|所有|すべて|全て|모두|取消|删|刪|关闭|關閉|未|无|無|しない/;
 P.words=s=>s.match(/[\p{L}\p{N}_']+/gu)||[];
 P.fit=(q,n)=>{n=n.toLowerCase().replace(/[\u2018\u2019]/g,"'");q=q.replace(/[\u2018\u2019]/g,"'");if(!n)return 0;if(n==q)return 100;const a=P.words(q),b=P.words(n);if(b.length<9&&b.some(x=>P.NOT.has(x)&&!a.includes(x))||P.ANTI.test(n.split(q).join(' '))&&!P.ANTI.test(q))return 0;const esc=q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),w=/^[\x00-\x7f]*$/.test(q)?new RegExp('(^|[^\\w])'+esc+'($|[^\\w])'):new RegExp(esc);if(w.test(n))return(n.startsWith(q)?70:50)-Math.min(30,(n.length-q.length)/6);return a.length>1&&a.every(x=>b.includes(x))?25-Math.min(15,n.length/20):0};
@@ -180,6 +186,7 @@ KEYS = {'enter': ('Enter', 13, '\r'), 'return': ('Enter', 13, '\r'), 'tab': ('Ta
         'arrowdown': ('ArrowDown', 40, ''), 'left': ('ArrowLeft', 37, ''), 'up': ('ArrowUp', 38, ''), 'right': ('ArrowRight', 39, ''), 'down': ('ArrowDown', 40, ''), 'home': ('Home', 36, ''), 'end': ('End', 35, ''), 'pageup': ('PageUp', 33, ''), 'pagedown': ('PageDown', 34, '')}
 
 SHOWS = [lambda im, title: None]  # who takes the pictures that a program wants to show
+WAYS = [lambda what, url: []]  # behind which menus something lies that is not in sight: known from when the page was learned
 def around(text, words, near=240, most=10):  # the places of a long text that speak of these words: several with | between them, each as it stands there; what does not stand there is taken for a pattern
     t = re.sub(r'[ \t\xa0]+', ' ', text); spots = []; found = []; more = 0; cut_ = False
     for q in [x for x in words.split('|') if x.strip()]:
@@ -260,6 +267,8 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
         return bool(done)
     def page_info(): return raw('(()=>{const d=document.documentElement;return{url:location.href,title:document.title,w:innerWidth,h:innerHeight,sx:scrollX,sy:scrollY,pw:d.scrollWidth,ph:d.scrollHeight}})()')
     def click_at_xy(x, y, button='left', clicks=1):
+        try: page('__pc.snap()')  # so that what comes up now can be told from what was there
+        except Fail: pass
         b.do('Input.dispatchMouseEvent', type='mouseMoved', x=x, y=y)
         for i in range(1, clicks + 1): b.do('Input.dispatchMouseEvent', type='mousePressed', x=x, y=y, button=button, clickCount=i); b.do('Input.dispatchMouseEvent', type='mouseReleased', x=x, y=y, button=button, clickCount=i)
     def places(whats):  # points as they are, and the middle of what is called by a name. All are found first and measured together at the end: looking for the second one moves the page, and the first one with it
@@ -353,16 +362,20 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
 
     # by what the page says
     def see(words=None, most=60):
-        r = page(f'__pc.see({json.dumps(words or "")},{most})'); i = raw('[document.title,location.href,scrollY+innerHeight<document.documentElement.scrollHeight-40]'); out = [f'{i[0][:90]}  {i[1][:140]}'] + [f'{n} {role} "{name}"' + (f' = {v}' if v else '') + (' (off)' if off else '') for n, role, name, v, off in r['out']]
+        r = page(f'__pc.see({json.dumps(words or "")},{most})'); new = r.get('fresh') or 0; i = raw('[document.title,location.href,scrollY+innerHeight<document.documentElement.scrollHeight-40]'); out = [f'{i[0][:90]}  {i[1][:140]}'] + [f'{n} {role} "{name}"' + (f' = {v}' if v else '') + (' (off)' if off else '') for n, role, name, v, off in r['out']]
+        if new: out.insert(1, 'came up at the last click:'); out[new + 2:new + 2] = ['besides that:'] if len(out) > new + 2 else []
         return '\n'.join(out + ([f'... {r["more"]} more: see("word") filters'] if r['more'] else []))
     bare = lambda t: re.sub(r'[\s:*\u2026.]+$', '', re.sub(r'\s+', ' ', str(t)).replace('\u2019', "'")).strip().lower()
     def look_for(what, fields, secs):
-        end = now() + secs; was = since = None
+        end = now() + secs; was = since = None; way = None
         while True:
             r = page(f'(()=>{{const f=__pc.find({json.dumps(what)},{json.dumps(fields)});if(!f)return null;window.__pcE=f.e;return{{role:__pc.role(f.e),name:__pc.name(f.e).slice(0,120),type:f.e.type||"",tag:f.e.tagName,off:!!f.e.disabled||f.e.getAttribute("aria-disabled")=="true",value:__pc.value(f.e),edit:!!f.e.isContentEditable,s:f.s,twins:f.twins}}}})()')
             if r and (r['role'], r['name']) != was: was, since = (r['role'], r['name']), now()
             if r: r['close'] = isinstance(what, str) and bare(r['name']) != bare(what)
-            if r and not r['off'] and (not r['close'] or now() - since > .35) or now() > end: break  # a name that is only close is looked at twice: the right one may still be on its way
+            if r and not r['off'] and (not r['close'] or now() - since > .35 and way is not None) or now() > end: break  # a name that is only close is looked at twice: the right one may still be on its way
+            if way is None and secs > .5 and isinstance(what, str) and now() > end - secs + .3:  # not in sight: it may lie in a menu
+                way = [] if fields else WAYS[0](what, raw('location.href'))
+                if way: [click(x, .4) for x in way]; end = max(end, now() + 2); was = since = None; continue
             b.pump(now() + .08)
         if not r: raise Fail(f'nothing called {what!r} on this page' + (' that can be filled' if fields else '') + '. It has: ' + ' | '.join(page(f'__pc.near({json.dumps(str(what))})')))
         if r['off']: raise Fail(f'"{r["name"]}" is switched off')
@@ -384,11 +397,18 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
                 wait_for_load(12); i = page_info(); return f' -> now at {i["url"][:150]} ({i["title"][:80]})'
             if s != q: q, end = s, max(end, now() + .12) if s != was else end
             elif s != was: break
-        return '' if not q or q == was else ' -> ' + ('a dialog opened' if q[4] and not was[4] else 'the page has changed')
+        if not q or q == was: return ''
+        try: new = page('__pc.news().map(x=>x.n)')
+        except Fail: new = []
+        n = 0; row = []
+        for x in new:
+            if n + len(x) > 700: break
+            row.append(x); n += len(x) + 3
+        return ' -> ' + ('a dialog opened' if q[4] and not was[4] else 'the page has changed' if not row else 'came up') + (': ' + ' | '.join(row) + (f' .. and {len(new) - len(row)} more' if len(row) < len(new) else '') if row else '')
     def click(what, secs=6):
         r = look_for(what, False, secs); ask_first and ask_first(r['name'], raw('document.title')); was = page('__pc.state()'); p = page('__pc.spot(__pcE)')
         if p: wait(.02); p = page('__pc.spot(__pcE)') or p; click_at_xy(*p)
-        else: raw('__pcE.click()')  # something lies over all of it
+        else: page('__pc.snap();__pcE.click()')  # something lies over all of it
         return f'clicked {r["role"]} "{r["name"][:80]}"' + after(was) + ('' if r['twins'] < 2 else f' (there are {r["twins"]} like it, this was the first: see() numbers them)')
     def fill(what, value, secs=6):
         r = look_for(what, True, secs); e = '__pcE'

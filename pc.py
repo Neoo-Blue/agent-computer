@@ -1527,6 +1527,25 @@ for(const r of roots)for(const e of r.querySelectorAll('button,[role=button],[ro
  const g=e.closest('[role=menu],[role=menubar],[role=toolbar],[role=tablist],[role=dialog],nav,header,footer,aside,form,[role=navigation],[role=region],section');const b=e.getBoundingClientRect(),v=b.width>1&&b.height>1&&getComputedStyle(e).visibility!='hidden';
  const role=e.getAttribute('role')||({A:'link',INPUT:e.type=='checkbox'?'box':/button|submit|reset/.test(e.type)?'button':'field',TEXTAREA:'field',SELECT:'list',SUMMARY:'button'})[e.tagName]||(e.isContentEditable?'field':'button');const id=n+'|'+role;if(seen.has(id))continue;seen.add(id);out.push([n,role,g?(g.getAttribute('aria-label')||g.getAttribute('role')||g.tagName.toLowerCase()).slice(0,30):'',keys.test(k)?k.slice(0,30):'',v])}
 return {title:document.title,url:location.href,canvas:document.querySelectorAll('canvas').length,rows:out.slice(0,600)}})()'''
+MENU_ROW = r"""(() => {const F=/^(file|datei|fichier|archivo|arquivo|ficheiro|bestand|plik|soubor|súbor|fájl|arkiv|tiedosto|dosya|файл|αρχείο|文件|檔案|ファイル|파일|tệp|berkas|fișier|datoteka)$/i,said=e=>(e.innerText||'').trim();
+for(const e of document.querySelectorAll('button,[role=button],[role=menuitem],a,div,span,li,td')){if(e.children.length>2||!F.test(said(e)))continue;const b=e.getBoundingClientRect();if(!b.width||b.top>200)continue;
+ for(let p=e.parentElement,i=0;p&&i<4;i++,p=p.parentElement){const row=[...p.children].map(x=>[said(x),x.getBoundingClientRect()]).filter(([t,q])=>t&&t.length<24&&!t.includes('\n')&&q.width&&Math.abs(q.top-b.top)<8);if(row.length>2)return row.map(([t,q])=>[t,q.left+q.width/2,q.top+q.height/2])}}
+return []})()"""
+NO_MENU = re.compile(r'account|sign|log ?in|log ?out|share|publish|full ?screen|find|search|download|print|upgrade|buy|premium|^pro$|konto|anmeld|teilen|compte|partager|cuenta|compartir|\u767b\u5f55|\u767b\u5165|\u5206\u4eab|\u5171\u4eab|\u641c\u7d22|\u8d2d\u4e70', re.I)
+def web_menus(f, app, title, secs=5):  # the menus of a program in a page, whatever they are made of: each one is opened, and what has come up is read. {name of a menu: [(entry, keys)]}
+    import pc_learn as N, pc_web as W
+    out = {}; end = time.time() + secs; news = lambda: f['js'](W.LIB + ';__pc.news().map(x=>[x.n,x.k])')
+    for n, x, y in f['js'](MENU_ROW)[:16]:
+        if NO_MENU.search(n) or risk({'title': title, 'app_name': app}, n) or time.time() > end: continue
+        at = f['js']('location.href'); f['click_at_xy'](x, y); got = []; stop = time.time() + .5
+        while time.time() < stop and not (got and len(got) == len(was)): was = got; f['wait'](.05); got = news()
+        if f['js']('location.href').split('#')[0] != at.split('#')[0]: f['js']('history.back()'); f['wait_for_load'](5); break  # it was none
+        if len(got) > 1: out[n] = [(a, N.combo(re.sub(r'\s*\+\s*', '+', k)) or '' if k else '') for a, k in got[:60]]
+        elif not out: break
+        f['press_key']('Escape'); f['wait'](.04)
+    return out
+def web_way(what, url):  # behind which menus of a page this lies
+    e = map_of('web_' + site(urllib.parse.urlsplit(url).hostname or '')).get('items', {}).get(clean(what)); return [s for s, r in e[2] if r == 'menuitem'] if e else []
 def web_face(app, name, want=''):  # a page as a program: everything that can be pressed on it, with its keys, and what it shows when it is asked for its shortcuts with ?
     import pc_learn as N, pc_web as W; W.Fail = Fail; W.STOP[0] = wanted
     b = W.Browser(PORT, dress=dress(browser()['Browser']))
@@ -1547,7 +1566,10 @@ def web_face(app, name, want=''):  # a page as a program: everything that can be
                 t = re.sub(r'\s+(or|and|,|/|-)*\s*$', '', t).strip()
                 if k and 2 < len(t) < 60: items.setdefault(clean(t), [t, 'key', [['keys it shows itself', 'group']], k, ''])
             f['press_key']('Escape')
-        mapped(app, lambda m: m.update(items=items, lang=tongue_(), at=round(time.time()), tabs=0, menus=0, canvas=r['canvas'])); return r
+        menus_ = web_menus(f, app, r['title']) if not here_ else {}
+        for m_, rows in menus_.items():
+            for t, k in rows: s = plain_name({'title': r['title'], 'app_name': app, 'cls': ''}, {'name': t, 'role': 'menuitem'}); s and items.setdefault(clean(s), [s, 'menuitem', [[m_, 'menuitem']], k, ''])
+        mapped(app, lambda m: m.update(items=items, lang=tongue_(), at=round(time.time()), tabs=0, menus=len(menus_), canvas=r['canvas'])); return r
     finally: b.w.shut()
 FACES = {}  # how each window was built when its menus were looked at last
 def new_face(w):  # a known program shows something of itself that it has not shown before: the ribbon behind its first page, the menus of another of its windows. Learned at once, and told
@@ -4999,7 +5021,7 @@ def connected(W, who, part=None, opens_=True):  # the connection of this agent, 
 def surf(code):  # the quick way. None: this code needs browser-use
     try: import pc_web as W
     except (ImportError, SyntaxError): return None
-    l = L.me(); part = l if l.up else None; who = asker(); home = l.cwd or os.getcwd(); W.Fail = Fail; W.STOP[0] = wanted; W.MADE[0] = lambda t: store(MADE_, {**dict(list(load(MADE_, {}).items())[-300:]), t: round(time.time())}); W.SHOWS[0] = lambda im, title: (p := getattr(top_(), 'pics', None)) is not None and p.append((im, title, 1, []))
+    l = L.me(); part = l if l.up else None; who = asker(); home = l.cwd or os.getcwd(); W.Fail = Fail; W.STOP[0] = wanted; W.MADE[0] = lambda t: store(MADE_, {**dict(list(load(MADE_, {}).items())[-300:]), t: round(time.time())}); W.WAYS[0] = web_way; W.SHOWS[0] = lambda im, title: (p := getattr(top_(), 'pics', None)) is not None and p.append((im, title, 1, []))
     def carry(code, names):
         try: carried('web ' + (l.name if part else ''), code, names, who); return 0
         except SystemExit as e:
@@ -5832,9 +5854,18 @@ def written(p):  # PowerShell writes files in several ways
     try: return b.decode('utf-8-sig')
     except UnicodeDecodeError: return b.decode(locale.getpreferredencoding(False), 'replace')
 def blanks(a): return dict(x.split('=', 1) for x in a if re.match(r'\w+=', x))
+def helped(c):  # what there is to know about one command: its lines of the list, what the guide says of it, and all the words of a program
+    import inspect; rows = []
+    for l in __doc__.split('\n')[1:]: rows.append([l]) if l.startswith('  pc ') else rows and rows[-1].append(l)
+    hit = [x for r in rows if re.search(rf'\bpc (?:[\w-]+\|)*{re.escape(c)}(?![\w-])', '\n'.join(r)) for x in r]; told_ = [l for l in guide_file().read_text('utf-8').split('\n') if re.search(rf'`(?:pc )?{re.escape(c)}(?![\w-])', l)]
+    if not hit and not told_: return print(__doc__)
+    print('\n'.join(hit) + ('\n\n' if hit and told_ else '') + '\n'.join(told_[:9])[:6000])
+    words_ = lambda d: ', '.join(f'{n}{inspect.signature(f)}' for n, f in d.items() if inspect.isfunction(f))
+    if c == 'web': import pc_web as W; print('\nAll its words: ' + words_(W.helpers(None, None, None, None, None)))
 def main(a, text=None):  # text: what came on stdin, when somebody else has read it already
     heard = lambda: sys.stdin.read() if text is None else text
-    if not a or a[0] in ('-h', '--help', 'help'): return print(__doc__)
+    if not a or a[0] in ('-h', '--help', 'help'): return helped(a[1]) if len(a) > 1 else print(__doc__)
+    if a[1:] in (['-h'], ['--help']): return helped(a[0])
     c, a = a[0], a[1:]; c, a = ('see', []) if c in ('windows', 'list', 'ls') and not a else (c, a)
     if c == 'see' and not a:
         for w in windows(): print(f"{w['app_name']}: {w['title']}{'  (in front)' if w.get('is_focused') else ''}" + ('  (runs as administrator: can only be looked at)' if NAT and not RAISED and H.above(w['hwnd']) else ''))
@@ -6155,7 +6186,7 @@ def fresh():
     SEEN.clear(); LEFT.clear(); ONCE.clear(); MEANT.clear(); TAKEN.clear(); FIRST_ONE[0] = True; IN_PY[0] = PLAYING[0] = False
     if NAT: E.SAFE[0] = False
 def once(a, text=None):  # one call, from beginning to end. Its exit code
-    if text is None and (a[:1] in (['py'], ['web'], ['in']) or a == ['do']): text = sys.stdin.read()
+    if text is None and a[1:] not in (['-h'], ['--help']) and (a[:1] in (['py'], ['web'], ['in']) or a == ['do']): text = sys.stdin.read()
     want = sees(a, text)
     if want is None: return called(a, text)
     try: return answered(a, text, want)

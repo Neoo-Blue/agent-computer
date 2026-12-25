@@ -13,6 +13,9 @@ P = {'form.html': '''<title>Form</title><h1>Order</h1><form onsubmit="event.prev
 P['report.html'] = '''<title>Report</title><p>Nothing here.</p><div style="height:2600px"></div><p>In total the number of <b>private</b> points has reached
   more than 43&nbsp;<i>million</i> in 2025.</p><p style="display:none">about 19 million</p><div style="height:300px;overflow:auto"><div style="height:900px"></div><p>There are about 19 million homes</p><p>with a drive.</p><div style="height:900px"></div></div><div style="height:1500px"></div><script>var lost="about 7 million"</script>'''
 P['names.html'] = '<title>N</title><p id=o></p>' + ''.join(f"""<button onclick="o.textContent+=this.textContent">{n}</button> """ for n in ("Don't save", "Don't allow", 'Turn off microphone (ctrl + d)', 'Row 10', 'Page 12', '不发送', 'Send later', 'Uninstall', 'Buy all', 'Save changes')) + '<label>Search mail <input id=i></label>'
+P['menus.html'] = '''<title>Menus</title><style>.m{display:none;position:absolute;top:30px;background:#eee}.m.on{display:block}</style><span class=b onclick="o('f')" role=button>File</span> <span class=b onclick="o('e')" role=button>Edit</span>
+<div class=m id=f><div><span>New...</span> <span>Ctrl + N</span></div><div><span>Open</span></div><div><span>Send to</span></div></div><div class=m id=e><div onclick="document.title='turned'"><span>Turn</span></div><div><span>Mirror</span></div></div>
+<script>function o(i){document.querySelectorAll('.m').forEach(x=>x.classList.toggle('on',x.id==i))};addEventListener('keydown',e=>e.key=='Escape'&&o(''))</script>'''
 for f, h in P.items(): (T / f).write_text('<!doctype html><meta charset=utf-8>' + h, 'utf-8')
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
@@ -72,6 +75,11 @@ go(code('report.html', 'print(mark("More than 43 million"))' + seen_), 'the plac
 go(code('report.html', 'print(mark("about 19 million homes"))' + seen_), 'also inside a part that scrolls by itself, and never what is hidden', r'There are about 19 million homes.*"about 19 million homes", true')
 go(code('report.html', 'print([mark("about 7 million"), mark("homes with a drive"), mark("40 million")])'), 'what does not stand there is said', r"not on this page: .about 7 million.*not on this page: .40 million.*'', '.*There are about 19 million homes with a drive.*''")
 say_('words are looked for as they stand', [('$500' in W.around('It costs $500 today', q)) for q in ('$500', 'costs (about|\\$)', 'price|\\$\\d+')] == [True, True, True] and W.around('a price here. ' + 'x ' * 400 + 'costing there', 'price|cost(s|ing)?', 20).count('- ') == 2 and 'more places' in W.around(' '.join(f'lamp {i} ' + 'x ' * 400 for i in range(25)), 'lamp'), repr(W.around('It costs $500 today', '$500')))
+# a menu that is made of plain words, as many programs in a page have it: what came up is told, with its keys, and what lies in a menu is found by its name
+go(code('menus.html', 'print(click("File"))'), 'what a click has brought up is told, whatever it is made of', r'came up: New\.\.\. \| Open \| Send to')
+go('print(see(most=9))', 'and see() names it first, with its keys', r'came up at the last click:\s+1 entry "New\.\.\." = Ctrl \+ N\s+2 entry "Open"\s+3 entry "Send to"\s+besides that:\s+4 button "File"')
+W.WAYS[0] = lambda what, url: ['Edit'] if what == 'Turn' else []
+go('press_key("Escape")\nprint(click("Turn"))\nprint(js("document.title"))', 'what lies in a menu is pressed by its name alone', 'turned'); go('print(click("Nowhere", .5))', 'and what lies in none is not there', 'nothing called .Nowhere'); W.WAYS[0] = lambda what, url: []
 print('can:', W.can('new_tab("x"); js("1")'), W.can('solve_captcha()')); W.can('js("1")') and not W.can('solve_captcha()') or bad.append('can'); t = time.perf_counter(); [b.do('Runtime.evaluate', expression='1') for _ in range(50)]; print(f'one question to the page: {20 * (time.perf_counter() - t):.2f} ms')
 try: b.call('Browser.close', secs=2)
 except (W.Fail, OSError): pass
