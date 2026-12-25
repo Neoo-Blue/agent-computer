@@ -2439,7 +2439,9 @@ def cursor(w, secs=2.5):  # where typed text would go: the control with the curs
     while True:
         if L.several() and not H.is_front(w['hwnd']): H.front(w['hwnd'])  # another part has worked meanwhile
         g = H.focus().focus; ok = g and H.pid(g)[0] == H.pid(w['hwnd'])[0] and H.ask(g, 0, ms=300) is not None; n = None; moved = time.time() - H.LAST[0] < .4 and not H.still()  # unless it is proven that the last key has moved nothing: a key that closes something hands the cursor on a moment later
-        if ok and H.root(g) != w['hwnd'] and time.time() < end - 1: was = g; nap(.03); continue  # still in another window of the program: a dialog has come up, but the cursor is in the document behind it
+        alien = ok and H.root(g) != w['hwnd'] and (o_ := CLAIMED.get(f'w-{H.root(g)}')) is not None and o_ is not L.me()  # the window in which another part of the work is writing
+        if alien and time.time() > end: raise Fail(f'nothing was typed: the cursor is in "{H.title(H.root(g))[:50]}", where somebody else is at work, and not in "{w["title"][:50]}"', 'NOT_IN_FRONT')
+        if ok and H.root(g) != w['hwnd'] and time.time() < (end if alien else end - 1): was = g; nap(.03); continue  # still in another window of the program: a dialog has come up, but the cursor is in the document behind it
         if ok and (not young and not moved or g == was):  # in a window that just came up the cursor is still on its way
             n = E.focused()
             if not young or n and n['role'] in ('textfield', 'searchfield', 'textarea', 'document', 'cell', 'combobox') or time.time() - since > .35: return g, n  # some programs never say that it is a field: then it only has to stay where it is

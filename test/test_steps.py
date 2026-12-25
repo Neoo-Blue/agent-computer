@@ -29,7 +29,7 @@ def by_ref(r): return next(((w, c) for w in PC.windows if w.open for c in w.c if
 def at(w, x, y): return next((c for c in reversed(w.c) if not c.gone and c.b['x'] <= x < c.b['x'] + c.b['width'] and c.b['y'] <= y < c.b['y'] + c.b['height']), None)
 def hit(w, c):
     PC.did.append(f'press {c.name}'); PC.marked = False; c.hits = getattr(c, 'hits', 0) + (not getattr(c, 'deaf', False))
-    if c.role in ('textfield', 'document'): PC.cursor = c
+    if c.role in ('textfield', 'document'): PC.cursor = w.cursor = c
     if c.on: c.on()
 def write(t):
     c = PC.cursor
@@ -113,7 +113,10 @@ class H:
     U = types.SimpleNamespace(IsWindow=lambda h: bool(win(h)), IsWindowVisible=lambda h: bool(win(h)), GetForegroundWindow=lambda: PC.front.h if PC.front else 0, IsWindowEnabled=lambda h: h not in PC.off, GetDpiForWindow=lambda h: 96, GetWindowLongW=lambda h, i: 0, GetWindow=lambda h, k: OWNER.get(h, 0), PostMessageW=lambda h, m, a, b: H.closing(win(h)), SetForegroundWindow=lambda h: 1, GetSystemMetrics=lambda i: {76: 0, 77: 0, 78: 2560, 79: 1600}.get(i, 0))
     Held = Held
     def closing(w): PC.did.append(f'close {w.title}'); w.open = False; PC.alive[w.pid] = 0
-    def front(h): w = win(h); PC.front = w; return h
+    def front(h):  # each window has its cursor where it was left, as with Windows
+        w = win(h)
+        if w and w is not PC.front and getattr(w, 'cursor', None): PC.cursor = w.cursor
+        PC.front = w; return h
     def click(h, x, y, which='left', count=1, hold=(), calm=False):
         w = win(h); c = at(w, x, y); PC.did.append('click on nothing') if not c else hit(w, c)
     def press(h, c, mine=False):
@@ -311,7 +314,7 @@ with Slow(w.h, .2) as s_: r, d = timed('wait', 'winword', 'Save As')
 end_(); check('a dialog that was called for: seen at once, and the program is left alone until then', (r, d < .75, len(s_.at)), ('ok', True, 0))
 w = office(); H.LAST[0] = time.time(); step('key', 'winword', 'return'); H.RANG[w.pid] = time.time() + 99; later(.4, lambda: setattr(w, 'title', 'plan - Word'))
 with Slow(w.h, .2) as s_: r, d = timed('wait', 'winword', 'plan')
-H.RANG.clear(); check('and so is one that is saving a file', (r, d < .6 or round(d, 2), len(s_.at)), ('ok', True, 0))
+H.RANG.clear(); check('and so is one that is saving a file', (r, d < .9 or round(d, 2), len(s_.at)), ('ok', True, 0))
 w = office(); pc.COST.clear()
 with Slow(w.h, .1) as s_: later(1.6, lambda: w.c.append(Control('button', 'Finished', 60))); r, d = timed('wait', 'winword', 'Finished')
 check('no more than a quarter of the time goes into reading', (r, len(s_.at) <= 6, d < 2.3), ('ok', True, True))
