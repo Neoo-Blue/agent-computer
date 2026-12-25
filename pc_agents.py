@@ -10,7 +10,7 @@ AGENTS = [  # its name; what shows that it is here: folders and files, or progra
     ('Antigravity', ['~/.gemini/antigravity', '~/.gemini/antigravity-cli', '~/.gemini/antigravity-ide', 'agy'], '~/.gemini/config/skills'),
     ('Hermes Agent', [f'HERMES_HOME|{LOCAL}/hermes' if WIN else 'HERMES_HOME|~/.hermes', 'hermes'], f'HERMES_HOME|{LOCAL}/hermes/skills' if WIN else 'HERMES_HOME|~/.hermes/skills'),
     ('Kiro', ['KIRO_HOME|~/.kiro', 'kiro-cli'], 'KIRO_HOME|~/.kiro/skills'), ('TRAE', ['~/.trae'], '~/.trae/skills'), ('TRAE CN', ['~/.trae-cn'], '~/.trae-cn/skills'), ('Qoder', ['~/.qoder'], '~/.qoder/skills'), ('Lingma', ['~/.lingma'], '~/.lingma/skills'),
-    ('Gemini CLI', ['gemini'], None), ('Cursor', ['~/.cursor', 'cursor-agent'], None), ('Grok Build', ['GROK_HOME|~/.grok', 'grok'], None), ('GitHub Copilot', ['copilot', 'COPILOT_HOME|~/.copilot'], None),
+    ('Gemini CLI', ['gemini'], None), ('Grok Build, once Cursor', ['~/.cursor', 'cursor-agent', 'GROK_HOME|~/.grok', 'grok'], None), ('GitHub Copilot', ['copilot', 'COPILOT_HOME|~/.copilot'], None),
     ('Devin, once Windsurf', ['~/.codeium/windsurf', f'{ROAM}/devin', 'devin'], None), ('OpenCode', ['~/.config/opencode', 'opencode'], None), ('OpenClaw', ['OPENCLAW_STATE_DIR|~/.openclaw', 'openclaw'], 'OPENCLAW_STATE_DIR|~/.openclaw/skills'),
     ('Goose', [f'{ROAM}/Block/goose' if WIN else '~/.config/goose', 'goose'], None), ('Amp', ['~/.config/amp', 'amp'], None), ('Factory Droid', ['~/.factory', 'droid'], None), ('Cline', ['~/.cline', 'cline'], None),
     ('Kilo Code', ['~/.kilo', '~/.config/kilo', 'kilo'], None), ('Augment', ['~/.augment', 'auggie'], None), ('Junie', ['~/.junie', 'junie'], None), ('Qwen Code', ['~/.qwen', 'qwen'], None), ('Kimi Code', ['~/.kimi-code', 'kimi'], None),
