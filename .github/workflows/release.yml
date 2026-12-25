@@ -39,8 +39,18 @@ jobs:
           "type notepad `" bread`"`nwait notepad bread" | Set-Content steps.txt; pc do steps.txt; if ($LASTEXITCODE) { throw 'powershell' }
           pc type notepad ' AT&T 100%'; pc wait notepad 'AT&T 100%'; if ($LASTEXITCODE) { throw 'special signs' }
           Get-ChildItem $HOME\.claude\skills\use-this-computer
+  install-on-linux-and-mac:
+    needs: files
+    strategy: { matrix: { os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15, macos-15-intel] } }
+    runs-on: "${{ matrix.os }}"
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb xfwm4 mousepad dbus-x11
+      - run: bash test/test_install.sh "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/install.sh"
   publish:  # only what installed and worked becomes the version the README line fetches
-    needs: install-the-release
+    needs: [install-the-release, install-on-linux-and-mac]
     runs-on: ubuntu-latest
     steps:
       - run: gh release edit "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --prerelease=false --latest

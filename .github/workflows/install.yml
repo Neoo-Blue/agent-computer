@@ -3,8 +3,8 @@ name: install
 on: { push: { branches: ["linux-try**", "mac-try**"] }, workflow_dispatch: {} }
 jobs:
   linux:
-    strategy: { fail-fast: false, matrix: { image: ["ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04", "debian:13", "fedora:latest", "archlinux:latest", "opensuse/tumbleweed:latest"] } }
-    runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { on: [ubuntu-latest], image: ["ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04", "debian:13", "fedora:latest", "archlinux:latest", "opensuse/tumbleweed:latest"], include: [{ image: "debian:13", on: ubuntu-24.04-arm }] } }
+    runs-on: "${{ matrix.on }}"
     container: "${{ matrix.image }}"
     timeout-minutes: 12
     env: { LANG: C.UTF-8 }
