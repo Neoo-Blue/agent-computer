@@ -36,6 +36,12 @@ for title in ('A camera for the garden', 'Write about the camera'):
 m.LATE.clear(); m.MENU.unlink(missing_ok=True)
 big, little = W('b', 'App', 7, B(0, 0, 900, 700)), W('l', 'App', 7, B(100, 100, 200, 100)); check('a small window in front is asked first', m.matching('App', [little, big])[0]['id'], 'l'); check('but not one that is hidden behind', m.matching('App', [big, little])[0]['id'], 'b')
 
+# which word of the menu bar an open menu hangs on, and which entry a submenu: told by the place, for GTK 2 stops saying it as soon as a submenu is open (GIMP, its numbers)
+import ast
+f_ = next(n for n in ast.parse((pathlib.Path(m.__file__).with_name('pc_eyes_else.py')).read_text('utf-8')).body if getattr(n, 'name', '') == '_opened_by'); env_ = {'S': type('S', (), {'screen': staticmethod(lambda: (0, 0, 1280, 800))})}; exec(compile(ast.Module([f_], []), 'pc_eyes_else.py', 'exec'), env_)
+hangs_ = lambda menu, **words: [n for n, b in words.items() if env_['_opened_by'](B(*b), menu)]; bar_ = {'View': (336, 56, 45, 25), 'Image': (381, 56, 57, 25), 'Layer': (438, 56, 52, 25), 'Colors': (490, 56, 58, 25)}
+check('an open menu hangs on the word it lies below', hangs_((381, 81, 309, 645), **bar_), ['Image']); check('a submenu on the entry it lies beside', hangs_((688, 175, 252, 169), Guides=(381, 453, 309, 25), Color=(381, 178, 309, 25), **bar_), ['Color']); check('also to the left of it', hangs_((130, 175, 252, 169), Color=(381, 178, 309, 25)), ['Color'])
+check('one that the edge of the screen has pushed aside', hangs_((980, 81, 300, 200), Tools=(900, 56, 60, 25), Help=(1100, 56, 50, 25)), ['Help']); check('and never on something without a place', hangs_((0, 0, 200, 200), Nothing=(0, 0, 0, 0)), [])
 # what is read from a picture: only the words that are meant, not the whole line they stand in
 L = lambda y, *bits: {'name': m.joined([(t, x, y, w, 20) for t, x, w in bits]), 'role': 'word', 'at': (300, y + 10), 'box': (bits[0][1], y, bits[-1][1] + bits[-1][2], y + 20), 'bits': [(t, x, y, w, 20) for t, x, w in bits]}
 read = [L(10, ('I', 0, 10), ('agree', 20, 60), ('to', 90, 20), ('the', 120, 30), ('Privacy', 160, 70), ('Policy', 240, 60)), L(50, ('用', 0, 20), ('户', 20, 20), ('协', 40, 20), ('议', 60, 20), ('和', 80, 20), ('私', 100, 20), ('政', 120, 20), ('策', 140, 20)), L(90, ('取', 0, 20), ('氵', 20, 8), ('肖', 28, 14))]

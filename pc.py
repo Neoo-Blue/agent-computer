@@ -37,7 +37,8 @@
   pc run APP NAME [x=VALUE ..]          repeat a learned sequence in one go
   pc forget APP NAME         drop a learned sequence that is wrong or out of date, on all computers
   pc study APP|SITE ["what you want to do"]   the first call with any program or website: starts it, reads all its menus, tabs, dialogs, its files and the web at the same time, and gives one page with everything it can do, what fits the job, and its back doors. 2 to 10 seconds, once
-  pc play APP ["what you want to do"]   a game that is new to you, in a quarter of a minute: which figure is yours, what moves, where the numbers are, what each key does, what the web says about it, and the line with which it plays by itself
+  pc play APP [stop]         the first call with any game: starts it, gets past its title, finds out by trying which figure is yours and what the keys do, and plays on by itself while you think. A board or cards it hands over as rows of letters
+                             what you see and it cannot know: click=X,Y or key=enter (how it begins), good=3,#ffcc00 bad=5 (numbers from its picture, or colours), keys="x ctrl", or words to look up
   pc again APP [N]           a job that was done before with this program, in one call with other content: lines of NAME = VALUE on stdin for what changes. pc open APP and pc know APP tell the names
   pc keys APP|SITE [WORD]    its shortcuts, and where a command is to be found       pc learn APP   only goes through its menus       pc note APP TEXT   add a line about the APP
   pc web                     run browser Python from stdin (new_tab, wait_for_load, see, click, fill, text, mark, js, click_at_xy ...)
@@ -1426,6 +1427,7 @@ def walked(w, secs=16):  # goes once through all tabs and menus and notes what i
             if below: classic(below, way + [[s, 'menuitem']], l)
             else: keep(s, 'menuitem', way, N.combo(k) or '', l)
     old = H.menus(h)
+    if old and not WIN and not MAC and not any(b for _, b in old) and not blocks_(w): old = H.filled_menus(h) or old
     if old: classic(old, [], ''); menus_ = len(old)
     if old and not any(b for _, b in old) and not blocks_(w): menus_ = drawn_menus(w, keep, end, [(re.sub(r'&(.)', r'\1', a), p) for a, p in H.menu_spots(h) if a]) or menus_  # the row is one of Windows, what is in it the program draws itself
     def kept_(**more):  # what was learned in another of its windows stays: an editor has other menus than the shell it belongs to
@@ -1627,9 +1629,8 @@ def keys_known(app, want=''):  # [(what, keys, where it is, from whom)], what fi
     got = [(n(r), r) for r in rows]; most = max((a for a, _ in got), default=0); got = [r for a, r in got if a and a >= most - (len(q) > 2)]; seen_ = set()
     return [r for r in sorted(got, key=lambda r: (-n(r), len(r[0]))) if not ((clean(r[0]), r[1]) in seen_ or seen_.add((clean(r[0]), r[1])))]
 def where_known(app, want, most=12):  # the places of a program whose names speak of what is wanted
-    import pc_learn as N
     import pc_inside as I
-    asks = re.search(r'\b(about|help|version|update)\b', want, re.I); return I.fits([e for e in map_of(app).get('items', {}).values() if asks or not re.match(r'about\b|check for updates', clean(e[0])) and not (e[2] and clean(e[2][0][0]) == 'help')], want, lambda e: ' '.join([*(s for s, _ in e[2]), e[0]]), most, public_name(app))
+    asks = re.search(r'\b(about|help|version|update)\b', want, re.I); return I.places([e for e in map_of(app).get('items', {}).values() if asks or not re.match(r'about\b|check for updates', clean(e[0])) and not (e[2] and clean(e[2][0][0]) == 'help')], want, lambda e: ' '.join([*(s for s, _ in e[2]), e[0]]), most, public_name(app))
 def quicker(w, name):  # there is a shortcut for what was just clicked: said once, so that it is used the next time
     if a_dialog(w) or NAT and owners(w): return ''  # the button of that name in a dialog is something else than the command in the menu
     try:
@@ -1721,7 +1722,7 @@ def studied(name, want=''):  # one call, and it is known: opened, all its menus 
         said_ and print(f'(its menus could not be read: {said_})')  # what the web knows is there all the same
     k = map_of(app); there_ = I.inside(exe) if exe and not (w and host_of(w)) else {'dialogs': [], 'keys': []}; named = {clean(e[0]) for e in k.get('items', {}).values()}; e = where_known(app, want, 10) if want else []; peeks = []
     asks = k.setdefault('asks', {}); fresh_ = []; slow_ = 0
-    for x in [x for x in e[:4] if x[0].endswith(('...', '\u2026'))][:0 if like else 2]:
+    for x in [x for x in e[:4] if x[0].endswith(('...', '\u2026')) and not re.match(r'(open|save|print|export as)\b', clean(x[0]))][:0 if like else 2]:
         if x[0] in asks: peeks.append(asks[x[0]])
         elif w and NAT and time.time() - t0 < 7 and slow_ < 2.5 and came_up(w) and not blocks_(w) and not risk(w, x[0]) and not foreign(w) and not draws_itself(w):  # never at the price of patience: whoever has asked is waiting. And where everything is painted it tells nothing
             slow_ = time.time()
@@ -4589,12 +4590,14 @@ def started_(a, before):  # the window is told by its program, never by just bei
         if w['id'] not in guessed and short(w) != q and k.get(q) != short(w) and not re.search(r'[\\/:]', a[0]) and not pathlib.Path(a[0]).expanduser().exists(): store(NAMES, {**k, q: short(w)})
     from pc_past import lacks
     both_ = WIN and not a_file and with_both(real_path(str(go)))
+    rests_ = None  # since when what was started here has ended, and the program that was open already does nothing
     while True:
         wanted(); t = time.time() - t0 - rest_; ws = [w for w in windows() if big(w)]; new = [w for w in ws if w['id'] not in before and not theirs(w)]; good = [w for w in new if fits(w) or pid and w['pid'] == pid] or [w for w in new if child(w)]
         if both_: good = [w for w in good if not a_terminal(w)]
         if not good and new and in_console(real_path(str(go))) and not (both_ and t < 15): good = [w for w in new if a_terminal(w)]; guessed |= {w['id'] for w in good}  # cmd has no window of its own: the terminal shows it
         if not good and t > 3 and not a_file: good = [w for w in new if H.born(w['pid']) > t0 - 1]; guessed |= {w['id'] for w in good}  # another name than expected, but it was born just now. That is not sure enough to be remembered
-        old = [] if good or t < (8 if pid and H.alive(pid) else 1.2) else [w for w in ws if w['id'] in before and fits(w) and not theirs(w) and (not a_file or w['id'] not in fitted or w['is_focused'] and w['id'] != front_ or t > 6)]  # for a file only a window that shows it since now: another one may have the same word in its title
+        if not WIN and pid and not good and not H.alive(pid) and (c_ := sum(H.cpu(p) for p in {w['pid'] for w in ws if w['id'] in before and fits(w)})) - (rests_ or (0, -1))[1] > .015: rests_ = t, c_
+        old = [] if good or t < (8 if pid and H.alive(pid) else 1.2 if not rests_ or t - rests_[0] < .3 else 0) else [w for w in ws if w['id'] in before and fits(w) and not theirs(w) and (not a_file or w['id'] not in fitted or w['is_focused'] and w['id'] != front_ or t > 6)]  # for a file only a window that shows it since now: another one may have the same word in its title
         if shown_ and t < 9: old = [w for w in old if shown_ in clean(w['title'])]  # an old window of the program that shows something else is not the answer yet
         if shown_ and t < 7 and good and not any(shown_ in clean(w['title']) for w in good): good = [w for w in good if t > 2.5 and w['title'].strip() and not re.search(r'^(opening|starting|loading)\b', clean(w['title']))]
         elif shown_: good.sort(key=lambda w: shown_ not in clean(w['title']))

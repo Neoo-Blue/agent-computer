@@ -552,6 +552,17 @@ def menus(h, deep=3):  # what is in the menus of a program, without opening them
 def menu_spots(h):  # where the words of the menu bar are on the screen: [(word, (x, y))]
     try: return [(n['name'], (n['bounds']['x'] + n['bounds']['width'] // 2, n['bounds']['y'] + n['bounds']['height'] // 2)) for _, n in bar(h) if n['bounds']['width']]
     except (OSError, EOFError, TimeoutError): return []
+def filled_menus(h):  # some programs put into a menu what belongs there only when it is opened for the first time (Thunar). So each is opened once, as a person looks through them, and then they tell
+    p = S.win(h).pid; up = lambda: {s.h for s in S.stack() if s.kind == 'menu' and s.pid == p}; had = was = up()
+    for i, (_, (x, y)) in enumerate(menu_spots(h)[:16]):
+        click(h, x, y) if not i else glide(x, y, .05); end = time.monotonic() + .5
+        while (now := up()) in (had, was) and time.monotonic() < end: time.sleep(.015)
+        if now == had and not i: break  # nothing unfolds here
+        was = now
+    for _ in range(3):
+        if up() <= had: break
+        press(h, 'escape'); settle(.02, .3)
+    return menus(h)
 def volume(to=None, mute=None):
     v = S.volume(to, mute)
     if not v: raise Fail('this computer has no loudspeaker')

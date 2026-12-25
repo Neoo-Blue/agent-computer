@@ -2,7 +2,8 @@
 With a stop watch, learned from nothing, and with a proof from the system itself. For a computer that nobody uses, where sudo asks for no password (pc admin on does that too) and pc yolo is on; everything is taken back at the end.
 admin.py [WORD ..]   only the jobs with this word in their name.   -k   what is known of the programs stays known"""
 import subprocess, sys
-from jobs import T, exam, pc
+import jobs; from jobs import T, exam, pc
+jobs.HOME = jobs.pathlib.Path.home() / '.pc'  # what the person has allowed stands in theirs
 def sh(line): return subprocess.run(line, shell=True, capture_output=True, text=True).stdout.strip()
 LOOP = []
 def disk(): sh(f'truncate -s 300M {T}/disk.img'); LOOP[:] = [sh(f'sudo -n losetup -f --show {T}/disk.img')]; return f'''

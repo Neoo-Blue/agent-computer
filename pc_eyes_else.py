@@ -90,9 +90,10 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
         deeper = []; open_ = [n['bounds'] for n, _ in r if n and n['cls'] == '28' and 'offscreen' not in n['states']]
         for e, (n, kids) in zip(level, r):
             if not n or n['cls'] == '28' and 'offscreen' in n['states'] and n['bounds'] in open_: continue  # a tab of Firefox behind the one that is open: it lies in the same place
-            if n.pop('long', False): out.long += e,; kids = S.in_sight(e, off, min(.8, max(.1, end - time.monotonic())))  # of thousands only those that can be seen
-            if n['role'] in ('menu', 'menuitem') and e not in tops and (not menus or menus == 'open' and not {'selected', 'expanded', 'focused'} & {*n['states']}): kids = []
-            if menus == 'open' and n['role'] in ('document', 'table', 'list', 'listbox', 'tree', 'canvas', 'textfield', 'combobox', 'dialog') and e not in tops: kids = []  # no menu bar in there  # what is in a closed menu nobody sees, though some say it can be seen. An open one is a window of its own
+            lists = isinstance(menus, list) and n['role'] in ('document', 'table', 'list', 'listbox', 'tree', 'canvas', 'textfield', 'combobox', 'dialog') and e not in tops  # no menu bar in there
+            if n.pop('long', False): out.long += e,; kids = [] if lists or 'offscreen' in n['states'] else S.in_sight(e, off, min(.8, max(.1, end - time.monotonic())))  # of thousands only those that can be seen. GIMP needs a second to tell the 2127 of a list that nobody sees
+            if n['role'] in ('menu', 'menuitem') and e not in tops and (not menus or isinstance(menus, list) and not {'selected', 'expanded', 'focused'} & {*n['states']} and not any(_opened_by(n['bounds'], b) for b in menus)): kids = []
+            if lists: kids = []  # what is in a closed menu nobody sees, though some say it can be seen. An open one is a window of its own
             got[e] = n; under[e] = kids = [k for k in kids if k not in seen]; seen.update(kids); deeper += kids
             if n['cls'] == '49' and 'offscreen' not in n['states'] or e in panes and n['role'] not in ('tab', 'tablist'): panes.update(kids)
         level = deeper[:limit]
@@ -139,15 +140,19 @@ def _flow(got, under, off=(0, 0), secs=1.0):
     for e, ks in more.items(): old = under[e]; under[e] = [x for i in range(len(old) + 1) for x in (ks.get(i), old[i] if i < len(old) else None) if x]
 def _hollow(nodes):  # browsers build the tree of a page only once somebody asks, and answer meanwhile with a page that has no name, no address and nothing in it
     pages = [i for i, n in enumerate(nodes) if n['aid'] == 'RootWebArea']; return bool(pages) and not any(nodes[i]['name'] or nodes[i]['value'] or any(n['up'] == i for n in nodes) for i in pages)
+def _opened_by(b, m):  # does the open menu M hang on this word or entry? A word in a GTK 2 bar says that it is open only until something opens beyond its menu
+    x, y, r, u = b['x'], b['y'], b['x'] + b['width'], b['y'] + b['height']; l, t, w, k = m
+    return b['width'] > 0 and (abs(t - u) < 8 and (abs(l - x) < 4 or l < x and l + w > sum(S.screen()[::2]) - 8) or min(abs(l - r), abs(l + w - x)) < 12 and t - 12 < y < t + k)
 def _menu(h, s, limit, end, full):  # a menu tells its entries as part of the window it belongs to: those that lie where it lies
     tops = S.tops(h)
     if tops: return _walk(tops, h, limit, end, full, menus=True, keep=lambda n: n['role'] != 'window')
     out = Nodes(); l, t, r, u = s.x - 2, s.y - 2, s.x + s.w + 2, s.y + s.t + 2; lies = lambda n: (b := n['bounds'])['width'] > 0 and l <= b['x'] and t <= b['y'] and b['x'] + b['width'] <= r and b['y'] + b['height'] <= u
     own = S.owner(h); all_ = [v for v in S.stack() if v.pid == s.pid and v.kind in ('window', 'dialog', 'tool')]; all_ = [v for v in all_ if v.h == own] or all_
+    boxes = [v.box for v in S.stack() if v.pid == s.pid and v.kind == 'menu']
     for roles in (('menu', 'menuitem', 'separator'), ('menu', 'menuitem', 'option', 'treeitem', 'cell', 'separator', 'button', 'textfield')):  # GTK keeps the entries of an open menu below the word that opened it. Only without any the rest counts, for a toolbar may lie under the menu
         for v in all_:
             if not (tops := S.tops(v.h)): continue
-            some = _walk(tops, v.h, limit, end, full, menus='open' if len(roles) == 3 else False, keep=lambda n: n['role'] in roles and lies(n))
+            some = _walk(tops, v.h, limit, end, full, menus=boxes if len(roles) == 3 else False, keep=lambda n: n['role'] in roles and lies(n))
             if len(some) > len(out): out = some
         if any(n['role'] != 'separator' for n in out): break
     return out

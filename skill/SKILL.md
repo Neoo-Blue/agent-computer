@@ -58,7 +58,7 @@ E
 - A `pc py` that stopped at a mistake: `pc py rest` with only the lines put right; what follows them goes on by itself.
 - What a program shows only later, a ribbon behind its first page or the menus of another window, is learned the moment it appears and told as "NEW HERE" at the end of that call.
 - Not enough? Read on yourself, many pages at once: `pc web` with `print(search("words"))` and `print(*read_all([url, url], about="word|word"), sep="\n\n")`.
-- **A game: `pc play APP`** once it is running: reads on the web and in its window which keys there are, tries them, and tells which figure is yours, what moves, where the numbers are, and the line with which it plays by itself. Then see "In real time".
+- **A game: `pc play APP` is your very first call.** It starts the game, gets past its title, finds out by trying which figure goes where the keys or the pointer say, and plays on by itself when the call is over. The answer comes within eleven seconds, with a picture. What you see there and it cannot know, you tell it: `pc play APP click=320,240` or `key=enter` (how it begins; kept for the next time), `good=3,#ffcc00 bad=5` (numbers from the picture, or colours), `keys="x ctrl"`. **A board or cards are for you to think about**: they come as rows of letters, `b = board("APP")` in `pc py`, `b.rows[r][c]`, `b.click(r, c)`, so write a loop that decides by the rules. More in "In real time".
 - What surprised you and nobody could have known: `pc note APP "..."`.
 
 ## Hands: the same in every program
@@ -66,7 +66,7 @@ E
 - **`drag APP FROM TO`** by names or points, `drag explorer photo.jpg to word 400,500` or `to "upload page" "Drop files here"` into another program (they are put side by side when one covers the other); `ctrl` at the end copies. `drag APP X,Y X,Y` also draws a frame round several things, moves a window by its bar, pulls an edge.
 - `mark APP "these words"` or `mark APP "from here" to "until here"` marks text. `hover APP NAME` rests on something and says what it explains. `scroll APP down 5`, `right`, `bottom`, `in` and `out` for larger and smaller. `table excel "Month|Sales" "May|120" "Sum|=SUM(B2:B2)"` fills cells from the cursor on.
 - `place APP left|right|max|min|restore`, several windows side by side; `close APP` only for what came up during the work. `clip`, `clip "text"`, `clip files PATH ..`: the clipboard (read it only when that belongs to the job). `volume 30`. `key windows win+e`, `volumeup`, `play`. `taskbar`, `desktop` and `tray` are programs too: `click taskbar "Show Hidden Icons"`, `see tray`.
-- **Open and Save windows:** the cursor is on the file name already: type the whole path, press return. (On a Mac the name only.)
+- **Open and Save windows:** the cursor is on the file name already: type the whole path, press return. (On a Mac so for saving; there a file is opened with `open APP PATH`.)
 
 ## The strongest way for each thing
 - **Programs that take code** do in a second what takes a hundred clicks, exactly, in the open window and before the eyes of the person. Office: `pc py` with `app = Dispatch("PowerPoint.Application"); app.Visible = True` (win32com, also `GetActiveObject` for one that is open). Blender, GIMP, Photoshop, CAD, statistics, databases: their own script window or console, `type APP <<END`. Web pages: `js`. Use it for whatever is big or has to be exact, then `look`, and finish by hand what has no code. What a `pc py` has defined is still there in the next one, as in a notebook, so build in pieces and repair only what went wrong. Files that a program of yours opens need their whole path.
@@ -77,7 +77,7 @@ E
 - A program that is stuck or has crashed is started again by itself, one that is only busy is not: `wait APP idle 120` gives it time, `pc restart APP` ends it. So save before anything heavy. One that runs as administrator can only be looked at: `pc open NAME` starts another one with ordinary rights where Windows allows that; else `pc admin on`, to which the person says yes once.
 
 ## In real time: games, videos, machines to watch
-Nothing waits while you think. So a program of yours plays, in the background, after the call has ended, and you are its head: look, say what is to be done next, look again. Begin the game first (menus with keys, `look` after each), then `pc play APP` or, when you see at once what kind of game it is, one of these in `pc py`:
+Nothing waits while you think. So a program of yours plays, in the background, after the call has ended, and you are its head: look, say what is to be done next, look again. `pc play APP` comes first. When it does not get on, or you see at once what kind of game it is, begin the game (menus with keys, `look` after each), then one of these in `pc py`:
 ```
 pc py <<'END'
 A = "game"
