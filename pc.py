@@ -59,7 +59,9 @@ AD = os.environ.get('PC_AD') or str(BIN / ('agent-desktop.exe' if WIN else 'agen
 if MAC: os.environ.setdefault('SSL_CERT_FILE', '/etc/ssl/cert.pem')  # some Pythons on a Mac come without the list of trusted sites
 QUIET = {'creationflags': 0x08000000} if WIN else {}; EXE = '.exe' if WIN else ''
 ASKS = 'pc asks'  # the title of our own question window; no agent may touch it
-for s in (sys.stdout, sys.stderr, sys.stdin): s.reconfigure(encoding='utf-8', errors='replace')
+for s in ('stdout', 'stderr', 'stdin'):  # the one that runs as administrator is started by a task of Windows, without any console: there are none of the three
+    if getattr(sys, s) is None: setattr(sys, s, open(os.devnull, 'r' if s == 'stdin' else 'w', encoding='utf-8'))
+    getattr(sys, s).reconfigure(encoding='utf-8', errors='replace')
 
 import pc_lanes as L
 class Fail(Exception):  # sent: whether anything had already reached the program
