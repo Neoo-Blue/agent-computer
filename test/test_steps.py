@@ -50,6 +50,7 @@ class E:
         return [c.node() for c in w.c if not c.gone]
     def find(h, name, secs=2.0, most=12): return [n for n in E.tree(h) if (n['name'] or '').lower() == name.lower()]
     def far(h, secs=2.0): return []
+    def entries(ref, *a): return []
     def popups(pid): return [w.h for w in PC.windows if w.open and w.pid == pid and w.cls == 'menu']
     def hints(pid): return []
     def box(h): return dict(win(h).b)

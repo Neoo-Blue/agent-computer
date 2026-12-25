@@ -1882,6 +1882,7 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
             n = pick_word(but(reads(w, name)), name) or NAT and pick_word(but(again_read(w, name)), name)
         except Fail: return None
         if n and strict and near(clean(name), clean(n.get('line') or n['name'])) < 2.4 and same_words(n.get('line') or n['name']) != same_words(name.replace('&', 'and')): return None
+        if n and MAC and (c := exact(w, name, role)): return c  # that took a moment, and the control itself has come meanwhile
         if n and NAT and way[0] != 'picture' and role is None and not E.popups(w['pid']): key = key_of(w); known_ = known(key); ways = {a: b for a, b in list(known_.get('ways', {}).items())[-300:] if a != q}; known_['ways'] = {**ways, q: 'picture'}; store(KNOW / f'{key}.json', known_)
         return n
     while True:
@@ -1897,7 +1898,7 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
             ways_ = known(key_of(ws[0])).get('ways', {}); way[0] = ways_.get(q); draws = 'picture' in ways_.values()
             if way[0] == 'picture' and not E.popups(ws[0]['pid']):
                 if n := exact(ws[0], name, role): key = key_of(ws[0]); k_ = known(key); k_.get('ways', {}).pop(q, None); store(KNOW / f'{key}.json', k_); return ws[0], n  # it is a control after all, and that is surer than a word on a picture
-                if n := on_picture(ws[0]): return ws[0], n
+                if not coming(ws[0]) and (n := on_picture(ws[0])): return ws[0], n
             if way[0] == 'larger window' and not E.popups(ws[0]['pid']) and not exact(ws[0], name, role):  # there it was the last time
                 if not WIN and (n := further(ws[0], name, role)): return ws[0], n
                 if got := larger(ws[0], name, role): return got
@@ -1938,7 +1939,7 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
             return at, found
         if (drawn_ or (t - max(calm, H.LAST[0]) > .25 or not k and t - max(H.LAST[0], t0 - 1) > .5 if NAT else k)) and ws and menus and not found and (drawn_ or not coming(ws[0], end)):  # no such control, and nothing is on its way any more: read the words on the picture
             drew = True
-            if n := on_picture(ws[0], NAT and not unfolded and not drawn_): return ws[0], MAC and exact(ws[0], name, role) or n  # that took a moment: the control itself may have come meanwhile
+            if n := on_picture(ws[0], NAT and not unfolded and not drawn_): return ws[0], n
         if NAT and k and not found and ws and SHOT[0] and lost_key(ws[0]): one_key(ws[0], LAST_KEY[1], True); SHOT[:] = [None, None]; was = None; calm = since = time.time(); continue
         if PICKED and not found and ws and ws[0]['id'] == PICKED[0]['id'] and t - max(PICKED[2], t0) > .4 and t - PICKED[2] < 9:
             v, m, _ = PICKED; PICKED.clear(); now_ = E.now(m['ref_id'])
@@ -2258,7 +2259,7 @@ def press(verb, app, name, secs=3, held=''):  # HELD: ctrl, shift or both, as ct
         young_ = bool(menu) and time.time() - max(POPS.get(h, 0) for h in menu) < .8 and time.time() - H.LAST[0] < 2 and n['role'] in ('menuitem', 'option', 'listitem', 'treeitem'); b = n.get('bounds') or {}; looks_ = lambda: (g := H.frame(menu[0])) and H.region(g[0], g[1], g[2], g[3]); then_ = None
         if young_ and verb == 'click' and b.get('width'): H.send(H.move(int(b['x'] + b['width'] / 2), int(b['y'] + b['height'] / 2))); time.sleep(.035); then_ = looks_()  # with the pointer on it, before it is pressed
         seen_ = (still_picture(w), E.now(n['ref_id'])) if laden else (None, None)
-        if MAC and n['role'] in ROWS and not menu and H.S.sifted(getattr(n['ref_id'], 'element', 0), before_): w, n = once_more()
+        if MAC and n['role'] in ROWS and not menu and hasattr(n['ref_id'], 'element') and H.S.sifted(n['ref_id'].element, before_): w, n = once_more()
         if not IN_PY[0] and time.time() - before_ < 1.5: n = stood(n)
         rows_ = MAC and n['role'] in ROWS and not menu and verb == 'click' and not more and hasattr(n['ref_id'], 'element') and H.S.list_of(n['ref_id'].element)
         r = own_press(verb, w, n, more)

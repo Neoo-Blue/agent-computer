@@ -944,7 +944,7 @@ def shortcut(sign, mods, virtual, glyph):  # as it is pressed: Cmd+Shift+S
     if not k or not k.isprintable() or glyph == 28 or m & 24 == 24: return ''  # a key that few keyboards have, or one with fn: that one goes by its name
     return '+'.join([*(n for n, on in (('Control', m & 4), ('Alt', m & 2), ('Shift', m & 1), ('Cmd', not m & 8)) if on), k])
 MENU_ = tuple('AX' + n for n in 'Title Children MenuItemCmdChar MenuItemCmdModifiers MenuItemCmdVirtualKey MenuItemCmdGlyph'.split())
-def menus(h, secs=8):  # all that is in the menus of a program, without opening them: [(word, [what is below])]. Behind a tab its keys. One question for each entry: one that has only just started takes long for every answer
+def menus(h, secs=8):  # all that is in the menus of a program, without opening them. Not the first one, which belongs to the system: whoever clicks a row called Sleep does not mean the Sleep in there, and it tells what was opened lately. "Apple > Sleep" finds it all the same. -> [(word, [what is below])]. Behind a tab its keys. One question for each entry: one that has only just started takes long for every answer
     end = time.monotonic() + secs; patience(2)
     def sure(f, *a):
         while True:
@@ -958,7 +958,7 @@ def menus(h, secs=8):  # all that is in the menus of a program, without opening 
             t, more, *z = sure(several, k, MENU_) or [None] * 6
             if t := tidy(t): keys = shortcut(*z); out.append((t + (f'\t{keys}' if keys else ''), below(more, deep - 1) if more and deep else []))
         return out
-    try: top = [sure(several, e, MENU_[:2]) for e in sure(get, sure(get, app(pid(h)), 'AXMenuBar'), 'AXChildren') or []]; return [(tidy(v[0]), below(v[1] or [], 4)) for v in top if v and tidy(v[0])]
+    try: top = [sure(several, e, MENU_[:2]) for e in (sure(get, sure(get, app(pid(h)), 'AXMenuBar'), 'AXChildren') or [])[1:]]; return [(tidy(v[0]), below(v[1] or [], 4)) for v in top if v and tidy(v[0])]
     except TimeoutError: return []
 class Said:  # a control that is none: the little explanation, which tells nothing of itself. Its words belong to the thing under the pointer
     def __init__(s, text, b): s.text, s.b = text, b
