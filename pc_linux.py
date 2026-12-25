@@ -1046,7 +1046,8 @@ def in_sight(e, off, secs, rows=60):  # of a list with very many entries those t
     until = time.monotonic() + secs; left = lambda: max(.05, until - time.monotonic()); n = ask([get(e, ACC, 'ChildCount')], secs)[0]
     if n and 0 < n[0] <= 3000:  # the places of all of them at once cost less than asking what lies at a hundred points (Inkscape's 432 colours: 16 ms, and 8 ms for every single point)
         _, _, W, H = screen(); l, t, r, u = max(b[0], 0) - off[0], max(b[1], 0) - off[1], min(b[0] + b[2], W) - off[0], min(b[1] + b[3], H) - off[1]
-        k = [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())], left())[0] or [[]])[0] if x[1] != NONE]
+        try: k = [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())], left())[0] or [[]])[0] if x[1] != NONE]
+        except TimeoutError: return []  # it makes all of them only when somebody asks, and is still at it
         if got := [x for x, v in zip(k, ask([(*x, COMP, 'GetExtents', 'u', (0,)) for x in k], left())) if v and v[0][2] > 0 and v[0][3] > 0 and v[0][0] < r and v[0][0] + v[0][2] > l and v[0][1] < u and v[0][1] + v[0][3] > t]: return heirs(e, got)
     if cells := in_table(e, b, off, secs): return heirs(e, cells)
     _, _, W, H = screen(); x0, y0, x1, y1 = max(b[0], 0), max(b[1], 0), min(b[0] + b[2], W), min(b[1] + b[3], H); end = time.monotonic() + secs; out, seen = [], set(); ys = range(y0 + 6, y1 - 2, max(9, (y1 - y0) // (rows * 2))); xs = range(x0 + 12, x1 - 2, max(24, (x1 - x0) // 40))
