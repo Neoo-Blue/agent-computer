@@ -16,7 +16,9 @@ def out_file():  # which file the output goes into
     return os.readlink('/proc/self/fd/1')
 def eyes(a, text):  # Claude Code takes a command whose whole output is a picture for a picture. Only when it goes into the file of Claude Code itself: any other file belongs to somebody who wants the words. What commands before this one have printed in the same call would stand before it: it goes into the picture instead
     os.environ['PC_SEES'] = os.environ['PC_BEFORE'] = ''
-    if not os.environ.get('CLAUDECODE') or not (a[:1] in (['look'], ['do']) or a[:1] in (['py'], ['web']) and any(w in (text or b'look(') for w in (b'look(', b'show('))): return
+    if not (a[:1] in (['look'], ['do']) or a[:1] in (['py'], ['web']) and any(w in (text or b'look(') for w in (b'look(', b'show('))): return
+    if os.environ.get('PC_PICTURES'): os.environ['PC_SEES'] = '1'; return  # pc mcp hands a picture on as a picture
+    if not os.environ.get('CLAUDECODE'): return
     try:
         o = os.fstat(1)
         if o.st_mode & 0o170000 != 0o100000 or o.st_size > 30000: return
@@ -55,6 +57,7 @@ def told(secs=1.5):  # what is written to this call. Many who start a program le
     if got: t.join(20)
     return b''.join(got)
 def start():
+    if sys.argv[1:2] == ['mcp']: import pc_mcp; return pc_mcp.serve()
     a = sys.argv[1:]; b = a[1:] if a[:1] == ['then'] else a; alone = not a or a[0] in ALONE or os.environ.get('PC_ALONE') or os.environ.get('PC_NATIVE') == 'off'; text = None
     if not alone and b and (b[0] in ('web', 'py', 'in') or b[0] == 'again' and not (sys.stdin and sys.stdin.isatty()) or b[0] == 'do' and len(b) < 2 or b[0] == 'draw' and all(x.startswith(('size=', 'save=', 'place=')) for x in b[2:])):  # what is to be done is read before the line is taken: whoever writes it may need pc too
         text = b'' if not sys.stdin else told() if b[0] == 'again' else sys.stdin.buffer.read()

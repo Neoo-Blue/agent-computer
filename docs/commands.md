@@ -260,6 +260,7 @@ The offer of a new version came a moment too late for line 2, and swallowed the 
 |---|---|
 | `pc draw paint picture.svg` | turns an SVG into a picture in Paint, with strokes and fills, drawn with the mouse |
 | `pc py` | a small Python program with the same words, for loops and real time, and for programs that take orders in code, such as Office |
+| `pc in blender` | Python that is done inside the open Blender, before your eyes. Names stay from piece to piece. Blender has to be opened with `pc` |
 | `pc play APP "win a race"` | gets to know a game that is new: which figure is yours, what moves, where the numbers are, what each key does, and the line with which it plays by itself |
 | `pc stop` | ends what goes on in the background |
 
@@ -278,7 +279,7 @@ A race begins with one line: `steer("Racer", road(), gas="up", brake="down")`. W
 | Command | What it does |
 |---|---|
 | `pc admin on` | lets it use programs that run as administrator. Sets up a second `pc` in `%ProgramFiles%\pc`, started by a Windows task. Windows asks you, for `on` and for `off` |
-| `pc yolo on` | the agent pays, sends and deletes, uses your Chrome, ends a program that hangs, and shares steps it has saved, all without asking. Agents started with `pc agent` skip their own questions too. You are asked once, before it is on. `pc yolo off` ends it |
+| `pc yolo on` | the agent pays, sends and deletes, uses your Chrome, ends a program that hangs, and shares steps it has saved, all without asking. Claude Code, Codex and OpenCode, when `pc agent` starts them, then skip their own questions too, and Codex runs without its sandbox. You are asked once, before it is on. `pc yolo off` ends it |
 | `pc allowed` | what you have allowed for good. `pc allowed none` takes it back. What you allowed for programs that run as administrator goes with `pc admin off` |
 | `pc popups` | lists the windows it has put off or closed by itself during the work. `pc popups off` leaves them to you, but not what stands before a program that it has just started |
 | `pc library` | whether what is learned is shared: `on` always, `ask` asks you first, `read` only takes, `off` nothing at all. Or the address of a [library of your own](../library/README.md#run-your-own) |
@@ -295,8 +296,9 @@ A race begins with one line: `steer("Racer", road(), gas="up", brake="down")`. W
 | `pc pointer off` | hides the drawn pointer that shows you where something is being done. `film` makes it larger and lets recordings of the screen show it, `on` brings it back as it was |
 | `pc wake` | wakes the screen. When it is locked, only you can open it |
 | `pc agent claude "a job"` | starts an agent that uses this computer. `pc agent` alone names the others that it can start, such as `codex`, `hermes` and `antigravity` |
+| `pc mcp` | the same as [a tool server](agents.md#without-a-shell-the-tool-server), for an agent without a shell on this computer |
 | `pc agents` | tells which agents are on this computer, and puts the guide where each of them looks for it. `pc agents off` takes it away again |
-| `pc sleep` | ends the `pc` that waits in the background, once nobody is at work |
+| `pc sleep` | ends the `pc` that waits in the background, once nobody is at work. What was sent ahead and game players are stopped |
 
 ## What happens by itself
 
@@ -308,7 +310,7 @@ A race begins with one line: `steer("Racer", road(), gas="up", brake="down")`. W
 
 **It measures instead of guessing.** How long to wait and whether a click was taken is measured in the window itself, the same way in every program. `pc` asks Windows for the buttons and fields. Only where a program tells nothing are its words read from the picture, and a field is found by the words beside it.
 
-**It finds what is hidden.** Once a program is known, `click "Page Number"` goes there by itself, wherever that command is. Menus that show up only later are learned when they appear. A few programs get more: eight programs and one website come with advice for the agent ([pc_tips.py](../pc_tips.py)), twelve programs with a list of shortcuts.
+**It finds what is hidden.** Once a program is known, `click "Page Number"` goes there by itself, wherever that command is. Menus that show up only later are learned when they appear. A few programs get more: nine programs and one website come with advice for the agent ([pc_tips.py](../pc_tips.py)), twelve programs with a list of shortcuts.
 
 **It keeps jobs that went well.** The last eight of each program or website stay on this computer, in `.pc\done`, with what was typed, but without what went into a password field. The newest ones are named at the end of the agent's guide, with the names of their files but not their folders. So an agent can do a job like one of them with its very first call, and the AI service that runs it sees these names.
 
@@ -324,7 +326,7 @@ It never agrees to anything: no terms, no sign-in, nothing bought. Meeting remin
 
 You are asked first if anything in it was open before the work began, because what is not saved is lost. A program that has crashed is started again without a question.
 
-**It stops when you stop.** Press Esc in your agent, or close it, and the work ends. A game player that goes on by itself also stops when you touch mouse or keyboard, and ten minutes after the agent's last call.
+**It stops when you stop.** Press Esc in your agent, or close it, and the work ends. What goes on by itself, a game player or what was sent ahead with `pc then`, stops when you touch mouse or keyboard, and at the latest ten minutes after the agent's last call.
 
 **It leaves some things to you.** Passwords, codes and CAPTCHAs, as far as the guide can see to that. It does not try to get past checks that ask whether you are a person.
 
@@ -369,7 +371,7 @@ One agent finds out that *Format Background* in PowerPoint is under *Design > Ba
 | the name of a program, website or game, and what the agent wants to do in it | the search engine DuckDuckGo. Some of the pages it finds are opened | from the start: for each program that is new here, for every new wish at `pc study`, and at every `pc play` |
 | names of buttons, menus and fields, shortcuts, their order, a short name and description, the program, your kind of system, the language of your menus | the library | only after your yes |
 
-**Before a wish goes to the search engine,** names of people and companies, the titles of open documents, web and mail addresses, long numbers and names of files are taken out, with `pc play` too. Simple rules do that: a name in small letters and a street address stay in, so the guide tells the agent never to say for whom something is done. For a game in a browser the beginning of the page's title goes out as its name.
+**Before a wish goes to the search engine,** what looks like the name of a person or a company, the title of an open document, a web or mail address, a long number or the name of a file is taken out, with `pc play` too. Simple rules do that, and some of it slips through: a single name that does not follow a word such as "to" or "Mr" ("a portrait of Anna"), a name in small letters, a street, a file with a rare ending. So the guide tells the agent never to say for whom something is done. For a game in a browser the beginning of the page's title goes out as its name.
 
 **How to stop it:** with `pc library read` nothing that is learned here goes out. `pc library off` stops everything in this table. Searches that an agent starts itself, with `search()`, still go to DuckDuckGo. Once a day `pc` also asks GitHub for a new version, until you say `pc update off`.
 

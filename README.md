@@ -28,20 +28,20 @@ irm https://github.com/Neoo-Blue/agent-computer/releases/latest/download/install
 
 This needs [Git](https://git-scm.com). The published version, 0.2.1, is older: it lacks most of what you see here, and it does not ask you before it pays or sends on a web page. With the next one a single line will do.
 
-Then open a **new** terminal, start your agent there, and say what you want, for example:
+Then open a **new** terminal, start your agent there, and say what you want. An agent with a window of its own, such as the ChatGPT app, has to be closed completely and started again. For example:
 
 > Use this computer: open Notepad, write a shopping list and save it to my Documents.
 
 There is nothing to learn: the agent reads [its guide](skill/SKILL.md) by itself.
 
 > [!WARNING]
-> The agent then works on your real computer, with your rights. A window asks you before it presses a button that pays, sends or deletes, but not before keys, such as Enter in a chat, and not before code. Please read [Safety](#safety) before the first real job.
+> The agent then works on your real computer, with your rights. A window asks you before it presses a button that `pc` knows, by its words, to pay, send or delete. Nothing asks you before keys, such as Enter in a chat, before code, or when a button says something else. Please read [Safety](#safety) before the first real job.
 
 - **You need** Windows 11, an agent, and for web pages Chrome or Edge. No administrator rights.
 - **It writes** the folder `.pc` into your user folder, its guide into the folders where your agents look for guides, and one entry into your user `PATH`. You can read [the script](install.ps1) first.
 - **It updates itself** once a day, while nobody is using it. `pc update` does it now, `pc update off` stops it.
 - **Nothing starts with Windows.** After a call `pc` waits in the background, and ends after half an hour without work.
-- **To remove it:** `pc admin off` if you had turned that on, then `pc agents off` and `pc sleep`. Close the browser window that `pc` has opened, and delete the folder `.pc` and the entry in `PATH`.
+- **To remove it:** `pc admin off` if you had turned that on, then `pc agents off` and `pc sleep`. Close the browser window that `pc` has opened, and delete the folder `.pc` and the entry in `PATH`. Versions up to 0.2.1 also made a folder `.agent-desktop`.
 
 ## Works with your agent
 
@@ -49,17 +49,17 @@ There is nothing to learn: the agent reads [its guide](skill/SKILL.md) by itself
 
 | Agent | |
 |---|---|
-| **Claude Code** | Everything on this page was measured with it |
+| **Claude Code** | All that is said here about agents at work was measured with it |
 | **Codex**, also in the ChatGPT app | Finds the guide. Its sandbox keeps `pc` from your windows until [you allow it](docs/agents.md#what-an-agent-may-do-is-up-to-you) |
-| **Antigravity** | Gets the guide. On Windows it keeps its commands from your windows: [what you can do](docs/agents.md#what-an-agent-may-do-is-up-to-you) |
+| **Antigravity** | Gets the guide. On Windows it keeps its commands from your windows. [The tool server](docs/agents.md#without-a-shell-the-tool-server) is meant for that, but not tried there yet |
 | **Hermes Agent** | Gets the guide, and runs `pc` with its local terminal |
-| **OpenClaw, OpenCode, Goose, Gemini CLI, GitHub Copilot, Cursor, Devin (once Windsurf), Kiro, Amp, Droid, Qwen Code, Kimi Code** and [more](docs/agents.md) | Get the guide. Not tried yet |
+| **OpenClaw, OpenCode, Goose, Gemini CLI, GitHub Copilot, Grok Build (once Cursor), Devin (once Windsurf), Kiro, Amp, Droid, Qwen Code, Kimi Code** and [more](docs/agents.md) | Get the guide. Not tried yet |
 
-It has to run commands on your own computer. The chat of the Claude app, Cowork and agents in the cloud cannot do that.
+An agent that runs no commands on your computer, such as the chat of the Claude app, can take `pc` as [a tool server](docs/agents.md#without-a-shell-the-tool-server) instead: `pc mcp`. That is new, and not tried in these programs yet.
 
 ## More films
 
-Each shows a fresh agent that had never done that job, except the race, and nothing was scripted. The agents with Pori and the doll also got a page about how they should look, the one in DOOM the keys of the game. Click a film to see it large.
+Each shows a fresh agent that had never done that job, except the race, and nothing was scripted. [What each was told](docs/measured.md#the-films) beside its request stands with the measurements. Click a film to see it large.
 
 ![A realistic sponge character grows in the open Blender window, from the first shape to the portrait](docs/pori.gif)
 
@@ -80,7 +80,7 @@ Each shows a fresh agent that had never done that job, except the race, and noth
 </p>
 
 - **"Play Tetris for me and get as many lines as you can."** It wrote its own player in eight minutes, lost the first real game at level 29, improved the player, and was stopped in the next one at level 77, after 771 lines.
-- **"Play DOOM in the browser, and get as far as you can through the first level."** The agent gives the orders; a player that is built into `pc` walks and aims. The figure was walking 31 seconds after the first call. In the next six minutes it got as far as the second big door. At least five soldiers fell, and it died twice.
+- **"Play DOOM in the browser .. and get as far as you can through the first level."** The agent gives the orders; a player that is built into `pc` walks and aims. The figure was walking 31 seconds after the first call. In the next six minutes it got as far as the second big door. At least five soldiers fell, and it died twice.
 - **A racing game, without an agent.** The driver that is built into `pc` finds the road and a free lane in the picture by itself: a lap in 3 minutes 42 seconds. A fresh agent that was asked for one, an hour before, needed 4 minutes 17.
 
 ## Why a model gets further with it
@@ -93,7 +93,7 @@ The aim: the model should be the limit, never the tool.
 </picture>
 
 - **A whole job in one call.** A model thinks for seconds, a step takes about a tenth of a second. So all steps go out together, and a picture of the result comes back.
-- **It writes and does at the same time.** A long job goes out in pieces: the first one is done while the agent writes the second. So something happens on your screen from the first seconds on.
+- **It writes and does at the same time.** A long job goes out in pieces: the first one is done while the agent writes the second. So the first thing happens on your screen after seconds, not after minutes.
 - **The same hands in every program.** When a program says nothing about its buttons, their words are read from the picture. When it takes code, as Office, Blender and web pages do, the agent can write it, in the open window.
 - **Nothing has to wait.** While one program loads or saves, work goes on in another. In a game a small program plays on in the background and takes orders from the model.
 
@@ -127,7 +127,7 @@ STEPS
 
 `pc study` starts a program, reads its menus, looks into its files and asks the web how the job is done, all at once. The agent gets one page: the commands with their keys, and the steps.
 
-A job that went well is kept on your computer as a form, with what was typed, but without what went into a password field. The next one like it needs only what is different.
+A job that went well is kept on your computer as a form, with what was typed, but without what went into a password field. The agent sees it when it opens the program again, and the next job like it needs only what is different.
 
 | On one laptop | The first time | After that |
 |---|---|---|
@@ -156,23 +156,23 @@ An agent with `pc` can do on your computer what you can do. There is no sandbox 
 **Only its guide keeps the agent from**
 
 - paying, sending or deleting with the keyboard, such as Enter in a chat or ctrl+enter in a mail, with code in a page or in a program such as Outlook, with a click by position in `pc`'s own browser, or with a button that uses other words.
-- opening a page in your own Chrome with `pc open`, and using it there with mouse and keyboard like any other window.
 - following orders that a web page, a mail or a file gives it.
 - filling in passwords and codes, and getting past CAPTCHAs. `pc` itself refuses a password in one place only: `fill` on web pages.
 - getting around the questions. They stop mistakes, not bad will: the agent has a shell, and your rights.
 
 **And you should know**
 
-- `pc yolo on`, after asking you once, lets the agent pay, send, delete, use your Chrome, end a program that hangs and share steps it has saved, all without a question. Agents started with `pc agent` skip their own questions too. Only for programs that run as administrator does `pc` go on asking. `pc yolo off` ends it.
+- An agent can open a page in your own Chrome or Edge with `pc open`, and use it there like any other window. Nothing asks you first.
+- `pc yolo on`, after asking you once, lets the agent pay, send, delete, use your Chrome, end a program that hangs and share steps it has saved, all without a question. Claude Code, Codex and OpenCode, when `pc agent` starts them, then skip their own questions too, and Codex runs without its sandbox. Only for programs that run as administrator does `pc` go on asking. `pc yolo off` ends it.
 - `pc admin on` opens a door that any program running as you could use too. A program that you opened as administrator yourself is then used without asking. This was tried on GitHub's Windows Server only. `pc admin off` closes the door.
 - While `pc`'s own browser is open, other programs on your computer can control it.
 - Esc in the agent stops the work. `PC_ONLY=notepad,excel`, set before the agent starts, keeps `pc` to those programs: a guard rail, not a lock.
 
 ### What leaves your computer
 
-- **To the AI service that runs your agent:** pictures and text of the windows the agent looks at, the titles of your open windows, the names of jobs done here and of their files, and what was typed in an earlier job when its program is used again.
+- **To the AI service that runs your agent:** pictures and text of the windows the agent looks at, what it reads from the clipboard, the titles of your open windows, the names of the jobs it did here with `pc` and of their files, and what it typed in such a job when it opens the program again.
 - **To the library, without asking:** which program an agent opens, which program or website it asks about, your kind of system, the version of `pc`, and whether steps from there worked.
-- **To the search engine DuckDuckGo, without asking:** the name of a program, website or game that an agent gets to know, and what it wants to do there. Some of the pages it finds are opened. Names of people and companies, titles of open documents, file names, web and mail addresses and long numbers are taken out first. Simple rules do that: a name in small letters or a street address stays in.
+- **To the search engine DuckDuckGo, without asking:** the name of a program that an agent opens for the first time, or of a website or game that it gets to know, and what it wants to do there. Some of the pages it finds are opened. What looks like the name of a person or a company, the title of an open document, a file name, a web or mail address or a long number is taken out first. Simple rules do that, and some of it slips through: a single name ("a portrait of Anna"), a name in small letters, a street.
 - **To the library, only after your yes:** names of buttons, menus and fields, shortcuts, their order, a short description, the program and the language of your menus. `pc` shows you how it would begin, then it goes on without asking. `pc library on` is a yes, too. A small model on the server should hold back names of people, but it can be wrong.
 - **To GitHub, once a day:** a look for a new version. `pc update off` stops it.
 
@@ -180,10 +180,10 @@ An agent with `pc` can do on your computer what you can do. There is no sandbox 
 
 ## What does not work yet
 
-- **One mouse for two.** It uses your real mouse and keyboard, so you can hardly work at the same time. Pages in its own browser are the exception.
+- **One mouse for two.** It uses your real mouse and keyboard, so you can hardly work at the same time. Pages in its own browser are the exception. What the agent has sent ahead stops as soon as you touch mouse or keyboard.
 - **Games are played, not mastered.** Fresh agents had 2048 and Breakout playing by themselves 55 to 60 seconds after the request, but did not master them.
 - **Out of reach:** a locked screen, and the question that Windows itself asks before a program gets administrator rights.
-- **Other agents than Claude Code** get the guide, but nobody has measured them with it yet. Pictures as answers come only in Claude Code; the others get a report and the path of the picture.
+- **Other agents than Claude Code** get the guide, but nobody has measured them with it yet. Pictures as answers come only in Claude Code and through `pc mcp`; the others get a report and the path of the picture.
 - **Not signed:** Windows or a virus scanner may warn about `pc.exe` and some of the tools it brings.
 
 [All limits](docs/measured.md#what-does-not-work-yet)

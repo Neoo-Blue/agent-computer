@@ -51,6 +51,7 @@
   pc system                  this computer and how its system works: settings, installing, where files and settings lie, what is dangerous. Read it before you change anything outside a program
   pc yolo on|off             on: nothing asks the person        pc allowed   what the person has allowed; pc allowed none takes it back
   pc agent claude|codex|hermes|.. TASK   start an agent that uses this computer        pc agents [off]   which agents are here, and the guide for each of them
+  pc mcp                     the same as a tool server (MCP), for an agent without a shell on this computer: the person adds it to the settings of that agent
   pc check   is everything working
   pc update [on|off]         get the newest version now; it also looks once a day by itself unless that is off"""
 VERSION = '0.3.0'
@@ -1594,7 +1595,7 @@ def for_everybody(want, app=''):  # a wish as it may go to a search engine: with
     whole = lambda x: r'(?<![A-Za-z0-9])' + re.escape(x) + r'(?![A-Za-z0-9])'; plain_ = ' '.join(N.KEYS.values()); names_ = {y for v in list(EVERY) for x in re.split(r' [-|\u2013\u2014:] ', v['title'])[:-1] for y in (x.strip(' *\u25cf\u2022'), re.sub(r'\.[A-Za-z]\w{1,4}$', '', x).strip(' *\u25cf\u2022')) if len(y) > 2} | set(PERSON)  # what a window is called is the name of a document or a person
     for x in sorted(names_, key=len, reverse=True): want = want if re.search(whole(x), plain_, re.I) else re.sub(whole(x), ' ', want, flags=re.I if x in PERSON or ' ' in x else 0)  # but for "New Tab", which is a word of the program
     m_ = load(NAMES, {}); want = N.no_names(want, set(re.findall(r'[^\W\d_]{2,}', ' '.join([plain_, app, *(map_of(app)['items'] if app else ()), *NAMED, *NAMED.values(), *m_, *map(str, m_.values())]).lower())))
-    return ' '.join(re.sub(r'\S*@\w\S*|(https?://|www\.)\S+|[a-z]:\\\S*|\\\\\S+|\S+\\\S+|(?<!\S)~?/\w[\w.-]*/\S*|\S+\.(txt|rtf|md|csv|json|xml|html?|log|pdf|docx?|xls[xmb]?|pptx?|od[tsp]|png|jpe?g|gif|svg|psd|tiff?|mp[34]|zip|eml|msg)\b|(?<![a-z])[$\u20ac\u00a3\u00a5]\s?\d[\d.,]*|\d{5,}|(\d[ .()/-]?){7,}', ' ', want, flags=re.I).split())  # no address, number or file goes to a search engine
+    return ' '.join(re.sub(r'\S*@\w\S*|(https?://|www\.)\S+|[a-z]:\\\S*|\\\\\S+|\S+\\\S+|(?<!\S)~?/\w[\w.-]*/\S*|\S+\.(txt|rtf|md|csv|json|xml|html?|log|pdf|docx?|xls[xmb]?|pptx?|od[tsp]|png|jpe?g|gif|svg|psd|tiff?|mp[34]|zip|eml|msg)(?![A-Za-z0-9])|(?<![a-z])[$\u20ac\u00a3\u00a5]\s?\d[\d.,]*|\d{5,}|(\d[ .()/-]?){7,}', ' ', want, flags=re.I).split())  # no address, number or file goes to a search engine
 TOLD_OF = set()
 def look_into(app, name, want='', secs=14):  # the second line: what the world knows. Kept for a month
     import pc_learn as N
@@ -5973,8 +5974,8 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
         print('\n'.join(f'{k.replace("|", ": ")} (since {d})' for k, d in load(ALLOW, {}).items()) or 'nothing is allowed ahead of time')
     elif c == 'agents':
         import pc_agents as B
-        if a[:1] == ['off']: q = B.off(); print('taken away from ' + ', '.join(map(str, q)) if q else 'there was no guide'); return
-        q = B.put(guide_file()); told_in_guide(); q and print('the guide was put into ' + ', '.join(map(str, q))); print(B.said())
+        if a[:1] == ['off']: (ROOT / 'agents-off').touch(); q = B.off(); print('taken away from ' + ', '.join(map(str, q)) if q else 'there was no guide'); return  # and the one that is awake does not bring it back
+        (ROOT / 'agents-off').unlink(missing_ok=True); q = B.put(guide_file()); told_in_guide(); q and print('the guide was put into ' + ', '.join(map(str, q))); print(B.said())
     elif c == 'agent':
         import shutil
         if not a or a[0] not in RUN: raise Fail(f'pc agent NAME "what is to be done", with one of these: {", ".join(RUN)}')
@@ -6201,7 +6202,7 @@ def serve(up=False):
         try: import pc_draw, pc_web; from PIL import Image; words(Image.new('RGB', (200, 60), 'white')); start_apps(); E.focused()  # all parts now, so that none comes from a newer version later
         except Exception: pass
         told_ = 0
-        if not up and ROOT in pathlib.Path(__file__).parents:  # an agent that has come to this computer since then gets the guide as well
+        if not up and ROOT in pathlib.Path(__file__).parents and not (ROOT / 'agents-off').exists():  # an agent that has come to this computer since then gets the guide as well
             try: import pc_agents as B; B.put(guide_file())
             except Exception: pass
         while True:
@@ -6315,7 +6316,7 @@ def start(text=None):
     L.ways()
     L.MAIN.agent = asker()
     with L.MAIN: code = once(a, text.decode('utf-8-sig', 'replace') if isinstance(text, bytes) else text)
-    if NAT and a and a[0] not in ('update', 'agent', 'sleep'): wake_one()
+    if NAT and a and a[0] not in ('update', 'agent', 'agents', 'sleep'): wake_one()
     written_down(); sys.stdout.flush(); sys.stderr.flush(); sys.exit(code) if not NAT else os._exit(code)
 L.KEEP += [HINT, BROWSE_, TWICE, DIARY, TRAIL, TAKEN, LED, NAGGED, UNFOLDED, SHOT, IN_PY, SEEN, EVERY, FREE, TIED, PLAYING, LAST_KEY, CALLED, COMING, PENDING, WORD, ONCE, SENT, LEFT, LOOKED_AT, FIRST_ONE, GROWN, PICKED, MEANT, USED, PROVEN, TIRED, OPENED, TABS, CHOSEN, SHOWN, STEPPED, BROUGHT, *([H.LAST, H.PROVEN, E.SAFE] if NAT else [])]  # what belongs to one who works, and not to all
 def asked_there(f):  # does our own question lie there? Then it is waited for
