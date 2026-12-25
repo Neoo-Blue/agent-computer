@@ -941,6 +941,10 @@ z = Window('7zFM.exe', 'pack', Control('button', 'Add', 60)); d_ = Window('7zG.e
 step('click', '7zfm', 'Add'); H.LAST[0] = time.time(); r = step('type', 'Add to Archive', 'new.zip', 'Archive:', secs=4); check('the window that a click brings up is waited for', (r, d_.c[0].value), ('ok', 'new.zip')); H.processes = procs
 reset(z); H.LAST[0] = time.time() - 60; t0 = time.time(); r = step('type', 'No such window', 'x', 'Name', secs=4); check('one that nothing brings up is told at once', (r[:9], time.time() - t0 < 1), ('STOP no o', True)); H.LAST[0] = 0
 
+# the window for saving of an app from the Store belongs to a program of Windows, but hangs on the window of the app: it is the one that is meant
+ph = Window('photos.exe', 'lamp.png', Control('button', 'Edit', 60)); pk = Window('pickerhost.exe', 'Save As', Control('textfield', 'File name:', 60, 'lamp.png'), Control('button', 'Save', 300), cls='#32770'); reset(pk, ph); OWNER[pk.h] = ph.h
+check('a window that hangs on that of an app belongs to it', [w['app_name'] for w in pc.matching('photos', pc.windows())], ['pickerhost.exe', 'photos.exe']); r = step('type', 'photos', 'C:\\x\\new.png', 'File name:'); check('and is written in under the name of the app', (r[:2], pk.c[0].value), ('ok', 'C:\\x\\new.png')); OWNER.clear()
+
 # a slider that takes no number from outside is moved with the keys, step by step
 CAN['slider'] = ['SetFocus', 'SetValue', 'TypeText']; sl = Control('slider', 'Volume', 10, '10', takes=False); w = Window('tune.exe', 'Tune', sl); press_ = H.press
 def notch(h, c, mine=False): v = int(sl.value); sl.value = str({'home': 0, 'end': 50, 'right': min(50, v + 2), 'left': max(0, v - 2)}.get(c, v)); return True
@@ -951,6 +955,6 @@ reset(w); r = step('type', 'tune', '90', 'Volume', secs=1); check('and not furth
 # the tools of Windows go by their own names, and are no websites
 if pc.WIN:
     for n, f in (('certmgr', 'certmgr.msc'), ('certmgr.msc', 'certmgr.msc'), ('mmsys.cpl', 'mmsys.cpl')): check(f'{n} is a tool of Windows', (str(pc.on_disk(n)).lower().endswith('system32\\' + f), pc.on_disk('..\\' + n)), (True, None))
-    reset(); H.apps = staticmethod(lambda: [('Notes', 'notes')]); check('and no website', pc.program_of('certmgr.msc')[0], 'certmgr'); pc.MENU.unlink(missing_ok=True)
+    reset(); H.apps = staticmethod(lambda: [('Notes', 'notes')]); check('and no website', pc.program_of('certmgr.msc')[0], 'certmgr'); pc.store(pc.NAMES, {'photos': 'onedrive.app'}); check('nor is a program whose file is called like one', pc.program_of('photos')[0], 'onedrive-app'); pc.NAMES.unlink(missing_ok=True); pc.MENU.unlink(missing_ok=True)
 
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))
