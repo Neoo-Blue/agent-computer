@@ -149,6 +149,7 @@ DOORS = [(34, re.compile(r'file|datei|fichier|archivo|arquivo|\u0444\u0430\u0439
 ON = re.compile(r'(ok|okay|yes|continue|next|done|apply|create|generate|convert|start|confirm|go|get (it|file)|\u786e\u5b9a|\u786e\u8ba4|\u7ee7\u7eed|\u5b8c\u6210|weiter|fertig|continuer|valider|aceptar|continuar)', re.I)
 OUT = re.compile(r"(close|cancel|dismiss|not now|later|maybe later|no,? thanks|back|x|\xd7|\u2715|\u2716|\u5173\u95ed|\u53d6\u6d88|\u7a0d\u540e|schlie\xdfen|abbrechen|fermer|annuler|cerrar|cancelar)( .{0,24})?", re.I)
 WORKS = re.compile(r'\b(prepar|export|generat|render|convert|process|download|creat|build|load|sav)ing\b|please wait|one moment|\u6b63\u5728|\u8bf7\u7a0d|\u5904\u7406\u4e2d', re.I)
+apart = lambda s: re.sub(r'(?<=[a-z])(?=[A-Z][a-z])|(?<=[A-Za-z])_(?=[A-Za-z])', ' ', str(s))  # exportDocument, save_as: as programmers write them
 SAME = ({'jpg', 'jpeg', 'jpe', 'jfif'}, {'htm', 'html', 'xhtml'}, {'tif', 'tiff'}, {'md', 'markdown'}, {'mid', 'midi'}, {'yml', 'yaml'}, {'mpg', 'mpeg'})
 def place(path, folder, over, Fail):
     """Where the file goes, and its ending. Nothing that is there already is lost by it"""
@@ -171,7 +172,7 @@ NAMED = re.compile(r'(?<![a-z0-9])(' + '|'.join(sorted({*SORT, *KINDS, *MADE, 'j
 def offer(r, e, new, led=False):
     """How good this thing on the page is for getting a file that ends in E. 0: not at all. R: {'role', 'name', 'away': it leads to another page}. NEW: it has come up by what was pressed last, or lies in the window that is open. LED: Export or something like it was pressed before"""
     if 'door' in r: return 0 if r['shut'] or AWAY.search(bare(r['door'])) and not BOTH.search(bare(r['door'])) else max(offer({k: v for k, v in r.items() if k != 'door'}, e, new, led) - 12, 0)  # it is behind that one, and not to be seen yet
-    s = bare(r['name']); role = r['role']; both = bool(BOTH.search(s))
+    s = bare(apart(r['name'])); role = r['role']; both = bool(BOTH.search(s))
     if not s or len(s) > 90 or r.get('off') or WORKS.match(s) or AWAY.search(s) and not both or role in ('heading', 'field', 'textbox', 'searchbox', 'slider', 'range', 'file', 'video', 'audio'): return 0
     f = fits(r['name'], e) if e else 0; f *= f > 5 or not NAMED.search(s); v = bool(FETCH.search(s)); short = len(s) < 45; sort = bool(SORT.get(e) and re.search(CALLED.get(SORT[e], '(?!)'), s)); other = not f and bool(e) and bool(NAMED.search(s) or OWN.search(str(r['name']))) and not (sort and not short); long = 0 if short else 8 if FETCH.match(s) else 25; disk = bool(DISK.search(s))
     if r.get('self') or r.get('away') and not (v and f): return 0  # Download CyberChef: that is the program, and not what was made with it. Download, in the head of a page, leads to where one gets the program: what was drawn here would be gone
