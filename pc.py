@@ -470,14 +470,25 @@ if(e.tagName=='A'&&e.href&&!/^(#|javascript:)/i.test(e.getAttribute('href')||'')
 def own_field(w):  # that place in points of the window: (left, top, width, height). The whole page where it draws nothing. None: it is no page of pc's own browser
     if not (t := own_tab(w)) or not (g := asked_page(t, FIELD + '(true)')): return None
     h = w['hwnd']; f = H.frame(h); r = H.W.RECT(); o = H.W.POINT(); H.U.GetClientRect(H.H(h), H.C.byref(r)); H.U.ClientToScreen(H.H(h), H.C.byref(o)); W_, T_ = g['page']; x, y = o.x - f[0], o.y - f[1] + r.bottom - round(T_); a, b, c, d = g.get('box') or (0, 0, W_, T_); return round(x + a), round(y + b), round(c - a), round(d - b)
+def shut_advert(w):  # an advertisement that lies over the whole page of pc's own browser: its Close is pressed, and nothing else in it
+    import pc_web as W
+    if not (t := own_tab(w)) or not (at := asked_page(t, W.OVER)): return False
+    try: others = [x for x in json.loads(net(f'http://127.0.0.1:{PORT}/json', secs=1).read()) if x.get('type') == 'iframe' and W.OF_ADS.match(x['url']) and x.get('webSocketDebuggerUrl')]
+    except (OSError, ValueError): return False
+    for x in others:
+        big = asked_page(x, '[innerWidth,innerHeight]') or [0, 0]
+        if min(big) > 380 and (z := asked_page(x, W.SHUTS)):
+            for k in ('mouseMoved', 'mousePressed', 'mouseReleased'): asked_page(t, '', 'Input.dispatchMouseEvent', type=k, x=at[0] + z[0], y=at[1] + z[1], **({} if k == 'mouseMoved' else {'button': 'left', 'clickCount': 1}))
+            time.sleep(.3); return not asked_page(t, W.OVER)
+    return False
 def own_adverts(t): return asked_page(t, OF_OTHERS) or []  # as adverts(), for a page of pc's own browser: counted from the corner of the page
-def asked_page(t, code):  # one question to a page of pc's own browser, beside whoever is at work in it
+def asked_page(t, code, method='Runtime.evaluate', **more):  # one question to a page of pc's own browser, beside whoever is at work in it
     import pc_web as W
     try:
-        q = W.Wire(PORT, '/' + t['webSocketDebuggerUrl'].split('/', 3)[3], 2); q.send(json.dumps({'id': 1, 'method': 'Runtime.evaluate', 'params': {'expression': code, 'returnByValue': True}})); end = W.now() + 1.5
+        q = W.Wire(PORT, '/' + t['webSocketDebuggerUrl'].split('/', 3)[3], 2); q.send(json.dumps({'id': 1, 'method': method, 'params': more or {'expression': code, 'returnByValue': True}})); end = W.now() + 1.5
         try:
             while W.now() < end:
-                if (r := q.read(end)) and (d := json.loads(r)).get('id') == 1: return d['result']['result'].get('value')
+                if (r := q.read(end)) and (d := json.loads(r)).get('id') == 1: return (d['result'].get('result') or {}).get('value')
         finally: q.shut()
     except (OSError, ValueError, KeyError): pass
 def adverts(w):  # where something of others lies in the page: small, and from another website
@@ -490,7 +501,7 @@ def matched(app, ws):
     if not m and not is_program(q) and not runs(q):  # a window that only speaks of a program is not that program: the terminal of the agent may be called "Write a letter in Word"
         for fits_ in (lambda w: whole(clean(w['title'])), lambda w: len(q) > 3 and re.search(r'(?<!\w)' + re.escape(q), clean(w['title']))):
             if m := [w for w in ws if fits_(w)]: break
-    if not m and NAT and (h_ := webhost(str(app))): m = [w for w in ws if short(w) in BROWSERS and webhost(page_in(w)) == h_]; by = 'site' if m else by  # playsnake.org: the window in which that website lies in front
+    if not m and NAT and (h_ := webhost(str(app))): m = [w for w in ws if short(w) in BROWSERS and webhost(page_in(w)) == h_]; m = [w for w in m if w['pid'] == browser_pid()] or m; by = 'site' if m else by  # playsnake.org: the window in which that website lies in front
     if by == 'title' and m and NAT:  # "untitled" was the window of an editor a moment ago; now that one has another title, and only a drawing program shows an "Untitled"
         was, seen = MEANT.get(q, (None, ())); same_ = [w for w in m if w['pid'] == was]
         if same_: m = same_
@@ -5725,7 +5736,11 @@ def py(code):  # a small program with the same words, for what has to look and a
             for x in lead_: g.help(*x)
             if lead_: g.stage = 'learns'
             answer(on, g, t0 + 11, 2.5 if lead_ else 0); g.stage == 'plays' and keep_game(app, g); show(g.shown(), app, points=True); return
-        try: w = mine(app)
+        try:
+            w = mine(app)
+            if NAT and webhost(app):  # in pc's own browser, and the very page that was asked for: no tab of the person's is played in, and no other game of the same website
+                p_ = lambda u: urllib.parse.urlsplit(u if '://' in u else 'https://' + u).path.strip('/')
+                if w['pid'] != browser_pid() or p_(whole) and not p_(page_in(w)).startswith(p_(whole)): raise Fail('another page')
         except Fail:
             if NAT and webhost(app):
                 say_, at_ = here_too(whole); print(say_)
@@ -5964,10 +5979,10 @@ def py(code):  # a small program with the same words, for what has to look and a
     def point_(app, x, y): f = H.frame(mine(app)['hwnd']); H.steady(mine(app)['hwnd']); H.send(H.move(int(f[0] + x), int(f[1] + y)))
     def hands_(app):  # what a player that goes on by itself sees and does in a game: only its field, on a website as well
         class Tools:
-            others = -99.0, (); tabs = None; quick = True; field = -9.0
+            others = -99.0, (); tabs = None; quick = True; field = -9.0; shut = []
             def still_there(s):  # a menu goes, and the field of the game comes; or the page is laid out anew
                 if not s.quick or time.perf_counter() - s.field < 1: return
-                s.field = time.perf_counter(); w = s.win(); g = own_field(w) if short(w) in BROWSERS else None
+                s.field = time.perf_counter(); w = s.win(); b_ = short(w) in BROWSERS; b_ and shut_advert(w) and s.shut.append(s.field); g = own_field(w) if b_ else None
                 if g and (v := ROUND.get(w['hwnd'])) and max(abs(a - b) for a, b in zip(g, v.box)) > 6: ROUND.pop(w['hwnd'], None); near_.pop(app, None)
             def mid(s): b = view_(app, ask=False).box; return b[0] + b[2] // 2, b[1] + b[3] // 2
             def win(s):  # the window of the game. A click that was meant for it may have opened a page of others over it: that one goes away again, and the game comes back

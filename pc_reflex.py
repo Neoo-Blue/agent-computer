@@ -45,40 +45,48 @@ class Quick:
         n = s.t.now(); same = s.last is not None and s.last.shape == p.shape and not (off(np.asarray(p)[::4, ::4], np.asarray(s.last)[::4, ::4]) > 24).any(); s.moved_ = s.moved_ if same else n; s.took = .9 * s.took + .1 * (p.at - s.last.at if s.last is not None else .03); s.last = p; s.rounds += 1
         if s.rounds % 12 == 0: k = max(1, max(p.shape[:2]) // 320); s.pics.append((n, np.asarray(p)[::k, ::k].copy(), s.held, {}, None)); s.shot = len(s.pics)
         return p
+    def first(s):  # the first pictures of a window may be black: nothing has come yet
+        for _ in range(50):
+            p = s.look(); q = np.asarray(p)[::8, ::8, :3]
+            if int(q.max()) - int(q.min()) > 12: break
+            s.t.wait(.04)
+        return p
     def wake(s, keys, every=1.0):  # nothing goes on: what mostly begins it, one after the other
         n = s.t.now(); lately = [k for t, k in s.woke if t > s.moved_]
         if s.woke and n - s.woke[-1][0] < (every if len(lately) < 8 else 6): return False
         if len(lately) == 3 and hasattr(s.t, 'again'):  # these keys were not it: what stands there, as on every title
             s.woke.append((n, 'read')); s.say('it is over, or it asks something: ' + ('gone on by its words' if s.t.again() else 'no word there leads on')); s.held = ''; return True
         if len(lately) == 8: s.say('nothing moves any more. Look at it')
-        k = keys[len([1 for t, _ in s.woke if n - t < 12]) % len(keys)]; s.woke.append((n, k)); s.say(f'nothing moves: {k}'); s.t.click(getattr(s.last, 'x', 0) + s.last.shape[1] // 2, getattr(s.last, 'y', 0) + s.last.shape[0] // 2) if k == 'click' else s.tap(k); return True
+        k = keys[len(lately) % len(keys)]; s.woke.append((n, k)); s.say(f'nothing moves: {k}'); s.t.click(getattr(s.last, 'x', 0) + s.last.shape[1] // 2, getattr(s.last, 'y', 0) + s.last.shape[0] // 2) if k == 'click' else s.tap(k); return True
 
 class Paddle(Quick):
     def __init__(s, tools, me, ball=None, by='', seen=None): super().__init__(tools); s.from_ = seen; s.at_me, s.at_ball, s.by = me, ball, by; s.hits = s.missed = 0; s.track = collections.deque(maxlen=9); s.walls = None; s.pos = None; s.goal = None; s.aside = 0.0; s.speed = 300.0; s.seen = tools.now(); s.look_ = None; s.still = {}
     def state(s): return f'{s.hits} times met, {s.missed} times missed; ' + (f'by {s.by}; ' if s.by else '') + f'{1 / max(s.took, .005):.0f} pictures a second'
     def play(s):
-        p = s.look(); q = s.from_ if s.from_ is not None and s.from_.shape == p.shape else p; s.find_me(q); s.pos = s.me_now(p) or s.pos
+        p = s.first(); q = s.from_ if s.from_ is not None and s.from_.shape == p.shape else p; s.find_me(q); s.pos = s.me_now(p) or s.pos
         while True:
             p = s.look(); n = s.t.now(); s.pos = s.me_now(p) or s.pos
             if not s.by: s.find_way()
             b = s.ball_now(p); s.act(p, b)
-            if n - s.moved_ > .8 or n - s.seen > 1.6: s.wake(('space', 'click', 'enter', 'up'))
+            if n - s.moved_ > .8 or n - s.seen > 1.6: s.wake(('space', 'click', 'enter'))
             s.t.wait(.001)
     # ---- the paddle: a bar of one colour, on a line that it never leaves
     def find_me(s, p):
         x, y = map(int, s.at_me); H, W = p.shape[:2]; x, y = min(max(x, 0), W - 1), min(max(y, 0), H - 1); q = np.asarray(p)[..., :3]; g = ground_of(p); c = np.median(q[max(0, y - 1):y + 2, max(0, x - 1):x + 2].reshape(-1, 3), 0)
-        if off(c, g) < 30:  # a little beside it
-            z = off(q[max(0, y - 40):y + 41, max(0, x - 40):x + 41], g) > 40; Y, X = np.nonzero(z)
-            if not len(Y):  # it has gone on meanwhile, on its line
-                from pc_mind import parts
-                L, l, t, r, u, n = parts(off(q, g) > 40, 0); w, h = r - l, u - t; cx, cy = (l + r) / 2, (t + u) / 2; ok = (np.maximum(w, h) > 1.8 * np.minimum(w, h)) & (np.maximum(w, h) > .03 * max(H, W)) & (np.maximum(w, h) < .4 * max(H, W)) & (n > .7 * w * h) & np.where(h > w, np.abs(cx - x) < 26, np.abs(cy - y) < 26); i = np.nonzero(ok)[0]
-                if not len(i): raise ValueError(f'nothing stands at {x},{y}: a place on the paddle itself is meant')
-                i = int(i[np.hypot(cx[i] - x, cy[i] - y).argmin()]); x, y = int(cx[i]), int(cy[i]); c = q[y, x].astype(float); Y = None
-            i = 0 if Y is None else int(((Y - min(y, 40)) ** 2 + (X - min(x, 40)) ** 2).argmin())
-            if Y is not None: y, x = max(0, y - 40) + int(Y[i]), max(0, x - 40) + int(X[i]); c = q[y, x].astype(float)
+        if off(c, g) < 45:  # beside it, or it has gone on meanwhile, on its line: a bar, and no speck of the ground
+            from pc_mind import parts
+            L, l, t, r, u, n = parts(off(q, g) > 45, 0); w, h = r - l, u - t; big = np.maximum(w, h); ok = (big > 1.8 * np.minimum(w, h)) & (big > .035 * max(H, W)) & (big < .4 * max(H, W)) & (n > .5 * w * h)
+            dx, dy = np.maximum(np.maximum(l - x, x - r), 0), np.maximum(np.maximum(t - y, y - u), 0); far = np.where(h > w, dy + 4.0 * dx, dx + 4.0 * dy); far[~ok] = 1e9; far[np.where(h > w, dx, dy) > 45] = 1e9
+            if not len(far) or far.min() > 1e8: raise ValueError(f'nothing stands at {x},{y}: a place on the paddle itself is meant')
+            i = int(far.argmin()); z = off(q[t[i]:u[i], l[i]:r[i]], g); Y, X = np.nonzero(z > .6 * z.max()); k = q[t[i]:u[i], l[i]:r[i]][Y, X] >> 4; v, m = np.unique(k, axis=0, return_counts=True); c = v[m.argmax()] * 16.0 + 8; Y, X = np.nonzero(off(q[t[i]:u[i], l[i]:r[i]], c) < 40); j = int(((Y - np.median(Y)) ** 2 + (X - np.median(X)) ** 2).argmin()); y, x = int(t[i] + Y[j]), int(l[i] + X[j])
         b = piece(off(q, c) < 48, x, y) or (x - 20, y - 4, x + 20, y + 4); w, h = b[2] - b[0], b[3] - b[1]
         s.c = c; s.g = g; s.ax = 0 if w >= h else 1; s.size = max(w, h); s.thick = max(3, min(w, h)); s.line = (b[1] + b[3]) / 2 if s.ax == 0 else (b[0] + b[2]) / 2; s.pos = (b[0] + b[2]) / 2 if s.ax == 0 else (b[1] + b[3]) / 2; s.long = W if s.ax == 0 else H; s.far = H if s.ax == 0 else W
         s.say(f'the paddle is {w}x{h}, and goes {"to the sides" if s.ax == 0 else "up and down"}')
+        if s.at_ball:  # it looks as it did there
+            x, y = min(max(int(s.at_ball[0]), 2), W - 3), min(max(int(s.at_ball[1]), 2), H - 3); s.at_ball = None; z = q[max(0, y - 12):y + 13, max(0, x - 12):x + 13]; d = off(z, g) if off(np.median(q[y - 1:y + 2, x - 1:x + 2].reshape(-1, 3), 0), g) < 40 else None
+            if d is not None and (d > 40).any(): Y, X = np.nonzero(d > 40); i = int(((Y - min(y, 12)) ** 2 + (X - min(x, 12)) ** 2).argmin()); y, x = max(0, y - 12) + int(Y[i]), max(0, x - 12) + int(X[i])
+            c = np.median(q[max(0, y - 1):y + 2, max(0, x - 1):x + 2].reshape(-1, 3), 0); b = piece(off(q, c) < 60, x, y, 3)
+            if b and max(b[2] - b[0], b[3] - b[1]) < .12 * min(H, W): s.look_ = c, max(b[2] - b[0], b[3] - b[1]); s.say(f'the ball is {s.look_[1]} points wide')
     def band(s, p, wide=0):  # the strip in which it goes, as (along it, across, 3)
         a, b = max(0, int(s.line - s.thick / 2 - wide)), int(s.line + s.thick / 2 + wide) + 1; q = np.asarray(p)[..., :3]; return q[a:b].transpose(1, 0, 2) if s.ax == 0 else q[:, a:b]
     def me_now(s, p):
@@ -140,9 +148,6 @@ class Paddle(Quick):
             if c and math.hypot(c[0] - x - vx * dt, c[1] - y - vy * dt) < max(26, 1.3 * math.hypot(vx, vy) * dt + 14): return s.took_(p, n, c)
             if c and math.hypot(c[0] - x, c[1] - y) < max(30, 2.5 * math.hypot(vx, vy) * dt + 10): return s.took_(p, n, c)  # it has just been turned back
             return None
-        if s.at_ball and s.look_ is None:
-            c = min(q, key=lambda c: math.hypot(c[0] - s.at_ball[0], c[1] - s.at_ball[1]), default=None); s.at_ball = None
-            if c: return s.took_(p, n, c)
         s.track.clear(); s.cand = [z for z in getattr(s, 'cand', []) if n - z[-1][0] < .15]  # lost, or never seen: whatever small thing goes straight on is it
         for c in [c for c in q if before and s.still[(round(c[0]), round(c[1]))] == n]:  # what stood there in the picture before does not go anywhere: a letter is none, however many stand in a row
             z = next((z for z in s.cand if 1.5 < math.hypot(c[0] - z[-1][1], c[1] - z[-1][2]) < 60 and (len(z) < 2 or (c[0] - z[-1][1]) * (z[-1][1] - z[-2][1]) + (c[1] - z[-1][2]) * (z[-1][2] - z[-2][2]) > 0) and abs(c[2] - z[-1][3]) < 5), None)
@@ -195,7 +200,7 @@ class Runner(Quick):
     def __init__(s, tools, me, jump='space', duck='', seen=None): super().__init__(tools); s.from_ = seen; s.at_me, s.jump, s.duck = me, jump, duck; s.leaps = s.falls = 0; s.box = None; s.v = 0.0; s.flight = None; s.air = -9.0; s.seen_ = collections.deque(maxlen=14); s.side = 1; s.since = tools.now(); s.best = 0.0; s.shift = 0.0; s.tries = []; s.low = False; s.till = 0.0; s.up_at = s.rose = None; s.flights = collections.deque(maxlen=7)
     def state(s): return f'{s.leaps} leaps, {s.falls} times begun anew; longest run {max(s.best, s.t.now() - s.since):.0f} s; ' + (f'what comes goes {s.v:.0f} points a second, a leap takes {s.flight or 0:.2f} s; ' if s.v else '') + f'{1 / max(s.took, .005):.0f} pictures a second'
     def play(s):
-        p = s.look(); s.find_me(s.from_ if s.from_ is not None and s.from_.shape == p.shape else p); s.flight = .55
+        p = s.first(); s.find_me(s.from_ if s.from_ is not None and s.from_.shape == p.shape else p); s.flight = .55
         while True:
             p = s.look(); n = s.t.now()
             if n - s.moved_ > .7:
@@ -216,7 +221,7 @@ class Runner(Quick):
         if h > .25 * s.h: s.rose = s.rose or n; s.down_ = None
         elif s.rose and n - s.rose > .1:
             f = n - s.up_at; s.up_at = None; s.air = n
-            if .15 < f < 2: s.flights.append(f); s.flight = float(np.median(s.flights)); len(s.flights) == 1 and s.say(f'a leap takes {f:.2f} s')
+            if .28 < f < 2: s.flights.append(f); s.flight = float(np.median(s.flights)); len(s.flights) == 1 and s.say(f'a leap takes {f:.2f} s')
         elif n - s.up_at > 1.6: s.up_at = None
     def ahead(s, p):  # the next thing in its way: (how far, how wide, how high its lower edge is above the ground, its height)
         l, t, r, b = s.box; more = int(.6 * s.w) if s.low else 0; q = np.asarray(p)[max(0, b - int(1.6 * s.h)):max(s.foot - max(2, s.h // 12), 1), :, :3]; q = q[:, r + 3 + more:] if s.side > 0 else q[:, :max(0, l - 3 - more)][:, ::-1]  # bent down it is longer: its own nose is nothing in its way
@@ -240,7 +245,7 @@ class Runner(Quick):
         far, wide, above, tall = z
         when = (far + 3 + min(wide, 3 * s.w) / 2 + s.w / 2) / s.v  # until its middle is below mine
         if up or when > s.flight / 2 + s.shift + .01: return
-        s.t.hold(s.jump); s.t.wait(.07); s.t.hold(''); s.held = ''; s.leaps += 1; s.air = n + s.flight * 1.3; s.up_at, s.rose = n, None; s.seen_.clear()
+        s.t.hold(s.jump); s.t.wait(.07); s.t.hold(''); s.held = ''; s.leaps += 1; s.air = n + s.flight * 1.3; s.up_at, s.rose = n if abs(s.height(p)) < .12 * s.h else None, None; s.seen_.clear()  # measured only from the ground on
     def over(s, n):  # it has ended: whether a little earlier or later goes better is tried out
         run = s.moved_ - s.since; s.falls += 1; s.best = max(s.best, run); s.say(f'it ended after {run:.0f} s'); s.tries.append((run, s.shift))
         if len(s.tries) > 1: good = max(s.tries, key=lambda t: t[0])[1]; s.shift = good + (.0, .03, -.03, .015, -.015)[len(s.tries) % 5]

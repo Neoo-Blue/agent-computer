@@ -63,6 +63,9 @@ class Wire:
 # ---- the browser
 IDLE = re.compile(rb'\{"method":"Network\.(?!requestWillBeSent"|loadingFinished"|loadingFailed"|requestServedFromCache")')  # what nobody here asks for, and what most of the messages of a busy page are: they are not even taken apart
 HERE = 'for(const n of["showSaveFilePicker","showOpenFilePicker","showDirectoryPicker"])delete window[n];try{Object.defineProperty(Navigator.prototype,"maxTouchPoints",{get:()=>0,configurable:true});for(const o of[window,Window.prototype,Document.prototype,HTMLElement.prototype])for(const n of["ontouchstart","ontouchend","ontouchmove","ontouchcancel"])delete o[n]}catch(e){}'  # what every page is told about this browser before it begins. No touching: on a laptop with a touch screen some take nothing but a finger, and here only the mouse and the keys are used. No windows for files, all of them: many ask for the one that opens to find out whether there is one that saves. a website that may choose a place on the disk asks in a window of Windows, where no program for a page gets to. Without it all of them give the file as a download, as they do in every other browser
+OF_ADS = re.compile(r'^https?://([\w-]+\.)*(doubleclick\.net|googlesyndication\.com|adnxs\.com|amazon-adsystem\.com|taboola\.com|outbrain\.com|criteo\.(com|net)|2mdn\.net|adform\.net|pubmatic\.com|rubiconproject\.com)/')
+OVER = "(()=>{for(const e of document.querySelectorAll('iframe')){const r=e.getBoundingClientRect(),s=getComputedStyle(e);if(r.width>.8*innerWidth&&r.height>.8*innerHeight&&s.visibility!='hidden'&&+s.opacity>.1&&/doubleclick|googlesyndication|google_ads|aswift|adnxs|taboola|outbrain/.test(e.src+' '+e.id+' '+e.name))return[r.left,r.top]}return null})()"  # does an advertisement lie over the whole page, and where does it begin?
+SHUTS = "(()=>{const R=/^\\s*(close( ad)?|skip( ads?)?|dismiss|\\u00d7|\\u2715|continue to (the )?(site|page|game)|schlie\\u00dfen|fermer|cerrar|\\u5173\\u95ed|\\u8df3\\u8fc7)\\s*$/i;const look=(d,x,y)=>{for(const e of d.querySelectorAll('[id^=dismiss-button],[id^=close-button],[aria-label],button,[role=button],div,span')){const r=e.getBoundingClientRect();if(r.width<6||r.height<6||r.width>260||getComputedStyle(e).visibility=='hidden')continue;const n=e.getAttribute('aria-label')||(e.childElementCount?'':e.textContent)||'';if(/^(dismiss|close)-button/.test(e.id)||R.test(n))return[x+r.left+r.width/2,y+r.top+r.height/2]}for(const f of d.querySelectorAll('iframe')){try{if(f.contentDocument){const r=f.getBoundingClientRect(),z=look(f.contentDocument,x+r.left,y+r.top);if(z)return z}}catch(e){}}return null};return look(document,0,0)})()"  # the one thing in it that is pressed: Close
 ALL = weakref.WeakSet()  # the connections there are. Each belongs to one agent, or to one part of a job, and has a current tab of its own
 class Browser:
     def __init__(s, port=9222, path=None, secs=5, own=True, tabfile=None, dress=None):
@@ -304,8 +307,20 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
         if popups and done:
             try:
                 if n := raw(popups, 5): say(f'(closed popups on the page with: {n})')
+                if n := shut_advert(): say(n)
             except Fail: pass
         return bool(done)
+    def shut_advert():  # one that lies over the whole page is closed, and nothing else in it is touched
+        if not b.own or not (at := raw(OVER, 5)): return ''
+        for t in b.call('Target.getTargets')['targetInfos']:
+            if t['type'] != 'iframe' or not OF_ADS.match(t['url']): continue
+            try:
+                x = b.call('Target.attachToTarget', targetId=t['targetId'], flatten=True, secs=3)['sessionId']; big = (b.call('Runtime.evaluate', x, 3, expression='[innerWidth,innerHeight]', returnByValue=True).get('result') or {}).get('value') or [0, 0]; z = (b.call('Runtime.evaluate', x, 3, expression=SHUTS, returnByValue=True).get('result') or {}).get('value') if min(big) > 380 else None; b.post('Target.detachFromTarget', sessionId=x)
+            except Fail: continue
+            if z:
+                for k in ('mouseMoved', 'mousePressed', 'mouseReleased'): b.do('Input.dispatchMouseEvent', type=k, x=at[0] + z[0], y=at[1] + z[1], **({} if k == 'mouseMoved' else {'button': 'left', 'clickCount': 1}))
+                wait(.25); return '' if raw(OVER, 5) else '(closed an advertisement that lay over the whole page)'
+        return ''
     def page_info(): return raw('(()=>{const d=document.documentElement;return{url:location.href,title:document.title,w:innerWidth,h:innerHeight,sx:scrollX,sy:scrollY,pw:d.scrollWidth,ph:d.scrollHeight}})()')
     def click_at_xy(x, y, button='left', clicks=1):
         try: page('__pc.snap()')  # so that what comes up now can be told from what was there
@@ -443,6 +458,7 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
             try: s = page('__pc.state()')
             except Fail: s = None
             if not s or s[0] != was[0]:
+                if s and s[0].endswith('#google_vignette') and (n := shut_advert()): return f' {n}. What was pressed may have to be pressed once more'
                 if s and s[0].split('#')[0] == was[0].split('#')[0]: return f' -> now at {s[0][:150]}'
                 wait_for_load(12); i = page_info(); return f' -> now at {i["url"][:150]} ({i["title"][:80]})'
             if s != q: q, end = s, max(end, now() + .12) if s != was else end
@@ -605,7 +621,7 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
             except Fail: pass
             if now() > end: raise Fail(f'"{what}" did not come up within {secs:g} s. The page is {page_info()["title"][:80]!r}')
             b.pump(now() + .06)
-    return {k: v for k, v in locals().items() if callable(v) and k not in ('say', 'ask_first', 'raw', 'page', 'tid', 'look_for', 'after', 'bare', 'in_folder', 'places', 'slept')} | {'json': json, 're': re, 'time': type('Time', (), {'__getattr__': lambda s, n: getattr(time, n), 'sleep': staticmethod(slept)})(), 'Fail': Fail}
+    return {k: v for k, v in locals().items() if callable(v) and k not in ('say', 'ask_first', 'raw', 'page', 'shut_advert', 'tid', 'look_for', 'after', 'bare', 'in_folder', 'places', 'slept')} | {'json': json, 're': re, 'time': type('Time', (), {'__getattr__': lambda s, n: getattr(time, n), 'sleep': staticmethod(slept)})(), 'Fail': Fail}
 
 def run(code, b, say=print, ask_first=None, popups=None, pictures='.', carry=None, folder='.'):
     b.numbers, b.slept = {}, {}; b.notes.clear(); b.fresh.clear(); b.tab in b.sessions and b.attach(b.tab)
