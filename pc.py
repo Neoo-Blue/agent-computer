@@ -1039,7 +1039,8 @@ def key_of(w):  # what is learned belongs to a program, or to a website when the
 def tips_for(app):  # what comes with this tool
     try: from pc_tips import TIPS
     except ImportError: return []
-    return TIPS.get('chrome' if app.startswith('web_') else app, []) if SYS == 'windows' or app == 'chrome' else []
+    if app.startswith('web_'): return [*TIPS.get(app, []), *TIPS['chrome']]  # a website is the same on every system
+    return TIPS.get(app, []) if SYS == 'windows' or app == 'chrome' else []
 def known(app): return load(KNOW / f'{app}.json', {'app': app, 'system': SYS, 'sequences': {}, 'controls': [], 'notes': []})
 SHARE = ROOT / 'library-mode'; WHERE = ROOT / 'library-url'; AUTO = ROOT / 'library-auto'  # the last: what the person has said to handing on by itself what is learned. An "Always" for sequences that somebody has saved is no answer to that
 def auto(): return mode() == 'on' and AUTO.exists() and AUTO.read_text().strip() == 'yes'
@@ -3046,7 +3047,7 @@ def step(t, secs=3, redo=None):  # one step, with popups out of the way; returns
     if MEANWHILE and a and c != 'open':
         try: matching(a[0], windows())
         except Fail: [arrives(n) for n in list(MEANWHILE)]
-    if NAT and a and needs_admin(a[0]): return by_admin([c, *a]) or 'ok', 'admin'
+    if NAT and a and needs_admin(a[0]) and not (c == 'close' and not ((f_ := admin_there()) and (f_.close() or True))): return by_admin([c, *a]) or 'ok', 'admin'  # without the other one there is still the taskbar, which closes any window
     had = {v['id'] for v in EVERY}; target = a[2] if c == 'type' and len(a) > 2 else a[1] if c not in ('type', 'key', 'place') and len(a) > 1 and not re.fullmatch(r'#\d+|\+?\d+,\d+', a[1]) else None
     popups(a[0], target)
     def done(r):
@@ -3369,6 +3370,17 @@ def painted_not(v):  # the same button where a program draws its question itself
 def keeps_not(v, asks=True):  # the button that throws away what was not saved. ASKS: this window has come up to ask. In that of the program itself it only counts beside one that says Cancel: VS Code has a Discard Changes that puts the file itself back
     t = [n for n in tree(v) if n['role'] == 'button' and n.get('name')]; mid = lambda n: (n['bounds']['x'] + n['bounds']['width'] / 2, n['bounds']['y'] + n['bounds']['height'] / 2); u = unit(v)
     return next((n for n in t if n.get('ref_id') and clean(n['name']) in KEEP_NOT and (asks or any(clean(m['name']) in BACK_ and abs(mid(m)[0] - mid(n)[0]) < 420 * u and abs(mid(m)[1] - mid(n)[1]) < 160 * u for m in t))), None)
+def closed_from_bar(w):  # one that runs with more rights takes no word from here. The taskbar closes it for a person, and for us: its button, the right one, and the last entry
+    bar = of_windows('taskbar'); q = clean(w['title']); b = [c for c in E.tree(bar['hwnd']) if c['role'] == 'button' and (m := re.match(r'(.{2,}?) - 1 \w', c.get('name') or '')) and (clean(m[1]) in q or q in clean(m[1]))]
+    if len(b) != 1: raise Fail(f'"{w["title"][:60]}" runs as administrator: the person closes it', 'PERM_DENIED')
+    own_press('right', bar, b[0], {'button': 'right'}); end = time.time() + 3; list_ = lambda: (f := H.root(H.U.GetForegroundWindow())) and f != bar['hwnd'] and H.cls(f).startswith('Windows.UI.Core') and f
+    while not list_() and time.time() < end: nap(.04, True)
+    H.settle(.1, .8); f = list_(); t = next((c for c in E.tree(f) if c.get('aid') == 'Close' and c.get('ref_id')), None) if f else None  # by the name that it has inside Windows, in every language
+    if not t: raise Fail(f'"{w["title"][:60]}" runs as administrator: the person closes it', 'PERM_DENIED')
+    E.act(t['ref_id'], 'press'); end = time.time() + 4
+    while H.U.IsWindow(w['hwnd']) and H.U.IsWindowVisible(w['hwnd']) and time.time() < end: nap(.05, True)
+    if H.U.IsWindow(w['hwnd']) and H.U.IsWindowVisible(w['hwnd']): raise Fail(f'"{w["title"][:60]}" is still open', sent=True)
+    return 'ok, from the taskbar: it runs as administrator'
 def closed(app, discard=False):  # a window that came up during the work. What is not saved in it is only thrown away when that was said
     if not NAT: raise Fail('pc close works only where pc has eyes and hands of its own: not under Wayland, and not in a terminal that has no right to it. Use the keys of the program, for example cmd+w on a Mac')
     w = window(app); q = None
@@ -3378,6 +3390,7 @@ def closed(app, discard=False):  # a window that came up during the work. What i
         elif not (w := next((v for v in windows() if v['id'] == was), None)): raise Fail(f'"{own["title"][:60]}" asks something, and that is not the window that was worked in. Name the one to close by its title')
     h = w['hwnd']
     if not came_up(w): raise Fail(f'"{w["title"][:60]}" was open before the work began: the person closes it')
+    if not RAISED and H.above(h): return closed_from_bar(w)
     had = {v['id'] for v in EVERY if v is not q and v['id'] != (q or {}).get('id')}; q or H.U.PostMessageW(h, 16, 0, 0); begun = time.time(); end = begun + 5; asked = begun + .25 * (not q); pace = Pace(); drawn_ = not q and draws_itself(w)
     def its(v): o = owners(v); return blocks(v) and w['id'] in o or v['id'] not in had and not any(x['id'] in o for x in EVERY if x['pid'] == w['pid'])  # the person may have closed another document of this program just now, and that one asks too
     while time.time() < end and H.U.IsWindow(h) and H.U.IsWindowVisible(h):
@@ -4726,6 +4739,8 @@ def web_done(code, r):  # a piece of a job on a website is kept like one in a pr
     except (OSError, Fail): return
     d = DOING.get(L.me().agent) or {}; sites = [h for u in (*re.findall(r"""\b(?:new_tab|goto_url)\(\s*[rf]?["']([^"']+)["']""", done), here) if '.' in (h := host(u))]
     if not sites or not here.startswith('http'): return
+    import pc_again as A
+    if (prog := next((k for k in reversed(SOURCE) if SOURCE[k] == code.splitlines()), None)): done = A.not_in_vain(done, {n: k for (f, n), k in b.slept.items() if f == prog})
     if not opens_page(done) and not any(k == 'web' for k, _ in d.get('parts', ())): done = f'new_tab({here!r}); wait_for_load()\n' + done  # it lay open already
     got_done('web', done, list(dict.fromkeys('web_' + site(h) for h in sites))[:3], not r)
 def web(code):
@@ -5361,6 +5376,7 @@ def again(name, n, new):
             if k == 'py':
                 if r := py(t): more_ and print(more_, file=sys.stderr); return r
             elif k == 'web':
+                t = A.brisk(t)
                 if r := web(t if not i else 'quiet(4)\n' + t): more_ and print(more_, file=sys.stderr); return r
             else:
                 s_ = script(t)
