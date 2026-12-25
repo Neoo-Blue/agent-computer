@@ -250,6 +250,9 @@ GNOME on Wayland (`pc_gnome.py`):
 - A menu that no hand has opened is thrown away by the desktop at once, and the program goes on thinking that it is open. What opens a menu is pressed with the mouse there (`BY_HAND`).
 - The desktop and the program do not tell of a thing at the same moment. A window is there before it has a size (`own_press` waits), a menu tells its entries before the desktop knows of it (`hits` asks again), and after an escape it is the other way round (`all_shut`).
 - Nothing says that a window is only the picture shown at the start: it is one of a fixed size that hangs on nothing and holds nothing to press (`framed`).
+- GNOME 42 gives a window the keys a moment before it lays it above the others (`bring` waits for both).
+- In the file manager of GNOME 46 the folded side pane is told as a list that lies beside the window, and in the one of GNOME 42 the files are pictures that say nothing of being usable (`landing`, and `canvas` in `look` of `pc_linux.py`).
+- A program made with GTK 2 tells its controls only when both `libgail` and `libatk-bridge` are loaded. `run` asks for them, `silent` says which package is missing.
 - A program tells places from the corner of its own window, and GTK 3 those in an open menu from a corner that nobody knows: menu and window are laid over each other until they fit (`heirs`).
 
 ## Not done yet

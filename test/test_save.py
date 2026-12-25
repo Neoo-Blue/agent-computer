@@ -24,12 +24,14 @@ Export File as HTML \u2014 Kate | list Look in: = /tmp | button Back [disabled] 
 Save As \u2014 Okular | list Look in: = /tmp | button Back | field File name: = x.pdf [focused] | button Save | button Cancel | list PDF document (*.pdf)
 Save Image File | button Up Path | field Name: [focused] | list JPEG image (*.jpg, *.jpeg, *.JPG, *.JPEG) | button Save | button Cancel
 Save As | list Look in: = /tmp | button Parent Directory | field File name: = Document-1.sla [focused] | list Documents | button OK | button Cancel
-Export PDF | button Save | field Name = 2026-12-25-Note-12-18 [focused] | button Cancel | button Up Path | list PDF files'''.splitlines()
+Export PDF | button Save | field Name = 2026-12-25-Note-12-18 [focused] | button Cancel | button Up Path | list PDF files
+Save As | list Character Encoding: | list Line Ending: | list Select which types of files are shown | button Cancel | field Name | button Save [disabled]'''.splitlines()
 wrong = [(x.split(' | ')[0], ask(x)) for x in FILES if ask(x)[0] != 'name' or not re.match('Name|File ?name', ask(x)[1])]; check(f'{len(FILES)} real windows for a file: each asks for the name, and where', not wrong, str(wrong))
 kinds = lambda line: [str(c['value'] or c['name']) for c in window(line)[1] if V.list_of_kinds(c)]
 check('the list of kinds is not the one of folders, encodings, line ends or units', [kinds(FILES[i]) for i in (1, 3, 6, 9, 10, 11)] == [['WAV (Microsoft)'], ['All Files', 'By extension'], ['All Text Files'], ['Gnumeric XML (*.gnumeric)', 'Spreadsheets'], [], ['All Files (*)']], str([kinds(FILES[i]) for i in (1, 3, 6, 9, 10, 11)]))
 own = lambda i: V.only_writes((w := window(FILES[i])[1]), V.field_for(w)); check('a window that knows only the kind of the program itself, whatever ending is typed', [own(i) for i in (0, 1, 3, 6, 7, 9, 12, 14)] == ['', '', '', '', '', '', '', 'sla'] and V.only_writes((w := window('Save Diagram | field Name: = Diagram1.dia [focused] | button Save')[1]), V.field_for(w)) == 'dia', str([own(i) for i in (0, 1, 3, 6, 7, 9, 12, 14)]))
 check('half drawn, with no field yet: "Save" would go into a file of the name the program thinks of', ask('Save the current workbook as | button Save | button Cancel | list Gnumeric XML (*.gnumeric)')[0] == 'wait')
+check('a name that is asked for in another window is not the one of the file, as long as the cursor is not there', ask('New Layer | field Name | button OK | button Cancel')[0] != 'name')
 check('options that come before the name', ask('PDF Options | field Pages: [disabled] | field Text: [disabled] | button Help | button Cancel | button Export') == ('press', 'Export'))
 RANGE = 'PDF Options | radiobutton Selection/Selected sheet(s) [checked] | radiobutton Pages: | radiobutton All | button Export'
 whole = lambda line: (V.all_of(window(line)[1]) or {}).get('name')

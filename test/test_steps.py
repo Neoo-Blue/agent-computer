@@ -1145,7 +1145,18 @@ reset(ask_, main_); known_(); OWNER[ask_.h] = main_.h; PC.off.add(main_.h); r = 
 PC.off.clear(); reset(ask_, main_); known_(); step('click', 'photo', 'File > Export...', secs=2); check('and one that blocks nothing is left alone: the menu is opened', presses(), ['File']); OWNER.clear(); pc.LATE.pop(pc.MAPS / 'photo.json', None); CAN.pop('menuitem')
 
 # two of the same browser: the one of the person and the one of pc
-theirs_, own_ = Window('chrome', 'Mail'), Window('chrome', 'about:blank'); reset(theirs_, own_); kept_ = pc.browser_pid; pc.browser_pid = lambda: own_.pid; which_ = lambda: pc.matching('chrome', pc.windows())[0]['title']; pc.LATE.pop(pc.STARTED, None); first_ = which_()
-pc.store(pc.STARTED, {theirs_.row()['id']: time.time()}); check('the browser of pc is meant, but when pc has opened a file in the other one: that window', (first_, which_()), ('about:blank', 'Mail')); pc.browser_pid = kept_; pc.LATE.pop(pc.STARTED, None)
+theirs_, file_, own_ = Window('chrome', 'Mail', pid=71), Window('chrome', 'report.html', pid=71), Window('chrome', 'about:blank', pid=72); reset(theirs_, own_); kept_ = pc.browser_pid; pc.browser_pid = lambda: own_.pid; which_ = lambda: pc.matching('chrome', pc.windows())[0]['title']; pc.LATE.pop(pc.STARTED, None); first_ = which_()
+pc.store(pc.STARTED, {own_.row()['id']: time.time()}); second_ = which_(); reset(file_, theirs_, own_); pc.store(pc.STARTED, {file_.row()['id']: time.time()}); third_ = which_(); PC.windows[:] = [theirs_, file_, own_]
+check('the browser of pc is meant, and beside it a window that pc has opened in the other one, but never one of the person', (first_, second_, third_, which_()), ('about:blank', 'about:blank', 'report.html', 'report.html')); pc.browser_pid = kept_; pc.LATE.pop(pc.STARTED, None)
+
+# where a file is put down when only the window was named: not in the side pane, which stands beside the window when it is folded away, and on no other file
+folder_ = Window('files', 'inner', Control('list', 'Sidebar', 40, x=-240, w=240, h=660), Control('cell', 'delta.txt', 96, x=20, w=144, h=132)); reset(folder_); one_ = pc.landing(folder_.row())
+folder_.c.append(Control('cell', 'big.txt', 300, x=300, w=300, h=300)); check('a file is put down in the window that was named, where nothing lies', (one_, pc.landing(folder_.row())), ((450, 420), (540, 644)))
+folder_ = Window('nautilus', 'inner', Control('list', 'Places', 40, x=0, w=240, h=660)); reset(folder_); H.FILES = {'nautilus'}
+check('nor among the places at its side, when the folder is empty, nor where that is written', pc.landing(folder_.row()), (450, 560)); del H.FILES
+
+# a page made from the picture, before the program could tell its menus, goes as soon as it does. One of a program that tells none stays
+H.told_in = staticmethod(lambda h: 40); check('a page read from the picture is made anew when the program tells its menus', [pc.off_picture(k, 1) for k in ({'items': {'a': []}, 'told': 0}, {'items': {'a': []}, 'told': 40}, {'items': {'a': []}}, {})], [True, False, False, False])
+H.told_in = staticmethod(lambda h: 0); check('and stays when it tells none', pc.off_picture({'items': {'a': []}, 'told': 0}, 1), False)
 
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))

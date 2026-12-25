@@ -113,7 +113,7 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
         if n['role'] != 'cell': continue
         if n['value'] == n['name']: n['value'] = None
         some = [k for k in under.get(e, ()) if k in got and got[k]['role'] == 'cell' and got[k]['name']]  # a cell of several parts, a picture and a word: one thing for whoever looks
-        if not n['name'] and len(some) == 1: n['name'] = got[some[0]]['name']; n['value'] = got[some[0]]['value'] if got[some[0]]['value'] != n['name'] else None; under[e] = [k for k in under[e] if k in got and got[k]['role'] != 'cell']
+        if len(some) == 1 and (not n['name'] or n['name'] == got[some[0]]['name']): n['name'] = got[some[0]]['name']; n['value'] = got[some[0]]['value'] if got[some[0]]['value'] != n['name'] else None; under[e] = [k for k in under[e] if k in got and got[k]['role'] != 'cell']
         elif some: under[e] = [k for k in under[e] if k in some or k in got and got[k]['role'] != 'cell']
     stack = [(e, 0, None) for e in reversed(tops)]
     while stack:

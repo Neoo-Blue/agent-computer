@@ -205,7 +205,7 @@ An agent with `pc` can do on your computer what you can do. There is no sandbox 
 | **Windows 10** | Not tried yet. It uses the same parts, so please report what fails |
 | **Windows on ARM** | Not tried yet. The installer fetches the right tools for it |
 | **Mac** | New. GitHub installed it on macOS 15 and 26 with an Apple chip, and on macOS 15 with Intel. Nine jobs in programs of macOS were done there twice on each Mac, 53 of 54 right. Nobody has tried it yet on a Mac that is used every day. macOS wants two permissions from you: [Install](#install) |
-| **Linux** | New: desktops on **X11**, and **GNOME on Wayland**. KDE Plasma and other desktops on Wayland do not work yet. GitHub installed it on Ubuntu 22.04, 24.04 and 26.04, Debian 13, Fedora, Arch and openSUSE, with a small X11 desktop, and wrote and saved a text there. Programs learned, whole jobs, and 52 files saved in 20 programs: all that was tried on test machines only ([numbers](docs/measured.md#linux-and-mac)), not yet on a computer that is used every day |
+| **Linux** | New: desktops on **X11**, and **GNOME on Wayland**, tried with GNOME 42, 46 and 50. KDE Plasma and other desktops on Wayland do not work yet. GitHub installed it on Ubuntu 22.04, 24.04 and 26.04, Debian 13, Fedora, Arch and openSUSE, with a small X11 desktop, and wrote and saved a text there. Programs learned, whole jobs, and 52 files saved in 20 programs: all that was tried on test machines only ([numbers](docs/measured.md#linux-and-mac)), not yet on a computer that is used every day |
 
 <!-- platforms: end -->
 

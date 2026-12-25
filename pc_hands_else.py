@@ -339,6 +339,7 @@ def press(h, c, mine=False):  # mine: a window that came up during the work, so 
     if q is None: return False
     if among(c, NEVER) or not mine and among(c, AWAY): raise Fail(f'{c} is not pressed: it would close this window or leave it' + (', and it was open before the work began' if among(c, {'alt+f4', 'cmd+q'}) else ''), 'POLICY_DENIED')
     m, v = q
+    if (m or re.fullmatch(r'f\d\d?|del(ete)?', c.lower())) and (s := S.win(h)) and s.app in FILES: time.sleep(max(0, S.SENT[0] + .13 - time.monotonic()))  # what can be done with marked files is switched on a tenth of a second after the marking: GNOME's Files, and those made from it
     if re.fullmatch(r'(ctrl|cmd|command|control)\+(shift\+)?(c|x|insert)', c.lower()): COPIED[:] = S.number(), time.monotonic()
     if not m and paints(h): shut(h); send(*loose(), key(v, 0)); time.sleep(.035); send(key(v, 1)); return True
     m and shut(h); send(*loose(), *[key(x, 0) for x in m], key(v, 0), key(v, 1))

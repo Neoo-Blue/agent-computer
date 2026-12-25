@@ -189,7 +189,7 @@ These numbers come from other computers than the rest of this page, and nobody s
 | Name in the tables | What it was |
 |---|---|
 | X11 | Ubuntu 22.04 with the desktop Xfce, on a rented virtual computer with 4 cores, 8 GB and no graphics card |
-| GNOME | Ubuntu 26.04 with GNOME 50 on Wayland, in a container on such a computer |
+| GNOME | Ubuntu 26.04 with GNOME 50 on Wayland, in a container on such a computer. The older GNOME 46 and 42 have [a table of their own](#older-versions-of-gnome) |
 | Mac | GitHub's computers: macOS 15 and 26 with an Apple chip, macOS 15 with an Intel processor |
 
 **How far it reaches**
@@ -197,7 +197,7 @@ These numbers come from other computers than the rest of this page, and nobody s
 | | X11 | GNOME | Mac |
 |---|---|---|---|
 | The exam of basic skills, without what only Windows has ([test/basics.py](../test/basics.py)) | 55 of 56, in 41 s | 54 of 54, in 40 s | 56 of 56 on macOS 15, with both chips. On macOS 26 once 53, then twice 56 |
-| Files saved in kinds that a person would ask for ([test/saves.py](../test/saves.py)) | 52 of 52 in 20 programs, 2.7 s each | 35 of 35 in 13 programs, 2.9 s each | not tried |
+| Files saved in kinds that a person would ask for ([test/saves.py](../test/saves.py)) | 52 of 52 in 20 programs, 2.9 s each | 35 of 35 in 13 programs, 2.9 s each | not tried |
 | Work that needs an administrator ([test/admin.py](../test/admin.py)): a disk formatted, a package, a new person, the time zone, a process ended, a file of the system, a printer | 7 of 7, 6.3 s each | not tried | a process ended in Activity Monitor: 8 of 10 |
 
 - **X11, the one that is wrong:** the taskbar of Xfce tells nothing about its buttons there. `pc` reads it from the picture.
@@ -221,6 +221,20 @@ These numbers come from other computers than the rest of this page, and nobody s
 ¹ This job began with the program open already.
 
 The programs of the two systems are not of the same age: GIMP is 2.10 on X11 and 3.2 on GNOME. GNOME's own programs hide their commands behind a button. Settings, Text Editor, Files, Calculator and System Monitor were known after 1.8 to 6.2 s.
+
+### Older versions of GNOME
+
+The same exams on the two Ubuntu versions before, also on Wayland and in containers. Behind each program stands when it was known, how many commands were found, and when the whole job was done.
+
+| | GNOME 46 (Ubuntu 24.04) | GNOME 42 (Ubuntu 22.04) |
+|---|---|---|
+| The exam of basic skills | 54 of 54, in 48 s | 54 of 54, in 40 s |
+| Files saved | 19 of 19 in 7 programs, 2.6 s each | 10 of 10 in 4 programs, 2.3 s each |
+| GIMP 2.10 | 4.1 s, 553, 5.7 s | 5.8 s, 552, 5.6 s |
+| Gnumeric | 1.3 s, 216, 2.8 s | 1.3 s, 212, 2.3 s |
+| Kate | 1.6 s, 311, 2.2 s | 2.2 s, 268, 2.3 s |
+| Inkscape | 4.0 s, 694, 7.6 s | not installed there |
+| Audacity | 5.4 s, 246, 7.9 s | not installed there |
 
 | Program on the Mac | Known after: macOS 26, 15, 15 with Intel | Commands | The job | Job done after |
 |---|---|---:|---|---|
@@ -252,7 +266,7 @@ So the goal, a program mastered within 30 to 60 seconds, is met by the tool. A w
 
 **Not tried:**
 
-- GNOME anywhere but in that container, and other versions of it.
+- GNOME on a real computer, with a graphics card, a second screen or enlarged displays, and its versions 43 to 45 and 47 to 49.
 - KDE Plasma, Cinnamon, MATE and other desktops on X11. Single programs of KDE were.
 - macOS 13 and 14, macOS 26 with an Intel processor.
 - Several screens, enlarged displays, and languages other than English.

@@ -95,20 +95,20 @@ def put(on=True):  # puts the extension where GNOME looks for it, and switches i
     its = re.findall(r"'([^']*)'", get('enabled-extensions')); off = re.findall(r"'([^']*)'", get('disabled-extensions')); say = lambda names: '[' + ', '.join(f"'{x}'" for x in names) + ']'
     if UUID not in its: write_('enabled-extensions', say([*its, UUID]))
     if UUID in off: write_('disabled-extensions', say([x for x in off if x != UUID]))
-    if get('disable-user-extensions') == 'true': write_('disable-user-extensions', 'false')
+    return get('disable-user-extensions') == 'true'  # somebody has switched off all of them: that stays as it is
 def ready():  # does the extension answer? Otherwise it is put there, and an error says what the person has to do
     if 'org.gnome.Shell' not in S.names_on(): raise ImportError('this desktop runs on Wayland, which lets no program see or press what belongs to others. pc knows the way around that only on GNOME so far. Choose a session "on Xorg" or "X11" when you sign in')
     try: made = ask('Look')['made']
     except (OSError, EOFError, TimeoutError, ValueError, KeyError): made = 0
-    if made != MADE: put(made == 0)  # an older one goes on working until the next time somebody signs in
-    if not made: raise ImportError('this desktop is GNOME on Wayland, where only the desktop itself sees and moves the windows. pc has put a small extension into it (~/.local/share/gnome-shell/extensions/' + UUID + '). GNOME reads it when you sign in: sign out and in again once, then pc works')
+    off = made != MADE and put(made == 0)  # an older one goes on working until the next time somebody signs in
+    if not made: raise ImportError('this desktop is GNOME on Wayland, where only the desktop itself sees and moves the windows. pc has put a small extension into it (~/.local/share/gnome-shell/extensions/' + UUID + '). GNOME reads it when you sign in: sign out and in again once, then pc works' + ('. But all extensions are switched off on this computer, and pc leaves that to you: switch them on in the program "Extensions", or with gsettings set org.gnome.shell disable-user-extensions false' if off else ''))
 
 # ---- what the desktop says
 SEEN = [-1, 0.0, None]
 def now(fresh=False):  # everything at this moment, asked again when the bell has rung, something was sent or a picture's time has gone by
-    b = bell(); n = b.tick
-    if fresh or not SEEN[2] or SEEN[0] != n or time.monotonic() - SEEN[1] > .016: t = time.monotonic(); r = ask('Look'); r['all_'] = {d['h']: d for d in r['windows']}; r['wins'] = {}; SEEN[:] = n, t, r
-    return SEEN[2]
+    n = bell().tick; k, t, r = SEEN  # once: another thread may forget it at any moment
+    if fresh or not r or k != n or time.monotonic() - t > .016: t = time.monotonic(); r = ask('Look'); r['all_'] = {d['h']: d for d in r['windows']}; r['wins'] = {}; SEEN[:] = n, t, r
+    return r
 KIND = {1: 'desktop', 2: 'dock', 3: 'dialog', 4: 'dialog', 5: 'tool', 6: 'menu', 7: 'tool', 8: 'splash', 9: 'menu', 10: 'menu', 11: 'hint', 12: 'tool', 13: 'menu', 14: 'hint', 15: 'menu'}
 MUTE, TOLD, QUIET = set(), set(), {}  # popups in which there is nothing to choose, those in which there is, and since when others have said nothing
 BY_HAND = True  # a menu that no hand has opened is thrown away by the desktop, and its program goes on thinking that it is open
@@ -143,7 +143,10 @@ def front():  # a menu has the keys while it is open, and hangs on the window th
     return h
 def under(x, y): return next((s.h for s in stack() if not s.small and s.x <= x < s.x + s.w and s.y <= y < s.y + s.t), 0)
 def do(h, what, *n): SEEN[2] = None; return ask('Do', 'tsai', h, what, tuple(int(x) for x in n))
-def bring(h, hard=False): h != SHELL and do(h, 'front')
+def bring(h, hard=False):
+    if h == SHELL: return
+    do(h, 'front'); end = time.monotonic() + .1  # it has the keys a moment before it lies above the others
+    while now(True) and (s := next((s for s in stack() if s.kind in ('window', 'dialog')), None)) and h not in (s.h, s.owner) and time.monotonic() < end: time.sleep(.004)
 def shut(h): do(h, 'shut')
 def bare(on=True): do(0, 'bare', on)
 def show(h, how): do(h, how)
@@ -195,7 +198,7 @@ def mute(h):  # the desktop cannot tell the little explanations of GTK from menu
         k = S.kit(o); import pc_eyes_else as E
         if k not in ('gtk', 'GTK') or k == 'gtk' and me.t > 110 and 0 <= bell().open.get(h, 0) - PRESSED[0] < .35: TOLD.add(h); return False  # it came with a click or a key, and is higher than three lines
         t = S.tops(h)
-        if t and S.ROLE[(S.ask([(*t[0], S.ACC, 'GetRole', '', ())])[0] or [0])[0]] == 'menu' or (t or k == 'gtk') and any(n['role'] in ('menu', 'menuitem', 'separator', 'option', 'treeitem', 'cell') or t and n['role'] not in ('statictext', 'image', 'group', 'heading') for n in E._menu(h, me, 4000, time.monotonic() + 1, False)): TOLD.add(h); return False
+        if t and S.ROLE.get((S.ask([(*t[0], S.ACC, 'GetRole', '', ())])[0] or [0])[0]) == 'menu' or (t or k == 'gtk') and any(n['role'] in ('menu', 'menuitem', 'separator', 'option', 'treeitem', 'cell') or t and n['role'] not in ('statictext', 'image', 'group', 'heading') for n in E._menu(h, me, 4000, time.monotonic() + 1, False)): TOLD.add(h); return False
     except (OSError, EOFError, TimeoutError): return False  # it is busy
     len(QUIET) > 200 and QUIET.clear()
     if time.monotonic() - QUIET.setdefault(h, time.monotonic()) > .3: MUTE.add(h)  # one that has only just come up may still have to tell
@@ -203,14 +206,13 @@ def mute(h):  # the desktop cannot tell the little explanations of GTK from menu
 def idle(): return now(True)['idle'] / 1000
 def by_hand(ring, needed):  # the desktop does not say who has moved the mouse: whatever came after the last thing that was sent from here was the person
     def run():
-        was = None
+        was, seen = None, 0.0  # where the pointer was, and the last moment at which somebody had done something. What was before does not count
         while needed():
-            time.sleep(.15)
             try: r = now(True)
             except (OSError, EOFError, TimeoutError): return
-            p = r['pointer']
-            if time.monotonic() - r['idle'] / 1000 > S.SENT[0] + .12: ring(100 if was in (None, p) else abs(p[0] - was[0]) + abs(p[1] - was[1]))
-            was = p
+            p = r['pointer']; t = time.monotonic() - r['idle'] / 1000
+            if was and t > max(S.SENT[0] + .12, seen + .03): ring(100 if was == p else abs(p[0] - was[0]) + abs(p[1] - was[1]))
+            was, seen = p, max(seen, t); time.sleep(.15)
     t = threading.Thread(target=run, name='ear', daemon=True); t.start(); return t
 
 # ---- mouse and keys
@@ -261,7 +263,7 @@ def handed(h): k = S.KEEPER[0]; return sum(k.taken.values()) if k else 0  # GNOM
 COUNT = itertools.count()
 def shot(h, box):  # (width, height, a picture) of a window with its shadow, or of a piece of the screen
     from PIL import Image
-    f = os.path.join(os.environ.get('XDG_RUNTIME_DIR') or '/tmp', f'pc-shot-{os.getpid()}-{next(COUNT)}.png')
+    f = os.path.join(os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}', f'pc-shot-{os.getpid()}-{next(COUNT)}.png')
     try:
         ask('Shot', 'tais', h, tuple(int(x) for x in box), f, secs=8)
         with Image.open(f) as im: return im.convert('RGBA')
@@ -279,7 +281,7 @@ def grab(x, y, w, t):  # what lies beyond the edge of the screen is black
 def picture(h):
     if h == SHELL: s = win(h); return s.w, s.t, grab(*s.box)
     s = win(h); d = now()['all_'].get(h)
-    if not s or s.small or not d: return None
+    if not s or s.small or not d or not s.w or not s.t: return None  # one that has only just come up has no size yet
     try: im = shot(h, ())
     except OSError: return None
     k = im.width / max(1, d['all'][2]); x, y = s.x - d['all'][0], s.y - d['all'][1]; return s.w, s.t, points(im.crop([round(v * k) for v in (x, y, x + s.w, y + s.t)]), s.w, s.t)
@@ -322,7 +324,7 @@ def offset(h, s, k, secs):
 def wake():  # a dark screen comes on. One that wants a password goes on wanting it
     for d in (3, -3): send([('by', d, 0)]); time.sleep(.05)
 def missing():
-    r = now(True); out = [x for x in WAS_MISSING() if x.startswith('controls')]; return [*out, f'GNOME on Wayland, through the extension {UUID}: ok, {len(r["windows"])} windows', *([] if r['made'] == MADE else ['a newer extension is in place: sign out and in once'])]
+    r = now(True); out = [x for x in WAS_MISSING() if x.startswith(('controls', 'programs made'))]; return [*out, f'GNOME on Wayland, through the extension {UUID}: ok, {len(r["windows"])} windows', *([] if r['made'] == MADE else ['a newer extension is in place: sign out and in once'])]
 WORDS = 'stack win there shown small big title owner pid core front under bring shut bare show place screen screens room answers bell open_menus idle by_hand pointer send learn held capsed grabbed write method cursor handed grab picture as_large lies_there tops heirs offset wake missing mute BY_HAND SHELL at'.split()
 def take_over():  # from now on these words mean what they mean here, also for all of pc_linux.py that stands on them
     global BY_KEYS, WAS_MISSING, TOPS_, HEIRS_, AT_

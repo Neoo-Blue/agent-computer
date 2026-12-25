@@ -53,13 +53,13 @@ def ways(rows, e):
     return [x for _, _, x in sorted(out)]
 
 NAME = re.compile(r'\b(file ?name|name|save as|export as|output( to)?( file)?|(to|destination) file|dateiname|nom( d[eu] fichier)?|nombre( d[eo]l? archivo)?|nome( (del )?file)?|bestandsnaam)$|\u6587\u4ef6\u540d|\u540d\u79f0|\u6a94\u540d|\u30d5\u30a1\u30a4\u30eb\u540d|\u540d\u524d|\u0438\u043c\u044f', re.I)
-def field_for(items):
+def field_for(items, title=''):
     """The field for the name of a file, if this is a window or a part of one that asks for it"""
-    best = None, 2
+    best = None, 2; sure = 2 + bool(re.match(f'{SAVE_AS}|{SAVES}', bare(title), re.I))  # in a window called "Save As" a field called "Name" is it, also when it is empty and the cursor stands elsewhere
     for c in items:
         st = c.get('states') or []
         if c['role'] not in ('textfield', 'searchfield', 'combobox') or 'disabled' in st or 'readonly' in st: continue
-        s, v = bare(c.get('name')), str(c.get('value') or ''); has = bool(re.search(r'\w\.\w{2,5}$|^untitled', v, re.I)); n = 2 * bool(NAME.search(s)) + has + ('focused' in st) - 3 * bool(re.search(r'search|look in|folder|filter|type|format', s)) - (c['role'] == 'combobox')
+        s, v = bare(c.get('name')), str(c.get('value') or ''); has = bool(re.search(r'\w\.\w{2,5}$|^untitled', v, re.I)); n = sure * bool(NAME.search(s)) + has + ('focused' in st) - 3 * bool(re.search(r'search|look in|folder|filter|type|format', s)) - (c['role'] == 'combobox')
         if n > best[1]: best = c, n
     return best[0]
 FOLDER = re.compile(r'\b(folder|directory|location|path|save in|ordner|verzeichnis|dossier|carpeta|cartella|pasta|map)\b|\u6587\u4ef6\u5939|\u76ee\u5f55|\u4f4d\u7f6e|\u8cc7\u6599\u593e|\u30d5\u30a9\u30eb\u30c0', re.I)
@@ -98,7 +98,7 @@ def asks(title, items, named):
     ('name', the field) | ('over', the button that writes over what is there) | ('press', the button that goes on, what is lost by it or '') | ('wait', its text): it is at work | ('says', its text): somebody has to decide"""
     said = ' '.join(dict.fromkeys(re.sub(r'\s+', ' ', str(x)).strip() for x in [title, *(c.get('name') or c.get('value') or '' for c in items if c['role'] in ('statictext', 'label', 'text', 'heading', 'paragraph', 'document'))] if x))
     able = [(bare(c.get('name')), c) for c in items if c['role'] in ('button', 'splitbutton') and 'disabled' not in (c.get('states') or []) and bare(c.get('name')) not in FRAME]
-    first = lambda rx: next((c for s, c in able if re.fullmatch(rx, s)), None); f = field_for(items)
+    first = lambda rx: next((c for s, c in able if re.fullmatch(rx, s)), None); f = field_for(items, title)
     if THERE.search(said) and named and (b := first(OVER)): return 'over', b
     if named and (b := first(MEANT)): return 'press', b, said
     if f and not named and any(s in GOES for s, _ in able + [(bare(c.get('name')), c) for c in items if c['role'] == 'button']): return 'name', f

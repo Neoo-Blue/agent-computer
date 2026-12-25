@@ -672,11 +672,19 @@ def aimed(i):  # (the file behind an entry of the menu, the words that go with i
     return (shutil_which(a[0]) or a[0], a[1:]) if a else ('', [])
 SEEING = {'QT_LINUX_ACCESSIBILITY_ALWAYS_ON': '1', 'QT_ACCESSIBILITY': '1', 'GNOME_ACCESSIBILITY': '1', 'ACCESSIBILITY_ENABLED': '1'}  # so that a program tells about its controls from the first moment on
 CHROMIUM = ('chrome', 'chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable', 'brave-browser', 'microsoft-edge', 'code', 'code-insiders', 'codium', 'slack', 'discord', 'electron', 'obsidian', 'signal-desktop', 'teams', 'spotify', 'vivaldi')
+BRIDGED = lambda: all(any(os.path.exists(f'{d}/gtk-2.0/modules/{n}.so') for d in (f'/usr/lib/{os.uname().machine}-linux-gnu', '/usr/lib64', '/usr/lib')) for n in ('libgail', 'libatk-bridge'))  # GTK 2 tells of its controls only through these two, and on Debian and Ubuntu each comes in a package of its own
+def silent(p):  # why a program tells nothing of its controls, and what helps
+    try: its = open(f'/proc/{p}/maps').read()
+    except OSError: return ''
+    if 'libgtk-x11-2.0' not in its or 'libgail.so' in its and 'modules/libatk-bridge.so' in its: return ''
+    if BRIDGED(): return 'It tells nothing of its controls, because it was not started by pc: close it and open it with pc open, then everything in it has a name'
+    how = next((f'sudo {t} install {n}' for t, n in (('apt-get', 'libatk-adaptor libgail-common'), ('dnf', 'at-spi2-atk'), ('zypper', 'at-spi2-atk-gtk2')) if shutil_which(t)), 'the packages with gtk-2.0/modules/libatk-bridge.so and libgail.so')
+    return f'It is made with GTK 2 and tells nothing of its controls, because a part of the system is missing on this computer. So all of it is read from the picture, which is slow and unsure. This helps: {how}. Then close it and open it again'
 def run(a, folder=None):  # its number
     a = [*a]; os.path.basename(a[0]) in CHROMIUM and '--force-renderer-accessibility' not in a and a.insert(1, '--force-renderer-accessibility')
     d = os.environ.get('XDG_RUNTIME_DIR') or ''; f = os.path.join(d if os.access(d, os.W_OK) else tempfile.gettempdir(), f'pc-said-{time.time_ns()}')
     ear = subprocess.Popen(['sh', '-c', 'umask 77; head -c 20000 >"$0"; exec cat >/dev/null', f], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)  # the first of what it says is kept, to tell why it has ended. Not through a line to pc itself: that would break when pc goes to sleep, and take the program along
-    try: p = subprocess.Popen(a, stdin=subprocess.DEVNULL, stdout=ear.stdin, stderr=ear.stdin, start_new_session=True, close_fds=True, cwd=folder, env={**os.environ, **SEEING, 'PATH': paths()})
+    try: p = subprocess.Popen(a, stdin=subprocess.DEVNULL, stdout=ear.stdin, stderr=ear.stdin, start_new_session=True, close_fds=True, cwd=folder, env={**os.environ, **SEEING, 'PATH': paths(), **({'GTK_MODULES': ':'.join(dict.fromkeys([*filter(None, os.environ.get('GTK_MODULES', '').split(':')), 'gail', 'atk-bridge']))} if BRIDGED() else {})})
     finally: ear.stdin.close()
     SAID[p.pid] = f, p; return p.pid
 SAID = {}  # a program that was started here -> (the file with its words, itself)
@@ -732,7 +740,7 @@ def missing():  # what pc check says about the parts of this system that it stan
     out = []; say = lambda what, ok, else_: out.append(f'{what}: ok' if ok else f'{what}: NOT working, {else_}')
     try: say('controls of programs', bool(ask([(*REG, ACC, 'GetChildren', '', ())])[0]), 'no program tells any: is the package at-spi2-core there?')
     except (OSError, EOFError, TimeoutError) as e: say('controls of programs', False, f'{e}. The package at-spi2-core is needed')
-    v = [INT() for _ in range(4)]; say('mouse and keys', T.XTestQueryExtension(PTR(D), *map(byref, v)), 'this screen has no XTEST'); old = lib('libgtk-x11-2.0.so.0'); old and say('programs made with GTK 2', any(os.path.exists(f'{d}/gtk-2.0/modules/libatk-bridge.so') for d in (f'/usr/lib/{os.uname().machine}-linux-gnu', '/usr/lib64', '/usr/lib')), 'they are only read from the picture: the package libatk-adaptor is needed'); say('pictures of covered windows', XC, 'the package libxcomposite1 is needed'); return out
+    v = [INT() for _ in range(4)]; say('mouse and keys', T.XTestQueryExtension(PTR(D), *map(byref, v)), 'this screen has no XTEST'); old = lib('libgtk-x11-2.0.so.0'); old and say('programs made with GTK 2', BRIDGED(), 'they are only read from the picture: the packages libatk-adaptor and libgail-common are needed'); say('pictures of covered windows', XC, 'the package libxcomposite1 is needed'); return out
 FINER = 1; READER = []; ONE_READER = threading.Lock()
 EAST = '\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3\uff00-\uffef\u3000-\u303f'
 def read(g):  # the lines of text in a gray picture, each as [(word, x, y, width, height)]
@@ -916,7 +924,7 @@ def kit(h):  # what the program draws its controls with: GAIL (GTK 2), gtk (GTK 
     try: t = tops(h, 1); r = ask([(t[0][0], '/org/a11y/atspi/accessible/root', PROPS, 'Get', 'ss', ('org.a11y.atspi.Application', 'ToolkitName'))], 1)[0] if t else None
     except TimeoutError: return ''  # it is busy, and will be asked another time
     k = KITS[h] = str(r[0] if r else ''); return k
-HINTS = {}  # small windows of the menu kind: {window: (is it only an explanation, since when it is known)}
+HINTS = {}; KNOWN.append(HINTS)  # small windows of the menu kind: {window: (is it only an explanation, since when it is known)}
 def mute(h):  # GTK 4 shows its little explanations in a window of the same kind as a menu. But a menu has an element of its own
     s = win(h); k = HINTS.get(h)
     if not s or s.t > 110: return False  # higher than three lines
@@ -1023,6 +1031,7 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
         if k == 'button' and has(POPS): k = 'menubutton'
         if role == 62 and w and t and not (w > 1.5 * t and w < 90 and not name): k = 'switch'  # a button that stays down
         if k == 'cell' and role in (57, 10): k = 'column'
+        if k == 'canvas' and name and has(FOCUSABLE) and 'Image' in ifs: k = 'option'; st |= 1 << SENSITIVE  # a file among the icons of GNOME's Files up to 43, of Nemo and of Caja: it never says that it can be used
         if k == 'option': name = name.lstrip('\u2022 ')
         states = [s for s, on in (('disabled', not has(SENSITIVE) and not has(ENABLED)), ('secure', secret), ('offscreen', not has(SHOWING) or nowhere), ('focused', has(FOCUSED)), ('required', has(REQUIRED)), ('checked', has(CHECKED) or role == 62 and has(PRESSED)), ('indeterminate', has(MIXED)), ('expanded', has(EXPANDED)), ('collapsed', not has(EXPANDED) and (has(COLLAPSED) or has(EXPANDABLE))), ('selected', has(SELECTED)), ('readonly', has(READONLY) or k == 'textfield' and not edit and role != 60), ('multiselectable', has(MANY)), ('modal', has(MODAL)), ('busy', has(BUSY)), ('haspopup', has(POPS))) if on]
         can = []; do = can.append
