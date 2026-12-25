@@ -2614,6 +2614,10 @@ def on_page(w, tab, over=False):  # the cursor is on a tab: the field a person w
     c = [x for x in all_ if x['role'] in ('textfield', 'textarea') and x.get('ref_id') and not {'readonly', 'disabled', 'offscreen'} & set(x.get('states') or []) and (q := x['bounds'])['y'] > b['y'] and q['x'] < row['x'] + row['width'] and q['x'] + q['width'] > row['x']]
     big = [x for x in c if x['bounds']['height'] > 60 * unit(w)]; f = (big if len(c) > 1 else c)[0] if len(c) == 1 or len(big) == 1 else None
     return f if f and (over or not str(E.text_of(f['ref_id']) or '').strip()) else None  # one that holds something is named by whoever means it
+ENDING = re.compile(r'[^./]\.(?=\w*[^\W\d])\w{1,5}$')
+def takes_place(w, n, had, text):  # is this the name of a file, meant to stand there instead of the one that does? Of that one only the part before the ending is marked, or nothing any more: typed as it is, list.txt became /home/new.txt.txt
+    if WIN or not n.get('ref_id') or n.get('role') not in ('textfield', 'searchfield', 'combobox') or time.time() - LAST_KEY[0] < 6 and LAST_KEY[1] in ('end', 'home', 'left', 'right', 'ctrl+end', 'ctrl+home'): return False
+    return bool(w.get('cls') == '#32770' and re.match('~?/.', text) and re.search(r'\w$', had) or ENDING.search(text) and ENDING.search(had) and E.marked(n['ref_id']) == (0, had.rindex('.')))
 def put_text(w, text, again=False, over=False):  # Windows: puts text where the cursor is, by the surest way that this kind of field knows, and looks whether it arrived
     g, n = cursor(w); end = time.time() + 1
     while MAC and (n and n['role'] not in FIELDS or not n and short(w) == 'finder') and time.time() < end and time.time() - LAST_KEY[0] < 1.5: nap(.03); g, n = cursor(w)  # the field that this key has called for, as for the name of a new folder, is still on its way
@@ -2625,6 +2629,7 @@ def put_text(w, text, again=False, over=False):  # Windows: puts text where the 
         at = E.cell(n['ref_id'], 'where') if n.get('role') == 'cell' and n.get('ref_id') else None; H.signs(H.front(w['hwnd']), text)
         if c.startswith('excel') and not re.match(r'[=+\-@\d]', text): H.press(w['hwnd'], 'delete')  # what Excel has added by itself from the cells above
         PENDING[:] = [at, n.get('name'), text] if at else []; return 'ok (as keys)'
+    if not over and takes_place(w, n, had, text): H.press(H.front(w['hwnd']), 'ctrl+a'); over = True
     taken_up(w); unseen = bool(n.get('bounds')) and n['role'] in FIELDS and (n['bounds']['width'] < 12 or n['bounds']['height'] < 6)  # editors that draw their text themselves (VS Code, windows for SQL, many pages) take the keys in a field nobody sees. What that one holds says nothing
     if can and not unseen and 'secure' not in (n.get('states') or []) and not had.strip() and n['role'] in ('textfield', 'searchfield', 'combobox'):  # an empty field
         try:
@@ -3751,7 +3756,7 @@ def loudness(a):  # volume [0-100 | mute | unmute]
 def ready_for(w):  # a window for saving looks first whether there is such a folder as was just typed. Until then its button is off, and return does nothing
     end = time.time() + .8
     while time.time() < end:
-        b = [c for c in tree(w) if c['role'] == 'button' and clean(c.get('name')) in ANSWERS - NOT and c['bounds']['width']]
+        b = [c for c in tree(w) if c['role'] == 'button' and clean(c.get('name')) in ANSWERS - NOT - {'close'} and c['bounds']['width']]  # the one in the title bar is always on
         if not b or any('disabled' not in c['states'] for c in b): return
         nap(.03)
 def take(c, a, secs):
@@ -3784,7 +3789,7 @@ def take(c, a, secs):
             if a[1].lower() == 'alt' and len(a) > 3 and w['id'] not in GROWN and small_ribbon(w) and (was := H.grow(w['hwnd'])): GROWN[w['id']] = (w['hwnd'], was); time.sleep(.25); H.settle(.05, 1)  # the letters lead through a ribbon as it lies open in a large window. What is folded up in a small one has others
             for i, k in enumerate(a[1:]):
                 if i and (f := next((v for v in windows() if v['is_focused']), None)) and f['id'] != w['id'] and f['pid'] == w['pid']: w = f
-                if not WIN and k.lower() in ('return', 'enter') and w.get('cls') == '#32770' and time.time() - H.LAST[0] < 1.5: ready_for(w)
+                if not WIN and k.lower() in ('return', 'enter') and w.get('cls') == '#32770' and time.time() - max(H.LAST[0], E.WROTE[0]) < 1.5: ready_for(w)
                 try: one_key(w, k)
                 except Fail as e: latin_off(); e.sent = e.sent or i > 0; raise
                 if a[1].lower() == 'alt' and len(a) > 2: H.settle(.05, .8)  # through the menus by letters: each one opens what the next one is meant for

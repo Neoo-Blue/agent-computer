@@ -1191,6 +1191,7 @@ def saves_in(e, folder):  # does the window that this field for a name stands in
         while e and get(e, 'AXRole') not in ('AXWindow', 'AXSheet'): e = get(e, 'AXParent')
         return bool(e) and shows(e)
     except TimeoutError: return False
+def marked(e): v = get(e, 'AXSelectedTextRange'); return (v[0], v[0] + v[1]) if isinstance(v, tuple) and v[1] else None  # from where to where a text is marked
 def marks(e, a, z): t = get(e, 'AXValue'); return isinstance(t, str) and (put(e, 'AXFocused', True) or True) and put(e, 'AXSelectedTextRange', Span(u16(t, a), u16(t[a:], z - a)))
 def cell(e, where=None, down=0, right=0):  # (row, column) of a cell, or what another one of its table holds
     v = several(e, ('AXRowIndexRange', 'AXColumnIndexRange')) or (None, None); t = e

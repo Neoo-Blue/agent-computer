@@ -1150,6 +1150,7 @@ def act(e, what, value=None):  # False: that control cannot do this
 def insert(e, words): n = ask([get(e, TEXT, 'CaretOffset')])[0]; return bool(n) and bool((ask([(*e, EDIT_, 'InsertText', 'isi', (n[0], words, len(words.encode())))])[0] or [False])[0])
 def caret(e): r = ask([get(e, TEXT, 'CharacterCount'), get(e, TEXT, 'CaretOffset')]); return (r[0][0], r[1][0]) if r[0] and r[1] else None
 def marks(e, a, z): r = ask([(*e, TEXT, 'GetNSelections', '', ())])[0]; c = (*e, TEXT, 'SetSelection', 'iii', (0, a, z)) if r and r[0] else (*e, TEXT, 'AddSelection', 'ii', (a, z)); v = ask([c])[0]; return bool(v and v[0])
+def marked(e): r = ask([(*e, TEXT, 'GetSelection', 'i', (0,))])[0]; return (r[0], r[1]) if r and len(r) > 1 and r[0] != r[1] else None  # from where to where a text is marked
 def cell(e, where=None, down=0, right=0):  # (row, column) of a cell, or what another one of its table holds
     t, i = parent(e), ask([(*e, ACC, 'GetIndexInParent', '', ())])[0]
     if not t or not i: return None

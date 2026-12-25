@@ -186,6 +186,7 @@ def text_of(ref_id, secs=2.0):  # all the text in a control. '' when it is empty
     try: t = asked(S.text, _find(ref_id)[0]); return None if t is None else t.replace('\r\n', '\n').replace('\r', '\n')
     except Eyes: return None
 NO_PRESS = ('soffice', 'libreoffice')  # these fell when a control was pressed from outside: only with the mouse
+WROTE = [0]  # when a text was last put into a field, which no key has done
 def act(ref_id, what, value=None, secs=2.0):
     """press, set (needs VALUE), focus, select (with VALUE: the entry of that name), expand, collapse, show, back. 'ok' once the program took it, or an Eyes error. That is not yet proof that anything happened"""
     if what not in ('press', 'set', 'focus', 'select', 'expand', 'collapse', 'show', 'back'): raise Eyes('INVALID_ARGS', f'"{str(what)[:40]}" is not something to do: press set focus select expand collapse show back')
@@ -204,6 +205,7 @@ def act(ref_id, what, value=None, secs=2.0):
             raise Eyes('ELEMENT_NOT_FOUND', 'that list has no such entry')
         return S.act(e, what, value)
     if not asked(work): raise Eyes('ACTION_NOT_SUPPORTED', SAYS['ACTION_NOT_SUPPORTED'])
+    if what == 'set': WROTE[0] = time.time()
     return 'ok'
 def mark_text(ref_id, first, last='', nth=1, secs=3.0):
     """Marks these words in a text, the NTH place where they stand; with LAST everything from FIRST to there. The marked text. None: this control has no text that can be marked; a number: only so often do they stand there."""
@@ -218,6 +220,9 @@ def mark_text(ref_id, first, last='', nth=1, secs=3.0):
         if not (m := re.compile(re.escape(last), re.I).search(t, z)): return 0
         z = m.end()
     return t[a:z] if asked(S.marks, e, a, z) else None
+def marked(ref_id):  # from where to where the text in it is marked, or None
+    try: return asked(S.marked, _find(ref_id)[0])
+    except Eyes: return None
 def cell(ref_id, at=None, down=0, right=0, secs=1.0):
     """What one cell of a table holds: the one in row and column AT, or the one so many rows further down and columns further right of this one. With at='where' the (row, column) of this one. None when that cannot be told"""
     try: return asked(S.cell, _find(ref_id)[0], at, down, right)
