@@ -82,8 +82,8 @@ def trace(d):
                 out[-1][1].append(w[0])
         last = p[-2] if len(p) > 1 else None; cur = p[-1]
     return out
-def direct(svg, W, H, Z=3):
-    root = ET.fromstring(re.sub(r' xmlns="[^"]*"', '', svg)); vb = [float(x) for x in root.get('viewBox').split()]; m = max(3, round(.02 * min(W, H))); s = min((W - 2 * m) / vb[2], (H - 2 * m) / vb[3]); ox, oy = (W - s * vb[2]) / 2 - s * vb[0], (H - s * vb[3]) / 2 - s * vb[1]
+def direct(svg, W, H, Z=3, m=None):  # M: the margin. A picture with a background of its own has none
+    root = ET.fromstring(re.sub(r' xmlns="[^"]*"', '', svg)); vb = [float(x) for x in root.get('viewBox').split()]; m = max(3, round(.02 * min(W, H))) if m is None else m; s = min((W - 2 * m) / vb[2], (H - 2 * m) / vb[3]); ox, oy = (W - s * vb[2]) / 2 - s * vb[0], (H - s * vb[3]) / 2 - s * vb[1]
     im = Image.new('RGB', (W * Z, H * Z), 'white'); d = ImageDraw.Draw(im)
     def go(e, M, p):
         p = {**p, **e.attrib}; t = matrix(e.get('transform')); M = [M[0] * t[0] + M[2] * t[1], M[1] * t[0] + M[3] * t[1], M[0] * t[2] + M[2] * t[3], M[1] * t[2] + M[3] * t[3], M[0] * t[4] + M[2] * t[5] + M[4], M[1] * t[4] + M[3] * t[5] + M[5]]
@@ -140,4 +140,7 @@ if __name__ == '__main__':
         ops = r['ops']; got = draw.preview(ops, W, H); got.save(HERE / f'preview_{name}.png'); want = direct(svg, W, H); want.save(HERE / 'work' / f'want_{name}.png'); share, n, off = compare(got, want); off.save(HERE / 'work' / f'off_{name}.png')
         k = [o[0] for o in ops]; count = ', '.join(f'{k.count(x)} {x}' for x in ('pen', 'stroke', 'bucket', 'fill'))
         check(f'{name}: right colour', share >= .97, f'{share:.4%}, {n} pixels wrong; {len(ops)} ops ({count}), {sum(len(o[1]) for o in ops if o[0] == "stroke")} points, {min(ms):.0f} ms'); check(f'{name}: no leak', not spills(ops, want, W, H), str(spills(ops, want, W, H))); check(f'{name}: few operations', len(ops) < 300); check(f'{name}: notes', not r['notes'], str(r['notes']))
+    edge = '''<svg viewBox="0 0 1536 864" width="1536" height="864"><rect width="1536" height="864" fill="#0e1838"/><path d="M0 540 C140 500 260 520 400 548 C560 578 700 520 880 530 C1100 540 1300 500 1536 530 L1536 640 L0 640 Z" fill="#57467c"/>
+<path d="M0 580 C180 552 320 572 480 588 C700 606 1000 560 1536 580 L1536 660 L0 660 Z" fill="#35345f"/><rect y="606" width="1536" height="140" fill="#1e3a4c"/><path d="M0 622 C200 606 380 616 560 612 L560 640 C360 646 180 640 0 652 Z" fill="#27495a"/><rect x="34" y="508" width="112" height="104" fill="#2d315f"/></svg>'''  # a narrow area that reaches the left edge: its neighbour there is not the last point of the row above
+    r = draw.plan(edge, 1536, 864); share, n, _ = compare(draw.preview(r['ops'], 1536, 864), direct(edge, 1536, 864, m=0)); check('a narrow area at the edge of the picture', share >= .97, f'{share:.4%}')
     print('all good' if not bad else f'{bad} BAD'); sys.exit(bool(bad))

@@ -1016,4 +1016,14 @@ if pc.WIN:
     sys32 = os.path.join(os.environ['SystemRoot'], 'System32'); check('which programs live in a terminal', [pc.in_console(os.path.join(sys32, n)) for n in ('cmd.exe', 'where.exe', 'notepad.exe', 'mmc.exe', 'nothing.exe')], [True, True, False, False, False]); check('one that only opens a console: the console is meant', [str(pc.leads_to(os.path.join(sys32, n))).lower().split('\\')[-1] for n in ('dcomcnfg.exe', 'control.exe', 'notepad.exe', 'mmc.exe')], ['comexp.msc', 'none', 'none', 'none'])
     reset(); H.apps = staticmethod(lambda: [('Notes', 'notes')]); check('and no website', pc.program_of('certmgr.msc')[0], 'certmgr'); pc.store(pc.NAMES, {'photos': 'onedrive.app'}); check('nor is a program whose file is called like one', pc.program_of('photos')[0], 'onedrive-app'); pc.NAMES.unlink(missing_ok=True); pc.MENU.unlink(missing_ok=True)
 
+# what breaks is told as what it is: words that are missing with the lines of the help about this command, a mistake of our own with its place. Never the whole help
+import re
+def told_(f, c):
+    try: f(); return ''
+    except Exception as e: return str(e) if isinstance(e, pc.Fail) else pc.broken(e, c)
+s_ = told_(lambda: pc.main(['click']), 'click'); check('a word is missing', ('missing in "pc click"' in s_, 'pc click APP NAME' in s_, 'pc library' in s_), (True, True, False))
+def breaks_(*a): return [][3]
+was_ = pc.drawn; pc.drawn = breaks_; reset(); s_ = told_(lambda: pc.main(['draw', 'paint'], '<svg/>'), 'draw'); check('our own mistake', ('itself failed: IndexError' in s_, bool(re.search(r'\w\.py:\d', s_)), 'pc library' in s_), (True, True, False))
+s_ = told_(lambda: pc.play([['draw', 'paint', pc.Block('<svg/>')]]), 'do'); check('and the step it happened in', ('step 1 of 1 (draw) stopped' in s_, 'itself failed: IndexError' in s_, 'pc library' in s_), (True, True, False)); pc.drawn = was_
+
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))

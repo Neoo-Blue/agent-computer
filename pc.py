@@ -3843,7 +3843,7 @@ def performed_(steps):
         kept(); news(before, g[-1][1][-1][1] if len(g[-1][1][-1]) > 1 else None)
         if bad := [(n, e) for n, _, e in r if e]:
             if any(isinstance(e, SystemExit) for _, e in bad): raise SystemExit(130)
-            raise stopped_(Fail('\n'.join(f'[{n}] {e if isinstance(e, Fail) else f"pc itself failed: {type(e).__name__}: {e}"}' for n, e in bad) + (f'\nThe other parts are done: {", ".join(n for n, _, e in r if not e)}' if len(bad) < len(r) else '') + (f'\nWhat follows after them was not begun' if k < len(groups) - 1 else '')), k, {(n, j): getattr(e, 'left', None) for j, (n, _, e) in enumerate(r) if e})
+            raise stopped_(Fail('\n'.join(f'[{n}] {e if isinstance(e, Fail) else broken(e, "")}' for n, e in bad) + (f'\nThe other parts are done: {", ".join(n for n, _, e in r if not e)}' if len(bad) < len(r) else '') + (f'\nWhat follows after them was not begun' if k < len(groups) - 1 else '')), k, {(n, j): getattr(e, 'left', None) for j, (n, _, e) in enumerate(r) if e})
     kept(); print(f'all in {time.time() - t0:.1f} s'); return done
 def blank():  # the table of a lane that has just begun
     STEPPED[:] = ['', set(), 0]; BROUGHT.clear()
@@ -4203,6 +4203,12 @@ def in_drawn(w, g, n, row):  # a slide: it tells nothing of its text. The place 
     H.settle(.03, .4); return out
 def where_(e):  # the last lines of our own code before a mistake, for whoever has to mend it
     import traceback; return [f'{pathlib.Path(q.filename).name}:{q.lineno}' for q in traceback.extract_tb(e.__traceback__)[-3:]]
+TAKES_APART = {'main', 'step', 'take', 'clip', 'loudness', 'dragged', 'opened_', 'started', 'started_', 'by_admin', 'looked'}  # they read the words of a command one by one: when these run out, some are missing
+def about(c): rows = re.findall(r'(?m)^  pc .*(?:\n   .*)*', __doc__); return '\n'.join(r for r in rows if re.search(rf'(?:pc |\||APP |/){re.escape(c)}\b', r)) or __doc__  # what the help says about this command
+def broken(e, c):  # what is told when something breaks that is not meant to: words that are missing, or the place in our own code. Never the whole help for a mistake of ours
+    import traceback; last = traceback.extract_tb(e.__traceback__)[-1]
+    if isinstance(e, IndexError) and last.name in TAKES_APART and pathlib.Path(last.filename).name == 'pc.py': return f'something is missing in "pc {c}":\n{about(c)}'
+    return f'pc itself failed: {type(e).__name__}: {e} ({", ".join(where_(e))})'
 class Again_(Exception): pass
 def stop_(text, left): e = Fail(text); e.left = left; return e
 def play(steps, note='', quiet=False):  # QUIET: one of several parts; what is there now is told when all of them have ended
@@ -4227,6 +4233,7 @@ def play(steps, note='', quiet=False):  # QUIET: one of several parts; what is t
             except Fail as e:
                 if maybe and e.code in ('NOT_THERE', 'OFF'): continue
                 r = e
+            except Exception as e: r = Fail(broken(e, t[0]))
             if isinstance(r, Fail) or r: store(LAST, [unsaid(x) for x in done]); news(before, None); raise stop_(f'step {i} of {len(steps)} ({t[0]}) stopped' + (f': {r}' if isinstance(r, Fail) else '') + '\nsteps before it are done', [['py', Block('\n'.join(q_[0].splitlines()[q_[1] - 1:]))], *steps[i:]] if t[0] == 'py' and (q_ := STOPPED.get(L.me().agent)) else steps[i - 1:])  # of a program only what stands from the line on that stopped
             continue
         try:
@@ -4249,7 +4256,7 @@ def play(steps, note='', quiet=False):  # QUIET: one of several parts; what is t
             if maybe and e.code in ('NOT_THERE', 'OFF'): print(f'{i} {"switched off" if e.code == "OFF" else "not there"}, left out: {" ".join(t)[:90]}'); continue
             if e.code == 'RESTARTED' and again(i, getattr(e, 'pid', None)): print(f'({e}; doing it once more from the start)'); return play([['open', *steps[0][1:]], *steps[1:]], None, quiet)
             store(LAST, [unsaid(x) for x in done]); news(before, t[1] if len(t) > 1 else None); raise stop_(f'step {i} of {len(steps)} ({shlex.join(t)}) stopped: {e}\nsteps before it are done{note or ""}', steps[i - 1:])
-        except Exception as e: store(LAST, [unsaid(x) for x in done]); raise stop_(f'step {i} of {len(steps)} ({shlex.join(t)}) stopped, pc itself failed: {type(e).__name__}: {e} ({", ".join(where_(e))})\nsteps before it are done', steps[i - 1:])
+        except Exception as e: store(LAST, [unsaid(x) for x in done]); raise stop_(f'step {i} of {len(steps)} ({shlex.join(t)}) stopped: {broken(e, t[0])}\nsteps before it are done', steps[i - 1:])
         unfolds[i] = t[0] == 'click' and UNFOLDED[0]; at_[i] = time.time()  # only a popup that came after this moment can have swallowed it
         done.append((load(PAST, []) or [[*t, role]])[-1] if t[0] in ('click', 'double', 'right') and role != 'admin' else [*t, role]); print(f'{i} {r}: {" ".join(t)[:90]}' + (f'  ({time.time() - s:.1f} s)' if time.time() - s > .45 else ''))
     store(LAST, [unsaid(x) for x in done]); learn_by_itself(); DIARY.clear(); print(f'{len(steps)} steps in {time.time() - t0:.1f} s'); news(before, steps[-1][1] if steps and len(steps[-1]) > 1 else None); return done
@@ -5827,9 +5834,8 @@ def called(a, text=None):
     ASKED_AT[L.me().agent] = time.time()
     try: shown(); DIARY.clear(); r = main(a) if text is None else main(a, text); well = not r; return r if isinstance(r, int) else 0
     except Fail as e: print(f'{e}', file=sys.stderr); return 1
-    except IndexError: print(__doc__, file=sys.stderr); return 2
     except SystemExit as e: return e.code if isinstance(e.code, int) else 1
-    except Exception as e: import traceback; print(f'pc itself failed: {type(e).__name__}: {e}\n' + ''.join(traceback.format_tb(e.__traceback__)[-2:]), file=sys.stderr); return 1
+    except Exception as e: s = broken(e, a[0] if a else ''); print(s, file=sys.stderr); return 2 if s.startswith('something is missing') else 1
     finally:
         if NAT and H.SHUT: latin_off()
         if not L.me().left():  # nobody listens to a call that was cut off: what there is to be told is told the next time
