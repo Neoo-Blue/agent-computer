@@ -1111,7 +1111,8 @@ class Paint:
     ALL = False  # it has colours of its own: only the others are put on the card
     tells = False  # which colour it draws with
     by = 6  # so exactly
-    def __init__(s, E, H, h, Fail, press, fill, want=None): s.want = want; s.E, s.H, s.h, s.Fail, s.press, s.fill = E, H, h, Fail, press, fill; s.last = None; s.held = [None, None, None]; s.own = {}; s.mixed = 0; s.card = {}; s.off = [0, 0]; s.slow = 0; s.pause = lambda: False; s.look()
+    mixed = 0  # how many colours were mixed
+    def __init__(s, E, H, h, Fail, press, fill, want=None): s.want = want; s.E, s.H, s.h, s.Fail, s.press, s.fill = E, H, h, Fail, press, fill; s.last = None; s.held = [None, None, None]; s.own = {}; s.card = {}; s.off = [0, 0]; s.slow = 0; s.pause = lambda: False; s.look()
     def look(s):
         t = s.E.tree(s.h); i = next((i for i, n in enumerate(t) if n['aid'] == 'PencilTool'), None); boxes = {}
         for k, n in enumerate(t): n['role'] == 'option' and boxes.setdefault(n['up'], []).append(k)
