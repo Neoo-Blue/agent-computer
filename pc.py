@@ -436,7 +436,7 @@ def matching(app, ws):  # the APP's windows, the one in front first; dialogs are
     return [*theirs_, *[w for w in m if w not in theirs_]]
 GOES_BY = TMP / 'goes-by.json'  # {a window: [the name under which it was opened, its process]}, where nothing on it says so: cmd is a window of the Windows Terminal
 OF_BROWSER = re.compile(r'(ctrl|control|alt|cmd|meta|win)\+|f(1|3|5|6|7|10|11|12)$', re.I)  # keys that mean the browser, and not the page in it
-def host_of(name):  # example.com, www.example.com/page, https://example.com -> example.com. '' for what is no address
+def webhost(name):  # example.com, www.example.com/page, https://example.com -> example.com. '' for what is no address
     h = urllib.parse.urlsplit(name if '://' in name else 'https://' + name).hostname or ''; return h.lower().removeprefix('www.') if HOST.fullmatch(h.lower()) and not re.search(r'\.(exe|app|txt|md|py|docx?|xlsx?|pptx?|pdf|png|jpe?g|csv|json|html?)$', h, re.I) else ''
 def pages_in(w):  # the pages that are to be seen in this window of a browser, the largest first: the one it shows, and those that lie in it as a part. An advertisement is one of these: [(address, left, top, right, bottom)], in points of the window
     try: d = [n for n in E.find(w['hwnd'], 'RootWebArea', most=40, by='AutomationId') if 'offscreen' not in n['states'] and n.get('value') and n.get('bounds')]
@@ -490,7 +490,7 @@ def matched(app, ws):
     if not m and not is_program(q) and not runs(q):  # a window that only speaks of a program is not that program: the terminal of the agent may be called "Write a letter in Word"
         for fits_ in (lambda w: whole(clean(w['title'])), lambda w: len(q) > 3 and re.search(r'(?<!\w)' + re.escape(q), clean(w['title']))):
             if m := [w for w in ws if fits_(w)]: break
-    if not m and NAT and (h_ := host_of(str(app))): m = [w for w in ws if short(w) in BROWSERS and host_of(page_in(w)) == h_]; by = 'site' if m else by  # playsnake.org: the window in which that website lies in front
+    if not m and NAT and (h_ := webhost(str(app))): m = [w for w in ws if short(w) in BROWSERS and webhost(page_in(w)) == h_]; by = 'site' if m else by  # playsnake.org: the window in which that website lies in front
     if by == 'title' and m and NAT:  # "untitled" was the window of an editor a moment ago; now that one has another title, and only a drawing program shows an "Untitled"
         was, seen = MEANT.get(q, (None, ())); same_ = [w for w in m if w['pid'] == was]
         if same_: m = same_
@@ -4872,14 +4872,14 @@ def opened_(a):
     return 'started, but no window yet: pc see'
 def here_too(name):  # a game on a website is opened in pc's own browser: there it can be told where on the page the game is, and no tab of the person's is touched. (what to tell, the website it has come to)
     import urllib.request; browser(); url = name if '://' in name else 'https://' + name; r = own_page(name)
-    if r: return r, host_of(name)
+    if r: return r, webhost(name)
     q = urllib.request.Request(f'http://127.0.0.1:{PORT}/json/new?' + urllib.parse.quote(url, safe=':/?&=#%+,;@!*'), method='PUT'); t = json.loads(urllib.request.urlopen(q, timeout=8).read()); store(MADE_, {**dict(list(load(MADE_, {}).items())[-300:]), t['id']: round(time.time())}); end = time.time() + 15; since = None
     while time.time() < end:
         wanted(); v = next((x for x in json.loads(net(f'http://127.0.0.1:{PORT}/json', secs=1).read()) if x['id'] == t['id']), None)
         if v and v['url'].startswith('http') and (asked_page(v, 'document.readyState') == 'complete'): since = since or time.time()
         if since and time.time() - since > .6: break
         nap(.1, True)
-    v = v or t; NOPOP.exists() or asked_page(v, NO_WEB); PAGE_IN.clear(); r = own_page(v['url']); return r or f'open: {v["url"][:80]}', host_of(v['url']) or host_of(name)
+    v = v or t; NOPOP.exists() or asked_page(v, NO_WEB); PAGE_IN.clear(); r = own_page(v['url']); return r or f'open: {v["url"][:80]}', webhost(v['url']) or webhost(name)
 def own_page(name):  # a website that is open in the browser of pc already: brought to the front, and the next pc web goes on in it. Any other one opens where the person opens theirs
     url = urllib.parse.urlsplit(name if '://' in name else 'https://' + name); host = lambda h: (h or '').lower().removeprefix('www.')
     try: tabs = json.loads(net(f'http://127.0.0.1:{PORT}/json', secs=.5).read()) if browser_pid() else []
@@ -5684,7 +5684,7 @@ def py(code):  # a small program with the same words, for what has to look and a
         """Learns a game in a quarter of a minute and plays it from then on, by itself: opens it, gets past its title, finds out which figure goes where the keys or the pointer say, what is good and what is bad; meanwhile it looks up on the web which keys there are. A board is handed over as rows of letters, and whatever it does not understand as a picture. The second time it begins at once.
         WANT: 'stop', or what somebody who sees the picture knows better: click=320,240 or key=enter (how it begins: a place in the picture), good=3,#ffcc00 bad=5 (numbers from the picture, or colours), keys="x ctrl", and in words what is to be looked up."""
         import pc_learn as N
-        t0 = time.perf_counter(); hint, rest = {}, []; whole, app = app, NAT and host_of(app) or app  # playsnake.org/play: it goes by its website from now on
+        t0 = time.perf_counter(); hint, rest = {}, []; whole, app = app, NAT and webhost(app) or app  # playsnake.org/play: it goes by its website from now on
         for x in shlex.split(want): k, _, v = x.partition('='); (hint.update({k: v}) if v and k in ('good', 'bad', 'keys', 'click', 'key') else rest.append(x))
         want = ' '.join(rest); those = lambda v: [tuple(int(x[i:i + 2], 16) for i in (0, 2, 4)) if len(x) == 6 else int(x) for x in re.findall(r'#?([0-9a-fA-F]{6}|\d+)\b', v or '')]; good, bad = those(hint.get('good')), those(hint.get('bad'))
         lead_ = [('click', tuple(int(v) for v in re.findall(r'\d+', hint['click'])[:2]))] if len(re.findall(r'\d+', hint.get('click', ''))) > 1 else []; lead_ += [('key', hint['key'].lower())] if hint.get('key') else []
@@ -5706,9 +5706,9 @@ def py(code):  # a small program with the same words, for what has to look and a
             answer(on, g, t0 + 11, 2.5 if lead_ else 0); g.stage == 'plays' and keep_game(app, g); show(g.shown(), app, points=True); return
         try: w = mine(app)
         except Fail:
-            if NAT and host_of(app):
+            if NAT and webhost(app):
                 say_, at_ = here_too(whole); print(say_)
-                if at_ != host_of(app): print(f'(it goes by {at_}: pc play {at_})'); app = at_
+                if at_ != webhost(app): print(f'(it goes by {at_}: pc play {at_})'); app = at_
                 w = mine(app)
             else:
                 print(opened([app])); w = OPENED.get(app) or mine(app)
@@ -5952,9 +5952,9 @@ def py(code):  # a small program with the same words, for what has to look and a
             def win(s):  # the window of the game. A click that was meant for it may have opened a page of others over it: that one goes away again, and the game comes back
                 try: return mine(app)
                 except Fail as e:
-                    if e.code != 'NOT_THERE' or not host_of(app): raise
+                    if e.code != 'NOT_THERE' or not webhost(app): raise
                     if not own_page(app): raise
-                    now_ = s.pages_(); [net(f'http://127.0.0.1:{PORT}/json/close/{i}', secs=1).read() for i, u in now_.items() if s.tabs is not None and i not in s.tabs and host_of(u) != host_of(app)]; near_.pop(app, None); rest_(.35); return mine(app)
+                    now_ = s.pages_(); [net(f'http://127.0.0.1:{PORT}/json/close/{i}', secs=1).read() for i, u in now_.items() if s.tabs is not None and i not in s.tabs and webhost(u) != webhost(app)]; near_.pop(app, None); rest_(.35); return mine(app)
             def pages_(s):
                 try: return {t['id']: t['url'] for t in json.loads(net(f'http://127.0.0.1:{PORT}/json', secs=.5).read()) if t.get('type') == 'page'} if browser_pid() else {}
                 except (OSError, ValueError): return {}
