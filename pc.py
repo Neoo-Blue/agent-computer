@@ -1,5 +1,5 @@
 """pc: one command for an AI agent to use this computer (Windows, macOS, Linux).
-  pc open PROGRAM|FILE|FOLDER [ARG]   start it, and hand over everything it can do with the keys for it: learned in seconds the first time, known at once ever after. ms-settings:display opens that page of the Settings
+  pc open PROGRAM|FILE|FOLDER|SITE.com [ARG]   start it, and hand over everything it can do with the keys for it: learned in seconds the first time, known at once ever after. ms-settings:display opens that page of the Settings
   pc see [APP] [WORD]        open windows; with APP, its controls (filter by WORD)
   pc click APP NAME|X,Y      press a control by name, a word on the picture, or a point in the APP's picture (+X,Y: on the last part of it that was shown enlarged; screen X,Y: on the picture of the whole screen)
   pc double|right APP NAME   double click, right click      pc click APP NAME ctrl   with ctrl or shift held, to choose several; also middle, triple
@@ -1521,10 +1521,11 @@ def walked(w, secs=16):  # goes once through all tabs and menus and notes what i
     told_ = not WIN and getattr(H.S, 'kit', lambda h: '')(w['hwnd']) in ('GAIL', 'gtk', 'Qt') and not bare(t)  # GTK and Qt tell what menus there are
     if not (old or ribbon or menus_ or told_) and short(w) not in BROWSERS and sum(c['role'] in ('button', 'menuitem', 'tab', 'listitem', 'option') and bool(c.get('name')) for c in t) < 12: menus_ = drawn_menus(w, keep, end)  # nothing in it has a name: its menus may be to be seen all the same
     return kept_(tabs=tabs_, menus=menus_, secs=round(secs - end + time.time(), 1))
-WEB_FACE = r'''(() => {const seen=new Set(),out=[],keys=/(?:ctrl|cmd|⌘|alt|⌥|shift|⇧|meta)[^\s,;)]*(?:\s?\+\s?[^\s,;)]+)*|^F\d+$|^[A-Z0-9?]$/i;
+WEB_FACE = r'''(() => {const USE='button,[role],a[href],input,select,textarea,[contenteditable=true],summary,[aria-keyshortcuts],[data-tooltip]',seen=new Set(),out=[],keys=/(?:ctrl|cmd|⌘|alt|⌥|shift|⇧|meta)[^\s,;)]*(?:\s?\+\s?[^\s,;)]+)*|^F\d+$|^[A-Z0-9?]$/i;
 const say=e=>{let s=(e.getAttribute('aria-label')||e.getAttribute('data-tooltip')||e.getAttribute('data-title')||e.title||'').trim();if(!s){const c=e.cloneNode(true);c.querySelectorAll('kbd,svg,style,script,[aria-hidden=true]').forEach(x=>x.remove());s=(c.innerText||c.textContent||e.value||e.placeholder||e.name||'')}return s.replace(/\s+/g,' ').trim()};
 const roots=[document];for(let i=0;i<roots.length;i++)roots[i].querySelectorAll('*').forEach(e=>{if(e.shadowRoot)roots.push(e.shadowRoot)});
-for(const r of roots)for(const e of r.querySelectorAll('button,[role=button],[role^=menuitem],[role=tab],[role=switch],[role=checkbox],[role=radio],[role=option],a[href],input:not([type=hidden]),select,textarea,[contenteditable=true],summary,[aria-keyshortcuts],[data-tooltip]')){
+for(const r of roots)for(const e of r.querySelectorAll('button,[role=button],[role^=menuitem],[role=tab],[role=switch],[role=checkbox],[role=radio],[role=option],a[href],input:not([type=hidden]),select,textarea,[contenteditable=true],summary,[aria-keyshortcuts],[data-tooltip],[title]')){
+ if(e.title&&!e.matches(USE)){const q=e.getBoundingClientRect();if((e.innerText||'').trim()||e.parentElement&&e.parentElement.closest(USE)||e.querySelector(USE)||q.width<8||q.height<8||q.width>96||q.height>96||/^(IFRAME|ABBR|SVG|TIME)$/i.test(e.tagName))continue}
  let n=say(e);if(!n||n.length>60)continue;const k=e.getAttribute('aria-keyshortcuts')||[...e.querySelectorAll('kbd')].map(x=>x.textContent.trim()).join('+')||((n.match(/[(\[—–-]\s*([^()\[\]]{1,18})[)\]]?$/)||[])[1]||'');
  const g=e.closest('[role=menu],[role=menubar],[role=toolbar],[role=tablist],[role=dialog],nav,header,footer,aside,form,[role=navigation],[role=region],section');const b=e.getBoundingClientRect(),v=b.width>1&&b.height>1&&getComputedStyle(e).visibility!='hidden';
  const role=e.getAttribute('role')||({A:'link',INPUT:e.type=='checkbox'?'box':/button|submit|reset/.test(e.type)?'button':'field',TEXTAREA:'field',SELECT:'list',SUMMARY:'button'})[e.tagName]||(e.isContentEditable?'field':'button');const id=n+'|'+role;if(seen.has(id))continue;seen.add(id);out.push([n,role,g?(g.getAttribute('aria-label')||g.getAttribute('role')||g.tagName.toLowerCase()).slice(0,30):'',keys.test(k)?k.slice(0,30):'',v])}
@@ -1550,7 +1551,7 @@ def web_way(what, url):  # behind which menus of a page this lies
     e = map_of('web_' + site(urllib.parse.urlsplit(url).hostname or '')).get('items', {}).get(clean(what)); return [s for s, r in e[2] if r == 'menuitem'] if e else []
 def web_face(app, name, want=''):  # a page as a program: everything that can be pressed on it, with its keys, and what it shows when it is asked for its shortcuts with ?
     import pc_learn as N, pc_web as W; W.Fail = Fail; W.STOP[0] = wanted
-    b = W.Browser(PORT, dress=dress(browser()['Browser']))
+    b = W.Browser(PORT, dress=dress(browser()['Browser'])); W.FREE[0] = stayed; stayed()
     try:
         f = W.helpers(b, lambda *a: None, None, None, str(TMP)); url = name if re.match(r'https?://', name) else 'https://' + name; path_ = lambda u: urllib.parse.urlsplit(u)[2:4]; here_ = next((t for t in f['list_tabs']() if site(urllib.parse.urlsplit(t.get('url') or '').hostname or '') == app[4:] and (path_(url) in (('', ''), ('/', '')) or path_(url) == path_(t['url']))), None)
         if here_: f['switch_tab'](here_.get('targetId') or here_.get('id'))
@@ -1678,12 +1679,13 @@ def program_of(name):  # (its key, its window when it is open)
     q = clean(name).removesuffix('.exe'); k = KNOWN.get(q, load(NAMES, {}).get(q, re.sub(r'\.(msc|cpl)$', '', q))); import pc_learn as N  # its window says certmgr, not certmgr.msc
     try: open_ = any(short(v) not in BROWSERS and q in re.split(r' [-|\u2013\u2014] ', bare_title(v)) for v in windows())
     except Fail: open_ = False
-    if not open_ and not is_program(q) and q not in load(NAMES, {}).values() and HOST.fullmatch(name.lower()) and not re.search(r'\.(exe|txt|rtf|md|csv|json|xml|html?|log|pdf|docx?|xls[xmb]?|pptx?|od[tsp]|png|jpe?g|gif|svg|psd|tiff?|mp[34]|zip|msc|cpl)$', name.lower()): return 'web_' + site(name), None  # never the name of a file or of an open document
+    if not open_ and not is_program(q) and q not in load(NAMES, {}).values() and HOST.fullmatch(name.lower()) and not NO_SITE.search(name.lower()): return 'web_' + site(name), None  # never the name of a file or of an open document
     try: w = main_of(window(name)); return k if k in BROWSERS else key_of(w), w  # "chrome" is the program. Which page it shows at the moment is nobody else's business
     except Fail as e:
         a = key_of({'app_name': k + EXE * (k != q)})  # the file of a program may be called like a website: Photos is OneDrive.App.exe
         if NAT and k not in N.KEYS and not is_program(q) and not any(load(d / f'{a}.json', None) for d in (KNOW, MAPS)) and not any(pick(start_apps(x), name) for x in (False, True)) and not on_disk(q): raise (e if e.code != 'NOT_THERE' else Fail(f'"{name}" is neither open nor the name of a program here, so it is not looked up: it may be somebody\'s document. Name the program, or a website as github.com')) from None
         return a, None
+NO_SITE = re.compile(r'\.(exe|txt|rtf|md|csv|json|xml|html?|log|pdf|docx?|xls[xmb]?|pptx?|od[tsp]|png|jpe?g|gif|svg|psd|tiff?|mp[34]|zip|msc|cpl)$')  # it looks like the name of a website, and is the one of a file
 def page(k, most=5200):  # everything that a program can do, as one page: every menu a line, with the keys
     g = {}; tops = {clean(e[2][0][0]) for e in k.get('items', {}).values() if e[2]}
     for n, r, way, key, let in k.get('items', {}).values():
@@ -3269,6 +3271,10 @@ def step(t, secs=3, redo=None):  # one step, with popups out of the way; returns
         except Fail: [arrives(n) for n in list(MEANWHILE)]
     if NAT and a and needs_admin(a[0]) and not (c == 'close' and not ((f_ := admin_there()) and (f_.close() or True))): return by_admin([c, *a]) or 'ok', 'admin'  # without the other one there is still the taskbar, which closes any window
     if c == 'type' and len(a) > 3 and a[2] in ('on', 'in', 'into'): a = [*a[:2], *a[3:]]; t = [c, *a]  # type APP TEXT into FIELD
+    if WIN and NAT and a and c in ('click', 'double', 'right', 'hover', 'drag', 'scroll', 'type', 'key', 'table'):  # a page that asks whether to leave it keeps the whole window from taking anything
+        try: shut_ = [v for v in matching(a[0], EVERY) if v.get('hwnd') and not H.U.IsWindowEnabled(v['hwnd'])]
+        except Fail: shut_ = []
+        if shut_ and any(v['pid'] == browser_pid() for v in shut_) and stayed(): windows()
     had = {v['id'] for v in EVERY}
     if NAT and a: brought('', list(EVERY)); q_ = clean(a[0]).removesuffix('.exe'); STEPPED[:] = [next((BROUGHT[v['id']] for v in EVERY if v['id'] in BROUGHT and (short(v) == q_ or q_ in clean(v['title']))), q_), had, time.time()]  # a step in such a window goes on with the program that has called for it
     target = a[2] if c == 'type' and len(a) > 2 else a[1] if c not in ('type', 'key', 'place') and len(a) > 1 and not re.fullmatch(r'#\d+|\+?\d+,\d+', a[1]) else None
@@ -4518,6 +4524,7 @@ def opened_(a):
         if len(a) > 1 and OPENED.get(n, v)['title'] != v['title']: continue  # it is called something else by now: somebody has worked in it
         if len(a) < 2: OPENED[a[0]] = v; H.front(v['hwnd']); return f'open: {short(v)} ({v["title"][:50]})'
         H.U.PostMessageW(v['hwnd'], 16, 0, 0); H.settle(.05, .6)  # one with a file is wanted: the empty one goes
+    if re.match(r'https?://[^/]', a[0], re.I) and len(a) < 2 or re.fullmatch(r'([\w-]+\.)+[a-z]{2,}(/\S*)?', a[0], re.I) and not NO_SITE.search(a[0].lower().split('/')[0]) and not os.path.exists(a[0]) and not is_program(a[0].lower()) and not any(clean(m['name']) == clean(a[0]) for m in start_apps()): return web_opened(a[0])
     within(a[0]); first = windows(); before = {w['id'] for w in first}
     if NAT:
         try: return started(a, before)
@@ -4546,6 +4553,10 @@ def opened_(a):
         try: return 'already open: ' + window(p.stem)['title']
         except Fail: pass
     return 'started, but no window yet: pc see'
+def web_opened(name):  # a website, in the browser of pc: the page that is open already, or a new one
+    import pc_web as W
+    url = name if '://' in name else 'https://' + name; surf(f'new_tab({url!r}); wait_for_load()'); b = HELD.get(asker()); at = next((t for t in b.tabs() if t['targetId'] == b.tab), None) if b else None
+    windows(); return 'open: ' + (f'{at["title"][:60]} ({at["url"][:90]}), in the browser of pc: pc web, or by the title of its window' if at else url)
 def real_path(go):  # shell:AppsFolder\\{number of a folder}\\name.exe is a file in that folder
     m = re.match(r'shell:AppsFolder\\(\{[-0-9A-F]+\})\\(.+)$', go, re.I); f = {'{6D809377-6AF0-444B-8957-A3773F02200E}': 'ProgramW6432', '{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}': 'ProgramFiles(x86)', '{F38BF404-1D43-42F2-9305-67DE0B28FC23}': 'SystemRoot'}
     if not m: return go
@@ -4952,7 +4963,7 @@ def my_words(say):  # the same words as in pc's own browser (pc_web.py), as far 
     def in_own(name):  # looking something up needs nobody who is signed in: that is done in pc's own browser
         def f(*a, **k):
             nonlocal own; import pc_web as W
-            d = dress(browser()['Browser']); own = browser_pid(); b = W.Browser(PORT, dress=d)
+            d = dress(browser()['Browser']); own = browser_pid(); W.FREE[0] = stayed; b = W.Browser(PORT, dress=d)
             try: return L.aside(W.helpers(b, say, None, None, str(TMP))[name], *a, **k)
             finally: b.w.shut()
         return f
@@ -5002,8 +5013,24 @@ def short_of_memory(least=1.2):  # is there less than so many gigabytes left? Th
     import ctypes as C
     class Told(C.Structure): _fields_ = [('size', C.c_ulong), ('load', C.c_ulong), *((n, C.c_ulonglong) for n in ('all', 'free', 'b', 'c', 'd', 'e', 'f'))]
     m = Told(C.sizeof(Told)); return bool(C.windll.kernel32.GlobalMemoryStatusEx(C.byref(m))) and m.free < least * 2 ** 30
+def stayed():  # a page of pc's own browser asks something ("Leave site?") in a window of its own, and nobody is there who waits for that: until it is answered the page does nothing, and the whole window takes no click. It is put away, which means no: the page stays as it is, and nothing is lost
+    if not (WIN and NAT) or not (pid := browser_pid()): return 0
+    n = 0; end = time.time() + 2
+    while time.time() < end:  # behind one of them another one may be waiting
+        hit = None
+        for h in E._handles():
+            if E._pid(h) != pid or not H.U.IsWindowVisible(h) or not H.U.GetWindow(h, 4) or not H.cls(h).startswith('Chrome_WidgetWin'): continue
+            try: t = E.tree(h, limit=60, secs=.6)
+            except Fail: continue
+            if 1 <= sum(c['role'] == 'button' and clean(c.get('name')) not in FRAME for c in t) <= 2 and not any(c['role'] in ('textfield', 'searchfield', 'textarea', 'document', 'webarea') for c in t): hit = h; break  # one with a field is left: it may be a password
+        if not hit: break
+        H.U.PostMessageW(hit, 0x10, 0, 0); n += 1; over = time.time() + .8
+        while H.U.IsWindow(hit) and H.U.IsWindowVisible(hit) and time.time() < over: time.sleep(.03)
+        time.sleep(.12)
+    if n: print('(a page of the browser asked whether to leave it, and nobody was waiting for that: it stays as it is)')
+    return n
 def connected(W, who, part=None, opens_=True):  # the connection of this agent, or of this part of a job, with a page of its own. A second program of the same agent at the same time gets one for itself, only for as long as it runs. Does it open no page, it means the one that is there
-    d = dress(browser()['Browser']); b = getattr(part, 'web', None) if part else HELD.get(who)
+    d = dress(browser()['Browser']); W.FREE[0] = stayed; stayed(); b = getattr(part, 'web', None) if part else HELD.get(who)
     if b and b.used: was = b.tab; b = W.Browser(PORT, dress=d); b.attach(b.make() if opens_ or not was else was); b.extra = True; return b
     if not b or b.dress != d or not b.alive():
         b = W.Browser(PORT, tabfile=None if part else TMP / f'tab-{__import__("zlib").crc32(who.encode()):08x}', dress=d); there_ = {t['targetId'] for t in b.tabs()}; last = lambda f: f.read_text().strip() if f.exists() else ''

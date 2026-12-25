@@ -16,6 +16,11 @@ P['names.html'] = '<title>N</title><p id=o></p>' + ''.join(f"""<button onclick="
 P['menus.html'] = '''<title>Menus</title><style>.m{display:none;position:absolute;top:30px;background:#eee}.m.on{display:block}</style><span class=b onclick="o('f')" role=button>File</span> <span class=b onclick="o('e')" role=button>Edit</span>
 <div class=m id=f><div><span>New...</span> <span>Ctrl + N</span></div><div><span>Open</span></div><div><span>Send to</span></div></div><div class=m id=e><div onclick="document.title='turned'"><span>Turn</span></div><div><span>Mirror</span></div></div>
 <script>function o(i){document.querySelectorAll('.m').forEach(x=>x.classList.toggle('on',x.id==i))};addEventListener('keydown',e=>e.key=='Escape'&&o(''))</script>'''
+P['keys.html'] = '''<title>Keys</title><textarea id=h style="position:absolute;left:-900px;width:5px;height:5px"></textarea><canvas id=c width=300 height=60 style="background:#eee" onclick="h.focus()"></canvas><input id=i aria-label=Plain><p id=o></p>
+<script>let s='',moved=0;h.addEventListener('keydown',e=>{if([37,38,39,40,46,33,34,35,36,45].includes(e.keyCode)){moved++;return}if(e.key.length==1&&!e.ctrlKey){s+=e.key;e.preventDefault()}if(e.key=='Enter')s+='/';o.textContent=s+' moved '+moved});
+i.addEventListener('keydown',()=>{document.title='keys in the field'})</script>'''
+P['tools.html'] = '''<title>Tools</title><style>i{display:inline-block;width:26px;height:26px;background:#ddd}</style><i title=Ellipse onclick="document.title='round'"></i><i title="Fill it" onclick="document.title='full'"></i>
+<p title="A long note about this text">Words that are read</p><abbr title="Light emitting diode">LED</abbr><div title="The whole board" style="width:700px;height:300px;background:#eee"></div>'''
 for f, h in P.items(): (T / f).write_text('<!doctype html><meta charset=utf-8>' + h, 'utf-8')
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
@@ -80,6 +85,10 @@ go(code('menus.html', 'print(click("File"))'), 'what a click has brought up is t
 go('print(see(most=9))', 'and see() names it first, with its keys', r'came up at the last click:\s+1 entry "New\.\.\." = Ctrl \+ N\s+2 entry "Open"\s+3 entry "Send to"\s+besides that:\s+4 button "File"')
 W.WAYS[0] = lambda what, url: ['Edit'] if what == 'Turn' else []
 go('press_key("Escape")\nprint(click("Turn"))\nprint(js("document.title"))', 'what lies in a menu is pressed by its name alone', 'turned'); go('print(click("Nowhere", .5))', 'and what lies in none is not there', 'nothing called .Nowhere'); W.WAYS[0] = lambda what, url: []
+go(code('tools.html', 'print(see())\nprint(click("Fill it"), js("document.title"))'), 'a small picture with a tip is a tool, a text or a board with one is none', r'^Tools\s+\S+\s+1 button "Ellipse"\s+2 button "Fill it"\s+clicked button "Fill it".*full$')
+# what draws its own text listens to the keys only: a line comes sign by sign, each with the key it lies on. The sign ( has the number of the key down
+go(code('keys.html', 'click_at_xy(100,40)\ntype_text("c: Circle((1, 2), 3) & 50% - \'x\'.")\npress_key("Enter")\nfor k in "(.)": press_key(k)\nprint(js("o.textContent"))'), 'a line for something that only listens to the keys', r"^c: Circle\(\(1, 2\), 3\) & 50% - 'x'\./\(\.\) moved 0$")
+go('click("Plain")\ntype_text("all at once (1)")\nprint(js("i.value"), "|", js("document.title"))', 'into a field it goes all at once', r'^all at once \(1\) \| Keys$')
 print('can:', W.can('new_tab("x"); js("1")'), W.can('solve_captcha()')); W.can('js("1")') and not W.can('solve_captcha()') or bad.append('can'); t = time.perf_counter(); [b.do('Runtime.evaluate', expression='1') for _ in range(50)]; print(f'one question to the page: {20 * (time.perf_counter() - t):.2f} ms')
 try: b.call('Browser.close', secs=2)
 except (W.Fail, OSError): pass
