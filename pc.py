@@ -3628,6 +3628,9 @@ def tabled(app, rows):  # a whole table from the cell with the cursor on, all at
                 if not H.paste(w['hwnd'], '\n'.join('\t'.join(r) for r in grid), there, 1.2, lambda had={v['id'] for v in windows()}: sorry(w, had)): break
                 if there(): return f'ok, {first} to {last}'
             else: raise Fail(f'the table did not get in: {last} is empty', sent=True)
+        if short(w) == 'gnumeric' and hasattr(H, 'S'):  # it completes what is typed from the cells above, and makes January out of Jan. What is pasted stays as it is
+            from html import escape; rows_ = ''.join('<tr>' + ''.join(f'<td>{escape(v.strip())}</td>' for v in r) + '</tr>' for r in grid)
+            if r := H.paste(w['hwnd'], '\n'.join('\t'.join(r) for r in grid), more={'text/html': f'<html><body><table>{rows_}</table></body></html>'.encode()}): H.settle(.05, .6); return f'ok, {len(grid)} rows' + ('' if r == 'taken' else not_seen(w, grid, .5))
         return by_keys(app, w, grid)
     for r in grid:  # no such cells here: one after the other
         for i, v in enumerate(r):
@@ -3635,7 +3638,17 @@ def tabled(app, rows):  # a whole table from the cell with the cursor on, all at
             take('key', [app, 'tab' if i < len(r) - 1 else 'return'], 3)
     return 'ok (cell by cell)'
 TICKS = {**dict.fromkeys(('yes', 'true', 'on', 'x', '\u2713', '\u2714', '\u662f', 'ja', 'oui', 's\u00ed', 'si', 'sim', '\u0434\u0430'), True), **dict.fromkeys(('no', 'false', 'off', '\u5426', 'nein', 'non', 'n\u00e3o', '\u043d\u0435\u0442'), False)}
+def not_seen(w, grid, share):  # what the window does not show of a table that has just gone in, when that is more than this SHARE of it
+    texts = [v.strip() for r in grid for v in r if len(same_words(v)) > 2 and clean(v) not in TICKS]
+    miss = texts; seen = ''
+    for look_ in (lambda: [f"{c.get('name')} {c.get('value')}" for c in tree(w)], lambda: [x['name'] for x in reads(w) if not x.get('part')]):  # what the program tells itself is quick to ask. The picture is only read when that is not enough
+        try: seen += ' ' + same_words(' '.join(look_()))
+        except Fail: pass
+        miss = [v for v in texts if same_words(v) not in seen and same_words(v)[:max(5, len(v) // 3)] not in seen and not any(len(same_words(p)) > 3 and same_words(p) in seen for p in v.split())]  # a narrow column cuts them off
+        if not miss: break
+    return f'; not to be read in the window now: {", ".join(repr(v[:30]) for v in miss[:6])}. Look whether they arrived' if miss and len(miss) > len(texts) * share else ''
 def by_keys(app, w, grid):  # the tables of all other programs, as a person fills them: a text, tab, a text, tab. What each cell holds is not asked one by one, the picture shows it at the end
+    from unicodedata import bidirectional
     h = w['hwnd']; mine = {v['id'] for v in EVERY}; word = H.cls(H.focus().focus).lower().startswith('_wwg') or MAC and re.search('microsoft word|libreoffice writer', f"{w['app_name']} {w['title']}".lower()) or not WIN and E.line_in_cell(); small = 60 * H.U.GetDpiForWindow(h) / 96; text_in = H.focus().focus; first = None; blind = moves = False; ticked = []
     def place():  # where the cursor stands on the screen: many grids move a small field from cell to cell, others only the line that blinks. (0, 0) where they do not tell
         f = H.focus(); x, y, _, t = H.frame(f.focus) if f.focus else (0, 0, 0, 0); return (f.focus, x, y) if 0 < t < small else (f.focus, x + f.rect.left, y + f.rect.top) if f.rect.left or f.rect.top else (f.focus, 0, 0)
@@ -3673,21 +3686,17 @@ def by_keys(app, w, grid):  # the tables of all other programs, as a person fill
             if not H.is_front(h): stopped(y, x)
             first = first or place()
             if v:
-                if clean(v) not in TICKS or not tick(v): H.signs(h, v)
+                if clean(v) not in TICKS or not tick(v): word and not WIN and E.put_in(v) or H.signs(h, v)
                 H.ask(H.focus().focus or h, 0, ms=400)
             if word and not WIN and last and y == len(grid) - 1: break  # tab in the very last cell would add a row
-            was, now = on('tab' if not last or word else 'return')
+            was, now = on('right' if word and not WIN and v and not any(bidirectional(ch) in ('R', 'AL') for ch in v) else 'tab' if not last or word else 'return')  # in a letter a tab also has the last word corrected, and salad becomes Salad. The arrow leads on from the end of the text just as well, but the other way round in Arabic
             if last and not word and len(r) > 1 and now[1] and first[1]:
                 k = 0
                 while abs(now[2] - was[2]) < 4 and now[1] > was[1] and k < 40 and H.is_front(h): was, now = on('tab'); k += 1  # this grid has more columns than the table
                 if now[1] == was[1] != first[1] and now[2] > was[2]: [H.tap(h, 'left') for _ in r[1:]]  # return has gone straight down here: back to the first column
     H.settle(.05, .6)
     if {v['id'] for v in windows()} - mine and not H.is_front(h): stopped(len(grid) - 1, len(grid[-1]) - 1)
-    texts = [v.strip() for r in grid for v in r if len(same_words(v)) > 2 and clean(v) not in TICKS]
-    try: seen = same_words(' '.join([x['name'] for x in reads(w) if not x.get('part')] + [f"{c.get('name')} {c.get('value')}" for c in tree(w)]))
-    except Fail: seen = ''
-    miss = [v for v in texts if same_words(v) not in seen and same_words(v)[:max(5, len(v) // 3)] not in seen and not any(len(same_words(p)) > 3 and same_words(p) in seen for p in v.split())]  # a narrow column cuts them off
-    return f'ok, {len(grid)} rows (cell by cell)' + (f', {sum(ticked)} boxes ticked' if ticked else '') + ('. A box to tick did not change: look at them' if ticked and not all(ticked) else '') + (f'; not to be read in the window now: {", ".join(repr(v[:30]) for v in miss[:6])}. Look whether they arrived' if miss and len(miss) > len(texts) * (.12 if blind else .5) else '')
+    return f'ok, {len(grid)} rows (cell by cell)' + (f', {sum(ticked)} boxes ticked' if ticked else '') + ('. A box to tick did not change: look at them' if ticked and not all(ticked) else '') + not_seen(w, grid, .12 if blind else .5)
 def scrolled(app, way='down', much=None, over=None):  # where the pointer is of no use the middle of the window is taken, or OVER: a point, or something by its name
     if not NAT: raise Fail('pc scroll works only where pc has eyes and hands of its own: not under Wayland, and not in a terminal that has no right to it. Use keys: pagedown, or cmd+down on a Mac')
     ways = {'up': 1, 'down': -1, 'left': -1, 'right': 1, 'in': 1, 'out': -1, 'top': 200, 'bottom': -200}; far = way in ('top', 'bottom'); much = str(much or (1 if way in ('in', 'out') else 5))

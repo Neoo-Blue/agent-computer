@@ -414,9 +414,9 @@ class Was(dict): pass
 def kept(most=200_000_000, secs=1.0): k = S.kept(most, secs); return None if k is None else Was(k)  # everything on the clipboard, or None when it cannot be kept whole
 def put(things): return S.lay(dict(things)) if things else S.clear()
 def free_board(most=0): pass  # nobody can hold it here
-def paste(h, text, arrived=None, secs=.8, refused=None, same=None):  # False: not possible without losing what is on the clipboard
+def paste(h, text, arrived=None, secs=.8, refused=None, same=None, more=None):  # False: not possible without losing what is on the clipboard. MORE: the same in other forms as well, {kind: bytes}
     was = kept(); text = text.replace('\r\n', '\n')
-    if was is None or not S.lay({**S.as_text(text), **S.SECRETLY}): return False
+    if was is None or not S.lay({**S.as_text(text), **(more or {}), **S.SECRETLY}): return False
     try:
         n = S.handed(h)
         if not press(h, 'ctrl+shift+v' if not MAC and re.search('term|konsole|kitty|alacritty', cls(h).lower()) else 'ctrl+v'): return False
@@ -428,7 +428,7 @@ def paste(h, text, arrived=None, secs=.8, refused=None, same=None):  # False: no
             if got and calm > 2 and now - got > (.5 if arrived else .06): break  # it has it, whatever it made of it
             if t > (secs if arrived else 1.2) and calm > 6 and not got or t > 12: break
     finally: put(was)
-    return True
+    return 'taken' if got else True
 class Lent:  # the clipboard for several texts one after the other: kept once and put back once. What the person copies meanwhile is what they get back
     def __init__(s): s.was = s.mine = None; s.at = 0
     def put(s, text):  # False: not possible without losing what is on it

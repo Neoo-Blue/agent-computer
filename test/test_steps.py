@@ -42,6 +42,7 @@ class E:
     def _parts(h): return []
     def _long(h, many=300): return []
     def line_in_cell(): return False
+    def put_in(text): return False
     def drawn_in(h): return []
     SAFE = [False]; PRESSED = ['']; AFTER = {}; OURS = [lambda: True]
     def now(ref, secs=1.0): w, c = by_ref(ref); return {**c.node(), 'value': f'{c.value} {getattr(c, "hits", 0)}'} if c else None  # what was pressed looks different afterwards, unless it is deaf
@@ -998,17 +999,21 @@ check('done once more it keeps its number, and is the newest', ([j['n'] for j in
 def filled_(letter, rows=3, cols=2):
     cells = [[''] * cols for _ in range(rows)]; at_ = [0, 0]; w = Window('pages', 'Plan', Control('document', 'text', 60)); reset(w); PC.cursor = w.c[0]; kept_ = pc.WIN, {n: H.__dict__[n] for n in ('focus', 'frame', 'tap', 'signs')}
     def tap(h, k):
-        if k == 'return' and letter: cells[at_[0]][at_[1]] += '|'
-        elif k == 'return' or k == 'tab' and at_[1] == cols - 1: at_[:] = at_[0] + 1, 0
-        elif k == 'tab': at_[1] += 1
+        if k == 'return' and letter: cells[at_[0]][at_[1]] += '|'; return
+        if k == 'tab' and letter: cells[at_[0]][at_[1]] = cells[at_[0]][at_[1]].capitalize()  # it corrects what was typed
+        at_[:] = (at_[0] + 1, 0) if k == 'return' or at_[1] == cols - 1 else (at_[0], at_[1] + 1)
         if at_[0] == len(cells): cells.append([''] * cols)
     def signs(h, t, gap=0): cells[at_[0]][at_[1]] += t
     H.focus, H.frame, H.tap, H.signs = staticmethod(lambda: types.SimpleNamespace(focus=1, flags=0, rect=types.SimpleNamespace(left=100 + 80 * at_[1], top=100 + 20 * at_[0]))), staticmethod(lambda h: (0, 0, 0, 0)), staticmethod(tap), staticmethod(signs)
     pc.WIN = False; E.line_in_cell = staticmethod(lambda: letter)
-    try: pc.by_keys('pages', w.row(), [['Day', 'Hours'], ['Monday', '8 to 2'], ['Tuesday', '']])
+    try: pc.by_keys('pages', w.row(), [['Day', 'Hours'], ['anna', 'salad'], ['Ben', '']])
     finally: pc.WIN = kept_[0]; E.line_in_cell = staticmethod(lambda: False); [setattr(H, n, v) for n, v in kept_[1].items()]
     return [r for r in cells if any(r)], len(cells)
-check('a table in a letter', filled_(True), ([['Day', 'Hours'], ['Monday', '8 to 2'], ['Tuesday', '']], 3)); check('and in a sheet', filled_(False)[0], [['Day', 'Hours'], ['Monday', '8 to 2'], ['Tuesday', '']])
+check('a table in a letter', filled_(True), ([['Day', 'Hours'], ['anna', 'salad'], ['Ben', '']], 3)); check('and in a sheet', filled_(False)[0], [['Day', 'Hours'], ['anna', 'salad'], ['Ben', '']])
+if sys.platform != 'win32':  # a sheet that completes what is typed makes January out of Jan when January stands above it: it gets the table whole
+    w_ = Window('gnumeric', 'Book', Control('document', 'sheet', 60)); reset(w_); got_ = []; kept_ = H.__dict__['paste']; H.paste = staticmethod(lambda h, t, *a, **k: got_.append((t, k['more']['text/html'].decode())) or 'taken')
+    try: check('a sheet that completes what is typed', (pc.tabled('gnumeric', ['Month|Sales', 'Jan|<5>']), got_[0][0], '<td>Jan</td><td>&lt;5&gt;</td>' in got_[0][1]), ('ok, 2 rows', 'Month\tSales\nJan\t<5>', True))
+    finally: H.paste = kept_
 # keys that the desktop keeps for itself never reach a window: the command is pressed by its name, and when nobody knows one that is said
 w_ = Window('pages', 'Letter', Control('document', 'text', 60)); reset(w_); kept_ = pc.WIN, pc.map_of, pc.press, pc.quicker; pc.WIN = False; H.to_desktop = staticmethod(lambda k: k.lower() in ('ctrl+f12', 'ctrl+f11')); by_name_ = []
 pc.map_of = lambda k: {'items': {'insert table...': ['Insert Table...', 'menuitem', [['Table', 'menuitem']], 'ctrl+f12', ''], 'bold': ['Bold', 'menuitem', [['Format', 'menuitem']], 'ctrl+b', '']}}; pc.press = lambda verb, app, name, *a: by_name_.append(name) or ('ok (it says "Insert Table...") (found by Table)', 'menu')

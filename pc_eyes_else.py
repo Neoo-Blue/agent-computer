@@ -281,6 +281,10 @@ def line_in_cell():  # is the cursor in a line of text that lies in a cell, as i
     n = focused()
     try: e = n and n['ref_id'] and asked(S.parent, n['ref_id'].element); return bool(e and n['role'] in ('textfield', 'textarea') and (r := asked(lambda: S.look([e], False, .5, (0, 0), True))[0][0]) and r['role'] == 'cell')
     except Eyes: return False
+def put_in(text):  # into the line of text that has the cursor, as one piece: typed, a program that corrects makes Fruit salad of fruit salad. False: that is not possible there
+    n = focused()
+    try: return bool(n and n['ref_id'] and asked(S.insert, n['ref_id'].element, text))
+    except Eyes: return False
 def inside(ref_id, secs=1.0, most=80):  # what lies in a control: the line to type into of a list, the entries of an open one
     e, h = _find(ref_id)
     try: r = asked(lambda: _walk([e], h, max(most, 200), time.monotonic() + secs, everything=True, menus=True))
