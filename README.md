@@ -1,8 +1,8 @@
 <h1><picture><source media="(prefers-color-scheme: dark)" srcset="docs/header-dark.svg"><img src="docs/header-light.svg" width="100%" alt="agent-computer"></picture></h1>
 
-[简体中文](README.zh-CN.md) · [Install](#install-on-windows) · [Safety](#safety) · [What does not work yet](#what-does-not-work-yet) · [Commands](docs/commands.md) · [Measurements](docs/measured.md)
+[简体中文](README.zh-CN.md) · [Install](#install) · [Safety](#safety) · [What does not work yet](#what-does-not-work-yet) · [Commands](docs/commands.md) · [Measurements](docs/measured.md)
 
-**Hands and eyes for your AI agent, on your own Windows computer.** With one command, `pc`, your agent uses the programs you already have: it sees the screen, clicks, types, drags and draws. Many steps go out in one call, so the model does not have to think before every click.
+**Hands and eyes for your AI agent, on your own computer: Windows, and new, Mac and Linux.** With one command, `pc`, your agent uses the programs you already have: it sees the screen, clicks, types, drags and draws. Many steps go out in one call, so the model does not have to think before every click.
 
 For Claude Code, Codex, Antigravity, Hermes Agent and [most others](#works-with-your-agent). Measured with Claude Code so far.
 
@@ -14,19 +14,23 @@ A fresh agent got this request, and [the rules of the recording](docs/measured.m
 
 The strip below the film shows the clock, and how much faster than real time it runs. Where something is left out, the clock jumps.
 
-## Install on Windows
+## Install
 
-In PowerShell:
+On Windows 11, in PowerShell:
 
 ```powershell
-git clone https://github.com/Neoo-Blue/agent-computer; cd agent-computer
-powershell -ExecutionPolicy Bypass -File install.ps1
+irm https://github.com/Neoo-Blue/agent-computer/releases/latest/download/install.ps1 | iex
 ```
 
-<!-- release: as soon as the newest release has what stands on this page, only this line stands in the box above, and this paragraph goes:
-irm https://github.com/Neoo-Blue/agent-computer/releases/latest/download/install.ps1 | iex -->
+On a Mac, or on Linux with X11, in a terminal, without `sudo`:
 
-This needs [Git](https://git-scm.com). The published version, 0.2.1, is older: it lacks most of what you see here, and it does not ask you before it pays or sends on a web page. With the next one a single line will do.
+```sh
+curl -fsSL https://github.com/Neoo-Blue/agent-computer/releases/latest/download/install.sh | sh
+```
+
+**On a Mac** the system wants two permissions from you, for the program your agent runs in, such as Terminal: *System Settings > Privacy & Security > Accessibility*, and *Screen & System Audio Recording*. Then run `pc sleep`, close that program completely and start it again. `pc check` says what is still missing, and for which program.
+
+**On Linux** `pc` works on X11 only. On Wayland choose a session called "Xorg" or "X11" at the login screen, if your system has one. Packages that are missing are named by the installer; it installs them itself only where no password is needed.
 
 Then open a **new** terminal, start your agent there, and say what you want. An agent with a window of its own, such as the ChatGPT app, has to be closed completely and started again. For example:
 
@@ -37,11 +41,11 @@ There is nothing to learn: the agent reads [its guide](skill/SKILL.md) by itself
 > [!WARNING]
 > The agent then works on your real computer, with your rights. A window asks you before it presses a button that `pc` knows, by its words, to pay, send or delete. Nothing asks you before keys, such as Enter in a chat, before code, or when a button says something else. Please read [Safety](#safety) before the first real job.
 
-- **You need** Windows 11, an agent, and for web pages Chrome or Edge. No administrator rights.
-- **It writes** the folder `.pc` into your user folder, its guide into the folders where your agents look for guides, and one entry into your user `PATH`. You can read [the script](install.ps1) first.
+- **You need** Windows 11, a Mac or Linux with X11 ([how far each is](#where-it-runs)), an agent, and for web pages Chrome or Edge, on Mac and Linux also Chromium or Brave. No administrator rights, except for missing packages on Linux.
+- **It writes** the folder `.pc` into your user folder, its guide into the folders where your agents look for guides, and one entry into your user `PATH`. On Mac and Linux the command lies in `~/.local/bin`, and the start files of your shell get a line for the `PATH` if they need one. You can read [install.ps1](install.ps1) or [install.sh](install.sh) first.
 - **It updates itself** once a day, while nobody is using it. `pc update` does it now, `pc update off` stops it.
-- **Nothing starts with Windows.** After a call `pc` waits in the background, and ends after half an hour without work.
-- **To remove it:** `pc admin off` if you had turned that on, then `pc agents off` and `pc sleep`. Close the browser window that `pc` has opened, and delete the folder `.pc` and the entry in `PATH`. Versions up to 0.2.1 also made a folder `.agent-desktop`.
+- **Nothing starts with the computer.** After a call `pc` waits in the background, and ends after half an hour without work.
+- **To remove it:** `pc admin off` if you had turned that on, then `pc agents off` and `pc sleep`. Close the browser window that `pc` has opened, and delete the folder `.pc` and the entry in `PATH`. On Mac and Linux also delete `~/.local/bin/pc` and the line that ends in `# for pc` in the start files of your shell. Versions up to 0.2.1 also made a folder `.agent-desktop`.
 
 ## Works with your agent
 
@@ -200,8 +204,8 @@ An agent with `pc` can do on your computer what you can do. There is no sandbox 
 | **Windows Server 2025, 2022** | Tested by GitHub, the older one with fewer tests |
 | **Windows 10** | Not tried yet. It uses the same parts, so please report what fails |
 | **Windows on ARM** | Not tried yet. The installer fetches the right tools for it |
-| **Mac** | No installer yet. Eyes and hands of its own are being built |
-| **Linux** | No installer yet. Eyes and hands of its own exist for X11, not for Wayland |
+| **Mac** | New. GitHub installed it on macOS 15 and 26 with an Apple chip, and on macOS 15 with Intel. Nine jobs in programs of macOS were done there twice on each Mac, 53 of 54 right. Nobody has tried it yet on a Mac that is used every day. macOS wants two permissions from you: [Install](#install) |
+| **Linux** | New, and only for a desktop on **X11, not on Wayland**, which many new systems start with. GitHub installed it on Ubuntu 22.04, 24.04 and 26.04, Debian 13, Fedora, Arch and openSUSE, with a small desktop, and wrote and saved a text there. Whole jobs were tried on test machines only, not yet on a computer that is used every day |
 
 <!-- platforms: end -->
 
