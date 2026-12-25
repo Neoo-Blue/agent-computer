@@ -2021,7 +2021,7 @@ def took(w, n, was, had, secs=.5):  # has a click done anything? Another window,
         try:
             if there_are(had) != had or E.popups(w['pid']) or not (now := E.now(n['ref_id'])) or tells(now) != tells(was[1]) or seen_change(around(was[0]), around(look(w))): return True
         except Fail: return True
-        if time.time() > end: return idle < .1  # it is at work: what it does will be seen
+        if time.time() > end: return idle < .1 or any(up == w['pid'] and H.born(p) > H.LAST[0] - .3 for p, up, _ in H.processes())  # it is at work: what it does will be seen. Or it has started another program: its window is on its way, and a second click would open a second one
 def still_picture(w):
     try: return look(w) if NAT and not IN_PY[0] else None
     except Fail: return None
@@ -2464,7 +2464,8 @@ def fill_(w, n, text, app, field, nth=0):  # the program may still be at work wi
         return fill(w, n, text)
 DATED = re.compile(r'(?:(\d{4})-(\d{1,2})(?:-(\d{1,2}))?)?(?:[ T]?(\d{1,2}):(\d{2})(?::(\d{2}))?)?$')  # 2027-03-14, 14:35, or both; 2027-03 for a month
 def dated(app, text, field):  # a field for a date or a time: it has a part for each number, in an order that depends on the country. None: that is no such field
-    w = window(app); t = tree(w); m = DATED.match(text); y, mo, d, hh, mi, ss = (int(v) if v else None for v in m.groups()); n = pick([c for c in t if c['bounds']['width'] and ('datetimepick' in str(c.get('cls')).lower() or c.get('ref_id') and 'SetValue' in c['available_actions'] and c['role'] in ('textfield', 'group'))], field)
+    w = window(app); t = tree(w); m = DATED.match(text); y, mo, d, hh, mi, ss = (int(v) if v else None for v in m.groups()); below = lambda i: next((t[i + 1:j] for j in range(i + 1, min(len(t), i + 40)) if t[j]['depth'] <= t[i]['depth']), t[i + 1:i + 40])
+    n = pick([c for i, c in enumerate(t) if c['bounds']['width'] and ('datetimepick' in str(c.get('cls')).lower() or c.get('ref_id') and c['role'] in ('textfield', 'group') and ('SetValue' in c['available_actions'] or c['role'] == 'group' and sum(q['role'] in ('incrementor', 'spinbutton') and q['depth'] == c['depth'] + 1 for q in below(i)) > 1))], field)  # in Firefox the box round the parts takes nothing itself: that it holds them tells what it is
     if not n and (l := pick([c for c in t if c['role'] == 'statictext' and c['bounds']['width']], field)):  # the words in front of it belong to nobody
         near_ = [c for c in t if 'datetimepick' in str(c.get('cls')).lower() and c['bounds']['x'] >= l['bounds']['x'] and abs(c['bounds']['y'] - l['bounds']['y']) < 60]; n = min(near_, key=lambda c: abs(c['bounds']['y'] - l['bounds']['y']) * 3 + c['bounds']['x'] - l['bounds']['x'], default=None)
     if not n: return None
@@ -2472,12 +2473,17 @@ def dated(app, text, field):  # a field for a date or a time: it has a part for 
     if 'datetimepick' not in str(n.get('cls')).lower():  # a page: it takes the date as it is written here, if it has the parts of one
         if sum(c['role'] in ('incrementor', 'spinbutton') for c in E.inside(n['ref_id'], most=12)) < 2: return None
         half = lambda c: c['role'] == 'textfield' or c.get('most') == 2  # before noon or after it. In Firefox that part takes text
+        val = lambda c: str(E.text_of(c['ref_id']) or c.get('value') or next((q['name'] for q in E.inside(c['ref_id'], most=4) if q['role'] == 'statictext' and q.get('name')), ''))  # Firefox on Windows writes it into the part instead of saying it
+        def into(c):  # a page moves its cursor a moment after it was asked to, and keys that come sooner land in the part before
+            E.act(c['ref_id'], 'focus'); end = time.time() + .6
+            while time.time() < end and 'focused' not in ((E.now(c['ref_id']) or {}).get('states') or ['focused']): time.sleep(.01)
+            H.settle(.016, .2)
         lies = lambda c: (c['role'] in ('incrementor', 'spinbutton') or c['role'] == 'textfield' and c['bounds']['width'] < .6 * b['width']) and b['x'] <= c['bounds']['x'] < b['x'] + b['width'] and b['y'] - 2 <= c['bounds']['y'] < b['y'] + b['height']; kids = [c for c in E.tree(w['hwnd'], full=True) if c.get('ref_id') and lies(c)]; left_ = [y, mo, d, hh, mi, ss]; todo = []
         for c in kids:  # Firefox does not say what the largest number is, but the key End goes there
             if c.get('most') or half(c): continue
-            if len(str(c.get('value') or '')) > 3: c['most'] = 9999; continue  # 0001, yyyy: a year always has four signs there, and does not know that key
-            E.act(c['ref_id'], 'focus'); H.settle(.016, .2); H.press(w['hwnd'], 'end'); end = time.time() + .5; was = c.get('value')
-            while time.time() < end and not (was != (now := E.text_of(c['ref_id'])) and str(now).isdigit()): time.sleep(.015)
+            if len(was := val(c)) > 3: c['most'] = 9999; continue  # 0001, yyyy: a year always has four signs there, and does not know that key
+            into(c); H.press(w['hwnd'], 'end'); end = time.time() + .5
+            while time.time() < end and not (was != (now := val(c)) and now.isdigit()): time.sleep(.015)
             c['most'] = int(now) if str(now).isdigit() else 0
         for c in kids:  # what each part is, its largest number tells
             m_ = c.get('most') or 0; i = 6 if half(c) else 0 if m_ > 1000 else 1 if m_ == 12 and left_[1] is not None else 2 if 27 < m_ < 32 else 3 if m_ in (11, 12, 23, 24) else 4 if m_ == 59 and left_[4] is not None else 5 if m_ == 59 else 7
@@ -2486,8 +2492,8 @@ def dated(app, text, field):  # a field for a date or a time: it has a part for 
             v = left_[i]
             if v is not None: left_[i] = None; todo.append((c, (v % 12 or 12) if i == 3 and m_ == 12 else v % 12 if i == 3 and m_ == 11 else v))
         H.front(w['hwnd'])
-        for c, v in todo: E.act(c['ref_id'], 'focus'); H.settle(.016, .2); H.signs(H.front(w['hwnd']), ('p' if v == 2 else 'a') if half(c) else f'{v:02d}')
-        H.settle(.03, .4); now_ = [str(c.get('value') or '') for c in E.tree(w['hwnd']) if lies(c)]; num = lambda v: int(float(v)) if re.fullmatch(r'\d+(\.\d+)?', v) else None
+        for c, v in todo: into(c); H.signs(H.front(w['hwnd']), ('p' if v == 2 else 'a') if half(c) else f'{v:02d}')
+        H.settle(.03, .4); now_ = [val(c) for c in E.tree(w['hwnd'], full=True) if c.get('ref_id') and lies(c)]; num = lambda v: int(float(v)) if re.fullmatch(r'\d+(\.\d+)?', v) else None
         if len(now_) != len(kids) or any(not now_[kids.index(c)] or not half(c) and num(now_[kids.index(c)]) not in (v, None) or half(c) and now_[kids.index(c)].upper() == ('AM' if v == 2 else 'PM') for c, v in todo): raise Fail(f'"{field}" did not take {text}: it shows {now_}', sent=True)
         return 'ok'
     if y and not d: return None
@@ -2958,9 +2964,9 @@ def step(t, secs=3, redo=None):  # one step, with popups out of the way; returns
         for i in range(3):
             try: return take(c, a, secs)
             except Fail as e:
-                if e.code == 'NOT_THERE' and str(e).startswith('no open window matches') and not i and NAT and a and (r_ := RUNS.get(a[0])) and H.alive(r_.pid):  # it runs, and between its first window and the next there is none for a moment
-                    end = time.time() + 6
-                    while time.time() < end and H.alive(r_.pid):
+                if e.code == 'NOT_THERE' and str(e).startswith('no open window matches') and not i and NAT and a and ((r_ := RUNS.get(a[0])) and H.alive(r_.pid) or time.time() - H.LAST[0] < 3):  # it runs, and between its first window and the next there is none for a moment. Or something has just been pressed: the window that this brings up is a target like any other, and is waited for
+                    end = time.time() + (6 if r_ else max(3, secs))
+                    while time.time() < end and (not r_ or H.alive(r_.pid)):
                         wanted(); nap(.05, True)
                         try: matching(a[0], windows()); break
                         except Fail: pass

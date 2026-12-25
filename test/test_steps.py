@@ -936,6 +936,11 @@ cells = lambda names, v=None: [{'role': 'cell', 'name': n, 'value': v, 'states':
 # a browser lives on without a window: nobody waits for its end before it is opened again
 w = Window('msedge.exe', 'Edge'); reset(w); pc.store(pc.STARTED, {str(w.pid): H.born(w.pid)}); w.open = False; every_ = pc.EVERY[:]; pc.EVERY[:] = []; procs = H.processes; H.processes = staticmethod(lambda: [(w.pid, 0, 'msedge.exe')]); t0 = time.time(); pc.WIN and pc.leaving('C:\\x\\msedge.exe'); H.processes = procs; pc.EVERY[:] = every_; check('nobody waits for a browser to be gone', time.time() - t0 < .5, True)
 
+# a window that the last click brings up is waited for like any other target, also when its program has only just been started
+z = Window('7zFM.exe', 'pack', Control('button', 'Add', 60)); d_ = Window('7zG.exe', 'Add to Archive', Control('textfield', 'Archive:', 60, 'x.zip'), Control('button', 'OK', 300)); reset(z); z.c[0].on = lambda: threading.Timer(1.3, lambda: (PC.windows.insert(0, d_), PC.alive.__setitem__(d_.pid, 1), setattr(PC, 'front', d_))).start(); procs = H.processes; H.processes = staticmethod(lambda: [(d_.pid, z.pid, '7zg.exe')])
+step('click', '7zfm', 'Add'); H.LAST[0] = time.time(); r = step('type', 'Add to Archive', 'new.zip', 'Archive:', secs=4); check('the window that a click brings up is waited for', (r, d_.c[0].value), ('ok', 'new.zip')); H.processes = procs
+reset(z); H.LAST[0] = time.time() - 60; t0 = time.time(); r = step('type', 'No such window', 'x', 'Name', secs=4); check('one that nothing brings up is told at once', (r[:9], time.time() - t0 < 1), ('STOP no o', True)); H.LAST[0] = 0
+
 # the tools of Windows go by their own names, and are no websites
 if pc.WIN:
     for n, f in (('certmgr', 'certmgr.msc'), ('certmgr.msc', 'certmgr.msc'), ('mmsys.cpl', 'mmsys.cpl')): check(f'{n} is a tool of Windows', (str(pc.on_disk(n)).lower().endswith('system32\\' + f), pc.on_disk('..\\' + n)), (True, None))

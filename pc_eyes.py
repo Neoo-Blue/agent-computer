@@ -418,7 +418,7 @@ def _reader(table, full=False, everything=True, asleep=False):
         node = {'ref_id': '' if useful else None, 'role': role, 'name': name[:LONGEST] or None, 'value': value[:LONGEST] or None, 'states': states, 'bounds': _box(box),
                 'available_actions': can, 'aid': text(get_id, e) or None, 'cls': cls}
         if not useful and role == 'group' and can_focus and node['name'] and 12 <= box.bottom - box.top <= 64 and box.right - box.left >= 40 and ask(30020, e): node['own'] = True  # a small window of its own that takes the keyboard and that Windows knows nothing else about: mostly a drop-down list of the program's own making
-        if full and kind in WITH_NUMBER: node['most'] = state(NUMBER['RangeValueMaximum'], e)
+        if full and kind in WITH_NUMBER: node['most'] = m if (m := state(NUMBER['RangeValueMaximum'], e)) == m else None  # Firefox answers with no number at all (nan)
         if full: node['keys'], node['letters'] = first(e, 'AcceleratorKey') or (told and not told[2].startswith('Alt+') and told[2] or None), first(e, 'AccessKey') or (told and told[2].startswith('Alt+') and told[2] or None)  # the shortcut, and the letters that lead there from alt on
         row = role in INTERACTIVE and 'Click' not in can and kind not in NEVER_OPEN and (ask(GRIDITEM, e) if cell is None else cell)
         return node, chosen is not None, many is not None or kind in MAYBE_GRID and bool(ask(GRID, e)), bool(row)
