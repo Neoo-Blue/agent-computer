@@ -31,6 +31,7 @@ def level_of(name): p = [p for p, _, n in hands.processes() if n == name]; retur
 code, said = plain('whoami', '/groups'); check('the pc under test has ordinary rights', 'S-1-16-8192' in said and hands.level(0) >= 0x3000, (hands.level(0), said))
 code, said = pc('open', 'regedit', 'admin'); check('before it is set up it says what the person can do', code != 0 and 'pc admin on' in said, (code, said))
 r = subprocess.run([PC, 'admin', 'on'], capture_output=True, encoding='utf-8', errors='replace', timeout=240); print('     ' + (r.stdout + r.stderr).strip().replace('\n', '\n     ')[:600]); err = pathlib.Path(os.environ['ProgramData'], 'pc-admin-error.txt'); check('it is set up', (pathlib.Path(os.environ['ProgramFiles']) / 'pc/data/ready').exists(), err.read_text('utf-8', 'replace') if err.exists() else '')
+was = 0
 def why():  # when it does not answer: what became of the task, and what runs
     print('     the task, asked by an ordinary user:', plain('schtasks', '/run', '/tn', 'pc (admin)')); time.sleep(4); print('     ' + subprocess.run('schtasks /query /tn "pc (admin)" /v /fo list', shell=True, capture_output=True, encoding='utf-8', errors='replace').stdout.strip().replace('\n', '\n     ')[:1800])
     print('     pythonw:', [(p, hex(hands.level(p) or 0), hands.line_of(p)[-200:]) for p, _, n in hands.processes() if n == 'pythonw.exe']); print('     pipes:', [p for p in os.listdir(r'\\.\pipe\\') if p.startswith('pc-')])
@@ -43,8 +44,17 @@ try:
     except OSError: made = False
     check(f'a whole job is done in it: a new key in the registry ({time.time() - t:.1f} s)', made, said)
     code, said = pc('look', 'regedit'); check('and it is looked at', code == 0, said); code, said = pc('close', 'regedit'); check('and closed', level_of('regedit.exe') == 0, said)
+    # a service of Windows is switched off in its window, and on again: another kind of program, a list, a dialog, a drop-down list
+    def begins():
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SYSTEM\CurrentControlSet\Services\Spooler') as k: return winreg.QueryValueEx(k, 'Start')[0]
+    was = begins(); code, said = pc('open', 'services.msc'); check('a tool of Windows is opened with those rights by itself, now that they are there', code == 0 and level_of('mmc.exe') >= 0x3000, (hex(level_of('mmc.exe')), said[:300]))
+    for how, want in (('Disabled', 4), ('Manual', 3)):
+        t = time.time(); code, said = pc('do', text=f'[services]\ndouble "Print Spooler"\nwait "Print Spooler Properties"\ntype "{how}" "Startup type:"\nclick OK\n'); time.sleep(.5); check(f'the service is set to {how} ({time.time() - t:.1f} s)', begins() == want, (begins(), said))
+    code, said = pc('see', 'services', 'Spooler'); check('and its list tells it', 'Manual' in said, said)
+    code, said = pc('scroll', 'services', 'down', '3'); check('the wheel turns there', code == 0, said); code, said = pc('place', 'services', 'left'); check('and the window can be put to the left', code == 0, said); code, said = pc('close', 'services'); check('closed as well', level_of('mmc.exe') == 0, said)
     code, said = pc('open', 'notepad'); check('ordinary programs keep ordinary rights', code == 0 and level_of('notepad.exe') < 0x3000, (hex(level_of('notepad.exe')), said[:300]))
 finally:
+    was and subprocess.run(['sc', 'config', 'Spooler', 'start=', {2: 'auto', 3: 'demand', 4: 'disabled'}[was]], capture_output=True)
     try: winreg.DeleteKey(winreg.HKEY_CURRENT_USER, r'Software\pc-exam')
     except OSError: pass
     r = subprocess.run([PC, 'admin', 'off'], capture_output=True, encoding='utf-8', errors='replace', timeout=240); check('it is taken away again', not (pathlib.Path(os.environ['ProgramFiles']) / 'pc').exists(), r.stdout + r.stderr)

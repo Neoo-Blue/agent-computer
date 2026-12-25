@@ -484,7 +484,7 @@ def controls(w, menus=False):
         if p: return p
         raise
 ALIKE = str.maketrans({'\u2018': "'", '\u2019': "'", '\u201c': '"', '\u201d': '"', '\u201e': '"', '\u00ba': '\u00b0', '\u02da': '\u00b0', '\u00d7': 'x', '\u00a0': ' ', '\u202f': ' ', '\u2009': ' '})  # signs nobody can tell apart on the screen
-def clean(s): return re.sub(r'\s+', ' ', re.sub(r'[\u2010-\u2015]', '-', re.sub(r'[\u200e\u200f]|&(?=\w)|\.\.\.|\u2026|\t.*$', '', str(s or ''))).translate(ALIKE)).strip().rstrip(':：').lower()
+def clean(s): return re.sub(r'\s+', ' ', re.sub(r'[\u2010-\u2015]', '-', re.sub(r'^\s*[\u2022\u25e6\u25aa]\s+|[\u200e\u200f]|&(?=\w)|\.\.\.|\u2026|\t.*$', '', str(s or ''))).translate(ALIKE)).strip().rstrip(':：').lower()
 NOT = {"don't", 'dont', 'not', 'no', 'never', 'without', 'all', 'everything', 'everywhere', 'others', 'anyway', 'force', 'permanently', 'forever', 'alle', 'alles', 'tout', 'tous', 'toutes', 'todo', 'todos', 'todas', 'tutti', 'tutto', 'все', 'off', 'disable', 'stop', 'cancel', 'deny', 'block', 'delete', 'remove', 'nicht', 'kein', 'keine', 'ne', 'pas', 'non', 'não', 'не'}
 def near(n, t):  # how well the name on the screen fits the one asked for, 0 to 3. One that says the opposite never fits, nor one with another number
     if t == n: return 3
@@ -2519,7 +2519,8 @@ def put_text(w, text, again=False, over=False):  # Windows: puts text where the 
     if now == plain(old) and len(same_words(text)) > 2:
         try: at_ = pick_word(reads(w, text), text) or NAT and pick_word(again_read(w, text), text)
         except Fail: at_ = None
-        if at_: return how + ' (it can be read in the window)'
+        b_, o_ = n.get('bounds') or {}, w['bounds']; x_, y_ = b_.get('x', 0) - o_['x'], b_.get('y', 0) - o_['y']
+        if at_ and (unseen or not b_.get('width') or at_['box'][0] < x_ + b_['width'] and at_['box'][2] > x_ and at_['box'][1] < y_ + b_['height'] and at_['box'][3] > y_): return how + ' (it can be read in the window)'  # there, and not in the list that hangs open below it
     if over and (again or now == plain(old)) and len(text) < 2000 and '\n' not in text and (lent := H.Lent()).put(text):  # a field that makes something else of every sign as it comes, such as a number with its unit: all of them at once
         try: H.press(H.front(w['hwnd']), 'ctrl+a'); H.press(w['hwnd'], 'ctrl+v'); H.settle(.08, .8); now = plain(E.text_of(n['ref_id']))
         finally: lent.back()
@@ -5544,7 +5545,7 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
 # question once, a second pc waits with those rights. It is only used where they are needed; everything else goes on as an ordinary program. It lives where only administrators can write,
 # keeps its own memory there, takes only the few words below, and asks the person in a window of its own before it opens a program for the first time
 TASK = 'pc (admin)'; ADMIN = NAT and sys.argv[1:3] == ['serve', 'admin']; RAISED = NAT and (H.level(0) or 0) >= 0x3000  # ADMIN: this is the second one. RAISED: it has those rights, for example in a terminal that runs as administrator
-ITS = {'see', 'text', 'open', 'click', 'double', 'right', 'type', 'key', 'wait', 'drag', 'allowed', 'sleep'}
+ITS = {'see', 'text', 'open', 'allowed', 'sleep'} | STEPS
 def admin_there():  # a line to it, woken when it sleeps; None when it was never set up
     import pc_go
     if RAISED or not NAT or not WIN: return None
@@ -5591,23 +5592,29 @@ def wants_admin(path):  # does the file itself ask for those rights when it star
     except OSError: return False
 def admin(on):
     if not WIN: raise Fail('only Windows has programs that run as administrator beside the others')
-    P = pathlib.Path(os.environ.get('ProgramFiles', 'C:/Program Files')) / 'pc'; here = pathlib.Path(__file__).parent; q = lambda x: "'" + str(x).replace("'", "''") + "'"; me = f"{os.environ.get('USERDOMAIN', '')}\\{os.environ['USERNAME']}"
+    P = pathlib.Path(os.environ.get('ProgramFiles', 'C:/Program Files')) / 'pc'; here = pathlib.Path(__file__).parent; q = lambda x: "'" + str(x).replace("'", "''") + "'"; me = f"{os.environ.get('USERDOMAIN', '')}\\{os.environ['USERNAME']}"; err = pathlib.Path(os.environ.get('ProgramData', 'C:/ProgramData')) / 'pc-admin-error.txt'
+    gone = f"""Unregister-ScheduledTask -TaskName {q(TASK)} -Confirm:$false -ErrorAction SilentlyContinue; $d={q(P)}
+if (Test-Path $d) {{ if (-not (Test-Path "$d\\app\\pc_go.py")) {{ throw "$d belongs to another program" }}
+foreach ($i in 1..20) {{ Get-CimInstance Win32_Process | Where-Object {{ $_.ExecutablePath -like "$d\\*" }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}; Start-Sleep -Milliseconds 300
+Get-ChildItem $d -Exclude app | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue; if (-not (Get-ChildItem $d -Exclude app)) {{ Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue }}; if (-not (Test-Path $d)) {{ break }} }}; if (Test-Path $d) {{ throw "$d is still in use" }} }}"""  # its program goes last: by that the folder is known as ours, also the next time
     if on:
         base = pathlib.Path(sys.base_prefix); site = next((p for p in map(pathlib.Path, sys.path) if p.name == 'site-packages'), None)
-        ps = f"""$ErrorActionPreference='Stop'; try {{ Unregister-ScheduledTask -TaskName {q(TASK)} -Confirm:$false -ErrorAction SilentlyContinue; $d={q(P)}; Get-CimInstance Win32_Process -Filter "Name='pythonw.exe'" | Where-Object {{ $_.CommandLine -like '*serve*admin*' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force }}; Start-Sleep 1; if (Test-Path $d) {{ if (-not (Test-Path "$d\\app\\pc_go.py")) {{ throw "$d belongs to another program" }}; Remove-Item $d -Recurse -Force }}; New-Item -ItemType Directory -Force "$d\\app","$d\\data\\bin" | Out-Null
+        ps = f"""{gone}; New-Item -ItemType Directory -Force "$d\\app","$d\\data\\bin" | Out-Null
 Copy-Item {q(base)} "$d\\python" -Recurse; Copy-Item {q(str(site) + chr(92) + '*')} "$d\\app" -Recurse -Force; Get-ChildItem {q(here)} -Filter 'pc*.py' | Copy-Item -Destination "$d\\app" -Force; Copy-Item {q(AD)} "$d\\data\\bin\\agent-desktop.exe"
 icacls $d /inheritance:r /grant '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
 $a=New-ScheduledTaskAction -Execute "$d\\python\\pythonw.exe" -Argument "-I -c `"import os, sys; [os.environ.pop(k) for k in list(os.environ) if k.upper().startswith(('PC_', 'TCL', 'TK', 'PYTHON'))]; os.environ['PATH']=os.environ['SystemRoot'] + r'\\System32;' + os.environ['SystemRoot']; os.environ['PC_HOME']=r'$d\\data'; sys.path.insert(0, r'$d\\app'); sys.argv=['pc','serve','admin']; import pc_go; pc_go.start()`""
 $p=New-ScheduledTaskPrincipal -UserId {q(me)} -LogonType Interactive -RunLevel Highest; $s=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit 0 -MultipleInstances IgnoreNew
-Register-ScheduledTask -TaskName {q(TASK)} -Action $a -Principal $p -Settings $s -Force | Out-Null; 'ok' | Set-Content "$d\\data\\ready" }} catch {{ "$_" | Set-Content "$env:ProgramData\\pc-admin-error.txt" }}"""
-    else: ps = f"Unregister-ScheduledTask -TaskName {q(TASK)} -Confirm:$false; Get-CimInstance Win32_Process -Filter \"Name='pythonw.exe'\" | Where-Object {{ $_.CommandLine -like '*serve*admin*' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force }}; Start-Sleep 1; if (Test-Path {q(P / 'app/pc_go.py')}) {{ Remove-Item {q(P)} -Recurse -Force }}"
-    import base64; ready = P / 'data/ready'; was = ready.stat().st_mtime if ready.exists() else 0; print('Windows now asks once whether this is allowed. Only the person can answer that window.', flush=True)
+Register-ScheduledTask -TaskName {q(TASK)} -Action $a -Principal $p -Settings $s -Force | Out-Null; 'ok' | Set-Content "$d\\data\\ready\""""
+    else: ps = gone
+    ps = f"$ErrorActionPreference='Stop'; try {{ {ps} }} catch {{ \"$_\" | Set-Content {q(err)} -Encoding UTF8 }}"
+    import base64; ready = P / 'data/ready'; was = ready.stat().st_mtime if ready.exists() else 0; t0 = time.time(); print('Windows now asks once whether this is allowed. Only the person can answer that window.', flush=True)
     try: H.start('powershell.exe', '-NoProfile -WindowStyle Hidden -EncodedCommand ' + base64.b64encode(ps.encode('utf-16-le')).decode(), 'runas')
     except Fail as e: raise Fail(f'not set up: {e}')
     end = time.time() + 180
     while time.time() < end:
         if on and ready.exists() and ready.stat().st_mtime != was: break
         if not on and not P.exists(): return print('the administrator part is gone')
+        if err.exists() and err.stat().st_mtime > t0: raise Fail('it did not work: ' + err.read_text('utf-8-sig', 'replace').strip()[:300])
         time.sleep(.3)
     else: raise Fail('it did not get ready within three minutes')
     f = admin_there(); print('ready: programs that run as administrator can be used now, and "pc open NAME admin" starts one without a question from Windows' if f else 'set up, but it does not answer yet'); f and f.close()
@@ -5776,7 +5783,7 @@ def serve(up=False):
                 return
             env = {k: v for x in env.decode('utf-8', 'surrogatepass').split('\x1f') if '=' in x[1:] for k, v in [x.split('=', 1)] if k}; env = {**{k: v for k, v in own.items() if k not in ('PC_ONLY', 'PC_POPUPS')}, **{k: v for k, v in env.items() if k in ('PC_ONLY', 'PC_POPUPS')}} if up else env  # the one with rights takes no paths and no programs from others
             if up and a.split(b'\x1f')[0].decode() not in ITS: a = b'nothing'
-            l.out, l.err, l.env, l.cwd = Out(send, b'o'), Out(send, b'e'), env, str(ROOT) if up else cwd.decode('utf-8', 'surrogatepass'); l.agent = asker(env, l.cwd); calls[p] = l
+            l.out, l.err, l.env, l.cwd = Out(send, b'o'), Out(send, b'e'), env, os.environ['SystemRoot'] + r'\System32' if up else cwd.decode('utf-8', 'surrogatepass'); l.agent = asker(env, l.cwd); calls[p] = l
             if a.split(b'\x1f')[0] == b'stop': L.HERE.lane = l; code = str(main(a.decode('utf-8', 'surrogatepass').split('\x1f')) or 0).encode(); goings(); return  # it needs neither mouse nor keyboard, and who has them for good may be the very one that is to be stopped
             with l:
                 tables = serve.__dict__.setdefault('tables', {}); l.kept = tables.get(l.agent); L.LAID[1] = None; l.lay()  # what lies there is from whoever had the turn last: another agent, or a program in the background. Every agent finds its own table, as it has left it (the tabs that are its own, the key it has pressed last), and its own folder

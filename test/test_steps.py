@@ -965,6 +965,14 @@ H.press = staticmethod(notch)
 for to_, want in (('26', ('ok', '26')), ('0', ('ok', '0')), ('50', ('ok', '50')), ('25', ('ok, it stands at 26: it moves in steps of 2', '26'))): reset(w); r = step('type', 'tune', to_, 'Volume', secs=1); check(f'a slider with the keys: {to_}', (r, sl.value), want)
 reset(w); r = step('type', 'tune', '90', 'Volume', secs=1); check('and not further than it goes', r[:4], 'STOP'); H.press = press_
 
+# what is typed into a field that takes nothing has not arrived because the same word stands somewhere else in the window
+fr = Control('textfield', 'Fruit', 100, 'Apple', takes=False); fr.form = lambda v: 'Apple'; w = Window('shop.exe', 'Shop', fr, Control('text', 'Pear', 300)); reads_ = pc.reads
+for y_, want in ((310, 'STOP'), (110, 'ok (')): reset(w); pc.reads = lambda w, want=None: [{'name': 'Pear', 'box': (12, y_ - 8, 50, y_ + 8), 'at': (31, y_)}]; check(f'the word is read at {y_}, the field lies at 100 to 130', step('type', 'shop', 'Pear', 'Fruit', secs=1)[:4], want)
+pc.reads = reads_
+
+# Firefox tells the dot before an entry of a list as part of its name
+check('the dot of a list is not part of a name', (pc.clean('\u2022 Pear'), pc.clean('\u25aa Two words'), pc.clean('\u2022\u2022\u2022'), pc.clean('a \u2022 b')), ('pear', 'two words', '\u2022\u2022\u2022', 'a \u2022 b'))
+
 # the tools of Windows go by their own names, and are no websites
 if pc.WIN:
     for n, f in (('certmgr', 'certmgr.msc'), ('certmgr.msc', 'certmgr.msc'), ('mmsys.cpl', 'mmsys.cpl')): check(f'{n} is a tool of Windows', (str(pc.on_disk(n)).lower().endswith('system32\\' + f), pc.on_disk('..\\' + n)), (True, None))
