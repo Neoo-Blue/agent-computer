@@ -11,7 +11,7 @@ Plain ctypes, no packages, no helper program. The words are those of agent-deskt
 
 Whatever goes wrong is raised as Eyes: .code is a word of agent-desktop, .sent says whether the program may have received something.
 A program that hangs costs SECS at most: only our worker thread waits for it, and it is left behind."""
-import ctypes, re, threading, time
+import ctypes, re, struct, threading, time
 from ctypes import (PYFUNCTYPE, WINFUNCTYPE, byref, c_double, c_int, c_long, c_size_t, c_ssize_t, c_ubyte, c_uint, c_ulonglong, c_ushort, c_void_p,
                     c_wchar_p, create_unicode_buffer, sizeof, wstring_at)
 from queue import SimpleQueue
@@ -38,10 +38,12 @@ user32 = _dll('user32',
     EnumWindows=(c_int, EACH, c_void_p), EnumChildWindows=(c_int, HANDLE, EACH, c_void_p), GetAncestor=(HANDLE, HANDLE, c_uint), GetDesktopWindow=(HANDLE,), FindWindowExW=(HANDLE, HANDLE, HANDLE, c_wchar_p, c_wchar_p), GetParent=(HANDLE, HANDLE),
     GetForegroundWindow=(HANDLE,), IsWindow=(c_int, HANDLE), IsWindowVisible=(c_int, HANDLE), IsIconic=(c_int, HANDLE), IsHungAppWindow=(c_int, HANDLE), GetWindowRect=(c_int, HANDLE, OUT),
     GetWindowTextW=(c_int, HANDLE, OUT, c_int), GetClassNameW=(c_int, HANDLE, OUT, c_int), GetWindowLongW=(c_int, HANDLE, c_int), GetWindowThreadProcessId=(c_uint, HANDLE, OUT),
-    SendMessageTimeoutW=(c_size_t, HANDLE, c_uint, c_size_t, c_void_p, c_uint, c_uint, OUT), PostMessageW=(c_int, HANDLE, c_uint, c_size_t, c_void_p), GetComboBoxInfo=(c_int, HANDLE, OUT), GetDlgCtrlID=(c_int, HANDLE), GetWindow=(HANDLE, HANDLE, c_uint), GetSystemMetrics=(c_int, c_int), GetLastInputInfo=(c_int, OUT))
+    SendMessageTimeoutW=(c_size_t, HANDLE, c_uint, c_size_t, c_void_p, c_uint, c_uint, OUT), PostMessageW=(c_int, HANDLE, c_uint, c_size_t, c_void_p), GetComboBoxInfo=(c_int, HANDLE, OUT), GetDlgCtrlID=(c_int, HANDLE), GetWindow=(HANDLE, HANDLE, c_uint), GetSystemMetrics=(c_int, c_int), GetLastInputInfo=(c_int, OUT),
+    WindowFromPoint=(HANDLE, POINT), ClientToScreen=(c_int, HANDLE, OUT), GetClientRect=(c_int, HANDLE, OUT), GetMenu=(HANDLE, HANDLE), GetMenuItemCount=(c_int, HANDLE), GetMenuStringW=(c_int, HANDLE, c_uint, OUT, c_int, c_uint))
 dwmapi = _dll('dwmapi', DwmGetWindowAttribute=(c_long, HANDLE, c_uint, OUT, c_uint))
 ntdll = _dll('ntdll', NtQuerySystemInformation=(c_long, c_int, OUT, c_uint, OUT))
-kernel32 = _dll('kernel32', OpenProcess=(HANDLE, c_uint, c_int, c_uint), CloseHandle=(c_int, HANDLE), GetCurrentProcessId=(c_uint,), GetTickCount=(c_uint,), QueryFullProcessImageNameW=(c_int, HANDLE, c_uint, OUT, OUT))
+kernel32 = _dll('kernel32', OpenProcess=(HANDLE, c_uint, c_int, c_uint), CloseHandle=(c_int, HANDLE), GetCurrentProcessId=(c_uint,), GetTickCount=(c_uint,), QueryFullProcessImageNameW=(c_int, HANDLE, c_uint, OUT, OUT),
+    VirtualAllocEx=(c_void_p, HANDLE, c_void_p, c_size_t, c_uint, c_uint), VirtualFreeEx=(c_int, HANDLE, c_void_p, c_size_t, c_uint), WriteProcessMemory=(c_int, HANDLE, c_void_p, OUT, c_size_t, OUT), ReadProcessMemory=(c_int, HANDLE, c_void_p, OUT, c_size_t, OUT), IsWow64Process=(c_int, HANDLE, OUT))
 advapi32 = _dll('advapi32', OpenProcessToken=(c_int, HANDLE, c_uint, OUT), GetTokenInformation=(c_int, HANDLE, c_int, OUT, c_uint, OUT))
 ole32 = _dll('ole32', CoInitializeEx=(c_long, c_void_p, c_uint), CoCreateInstance=(c_long, OUT, c_void_p, c_uint, OUT, OUT))
 oleaut32 = _dll('oleaut32', SysAllocStringLen=(c_void_p, OUT, c_uint), VariantClear=(c_long, OUT))
@@ -559,6 +561,96 @@ def _long(h, many=300):  # lists with so many entries that reading them all woul
             if user32.SendMessageTimeoutW(c, m, 0, None, 2, 150, byref(n)) and n.value > many: out.append((c, _box(_rect(c))))
         return True
     child(h, None); user32.EnumChildWindows(h, EACH(child), None); return out  # H itself may be the list
+# ---- the lists of Windows itself (SysListView32, in whatever dress), asked by message: they tell the name of any row in microseconds, whether it can be seen or not. Asked through the interface
+# for accessibility the program has to work out everything about every row first: 23 seconds for 259 services on a small server, though only their names were wanted
+class _Lent:  # a piece of memory in another program, for messages that hand over more than a number
+    def __init__(self, h, size):
+        self.at, short = None, c_int(); self.p = kernel32.OpenProcess(0x438, 0, _pid(h))
+        if self.p: self.at = kernel32.VirtualAllocEx(self.p, None, size, 0x3000, 4); kernel32.IsWow64Process(self.p, byref(short))
+        self.short = bool(short.value)  # a program of 32 bits has shorter addresses
+    def __enter__(self): return self
+    def __exit__(self, *_):
+        if self.at: kernel32.VirtualFreeEx(self.p, self.at, 0, 0x8000)
+        if self.p: kernel32.CloseHandle(self.p)
+    def put(self, b): return bool(self.at) and bool(kernel32.WriteProcessMemory(self.p, self.at, b, len(b), None))
+    def get(self, at, size): b = (c_ubyte * size)(); return bytes(b) if kernel32.ReadProcessMemory(self.p, at, b, size, None) else bytes(size)
+def _cells(c, rows, column=0, secs=1.0):  # what stands in that COLUMN of these rows. None when the list does not tell
+    rows, many, room, end, out = list(rows), 64, 520, time.monotonic() + secs, []
+    with _Lent(c, many * (96 + room)) as m:
+        for a in range(0, len(rows), many):
+            some = rows[a:a + many]; head = bytearray(many * 96); into = [(m.at or 0) + many * 96 + k * room for k in range(many)]
+            for k, i in enumerate(some): struct.pack_into('<IiiIIIi' if m.short else '<IiiII4xQi', head, k * 96, 1, i, column, 0, 0, into[k], room // 2)
+            if a and time.monotonic() > end or not m.put(bytes(head) + bytes(many * room)): return None
+            for k, i in enumerate(some): _send(c, 0x1073, i, m.at + k * 96, 700)
+            heads, texts = m.get(m.at, many * 96), m.get(into[0], many * room)
+            for k in range(len(some)):
+                p = struct.unpack_from('<I' if m.short else '<Q', heads, k * 96 + (20 if m.short else 24))[0]; b = texts[k * room:(k + 1) * room] if p == into[k] else m.get(p, room)  # a list may point to a text of its own instead of handing it over
+                out.append(b.decode('utf-16-le', 'replace').split('\0', 1)[0])
+    return out
+def _rows(c):  # how many rows it has when it is one of these lists, and long enough to be asked this way. 0 for all others
+    if _counts(_class(c)) != 0x1004 or not user32.IsWindowVisible(c): return 0
+    try:
+        n = _send(c, 0x1004, ms=150)
+        return n if 40 < n <= (3000 if user32.GetWindowLongW(c, -16) & 0x1000 else 20000) and not _send(c, 0x1037, ms=150) & 4 else 0  # one that makes up its rows only when it is asked may need long for each; and one with boxes to tick has more to tell than names
+    except Eyes: return 0
+class _Row(str):
+    """What act(), where() and the others take for a row of such a list: the list, its number and its text are enough for all that is done with it."""
+    def __new__(cls, name, c, i, text): r = super().__new__(cls, name); r.window, r.i, r.text = c, i, text; return r
+    def check(self):
+        if not user32.IsWindow(self.window) or _cells(self.window, [self.i]) != [self.text]: raise Eyes('STALE_REF', SAYS['STALE_REF'])
+    def box(self, part=2):  # 2: where its name stands, 0: all of it
+        with _Lent(self.window, 16) as m:
+            if not m.put(struct.pack('<4i', part, 0, 0, 0)) or not _send(self.window, 0x100e, self.i, m.at): raise Eyes('STALE_REF', SAYS['STALE_REF'])
+            l, t, r, b = struct.unpack('<4i', m.get(m.at, 16))
+        all_, p = RECT(), POINT(0, 0); user32.GetClientRect(self.window, byref(all_)); user32.ClientToScreen(self.window, byref(p)); l, r = max(l, 0), max(min(r, all_.right), max(l, 0))
+        return {'x': l + p.x, 'y': t + p.y, 'width': r - l, 'height': b - t}
+    def seen(self): b, r = self.box(), _rect(self.window); return b['width'] > 0 and r.top <= b['y'] + 3 and b['y'] + b['height'] <= r.bottom + 3
+    def node(self): on = _send(self.window, 0x102c, self.i, 3); return {'ref_id': self, 'role': 'option', 'name': self.text or None, 'value': None, 'states': ['focused'] * bool(on & 1) + ['selected'] * bool(on & 2) + ['offscreen'] * (not self.seen()), 'bounds': self.box(), 'available_actions': ['Click', 'Select', 'ScrollTo', 'SetFocus'], 'aid': None, 'cls': ''}
+    def act(self, what):
+        self.check()
+        if what in ('show', 'press', 'select', 'focus'): _send(self.window, 0x1013, self.i, 0)
+        if what == 'back': _send(self.window, 0x1014, -20000, 0)
+        if what in ('press', 'select', 'focus'):  # the others are let go of, as after a click
+            with _Lent(self.window, 96) as m:
+                for i, on in ((-1, 0), (self.i, 3)):
+                    if m.put(struct.pack('<IiiII76x', 8, 0, 0, on, 2 | on)): _send(self.window, 0x102b, i, m.at)
+        elif what not in ('show', 'back'): raise Eyes('ACTION_NOT_SUPPORTED', SAYS['ACTION_NOT_SUPPORTED'])
+        return 'ok'
+def _row(h, name):  # the one row of a long list in this window that is called NAME, or None. Not when something else in the window is called that too: then the usual way has to tell them apart
+    like = lambda s: re.sub(r'\s+', ' ', str(s)).strip().lower(); q = like(name); kids, m, b = [], user32.GetMenu(h), create_unicode_buffer(200)
+    def child(c, _): kids.append(c); return True
+    child(h, None); user32.EnumChildWindows(h, EACH(child), None); hits = []; lists = [c for c in kids if _rows(c)]
+    if not q or not lists: return None
+    for i in range(max(0, min(user32.GetMenuItemCount(m), 40)) if m and not user32.GetWindowLongW(h, -16) & 0x40000000 else 0):
+        if user32.GetMenuStringW(m, i, b, 200, 0x400) and like(b.value.replace('&', '').split('\t')[0]) == q: return None
+    if any(like(_title(c).replace('&', '')) == q for c in kids if user32.IsWindowVisible(c)): return None
+    for c in lists:
+        try: hits += [_Row(f'row {c}.{i}', c, i, t) for i, t in enumerate(_cells(c, range(_rows(c))) or []) if like(t) == q]
+        except Eyes: continue
+    return hits[0] if len(hits) == 1 else None
+def _told(c, limit, secs):  # a node for every row. Of the other columns only what is to be seen: what is not may have to be worked out first
+    n = min(_rows(c), limit); names = n and _cells(c, range(n), secs=secs); global _count; out = []
+    if not names: return None
+    head = _send(c, 0x101f); flat = _send(c, 0x108f) == 1; top = _send(c, 0x1027) if flat else 0; last = min(n, top + _send(c, 0x1028) + 1) if flat else n; columns = min(_send(head, 0x1200), 8) if flat and head else 1; more = [_cells(c, range(top, last), k) or [] for k in range(1, columns)]
+    with _guard: _count += 1; k = _count
+    r = _rect(c); away = {'x': r.left, 'y': r.bottom, 'width': 0, 'height': 0}
+    for i, t in enumerate(names):
+        row = _Row(f'u{k}.{i}', c, i, t); x = {'ref_id': row, 'role': 'option', 'name': t[:LONGEST] or None, 'value': None, 'states': ['offscreen'], 'bounds': dict(away), 'available_actions': ['Click', 'Select', 'ScrollTo', 'SetFocus'], 'aid': None, 'cls': ''}
+        if top <= i < last and (flat or n <= 500): x.update({a: v for a, v in row.node().items() if a in ('states', 'bounds')}, value=', '.join(v for m in more if i - top < len(m) and (v := m[i - top].strip())) or None)
+        out.append(x)
+    return out
+def _titled(c, limit, secs, full):  # such a list as tree() tells it: itself, its titles and its rows
+    rows = _told(c, limit, secs)
+    if not rows: return None
+    def itself(w):
+        w.client(1); e = _get('IUIAutomation.ElementFromHandleBuildCache', w.uia, c, w.question(ELEMENT, 'all', full)); held = {}; return _walk(e, held, 1, time.monotonic() + 1, ask=lambda *_: [], full=full, everything=True), held
+    r = _ask(itself, 1.2, undo=lambda r: _drop(*r[1].values()), about=c)
+    if r is LEFT or not r[0]: return None
+    out = _remember(f'list {c}', c, *r); head = _send(c, 0x101f); out[0]['role'] = 'list'
+    if head and user32.IsWindowVisible(head):
+        try: out.extend({**x, 'depth': 1 + x.get('depth', 0), 'up': 0} for x in tree(head, secs=1) if x['role'] in ('column', 'button', 'cell') and x.get('name'))
+        except Eyes: pass
+    out.extend({**x, 'depth': 1, 'up': 0} for x in rows); out.cut = 'limit' if _rows(c) > len(rows) else ''; return out
 def _in_sight(w, c, q, end):  # the entries of a long list that are to be seen just now, found by asking what lies at each place
     r, b0, out, walker = _rect(c), _box(_rect(c)), [], _get('IUIAutomation.get_RawViewWalker', w.uia); near = lambda a, b: all(abs(a[k] - b[k]) < 5 for k in ('x', 'y', 'width', 'height')); y = r.top + 3; seen = set(); lines = []  # LINES: how many entries stood in each line so far
     def at_(x, y):
@@ -591,17 +683,20 @@ def _in_sight(w, c, q, end):  # the entries of a long list that are to be seen j
     except BaseException: _drop(*out); raise
     finally: _drop(walker)
 def _carefully(w, h, app, held, limit, end, long_=(), **how):  # one question for every control that holds others
-    late, more = [], []; q, every = w.question(ELEMENT, 'all', how.get('full')), _get('IUIAutomation.get_RawViewCondition', w.uia); root = _get('IUIAutomation.ElementFromHandleBuildCache', w.uia, h, q)
+    late, more, told = [], [], []; q, every = w.question(ELEMENT, 'all', how.get('full')), _get('IUIAutomation.get_RawViewCondition', w.uia); root = _get('IUIAutomation.ElementFromHandleBuildCache', w.uia, h, q)
     def ask(e, node, out):
         who = [x for x in ((node or {}).get('aid'), (node or {}).get('cls')) if x]
         if set(who) & set(FREEZES.get(app, ())): return
         if time.monotonic() > end: late.append(1); return
-        if node and long_ and (c := next((c for c, b in long_ if _counts(node.get('cls')) and all(abs(b[k] - node['bounds'][k]) < 6 for k in b)), None)): more.append(1); return _in_sight(w, c, q, end)
+        if node and long_ and (c := next((c for c, b in long_ if _counts(node.get('cls')) and all(abs(b[k] - node['bounds'][k]) < 6 for k in b)), None)):
+            if x := _told(c, limit, max(.3, end - time.monotonic())): told.append((node, x)); return []
+            more.append(1); return _in_sight(w, c, q, end)
         if (hr := _call('IUIAutomationElement.FindAllBuildCache', e, CHILDREN, every, q, out)) < 0 and CODES.get(hr & 0xffffffff) == 'TIMEOUT':
             if who and app in CAREFUL and node.get('depth') and not _comes_back(h): FREEZES.setdefault(app, []).append(who[0]); AFTER.setdefault(app, []).extend(x for x in PRESSED if x); CAREFUL.discard(app); _noted()  # never the window itself, and never a program that is only busy: one that really freezes was brought down by an earlier reading
             raise _failed(hr, 'reading ' + ' '.join(who))
     try:
         r = _walk(root, held, limit, end, ask=ask, **how)
+        for node, rows in told: up = next((i for i, x in enumerate(r) if x is node), None); r.extend({**x, 'depth': node['depth'] + 1, 'up': up} for x in rows); r.cut = r.cut or 'limit' * (len(rows) >= limit)
         if not late and r.cut != 'time': CAREFUL.discard(app)  # it went well to the end: nothing here freezes it
         else: r.cut = r.cut or 'time'  # there is more
         if more: r.cut = r.cut or 'limit'
@@ -694,6 +789,7 @@ def tree(hwnd, limit=4000, secs=4.0, view='useful', full=False):
     The list has .cut = 'limit' or 'time' when there is more."""
     if view not in ('useful', 'all', 'control', 'screen'): raise Eyes('INVALID_ARGS', f'there is no view "{view}"')
     h = _handle(hwnd); start = time.monotonic(); secs = 2 * secs if secs >= 4 and (_program(_pid(h)).lower(), _bare_class(h)) in GOOD else secs; end = start + secs; web, asleep = _class(h).startswith('Chrome_WidgetWin'), bool(user32.IsIconic(h))
+    if not web and _rows(h) and (r := _titled(h, limit, secs, full)): return r
     if not web and _pieced(h, _program(_pid(h)).lower()) is not None: return _by_pieces(h, limit, secs, view, full)
     asked = view if web or view != 'useful' else 'all'  # leaving layout out inside the program pays off for web pages; for others it is done here
     load = _load(); app = _program(_pid(h)).lower(); careful, outside = _by_level(h), _border(h); spent = [0]; first = 2.4 if not careful and not web and secs > 3 and _built(h) not in STRAYS and (app, _bare_class(h)) not in GOOD else secs  # a tree that leads out into other windows takes for ever: a window that is not known yet gets a second, and is then read level by level
@@ -931,6 +1027,7 @@ def act(ref_id, what, value=None, secs=2.0):
     if not way: raise Eyes('INVALID_ARGS', f'"{str(what)[:40]}" is not something to do: press set focus select expand collapse show back')
     if what == 'set' and value is None: raise Eyes('INVALID_ARGS', 'set needs a value')
     if value is not None and what not in ('set', 'select'): raise Eyes('INVALID_ARGS', f'{what} takes no value')
+    if isinstance(ref_id, _Row): return ref_id.act(what)
     e, h = _find(ref_id); end = time.monotonic() + secs; gate = Gate(); value = None if value is None else str(value)
     if '\0' in (value or ''): raise Eyes('INVALID_ARGS', 'a text cannot hold the sign 0')
     if user32.IsHungAppWindow(h): raise Eyes('APP_UNRESPONSIVE', SAYS['APP_UNRESPONSIVE'])
@@ -943,6 +1040,7 @@ def act(ref_id, what, value=None, secs=2.0):
 MUCH = 200000
 def _text_of(ref_id, secs=2.0):
     """All the text in a control, 200000 signs at most, with \\n between lines. '' when it is empty, None when it has no text to give or is a password field."""
+    if isinstance(ref_id, _Row): return ref_id.text
     e, h = _find(ref_id); end = time.monotonic() + secs
     if user32.IsHungAppWindow(h): raise Eyes('APP_UNRESPONSIVE', SAYS['APP_UNRESPONSIVE'])
     def work(w):
@@ -1040,6 +1138,7 @@ def _all(w, root, c, most):  # what lies in ROOT and fulfils the condition C
     finally: _drop(a)
 def inside(ref_id, secs=1.0, most=80):
     """What lies in a control: the line to type into of a list, the entries of an open one."""
+    if isinstance(ref_id, _Row): return Nodes()
     e, h = _find(ref_id)
     def work(w):
         w.client(secs); c = w.filter('all')
@@ -1079,7 +1178,11 @@ def _found_outside(w, h, held):  # is one of these in another window? Only asked
     finally: _drop(walker)
 def find(hwnd, name, secs=2.0, most=12, by='Name'):
     """The controls of a window with exactly this name, upper and lower case alike. The program looks itself, so this is quicker than reading everything."""
-    h = _handle(hwnd); app = _program(_pid(h)).lower(); kind = app, _class(h); parts = _parts(h) if kind in PARTED else None; what = lambda k: (_class(k), _title(k)); parts and parts.sort(key=lambda k: -PARTED[kind].get(what(k), 0))
+    h = _handle(hwnd); app = _program(_pid(h)).lower(); kind = app, _class(h)
+    if by == 'Name' and not kind[1].startswith('Chrome_WidgetWin') and (r := _row(h, name)):
+        try: return Nodes([{**r.node(), 'depth': 0, 'up': None}])
+        except Eyes: pass
+    parts = _parts(h) if kind in PARTED else None; what = lambda k: (_class(k), _title(k)); parts and parts.sort(key=lambda k: -PARTED[kind].get(what(k), 0))
     if (cost := _pieced(h, app)) is not None:
         hits = Nodes()
         for k in sorted(_pieces(h), key=lambda k: cost.get(_bare_class(k), (.1, 0))[0]):
@@ -1115,6 +1218,7 @@ def find(hwnd, name, secs=2.0, most=12, by='Name'):
     return _remember(f'find {h}', h, *r)
 def where(ref_id, secs=1.0):
     """Where a control is now."""
+    if isinstance(ref_id, _Row): ref_id.check(); return ref_id.box()
     e, h = _find(ref_id); r = RECT(); _ask(lambda w: _check(_call('IUIAutomationElement.get_CurrentBoundingRectangle', e, byref(r)), 'where'), secs); return _box(r)
 def at(x, y, aid=None, secs=1.0):
     """The control under a point of the screen, with a reference; None when there is none. With AID the first one from there outwards that is called this inside its program.
@@ -1135,6 +1239,9 @@ def at(x, y, aid=None, secs=1.0):
     if r is None or r is LEFT: return None
     return _remember(f'at {x},{y}', user32.GetForegroundWindow(), *r)[0]
 def now(ref_id, secs=1.0):  # how a control is at this moment, without looking for it again. None when it is gone
+    if isinstance(ref_id, _Row):
+        try: ref_id.check(); return ref_id.node()
+        except Eyes: return None
     def work(w):
         w.client(secs); n = _get('IUIAutomationElement.BuildUpdatedCache', e, w.question(ELEMENT, 'all'))
         if not n: return None
@@ -1145,6 +1252,7 @@ def now(ref_id, secs=1.0):  # how a control is at this moment, without looking f
     return None if r is LEFT else r
 def same(a, b, secs=1.0):
     """Are these two one and the same control?"""
+    if isinstance(a, _Row) or isinstance(b, _Row): return isinstance(a, _Row) and isinstance(b, _Row) and (a.window, a.i) == (b.window, b.i)
     try:
         (x, h), (y, _) = _find(a), _find(b)
         def work(w): w.client(secs); out = c_int(); return _call('IUIAutomation.CompareElements', w.uia, x, y, byref(out)) >= 0 and bool(out.value)
@@ -1152,6 +1260,7 @@ def same(a, b, secs=1.0):
     except Eyes: return False
 def hits(ref_id, x, y, secs=1.0):
     """Would a click at this point reach the control? Yes when it, something in it, or the box it lies in is there; no when something else lies over it. None when nobody can tell."""
+    if isinstance(ref_id, _Row): b = ref_id.box(0); return user32.WindowFromPoint(POINT(int(x), int(y))) == ref_id.window and b['y'] <= y < b['y'] + b['height']
     e, h = _find(ref_id)
     def work(w):
         w.client(secs); p = c_void_p()

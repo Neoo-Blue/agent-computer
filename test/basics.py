@@ -1,5 +1,5 @@
 # What everybody does at a computer all day, each of it once, with a program of its own, the File Explorer, the editor of Windows and a page in pc's own browser, and what counts is what truly happened there.
-#   python test/basics.py [mouse keys controls drops files windows starts pages reading system words]     Word is used where it is installed. On Linux: files windows pages reading system as far as they are the same there, and the window is test/window_gtk.py
+#   python test/basics.py [mouse keys controls drops files windows starts lists pages reading system words]     Word is used where it is installed. On Linux: files windows pages reading system as far as they are the same there, and the window is test/window_gtk.py
 import json, os, pathlib, re, shutil, subprocess, sys, tempfile, time; sys.stdout.reconfigure(encoding='utf-8')
 WIN = sys.platform == 'win32'; HERE = pathlib.Path(__file__).resolve().parent; PC = pathlib.Path(os.environ.get('PC') or pathlib.Path.home() / ('.pc/bin/pc.exe' if WIN else '.pc/bin/pc')); D = pathlib.Path(tempfile.mkdtemp(prefix='pcbasics-')); import atexit, shutil; atexit.register(shutil.rmtree, D, True); bad = []; times = {}
 def pc(*a, text=None, secs=90): r = subprocess.run([str(PC), *map(str, a)], input=text, capture_output=True, encoding='utf-8', errors='replace', timeout=secs); return (r.stdout + r.stderr).strip()
@@ -94,6 +94,13 @@ def starts():  # a program that has only just come up, with a button that starts
 $b.add_Click({{ Add-Content "{D}\\begun.txt" "pressed"; $i = New-Object Diagnostics.ProcessStartInfo 'powershell', '-NoProfile -ExecutionPolicy Bypass -File "{D}\\other.ps1"'; $i.UseShellExecute = $false; $i.CreateNoWindow = $true; [void][Diagnostics.Process]::Start($i) }}); $f.Controls.Add($b); $t = New-Object Windows.Forms.Timer; $t.Interval = 20000; $t.add_Tick({{ $f.Close() }}); $t.Start(); [void]$f.ShowDialog()''', 'utf-8-sig')
     p = subprocess.Popen(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', str(D / 'first.ps1')], creationflags=0x08000000); r = do('wait "Exam starter" Begin 20', 'click "Exam starter" Begin', 'key "Helper came" escape'); time.sleep(.5); n = (D / 'begun.txt').read_text().count('pressed') if (D / 'begun.txt').exists() else 0
     check('a button that starts another program is pressed once, however long that one takes', n == 1, (n, r)); check('and the window that comes of it is waited for', 'stopped' not in r, r); pc('close', 'Helper came'); pc('close', 'Exam starter'); p.kill()
+def lists():  # a list of Windows with far more rows than can be seen: each is reached by its name, wherever it is
+    (D / 'list.ps1').write_text('''Add-Type -AssemblyName System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.Text = "Long list"; $f.Width = 520; $f.Height = 420; $l = New-Object Windows.Forms.ListView; $l.View = "Details"; $l.Dock = "Fill"; $l.FullRowSelect = $true; [void]$l.Columns.Add("Name", 200); [void]$l.Columns.Add("Kind", 160)
+foreach ($i in 1..2500) { $x = New-Object Windows.Forms.ListViewItem "Row $i"; [void]$x.SubItems.Add("kind $($i % 7)"); [void]$l.Items.Add($x) }; $l.add_SelectedIndexChanged({ if ($l.SelectedItems.Count) { $f.Text = "Long list, " + $l.SelectedItems[0].Text } }); $l.add_DoubleClick({ $f.Text = "Long list, opened " + $l.SelectedItems[0].Text })
+$f.Controls.Add($l); $t = New-Object Windows.Forms.Timer; $t.Interval = 60000; $t.add_Tick({ $f.Close() }); $t.Start(); [void]$f.ShowDialog()''', 'utf-8-sig')
+    p = subprocess.Popen(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', str(D / 'list.ps1')], creationflags=0x08000000); pc('wait', 'Long list', 'Row 1', 30); title = lambda: next((l for l in pc('see').splitlines() if 'Long list' in l), '')
+    t = time.time(); r = pc('click', 'Long list', 'Row 1873'); check(f'a row far down is pressed by its name ({time.time() - t:.1f} s)', 'Long list, Row 1873' in title(), (r, title())); r = pc('double', 'Long list', 'Row 12'); check('and one further up opened', 'opened Row 12' in title(), (r, title()))
+    r = pc('see', 'Long list', 'Row 2499'); check('it is told of what cannot be seen', 'Row 2499' in r, r); r = pc('see', 'Long list', 'kind'); check('with what stands beside it, where it can be seen', 'kind 5' in r, r[:400]); r = pc('click', 'Long list', 'Row 2501', secs=40); check('and of one that is not there, that it is not', 'nothing called' in r, r[:300]); pc('close', 'Long list'); p.kill()
 def pages():  # several pages are awake at once in pc's browser, each for an agent of its own. Only the one in front counts for whoever looks and clicks
     for t in ('Apple', 'Pear', 'Plum'): pc('web', text=f'''new_tab("data:text/html,<title>{t}</title><button onclick=\\"document.title='{t} pressed'\\">Go on</button><button>Only in {t}</button>"); wait_for_load()''')
     until(lambda: 'Plum' in pc('see')); r = pc('see', 'Plum'); check('of three pages the one in front is seen', 'Only in Plum' in r and 'Only in Apple' not in r and 'Only in Pear' not in r, r); r = pc('click', 'Plum', 'Go on'); names = lambda: pc('web', text='print([t["title"] for t in list_tabs()])')
@@ -125,7 +132,7 @@ def words():
 if __name__ == '__main__':
     own = begin(); t0 = time.time()
     try:
-        for n in sys.argv[1:] or (['controls', 'mouse', 'keys', 'drops', 'files', 'windows', 'starts', 'pages', 'reading', 'system', 'words'] if WIN else ['controls', 'mouse', 'keys', 'drops', 'files', 'windows', 'pages', 'system']):
+        for n in sys.argv[1:] or (['controls', 'mouse', 'keys', 'drops', 'files', 'windows', 'starts', 'lists', 'pages', 'reading', 'system', 'words'] if WIN else ['controls', 'mouse', 'keys', 'drops', 'files', 'windows', 'pages', 'system']):
             print(f'== {n}', flush=True); t = time.time()
             try: globals()[n]()
             except Exception as e: check(f'{n}: {type(e).__name__}: {e}', False)

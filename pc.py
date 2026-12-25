@@ -2192,7 +2192,7 @@ def press(verb, app, name, secs=3, held=''):  # HELD: ctrl, shift or both, as ct
             try: n = {**n, 'bounds': E.where(n['ref_id'])}
             except Fail: pass
         came = False; open_ = set(E.popups(w['pid'])) if menu else set(); was_ = None; aside = panel(w, lists) if COMING[0] else None; shows = lambda: {(c['role'], c.get('name'), c.get('value')) for c in tree(w)}; shown_ = None
-        if COMING[0]:
+        if COMING[0] and not (menu and H.cls(menu[0]) == '#32768'):  # a menu of Windows itself brings up a window. And while one is open its program tells slowly what is in it
             try: shown_ = shows()  # before it is pressed: a small panel is there sooner than anybody can look
             except Fail: pass
         if verb == 'click' and not more and not menu and w['id'] not in LIVELY and n['role'] in ('button', 'link', 'menubutton', 'splitbutton', 'switch') and time.time() - (load(FIRST, {}).get('ids', {}).get(w['id']) or 0) < 5 and not risk(w, n.get('name')):  # in the first seconds of their life programs drop clicks
@@ -2236,7 +2236,9 @@ def press(verb, app, name, secs=3, held=''):  # HELD: ctrl, shift or both, as ct
                         nap(.05, True); m_, u_ = H.worked(w['pid']), time.perf_counter()
                         if u_ - t_ > .15: end = min(last_, max(end, time.time() + 1.2)) if m_ - k_ > .3 * (u_ - t_) or H.please_wait() else end; k_, t_ = m_, u_
                 if laden and not there_are(COMING[1]) <= COMING[1]: patient(w, COMING[1])
-                if not came and there_are(COMING[1]) <= COMING[1] and not (set(E.popups(w['pid'])) - open_) and H.state()[:2] == f and shown_ is not None and shows() == shown_: raise Fail(f'nothing came of "{n["name"]}"', 'NO_EFFECT')
+                if not came and there_are(COMING[1]) <= COMING[1] and not (set(E.popups(w['pid'])) - open_) and H.state()[:2] == f:
+                    if shown_ is not None and shows() == shown_: raise Fail(f'nothing came of "{n["name"]}"', 'NO_EFFECT')
+                    if shown_ is None: r += ', but no window has come up'
             if verb == 'click' and not more:
                 if LED[0] and LED[0] != 'larger window': TRAIL[:] = [(s, 'menuitem', w['id'], time.time(), short(w), False, 0) for s in LED[0].split(' > ')]  # it was led there: that is the way to it, and not what was pressed before
                 trod(w, n, bool(menu), came)
@@ -2856,7 +2858,7 @@ def wait(app, word, secs=None):  # what comes at once is waited for here; whatev
     finally: FREE[0] = 0
 def a_dialog(v): return not NAT or v.get('cls') == '#32770' or bool(H.U.GetWindow(v['hwnd'], 4))  # its title is a name that the program has given it. That of a second document is not
 def at_rest(app, secs=30.0, calm=.7):  # until nothing moves in it any more: a flight over a map, a page that builds up, a picture that is being worked out
-    w = window(app)
+    w = window(app); calm = min(calm, .35) if (DOING.get(L.me().agent) or {}).get('again') else calm  # a job that went well before: each step after this one names what it needs, and waits for it
     if H.stuck(w['hwnd'], 300): return out_of_work(app, secs)  # it does not even answer: nothing moves because it computes
     a = look(w); t0 = since = time.time()
     while time.time() - since < calm:
@@ -2882,9 +2884,9 @@ def filed(name, secs=60.0):  # until that file is there, whole: nobody writes in
     while True:
         wanted(); g, n, half = there(); now = g, n, half
         if now != was: was, since = now, time.time()
-        if g and n and half is None and time.time() - since > (.4 if ours_(g) else 3): return f'ok, {g} is there, {n:,} bytes, after {since - t0:.0f} s'
+        if g and n and half is None and time.time() - since > (.2 if ours_(g) else 3): return f'ok, {g} is there, {n:,} bytes, after {since - t0:.0f} s'
         if time.time() - t0 > secs: raise Fail(f'{g or f} is not there yet after {secs:.0f} s' if not g and half is None else f'{g or f} is still growing after {secs:.0f} s, {max(n, half or 0):,} bytes so far. Wait on: pc wait file "{g or f}" 600', 'NOT_YET')
-        lend(time.sleep, .15)
+        lend(time.sleep, .08)
 def downloads():  # where the browsers put what they fetch
     if not WIN:
         try: return pathlib.Path(re.search(r'^XDG_DOWNLOAD_DIR="(.+)"', (HOME / '.config/user-dirs.dirs').read_text(), re.M)[1].replace('$HOME', str(HOME)))
@@ -5270,7 +5272,7 @@ def told_in_guide(most=14):  # the whole jobs that were done here stand in the g
             if j['began'] in rows or not j.get('named', not re.sub(r'\s+', ' ', j['parts'][0][1]).startswith(j['title'][:30])): continue  # one that is only called like its first line tells nobody what it does
             try: names = A.blanks(j['parts'])[0]
             except Exception: continue
-            if names and not any(A.KEPT_OUT in v for v in names.values()): rows[j['began']] = j['at'], f'- `pc again {f.stem} {j["n"]}` {j["title"].replace(chr(96), "")}: ' + ', '.join(f'{n} = {told(n, v)}' for n, v in list(names.items())[:9]) + (', ..' if len(names) > 9 else '') + '\n'
+            if names and not any(A.KEPT_OUT in v for v in names.values()): rows[j['began']] = (j['at'], j['began']), f'- `pc again {f.stem} {j["n"]}` {j["title"].replace(chr(96), "")}: ' + ', '.join(f'{n} = {told(n, v)}' for n, v in list(names.items())[:9]) + (', ..' if len(names) > 9 else '') + '\n'
     text = ''.join(r for _, r in sorted(rows.values(), reverse=True)[:most]) or '(none yet)\n'
     for d in ('.claude', '.agents'):
         p = pathlib.Path.home() / d / 'skills/pc/SKILL.md'
@@ -5372,7 +5374,7 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
             p = shot(w); print(f'{w["title"]}: no controls, read from the picture instead ({p}). Click by word or X,Y:'); t = words(p)
         if len(a) > 1: t = [n for n in rowed(t) if a[1].lower() in f"{n.get('name') or ''} {n.get('value') or ''} {n['role']}".lower()]
         print('\n'.join(listed(t, 160)))
-        if NAT and (say := drawn_words(w, t, a[1] if len(a) > 1 else '')): print('written on the picture, click it by its words: ' + ' | '.join(say))
+        if NAT and not (t and len(a) > 1) and (say := drawn_words(w, t, a[1] if len(a) > 1 else '')): print('written on the picture, click it by its words: ' + ' | '.join(say))
         if w['id'] in PARTLY: print('... there is more: that window is so big or so slow that only a part of it could be read in time')
     elif c == 'text':
         w = window(a[0]); n = locate(a[0], a[1], 3)[1] if len(a) > 1 else E.focused() if NAT and w.get('is_focused') else None

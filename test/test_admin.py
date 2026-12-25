@@ -51,7 +51,9 @@ try:
     for how, want in (('Disabled', 4), ('Manual', 3)):
         t = time.time(); code, said = pc('do', text=f'[services]\ndouble "Print Spooler"\nwait "Print Spooler Properties"\ntype "{how}" "Startup type:"\nclick OK\n'); time.sleep(.5); check(f'the service is set to {how} ({time.time() - t:.1f} s)', begins() == want, (begins(), said))
     code, said = pc('see', 'services', 'Spooler'); check('and its list tells it', 'Manual' in said, said)
-    code, said = pc('scroll', 'services', 'down', '3'); check('the wheel turns there', code == 0, said); code, said = pc('place', 'services', 'left'); check('and the window can be put to the left', code == 0, said); code, said = pc('close', 'services'); check('closed as well', level_of('mmc.exe') == 0, said)
+    code, said = pc('scroll', 'services', 'down', '3'); check('the wheel turns there', code == 0, said); code, said = pc('place', 'services', 'left'); check('and the window can be put to the left', code == 0, said); code, said = pc('close', 'services'); end = time.time() + 5
+    while level_of('mmc.exe') and time.time() < end: time.sleep(.1)
+    check('closed as well', level_of('mmc.exe') == 0, said)
     code, said = pc('open', 'notepad'); check('ordinary programs keep ordinary rights', code == 0 and level_of('notepad.exe') < 0x3000, (hex(level_of('notepad.exe')), said[:300]))
 finally:
     was and subprocess.run(['sc', 'config', 'Spooler', 'start=', {2: 'auto', 3: 'demand', 4: 'disabled'}[was]], capture_output=True)
