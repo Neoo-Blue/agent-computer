@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 236" width="400" height="236" role="img" aria-labelledby="t d">
+  <title id="t">One call for a whole job</title>
+  <desc id="d">Above: the model thinks, clicks once, thinks again, clicks once, and so on. Below: the model thinks once, pc does all steps in one go, and the answer is a picture with a report. Not to scale.</desc>
+  <g font-family="-apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif">
+    <rect x="0.5" y="0.5" width="399" height="235" rx="10" fill="#0d111c" stroke="#242e46"/>
+    <text x="18" y="32" font-size="15" font-weight="600" fill="#ecf0f8">A call for every click</text>
+    <rect x="18" y="44" width="78" height="24" rx="4" fill="#242e46"/>
+    <text x="57" y="60.5" font-size="12" text-anchor="middle" fill="#96a0b6">thinks</text>
+    <rect x="100" y="44" width="4" height="24" fill="#60a5fa"/>
+    <rect x="108" y="44" width="78" height="24" rx="4" fill="#242e46"/>
+    <text x="147" y="60.5" font-size="12" text-anchor="middle" fill="#96a0b6">thinks</text>
+    <rect x="190" y="44" width="4" height="24" fill="#60a5fa"/>
+    <rect x="198" y="44" width="78" height="24" rx="4" fill="#242e46"/>
+    <text x="237" y="60.5" font-size="12" text-anchor="middle" fill="#96a0b6">thinks</text>
+    <rect x="280" y="44" width="4" height="24" fill="#60a5fa"/>
+    <rect x="288" y="44" width="78" height="24" rx="4" fill="#242e46"/>
+    <text x="327" y="60.5" font-size="12" text-anchor="middle" fill="#96a0b6">thinks</text>
+    <rect x="370" y="44" width="4" height="24" fill="#60a5fa"/>
+    <text x="18" y="100" font-size="15" font-weight="600" fill="#ecf0f8">One call for the whole job</text>
+    <rect x="18" y="112" width="84" height="24" rx="4" fill="#242e46"/>
+    <text x="60" y="128.5" font-size="12" text-anchor="middle" fill="#96a0b6">thinks once</text>
+    <rect x="106" y="112" width="4" height="24" fill="#60a5fa"/>
+    <rect x="113" y="112" width="4" height="24" fill="#60a5fa"/>
+    <rect x="120" y="112" width="4" height="24" fill="#60a5fa"/>
+    <rect x="127" y="112" width="4" height="24" fill="#60a5fa"/>
+    <rect x="134" y="112" width="4" height="24" fill="#60a5fa"/>
+    <rect x="141" y="112" width="4" height="24" fill="#60a5fa"/>
+    <rect x="148" y="112" width="4" height="24" fill="#60a5fa"/>
+    <rect x="155" y="112" width="4" height="24" fill="#60a5fa"/>
+    <rect x="162" y="112" width="4" height="24" fill="#60a5fa"/>
+    <rect x="169" y="112" width="4" height="24" fill="#60a5fa"/>
+    <rect x="176" y="112" width="4" height="24" fill="#60a5fa"/>
+    <rect x="183" y="112" width="4" height="24" fill="#60a5fa"/>
+    <rect x="190" y="112" width="4" height="24" fill="#60a5fa"/>
+    <rect x="197" y="112" width="4" height="24" fill="#60a5fa"/>
+    <rect x="204" y="112" width="4" height="24" fill="#60a5fa"/>
+    <rect x="211" y="112" width="4" height="24" fill="#60a5fa"/>
+    <rect x="218" y="112" width="4" height="24" fill="#60a5fa"/>
+    <rect x="225" y="112" width="4" height="24" fill="#60a5fa"/>
+    <rect x="233.5" y="112.5" width="126" height="23" rx="4" fill="none" stroke="#60a5fa"/>
+    <text x="296.5" y="128.5" font-size="12" text-anchor="middle" fill="#ecf0f8">picture and report</text>
+    <rect x="18" y="164" width="22" height="12" rx="3" fill="#242e46"/>
+    <text x="48" y="175" font-size="13.5" fill="#96a0b6">the model thinks: seconds</text>
+    <rect x="27" y="188" width="4" height="12" fill="#60a5fa"/>
+    <text x="48" y="199" font-size="13.5" fill="#96a0b6">pc does a step: about a tenth of a second</text>
+    <text x="48" y="221" font-size="13.5" fill="#96a0b6">not to scale</text>
+  </g>
+</svg>

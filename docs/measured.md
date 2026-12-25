@@ -1,0 +1,228 @@
+# How it was measured, and how far it is tested
+
+All times come from **one laptop** with an Intel Core i7, 14 GB of memory and English Windows 11. Only those for administrator programs come from GitHub's servers. The times in the tables are of 24 December 2026. Back to the [front page](../README.md).
+
+A lot else was running on that laptop, and it was often short of memory. The same job can take two to three times as long there from one day to the next. A time is a single run, not an average, unless something else is said.
+
+**The tool alone** means: without the thinking of a model, with steps that were known beforehand. **An agent** means Claude Code, with all its thinking. Nobody has measured another agent yet.
+
+**A job is right** when the right thing came out: the file, the page, the setting of Windows. What `pc` says about itself does not count. Only where reading itself is tested does the test look at what `pc` has read.
+
+- [A program it has never seen](#a-program-it-has-never-seen)
+- [A real agent, its thinking included](#a-real-agent-its-thinking-included)
+- [Whole jobs and single skills](#whole-jobs-and-single-skills)
+- [How long a step takes](#how-long-a-step-takes)
+- [Programs that run as administrator](#programs-that-run-as-administrator)
+- [On GitHub, with every change](#on-github-with-every-change)
+- [The films](#the-films)
+- [What the numbers do not show](#what-the-numbers-do-not-show)
+- [What does not work yet](#what-does-not-work-yet)
+- [Run it yourself](#run-it-yourself)
+
+## A program it has never seen
+
+[test/mastery.py](../test/mastery.py) throws away what `pc` knows of the menus of a program, learns them anew with a stopwatch, and then does a whole job in it. This is the tool alone.
+
+| Program | Known after | Commands | Then a whole job | Done after |
+|---|---:|---:|---|---:|
+| 7-Zip | 3.3 s | 87 | a folder packed with a password | 3.8 s |
+| IDLE | 7.1 s | 53 | a program written, saved and run | 6.7 s |
+| PowerShell ISE | 9.5 s | 92 | a script written, saved and run | 6.9 s |
+| Character Map | 2.2 s | 16 | a character looked up and copied | 2.6 s |
+| Access | 15.5 s | 159 | a database with a table | 12.9 s |
+| PrusaSlicer | 9.4 s | 85 | a model loaded, sliced and saved for the printer | 12.7 s |
+| VLC | 3.6 s | 75 | a sound turned into an MP3 | 7.8 s |
+| Git GUI | 6.8 s | 8 | a repository made, three files committed | 9.1 s |
+| Event Viewer | 4.7 s | 27 | a log filtered and saved | 17.0 s |
+| Excalidraw, a website | 1.9 s | 67 | two shapes and an arrow drawn | 3.2 s |
+
+- **Known after:** from the start of the program until its menus and tabs are read and its keys are noted. The test then looks whether certain commands are among them, with the right keys.
+- **Commands:** how many of them it knows then, wherever they are hidden.
+- **Done after:** from the start of the program to the finished job, all in one call. This is another thing than learning, so it may well take longer.
+
+They were chosen because they are so different:
+
+| Program | What is special about it | How the result is checked |
+|---|---|---|
+| 7-Zip | Windows' own controls | the packed file is there and marked as encrypted |
+| IDLE | draws its menus itself | the program has run, and its result is in a file |
+| PowerShell ISE | made with WPF | the script has run, and its result is in a file |
+| Character Map | a single dialog | the euro sign is on the clipboard |
+| Access | Office, with a first page before the real one | the database is opened by other means, and the table is in it |
+| PrusaSlicer | made with wxWidgets | the file for the printer is there and not too small |
+| VLC | made with Qt | the MP3 is there and not too small |
+| Git GUI | made with Tk: it tells the name of no button | git itself knows the commit |
+| Event Viewer | runs inside another program, with a list of tens of thousands of lines | the saved log is there and not too small |
+| Excalidraw | a website that draws everything itself | the page itself holds the two shapes and the arrow |
+
+None of the ten has steps of its own in the code. Three come with advice for the agent ([pc_tips.py](../pc_tips.py)): a few lines for VLC and PrusaSlicer, a worked example for Access. VLC also comes with a list of its shortcuts.
+
+"Known" does not mean everything. What a program shows only later, such as the menus of another window, is learned when it appears.
+
+## A real agent, its thinking included
+
+A fresh agent got one job, in a sentence, in a program that it had never used. The time runs from the request to its answer, with all its thinking. Then **other** fresh agents did jobs of the same kind, one after the other, with other content, on the same computer, while `pc` was being improved.
+
+| Program | Job | First time | Later runs, in their order |
+|---|---|---:|---|
+| Desmos, a website | two curves drawn. Where they meet, the agent worked out beside it | 15 s | |
+| Settings | which update came last | 19 s | |
+| diagrams.net, a website | a flow chart | 23 s | 18 s |
+| DirectX Diagnostic Tool | the report saved | 28 s | 26, 24, 23 s |
+| Certificate manager | a certificate exported | 31 s | 23, 26, 22, 21, 18, 17 s |
+| Photos | a picture turned, a copy saved | 37 s | 43, 35, 30, 21, 20, 22, 16 s |
+| Photopea, a website | a shape and a word, saved as PNG | 102 s | 108, 116, 136, 92, 106, 62, 80, 41, 39 s |
+| System Information | a list saved as a file | not timed | 18, 19, 14 s |
+
+- **Photopea:** only the agents of the last two runs saw a note for this website ([pc_tips.py](../pc_tips.py)), written from the tries before.
+- **The DirectX Diagnostic Tool** gains little, because most of its time goes into gathering the report.
+- **Games:** 2048 and Breakout played by themselves 55 to 60 s after the request. The agents did not master them.
+- **The agents** were Claude Code with Claude Opus 5.6, its effort set to low. With high effort two of the first jobs took about as long: 27 s with the DirectX Diagnostic Tool, 33 s with the certificate manager.
+- **Not in the table:** four runs that did not end with the job done in that program. One with the certificate manager was stopped after 209 s, because a window with more rights lay in front (mended since). One was asked for a certificate that was not on the laptop, and said so. The window of Component Services has no command for what was wanted. 7-Zip asked for a password, and the agent left that to the person. Two more agents did not need `pc` at all, because IExpress and VLC have a command line.
+- There is no script for this in the repository.
+
+## Whole jobs and single skills
+
+**Thirty whole jobs in a row** ([test/bench.py](../test/bench.py)), each from the empty screen to the finished result: 30 of 30 right in the last run, with 459 s of work in `pc`, about 15 s each, while the laptop was busy. The run before it, in the morning of the same day, also had all thirty right, in 402 s. The quickest one with all right took 297 s, the day before. Others, while `pc` was being built, had 25 to 29 right.
+
+The checking of the results is not in these times. The steps were known beforehand: the time an agent needs to think comes on top.
+
+| Kind | The jobs |
+|---|---|
+| Documents | an article with headings, a list and page numbers, saved for Word and as a PDF; one letter for two customers; minutes made of notes; a poster with a drawing; slides |
+| Tables | sales with sums and a chart; an invoice with tax; a file from elsewhere turned into a workbook; a sum looked up for a letter; sums from the calculator |
+| Texts | a to-do list, closed, opened and changed; opening hours in two languages; a log cleaned up and saved under a new name |
+| Files | files sorted into folders; a folder packed and unpacked; photos renamed; a project with its first commit |
+| Pictures | a clock, a pig and a boat drawn in Paint with the mouse; a photo made smaller, turned, and saved as another kind of file |
+| Things and sounds | a cube sliced for the 3D printer; a playlist kept |
+| The computer itself | its maker and processor, the settings of its screen, and the laps of a stopwatch, each written into a file |
+| Web pages | an order in a made-up shop with the cookies refused; a film found on YouTube, played and skipped forward; heights of mountains from Wikipedia in a table |
+| Trouble | a text written while two windows push themselves in front, then a program that freezes in the middle of its work |
+
+**Nine everyday things that belong to no program** ([test/everyday.py](../test/everyday.py)): printing to a PDF, a folder made, filled and packed by its menus, a file made read only, a piece cut out of the screen, the Run window, the Start menu, a symbol, a terminal, a second desktop. 9 of 9 were right, in 49 s. Six of them had failed when the test was new.
+
+**An exam of basic skills** ([test/basics.py](../test/basics.py)) with 71 checks: what everybody does at a computer, each once, in the window, the folder or the page. Three of them need Word. GitHub runs the other 68.
+
+| Part | Checks | For example |
+|---|---:|---|
+| Controls | 14 | a drop-down list, a slider, a date, a menu inside a menu |
+| Mouse | 10 | the right and the middle button, resting on something, a button far outside of what can be seen |
+| Keys | 7 | shortcuts, letters of every kind, marking and copying |
+| Drag and drop | 2 | inside a window, and as a copy with ctrl held |
+| Files | 11 | a file dragged into a folder, into another program, onto a web page |
+| Windows | 7 | large, small, away and back, moved and pulled larger |
+| Programs that start others | 2 | the button is pressed only once, however long it takes |
+| Long lists | 5 | a row far down is pressed by its name |
+| Pages | 3 | of three pages the one in front is meant |
+| Reading | 1 | a window that refuses to be read as a whole is read box by box |
+| Windows itself | 6 | the loudspeaker, the clipboard, the taskbar, the desktop |
+| Word | 3 | words marked and made bold |
+
+**Aiming** has a [shooting range](../test/range.py) of its own: twelve things that stand, walk or run, and twenty circles to click. [test/parts.py](../test/parts.py) goes through 31 single skills in real programs. In the last full run 29 were right. The other two were right when they were done again, one of them after it had been mended.
+
+**A made-up computer** ([test/test_steps.py](../test/test_steps.py)): more than 340 checks of what is really pressed, typed, closed and repeated, without opening a window. Every mistake that is found gets a line there, so that it does not come back.
+
+## How long a step takes
+
+| What | Time |
+|---|---|
+| one step | about a tenth of a second |
+| finding a button | 20 to 40 thousandths of a second |
+| a full screen read as text | about a tenth of a second, and afterwards only what has changed |
+| the names of 4836 files in a folder | a third of a second |
+| a form of six fields on a website, the second time | 1.8 s |
+
+There is no script for these in `test/`: take them as an order of magnitude.
+
+## Programs that run as administrator
+
+[test/test_admin.py](../test/test_admin.py) sets the administrator part up with the full rights that GitHub's servers have, so the question of Windows itself never comes up there. Then a `pc` with ordinary rights makes a key in the registry editor (2.3 s) and changes the way a service starts (1.8 to 2.4 s). At the end that part is taken away again. The test plays the person who answers the questions of `pc`.
+
+This runs only on GitHub's Windows Server. Nobody has tried it yet on a computer that is used every day.
+
+## On GitHub, with every change
+
+[windows.yml](../.github/workflows/windows.yml) has twelve jobs, ten on Windows Server 2025 and two on Windows Server 2022. They run for every pull request and for every change that reaches `main`. Each installs `pc` first, from the copy that is tested.
+
+| Job | What it does | Windows Server |
+|---|---|---|
+| real-desktop, seven times | Notepad; a program that draws its own buttons; web pages; a website that is learned; popups; the library, on a shelf of its own for tests | 2025, Notepad also on 2022 |
+| basics | the 68 checks of the basic skills | 2025 and 2022 |
+| skills | the made-up computer and the other tests that open no visible window; single skills in real programs; Character Map learned and used with a stopwatch | 2025 |
+| admin | programs that run as administrator | 2025 |
+| over-an-old-one | the installer over the first version, while its files are in use | 2025 |
+
+Before a new version goes out, [release.yml](../.github/workflows/release.yml) installs it on a clean Windows with the line from the front page, and uses Notepad with it, from Git Bash and from PowerShell. Only then does it become the newest one. After that it checks that a copy which calls itself 0.0.1 updates itself.
+
+## The films
+
+The first five are 960 x 576: the screen, and below it a strip with what is being done, the clock, and how much faster than real time the film runs. The three games are older and smaller. They run at real speed, and a small label in the corner says what is being done, for Tetris and the race with the clock. Where something is left out, the clock jumps. What came of each job stands beside it on the [front page](../README.md#more-films).
+
+**What the agents were told.** Each was a fresh one that had never done the job, and there was no script. Two films show no agent: [learn.gif](learn.gif) the tool alone, and [race.gif](race.gif) the driver that is built into `pc`. Before the first four films what `pc` had learned on this computer was put aside, but not all of it. A few kept lists of steps for Word, Paint and PowerPoint could still be seen, and in two of them the guide still ended with a line about an earlier job. For the market that line came from the take before, with names such as `iea_global_ev` and `more_than_43`. What `pc` brings along stayed as well: its guide and its advice ([pc_tips.py](../pc_tips.py)), which the first agent used for its charts and for playing the show. Besides its request each agent got the rules of the recording: on which part of the screen to work, that the work should be seen, where to save, and which windows to leave alone. The one in DOOM was told the keys of the game and to use the player that is built in, the one in Tetris to improve its program after a bad game, five games at most. All of them were Claude Code with Claude Opus 5.6.
+
+- **The market** ([market.gif](market.gif)): 1,187 seconds from the first call to the last. About 330 went into searching, reading and showing the pages, 540 into the slides, which were made with code in the open PowerPoint, and 68 into playing them with the mouse. It marked 19 passages on nine web pages before it used their numbers. The picture took 228 strokes and 78 fills in 38.9 seconds, 52.4 with everything around them, and is the background of every slide. A second painting of it, beside other work, was not used. The agent was also told to show each page it takes a number from, at the place where the number stands, to paint in Paint, to put the source of every number on the slide, and to build the slides where they can be seen. This was the fourth take: in the first the pointer could not be seen, and the next two were stopped because of mistakes in `pc draw`, which are mended.
+- **The doll** ([doll.gif](doll.gif)): 2,399 seconds. The photo was chosen and Blender open after 273, the doll complete for the first time after 986. Everything was built with Python in the open Blender window, through a small bridge that the agent wrote itself. After the first slicing it measured the walls, found tips of hair and frills thinner than 1.2 mm, made them thicker and sliced again. The body for the printer: 62.6 x 62.6 x 120 mm, 748,888 triangles without an open edge, 51 g, nine and a half hours to print. About 0.2 percent of its surface is still thinner than 1.2 mm, and nobody has printed it. Blender and PrusaSlicer had been installed before. The agent got a page in all. It also says what a good doll needs (eyes with lids, hair of single strands, clothes with folds and buttons, a natural pose) and what the printer needs (one closed body, its height, how thick its walls have to be).
+- **Pori** ([pori.gif](pori.gif)): 1,990 seconds, about 600 of them rendering. The first shape stood in the window after 27 seconds, the body after 5 minutes, the eyes after 10, the first portrait after 24. The scene has 1,318,037 triangles, of which the body has 798,400; the folds, pores and needles were counted by the agent. It worked in the open window with `pc then in blender`, so most pieces were done while it was writing the next one. Still, the window stood still for up to about a minute at a time, while it wrote a long one. The agent got a page about how Pori should look: the body after a real vase sponge, the colours, the eyes, the arms of coral, the shrimp, the light. By its own report the light patterns are hardly to be seen, the shrimp is more white than clear, and the folds on the forehead are a little too even. An earlier take was stopped after four minutes, because nothing had happened on the screen yet. That is why `pc then` exists.
+- **Four programs at the same time** ([together.gif](together.gif)): the one call took 15.9 seconds. Word and Excel were filled with code, slowly enough to be seen, and the logo was drawn with the mouse. While it was being drawn, the page was read, and Word and Excel were starting. The sentence on the menu is the agent's own, written beforehand; the call looked whether the article says the same. Before it the agent had read the guide and the code of `pc`, and thought, for 261 seconds. Afterwards it needed two more calls to turn Word's page white. It had also been told which quarter of the screen each window gets, that the logo is small and the page white, that speed counts most, and to think about the whole job first and then do as much as possible in one call. Costs and prices are made up.
+- **Learning a program** ([learn.gif](learn.gif)): the tool alone, in real time, with steps that were written beforehand. The terminal below shows what was said to `pc` and the beginning of what it answered. PrusaSlicer 10.1 and 17.8 seconds, excalidraw.com 4.7 and 5.6. Between the first and the second time each job was done once with other content, which the film leaves out. What `pc` had learned of them, the menus and the kept jobs, had been put aside before. The line about ctrl+i in its first answer was not learned in the film: it is a note on PrusaSlicer that `pc` brings along ([pc_tips.py](../pc_tips.py)). The clock stops when a call has ended. The film runs on for a moment, so that the result can be seen.
+- **Tetris** ([blocks.gif](blocks.gif)): played by looking and pressing keys, without reading the game's memory. The agent wrote its own player in eight minutes. It lost the first real game at level 29, after 293 lines, and improved the player. In the next game it was stopped at level 77, after 771 lines and 1.3 million points, with the pile never higher than eight rows.
+- **DOOM** ([shooter.gif](shooter.gif)): the figure was walking 31 seconds after the agent's first call. In the next six minutes it got as far as the second big door of the first level and died twice. At least five soldiers fell; the game shows no count, and some may have shot each other. The model gave the orders ("to that door", "open it", "shoot"). Walking, aiming and getting out of the way went on by itself, and two of the soldiers were shot while the model was thinking.
+- **The race** ([race.gif](race.gif)): no agent plays here. The driver that is built into `pc` was started with one line and drove alone. Before that it had been improved in about ten runs of this same game. In every picture it finds the two edges of the road and a lane that is free. It finds out on the way how late the keys act and how fast it may go, and it overtakes. The lap took 3 minutes 42 seconds. A fresh agent that was asked for a lap an hour earlier, with an earlier state of that driver, had needed 4 minutes 17. The `3.00.0` in the picture is the game's own record, not this lap.
+
+## What the numbers do not show
+
+- **How it is on your computer.** Everything but the administrator programs was timed on one laptop. GitHub's servers repeat only what needs no Office and no other installed program.
+- **How long an agent takes,** except where it says so. The tests know their steps beforehand, an agent has to think of them, and it can go wrong.
+- **How it does with jobs of your choice.** These were chosen by the makers of `pc`.
+- **Other agents than Claude Code.** [Many others](agents.md) get the same command and guide, but nothing was measured with them. That Codex finds the guide was checked on one computer, without a model.
+- **Windows in other languages.** The laptop and the servers were in English.
+
+## What does not work yet
+
+How far Windows 10, ARM, Mac and Linux are stands [on the front page](../README.md#where-it-runs).
+
+- **There is only one mouse.** `pc` works with the real mouse and keyboard, so you and it get in each other's way when both work at the same time. Pages in its own browser are the exception.
+- **A locked screen** cannot be controlled, nor the question Windows itself asks before a program gets administrator rights.
+- **Games are not mastered.** The players that are built in find their way, but they do not know what a door, a key or an exit is. The model has to tell them.
+- **Other agents than Claude Code** get the report and the path of a picture, not the picture itself.
+- **`pc admin on`** has never been tried on a computer that somebody uses every day.
+- **Files without a signature:** `pc.exe` and some of the tools it brings are not signed, so Windows or a virus scanner may warn about them. Smart App Control may block them. Nobody has tried that.
+- **The words that ask you first** are known in ten languages. A button in another language, or with other words, is not recognised. What else they do not cover stands under [Safety](../README.md#safety).
+- **A folder or file called like such a word,** "Post" for example, makes `pc` ask before something is dropped on it, as if it were a button that posts.
+- **Pictures with Chinese, Japanese or Korean words** are read with Windows' own reader for that language, if it is installed. Whole lines come out well, single buttons with only two characters are sometimes missed.
+- **In Firefox** a field called "Month" beside a date field is not found, because a part of the date field is called Month too.
+- **Printing** was examined with Paint only.
+- **The library** is new and still nearly empty.
+
+## Run it yourself
+
+Tests that open windows use the real mouse and keyboard, so leave both alone meanwhile. They close only what they have opened themselves. They are written for English Windows.
+
+```powershell
+git clone https://github.com/Neoo-Blue/agent-computer; cd agent-computer
+powershell -ExecutionPolicy Bypass -File install.ps1    # installs what lies in this folder
+$py = "$HOME\.pc\py\Scripts\python.exe"
+& $py test\test_steps.py                 # the made-up computer: opens no window
+& $py test\mastery.py "character map"    # one program learned and used; all ten without a name
+& $py test\basics.py                     # the exam of basic skills
+& $py test\bench.py article invoice      # two of the thirty whole jobs; all of them without a name
+```
+
+| Test | What it does | What it needs |
+|---|---|---|
+| [mastery.py](../test/mastery.py) | a program learned and used, with a stopwatch. What `pc` knew of its menus is thrown away first | the ten programs, some in the version that is named in the file. What is missing counts as wrong, so name the ones you have |
+| [bench.py](../test/bench.py) | the thirty whole jobs | Word, Excel, PowerPoint, Paint, PrusaSlicer, VLC, Git, 7-Zip, an internet connection |
+| [everyday.py](../test/everyday.py) | the nine everyday things | Windows 11 |
+| [basics.py](../test/basics.py) | the exam of basic skills. Names of parts after it run only those | Chrome or Edge, and Word for the last three checks |
+| [range.py](../test/range.py) | aiming and clicking | Chrome or Edge |
+| [parts.py](../test/parts.py) | 31 single skills, one short job each | the same programs as `bench.py` |
+| [together.py](../test/together.py) | the parts of a job one after the other, then all at the same time | Office, Paint, Chrome or Edge |
+| [new.py](../test/new.py) | whole jobs in programs of which nothing is known | leaves out what is not installed |
+| [test_real.py](../test/test_real.py) | what GitHub runs in real programs: `notepad`, `blind`, `web`, `website`, `popup`, `shelf` | Chrome or Edge. It sets `pc library` to `read`. `shelf` shares steps for Notepad on a shelf for tests, and forgets the address of a library of your own |
+| [test_form.py](../test/test_form.py) | a web form with every kind of field, twice | the browser that is named after it, `chrome` if none is |
+| [test_steps.py](../test/test_steps.py), [test_rules.py](../test/test_rules.py) and the other `test_*.py` | the parts on their own: what is really pressed, what asks you, what is shared, the web helpers, the players in made-up worlds | nothing, but Chrome or Edge for `test_web.py`. They open no window that you see |
+| [test_admin.py](../test/test_admin.py) | programs that run as administrator | GitHub. On any other computer it stops by itself |
+
+`bench.py`, `everyday.py`, `parts.py`, `together.py` and `new.py` take `--dev` to try the code of this folder without installing it.
+
+**How mistakes are found:** a fresh agent gets one sentence and is asked afterwards what held it back. That is mended in a way that holds for every program, and becomes a check in `test/`. What was learned from it stands in [AGENTS.md](../AGENTS.md).

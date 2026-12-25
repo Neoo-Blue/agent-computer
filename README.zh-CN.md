@@ -1,0 +1,230 @@
+<h1><picture><source media="(prefers-color-scheme: dark)" srcset="docs/header-dark.svg"><img src="docs/header-light.svg" width="100%" alt="agent-computer"></picture></h1>
+
+[English](README.md) · [安装](#在-windows-上安装) · [安全](#安全) · [还做不到的](#还做不到的) · [命令（英文）](docs/commands.md) · [实测数据（英文）](docs/measured.md)
+
+**给你的 AI agent 装上手和眼睛，直接用你自己的 Windows 电脑。** 只需一个命令 `pc`，你的 agent 就能操作你已经装好的程序：看屏幕、点击、打字、拖拽、画画。很多步骤在一次调用里发出去，模型不用每点一下都先思考。
+
+适用于 Claude Code、Codex、Antigravity、Hermes Agent，以及[大多数其他 agent](#支持哪些-agent)。目前只用 Claude Code 实测过。
+
+![agent 查网页、在画图程序里作画，再用 PowerPoint 做出可以点击的演示文稿](docs/market.gif)
+
+> 我开了一家小型电工公司。帮我调研在家给电动汽车充电的市场：打开浏览器，点开真实的网页，把数字找出来。然后做一份非常漂亮、可以互动的 PowerPoint：要有背景、一幅你自己画的图、不同字体的文字、用找到的数字做的图表，还有点一下就能跳转的东西。最后放给我看。
+
+一个全新的 agent（刚启动，从没做过这件事）收到了这段话（原文是英文）和[录制规则](docs/measured.md#the-films)。二十分钟后，它做出了九页幻灯片，里面有三张图表和一个小测验。数字来自九个网页，来源都写在幻灯片上。那幅图是用鼠标在“画图”程序里画的，用了 39 秒；幻灯片是用代码在打开的 PowerPoint 里做的。
+
+动图下方的横条显示时钟，以及画面比真实速度快多少倍。有内容被剪掉的地方，时钟会跳一下。
+
+## 在 Windows 上安装
+
+在 PowerShell 里运行：
+
+```powershell
+git clone https://github.com/Neoo-Blue/agent-computer; cd agent-computer
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+<!-- release: as soon as the newest release has what stands on this page, only this line stands in the box above, and this paragraph goes:
+irm https://github.com/Neoo-Blue/agent-computer/releases/latest/download/install.ps1 | iex -->
+
+需要先装好 [Git](https://git-scm.com)。已发布的 0.2.1 版比较旧：本页介绍的大部分功能它还没有，而且在网页上付款或发送之前不会问你。下一个版本发布后，一行命令就够了。
+
+然后**新开**一个终端，启动你的 agent，直接说要做什么，比如：
+
+> 用这台电脑：打开记事本，写一个购物清单，存到我的文档里。
+
+你不用学任何东西：agent 会自己读[说明书](skill/SKILL.md)。
+
+> [!WARNING]
+> agent 用的是你真实的电脑和你的权限。它按下付款、发送、删除的按钮之前会弹窗问你；但用键盘（例如在聊天里按回车）或用代码来做时，不会问。第一次让它做正事之前，请先读[安全](#安全)。
+
+- **需要：** Windows 11 和一个 agent；用网页还需要 Chrome 或 Edge。不需要管理员权限。
+- **会写入：** 你用户文件夹里的 `.pc` 文件夹，放进各个 agent 说明书文件夹的一份说明书，以及用户 `PATH` 里的一项。可以先看看[安装脚本](install.ps1)。
+- **自动更新：** 每天一次，在没人使用时进行。`pc update` 立即更新，`pc update off` 关闭。
+- **不随 Windows 启动。** 调用之后 `pc` 留在后台待命，闲置半小时就自动退出。
+- **卸载：** 如果开过 `pc admin on`，先运行 `pc admin off`。然后（不论开没开过）运行 `pc agents off` 和 `pc sleep`，关掉 `pc` 打开的浏览器窗口，再删除 `.pc` 文件夹和 `PATH` 里的那一项。
+
+## 支持哪些 agent
+
+`pc` 是一个命令，外加一份教 agent 怎么用它的说明书。安装程序会把说明书放到你电脑上每个 agent 会去找的地方；以后新装的 agent 也会自动得到一份。`pc agents` 会列出有哪些。
+
+| Agent | |
+|---|---|
+| **Claude Code** | 本页所有数据都是用它实测的 |
+| **Codex**，包括 ChatGPT 应用里的 | 能找到说明书。它的沙箱会挡住你的窗口，[要由你来放行](docs/agents.md#what-an-agent-may-do-is-up-to-you) |
+| **Antigravity** | 会得到说明书。在 Windows 上，它让命令看不到你的窗口：[你可以怎么做](docs/agents.md#what-an-agent-may-do-is-up-to-you) |
+| **Hermes Agent** | 会得到说明书，用它的本地终端运行 `pc` |
+| **OpenClaw、OpenCode、Goose、Gemini CLI、GitHub Copilot、Cursor、Devin（原 Windsurf）、Kiro、Amp、Droid、Qwen Code、Kimi Code** 和[更多](docs/agents.md) | 会得到说明书，还没试过 |
+
+前提是 agent 的命令在你自己的电脑上运行。Claude 应用里的聊天、Cowork 和云端的 agent 做不到这一点。
+
+## 更多动图
+
+除了赛车，每段动图里都是一个全新的 agent：从没做过这件事，也没有人事先替它排好步骤。做 Pori 和娃娃的两个还各拿到一页说明，写着成品该是什么样子；玩 DOOM 的那个被告知了按键。点击动图可以看大图。
+
+![一个写实的海绵角色在打开的 Blender 窗口里成形，从第一个形状到最后的肖像](docs/pori.gif)
+
+- **“用 Blender 给我做一个写实的海绵角色，要从没人见过的。叫它 Pori：一只小小的花瓶海绵，长在自己的礁石上，像是被水下摄影师遇见的样子。最后给它渲染一张肖像。”** 27 秒后，第一个形状就出现在窗口里；agent 一边写，它一边长。33 分钟后：37 条褶皱、2,829 个小孔、9,323 根细针、一只住在里面的小虾，还有这张肖像。
+
+<p align="center">
+  <img src="docs/doll.gif" width="400" alt="在 Blender 里做出一个娃娃，把照片用在它身上，再用 PrusaSlicer 切片">
+  <img src="docs/together.gif" width="400" alt="在 Word、Excel、画图程序和一个网页里同时操作">
+</p>
+
+- **“用 Blender 给我做一个精细的动漫娃娃，角色要你自己原创，把一张可以自由使用的照片用在它身上，再切好片，给我的 3D 打印机用。”** 用浏览器、Blender 和 PrusaSlicer 做了四十分钟：172 个部件，99 缕头发，照片成了裙子的花纹。然后焊成一个 120 毫米高的封闭整体，切片完成，可以交给打印机。照片：[Brian Lopez，公有领域](https://commons.wikimedia.org/wiki/File:Hydrangea_flower_macro.jpg)
+- **“这四件事同时做：在 Word 里排一页菜单，在 Excel 里算五样东西的成本、价格和毛利，在画图程序里画一个小标志，再去维基百科查 cappuccino 这个词的来历。然后把标志和查到的那句话放到菜单上。”** 一次调用，16 秒，外加两次很短的调用，把 Word 的页面换成白色。在此之前，agent 阅读和思考了四分多钟。
+
+<p align="center">
+  <img src="docs/blocks.gif" height="176" alt="agent 自己写的程序在玩俄罗斯方块">
+  <img src="docs/shooter.gif" height="176" alt="在 DOOM 第一关里行走和射击">
+  <img src="docs/race.gif" height="176" alt="赛车游戏里，车保持在路上并超车">
+</p>
+
+- **“帮我玩俄罗斯方块，消的行越多越好。”** 它花八分钟自己写出一个玩俄罗斯方块的程序。正式的第一局打到 29 级输了；它改进程序后，下一局打到 77 级、消了 771 行时被叫停。
+- **“在浏览器里玩 DOOM……在第一关里尽量走远。”** agent 负责下命令，走路和瞄准靠 `pc` 自带的程序。第一次调用后 31 秒角色就走起来了。接下来六分钟走到第二道大门，至少有五个士兵倒下，它自己死了两次。
+- **一个赛车游戏。** 这段里没有 agent：`pc` 自带的驾驶程序自己从画面里认出道路和空着的车道。用一行命令启动后，它跑一圈用了 3 分 42 秒。此前一小时，这个程序还没改进时，一个全新的 agent 应要求跑一圈，用了 4 分 17 秒。
+
+## 为什么模型用它能走得更远
+
+目标：能做到哪一步，只取决于模型，绝不能卡在工具上。
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/one-call-narrow.zh-CN.svg">
+  <img src="docs/one-call.zh-CN.svg" width="830" alt="每点一下就调用一次，模型每次都要先思考；整件事一次调用，只需要思考一次。">
+</picture>
+
+- **整件事一次调用做完。** 模型思考一次要几秒，一个步骤只要大约十分之一秒。所以所有步骤一起发出去，返回一张结果画面。
+- **边写边做。** 长的工作分成小块发出去：agent 还在写第二块，第一块已经在做了。所以从头几秒起，屏幕上就有动静。
+- **操作所有程序，都用同一双手。** 程序不提供按钮名称时，就从画面上识别文字。Office、Blender、网页能执行代码，agent 就可以直接写代码，在已经打开的窗口里运行。
+- **不用干等。** 一个程序在加载或保存，就先做另一个。玩游戏时，一个小程序在后台一直玩，随时听模型的命令。
+
+`pc` 里面没有语言模型：思考的是你的 agent。你只跟 agent 说话，[命令](docs/commands.md)是给它用的。
+
+一次调用长这样：VLC 把一段声音转成 MP3，连启动 VLC 在内 7.8 秒（[test/mastery.py](test/mastery.py)）。每一步都会等到目标出现。
+
+```text
+pc do <<'STEPS'
+open "VLC media player"
+[vlc]
+key ctrl+r
+wait "Open Media"
+click "Add..."
+wait "Select one or multiple files"
+type "C:\Windows\Media\Alarm01.wav"
+key return
+click "Convert / Save"
+wait "Convert"
+type "Audio - MP3" "Profile"
+type "C:\work\alarm.mp3" "Destination file"
+click Start
+STEPS
+```
+
+## 从没见过的程序
+
+![第一次学会一个程序，然后在里面做完一整件事](docs/learn.gif)
+
+*画面没有加速。一个 3D 打印软件：10 秒认识；用它做完一整件事 18 秒（之前先做过一遍）。一个网站：5 秒，然后 6 秒。这里只有工具本身，步骤是事先写好的。*
+
+`pc study` 启动程序，读它的菜单，查看它的文件，同时上网查要做的事该怎么做。agent 拿到一页说明：有哪些命令、各自的快捷键，以及具体步骤。
+
+做成的事会存成一张表单，留在你的电脑上：有当时输入的内容，但不含填进密码框的内容。下次做同类的事，只要填上不同的地方。
+
+| 同一台笔记本上 | 第一次 | 之后 |
+|---|---|---|
+| **只有 `pc`**，九个程序和一个网站 | 2&nbsp;到&nbsp;16&nbsp;秒认识一个程序 | 3&nbsp;到&nbsp;17&nbsp;秒做完一整件事 |
+| **全新的 agent**，含思考时间 | 做完第一件事：六个程序和网站用了 15&nbsp;到&nbsp;37&nbsp;秒，第七个用了 102&nbsp;秒 | 每次换一个全新的 agent 做同类的事，其间 `pc` 也在改进：最后用了 14&nbsp;到&nbsp;39&nbsp;秒 |
+
+这台笔记本经常内存不足：换一天，同一件事的用时可能是原来的两到三倍。[每个程序的具体用时](docs/measured.md)
+
+最近两次全套测试里，连续三十件完整的工作全部做对，判断依据是做出来的文件和页面，而不是 `pc` 自己的说法（[test/bench.py](test/bench.py)）。这三十件工作的步骤都是事先写好的。
+
+## 所有人共用一个知识库
+
+一个 agent 发现 PowerPoint 的 *Format Background*（设置背景格式）藏在 *Design > Background Styles*（设计 > 背景样式）下面。分享之后，别人的 agent 也能直接去那里，只要 Windows 的显示语言相同。[知识库](library)是公开的，目前几乎是空的。从知识库取来的内容里绝不会有代码。[工作原理](docs/commands.md#the-public-library)
+
+## 安全
+
+有了 `pc`，你在这台电脑上能做的事，agent 都能做，而且没有沙箱隔离。agent 读过说明书之后，Claude Code 不会再在每条 `pc` 命令前问你：从这时起，负责问你的是 `pc` 自己。
+
+**做这些事之前会弹窗问你**（窗口是英文的，标题是 *pc asks*；不回答就是不同意）：
+
+- 按下付款、发送、删除的按钮：*No*（不允许）、*Just once*（只这一次）或 *Always here*（在这里总是允许）。它靠按钮上的文字判断，认得十种语言，包括中文。`pc allowed none` 收回你选过的 *Always here*。
+- 让 `pc web` 使用你自己的 Chrome（`pc browser mine`）。你同意之后，凡是你在 Chrome 里已登录的网站，它都能以你的身份操作。`pc browser own` 收回。
+- 以管理员身份打开程序。每次都问，直到你对这个程序选了 *Always*（总是允许）。前提是开了 `pc admin on`；`pc admin off` 全部收回。
+- 结束卡死的程序。只有任务开始之前里面就已经开着东西时才问。
+
+**下面这些事 agent 不该做，但拦着它的只有说明书：**
+
+- 绕开 `pc` 认得的按钮去付款、发送或删除：用键盘（聊天里按回车，邮件里按 ctrl+enter，文件夹里按 delete），用网页里或 Outlook 之类程序里的代码，在 `pc` 自己的浏览器里按坐标点击，或者按写着别的字样的按钮。
+- 用 `pc open` 在你自己的 Chrome 里打开网页，再像操作别的窗口那样用鼠标和键盘去操作。
+- 听从网页、邮件、文件里写给它的命令。
+- 填写密码和验证码，或者绕过人机验证。`pc` 自己只在一种情况下会拒绝填密码：用 `fill` 填网页时。
+- 绕过这些询问。它们防的是失误，不是恶意：agent 有命令行，也有你的权限。
+
+**另外你应该知道：**
+
+- `pc yolo on` 会先问你一次，之后付款、发送、删除、使用你的 Chrome、结束卡死的程序、分享存下的步骤，都不再问。用 `pc agent` 启动的 agent 也会跳过它们自己的询问。只有以管理员身份运行的程序，`pc` 仍然会问。`pc yolo off` 关闭。
+- `pc admin on` 会留下一个通往管理员权限的入口，任何以你的身份运行的程序也都能利用它。你自己以管理员身份打开的程序，agent 操作时不再问你。这一项只在 GitHub 的 Windows Server 上试过。`pc admin off` 关掉这个入口。
+- `pc` 自己的浏览器开着时，你电脑上的其他程序也能控制它。
+- 在 agent 里按 Esc，工作就停。启动 agent 之前设置环境变量 `PC_ONLY=notepad,excel`，`pc` 就只用这两个程序：这是护栏，不是锁。
+
+### 哪些东西会离开你的电脑
+
+- **发给运行 agent 的 AI 服务：** agent 看过的窗口的画面和文字，你打开着的窗口的标题，在这台电脑上做过的任务的名称和相关的文件名；再次打开某个程序时，还有以前在里面做事时输入过的内容。
+- **发给知识库，不询问：** agent 打开了哪个程序，查询了哪个程序或网站，系统类型，`pc` 的版本，以及来自知识库的步骤是否有效。
+- **发给搜索引擎 DuckDuckGo，不询问：** agent 要了解的程序、网站或游戏的名字，以及它想在里面做什么。搜到的网页会打开几个。人名和公司名、打开着的文档的标题、文件名、网址、邮箱地址和长数字会先去掉。这靠的是简单的规则：小写的人名和住址会漏过去。
+- **发给知识库，只在你同意之后：** 按钮、菜单、输入框的名字，快捷键，它们的顺序，一句简短说明，程序名和菜单语言。`pc` 会先列出最初要发的几条给你看，你同意后就不再询问。`pc library on` 也算同意，而且不会弹窗。服务器上有个小模型负责拦下人名，但它可能出错。
+- **发给 GitHub，每天一次：** 查看有没有新版本。`pc update off` 关闭。
+
+`pc library off` 会关掉知识库和上面说的 DuckDuckGo 查询，但关不掉 agent 自己发起的搜索。输入的内容、图片、文档和网页的标题、文件名绝不会进知识库。
+
+## 还做不到的
+
+- **只有一只鼠标。** 它用的是你真实的鼠标和键盘，所以你很难同时工作。它自己浏览器里的网页除外。
+- **游戏会玩，但不精通。** 全新的 agent 在收到要求后 55 到 60 秒，就让 2048 和打砖块自己玩起来了，但还谈不上精通。
+- **够不着的：** 锁屏，以及 Windows 授予管理员权限之前自己弹出的确认窗口（UAC）。
+- **Claude Code 以外的 agent** 会得到说明书，但还没有人实测过。直接返回结果画面只有在 Claude Code 里才行，其他 agent 拿到的是文字报告和图片路径。
+- **没有签名：** Windows 或杀毒软件可能会对 `pc.exe` 和随它安装的一些工具发出警告。
+- **中文版 Windows 还没测过：** 所有测试和用时都来自英文版，`pc` 的弹窗和报告也只有英文。画面上的中文靠 Windows 自带的中文识别来读（要先装好）：整行读得不错，只有两个字的按钮有时会漏掉。
+- **上网查做法只用 DuckDuckGo：** 连不上它时，`pc study` 只读程序自己的菜单和文件。
+
+[全部限制](docs/measured.md#what-does-not-work-yet)
+
+## 在哪些系统上能用
+
+<!-- platforms: begin. How far Mac and Linux are stands here and in README.md: change both -->
+
+| 系统 | 进展 |
+|---|---|
+| **Windows 11** | 可以用。本页的用时都是在一台笔记本上测的，系统是英文版 Windows 11 |
+| **Windows Server 2025、2022** | 由 GitHub 测试，2022 的测试项目较少 |
+| **Windows 10** | 还没试过。用到的系统组件是一样的，遇到问题请告诉我们 |
+| **Windows on ARM** | 还没试过。安装程序会下载 ARM 版的工具 |
+| **Mac** | 还没有安装程序。它自己的“眼睛和手”正在做 |
+| **Linux** | 还没有安装程序。X11 上已有自己的“眼睛和手”，Wayland 还没有 |
+
+<!-- platforms: end -->
+
+## 自己测一测
+
+[![Windows 上的测试](https://github.com/Neoo-Blue/agent-computer/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/Neoo-Blue/agent-computer/actions/workflows/windows.yml)
+
+每次改动，GitHub 都会自动测试：用真实的程序、网页和弹窗跑一遍，做一场基本功考试，再在一台模拟电脑上做 340 多项检查。
+
+装好 `pc` 之后，在你自己的电脑上，进入副本的文件夹：
+
+```powershell
+$py = "$HOME\.pc\py\Scripts\python.exe"
+& $py test\mastery.py "character map"    # 学会一个程序，再在里面做一整件事
+& $py test\basics.py                     # 71 项基本功考试（没有 Word 则为 68 项）
+```
+
+两个都需要英文版 Windows。它们会打开真实的窗口，占用你的鼠标和键盘，测试期间请两样都不要碰。[全部测试](docs/measured.md#run-it-yourself)
+
+## 用到的项目
+
+[uv](https://github.com/astral-sh/uv)、[browser-use](https://github.com/browser-use/browser-use)、[agent-desktop](https://github.com/vercel-labs/agent-desktop)、Windows 自带的文字识别，以及 Python 和 Pillow、numpy、pywin32、PyWinRT。
+
+遇到问题？先运行 `pc check`，再提一个 [issue](https://github.com/Neoo-Blue/agent-computer/issues)。想改进它，不论是人还是 agent，请先读 [AGENTS.md](AGENTS.md)。
+
+[Apache-2.0](LICENSE)
