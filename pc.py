@@ -2776,7 +2776,7 @@ def fill(w, n, text):  # a field, whatever its kind: at once if it takes that, e
     if n['role'] == 'slider' and re.fullmatch(r'[-+]?\d+([.,]\d+)?', text): return by_notches(w, n, float(text.replace(',', '.')))
     own_press('click', w, n, {}); H.settle(.03, .4); b = n.get('bounds') or {}; end = time.time() + .6
     def elsewhere(g): a = (g or {}).get('bounds') or {}; return bool(g and getattr(g.get('ref_id'), 'element', 0) != getattr(n.get('ref_id'), 'element', 1) and (g.get('role') in ('button', 'menuitem', 'link') or a.get('width') and b.get('width') and not (a['x'] >= b['x'] - 12 and a['y'] >= b['y'] - 12 and a['x'] + a['width'] <= b['x'] + b['width'] + 12 and a['y'] + a['height'] <= b['y'] + b['height'] + 12)))
-    while ((g := E.focused()) is None or elsewhere(g)) and time.time() < end: time.sleep(.03)
+    while ((g := E.focused()) is None or elsewhere(g)) and time.time() < end + 1.4 * (g is None and not WIN): time.sleep(.03)  # a program that is busy says nothing at all
     if g is None: raise Fail(f'nothing was typed: it cannot be told whether the cursor is in the field "{n.get("name")}". Click it, then type without the name')
     if elsewhere(g): raise Fail(f'nothing was typed: the field "{n.get("name")}" did not take the cursor, it is in {g["role"]} "{(g.get("name") or "")[:50]}"')  # selecting everything there would replace a whole document
     H.press(w['hwnd'], 'ctrl+a'); return put_text(w, text, over=True)
@@ -5099,6 +5099,12 @@ def started_(a, before):  # the window is told by its program, never by just bei
     def named(w):  # what a program was called when it was opened, and what its file is called
         k = load(NAMES, {}); q = clean(a[0]).removesuffix('.exe')
         if w['id'] not in guessed and short(w) != q and k.get(q) != short(w) and not re.search(r'[\\/:]', a[0]) and not pathlib.Path(a[0]).expanduser().exists(): store(NAMES, {**k, q: short(w)})
+    asked_ = {}  # windows without a name: when they were asked what is in them
+    def has_face(w):  # a name, or things to work with: System Settings of a Mac never gets a name for its first page
+        if WIN or w['title'].strip() or time.time() - asked_.get(w['id'], 0) < .2: return bool(w['title'].strip())
+        try: return len(tree(w)) >= 6
+        except Fail: return False
+        finally: asked_[w['id']] = time.time()
     from pc_past import lacks
     both_ = WIN and not a_file and with_both(real_path(str(go)))
     rests_ = None  # since when what was started here has ended, and the program that was open already does nothing
@@ -5116,9 +5122,9 @@ def started_(a, before):  # the window is told by its program, never by just bei
         good.sort(key=lambda w: not framed(w)); w = next(iter(good or sorted(old, key=lambda w: not w['is_focused'])), None)
         if w:
             [CLAIMED.pop(i, None) for i, _ in held if i != w['id'] and CLAIMED.get(i) is L.me()]; CLAIMED[w['id']] = L.me()  # at once: another part may be waiting for one like it. The one that was looked at before is free again
-            bar = framed(w); s = held.setdefault((w['id'], '' if bar else w['title']), [time.time(), H.cpu(w['pid'])])
-            if (not bar or not w['title'].strip()) and t < 12 and (n := H.cpu(w['pid'])) - s[1] > .03: s[:] = time.time(), n  # a welcome picture without a title bar stands there while the program is still loading, and goes away again
-            if time.time() - s[0] > ((.06 if w['title'].strip() else 1.2) if bar else .9) and not H.stuck(w['hwnd']):  # one without a name is seldom the window of the program itself
+            bar = framed(w); face = bar and has_face(w); s = held.setdefault((w['id'], '' if bar else w['title']), [time.time(), H.cpu(w['pid'])])
+            if not face and t < 12 and (n := H.cpu(w['pid'])) - s[1] > .03: s[:] = time.time(), n  # a welcome picture without a title bar stands there while the program is still loading, and goes away again
+            if time.time() - s[0] > ((.06 if face else 1.2) if bar else .9) and not H.stuck(w['hwnd']):  # one without a name is seldom the window of the program itself
                 if H.above(w['hwnd']): named(w); OPENED[a[0]] = w; return f"open: {short(w)} ({w['title'][:50]}). It runs as administrator: it can be seen but not controlled"
                 if short(w) == 'openwith': break
                 try: H.front(w['hwnd'])
