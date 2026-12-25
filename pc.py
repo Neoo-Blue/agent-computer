@@ -1558,10 +1558,10 @@ def web_face(app, name, want=''):  # a page as a program: everything that can be
         else: f['new_tab'](url)
         f['wait_for_load'](8); r = f['js'](WEB_FACE); end = time.time() + 4
         while len(r['rows']) < 8 and time.time() < end: time.sleep(.25); r = f['js'](WEB_FACE)
-        items = {}
+        items = {}; unseen = set()
         for n, role, group, k, seen in r['rows']:
             c = N.combo(re.sub(r'Control', 'Ctrl', k).split(' ')[0]) if k else ''; s = plain_name({'title': r['title'], 'app_name': app, 'cls': ''}, {'name': n, 'role': 'button' if role != 'link' else 'link'}) if len(n) < 49 else ''
-            if s and (role != 'link' or len(s) < 32): items.setdefault(clean(s), [s, role, [[group or 'page', 'group']] if group or role == 'link' else [], c or '', ''])
+            if s and (role != 'link' or len(s) < 32): (unseen.discard if seen else unseen.add)(clean(s)) if clean(s) not in items or seen else None; items.setdefault(clean(s), [s, role, [[group or 'page', 'group']] if group or role == 'link' else [], c or '', ''])
         if not here_ and (r['canvas'] or sum(x[1] == 'button' for x in items.values()) > 12) and f['js']('(() => {let e=document.activeElement;while(e&&e.shadowRoot&&e.shadowRoot.activeElement)e=e.shadowRoot.activeElement;return !e||!(e.isContentEditable||/^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(e.tagName))})()'):  # a program and no page to read: many of them show their keys when they are asked with a question mark
             was = f['js']('document.body.innerText.length'); f['press_key']('?'); time.sleep(.45); more = N.pairs(f['js']('(() => {const d=[...document.querySelectorAll("[role=dialog],dialog,.modal,[class*=hortcut],[class*=Modal]")].pop();return (d||document.body).outerHTML.slice(0,900000)})()')) if f['js']('document.body.innerText.length') > was + 120 else []
             rows = f['js']('(() => {const o=[];document.querySelectorAll("kbd").forEach(k=>{let p=k.parentElement;for(let i=0;i<4&&p;i++,p=p.parentElement){const ks=[...p.querySelectorAll("kbd")].map(x=>x.textContent.trim());const c=p.cloneNode(true);c.querySelectorAll("kbd").forEach(x=>x.remove());const t=c.textContent.replace(/\\s+/g," ").trim();if(t.length>2&&t.length<60){o.push([t,ks.join("+")]);break}if(t.length>=60)break}});return o.slice(0,200)})()')
@@ -1571,7 +1571,7 @@ def web_face(app, name, want=''):  # a page as a program: everything that can be
             f['press_key']('Escape')
         menus_ = web_menus(f, app, r['title']) if not here_ or not map_of(app).get('menus') else {}
         for m_, rows in menus_.items():
-            for t, k in rows: s = plain_name({'title': r['title'], 'app_name': app, 'cls': ''}, {'name': t, 'role': 'menuitem'}); s and items.setdefault(clean(s), [s, 'menuitem', [[m_, 'menuitem']], k, ''])
+            for t, k in rows: s = plain_name({'title': r['title'], 'app_name': app, 'cls': ''}, {'name': t, 'role': 'menuitem'}); s and (clean(s) not in items or clean(s) in unseen and not items[clean(s)][2][:1] == [[m_, 'menuitem']]) and items.update({clean(s): [s, 'menuitem', [[m_, 'menuitem']], k or items.get(clean(s), ['', '', '', ''])[3], '']}); s and unseen.discard(clean(s))  # it stood in the page all the time, and nobody saw it: this is the way to it
         mapped(app, lambda m: m.update(items=items, lang=tongue_(), at=round(time.time()), tabs=0, menus=len(menus_), canvas=r['canvas'])); return r
     finally:
         page_, who_ = b.tab, asker(); b.w.shut(); b.sessions.clear(); b.mine.clear()
