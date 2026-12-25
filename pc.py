@@ -51,6 +51,7 @@
   pc system                  this computer and how its system works: settings, installing, where files and settings lie, what is dangerous. Read it before you change anything outside a program
   pc yolo on|off             on: nothing asks the person        pc allowed   what the person has allowed; pc allowed none takes it back
   pc agent claude|codex|hermes|.. TASK   start an agent that uses this computer        pc agents [off]   which agents are here, and the guide for each of them
+  pc mcp                     the same as a tool server (MCP), for an agent without a shell on this computer: the person adds it to the settings of that agent
   pc check   is everything working
   pc update [on|off]         get the newest version now; it also looks once a day by itself unless that is off"""
 VERSION = '0.3.0'
