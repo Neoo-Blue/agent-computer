@@ -140,13 +140,15 @@ def stepped(path):
 class Mind:
     TRY = ('right left right left up down up down', 'd a d a w s w s'); FIRE = 'space ctrl x z'.split(); AHEAD, STEP = 20, .065
     def __init__(s, tools, keys='', good=(), bad=(), wide=WIDE):
-        s.t = tools; s.wide = wide; s.log = [(-99.0, frozenset())]; s.down = frozenset(); s.kinds = []; s.tracks = []; s.lost = []; s.me = None; s.body = Body(); s.base = None; s.at = -1.0; s.rounds = 0; s.says = []; s.script = []; s.stage = 0; s.hints = [tuple(good), tuple(bad)]; s.asked = keys.split()
-        s.still = []; s.looked = -9.0; s.dirty = True; s.x = s.y = s.vx = s.vy = 0.0; s.seen = -9.0; s.deaths = 0; s.died = -9.0; s.contacts = collections.deque(maxlen=60); s.numbers = {}; s.score = None; s.gains = []; s.floor = None; s.trail = None; s.field = None; s.fire = None; s.shot = None; s.news = []; s.begun = None; s.known = None; s.goal = None; s.tried = {}; s.visited = {}; s.took = 0.0; s.doubt = {}; s.stuck = 0; s.single = False; s.snug = .8; s.bumps = collections.deque(maxlen=12); s.strips = {}; s.counts = []; s.limits = [collections.deque(maxlen=9) for _ in range(4)]; s.lab = None; s.laid = -9.0; s.deadly = None; s.beenat = None; s.vains = []; s.fresh = collections.deque(maxlen=500)
+        s.t = tools; s.wide = wide; s.log = [(-99.0, frozenset())]; s.down = frozenset(); s.kinds = []; s.tracks = []; s.lost = []; s.me = None; s.body = Body(); s.base = None; s.at = -1.0; s.rounds = 0; s.says = []; s.script = []; s.stage = 0; s.hints = [tuple(good), tuple(bad)]; s.told_keys(keys)
+        s.still = []; s.looked = -9.0; s.dirty = True; s.x = s.y = s.vx = s.vy = 0.0; s.seen = -9.0; s.deaths = 0; s.died = -9.0; s.contacts = collections.deque(maxlen=60); s.numbers = {}; s.score = None; s.gains = []; s.floor = None; s.trail = None; s.field = None; s.fire = None; s.shot = None; s.news = []; s.begun = None; s.known = None; s.goal = None; s.tried = {}; s.visited = {}; s.took = 0.0; s.doubt = {}; s.stuck = 0; s.single = False; s.snug = .8; s.bumps = collections.deque(maxlen=12); s.strips = {}; s.counts = []; s.limits = [collections.deque(maxlen=9) for _ in range(4)]; s.lab = None; s.laid = -9.0; s.deadly = None; s.beenat = None; s.vains = []; s.fresh = collections.deque(maxlen=500); s.moves = collections.deque(maxlen=40); s.film = collections.deque(maxlen=110); s.player = None
+    def told_keys(s, keys):  # 'z c shift | ctrl': what may move me, and what may shoot, out of a manual. Without the line: somebody says that these are the keys, so they come first
+        go, line, act = keys.partition('|'); q = go.split(); s.asked = q * 2 if len(q) < 5 else q; act = act.split(); s.FIRE = [*act, *(k for k in Mind.FIRE if k not in act)]; s.first = not line
     def say(s, *a): s.says.append((round(s.t.now() - s.begun, 1), ' '.join(map(str, a))))
     def press(s, *keys):
         q = frozenset(k for k in keys if k)
         if q != s.down:
-            real = q - set(Body.MOUSE); real != s.down - set(Body.MOUSE) and s.t.hold('+'.join(sorted(real))); s.down = q; s.log.append((s.t.now(), q))
+            real = q - set(Body.MOUSE); real != s.down - set(Body.MOUSE) and s.t.hold('+'.join(sorted(s.means.get(k, k) for k in real))); s.down = q; s.log.append((s.t.now(), q))
     spot = None  # where the pointer is, when I follow it
     def carry(s, t):  # the pointer goes on in the direction that was chosen
         b = s.body; vx, vy = s.pace_of(s.down); dt = min(.08, t - s.carried); s.carried = t; x, y = s.spot
@@ -163,6 +165,7 @@ class Mind:
         if s.begun is None: s.begun = s.t.now(); s.plan_first()
         p = s.t.look()
         if p is None or p.at <= s.at:
+            if s.player and s.player.todo and s.t.now() >= s.player.till: s.player.act(s.t.now())  # the keys that are left do not wait for the next picture
             if p is None or (now := s.t.now()) - s.at < .15: s.t.wait(.005); return False
             p = p.view(); p.at = now - .03  # nothing has moved since: it looks the same now. In a game that waits for a key there would be no next picture
         s.rounds += 1; s.see(p); s.learn(); s.act(); s.t.wait(.002); return True  # a pause every time: where every picture is new already, nobody else would ever have a turn, not even who wants to stop it
@@ -174,8 +177,11 @@ class Mind:
         elif s.sides[3] is not None and s.rounds % 25 == 0 and s.beside(P, *s.sides[1:4]) > s.sides[4] + .004: s.sides = P.shape, 0, P.shape[1], None, 0; s.base = None  # something is going on there after all
         P = s.whole = P[:, s.sides[1]:s.sides[2]]; k = s.k = max(1, math.ceil(max(P.shape[:2]) / s.wide)); q = P[k // 2::k, k // 2::k]; t = p.at; dt = t - s.at if s.at > 0 else 0.0; s.at = t; c = codes(q); s.q, s.c = q, c
         if s.base is None or s.base.shape != q.shape: s.base = q.copy(); s.last = q; s.age = np.full(q.shape[:2], 9.0, np.float32); s.basec = c.copy(); s.often(); s.H, s.W = q.shape[:2]; s.box = [0.0, 0.0, float(s.W), float(s.H)]; s.dirty = True; s.beenat = s.field = None; s.laid = -9.0; s.trail = np.zeros(q.shape[:2], bool) if s.known else None
-        same = off(q, s.last) < 12; s.age = np.where(same, s.age + dt, 0); s.last = q; far = off(q, s.base); d = far > 26
-        if s.known is None or s.body.way == 'line': f = blobs(d & ~same, c, least=3, close=2, weight=far); s.fresh.append((t, f if len(f) < 40 else [], np.packbits(d[::2, ::2], axis=1)))
+        same = off(q, s.last) < 12; s.age = np.where(same, s.age + dt, 0); s.last = q
+        if s.player: return
+        if s.known is None and (not s.film or t - s.film[-1][0] > .07): s.film.append((t, q))
+        far = off(q, s.base); d = far > 26
+        if s.known is None or s.body.way == 'line': f = blobs(d & ~same, c, least=3, close=2, weight=far); s.moves.append(len(f)); s.fresh.append((t, f if len(f) < 40 else [], np.packbits(d[::2, ::2], axis=1)))
         if d.any():
             f = s.freq; g = (c >> 11 & 15) << 8 | (c >> 6 & 15) << 4 | (c >> 1 & 15); b = s.basec; h = (b >> 11 & 15) << 8 | (b >> 6 & 15) << 4 | (b >> 1 & 15); bare = d & (f[g] > 3 * f[h] + .002); old = d & (s.age > 1.3)
             if s.me and s.known: x, y, w, h_ = s.x, s.y, s.body.w * .75 + 2, s.body.h * .75 + 2; old[max(0, int(y - h_)):int(y + h_) + 1, max(0, int(x - w)):int(x + w) + 1] = False
@@ -183,7 +189,7 @@ class Mind:
             if new.any(): s.base[new] = q[new]; s.basec[new] = c[new]; d &= ~new; s.dirty = True
         if s.rounds % 40 == 1: s.often()
         s.mask = d; found = blobs(d, c, close=2); s.follow(t, found, dt)
-        if s.dirty and t - s.looked > .2: s.looked = t; s.dirty = False; s.lying()
+        if s.dirty and t - s.looked > (.2 if s.known else .6): s.looked = t; s.dirty = False; s.lying()
     sides = (None, 0, 0, None, 0)
     @staticmethod
     def inner(P):  # a field in the middle of a wide window, with nothing at both sides of it: (from, to, the colour beside it, how much is there anyway). Only where a border goes straight down: what is merely dark there belongs to the field
@@ -274,10 +280,10 @@ class Mind:
     def plan_first(s): s.stage = 0; s.script = [(.15, ())]; s.since = s.t.now()
     def kept(s):  # what I know of myself and of the others, for the next time
         b = s.body; r = lambda v: [round(float(x), 3) for x in v]
-        return {'body': {'keys': {k: r(v) for k, v in b.keys.items()}, 'delay': round(b.delay, 3), 'glide': b.glide, 'way': b.way, 'rest': r(b.rest), 'w': b.w, 'h': b.h, 'axes': list(getattr(b, 'axes', ())), 'beside': r(getattr(b, 'beside', ()))}, 'fire': s.fire, 'size': [s.W, s.H], 'me': s.kinds.index(s.known),
+        return {'body': {'keys': {k: r(v) for k, v in b.keys.items()}, 'delay': round(b.delay, 3), 'glide': b.glide, 'way': b.way, 'rest': r(b.rest), 'w': b.w, 'h': b.h, 'axes': list(getattr(b, 'axes', ())), 'beside': r(getattr(b, 'beside', ()))}, 'fire': s.fire, 'means': s.means, 'size': [s.W, s.H], 'me': s.kinds.index(s.known),
                 'kinds': [[r(k.look), *r((k.w, k.h, k.n_, k.good, k.bad, k.none, k.blocks, k.shot, k.pace, k.goes, k.aim)), k.count, int(k.large), k.named] for k in s.kinds]} if s.known in s.kinds else None
     def recall(s, d):
-        s.old = d; s.kinds = []
+        s.old = d; s.kinds = []; s.means = d.get('means') or {}
         for i, (look, w, h, n_, *v, count, large, named) in enumerate(d['kinds']):
             k = Kind(i, Blob(0, 0, w, h, n_, np.array(look, np.float32))); k.good, k.bad, k.none, k.blocks, k.shot, k.pace, k.goes, k.aim = v; k.seen, k.count, k.large, k.named = 20, count, bool(large), named; k.mine = i == d['me']; s.kinds.append(k)
     def known_again(s):  # there I am: it looks like me, and it goes where I point
@@ -302,6 +308,26 @@ class Mind:
             else: out.append([o.kind, list(o.all), o])
         return out
     unsure, sure = 0, 1.0
+    @staticmethod
+    def jumps(path, log, names, way='held'):  # one that walks to both sides and leaves the ground for a moment when a key says so: only how it goes to the sides follows the keys at every moment
+        up = [k for k in names if Body.WAYS.get(k) == (0, -1)]; on = [t for (t, q), (_, was) in zip(log[1:], log) for k in up if k in q and k not in was]; p = np.array(path)
+        if not on or len(p) < 9: return None
+        dt = np.diff(p[:, 0]); dy = np.abs(np.diff(p[:, 2])); far = dy.sum(); late = np.array([min((t - a for a in on if t >= a), default=9.0) for t in p[1:, 0]]); high = min(float(p[(p[:, 0] >= t) & (p[:, 0] < t + 1.0), 2].min(initial=1e9)) - float(np.interp(t, p[:, 0], p[:, 2])) for t in on)
+        if high > -6 or dy[late > 1.1].sum() > .12 * far or np.ptp(p[:, 1]) < 8: return None  # it was in the air at other times as well, or not after every press
+        a = answers([(t, x, 0.0) for t, x, _ in path], log, names, way)
+        if not a: return None
+        fast = float(np.percentile(dy[(late < .3) & (dt > .01)] / dt[(late < .3) & (dt > .01)], 80)) if ((late < .3) & (dt > .01)).any() else 0.0; return (*a[:3], {k: (0.0, -fast) if k in up else v for k, v in a[3].items()}, (a[4][0], 9.0))
+    means = {}  # keys of another kind: 'left' -> 'z'. Everything else in here speaks of left, right, up and down
+    def meant(s, path):  # which way each key of another kind has taken this one: {'z': 'left'}
+        p = np.array(path); at = lambda t: [float(np.interp(t, p[:, 0], p[:, i])) for i in (1, 2)]; far = {}
+        for (t, q), (e, _) in zip(s.log, s.log[1:]):
+            for k in q:
+                if k not in Body.WAYS and t > s.since - .01 and p[0, 0] < t + .1 and e < p[-1, 0]: (x0, y0), (x1, y1) = at(t + .04), at(e + .08); far.setdefault(k, []).append((x1 - x0, y1 - y0))
+        out = {}
+        for ax, sg, name in ((0, -1, 'left'), (0, 1, 'right'), (1, -1, 'up'), (1, 1, 'down')):
+            q = [(min(sg * d[ax] for d in v), k) for k, v in far.items() if k not in out and all(sg * d[ax] > max(3, .8 * abs(d[1 - ax])) for d in v)]  # every time the same way
+            if q: out[max(q)[1]] = name
+        return out if {'left', 'right'} <= set(out.values()) or {'up', 'down'} <= set(out.values()) else {}
     def who(s, but=None):  # which one of them does what the keys say
         names = sorted({k for t, q in s.log for k in q if t > s.since - .01}); best = None
         if not names: return None
@@ -317,6 +343,13 @@ class Mind:
             for way, a in two:
                 much = max((math.hypot(*v) for v in a[3].values()), default=0); worth = a[0] * min(1, much / 25) * min(1, len(path) / 20)
                 if best is None or worth > best[0]: best = worth, a, kind, o, way
+            o.means = {}
+            if (a := s.jumps(path, log, names)) and (w_ := a[0] * min(1, max(abs(v[0]) for v in a[3].values()) / 25) * min(1, len(path) / 20)) > .5 and (best is None or w_ > best[0] + .1): best = w_, a, kind, o, 'held'
+            if any(k not in Body.WAYS for k in names) and (to := s.meant(path)):
+                log_ = [(t, frozenset(to.get(k, k) for k in q)) for t, q in log]
+                for way in ('held', 'latched'):
+                    a = max((x for x in (answers(path, log_, sorted(to.values()), way), s.jumps(path, log_, sorted(to.values()), way)) if x), key=lambda x: x[0], default=None); a = (*a[:3], {k: v for k, v in a[3].items() if k in to.values()}, a[4]) if a else None; much = max((math.hypot(*v) for v in a[3].values()), default=0) if a else 0; worth = .9 * a[0] * min(1, much / 25) * min(1, len(path) / 20) if a else 0
+                    if worth > .4 and (best is None or worth > best[0]): best = worth, a, kind, o, way; o.means = {v: k for k, v in to.items()}
             a = s.steered(path)
             if a and a[0] > .6 and (best is None or best[0] < .7 and a[0] > best[0] + .1): best = a[0], a, kind, o, 'latched'
             for key in [k for k in names if k not in ('left', 'right', 'down', 'a', 'd', 's')]:
@@ -371,6 +404,14 @@ class Mind:
                 now = way[i]
             i = k
         return turns, at.tolist(), way.tolist(), fast
+    knack = None  # which keys turn and drop the pieces, from the round before
+    def falls(s):  # does something fall that consists of four cells, and goes to the side when I say so? Looked at after every key
+        if not any(o.path[-1][2] - o.all[0][2] > 3 and o.many > 5 for o in s.tracks + s.lost if o.t > s.since): return False
+        import pc_blocks as B
+        w = B.found(list(s.film), s.log)
+        if not w: return False
+        L = w.L; b = s.body; b.way, b.w, b.h, b.delay = 'blocks', 2 * L, 2 * L, w.late; s.known = k = Kind(len(s.kinds), Blob(0, 0, 2 * L, 2 * L, int(4 * L * L), s.kinds[0].look if s.kinds else np.zeros(27, np.float32))); k.mine = True; s.kinds.append(k); s.me = None; s.mypath = collections.deque(maxlen=9); s.since_known = s.t.now(); s.gone_ = False; s.seen = s.at; s.script = []; s.press(); s.film.clear(); s.player = B.Blocks(s, w)
+        s.say(f'pieces of four cells fall, {L * s.k:.0f} points a cell; {w.left} and {w.right} move them' + (f', {w.turn[0]} turns' if w.turn else '')); return True
     lined = 0
     def zigzag(s):
         """The next key for the end of a line, which must not run into itself: a turn every time, to the side where there is more room."""
@@ -389,7 +430,8 @@ class Mind:
             if g and g[0] > .85: s.script = []; s.meet_line(g); s.press(); return
             if len(s.script) < 2 and s.zigs < 11: s.script += s.drill(s.zigzag())
         elif s.stage == 1 and s.drilled in s.TRY and 5 < len(s.script) and s.lined < 3 and s.heads(s.since): s.lined += 1; s.zig = True; s.zigs = 0; s.script = s.drill(s.zigzag())
-    zig = False
+    zig = line_there = bent = False
+    def busy(s): return len(s.moves) > 9 and sorted(s.moves)[len(s.moves) // 2] > 9  # so much moves there at once: neither a line that grows nor pieces that fall one by one
     def heads(s, since, least=7):
         """The ends of lines that grow, as a snake does: every new piece lies beside the one before it, and that one stays. [(its way, its pieces)]"""
         out = []
@@ -497,16 +539,19 @@ class Mind:
             if w[0] < -40 and w[1] > 100 and (v[z] < -20).sum() > 3 and (v[z] > 20).sum() > 3 and (best is None or share > best[0]): best = share, e, 0.0, {key: (0.0, float(w[0]))}, (0.0, float(w[1]))
         return best
     def meet(s, best):  # that is me
-        worth, a, kind, o, way = best; share, delay, glide, keys, rest = a[:5]; s.body.beat = o.beat; o = min((z for z in s.tracks if z.t == s.at and unlike(z.b.look, kind.look) < .3 and abs(z.b.x - o.path[-1][1]) < (z.w + o.w) / 2 + 40 and abs(z.b.y - o.path[-1][2]) < (z.h + o.h) / 2 + 40), key=lambda z: (z is not o) * 5 - z.b.n, default=o); s.me = o; b = s.body; b.delay, b.glide, b.way, b.fit = delay, glide, way, share; kind.mine = True; q = np.array(kind.sizes); b.w, b.h = float(np.percentile(q[:, 0], 65)), float(np.percentile(q[:, 1], 65))
+        worth, a, kind, o, way = best; share, delay, glide, keys, rest = a[:5]; s.body.beat = o.beat
+        if m_ := getattr(o, 'means', None): s.means = m_; s.log = [(t, frozenset({v: k for k, v in m_.items()}.get(k, k) for k in q)) for t, q in s.log]
+        o = min((z for z in s.tracks if z.t == s.at and unlike(z.b.look, kind.look) < .3 and abs(z.b.x - o.path[-1][1]) < (z.w + o.w) / 2 + 40 and abs(z.b.y - o.path[-1][2]) < (z.h + o.h) / 2 + 40), key=lambda z: (z is not o) * 5 - z.b.n, default=o); s.me = o; b = s.body; b.delay, b.glide, b.way, b.fit = delay, glide, way, share; kind.mine = True; q = np.array(kind.sizes); b.w, b.h = float(np.percentile(q[:, 0], 65)), float(np.percentile(q[:, 1], 65))
         if way == 'leaps': b.rest = rest; b.keys = keys; much = 0
         elif way == 'pointer': b.axes, b.beside = a[5:]; b.keys = {k: (v[0] * s.W, v[1] * s.W) for k, v in Body.MOUSE.items() if (v[0] == 0) in b.axes}; b.rest = (0.0, 0.0); s.spot = s.lead[-1][1:]; s.carried = s.t.now(); s.FIRE = ('mouse', 'space', 'enter')
         else: s.set_keys(keys, rest)
+        if s.means: b.keys = {k: v for k, v in b.keys.items() if k in s.means}; s.FIRE = [k for k in s.FIRE if k not in s.means.values()]
         s.x, s.y = o.path[-1][1:]; s.seen = o.t; s.known = kind; s.home = s.x, s.y; s.trail = np.zeros((s.H, s.W), bool); s.steps_ = collections.deque(); s.since_known = s.t.now(); s.mypath = collections.deque(maxlen=260); s.refined = s.since_known
         s.grow(o.b, way)
         for q in {id(z): z for z in [o, *(z for z in s.lost + s.tracks if z.kind is kind and way != 'leaps')]}.values() if len([z for z in s.tracks if z.kind is kind]) < 2 else [o]:  # where I have been already
             for t, x, y in q.all: s.been(x, y)
         s.trail[max(0, int(s.y - b.h * .6)):int(s.y + b.h * .6) + 1, max(0, int(s.x - b.w * .6)):int(s.x + b.w * .6) + 1] = False; s.unpaint(s.x, s.y); s.looked = s.at; s.lying()
-        s.say(f'I am the {s.colour(kind.look)} one, {b.w:.0f}x{b.h:.0f}; {way}: ' + ', '.join(f'{k} {v[0]:+.0f},{v[1]:+.0f}' for k, v in b.keys.items()) + f'; seen after {delay:.2f} s' + (f', glides {glide:.2f}' if glide else '') + f' ({share:.0%} sure)')
+        s.say(f'I am the {s.colour(kind.look)} one, {b.w:.0f}x{b.h:.0f}; {way}: ' + ', '.join(f'{s.means.get(k, k)} {v[0]:+.0f},{v[1]:+.0f}' for k, v in b.keys.items()) + f'; seen after {delay:.2f} s' + (f', glides {glide:.2f}' if glide else '') + f' ({share:.0%} sure)')
     def grow(s, o, way):  # a part of me may still pass for ground, because I stood there when I began to look: what goes over into me without an edge is me as well
         b = s.body; w, h = 3 * max(o.w, b.w) + 8, 3 * max(o.h, b.h) + 8; x0, x1, y0, y1 = max(0, int(o.x - w)), min(s.W, int(o.x + w)), max(0, int(o.y - h)), min(s.H, int(o.y + h)); q = s.q[y0:y1, x0:x1]; m = np.zeros(q.shape[:2], bool); u = slice(max(0, int(o.y - o.h / 2) - y0), int(o.y + o.h / 2) + 1 - y0), slice(max(0, int(o.x - o.w / 2) - x0), int(o.x + o.w / 2) + 1 - x0); m[u] = s.mask[y0:y1, x0:x1][u]; R = flow(q); n = int(R.max()) + 1; size = np.bincount(R.ravel(), minlength=n); on = np.bincount(R[m], minlength=n); rim = np.zeros(n, bool); rim[np.concatenate([R[0], R[-1], R[:, 0], R[:, -1]])] = True; z = ((on > 3) & ~rim & (size < 8 * max(8, o.n)))[R]
         if not z.any(): return
@@ -649,6 +694,7 @@ class Mind:
         t = s.at
         if s.known is None: return
         if s.edges == (0, 0, 0, 0): s.edges = [0, 0, 0, 0]
+        if s.player: s.player.see(t, s.q); return
         if s.body.way == 'line': s.line(t); s.read(t); return
         s.myself(t); s.read(t); s.refine(t)
         if s.known is None: return
@@ -761,6 +807,7 @@ class Mind:
     # ---------------------------------------------------------------- acting
     def act(s):
         t = s.t.now()
+        if s.lead is not None and s.script and t - s.toured > (.9 if s.calm(t - s.toured) else 2.3): s.script = []
         if s.lead is not None and s.script:  # round and round, now wider and now narrower, so that nobody else happens to do the same
             q = t - s.toured; x, y = s.W * (.5 + .3 * math.sin(3.4 * q)), s.H * (.55 + .27 * math.sin(4.7 * q + .6)); s.lead.append((t, x, y)); s.t.point(s.sides[1] + x * s.k, y * s.k)
         if s.script:
@@ -768,11 +815,15 @@ class Mind:
             if s.cells and s.stage == 1 and s.drilled == s.TRY[0] and 2 < len(s.script) <= 8: s.script = s.script[:1]  # a board: four keys will do to see whether anybody follows
             if t - s.step_ >= s.script[0][0]:
                 s.script.pop(0); s.step_ = t
-                if s.known is None and s.lead is None and s.stage: s.lines_up()
+                if s.known is None and s.lead is None and s.stage: s.busy() or s.falls() or s.lines_up()
                 if s.known: return
+                if s.script and s.known is None and s.lead is None and s.stage:  # where nothing at all has moved since the first one, no key is pressed a second time
+                    n = len(s.drilled.split()); before = s.drilled.split()[:n - (len(s.script) + 1) // 2]
+                    while len(s.script) > 1 and s.script[0][1] and s.script[0][1][0] in before and s.calm(t - s.since): s.script = s.script[2:] or [(.02, ())]
                 if s.script: s.press(*s.script[0][1])
             if s.script: return
         if s.known is None: s.next_stage(t); return
+        if s.player: s.player.act(t); return
         if s.body.way == 'line': s.line_way(t); return
         s.choose(t)
         if s.body.way == 'pointer': s.carry(t)
@@ -787,7 +838,8 @@ class Mind:
             if best and best[0] > .75: s.meet(best); s.lead = None; return
             s.lead = None; s.since = t
         elif s.stage > 1:
-            g = s.grows()
+            if not s.busy() and s.falls(): return
+            g = s.grows() if not s.busy() else None
             if g and g[0] > .55: s.meet_line(g); s.press(); return
             best = s.who()
             if best and best[0] > (.7 if s.line_there and s.lined < 3 else .45): s.meet(best); s.press(); return
@@ -796,11 +848,17 @@ class Mind:
             if best and best[0] > .25 and not s.again: s.again = True; s.drilled = s.drilled if len(s.drilled.split()) > 4 else s.TRY[0]; s.stage -= 1; s.script = s.drill(s.drilled); s.step_ = t; s.press(*s.script[0][1]); return  # somebody might: the same once more, together with what was seen the first time
             s.again = False
             s.say('nobody follows yet' + (f' (best {best[0]:.2f})' if best else '')); s.since = t
-            if s.stage % 3 == 2 and hasattr(s.t, 'point') and not s.cells: s.press(); s.stage -= 1; s.tour(t); return
-        q = [*([' '.join(s.asked)] if s.asked else []), s.TRY[0], s.TRY[1], s.TRY[0]]; s.drilled = q[(s.stage - 1) % len(q)] if not s.cells or s.asked or s.again else 'right left up down'; s.script = s.drill(s.drilled); s.step_ = t; s.press(*s.script[0][1])
+            if (s.stage - bool(s.asked and not s.first)) % 3 == 2 and hasattr(s.t, 'point') and not s.cells:  # what the manual says comes before the pointer
+                s.press(); s.stage -= 1; s.tour(t); return
+        q = [s.TRY[s.knack is not None and s.knack['left'] == 'a'], s.TRY[1], s.TRY[0]]; q[not s.first:0] = [' '.join(s.asked)] if s.asked else []; s.drilled = q[(s.stage - 1) % len(q)] if not s.cells or s.asked and s.first or s.again else 'right left up down'; s.script = s.drill(s.drilled); s.step_ = t; s.press(*s.script[0][1])
+    def calm(s, secs): return s.base is not None and float((s.age < secs).mean()) < .0004  # has nothing moved for so long?
     cells = False  # what is to be seen looks like a board: then nobody goes after the pointer
     lead = None  # where the pointer was: [(when, x, y)]
     again = False
+    def afresh(s):  # something came between: the same keys once more, from the first one
+        t = s.t.now(); s.since = t
+        if s.lead is not None: s.tour(t)
+        else: s.script = [(.06, ()), *s.drill(s.drilled)]; s.step_ = t
     def tour(s, t): s.lead = []; s.script = [(.0, ())] + [(.03, ())] * 60; s.step_ = t; s.toured = t
     def whom(s):  # which one goes where the pointer goes
         L = np.array(s.lead); best = None
@@ -958,8 +1016,8 @@ class Game:
     ENOUGH = 4  # how much a line has to look like the way into the game
     again = None  # the key that has led into the next round
     words_at = np.zeros((1, 1, 3), np.int16)  # the picture whose words were read last
-    vain = 0
-    def __init__(s, tools, keys='', good=(), bad=()): s.t = tools; s.keys, s.good, s.bad = keys, good, bad; s.mind = None; s.log = []; s.t0 = s.t.now(); s.stage = 'begins'; s.steps = 0; s.pics = collections.deque(maxlen=40); s.since = None; s.over = 0; s.trace = []; s.here = None; s.board = None; s.way = []; s.old = None; s.began = False
+    vain = 0; deaf = False
+    def __init__(s, tools, keys='', good=(), bad=()): s.t = tools; s.keys, s.good, s.bad = keys, good, bad; s.mind = None; s.log = []; s.t0 = s.t.now(); s.stage = 'begins'; s.steps = 0; s.pics = collections.deque(maxlen=40); s.since = None; s.over = 0; s.trace = []; s.here = None; s.board = None; s.way = []; s.old = None; s.began = False; s.helped = collections.deque(); s.pressed = collections.Counter()
     def say(s, x): s.log.append((round(s.t.now() - s.t0, 1), x))
     def small(s, p=None): p = p if p is not None else s.t.look(); k = max(1, max(p.shape[:2]) // 160); return np.asarray(p)[k // 2::k, k // 2::k, :3].astype(np.int16)
     def other(s, a, b): return 1.0 if a.shape != b.shape else float((np.abs(a - b).max(2) > 30).mean())  # how much of the picture is another one
@@ -984,8 +1042,8 @@ class Game:
     def begin(s, secs=20, bar=False):
         """By the words, as a person does it: whatever looks most like the way into the game, until nothing there does any more."""
         import pc_past as P
-        t = s.t; done = set(); end = t.now() + secs; n = 0; s.words_at = s.small(); lines = t.read(); often = collections.Counter(); again = told = False; page = lambda q: {P.read_right(w) for w, _ in q}; ways = lambda q, done=(): P.begins(q, t.size(), done, bar and not (s.began and not s.over))  # once it has begun, "New" in the bar along the top only throws away what is going on
-        while t.now() < end:
+        t = s.t; done = set(); end = t.now() + secs; n = 0; s.words_at = s.small(); lines = t.read(); often = s.pressed; again = told = False; page = lambda q: {P.read_right(w) for w, _ in q}; own = set(P.read_right(t.title()).split()) if hasattr(t, 'title') else set(); ways = lambda q, done=(): [x for x in P.begins(q, t.size(), done, bar and not (s.began and not s.over)) if x[1] == 'key' or x[0] > 8.5 or not set(P.read_right(x[3]).split()) <= own]  # once it has begun, "New" in the bar along the top only throws away what is going on
+        while t.now() < end and not s.helped:
             s.lines = lines
             if P.of_keys(lines): t.tap('escape'); t.wait(.3); lines = t.read(); s.trace.append((round(t.now() - s.t0, 1), 'key', 'escape', 'the keys', 0)); end = end if P.of_keys(lines) is False else 0; continue
             c = sorted((x for x in ways(lines, done) if x[0] >= s.ENOUGH and often[P.read_right(x[3])] < 2 and not (n and not s.over and P.ANEW.search(P.read_right(x[3])))), key=lambda x: 3 * often[P.read_right(x[3])] - x[0])  # what was pressed a moment ago is the heading of the next page now
@@ -993,26 +1051,29 @@ class Game:
                 if not again or told or t.now() > end - 1: break  # a sentence has said which key begins: then it has begun
                 t.wait(.5); s.words_at = s.small(); lines = t.read(); again = False; continue  # the next page may still be fading in
             sure, how, what, words = c[0]; hit = False; often[P.read_right(words)] += 1; told = how == 'key' and sure >= 12
-            for h, w in [(how, what)] if how == 'key' else [*([('key', m_[1].lower())] if (m_ := re.match(r'\W*[-:=)]\W*([A-Za-z])', words)) else []), (how, what), ('walk', what), ('key', 'enter'), ('key', 'space')]:  # some menus only listen to the keys. And before "- single player" there stands a letter that was too small to be read: mostly the first one of the words
+            for h, w in [(how, what)] if how == 'key' else [*([('key', m_[1].lower())] if (m_ := re.match(r'\W*[-:=)]\W*([A-Za-z])', words)) else []), *((how, what), ('walk', what))[::-1 if s.deaf else 1], *([('key', words.strip()[0].lower())] if words.strip()[:1].isalpha() else []), ('key', 'enter'), ('key', 'space')]:  # some menus only listen to the keys, and some to the letter with which an entry begins. Before "- single player" there stands one that was too small to be read
                 if h == 'walk':
-                    if not s.walk_to(what, lines): continue
+                    if (there := s.walk_to(what, lines)) is None: break  # the mark goes round, and it is not to be seen where it is: whatever is pressed now may be "Quit"
+                    if not there: continue
                     h, w = 'key', 'enter'
                 was = s.small(); t.tap(w) if h == 'key' else t.click(*w); n += 1; new = s.comes(was, .9 if h == 'click' else .7); s.trace.append((round(t.now() - s.t0, 1), h, w, words, round(new, 3)))
-                if new < .004: continue
+                if new < .004 or s.flickers(new): continue
+                s.deaf = how == 'click' and h == 'key'  # it does not listen to the mouse: on the next page the keys come first
                 s.words_at = s.small(); now = t.read()
                 a, b = page(lines), page(now)
-                if new > .25 or len(a & b) < .6 * max(len(a), len(b)) or not any(x[1:3] == (how, what) or x[1] == how and x[3] == words for x in ways(now)): s.began = s.began or bool(re.search(r'\b(start|play|begin)', P.read_right(words))); s.say(f'{"pressed " + w if h == "key" else "clicked"} for "{words[:40]}"'); s.way.append([h, w if h == 'key' else [int(v) for v in w], words[:60]]); lines = now; hit = again = True; break
-            if hit: done.clear()
+                if new > .25 or len(a & b) < .6 * max(len(a), len(b)) or not any(x[1:3] == (how, what) or x[1] == how and x[3] == words for x in ways(now)): s.began = s.began or bool(re.search(r'\b(start|play|begin)', P.read_right(words))); s.say(f'{"pressed " + w if h == "key" else "clicked"} for "{words[:40]}"'); s.way.append([h, w if h == 'key' else [int(v) for v in w], words[:60], round(new, 3)]); lines = now; hit = again = True; stays = len(a & b) > .6 * max(1, min(len(a), len(b))); break
+            if hit: done = {(how, what), (how, words)} if stays else set()  # the page is still the same one: it stands in a bar there, beside the game that it has begun
             else: done |= {(how, what), (how, words)}
         s.steps += n; return n
+    def flickers(s, new): a = s.small(); return new < .05 and max(s.t.wait(.11) or s.other(a, s.small()) for _ in range(8)) > .5 * new  # as much is another one there all the time: it was not the key
     def as_before(s):
         """The way in is known from the last time: the same words at the same places, without reading a thing."""
         t = s.t; o = s.old; way = o.get('way') or []
         if list(t.size()) != o.get('window'): return False
-        for h, w, words in way:
-            was = s.small(); t.tap(w) if h == 'key' else t.click(*w); new = s.comes(was, 1.0); s.trace.append((round(t.now() - s.t0, 1), h, w, words, round(new, 3)))
+        for h, w, words, *much in way:  # MUCH: how much of the picture was another one the last time
+            was = s.small(); t.tap(w) if h == 'key' else t.click(*w); new = s.comes(was, 1.0, min(.03, .5 * much[0]) if much else .03); s.trace.append((round(t.now() - s.t0, 1), h, w, words, round(new, 3)))
             if new < .004: return False
-            s.way.append([h, w, words])
+            s.way.append([h, w, words, *much])
         way and s.say('began it as the last time: ' + ', '.join(f'"{x[2][:24]}"' if x[2] else str(x[1]) for x in way)); return True
     def walk_to(s, at, lines):
         """In a menu that only listens to the keys: the mark goes on from entry to entry until it lies on the one at this place. Every press changes two of them, the one that had it and the one that has it now."""
@@ -1020,7 +1081,7 @@ class Game:
         if not box: return False
         h = box[3] - box[1]; mid = lambda b: ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2); like = [b for _, b in lines if .55 < (b[3] - b[1]) / h < 1.8]; lists = []
         for ax in (1, 0):  # one below the other, or side by side
-            q = [b for b in like if (abs(mid(b)[0] - mid(box)[0]) < 1.5 * h or abs(b[0] - box[0]) < h or abs(b[2] - box[2]) < h) and abs(mid(b)[1] - mid(box)[1]) < 12 * h] if ax else [b for b in like if abs(mid(b)[1] - mid(box)[1]) < .9 * h]; out = []
+            q = [b for _, b in lines if (b in like and (abs(mid(b)[0] - mid(box)[0]) < 1.5 * h or abs(b[2] - box[2]) < h) or abs(b[0] - box[0]) < h / 2 and .3 < (b[3] - b[1]) / h < 3) and abs(mid(b)[1] - mid(box)[1]) < 12 * h] if ax else [b for b in like if abs(mid(b)[1] - mid(box)[1]) < .9 * h]; out = []
             for b in sorted(q, key=lambda b: b[ax]):
                 if out and b[ax] < out[-1][ax + 2] - .4 * h: o = out[-1]; out[-1] = min(o[0], b[0]), min(o[1], b[1]), max(o[2], b[2]), max(o[3], b[3])
                 else: out.append(b)
@@ -1029,23 +1090,44 @@ class Game:
         if n < 2: return False
         me = next(i for i, b in enumerate(its) if b[ax] <= mid(box)[ax] <= b[ax + 2])
         def seen(): p = t.look(); return p, getattr(p, 'x', 0), getattr(p, 'y', 0), np.asarray(p)[..., :3].astype(np.int16)
-        at_ = s.marked(seen(), its)
-        for _ in range(n + 1):  # it is there already, or it is seen to go there
-            if at_ is None or at_ == me: break
-            t.tap((('left', 'right'), ('up', 'down'))[ax][at_ < me]); t.wait(.13); now = s.marked(seen(), its); at_ = None if now == at_ else now
-        if at_ == me: return True
-        def differ(a, b):  # how much of each entry, with what stands beside it, is another one
-            if a[3].shape != b[3].shape: return None
-            d = np.abs(a[3] - b[3]).max(2) > 30; e = 3 * h if ax else .3 * h; return [float(d[max(0, int(y0 - a[2])):max(0, int(y1 - a[2])), max(0, int(x0 - a[1] - e)):max(0, int(x1 - a[1] + e))].sum()) / max(1.0, (x1 - x0) * (y1 - y0)) for x0, y0, x1, y1 in its]
-        a = seen(); t.wait(.12); rest = differ(a, seen())  # what changes there by itself
-        for _ in range(n + 2):
-            a = seen(); t.tap(('right', 'down')[ax]); t.wait(.13); d = differ(a, seen())
-            if d is None: return False
+        def beats():  # the one that grows brighter and darker by itself is the one that has the mark
+            f = [seen()]
+            for _ in range(3): t.wait(.09); f.append(seen())
+            q = [s.moved(f[0], x, its, h, ax)[0] for x in f[1:]]; d = [max(x[i] for x in q) for i in range(n)] if all(q) else [0.0] * n; i = max(range(n), key=lambda i: d[i]); return d, i if d[i] > .04 and all(x < .25 * d[i] for j, x in enumerate(d) if j != i) else None
+        rest, at_ = beats(); alive = at_ is not None; at_ = at_ if alive else s.marked(seen(), its); went = False; down = True; still = 0; pair = set(); end = t.now() + 6; been = {at_}  # REST: what changes there by itself
+        for _ in range(2 * n + 4):
+            if at_ == me: return True
+            if t.now() > end: break
+            if at_ is not None: down = at_ < me  # where it is not to be seen, it goes on the same way
+            a = b = seen(); t.tap((('left', 'right'), ('up', 'down'))[ax][down]); t.wait(.1)
+            for _ in range(6):  # until the mark has arrived
+                was, b = b, seen()
+                if was is not a and max(s.moved(was, b, its, h, ax)[0] or [0]) < .01: break
+                t.wait(.04)
+            if alive:  # it tells by itself where it is
+                was, at_ = at_, beats()[1]; s.trace.append((round(t.now() - s.t0, 1), 'walk', f'{was} {at_} to {me}', '', 0)); stays = at_ == was is not None; still = still + 1 if stays else 0; went |= at_ != was
+                if still > 1 or None not in (was, at_) and min(was, at_) < me < max(was, at_) or at_ not in (was, None) and at_ in been: break  # it does not listen to these keys, or it goes past this one, or it has been everywhere: then this is no entry
+                been.add(at_); continue
+            d, now, two = s.moved(a, b, its, h, ax); s.trace.append((round(t.now() - s.t0, 1), 'walk', f'{at_} {now} to {me}', '', round(max(d or [0]), 3)))
+            if d is None: return None if went else False
             d = [max(0.0, x - 1.5 * r) for x, r in zip(d, rest or d)]
-            if max(d) < .02: return False
-            hit = [i for i, x in enumerate(d) if x > max(.02, .3 * max(d))]
-            if me in hit and (len(hit) == 1 or me - 1 in hit or me == 0 and n - 1 in hit and 1 not in hit): return True
-        return False
+            if max(d) < .02:  # it does not go on from the last one to the first one, or it does not listen to these keys
+                still += 1; down = not down; at_ = None
+                if still > 1: break
+                continue
+            if now is None and len(two) == 2: now = min(two - {at_}) if at_ in two else min(two - pair) if len(two & pair) == 1 else None  # from one to the next, and on to the one after it
+            still = 0; went = True; at_ = now; pair = two
+        return None if went else False
+    @staticmethod
+    def moved(a, b, its, h, ax):  # a key was pressed: (how much of each entry is another one now, with what stands beside it; which one has the mark now)
+        if a[3].shape != b[3].shape: return None, None, set()
+        gap = lambda i, j: 3 * h if ax or not 0 <= max(i, j) < len(its) or min(i, j) < 0 else max(0, (its[max(i, j)][0] - its[min(i, j)][2]) * (.65 if j < i else .35)); cut = lambda p, i, e=1: p[3][max(0, int(its[i][1] - p[2])):max(0, int(its[i][3] - p[2])), max(0, int(its[i][0] - p[1] - e * gap(i, i - 1))):max(0, int(its[i][2] - p[1] + e * gap(i, i + 1)))].reshape(-1, 3); area = [max(1.0, (x1 - x0) * (y1 - y0)) for x0, y0, x1, y1 in its]
+        diff = [np.abs(cut(a, i) - cut(b, i)).max(1) > 30 for i in range(len(its))]; d = [float(m.sum()) / z for m, z in zip(diff, area)]; hit = sorted((i for i, x in enumerate(d) if x > max(.02, .3 * max(d))), key=lambda i: -d[i])[:2]
+        if not hit: return d, None, set()
+        code = lambda z: (z[:, 0] >> 5) * 64 + (z[:, 1] >> 5) * 8 + (z[:, 2] >> 5); count = lambda p, i, e: np.bincount(code(cut(p, i, e)), minlength=512); ground = int(sum(count(b, i, 1) for i in range(len(its))).argmax()); worth = np.zeros(512); rest = [i for i in range(len(its)) if i not in hit]
+        for i in rest: q = count(b, i, 0); q[ground] = 0; worth += .5 / len(rest) * (q > .1 * max(1, q.max()))
+        worth[ground] = 1.0; calm = lambda p, i: float(worth[code(cut(p, i))[diff[i]]].sum()) / area[i]  # the ground 1, letters like those of the others a half, anything else nothing: what the mark is made of
+        gain = [calm(b, i) - calm(a, i) for i in hit]; sure = len(hit) == 1 or max(gain) - min(gain) > .25 * (d[hit[0]] + d[hit[1]]) * .5; return d, hit[int(np.argmin(gain))] if sure and min(gain) <= 0 else None, set(hit)  # one entry alone, and it is plainer than before: the mark has left it for a place that is not among them
     @staticmethod
     def marked(p, its):  # the entry that differs from all the others, in its colour or in what lies under it
         f = []
@@ -1055,20 +1137,66 @@ class Game:
             c, n = np.unique(z >> 5, axis=0, return_counts=True); g = c[n.argmax()] * 32 + 16; ink = z[np.abs(z - g).max(1) > 60]; f.append(np.r_[np.median(ink, 0) if len(ink) > 9 else g, g])
         if len(f) < 3: return None
         D = np.abs(np.array(f)[:, None] - np.array(f)[None]).max(2); d = np.array([np.median(np.delete(D[i], i)) for i in range(len(f))]); i = int(d.argmax()); rest = np.delete(np.delete(D, i, 0), i, 1); return i if d[i] > 60 and float(np.percentile(rest, 90)) < .5 * d[i] else None
-    def blind(s, what):  # nothing says how it begins: what most games begin with
+    def blind(s, what, least=.02):  # nothing says how it begins: what most games begin with
         how, w = what; was = s.small(); size = s.t.size()
         if how == 'menu': w()
         elif how == 'key': s.t.tap(w)
         else: s.t.click(*(w or (size[0] // 2, size[1] // 2)))
-        new = s.comes(was, .6); s.trace.append((round(s.t.now() - s.t0, 1), how, 'menu' if how == 'menu' else w, '', round(new, 3))); new > .02 and (s.say(f'{"the menu" if how == "menu" else w or "a click"} changes something'), how != 'menu' and not s.mind and s.way.append([how, w if how == 'key' else [size[0] // 2, size[1] // 2], ''])); return new
+        new = s.comes(was, .6); s.trace.append((round(s.t.now() - s.t0, 1), how, 'menu' if how == 'menu' else w, '', round(new, 3))); new > least and (s.say(f'{"the menu" if how == "menu" else w or "a click"} changes something'), how != 'menu' and not s.mind and s.way.append([how, w if how == 'key' else [int(v) for v in w or (size[0] // 2, size[1] // 2)], '', round(new, 3)])); return new
+    def leaf(s, way, far):  # it has turned over a page: as long as there is always another one, and none that says how the game begins, the same once more
+        for i in range(6):
+            s.settle(1.5)
+            if n := s.begin(8): return n
+            if i > 4 or way[0] == 'menu' or s.helped or s.blind(way, far) <= far: return 0
+        return 0
+    scale = 1, 0, 0  # how the last picture that was shown lies in the window: so many times smaller, and where it begins
+    def help(s, how, what):
+        """Somebody who sees the picture says what is to be done here: 'key' and which one, or 'click' and a place in the picture shown last."""
+        j, x, y = s.scale; s.helped.append((how, what if how == 'key' else (int(what[0] * j + x), int(what[1] * j + y))))
+    def led(s):  # that is done, and kept for the next time
+        while s.helped:
+            h, w = s.helped.popleft(); was = s.small(); s.t.tap(w) if h == 'key' else s.t.click(*w); new = s.comes(was, 1.2, .004); s.trace.append((round(s.t.now() - s.t0, 1), h, w, 'as told', round(new, 3))); s.way.append([h, w if h == 'key' else list(w), '', round(new, 3)]); s.say((f'pressed {w}' if h == 'key' else f'clicked {w[0]},{w[1]}') + ' as told' + ('' if new >= .004 else ', and nothing has changed'))
+        s.settle(1.5); s.begin(8)
     def play(s):
+        """Into the game, and then it plays. As often as somebody says what is to be done, it begins to learn anew from there."""
         import pc_past as P
-        has = lambda n: hasattr(s.t, n); mark = lambda x: s.trace.append((round(s.t.now() - s.t0, 1), x, '', '', 0)); has('large') and s.t.large(); mark('large'); calm = s.settle(); mark('settled'); quick = s.old and s.as_before(); n = len(s.way) if quick else s.begin(); mark('begun'); menus = s.t.menus() or ([] if n else s.in_the_bar()); mark('menus'); tries = [*menus, *(x for x in P.BLIND if x not in menus)]; s.here = s.first = s.t.which() if has('which') else None
+        if s.helped: s.first = s.t.which() if hasattr(s.t, 'which') else None; tries = [*(q := s.t.menus()), *(x for x in P.BLIND if x not in q)]
+        else: tries = s.enter()
+        while s.goes(tries): s.over = 0
+    TRIES = 45  # so many seconds it looks for the way by itself
+    def enter(s):
+        import pc_past as P
+        has = lambda n: hasattr(s.t, n); mark = lambda x: s.trace.append((round(s.t.now() - s.t0, 1), x, '', '', 0)); has('large') and s.t.large(); mark('large'); calm = s.settle(); mark('settled'); quick = s.old and s.as_before(); n = len(s.way) if quick else s.begin(); mark('begun'); menus = s.t.menus()
+        if not n and not menus and calm and (bar_ := s.in_the_bar()) and s.stands() and s.blind(bar_[0], .004) > .004: n = s.begin(8, True)
+        mark('menus'); tries = [*menus, *(q := [('key', k) for k in s.keys.partition('|')[2].split()][:2]), *(x for x in P.BLIND if x not in menus and x not in q)]; s.here = s.first = s.t.which() if has('which') else None
         runs = not n and calm and tries and not menus and not s.stands(); runs and mark('it moves already')
+        if runs:  # a title in which something moves, or the game itself, and there these two do no harm
+            a = s.small(); s.t.wait(.3); far = max(.12, 3 * s.other(a, s.small()))
+            for k in ('enter', 'space'):
+                tries = [x for x in tries if x != ('key', k)]
+                if s.blind(('key', k), far) > far: n = s.leaf(('key', k), far); break
         while not n and calm and tries and not menus and not runs:  # no word says how, and nothing moves: a title. A program with menus shows its board at once
-            if s.blind(tries.pop(0)) > .02: s.settle(2); n = s.begin(); break
-        n and s.settle(1.5); s.stage = 'learns'; m = s.mind = Mind(s.t, s.keys, s.good, s.bad); s.old and s.old.get('mind') and m.recall(s.old['mind']); s.cells_seen(m); drills = idle = checks = 0; heard = 0; tried_ = False; still = lost = None; read = -9.0
+            way = tries.pop(0)
+            if (new := s.blind(way)) > .02: n = s.leaf(way, max(.1, .5 * new)); break
+        n and s.settle(1.5); return tries
+    def goes(s, tries):  # True: somebody has said how it goes on
+        import pc_past as P
+        s.helped and s.led(); s.here = s.t.which() if hasattr(s.t, 'which') else None; begun = s.t.now(); s.stage = 'learns'; m = s.mind = Mind(s.t, s.keys, s.good, s.bad); s.old and s.old.get('mind') and m.recall(s.old['mind']); m.knack = (s.old or {}).get('falls'); s.cells_seen(m); drills = idle = checks = 0; heard = 0; tried_ = False; still = lost = None; read = -9.0
+        def nobody():  # True: here the pupil comes to its end
+            nonlocal idle, tried_
+            if s.helped: return
+            if s.t.now() - begun > s.TRIES: s.stage = 'waits for you'; return True
+            if s.a_board(): return True  # before anything else is pressed: beside a board that lies there ready stands "Start over"
+            if drills == 1 and m.asked and not m.first: return  # first the keys that the manual names
+            idle += s.waits()
+            if s.other(s.words_at, s.small()) > .004 and s.begin(8, not tried_): tried_ = True; s.anew(); return  # what was read already says nothing new
+            if idle > 1 or idle and not tries: s.stage = 'waits for you'; return True  # nothing moves by itself, and nobody follows: here somebody has to think
+            tried_ = True; new = 0
+            if not tries: s.stage = 'nobody follows the keys'; s.t.wait(.05); return
+            while tries and new < .02 and not s.helped: way = tries.pop(0); new = s.blind(way)
+            if (s.leaf(way, .25) if new > .25 else s.begin()) or new > .02: s.anew()
         while True:
+            if s.helped: m.press(); return True
             m.round(); t = s.t.now()
             if s.here and s.t.which() != s.here: m.press(); s.asked(); continue
             for x in m.says[heard:]: s.log.append((round(x[0] + m.begun - s.t0, 1), x[1]))
@@ -1076,21 +1204,16 @@ class Game:
             if m.known is None:
                 if m.stage > drills + 1:  # a whole round of keys, and nobody has followed
                     drills = m.stage - 1; m.press()
-                    if s.a_board(): return  # before anything else is pressed: beside a board that lies there ready stands "Start over"
-                    idle += s.waits()
-                    if s.begin(8, not tried_): tried_ = True; s.anew(); continue
-                    if idle > 1 or idle and not tries: s.stage = 'waits for you'; return  # nothing moves by itself, and nobody follows: here somebody has to think
-                    tried_ = True; new = 0
-                    if not tries: s.stage = 'nobody follows the keys'; s.t.wait(.05); continue
-                    while tries and new < .02: new = s.blind(tries.pop(0))
-                    if s.begin() or new > .02: s.anew()
+                    if nobody(): return bool(s.helped)  # a word that came in this very moment counts
+                    m.afresh()
                 continue
             if s.stage != 'plays':
-                if m.cells and s.waits() and s.a_board(): return  # tiles that move with the keys and stand still otherwise: there one has to think, not to be quick
-                if checks < 2 and s.other(s.words_at, s.small()) > .2:  # another picture than the one whose words were read
-                    checks += 1; m.press(); lines = s.t.read(); s.words_at = s.small()
+                if m.cells and not m.player and s.waits() and s.a_board(): return  # tiles that move with the keys and stand still otherwise: there one has to think, not to be quick
+                if checks < 2 and not m.player and ((new := s.other(s.words_at, s.small()) > .01) or s.a_mark()):  # another picture than the one whose words were read
+                    checks += 1; m.press(); lines = s.t.read() if new else s.lines; s.words_at = s.small()
                     if any(x[0] >= 7 for x in P.begins(lines, s.t.size(), (), False)): m.known.mine = False; m.known = None; m.stage = 0; m.lined = 0; m.zig = False; s.say('only a menu in which something moves'); s.begin(); s.anew(); continue
-                s.stage = 'plays'; s.since = t; s.say('plays')
+                if m.body.way == 'pointer' and len(m.body.axes) > 1 and s.waits(): s.stage = 'waits for you'; s.say('it draws a pointer of its own, and nothing else moves'); return True
+                s.stage = 'plays'; s.since = t; s.say('plays'); s.pressed.clear()
             # is it over? I am gone for good, or nothing on the screen moves although I press keys
             lost = (lost or t) if m.gone_ or t - m.seen > .3 else None; q = float((m.age < 1.2).mean()); still = (still or t) if q < .0004 else None
             if s.again and lost and t - lost > .4 and t - read > 3:  # what led on the last time leads on again: nothing has to be read for that
@@ -1099,13 +1222,16 @@ class Game:
                 else: s.vain += 1; s.again, read = (s.again, t - 2.6) if s.vain % 3 else (None, -9.0)  # it may not listen yet
                 continue
             if (lost and t - lost > 1.6 or still and t - still > 1.5) and t - read > 3:
-                read = t; m.press(); s.over += 1; n_ = len(s.trace); tried = s.begin(8); s.again = s.trace[-1][2] if tried == 1 and s.trace[-1][1] == 'key' and len(s.trace) == n_ + 1 else None
+                read = t; m.press(); s.over += 1; n_ = len(s.trace); s.pressed.clear(); tried = s.begin(8); s.again = s.trace[-1][2] if tried == 1 and s.trace[-1][1] == 'key' and len(s.trace) == n_ + 1 else None
                 if not tried: [s.blind(('key', k)) for k in (('space', 'enter')[s.over % 2],)]
                 s.anew(); still = lost = None
     def in_the_bar(s):  # "Game" at the top of a window that tells nothing about its menus
         import pc_past as P
         return [('click', ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)) for w, b in s.lines if b[3] < min(95, .2 * s.t.size()[1]) and P.read_right(w) == 'game'][:1]
     lines = ()
+    def a_mark(s):  # what follows the keys stands beside a line of a list that was read there: it is the mark of a menu
+        m = s.mind; p = s.t.look(); x, y = getattr(p, 'x', 0) + m.sides[1] + m.x * m.k, getattr(p, 'y', 0) + m.y * m.k; q = [b for _, b in s.lines]
+        return any(b[1] <= y <= b[3] and b[0] - 3 * (b[3] - b[1]) <= x <= b[2] + 3 * (b[3] - b[1]) and len({c[1] // max(1, c[3] - c[1]) for c in q if abs(c[0] - b[0]) < (b[3] - b[1]) / 2}) > 2 for b in q)
     def waits(s): s.mind.press(); s.t.wait(.3); return s.stands()  # nothing moves while no key is down: it is my turn
     def stands(s): a = s.small(); s.t.wait(.45); return s.other(a, s.small()) < .0005
     def cells_seen(s, m):  # does it look like a board? Found out beside the first keys: then fewer of them are tried
@@ -1127,9 +1253,10 @@ class Game:
         s.here = s.t.which(); s.anew()
     def anew(s):  # another picture stands there: the ground has to be seen anew, what is known of everybody stays
         m = s.mind; m.base = None; m.tracks, m.lost, m.news = [], [], []; m.me = None; m.at = -1.0; m.contacts.clear(); m.top_ = m.low_ = 0
+        if m.player: m.knack = m.player.knack(); m.player = m.known = m.lead = None; m.stage = 0; m.script = []; m.film.clear(); m.since = s.t.now()  # the well is looked for anew: there may be another picture behind it
         if m.known: m.gone_ = True; m.sought = -9.0
     def kept(s):
-        m = s.mind; k = m.kept() if m and m.known and m.body.way in ('held', 'latched') else None; return {'way': s.way[:12], 'window': list(s.t.size()), **({'mind': k} if k else {})}
+        m = s.mind; k = m.kept() if m and m.known and m.body.way in ('held', 'latched') else None; f = m and (m.player.knack() if m.player else m.knack); return {'way': s.way[:12], 'window': list(s.t.size()), **({'mind': k} if k else {}), **({'falls': f} if f else {})}
     def name(s, good=(), bad=()): s.good, s.bad = (*s.good, *good), (*s.bad, *bad); s.mind and s.mind.name(good, bad)
     def seen_(s):  # the kinds that are to be seen now, the most telling ones first: [(kind, how many, what I hold of it)]
         m = s.mind; q = [k for _, k, *_ in m.things()] + [k for i, k in m.whose.items() if k.large and i not in m.margin and k.blocks + k.good + k.bad > .3]; n = collections.Counter(k.n for k in q); out = []
@@ -1140,16 +1267,22 @@ class Game:
         """What it has found out so far, in words."""
         m = s.mind
         if not m or not m.known: return ''
-        b = m.body; hand = 'the pointer' if b.way == 'pointer' else ' '.join(b.keys) + ('' if b.way == 'held' else ' (one press, and it keeps going)' if b.way == 'latched' else ' (it is the end of a line that grows)' if b.way == 'line' else ' (it falls, this lifts it)')
+        if m.player: return m.player.told()
+        b = m.body; hand = 'the pointer' if b.way == 'pointer' else ' '.join(m.means.get(k, k) for k in b.keys) + ('' if b.way == 'held' else ' (one press, and it keeps going)' if b.way == 'latched' else ' (it is the end of a line that grows)' if b.way == 'line' else ' (it falls, this lifts it)')
         return f'your figure: {m.colour(m.known.look)}, {b.w * m.k:.0f}x{b.h * m.k:.0f} points; it follows {hand}' + (f'; {m.fire} shoots' if m.fire else '') + '\n' + '; '.join(f'{k.n} {what} ({m.colour(k.look)}, {k.w * m.k:.0f}x{k.h * m.k:.0f}, {many} there)' for k, many, what in s.seen_())
     def shown(s):
         """The newest picture, with everything in it that it has made out: yellow the figure, green good, red bad, white not known yet, blue a wall, each with the number of its kind."""
         from PIL import Image, ImageDraw
-        m = s.mind; p = np.asarray(m.all_ if m and hasattr(m, 'all_') else s.t.look())[..., :3]; j = max(1, round(max(p.shape[:2]) / 700)); im = Image.fromarray(np.ascontiguousarray(p[::j, ::j])); d = ImageDraw.Draw(im)
+        m = s.mind; p = np.asarray(m.all_ if m and hasattr(m, 'all_') else s.t.look())[..., :3]; j = max(1, round(max(p.shape[:2]) / 700)); o_ = getattr(s.t, 'p', None); s.scale = j, getattr(o_, 'x', 0), getattr(o_, 'y', 0); im = Image.fromarray(np.ascontiguousarray(p[::j, ::j])); d = ImageDraw.Draw(im)
         if not m or not m.known: return im
+        if m.player: b = m.player; l, r = b.walls or (b.x0, b.x1); q = m.k / j; d.rectangle([m.sides[1] / j + l * q - 2, 0, m.sides[1] / j + r * q + 2, (b.floor or m.H) * q + 2], outline=(255, 225, 0), width=2); return im
         q = m.k / j; o_ = m.sides[1] / j; box = lambda x, y, w, h, c, n='': (d.rectangle((o_ + (x - w / 2) * q - 2, (y - h / 2) * q - 2, o_ + (x + w / 2) * q + 2, (y + h / 2) * q + 2), outline=c, width=2), n and d.text((o_ + (x + w / 2) * q + 4, (y - h / 2) * q - 4), n, fill=c)); of = {k.n: what for k, _, what in s.seen_()}; told = collections.Counter()
         for _, k, x, y, w, h, *_ in m.things():
             told[k.n] += 1; c = {'good': (60, 255, 90), 'bad': (255, 60, 60), 'wall': (90, 150, 255)}.get(of.get(k.n, '').rstrip('?'), (255, 255, 255)); told[k.n] < 13 and box(x, y, w, h, c, str(k.n) if told[k.n] < 4 else '')
         m.gone_ or box(m.x, m.y, m.body.w, m.body.h, (255, 225, 0), 'you'); return im
+    def stands_there(s):
+        """What was read there last, with its place in the picture that was shown: [(words, x, y)], what may lead on first."""
+        import pc_past as P
+        j, x, y = s.scale; good = {w.strip(): n for n, _, _, w in reversed(P.begins(s.lines, s.t.size()))}; return [(w, round(((b[0] + b[2]) / 2 - x) / j), round(((b[1] + b[3]) / 2 - y) / j)) for w, b in sorted(s.lines, key=lambda l: -good.get(l[0].strip(), 0))]
     def told(s): return '; '.join(x for _, x in s.log[-6:] if x != 'plays') + f' | {s.state()}' + (f'\n{s.board}' if s.board else f'\n{s.knows()}' if s.stage == 'plays' else '')
     def state(s): m = s.mind; return f'{s.stage}' + (f', {m.deaths} times dead' if m and m.deaths else '')
