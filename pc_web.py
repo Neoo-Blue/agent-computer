@@ -193,6 +193,15 @@ def around(text, words, near=240, most=10):  # the places of a long text that sp
         else: more += 1
     cut = lambda a, z: re.sub(r'\s+', ' ', t[a:z]).strip(); return '\n'.join([f'- {"..." if a else ""}{cut(a, z)}{"..." if z < len(t) else ""}' for a, z in spots] + ([f'... and {more} more places'] if more else [])) or f'(nothing about {words} in {len(t)} signs)'
 
+MARK = r"""want=>{const low=s=>s.toLowerCase(),want_=low(want).replace(/\s+/g,' ').trim();if(!want_||!document.body)return '';let s='',o='',at=[],block=null;
+const roomy=e=>{while(e&&/^(inline|contents)/.test(getComputedStyle(e).display))e=e.parentElement;return e},put=(c,n,i)=>{if(/\s/.test(c)){if(!s||s.endsWith(' '))return;c=' '}s+=low(c)[0]||c;o+=c;at.push([n,i])};
+const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement&&!/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|TEXTAREA)$/.test(n.parentElement.tagName)&&n.parentElement.getClientRects().length?1:2});
+for(let n;n=w.nextNode();){const e=roomy(n.parentElement);if(e!==block&&s)put(' ',n,0);block=e;for(let i=0;i<n.data.length;i++)put(n.data[i],n,i)}
+for(let k=-1;(k=s.indexOf(want_,k+1))>=0;){const r=document.createRange(),z=at[k+want_.length-1];r.setStart(...at[k]);r.setEnd(z[0],z[1]+1);const q=r.getBoundingClientRect();if(!q.width||!q.height)continue;
+if(window.Highlight&&CSS.highlights){if(!CSS.highlights.has('pc')){CSS.highlights.set('pc',new Highlight());const c=new CSSStyleSheet();c.replaceSync('::highlight(pc){background-color:#ffd400;color:#000}');document.adoptedStyleSheets=[...document.adoptedStyleSheets,c]}CSS.highlights.get('pc').add(r)}else{const g=getSelection();g.removeAllRanges();g.addRange(r)}
+window.__pcM=r;let e=r.startContainer.parentElement;while(e&&e!==document.body&&!(/auto|scroll/.test(getComputedStyle(e).overflowY)&&e.scrollHeight>e.clientHeight+4))e=e.parentElement;
+if(e&&e!==document.body&&e!==document.documentElement)r.startContainer.parentElement.scrollIntoView({block:'center',behavior:'smooth'});else scrollBy({top:q.top-innerHeight*.38,behavior:'smooth'});
+return o.slice(Math.max(0,k-140),k)+o.slice(k,k+want_.length+160)}return ''}"""
 def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where the agent is at work. A name without a folder means that one
     in_folder = lambda p: os.path.abspath(os.path.join(folder, str(p)))
     def open(file, *a, **k): return io.open(file if isinstance(file, int) else in_folder(file), *a, **k)
@@ -452,6 +461,14 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
         t = re.sub(r'\n{3,}', '\n\n', t).strip()
         if about: return around(t, about)
         return t if len(t) <= limit else t[:limit] + f'\n... {len(t) - limit} more signs'
+    def mark(words):  # shows a person where that stands: the page moves there, and the words are marked in yellow, over the borders of its parts. Its answer is what stands around them, '' when they do not stand there. Nothing in the page is changed
+        r = raw('(' + MARK + ')(' + json.dumps(str(words)) + ')')
+        if not r: say(f'(not on this page: "{str(words)[:80]}")'); return ''
+        was = None; end = now() + 1.6; where = lambda: raw('(q=>[Math.round(q.top),q.top>=0&&q.bottom<=innerHeight])(__pcM.getBoundingClientRect())')
+        while (at := where()) != was or not at[1]:  # until it has come to rest where it can be seen. A page that is slow, or that does not glide at all, goes there at once
+            if now() > end: raw('__pcM.startContainer.parentElement.scrollIntoView({block:"center",behavior:"instant"})'); break
+            was = at; b.pump(now() + .1)
+        return re.sub(r'\s+', ' ', r).strip()
     def quiet(secs=3.0):  # until nothing is added to the page any more. For whoever does again, without thinking in between, what somebody else has done with pauses
         end = now() + secs
         try: wait_for_load(min(secs, 8)); raw('new Promise(r=>{let t=performance.now(),l=t;const o=new MutationObserver(()=>{l=performance.now()});o.observe(document,{subtree:true,childList:true,characterData:true});const f=()=>{const n=performance.now();if(n-l>280||n-t>' + str(int(max(end - now(), .3) * 1000)) + '){o.disconnect();r(1)}else setTimeout(f,40)};f()})', secs + 3)

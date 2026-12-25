@@ -38,7 +38,7 @@ jobs:
           if ($LASTEXITCODE) { throw 'bash' }
           "type notepad `" bread`"`nwait notepad bread" | Set-Content steps.txt; pc do steps.txt; if ($LASTEXITCODE) { throw 'powershell' }
           pc type notepad ' AT&T 100%'; pc wait notepad 'AT&T 100%'; if ($LASTEXITCODE) { throw 'special signs' }
-          Get-ChildItem $HOME\.claude\skills\pc
+          Get-ChildItem $HOME\.claude\skills\use-this-computer
   publish:  # only what installed and worked becomes the version the README line fetches
     needs: install-the-release
     runs-on: ubuntu-latest

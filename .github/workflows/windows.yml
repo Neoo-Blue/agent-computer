@@ -26,7 +26,7 @@ jobs:
       - name: the steps on a made-up computer, the drawing planner, the background process, the web helpers
         timeout-minutes: 22
         shell: bash
-        run: for t in system steps bell draw live learn play sight awake web inside own again read; do ~/.pc/py/Scripts/python.exe test/test_$t.py || exit 1; done
+        run: for t in agents system steps bell draw live learn play sight awake web inside own again read; do ~/.pc/py/Scripts/python.exe test/test_$t.py || exit 1; done
       - name: the skills
         timeout-minutes: 6
         shell: bash

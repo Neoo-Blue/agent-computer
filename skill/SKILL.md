@@ -1,10 +1,10 @@
 ---
-name: pc
+name: use-this-computer
 description: How to use this computer. Read before controlling any window, program, game or web page on it, when the user asks to open, click, drag, type, fill in, draw, play, save or check something in a program or on a website, to learn an unknown program, or to use a program that has no command line.
 allowed-tools: Bash(pc:*), PowerShell(pc:*)
 ---
 # Using this computer
-`pc` sees and uses every program here; `pc` alone prints the full list. A step takes a tenth of a second or less, a call of yours takes several seconds of thinking. So **plan the whole job, send it as one `pc do`, and let it end with `look`**: the answer is then a picture of what came of it, with the report of the steps below.
+`pc` sees and uses every program here; `pc` alone prints the full list. A step takes a tenth of a second or less, a call of yours takes several seconds of thinking. So **a job of up to some fifteen steps goes out whole, as one `pc do` that ends with `look`**: the answer is then a picture of what came of it, with the report of the steps below. **Anything longer goes out in pieces, the first one at once: [write and do at the same time](#write-and-do-at-the-same-time).**
 ```
 pc do <<'STEPS'
 [word]
@@ -25,6 +25,18 @@ wait letter
 look word
 STEPS
 ```
+## Write and do at the same time
+A call begins only when you have written it to its end. Whoever writes two hundred lines first lets the person look at a window that stands still for minutes. So put `then` in front: `pc then do`, `pc then py`, `pc then web`, `pc then in blender`, any command.
+```
+pc then do <<'S'
+open word
+click word "Blank document"
+type word "The lamp maker's year"
+S
+```
+**The word comes back at once, and the piece is done while you write the next one**, one behind the other. The first piece goes out in your very first seconds: the program open, the first line, the first shape. No piece longer than fifteen steps or thirty lines of code, and each one leaves something to be seen. Every answer tells how the pieces before it went. One that stops at a mistake stops those behind it: put that right, then go on. An ordinary call, such as `pc look word`, waits for all of them first; so look when you need to know, not after every piece.
+
+## Steps
 - `[word]` on a line of its own: what follows is done in Word, so its lines need not name the program. Without it every step does: `click word "Insert"`.
 - **Several programs at the same time:** write several parts below each other, `[word]` ... `[excel]` ... `[paint]` ... While one of them loads, saves or computes, another one is worked in. `[end]` waits for all; what follows it may use what they have made. Two windows of one program: `[word: letter]`, `[word: list]`. A part may only hold what does not need the results of the others.
 - One step per line, quotes around words with spaces, `""` for a quote inside quotes, `<<END` for a text of several lines. In PowerShell write the lines to a file: `pc do FILE`.
@@ -60,7 +72,7 @@ E
 - **Programs that take code** do in a second what takes a hundred clicks, exactly, in the open window and before the eyes of the person. Office: `pc py` with `app = Dispatch("PowerPoint.Application"); app.Visible = True` (win32com, also `GetActiveObject` for one that is open). Blender, GIMP, Photoshop, CAD, statistics, databases: their own script window or console, `type APP <<END`. Web pages: `js`. Use it for whatever is big or has to be exact, then `look`, and finish by hand what has no code. What a `pc py` has defined is still there in the next one, as in a notebook, so build in pieces and repair only what went wrong. Files that a program of yours opens need their whole path.
 - **Files, sums, lookups:** the shell. If the person asked for the program itself, work there and check with the shell. Do not change a file while a program has it open.
 - **Drawings:** `draw paint size=1280x720 "save=C:\...\cat.png" <<SVG` and an SVG. It is drawn with the mouse in seconds.
-- **Web pages:** `pc web` with Python on stdin, or `web <<END` in a part of a `pc do`: `new_tab(url)`, `wait_for_load()`, `print(see())`, `click("text")`, `fill("label", value)`, `wait_for("text")`, `there("text")`, `print(text(limit=20000))`, `press_key("Enter")`, `js("...")`. It is a browser of its own and needs no mouse, so it runs beside everything else; your page in it stays for your next `pc web`. For websites where the person is signed in: `pc browser mine` uses their Chrome (they are asked once), with the same words except `js`, and never touches a tab that they have opened. A download lands in the person's Downloads folder; take it away when the job is done with it.
+- **Web pages:** `pc web` with Python on stdin, or `web <<END` in a part of a `pc do`: `new_tab(url)`, `wait_for_load()`, `print(see())`, `click("text")`, `fill("label", value)`, `wait_for("text")`, `there("text")`, `print(text(limit=20000))`, `mark("43 million")` (goes there and marks it in yellow, for a person who is to see where it stands), `press_key("Enter")`, `js("...")`. It is a browser of its own and needs no mouse, so it runs beside everything else; your page in it stays for your next `pc web`. For websites where the person is signed in: `pc browser mine` uses their Chrome (they are asked once), with the same words except `js`, and never touches a tab that they have opened. A download lands in the person's Downloads folder; take it away when the job is done with it.
 - **For a person who looks on:** `pause 2` in a `pc do` gives them time. Never to wait for a program.
 - A program that is stuck or has crashed is started again by itself, one that is only busy is not: `wait APP idle 120` gives it time, `pc restart APP` ends it. So save before anything heavy. One that runs as administrator can only be looked at: `pc open NAME` starts another one with ordinary rights where Windows allows that; else `pc admin on`, to which the person says yes once.
 

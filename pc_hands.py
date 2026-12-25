@@ -819,8 +819,8 @@ def kin(p, first, since):  # was this process started by pc, or by something pc 
 class Exec(C.Structure): _fields_ = [('size', W.DWORD), ('mask', W.ULONG), ('hwnd', H), ('verb', W.LPCWSTR), ('file', W.LPCWSTR), ('params', W.LPCWSTR), ('dir', W.LPCWSTR), ('show', C.c_int), ('inst', H), ('ids', H), ('cls', W.LPCWSTR), ('key', H), ('hot', W.DWORD), ('icon', H), ('proc', H)]
 WHY = {2: 'there is no such program or file', 3: 'there is no such folder', 5: 'Windows did not allow it', 740: 'it only runs as administrator', 1155: 'no program is set for this kind of file', 1223: 'it asked for administrator rights and nobody said yes'}
 @shell
-def start(what, args=None, verb=None):  # a program, file, folder, Start menu entry (shell:AppsFolder\\ID) or address. The number of its process when Windows tells it
-    S = C.WinDLL('shell32', use_last_error=True); e = Exec(C.sizeof(Exec), 0x540, None, verb, what, args, None, 1); send(In(0, Either(m=MouseIn())))  # the empty event lets the new window come to the front
+def start(what, args=None, verb=None, calm=False):  # CALM: without a black window beside its own, for a program that writes into one as well. a program, file, folder, Start menu entry (shell:AppsFolder\\ID) or address. The number of its process when Windows tells it
+    S = C.WinDLL('shell32', use_last_error=True); e = Exec(C.sizeof(Exec), 0x8540 if calm else 0x540, None, verb, what, args, None, 1); send(In(0, Either(m=MouseIn())))  # the empty event lets the new window come to the front
     if not S.ShellExecuteExW(C.byref(e)): n = C.get_last_error(); raise Fail(WHY.get(n, f'Windows could not start it (error {n})'), 'APP_NOT_FOUND' if n in (2, 3) else 'ACTION_FAILED')
     try: return K.GetProcessId(e.proc) if e.proc else 0
     finally: e.proc and K.CloseHandle(e.proc)

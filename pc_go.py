@@ -1,7 +1,7 @@
 """The pc command. A pc that is already awake in the background does the work, so nothing has to be loaded and every call starts at once.
 Nobody there yet: this one does it alone, and wakes one for the next time. Only what Python has loaded anyway is used here: every import would cost more than the whole way there and back."""
 import os, sys
-HERE = os.path.dirname(os.path.abspath(__file__)); ALONE = ('agent', 'update', 'serve', 'admin')  # these start programs of their own, or replace this one
+HERE = os.path.dirname(os.path.abspath(__file__)); ALONE = ('agent', 'agents', 'update', 'serve', 'admin')  # these start programs of their own, or replace this one
 def door(admin=False):
     if sys.platform != 'win32':  # a socket in the folder of pc, which only this person may enter. One for each screen, and for each copy of the program
         import binascii; return os.path.join(os.environ.get('PC_HOME') or os.path.expanduser('~/.pc'), 'run', '%08x' % binascii.crc32(f"{HERE} {os.environ.get('DISPLAY', '')}".encode()))
@@ -41,6 +41,12 @@ def knock(tries=1500, admin=False):  # it does one thing after the other: while 
         except (FileNotFoundError, PermissionError, ConnectionRefusedError): return None  # nobody there, or one with other rights
         except OSError: time.sleep(.02)
     raise Busy('pc is busy with another job. Nothing was done; try again when that is over')
+UNSEEN = """This command runs on a desktop that nobody sees: the agent keeps its commands apart from the windows of the person (Antigravity does that on Windows). There is no window here, so nothing was done.
+Only the person can change that. Tell them: when they type "pc see" once in a terminal of their own, the pc that stays awake there also answers calls from here, until half an hour after the last one."""
+def hidden():  # is this such a desktop?
+    if sys.platform != 'win32': return False
+    import ctypes; U, K = ctypes.WinDLL('user32'), ctypes.WinDLL('kernel32'); U.GetThreadDesktop.restype = ctypes.c_void_p; b = ctypes.create_unicode_buffer(256)
+    return bool(U.GetUserObjectInformationW(ctypes.c_void_p(U.GetThreadDesktop(K.GetCurrentThreadId())), 2, b, 512, None)) and b.value.lower() != 'default'
 def told(secs=1.5):  # what is written to this call. Many who start a program leave a line open on which nothing is ever said: a call that can do without does not wait for it
     import threading; got = []
     def hear():
@@ -49,15 +55,16 @@ def told(secs=1.5):  # what is written to this call. Many who start a program le
     if got: t.join(20)
     return b''.join(got)
 def start():
-    a = sys.argv[1:]; alone = not a or a[0] in ALONE or os.environ.get('PC_ALONE') or os.environ.get('PC_NATIVE') == 'off'; text = None
-    if not alone and (a[0] in ('web', 'py') or a[0] == 'again' and not (sys.stdin and sys.stdin.isatty()) or a[0] == 'do' and len(a) < 2 or a[0] == 'draw' and all(x.startswith(('size=', 'save=', 'place=')) for x in a[2:])):  # what is to be done is read before the line is taken: whoever writes it may need pc too
-        text = b'' if not sys.stdin else told() if a[0] == 'again' else sys.stdin.buffer.read()
+    a = sys.argv[1:]; b = a[1:] if a[:1] == ['then'] else a; alone = not a or a[0] in ALONE or os.environ.get('PC_ALONE') or os.environ.get('PC_NATIVE') == 'off'; text = None
+    if not alone and b and (b[0] in ('web', 'py', 'in') or b[0] == 'again' and not (sys.stdin and sys.stdin.isatty()) or b[0] == 'do' and len(b) < 2 or b[0] == 'draw' and all(x.startswith(('size=', 'save=', 'place=')) for x in b[2:])):  # what is to be done is read before the line is taken: whoever writes it may need pc too
+        text = b'' if not sys.stdin else told() if b[0] == 'again' else sys.stdin.buffer.read()
         if text[:2] in (b'\xff\xfe', b'\xfe\xff'): text = text.decode('utf-16').encode()
     eyes(a, text)
     try: f = None if alone else knock()
     except Busy as e: print(e, file=sys.stderr); sys.exit(1)  # two of them would type on one keyboard
     if f: hand_over(f, a, text)
     if a[:1] == ['sleep']: return
+    if not f and not alone and hidden(): print(UNSEEN, file=sys.stderr); sys.exit(1)
     import pc; return pc.start(text)  # nobody there, or one of another version, which goes to sleep: this one does the work
 def hand_over(f, a, text):  # comes back only when that one is of another version
     shut = []
