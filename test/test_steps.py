@@ -987,6 +987,20 @@ finally: pathlib.Path.home = real_
 rows_ = [l for l in t_.split('\n') if l.startswith('- `pc again lamps')]; check('the guide tells of both that have a name, the newest first, and of no folder', rows_, ["- `pc again lamps 1` turn a picture: open_file = '..x.png', save_as = '..y.png'", "- `pc again lamps 3` make it grey: open_file = '..c.png', save_as = '..grey.png'"])
 check('the rest of it stays as it is, also the second time', (t_.split('## Done on this')[0] == src_.split('## Done on this')[0], t2_ == t_, '(none yet)' in t_), (True, True, False)); pc.DOING.clear()
 
+# a job on a website is kept like one in a program: numbers of a list become names, and the page that lay open is opened first
+class Br:
+    tab = 'T'; numbers = {}; url = 'https://shop.example.com/form'
+    def tabs(s): return [{'targetId': 'T', 'url': s.url}]
+br = Br(); pc.HELD[pc.asker()] = br; pc.DOING.clear(); web_ = lambda: pc.load(pc.DONE / 'web_example.com.json', []); wish_ = lambda t: pc.DOING.__setitem__(pc.L.me().agent, {'at': time.time(), 'began': pc.unlike(time.time()), 'apps': {}, 'want': {'web_example.com': t}, 'parts': []})
+long_web = 'fill("Name", "Ann Field")\nclick(8)\nfill(3, "555 0100")\nfill("What to bring", "Three lamps and a ladder, and somebody who can hold both of them")\nprint(see())\nx = [1, 2]\nclick("Next part of the form")'
+wish_('fill in the form'); br.numbers = {8: 'Cheese', 3: 'Telephone:'}; pc.web_done(long_web, 0); j = web_(); t_ = j[0]['parts'][0][1] if j else ''; check('a job on a website is kept, its numbers as names', (len(j), t_.startswith("new_tab('https://shop.example.com/form')"), "click('Cheese')" in t_, "fill('Telephone:', \"555 0100\")" in t_), (1, True, True, True))
+import pc_again as A_; names_, form_ = A_.blanks(j[0]['parts']); check('each field a blank of its own name', [n for n in names_], ['page', 'name', 'telephone', 'what_to_bring']); check('filled in it is a program again', "fill('Telephone:', '1')" in A_.filled(names_, form_, "telephone = '1'")[0][1] or 'fill(\'Telephone:\', "1")' in A_.filled(names_, form_, 'telephone = "1"')[0][1], True)
+wish_('fill in the form'); br.numbers = {8: None, 3: 'Telephone:'}; pc.DONE.joinpath('web_example.com.json').unlink(missing_ok=True); pc.store(pc.DONE / 'web_example.com.json', []); pc.web_done(long_web, 0); check('a number that leads to nothing by its name: not kept', len(web_()), 0)
+wish_('fill in the form'); br.numbers = {}; one_ = 'new_tab("https://example.com/a"); wait_for_load()\n' + long_web.replace('click(8)\n', '').replace('fill(3, ', 'fill("Phone", '); pc.web_done(one_, 0); pc.web_done('click("Wrong way")\nclick("Back to the start of it")', 0); pc.web_done(one_.replace('Ann Field', 'Ben Moor'), 0); j = web_()
+check('begun anew on the same page: only the last way counts', (len(j), [len(x['parts']) for x in j], 'Ben Moor' in str(j), 'Wrong way' in str(j), j[0]['title']), (1, [1], True, False, 'fill in the form'))
+pc.WEB_LEFT[pc.asker()] = 'fill("Name", "Cy")'; pc.DOING.clear(); pc.web_done('fill("Name", "Cy")\nclick("Nowhere")', 1); check('of a program that stopped, what was done before that counts', pc.DOING[pc.L.me().agent]['parts'], [['web', "new_tab('https://shop.example.com/form'); wait_for_load()\nfill(\"Name\", \"Cy\")"]]); pc.DOING.clear(); pc.HELD.clear()
+check('a page of a website by its address', [pc.program_of(n)[0] for n in ('example.com/form/a?b=1', 'https://example.com')], ['web_example.com', 'web_example.com'])
+
 # the tools of Windows go by their own names, and are no websites
 if pc.WIN:
     for n, f in (('certmgr', 'certmgr.msc'), ('certmgr.msc', 'certmgr.msc'), ('mmsys.cpl', 'mmsys.cpl')): check(f'{n} is a tool of Windows', (str(pc.on_disk(n)).lower().endswith('system32\\' + f), pc.on_disk('..\\' + n)), (True, None))

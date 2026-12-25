@@ -351,6 +351,8 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
             b.pump(now() + .08)
         if not r: raise Fail(f'nothing called {what!r} on this page' + (' that can be filled' if fields else '') + '. It has: ' + ' | '.join(page(f'__pc.near({json.dumps(str(what))})')))
         if r['off']: raise Fail(f'"{r["name"]}" is switched off')
+        if isinstance(what, int):  # a number counts only on the list it was read from. For whoever does the same again later: the name that leads to the same thing, None when there is none
+            name = next((n for n in (r['name'], *(f'{r["name"]}#{k}' for k in range(1, 9))) if r['name'] and page(f'(()=>{{const g=__pc.find({json.dumps(n)},{json.dumps(fields)});return !!g&&g.e===window.__pcE}})()')), None); b.numbers[what] = name if b.numbers.get(what, name) == name else None
         return r
     def there(what):  # can something with this name be pressed right now?
         try: return bool(look_for(what, False, 0))
@@ -448,6 +450,10 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
         t = re.sub(r'\n{3,}', '\n\n', t).strip()
         if about: return around(t, about)
         return t if len(t) <= limit else t[:limit] + f'\n... {len(t) - limit} more signs'
+    def quiet(secs=3.0):  # until nothing is added to the page any more. For whoever does again, without thinking in between, what somebody else has done with pauses
+        end = now() + secs
+        try: wait_for_load(min(secs, 8)); raw('new Promise(r=>{let t=performance.now(),l=t;const o=new MutationObserver(()=>{l=performance.now()});o.observe(document,{subtree:true,childList:true,characterData:true});const f=()=>{const n=performance.now();if(n-l>280||n-t>' + str(int(max(end - now(), .3) * 1000)) + '){o.disconnect();r(1)}else setTimeout(f,40)};f()})', secs + 3)
+        except Fail: pass
     def wait_for(what, secs=10):
         end = now() + secs; q = json.dumps(what.lower())
         while True:
@@ -459,7 +465,7 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
     return {k: v for k, v in locals().items() if callable(v) and k not in ('say', 'ask_first', 'raw', 'page', 'tid', 'look_for', 'after', 'bare', 'in_folder', 'places')} | {'json': json, 're': re, 'time': type('Time', (), {'__getattr__': lambda s, n: getattr(time, n), 'sleep': staticmethod(wait)})(), 'Fail': Fail}
 
 def run(code, b, say=print, ask_first=None, popups=None, pictures='.', carry=None, folder='.'):
-    b.notes.clear(); b.fresh.clear(); b.tab in b.sessions and b.attach(b.tab)
+    b.numbers = {}; b.notes.clear(); b.fresh.clear(); b.tab in b.sessions and b.attach(b.tab)
     try: r = play(code, helpers(b, say, ask_first, popups, pictures, folder), carry); [say(n) for n in b.notes]; return r
     finally:
         try: b.rest()

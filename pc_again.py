@@ -4,8 +4,9 @@
   filled(names, parts, new)   the parts again, with NEW (lines of name = value) in place of what was there"""
 import ast, io, keyword, re, tokenize
 DOES = re.compile(r'\b(Add\w*|Create\w*|Insert\w*|Execute\w*|Open\w*|New\w*|Save\w*|Set\w*|Append|Update|Delete|Rename|Run\w*|Close\w*|Quit|Copy\w*|Paste\w*|Apply\w*|Merge\w*|Import\w*|Export\w*|Transfer\w*|click|double|right|type|key|table|drag|draw|place|write|write_text|write_bytes)\s*\(')
-STAYS = {'Dispatch', 'DispatchEx', 'GetActiveObject', 'EnsureDispatch', 'getattr', 'setattr', 'hasattr', 'strftime', 'strptime', '__import__', 'print', 'show', 'look', 'key', 'wait'}
-LOOKS = {'print', 'show', 'look', 'tour', 'see', 'names', 'words', 'wait', 'sleep', 'len', 'str', 'repr'}
+STAYS = {'Dispatch', 'DispatchEx', 'GetActiveObject', 'EnsureDispatch', 'getattr', 'setattr', 'hasattr', 'strftime', 'strptime', '__import__', 'print', 'show', 'look', 'key', 'wait', 'press_key', 'there', 'see', 'text', 'wait_for', 'wait_for_element', 'js', 'dispatch_key'}
+LOOKS = {'print', 'show', 'look', 'tour', 'see', 'names', 'words', 'wait', 'sleep', 'len', 'str', 'repr', 'text', 'page_info', 'capture_screenshot', 'list_tabs', 'current_tab', 'there'}
+CODE = ('py', 'web')  # programs: for what is on the screen, and for the browser
 def does_something(code):  # looking, counting and printing need not be done again
     if DOES.search(code): return True
     try:
@@ -19,7 +20,7 @@ def needed(parts):  # what only looked is left out, unless something later goes 
         if k == 'do' and '<<' not in t:  # looking is needed once, at the end
             ls = t.split('\n'); word = lambda l: l.split(' ', 1)[0].lstrip('?'); t = '\n'.join(l for i, l in enumerate(ls) if word(l) not in ('see', 'text', 'shot', 'look', 'tour') or word(l) == 'look' and not keep and i == len(ls) - 1)
             if not t.strip(): continue
-        if k == 'py':
+        if k in CODE:
             try: tree = ast.parse(t)
             except SyntaxError: keep.append([k, t]); continue
             gives = {x.id for x in ast.walk(tree) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)} | {x.name for x in ast.walk(tree) if isinstance(x, (ast.FunctionDef, ast.ClassDef))} | {(y.asname or y.name).split('.')[0] for x in ast.walk(tree) if isinstance(x, (ast.Import, ast.ImportFrom)) for y in x.names}
@@ -55,8 +56,8 @@ def in_code(code, names, given, taken=()):  # takes them out of one program
             before = next((str(x.value) for x in n.args if isinstance(x, ast.Constant) and isinstance(x.value, str) and re.match(r'\w{2,24}$', x.value)), '')
             for i, x in enumerate(n.args):
                 if before and isinstance(x, (ast.List, ast.Tuple, ast.Dict)): walk(x, 'rows_' + before); continue  # the rows that go with that name
-                if who in STAYS or who == 'click' and i == 0 or who in ('type', 'table', 'drag', 'open') and i == 0 and len(n.args) > 1: continue
-                walk(x)
+                if who in STAYS or who == 'click' and i == 0 or who in ('type', 'table', 'drag', 'open', 'fill', 'fill_input', 'upload_file') and i == 0 and len(n.args) > 1: continue
+                walk(x, 'page' if who in ('new_tab', 'goto_url') else slug(n.args[0].value) if i and who in ('fill', 'fill_input') and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str) else '')  # called like the field it goes into
             for k in n.keywords: walk(k.value, k.arg or '')
             return
         if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name): walk(n.value, n.targets[0].id + '_'); return
@@ -147,9 +148,9 @@ def without_secrets(kind, text):  # before a job is kept
         out.append(l)
     return '\n'.join(out)
 def blanks(parts):
-    names, given, out = {}, {}, []; taken = {x for k, t in parts if k == 'py' for x in re.findall(r'[^\W\d]\w*', t)}  # no name that means something in any of its programs
+    names, given, out = {}, {}, []; taken = {x for k, t in parts if k in CODE for x in re.findall(r'[^\W\d]\w*', t)}  # no name that means something in any of its programs
     for k, t in needed(parts):
-        if k == 'py':
+        if k in CODE:
             try: out.append([k, in_code(t, names, given, taken)])
             except (SyntaxError, ValueError): return {}, parts
         else: out.append([k, in_steps(t, names, given, taken)])
@@ -187,14 +188,14 @@ def filled(names, parts, new):
             try: was = ast.literal_eval(v)
             except (ValueError, SyntaxError): continue
             if (new_ := deep(was)) != was: given[n] = repr(new_)
-        lost = [x for x in change if x not in used and not any(re.search(edge(x), re.sub(r'\b(' + '|'.join(names) + r')\b', ' ', t) if k == 'py' and x in names else t) for (k, _), t in zip(parts, bare))]
+        lost = [x for x in change if x not in used and not any(re.search(edge(x), re.sub(r'\b(' + '|'.join(names) + r')\b', ' ', t) if k in CODE and x in names else t) for (k, _), t in zip(parts, bare))]
         for x in [x for x in lost if x in names]: given.setdefault(x, repr(change[x])); lost.remove(x)  # one of the blanks, called by its name
         if lost: raise ValueError(f'{", ".join(map(repr, lost))} does not stand in it, as a word of its own')
     if miss := [n for n, v in names.items() if KEPT_OUT in v and n not in given]: raise ValueError(f'{", ".join(miss)}: such a thing is never kept, so it has to be given')
     now = {**names, **given}; out = []
     if change:
         def turned(k, t):
-            if k == 'py': return rx.sub(lambda m: m[0] if m[0] in names else change[m[0]], t)
+            if k in CODE: return rx.sub(lambda m: m[0] if m[0] in names else change[m[0]], t)
             rows = []
             for l in t.split('\n'):
                 for s, a, b in reversed(pieces(l)[1:]):
@@ -203,7 +204,7 @@ def filled(names, parts, new):
             return '\n'.join(rows)
         parts = [[k, turned(k, t)] for k, t in parts]
     for k, t in parts:
-        if k == 'py':
+        if k in CODE:
             use = [n for n in now if re.search(rf'(?<![\w.]){n}(?!\w)', t)]; dates = 'from datetime import date, datetime, timedelta\n' if any(re.search(r'(?<![\w.])(date|datetime|timedelta)\(', given.get(n, '')) for n in use) else ''
             out.append([k, dates + (re.sub(r'(?<![\w.])(' + '|'.join(sorted(map(re.escape, use), key=len, reverse=True)) + r')(?!\w)', lambda m: now[m[1]], t) if use else t)])  # each back at its place: there everything that it needs is known already
         else:

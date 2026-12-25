@@ -1528,6 +1528,7 @@ def main_of(w):  # the window of the program itself, when a small one of it lies
     return max((v for v in o.values() if not v.get('minimized')), key=big, default=w) if not H.menus(w['hwnd']) and not H.U.GetWindowLongW(w['hwnd'], -16) & 0x10000 and big(w) < .25 * max(map(big, o.values()), default=0) else w  # one that can be made as large as the screen is a window of its own, however small: the larger one may be a document of the person
 def program_of(name):  # (its key, its window when it is open)
     if clean(name) in ('windows', 'desktop', 'screen', 'system'): return 'windows', None
+    if re.fullmatch(r'([\w-]+\.)+[a-z]{2,}/\S*', name, re.I) and not os.path.exists(name): name = 'https://' + name  # example.com/page: a page of a website
     if re.match(r'https?://[^/]', name, re.I) and (h_ := urllib.parse.urlsplit(name).hostname): return 'web_' + site(h_), None  # a whole address
     q = clean(name).removesuffix('.exe'); k = KNOWN.get(q, load(NAMES, {}).get(q, re.sub(r'\.(msc|cpl)$', '', q))); import pc_learn as N  # its window says certmgr, not certmgr.msc
     try: open_ = any(short(v) not in BROWSERS and q in re.split(r' [-|\u2013\u2014] ', bare_title(v)) for v in windows())
@@ -4690,7 +4691,7 @@ def surf(code):  # the quick way. None: this code needs browser-use
             if l.left(): raise
             if isinstance(e.code, str): print(e.code, file=sys.stderr); return 1
             return e.code or 0
-        except Exception as e: print(mistake(e).replace('Fail: ', ''), file=sys.stderr); return 1
+        except Exception as e: s_ = failed_in(e, code)[0]; WEB_LEFT[who] = '\n'.join(code.splitlines()[:s_.lineno - 1]) if s_ else ''; print(mistake(e).replace('Fail: ', ''), file=sys.stderr); return 1
     if WHOSE.exists() and NAT:  # there every word acts on the tab in front, so one program goes after the other
         while not THEIRS.acquire(blocking=False): wanted(); L.aside(time.sleep, .1)
         try: return W.play(code, {n: L.word(f) if callable(f) and f is not Fail else f for n, f in my_words(print).items()} | {'open': opens()}, carry)
@@ -4704,6 +4705,21 @@ def surf(code):  # the quick way. None: this code needs browser-use
             try: [b.post('Target.closeTarget', targetId=t) for t in b.mine]; b.w.shut()
             except (OSError, Fail): pass
             if b.mine: print('(another pc web of yours was running, so this one had a page of its own, which is closed again. What you want to go on with: one after the other)')
+WEB_LEFT = {}  # what of a program for the browser was done before the line that failed: {agent: text}
+def opens_page(code):  # the address that such a program opens before it does anything else. '' when it goes on where the last one has stopped
+    m = re.search(r"""\b(?:new_tab|goto_url)\(\s*[rf]?["']([^"']+)["']""", code); return m[1] if m and not re.search(r'\b(click\w*|fill\w*|js|press_key|type_text|drag|upload_file)\(', code[:m.start()]) else ''
+def web_done(code, r):  # a piece of a job on a website is kept like one in a program. Not what was done in the person's own browser
+    who = asker(); b = HELD.get(who); done = code if not r else WEB_LEFT.pop(who, ''); host = lambda u: urllib.parse.urlsplit(u if '://' in u else 'https://' + u).hostname or ''
+    if WHOSE.exists() or not b or not done.strip() or re.search(r'\bclick_at_xy\(\s*\d', done): return
+    for n in {int(x) for x in re.findall(r'\b(?:click|fill)\(\s*(\d+)\s*[,)]', done)}:  # a number of a list that nobody will see again: its name
+        if not b.numbers.get(n): return
+        done = re.sub(rf'\b(click|fill)\(\s*{n}\s*(?=[,)])', lambda m: f'{m[1]}({b.numbers[n]!r}', done)
+    try: here = next((t['url'] for t in b.tabs() if t['targetId'] == b.tab), '')
+    except (OSError, Fail): return
+    d = DOING.get(L.me().agent) or {}; sites = [h for u in (*re.findall(r"""\b(?:new_tab|goto_url)\(\s*[rf]?["']([^"']+)["']""", done), here) if '.' in (h := host(u))]
+    if not sites or not here.startswith('http'): return
+    if not opens_page(done) and not any(k == 'web' for k, _ in d.get('parts', ())): done = f'new_tab({here!r}); wait_for_load()\n' + done  # it lay open already
+    got_done('web', done, list(dict.fromkeys('web_' + site(h) for h in sites))[:3], not r)
 def web(code):
     surfing()
     if (r := surf(code)) is not None: return r
@@ -4775,11 +4791,13 @@ def py_apps(code):  # which programs it was about
         try: out.append(key_of(OPENED.get(a) or window(a)))
         except Fail: pass
     return list(dict.fromkeys(a for a in out if a and not a.startswith('web_')))[:4]
-def goes_on_from(e, code):  # what was done before the line that failed stays done, and counts. The rest need not be sent again
+def failed_in(e, code):  # (the statement of a program in which it went wrong, all of them)
     import ast, traceback
     at = [f.lineno for f in traceback.extract_tb(e.__traceback__) if f.filename in SOURCE and SOURCE[f.filename] == code.splitlines()]
-    try: body = ast.parse(code).body; s = next((n for n in body if at and n.lineno <= at[0] <= n.end_lineno), None)
-    except SyntaxError: return ''
+    try: body = ast.parse(code).body; return next((n for n in body if at and n.lineno <= at[0] <= n.end_lineno), None), body
+    except SyntaxError: return None, []
+def goes_on_from(e, code):  # what was done before the line that failed stays done, and counts. The rest need not be sent again
+    s, body = failed_in(e, code)
     if not s or L.me() is L.MAIN: return ''  # a pc that ends with its call remembers nothing
     partly = hasattr(s, 'body') or sum(n.lineno <= s.end_lineno and n.end_lineno >= s.lineno for n in body) > 1  # a loop, or several things in one line: some of it may be done already
     lines = code.splitlines(); STOPPED[L.me().agent] = code, s.lineno, s.end_lineno, partly; before = '\n'.join(lines[:s.lineno - 1])
@@ -5242,13 +5260,15 @@ def got_done(kind, text, apps, went=True):  # a piece of a job has been done: it
         if len(s) > 2: text = text.replace(s, A.KEPT_OUT)
     if d and d['apps'] and not d.get('cut'):  # is this another job? Two of them kept as one would both be done again, the letter and the mail that was sent after it
         form = A.blanks([[kind, text]])[1] if kind == 'do' and text.count('\n') > 1 else None; same_ = form and any(k == 'do' and A.blanks([[k, t]])[1] == form for k, t in d['parts'])  # the same steps with other content: the next job of this kind
+        again_ = kind == 'web' and (u_ := opens_page(text)) and any(k == 'web' and u_ in t for k, t in d['parts']); webs = any(a.startswith('web_') for a in (*apps, *d['apps']))  # the same page from the beginning: the first try did not lead there. And a job on websites may go from one to the next
+        if again_: d = DOING[who] = {'at': now, 'began': unlike(now), 'apps': {}, 'want': d['want'], 'parts': []}
         other = not set(apps) & set(d['apps']); begins = same_ or kind == 'do' and OPENS_.match(text) or other and kind == 'py' and re.search(r'\b(Dispatch|GetActiveObject)\(', text)
-        if begins or other and apps and NAT and not {re.sub(r'\W+', '-', short(w)).strip('-') for w in windows()} & set(d['apps']): d = {'want': d['want'] if not d.get('kept') else {}}; d = DOING[who] = {'at': now, 'began': unlike(now), 'apps': {}, 'want': d['want'], 'parts': []}
+        if not again_ and (begins or other and apps and NAT and not webs and not {re.sub(r'\W+', '-', short(w)).strip('-') for w in windows()} & set(d['apps'])): d = {'want': d['want'] if not d.get('kept') else {}}; d = DOING[who] = {'at': now, 'began': unlike(now), 'apps': {}, 'want': d['want'], 'parts': []}
     if not d or now - d['at'] > 1500: d = DOING[who] = {'at': now, 'began': unlike(now), 'apps': {}, 'want': {}, 'parts': []}
     d['at'] = now; last = d['parts'][-1] if d['parts'] else ['', '']
     if d.get('cut') == kind == 'do' == last[0]:  # the last one stopped, and this one begins with the step that had done nothing: that step counts once
         a, b = last[1].split('\n'), text.split('\n'); k = next((k for k in range(min(len(a), len(b)), 0, -1) if a[-k:] == b[:k]), 0); last[1] = '\n'.join(a[:len(a) - k])
-    elif d.get('cut') == kind == 'py' == last[0] and text.split('\n')[0] == last[1].split('\n')[0]: last[1] = ''  # sent again from its beginning, put right
+    elif d.get('cut') == kind == last[0] != 'do' and text.split('\n')[0] == last[1].split('\n')[0]: last[1] = ''  # sent again from its beginning, put right
     if d['parts'] and not last[1].strip(): d['parts'].pop()
     d['cut'] = '' if went else kind
     if text.strip() and (apps or d['apps']): d['parts'].append([kind, text])
@@ -5280,7 +5300,7 @@ def told_in_guide(most=14):  # the whole jobs that were done here stand in the g
             if j['began'] in rows or not j.get('named', not re.sub(r'\s+', ' ', j['parts'][0][1]).startswith(j['title'][:30])): continue  # one that is only called like its first line tells nobody what it does
             try: names = A.blanks(j['parts'])[0]
             except Exception: continue
-            if names and not any(A.KEPT_OUT in v for v in names.values()): rows[j['began']] = (j['at'], j['began']), f'- `pc again {f.stem} {j["n"]}` {j["title"].replace(chr(96), "")}: ' + ', '.join(f'{n} = {told(n, v)}' for n, v in list(names.items())[:9]) + (', ..' if len(names) > 9 else '') + '\n'
+            if names and not any(A.KEPT_OUT in v for v in names.values()): rows[j['began']] = (j['at'], j['began']), f'- `pc again {f.stem.removeprefix("web_")} {j["n"]}` {j["title"].replace(chr(96), "")}: ' + ', '.join(f'{n} = {told(n, v)}' for n, v in list(names.items())[:9]) + (', ..' if len(names) > 9 else '') + '\n'
     text = ''.join(r for _, r in sorted(rows.values(), reverse=True)[:most]) or '(none yet)\n'
     for d in ('.claude', '.agents'):
         p = pathlib.Path.home() / d / 'skills/pc/SKILL.md'
@@ -5332,6 +5352,8 @@ def again(name, n, new):
             more_ = f'After that {len(row) - i - 1} more of the {len(row)} parts of this job are still to be done: pc know {name} {j["n"]} shows them' if i < len(row) - 1 else ''
             if k == 'py':
                 if r := py(t): more_ and print(more_, file=sys.stderr); return r
+            elif k == 'web':
+                if r := web(t if not i else 'quiet(4)\n' + t): more_ and print(more_, file=sys.stderr); return r
             else:
                 s_ = script(t)
                 try: perform(s_)
@@ -5509,7 +5531,8 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
     elif c == 'py': return py_rest(heard()) if a[:1] == ['rest'] else py(heard())
     elif c == 'play': return py(f'learn({a[0]!r}, {" ".join(a[1:])!r}); None')
     elif c == 'stop': q = [j for j in GOING if j.alive and (not a or j.name in a)]; [j.stop() for j in q]; print(f'{len(q)} stopped' if q else 'nothing goes on by itself')
-    elif c == 'web': within('web'); return web(f'new_tab({a[0]!r}); wait_for_load(); print(page_info()["title"]); print(see())' if len(a) == 1 and re.match(r'(https?://|www\.|[\w-]+(\.[\w-]+)+(/|$))', a[0]) else heard())
+    elif c == 'web':
+        within('web'); code = (f'new_tab({a[0]!r}); wait_for_load(); print(page_info()["title"]); print(see())' if len(a) == 1 and re.match(r'(https?://|www\.|[\w-]+(\.[\w-]+)+(/|$))', a[0]) else heard()); r = web(code); web_done(code, r); return r
     elif c == 'admin':
         if a[:1] in (['on'], ['off']): return admin(a[0] == 'on')
         f = admin_there(); print('programs that run as administrator: ' + ('within reach' if f else 'out of reach. pc admin on sets that up')); f and f.close()
