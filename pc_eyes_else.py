@@ -32,6 +32,7 @@ def windows():
         if s.kind not in ('window', 'dialog') and not (s.kind == 'tool' and (s.title or s.h == front)): continue
         out.append({'id': f'w-{s.h}', 'app_name': s.app, 'title': s.title, 'pid': s.pid, 'bounds': _box(s.box), 'is_focused': s.h == front, 'visible': True, 'minimized': s.small, 'accessible': True, 'hwnd': s.h, 'cls': H.cls(s.h)})
     return sorted(out, key=lambda w: not w['is_focused'])
+def drawn_in(h): return [list(_walk([e], h, 60, time.monotonic() + .6)) for e in getattr(S, 'inner', lambda h: [])(h)]  # what stands in the dialogs that are drawn into this window
 def popups(pid): return [s.h for s in S.stack() if s.kind == 'menu' and s.pid == pid]  # open menus and drop-down lists of a process, the topmost first
 def hints(pid): return [s.h for s in S.stack() if s.kind == 'hint' and s.pid == pid]  # the little explanations that come up under the pointer
 def _belongs(k, h):  # was the window K called up by the window H?
@@ -276,6 +277,10 @@ def cell(ref_id, at=None, down=0, right=0, secs=1.0):
     """What one cell of a table holds: the one in row and column AT, or the one so many rows further down and columns further right of this one. With at='where' the (row, column) of this one. None when that cannot be told"""
     try: return asked(S.cell, _find(ref_id)[0], at, down, right)
     except Eyes: return None
+def line_in_cell():  # is the cursor in a line of text that lies in a cell, as in the table of a letter? Return makes a new line there, and only tab leads on
+    n = focused()
+    try: e = n and n['ref_id'] and asked(S.parent, n['ref_id'].element); return bool(e and n['role'] in ('textfield', 'textarea') and (r := asked(lambda: S.look([e], False, .5, (0, 0), True))[0][0]) and r['role'] == 'cell')
+    except Eyes: return False
 def inside(ref_id, secs=1.0, most=80):  # what lies in a control: the line to type into of a list, the entries of an open one
     e, h = _find(ref_id)
     try: r = asked(lambda: _walk([e], h, max(most, 200), time.monotonic() + secs, everything=True, menus=True))

@@ -315,6 +315,9 @@ def names_of(c): *m, last = c.lower().split('+') if not c.endswith('+') else [c.
 AWAY = {'cmd+q', 'cmd+tab', 'cmd+h', 'cmd+alt+escape', 'cmd+alt+h'} if MAC else {'alt+f4', 'alt+tab', 'alt+escape', 'ctrl+escape', 'ctrl+alt+delete', 'ctrl+alt+backspace', 'win+l', 'ctrl+alt+l'}  # they take the program away from the work, or close it
 NEVER = {'control+cmd+q', 'cmd+shift+q'} if MAC else {'win+l', 'ctrl+alt+l', 'ctrl+alt+delete', 'ctrl+alt+backspace'}  # they lock the computer or end everything, and only the person can open it again
 def among(c, those): c = same(c); return any(names_of(c) == names_of(x) for x in those)
+def to_desktop(c):  # a shortcut that the desktop keeps for itself: in Xfce ctrl+f12 leads to the twelfth workspace, and no window ever gets it
+    if not hasattr(S, 'grabbed') or among(c, AWAY) or not re.search(r'\+|^f\d+$', c.lower()): return False
+    q = combo(c); return bool(q) and S.grabbed(q[1], q[0])
 def chord(c):  # keys for the system itself, whichever window is in front: win+e, volumeup
     q = combo(c)
     if q is None: raise Fail(f'there is no key called "{c}"')

@@ -342,6 +342,21 @@ def layout(ch, plain=False):  # (the key a sign lies on, shift, altgr). PLAIN: a
     learn(); k = next((KEYS[s] for s in syms(ch) if s in KEYS), None)
     if k: return k[0]
     return (LATIN[ch.lower()], 0, 0) if plain and ch.lower() in LATIN else None
+class Row(C.Structure): _fields_ = [('per', INT), ('codes', C.POINTER(C.c_ubyte))]
+class With(C.Structure): _fields_ = [('mods', INT), ('status', INT)]
+class Heard(C.Structure): _fields_ = [('dev', INT), ('len', INT), ('bits', PTR)]
+ASKED_FOR = {}
+def grabbed(v, held_):  # does the desktop keep this key for itself (the window manager, a program for shortcuts)? Then no window ever gets it. V: its number, HELD_: the numbers of those that are held with it. X gives one key to one program only and refuses it to the next: that tells it
+    if not ASKED_FOR: sig(X.XGrabKey, INT, PTR, INT, UINT, ID, INT, INT, INT); sig(X.XUngrabKey, INT, PTR, INT, UINT, ID); sig(X.XGetModifierMapping, C.POINTER(Row), PTR); sig(X.XFreeModifiermap, INT, C.POINTER(Row)); XI and (sig(XI.XIQueryVersion, INT, PTR, PTR, PTR), XI.XIQueryVersion(D, byref(INT(2)), byref(INT(2))), sig(XI.XIGrabKeycode, INT, PTR, INT, INT, ID, INT, INT, INT, PTR, INT, PTR), sig(XI.XIUngrabKeycode, INT, PTR, INT, INT, ID, INT, PTR))
+    k = v, *sorted(set(held_)); now = time.monotonic()
+    if k in ASKED_FOR and now - ASKED_FOR[k][1] < 60: return ASKED_FOR[k][0]
+    m = X.XGetModifierMapping(D); n = m.contents.per; mask = sum(1 << i for i in range(8) if set(m.contents.codes[i * n:(i + 1) * n]) & set(held_)); X.XFreeModifiermap(m); X.XSync(D, 0); was = BAD[0]
+    X.XGrabKey(D, v, mask, ROOT, 0, 1, 1); X.XSync(D, 0); no = BAD[0] > was
+    if not no: X.XUngrabKey(D, v, mask, ROOT)
+    if not no and XI:  # GNOME asks for its keys in the newer way, and the two do not know of each other
+        b = (C.c_ubyte * 4)(4); h = Heard(1, 4, C.addressof(b)); w = With(mask, 0); no = XI.XIGrabKeycode(D, 1, v, ROOT, 1, 1, 0, byref(h), 1, byref(w)) > 0
+        if not no: XI.XIUngrabKeycode(D, 1, v, ROOT, 1, byref(w))
+    X.XSync(D, 0); ASKED_FOR[k] = no, now; return no
 def held(): b = C.create_string_buffer(32); X.XQueryKeymap(D, b); r = b.raw; return {i for i in range(8, 256) if r[i >> 3] >> (i & 7) & 1}
 def capsed(): g = (C.c_ubyte * 40)(); X.XkbGetState(D, 0x100, byref(g)); return bool(g[3] & 2 or g[6] & 2)
 def write(text, gap, look, taken):  # signs, as they are. LOOK(n): before every tenth, whether to go on. TAKEN(): waits until the program has read the keys so far
@@ -948,6 +963,8 @@ def heirs(e, kids):
     if p := ASTRAY.get(e): len(ASTRAY) > 50000 and ASTRAY.clear(); ASTRAY.update(dict.fromkeys(kids, p))
     return kids
 def all_in(e, secs=1.0): return heirs(e, [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())], secs)[0] or [[]])[0] if x[1] != NONE])  # also of a long one, of which look() shows only what is in sight
+def inner(h):  # the dialogs that a program has drawn into its own window instead of opening one for them
+    own = [k for t in tops(h) for k in all_in(t)]; return [k for k, r in zip(own, ask([(*k, ACC, 'GetRole', '', ()) for k in own])) if r and ROLE.get(r[0]) == 'dialog']
 def named_in(e, secs=1.5, most=6000):  # [(element, its name)]: all that lies in a long list, seen or not
     k = all_in(e, secs)[:most]; name = lambda es: [v[0] if v else '' for v in ask([get(x, ACC, 'Name') for x in es], secs)]; says = name(k); mute = [i for i, n in enumerate(says) if not n]
     parts = [[tuple(x) for x in (r or [[]])[0] if x[1] != NONE] for r in ask([(*k[i], ACC, 'GetChildren', '', ()) for i in mute], secs)]; flat = name([x for p in parts for x in p]); at = 0

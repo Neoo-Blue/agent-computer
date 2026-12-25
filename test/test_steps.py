@@ -39,7 +39,10 @@ def write(t):
 class E:
     FREEZES = {}; PARTED = {}; PIECED = {}
     def _built(h): return '', ('made up',)
+    def _parts(h): return []
     def _long(h, many=300): return []
+    def line_in_cell(): return False
+    def drawn_in(h): return []
     SAFE = [False]; PRESSED = ['']; AFTER = {}; OURS = [lambda: True]
     def now(ref, secs=1.0): w, c = by_ref(ref); return {**c.node(), 'value': f'{c.value} {getattr(c, "hits", 0)}'} if c else None  # what was pressed looks different afterwards, unless it is deaf
     def _handles(): return [w.h for w in PC.windows if w.open]
@@ -88,6 +91,8 @@ class H:
     def hear(needed): pass
     def tap_at(h, x, y, which='left', count=1, secs=.02): PC.did.append(f'tap {x},{y}')
     def menus(h, deep=3): return []
+    def to_desktop(c): return False
+    def among(c, those): return c.lower() in those
     def chord(c): PC.did.append(f'chord {c}')
     def carry(h, a, g, b, which='left', hold=(), secs=.3): PC.did.append(f'carry {at(win(h), *a).name} to {(at(win(g), *b) or win(g)).name if at(win(g), *b) else win(g).title}' + (' with ' + '+'.join(hold) if hold else ''))
     def lies_open(g, x, y): return True
@@ -989,8 +994,35 @@ turn = lambda a, b: f'open lamps "C:\\in\\{a}.png"\nclick lamps "Turn it to the 
 job_('turn a picture', 'lamps', turn('a', 'b')); job_('', 'lamps', 'open lamps\nclick lamps "Something nobody has given a name"\nclick lamps "And something else that is long enough to be kept"\nclick lamps "Third"\nclick lamps "Fourth"'); job_('make it grey', 'lamps', turn('c', 'grey').replace('Turn it to the right', 'Take the colours out of it'))
 check('three jobs, three numbers', [(j['n'], j['title'][:14]) for j in pc.jobs_of('lamps')], [(1, 'turn a picture'), (2, 'Something nobo'), (3, 'make it grey')]); job_('turn a picture', 'lamps', turn('x', 'y'))
 check('done once more it keeps its number, and is the newest', ([j['n'] for j in pc.jobs_of('lamps')], pc.job_of('lamps')[1], pc.job_of('lamps', 3)[0]['title']), ([2, 3, 1], {'open_file': repr('C:\\in\\x.png'), 'save_as': repr('C:\\out\\y.png')}, 'make it grey'))
+# a table in a letter: return would only begin a new line in the cell, so tab leads on, also to the next row. After the last cell nothing more is pressed, a tab there adds a row
+def filled_(letter, rows=3, cols=2):
+    cells = [[''] * cols for _ in range(rows)]; at_ = [0, 0]; w = Window('pages', 'Plan', Control('document', 'text', 60)); reset(w); PC.cursor = w.c[0]; kept_ = pc.WIN, {n: H.__dict__[n] for n in ('focus', 'frame', 'tap', 'signs')}
+    def tap(h, k):
+        if k == 'return' and letter: cells[at_[0]][at_[1]] += '|'
+        elif k == 'return' or k == 'tab' and at_[1] == cols - 1: at_[:] = at_[0] + 1, 0
+        elif k == 'tab': at_[1] += 1
+        if at_[0] == len(cells): cells.append([''] * cols)
+    def signs(h, t, gap=0): cells[at_[0]][at_[1]] += t
+    H.focus, H.frame, H.tap, H.signs = staticmethod(lambda: types.SimpleNamespace(focus=1, flags=0, rect=types.SimpleNamespace(left=100 + 80 * at_[1], top=100 + 20 * at_[0]))), staticmethod(lambda h: (0, 0, 0, 0)), staticmethod(tap), staticmethod(signs)
+    pc.WIN = False; E.line_in_cell = staticmethod(lambda: letter)
+    try: pc.by_keys('pages', w.row(), [['Day', 'Hours'], ['Monday', '8 to 2'], ['Tuesday', '']])
+    finally: pc.WIN = kept_[0]; E.line_in_cell = staticmethod(lambda: False); [setattr(H, n, v) for n, v in kept_[1].items()]
+    return [r for r in cells if any(r)], len(cells)
+check('a table in a letter', filled_(True), ([['Day', 'Hours'], ['Monday', '8 to 2'], ['Tuesday', '']], 3)); check('and in a sheet', filled_(False)[0], [['Day', 'Hours'], ['Monday', '8 to 2'], ['Tuesday', '']])
+# keys that the desktop keeps for itself never reach a window: the command is pressed by its name, and when nobody knows one that is said
+w_ = Window('pages', 'Letter', Control('document', 'text', 60)); reset(w_); kept_ = pc.WIN, pc.map_of, pc.press, pc.quicker; pc.WIN = False; H.to_desktop = staticmethod(lambda k: k.lower() in ('ctrl+f12', 'ctrl+f11')); by_name_ = []
+pc.map_of = lambda k: {'items': {'insert table...': ['Insert Table...', 'menuitem', [['Table', 'menuitem']], 'ctrl+f12', ''], 'bold': ['Bold', 'menuitem', [['Format', 'menuitem']], 'ctrl+b', '']}}; pc.press = lambda verb, app, name, *a: by_name_.append(name) or ('ok (it says "Insert Table...") (found by Table)', 'menu')
+try:
+    r_ = [pc.one_key(w_.row(), k) for k in ('Ctrl+F12', 'ctrl+f11', 'ctrl+b')]; check('by its name, or said', (by_name_, r_, [x for x in PC.did if x.startswith('key')]), (['Table > Insert Table...'], ['ok (by its name, "Insert Table...": the desktop keeps Ctrl+F12 for itself)', 'ok, but the desktop keeps ctrl+f11 for itself, and pages has not seen it', None], ['key ctrl+f11', 'key ctrl+b']))
+    pc.TOLD_OF.clear(); check('and nobody is told to use such keys', [bool(pc.quicker(w_.row(), n)) for n in ('Insert Table...', 'Bold')], [False, True])
+finally: pc.WIN, pc.map_of, pc.press, pc.quicker = kept_; H.to_desktop = staticmethod(lambda c: False)
+# a page that asks "Leave site?" in the window of the browser itself: the answer that has not the cursor is the one that loses nothing
+b_ = Window('chrome', 'Shop'); reset(b_); q_ = [[{'role': 'button', 'name': n, 'states': s, 'bounds': B(x, 0, 60, 20), 'ref_id': n} for n, s, x in (('Leave', ['focused'], 200), ('Cancel', [], 100))]]; pressed_ = []; kept_ = pc.WIN, pc.NAT, pc.browser_pid, E.__dict__['act']
+pc.WIN, pc.NAT, pc.browser_pid = False, True, lambda: b_.pid; E.drawn_in = staticmethod(lambda h: [*q_]); E.act = staticmethod(lambda ref, what, *a: (pressed_.append((ref, what)), q_.clear()))
+try: check('a question of the page is put away', (pc.stayed(), pressed_), (1, [('Cancel', 'press')])); q_.append([{'role': 'button', 'name': 'Sign in', 'states': [], 'bounds': B(0, 0, 9, 9), 'ref_id': 'x'}, {'role': 'textfield', 'name': 'Password', 'states': [], 'bounds': B(0, 0, 9, 9), 'ref_id': 'y'}]); check('one with a field is left for the person', (pc.stayed(), len(pressed_)), (0, 1))
+finally: pc.WIN, pc.NAT, pc.browser_pid, E.act = kept_; E.drawn_in = staticmethod(lambda h: [])
 # a program that was set to work and has come to its end is not waited for any longer, whatever word was expected
-clock_ = [0.0]; did_ = {'cpu': 0.0, 'io': 0}; kept_ = pc.time.time, H.__dict__.get('cpu'), H.__dict__.get('io'), H.__dict__.get('processes'); H.cpu, H.io, H.processes = staticmethod(lambda p: did_['cpu'] if p == 7 else 0), staticmethod(lambda p: did_['io'] if p == 7 else 0), staticmethod(lambda: [(7, 1, 'a'), (8, 7, 'its helper')])
+clock_ = [0.0]; did_ = {'cpu': 0.0, 'io': 0}; kept_ = pc.time.time, H.__dict__.get('cpu'), H.__dict__.get('io'), H.__dict__.get('processes'); H.cpu, H.io, H.processes = staticmethod(lambda p: did_['cpu'] if p == works_[0] else 0), staticmethod(lambda p: did_['io'] if p == works_[0] else 0), staticmethod(lambda: [(7, 1, 'a'), (9, 8, 'what it runs'), (8, 7, 'its helper')]); works_ = [7]
 def toils_(plan):  # PLAN: (seconds, share of a core, bytes a second) ..  -> for how long it is said to be over, after each part
     clock_[0] = 100.0; q = pc.Toil(); out = []; pc.time = type('T', (), {'time': staticmethod(lambda: clock_[0]), '__getattr__': lambda s, n: getattr(time, n)})()
     try:
@@ -999,7 +1031,7 @@ def toils_(plan):  # PLAN: (seconds, share of a core, bytes a second) ..  -> for
             out.append(round(r))
     finally: pc.time = time
     return out
-check('at work, then nothing more to do', toils_([(6, .9, 0), (6, 0, 0)]), [0, 5]); check('it only writes for a while', toils_([(4, .02, 900000), (5, .01, 100)]), [0, 4]); check('a pause in between is no end', toils_([(3, .9, 0), (2, 0, 0), (3, .9, 0), (5, 0, 0)]), [0, 1, 0, 4]); check('one that has never worked is waited for as long as was said', toils_([(20, .01, 0)]), [0])
+check('at work, then nothing more to do', toils_([(6, .9, 0), (6, 0, 0)]), [0, 5]); check('it only writes for a while', toils_([(4, .02, 900000), (5, .01, 100)]), [0, 4]); check('a pause in between is no end', toils_([(3, .9, 0), (2, 0, 0), (3, .9, 0), (5, 0, 0)]), [0, 1, 0, 4]); check('one that has never worked is waited for as long as was said', toils_([(20, .01, 0)]), [0]); works_[0] = 9; check('the work is done two floors below, as in a terminal', toils_([(6, .9, 0), (6, 0, 0)]), [0, 5])
 [setattr(H, n, staticmethod(v.__func__) if isinstance(v, staticmethod) else v) if v is not None else delattr(H, n) for n, v in zip(('cpu', 'io', 'processes'), kept_[1:])]
 
 home_ = pathlib.Path(os.environ['PC_HOME']) / 'person'; g_ = home_ / '.claude/skills/use-this-computer/SKILL.md'; g_.parent.mkdir(parents=True); src_ = (pathlib.Path(__file__).parents[1] / 'skill/SKILL.md').read_text('utf-8') if 'only_new' not in __file__ else 'x\n\n## Done on this computer before\nWhole jobs.\n(none yet)\n'; g_.write_text(src_, 'utf-8'); real_ = pathlib.Path.home; pathlib.Path.home = classmethod(lambda c: home_)

@@ -127,6 +127,15 @@ m.ready_for({}); check('return waits until Save is on', len(asked_), 3); m.WIN, 
 # what goes to a search engine: no people, no companies, no numbers, no files; but every word of the program and all that everybody knows
 for w_, want_ in [('write to Maria Novak, 0171 5550199, about C:\\clients\\offer 2026.docx and play tetris', 'write to , about and play tetris'), ('Send Maria the invoice as PDF', 'Send the invoice as PDF'), ('write a letter to Mr. Novak about the rent', 'write a letter to about the rent'), ('make a table for Acme Holdings GmbH with sums', 'make a table for with sums'), ('invite J. Smith to the meeting on Monday', 'invite to the meeting on Monday'), ('a biography of Ludwig van Beethoven with pictures', 'a biography of with pictures'), ('Maria Novak gets a birthday card', 'gets a birthday card'), ('type "Dear Anna, see you soon" and make it bold', 'type and make it bold'), ('给王小明写一封信，并导出为PDF', '给 写一封信，并导出为PDF'), ('mail offer@example.com a price of $4,500', 'mail a price of'), ('把合同.pdf转成图片', '转成图片'), ('open report.pdf and turn a page', 'open and turn a page'),
     *[(x, x) for x in ('export to PDF', 'translate the page to German', 'insert a Gantt chart', 'use the Solver to find the best price', 'Export a trusted root certificate as DER file', 'draw a picture from an SVG with the mouse and save as png', 'record a macro with Python', 'convert Celsius to Fahrenheit', 'open Google Drive', '给高级选项加边框', '把文档导出为PDF', 'Create a new sheet. Then Format it as currency', 'mail merge for Excel')]]: check(f'to a search engine: {w_[:50]}', m.for_everybody(w_), want_)
+# one name in several menus: the nearer one is meant, and where two are equally near nobody can say
+was_ = m.map_of, m.key_of; it_ = lambda n, *up: [n, 'menuitem', [[u, 'menuitem'] for u in up], '', '']; m.key_of = lambda w: 'letters'
+m.map_of = lambda k: {'items': {'styles > title': it_('Title', 'Styles'), 'insert > field > title': it_('Title', 'Insert', 'Field'), 'table > rows': it_('Rows', 'Table'), 'select > rows': it_('Rows', 'Select'), 'bold': it_('Bold', 'Format')}}
+for n_, want_ in (('Title', 'Styles > Title'), ('Insert > Field > Title', 'Insert > Field > Title'), ('Rows', 'Rows'), ('Bold', 'Bold'), ('Italic', 'Italic')): check(f'"{n_}" means', m.known_as({}, n_), want_)
+m.map_of, m.key_of = was_
+# the name of a program may have several words, and not everybody puts them in quotes
+was_ = m.start_apps, m.NAT; m.start_apps, m.NAT = lambda *a: [{'name': n} for n in ('LibreOffice Writer', 'LibreOffice', 'Files', 'Google Chrome')], True
+for a_, want_ in ((['libreoffice', 'writer', 'a', 'title'], ['libreoffice writer', 'a', 'title']), (['Google', 'Chrome'], ['Google Chrome']), (['libreoffice', 'write', 'a', 'letter'], ['libreoffice', 'write', 'a', 'letter']), (['files', 'copy'], ['files', 'copy']), (['gimp'], ['gimp'])): check(' '.join(a_), m.in_words(a_), want_)
+m.start_apps, m.NAT = was_
 # the second function of a name takes the place of the first one without a word
 import ast, collections, pathlib as _p
 for f_ in sorted(_p.Path(__file__).resolve().parent.parent.glob('pc*.py')):
