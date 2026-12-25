@@ -194,23 +194,25 @@ def click(h, x, y, which='left', count=1, hold=(), calm=False):  # CALM: on some
                 here(h, x, y); send(move(x, y), ('button', which, True, i + 1)); down = True; time.sleep(.04); send(('button', which, False, i + 1)); down = False
         finally: send(*([button(which, 1)] if down else []), *[key(q, 1) for q in reversed(k)]); pressed_at(x, y)
         return seen([(x, y)])
+    if MAC and not k and which == 'left' and count == 1 and S.one_of_several(h, x, y): press(h, 'ctrl+alt+a'); time.sleep(.05)  # Finder keeps all that is chosen when one of them is clicked
     if not k: send(move(x, y), *clicks(which, count)); pressed_at(x, y); return seen([(x, y)])
     try: send(*[key(q, 0) for q in k], move(x, y)); time.sleep(.015); send(*clicks(which, count)); pressed_at(x, y); time.sleep(.02); taken(h, .3)  # ctrl stays down until the click has been taken: a slow program looks at it only then
     finally: send(*[key(q, 1) for q in reversed(k)])
     seen([(x, y)])
 def lies_open(g, x, y): return hangs_on(under(x, y), g)  # is it this very window that can be seen there, or something that hangs on it? Another window of the same program is not
 def carry(h, a, g, b, which='left', hold=(), secs=.3):  # takes something at A in the window H and puts it down at B in the window G, the way a hand does it: a small pull that says "I am taking it", the way there, a moment over the place until it is ready, and only then the keys and the button
-    front(h); apart(*a); send(move(*a)); here(h, *a); settle(.02, .3); k = [HELD[q] for q in hold]; n = max(10, round(secs / .012)); dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6); send(move(*a), button(which, 0)); down = []
+    front(h); apart(*a); send(move(*a)); here(h, *a); settle(.02, .3); k = [HELD[{'ctrl': 'alt', 'shift': 'cmd'}.get(q, q) if MAC else q] for q in hold]; n = max(10, round(secs / .012)); dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6); send(move(*a), button(which, 0)); down = []
     try:
         time.sleep(.07)
         for i in (1, 2, 3): send(move(a[0] + dx * i // 2, a[1] + dy * i // 2)); time.sleep(.02)
         for i in range(1, n + 1): t = i / n; e = t * t * (3 - 2 * t); send(move(round(a[0] + dx + (b[0] - a[0] - dx) * e), round(a[1] + dy + (b[1] - a[1] - dy) * e))); time.sleep(.012)
         for q in k: send(key(q, 0)); down.append(q)
-        for i in range(9): send(move(b[0] + (i % 2) * 2, b[1])); time.sleep(.03)
+        for i in range(2 if MAC else 9): send(move(b[0] + (i % 2) * 2, b[1])); time.sleep(.03)  # a Mac opens the folder over which something is held for half a second, and then stays in it
+        if MAC: S.answers(g, .1)  # it has taken these moves then
         send(move(*b)); time.sleep(.02)
         f = next((s for s in S.stack() if s.kind not in ('hint', 'menu', 'splash') and s.x <= b[0] < s.x + s.w and s.y <= b[1] < s.y + s.t), None)  # what is carried hangs under the pointer as a small window of its own
         if not f or not hangs_on(f.h, g): raise Fail(f'it was not put down: over that place lies "{f and (f.title[:60] or f.cls)}"', 'COVERED')
-    except BaseException: send(key(code('escape'), 0), key(code('escape'), 1)); raise  # it goes back to where it was
+    except BaseException: send(key(code('escape'), 0), key(code('escape'), 1)); time.sleep(.15); raise  # it goes back to where it was, when that has been heard before the button comes up
     finally: send(button(which, 1)); time.sleep(.03); send(*[key(q, 1) for q in reversed(down)])
     seen([a, b], True)
 def glide(x, y, secs=.2):  # to a place as a hand goes there, so that whatever waits for a pointer on its way notices it
@@ -295,10 +297,11 @@ NAMED = {'plus': '+', 'minus': '-', 'comma': ',', 'period': '.', 'slash': '/', '
 HELD = {k: v for k, v in ((n, S.code(m)) for n, m in (dict(ctrl='cmd', control='ctrl', cmd='cmd', command='cmd', win='cmd', super='cmd', shift='shift', alt='alt', option='alt') if MAC else dict(ctrl='ctrl', control='ctrl', shift='shift', alt='alt', option='alt', win='win', super='win', cmd='ctrl', command='ctrl')).items()) if v is not None}
 # What pc.py and what was learned elsewhere say for Windows. On a Mac cmd does what ctrl does there, and these are the ones that differ in more than that
 SAME = {'ctrl+home': 'cmd+up', 'ctrl+end': 'cmd+down', 'ctrl+shift+home': 'cmd+shift+up', 'ctrl+shift+end': 'cmd+shift+down', 'home': 'cmd+left', 'end': 'cmd+right', 'shift+home': 'cmd+shift+left', 'shift+end': 'cmd+shift+right', 'ctrl+left': 'alt+left', 'ctrl+right': 'alt+right', 'ctrl+shift+left': 'alt+shift+left', 'ctrl+shift+right': 'alt+shift+right', 'ctrl+y': 'cmd+shift+z', 'ctrl+backspace': 'alt+backspace', 'alt+f4': 'cmd+q', 'ctrl+f4': 'cmd+w', 'f2': 'return', 'ctrl+h': 'cmd+alt+f'} if MAC else {}
+def same(c): *m, last = c.lower().split('+'); return SAME.get('+'.join([*sorted(m), last]), c)  # shift+ctrl+right is ctrl+shift+right
 def code(n): return S.code(n)
 def key(k, up, l=None): return 'key', k, not up
 def combo(c, l=None):  # 'ctrl+shift+s' as key numbers. None: not one for here
-    c = SAME.get(c.lower(), c); *m, last = c.lower().split('+') if not c.endswith('+') else [*c[:-1].lower().rstrip('+').split('+'), '+']; m = [x for x in m if x]
+    c = same(c); *m, last = c.lower().split('+') if not c.endswith('+') else [*c[:-1].lower().rstrip('+').split('+'), '+']; m = [x for x in m if x]
     if any(x not in HELD for x in m): return None
     if last in HELD: return [HELD[x] for x in m], HELD[last]
     m = [HELD[x] for x in m]; v = S.code(last) if len(last) > 1 and last not in NAMED else None
@@ -310,7 +313,7 @@ def combo(c, l=None):  # 'ctrl+shift+s' as key numbers. None: not one for here
 def names_of(c): *m, last = c.lower().split('+') if not c.endswith('+') else [c.lower()]; return {HELD.get(x, x) for x in m}, last
 AWAY = {'cmd+q', 'cmd+tab', 'cmd+h', 'cmd+alt+escape', 'cmd+alt+h'} if MAC else {'alt+f4', 'alt+tab', 'alt+escape', 'ctrl+escape', 'ctrl+alt+delete', 'ctrl+alt+backspace', 'win+l', 'ctrl+alt+l'}  # they take the program away from the work, or close it
 NEVER = {'control+cmd+q', 'cmd+shift+q'} if MAC else {'win+l', 'ctrl+alt+l', 'ctrl+alt+delete', 'ctrl+alt+backspace'}  # they lock the computer or end everything, and only the person can open it again
-def among(c, those): c = SAME.get(c.lower(), c); return any(names_of(c) == names_of(x) for x in those)
+def among(c, those): c = same(c); return any(names_of(c) == names_of(x) for x in those)
 def chord(c):  # keys for the system itself, whichever window is in front: win+e, volumeup
     q = combo(c)
     if q is None: raise Fail(f'there is no key called "{c}"')
@@ -353,13 +356,29 @@ def opened(of=None, to=None):  # everything as it was before. OF: only what was 
         if to is not None: SHUT[g] = back, to; continue
         SHUT.pop(g, None); LOOKED[0] = None; taken(g, .1); back()
 SLOW = ('java', 'sun-awt')  # these look up a typed sign later, when the next one may already lie in its place
-def insert(h, text): return None  # straight into an ordinary text field: only Windows has such
+def insert(h, text):  # straight into an ordinary text field: only Windows has such. On a Mac a whole path to save under: to its folder first, through the little window that cmd+shift+g opens, then the name alone. Typed, the first "/" opens that window and the next signs are lost; pasted or set, the folder stays the old one
+    e = MAC and re.match(r'[~/].*/.', text) and '\n' not in text and S.for_name(); folder, name = os.path.split(os.path.expanduser(text)); g = [None, 0]
+    if not e: return None
+    if not os.path.isdir(folder): raise Fail(f'nothing was typed: there is no folder {folder}')
+    def soon(f, secs):
+        end = time.monotonic() + secs
+        while not (r := f()) and time.monotonic() < end: time.sleep(.03)
+        return r
+    def came(): g[:] = S.focused(); return g[0] and g[0] != e and g[1] != h
+    def there(k): soon(lambda: not stuck(g[1]), 8); press(g[1], k)  # it looks through the disk while the folder is written, and a slow Mac has no answer in that time
+    press(h, 'cmd+shift+g')
+    if not soon(came, 3): raise Fail('nothing was typed: the window that asks for a folder has not come up', sent=True)
+    there('cmd+a'); paste(g[1], folder, lambda: S.text(g[0]) == folder); time.sleep(.2); there('return')
+    if not soon(lambda: not S.there(g[1]) and S.saves_in(e, folder), 4): raise Fail(f'it did not go to the folder {folder}: look where it stands', sent=True)
+    if not S.act(e, 'set', name) or not soon(lambda: S.text(e) in (name, os.path.splitext(name)[0]), 1): raise Fail(f'it went to the folder {folder}, but did not take the name', sent=True)
+    return True
 def mark(h): return None
 def says(h): return ''
 def child(x, y): return under(x, y)
 def holds(h): return None
 def many_lines(h): return False
 def chars(h, text): signs(h, text); return True
+def corrects(): return getattr(S, 'corrects', bool)()  # does the system correct what is typed where the cursor is? Then it is pasted
 def signs(h, text, gap=0):  # typed as signs, not as keys: the same on every keyboard and with every input method
     text = text.replace('\r\n', '\n')
     def look(n):
@@ -518,6 +537,7 @@ def bar(h):  # [(element, node)] of the words in the menu bar, looked for from t
         level = [k for n, ks in r if n and n['role'] not in ('document', 'table', 'outline', 'list', 'toolbar', 'textfield') for k in ks][:300]
     return []
 def menus(h, deep=3):  # what is in the menus of a program, without opening them: [(text, [what is below])]. Behind a tab its shortcut, as Windows writes it
+    if hasattr(S, 'menus'): return S.menus(h)
     try:
         top = bar(h); out = [(n['name'], []) for _, n in top]; level = [(e, o[1]) for (e, _), o in zip(top, out)]
         for _ in range(deep):
@@ -532,6 +552,17 @@ def menus(h, deep=3):  # what is in the menus of a program, without opening them
 def menu_spots(h):  # where the words of the menu bar are on the screen: [(word, (x, y))]
     try: return [(n['name'], (n['bounds']['x'] + n['bounds']['width'] // 2, n['bounds']['y'] + n['bounds']['height'] // 2)) for _, n in bar(h) if n['bounds']['width']]
     except (OSError, EOFError, TimeoutError): return []
+def filled_menus(h):  # some programs put into a menu what belongs there only when it is opened for the first time (Thunar). So each is opened once, as a person looks through them, and then they tell
+    p = S.win(h).pid; up = lambda: {s.h for s in S.stack() if s.kind == 'menu' and s.pid == p}; had = was = up()
+    for i, (_, (x, y)) in enumerate(menu_spots(h)[:16]):
+        click(h, x, y) if not i else glide(x, y, .05); end = time.monotonic() + .5
+        while (now := up()) in (had, was) and time.monotonic() < end: time.sleep(.015)
+        if now == had and not i: break  # nothing unfolds here
+        was = now
+    for _ in range(3):
+        if up() <= had: break
+        press(h, 'escape'); settle(.02, .3)
+    return menus(h)
 def volume(to=None, mute=None):
     v = S.volume(to, mute)
     if not v: raise Fail('this computer has no loudspeaker')

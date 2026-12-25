@@ -83,11 +83,12 @@ def pairs(text):  # [(what it does, keys)], in the order of the page
         head = [plain(c[0]).lower() for c in rows[0]] if all(c[1] for c in rows[0]) or not any(combo(c[0]) for c in rows[0]) else []; body = rows[1:] if head else rows; keys = []
         for i in range(wide):
             q = [plain(r[i][0]) for r in body if len(r) > i and plain(r[i][0])]
+            if len(q) > 3 and max(map([x.lower() for x in q].count, {x.lower() for x in q})) > .5 * len(q): continue  # the same in most of its rows: a cross that says where it works, and no key
             if q and (re.search(r'\bkey|short|press|taste|touche|tecla', ''.join(head[i:i + 1])) or not all(re.fullmatch(r'\W*\d+\W*', x) for x in q)) and sum(combo(r[i][0]) is not None for r in body if len(r) > i and plain(r[i][0])) >= .55 * len(q): keys.append(i)
         if not keys: continue
         of = lambda i: head[i] if len(head) > i else ''; mac_ = [i for i in keys if re.search(r'\bmac|os x|apple', of(i))]; here = mac_ if MAC and mac_ else [i for i in keys if i not in mac_] or ([] if len(keys) > 1 or mac_ else keys); here = [i for i in here if re.search(r'win|\bpc\b', of(i))] or here
         if not here: continue
-        first = lambda x: next((plain(l) for l in x.split('\n') if len(plain(l)) > 2), plain(x)); k = here[0]; rest = [i for i in range(wide) if i not in keys]
+        first = lambda x: next((plain(l) for l in x.split('\n') if len(plain(l)) > 2), plain(x)); held = lambda i: sum('+' in (combo(r[i][0]) or '') for r in body if len(r) > i); k = max(here, key=lambda i: (held(i) > 1.5 * held(here[0]), -i)); rest = [i for i in range(wide) if i not in keys]  # "A" in one column and "Ctrl + A" in the next: the second one is what is pressed
         if not rest: continue
         said = lambda i: [plain(r[i][0]).lower() for r in body if len(r) > i and plain(r[i][0])]
         what = max(rest, key=lambda i: (bool(re.search(r'action|command|function|descri|task|to do|result|what|does|purpose|operation', of(i))), len(set(said(i))) > .6 * len(said(i)), sum(min(60, len(x)) for x in said(i)) - 5 * i))  # what it does is another thing in every row. Where it can be used is the same in many

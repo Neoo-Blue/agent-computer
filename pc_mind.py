@@ -1228,7 +1228,7 @@ class Game:
     def in_the_bar(s):  # "Game" at the top of a window that tells nothing about its menus
         import pc_past as P
         return [('click', ((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)) for w, b in s.lines if b[3] < min(95, .2 * s.t.size()[1]) and P.read_right(w) == 'game'][:1]
-    lines = ()
+    lines = (); live = False
     def a_mark(s):  # what follows the keys stands beside a line of a list that was read there: it is the mark of a menu
         m = s.mind; p = s.t.look(); x, y = getattr(p, 'x', 0) + m.sides[1] + m.x * m.k, getattr(p, 'y', 0) + m.y * m.k; q = [b for _, b in s.lines]
         return any(b[1] <= y <= b[3] and b[0] - 3 * (b[3] - b[1]) <= x <= b[2] + 3 * (b[3] - b[1]) and len({c[1] // max(1, c[3] - c[1]) for c in q if abs(c[0] - b[0]) < (b[3] - b[1]) / 2}) > 2 for b in q)
@@ -1243,8 +1243,9 @@ class Game:
             if g and (g[0][-1] - g[0][0]) * (g[1][-1] - g[1][0]) > .3 * p.shape[0] * p.shape[1] and B.real(p, *g): m.cells = True
         p is not None and threading.Thread(target=f, daemon=True).start()
     def a_board(s):  # nobody follows, and what is to be seen are cells: then somebody who thinks has to say where to click
-        if not hasattr(s.t, 'board'): return False
-        if not (b := s.t.board()): return False
+        if s.live or not hasattr(s.t, 'board') or not (b := s.t.board()): return False
+        s.mind and s.mind.press()
+        if all(b.alive(s.t.wait) for _ in range(3)): s.live = True; s.mind and setattr(s.mind, 'cells', False); s.say('cells as on a board, but things go about there by themselves'); return False  # what turns a stone over is through with it after a second
         s.board = b; s.stage = 'a board'; s.say(f'a board: {len(b.rows)} rows, {len(b.rows[0])} columns'); return True
     def asked(s):  # a question, a list of the best, or a new window has come up: it is dealt with like a title
         w = s.t.which(); s.say(f'another window: "{s.t.title()[:50]}"'); s.settle(1)

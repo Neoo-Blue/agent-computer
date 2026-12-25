@@ -912,7 +912,7 @@ def offset(h, s, k, secs):  # GTK 4 counts from the corner of its own window, ot
     b = (ask([(*k, COMP, 'GetExtents', 'u', (0,))], secs)[0] or [(0, 0, 0, 0)])[0]; a = attr(h)
     if not a or b[2] < 2: return
     x, y, _ = spot(h); t = TOPS.get(h) or [0, 0]  # it may have closed just now, and another thread has forgotten it
-    t[2:] = (x, y) if b[0] == b[1] == 0 and (abs(x) > 2 or abs(y) > 2) and abs(b[2] - a.w) < 80 else (0, 0)
+    t[2:] = (x, y) if b[0] == b[1] == 0 and (abs(x) > 2 or abs(y) > 2) and abs(b[2] - a.w) < 80 and not near(b, s.box, 2) else (0, 0)  # with its frame it may truly lie in the corner of the screen
 def shift(h): k = TOPS.get(h); return (k[2], k[3]) if k else (0, 0)
 ASTRAY = {}  # what lies in the inner pane of LibreOffice -> (that pane, what holds it). Whenever its window has changed size that pane forgets the menu bar above it, and all in it is told too high, until the pointer comes in. What holds it is told right, but the pane names another as its parent: so whoever has only one thing in it is noted down on the way (ALONE)
 ALONE = {}
@@ -1046,7 +1046,8 @@ def in_sight(e, off, secs, rows=60):  # of a list with very many entries those t
     until = time.monotonic() + secs; left = lambda: max(.05, until - time.monotonic()); n = ask([get(e, ACC, 'ChildCount')], secs)[0]
     if n and 0 < n[0] <= 3000:  # the places of all of them at once cost less than asking what lies at a hundred points (Inkscape's 432 colours: 16 ms, and 8 ms for every single point)
         _, _, W, H = screen(); l, t, r, u = max(b[0], 0) - off[0], max(b[1], 0) - off[1], min(b[0] + b[2], W) - off[0], min(b[1] + b[3], H) - off[1]
-        k = [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())], left())[0] or [[]])[0] if x[1] != NONE]
+        try: k = [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())], left())[0] or [[]])[0] if x[1] != NONE]
+        except TimeoutError: return []  # it makes all of them only when somebody asks, and is still at it
         if got := [x for x, v in zip(k, ask([(*x, COMP, 'GetExtents', 'u', (0,)) for x in k], left())) if v and v[0][2] > 0 and v[0][3] > 0 and v[0][0] < r and v[0][0] + v[0][2] > l and v[0][1] < u and v[0][1] + v[0][3] > t]: return heirs(e, got)
     if cells := in_table(e, b, off, secs): return heirs(e, cells)
     _, _, W, H = screen(); x0, y0, x1, y1 = max(b[0], 0), max(b[1], 0), min(b[0] + b[2], W), min(b[1] + b[3], H); end = time.monotonic() + secs; out, seen = [], set(); ys = range(y0 + 6, y1 - 2, max(9, (y1 - y0) // (rows * 2))); xs = range(x0 + 12, x1 - 2, max(24, (x1 - x0) // 40))
@@ -1150,6 +1151,7 @@ def act(e, what, value=None):  # False: that control cannot do this
 def insert(e, words): n = ask([get(e, TEXT, 'CaretOffset')])[0]; return bool(n) and bool((ask([(*e, EDIT_, 'InsertText', 'isi', (n[0], words, len(words.encode())))])[0] or [False])[0])
 def caret(e): r = ask([get(e, TEXT, 'CharacterCount'), get(e, TEXT, 'CaretOffset')]); return (r[0][0], r[1][0]) if r[0] and r[1] else None
 def marks(e, a, z): r = ask([(*e, TEXT, 'GetNSelections', '', ())])[0]; c = (*e, TEXT, 'SetSelection', 'iii', (0, a, z)) if r and r[0] else (*e, TEXT, 'AddSelection', 'ii', (a, z)); v = ask([c])[0]; return bool(v and v[0])
+def marked(e): r = ask([(*e, TEXT, 'GetSelection', 'i', (0,))])[0]; return (r[0], r[1]) if r and len(r) > 1 and r[0] != r[1] else None  # from where to where a text is marked
 def cell(e, where=None, down=0, right=0):  # (row, column) of a cell, or what another one of its table holds
     t, i = parent(e), ask([(*e, ACC, 'GetIndexInParent', '', ())])[0]
     if not t or not i: return None

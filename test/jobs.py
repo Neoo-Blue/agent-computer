@@ -3,8 +3,11 @@
   afterwards  a whole job, from starting the program to the finished file, in one go, without looking or learning. The proof is in the file, not on the screen
 jobs.py [WORD ..]   only the programs with this word in their name.   -k   what is known of them stays known: only the jobs"""
 import csv, gzip, json, os, pathlib, re, shutil, sqlite3, subprocess, sys, time, wave, zipfile
-HOME = pathlib.Path.home() / '.pc'; PC = shutil.which('pc') or str(HOME / 'bin' / 'pc'); T = pathlib.Path('/tmp/pcjobs'); OUT = T / 'out'
-def pc(*a, text=None, secs=100): r = subprocess.run([PC, *a], input=text, capture_output=True, encoding='utf-8', errors='replace', timeout=secs); return r.returncode, r.stdout + r.stderr
+PC = shutil.which('pc') or str(pathlib.Path.home() / '.pc/bin/pc'); T = pathlib.Path('/tmp/pcjobs'); OUT = T / 'out'
+DAY = pathlib.Path('/tmp/pcjobs-home'); HOME = DAY / '.pc'  # a home as on the first day: every program shows what it shows somebody new. GIMP then has a list of 2127 entries that nobody sees, and once took 22 s to be learned
+def pc(*a, text=None, secs=100):
+    try: r = subprocess.run([PC, *a], input=text, capture_output=True, encoding='utf-8', errors='replace', timeout=secs, env={**os.environ, 'HOME': str(HOME.parent)}); return r.returncode, r.stdout + r.stderr
+    except subprocess.TimeoutExpired as e: return 1, (e.stdout or b'').decode(errors='replace') + f'no answer within {secs} s'
 def known(app):
     try: return json.loads((HOME / 'maps' / f'{app}.json').read_text('utf-8'))
     except (OSError, ValueError): return {}
@@ -112,11 +115,12 @@ def shut(app):  # everything of it, the dialogs first
     for _ in range(6):
         if 'no open window' in pc('close', app, 'discard')[1]: return
         time.sleep(.3)
-def fresh():
+def fresh(keep=False):
+    if HOME.parent == DAY: pc('sleep'); keep or shutil.rmtree(DAY, True); HOME.mkdir(parents=True, exist_ok=True); (HOME / 'library-mode').write_text('off')
     shutil.rmtree(T, True); OUT.mkdir(parents=True); tone(T / 'tone.wav'); (T / 'a.txt').write_text('one\ntwo\nthree\n'); (T / 'b.txt').write_text('one\n2\nthree\n')
     d = sqlite3.connect(T / 'library.db'); d.execute('create table books (name text, year integer)'); d.execute("insert into books values ('Emma', 1815)"); d.commit(); d.close()
 def exam(jobs):
-    keep = '-k' in sys.argv; only = [a.lower() for a in sys.argv[1:] if a[0] != '-']; bad = 0; plain = lambda s: re.sub(r'\W+', ' ', s.lower()).strip(); fresh(); sums = []
+    keep = '-k' in sys.argv; only = [a.lower() for a in sys.argv[1:] if a[0] != '-']; bad = 0; plain = lambda s: re.sub(r'\W+', ' ', s.lower()).strip(); fresh(keep); sums = []
     for name, (start, app, must, job, proof) in jobs.items():
         if only and not any(w in name.lower() for w in only): continue
         first = 0; miss = []; have = {}

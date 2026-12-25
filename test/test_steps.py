@@ -49,6 +49,8 @@ class E:
         if not w: raise Fail('that window is closed', 'WINDOW_NOT_FOUND')
         return [c.node() for c in w.c if not c.gone]
     def find(h, name, secs=2.0, most=12): return [n for n in E.tree(h) if (n['name'] or '').lower() == name.lower()]
+    def far(h, secs=2.0): return []
+    def entries(ref, *a): return []
     def popups(pid): return [w.h for w in PC.windows if w.open and w.pid == pid and w.cls == 'menu']
     def hints(pid): return []
     def box(h): return dict(win(h).b)
@@ -80,6 +82,8 @@ class H:
     DOWN = {}; WHO = [lambda: None]; SHARED = [lambda: False]; BARE = [False]
     def let_go(*names, of=None): PC.did.append('let go')
     def loose_pointer(): return False
+    def of_root(p): return False
+    def on_path(n): return None
     def by_hand(secs=1.0): return False
     def hear(needed): pass
     def tap_at(h, x, y, which='left', count=1, secs=.02): PC.did.append(f'tap {x},{y}')
@@ -190,7 +194,7 @@ class H:
     def give_cursor(h, c): return False
     def free_board(most=.04): pass
     SHARED = [lambda: False]
-OWNER = {}; AGAIN = []; pc.NAT = True; pc.E = E; pc.H = H; pc.reads = lambda w, want=None: []; pc.ask = lambda q, *yes: PC.asked.append(q) or (PC.answer if PC.answer in yes else 'No'); pc.library = lambda *a, **k: None; pc.beside = lambda *a: None
+OWNER = {}; AGAIN = []; pc.NAT = True; pc.E = E; pc.H = H; pc.each_once = lambda: pc.LOOKED_AT; pc.reads = lambda w, want=None: []; pc.ask = lambda q, *yes: PC.asked.append(q) or (PC.answer if PC.answer in yes else 'No'); pc.library = lambda *a, **k: None; pc.beside = lambda *a: None
 def step(*t, secs=.4):
     out, sys.stdout = sys.stdout, io.StringIO()
     try: return pc.step(list(t), secs)[0]
@@ -984,6 +988,19 @@ turn = lambda a, b: f'open lamps "C:\\in\\{a}.png"\nclick lamps "Turn it to the 
 job_('turn a picture', 'lamps', turn('a', 'b')); job_('', 'lamps', 'open lamps\nclick lamps "Something nobody has given a name"\nclick lamps "And something else that is long enough to be kept"\nclick lamps "Third"\nclick lamps "Fourth"'); job_('make it grey', 'lamps', turn('c', 'grey').replace('Turn it to the right', 'Take the colours out of it'))
 check('three jobs, three numbers', [(j['n'], j['title'][:14]) for j in pc.jobs_of('lamps')], [(1, 'turn a picture'), (2, 'Something nobo'), (3, 'make it grey')]); job_('turn a picture', 'lamps', turn('x', 'y'))
 check('done once more it keeps its number, and is the newest', ([j['n'] for j in pc.jobs_of('lamps')], pc.job_of('lamps')[1], pc.job_of('lamps', 3)[0]['title']), ([2, 3, 1], {'open_file': repr('C:\\in\\x.png'), 'save_as': repr('C:\\out\\y.png')}, 'make it grey'))
+# a program that was set to work and has come to its end is not waited for any longer, whatever word was expected
+clock_ = [0.0]; did_ = {'cpu': 0.0, 'io': 0}; kept_ = pc.time.time, H.__dict__.get('cpu'), H.__dict__.get('io'), H.__dict__.get('processes'); H.cpu, H.io, H.processes = staticmethod(lambda p: did_['cpu'] if p == 7 else 0), staticmethod(lambda p: did_['io'] if p == 7 else 0), staticmethod(lambda: [(7, 1, 'a'), (8, 7, 'its helper')])
+def toils_(plan):  # PLAN: (seconds, share of a core, bytes a second) ..  -> for how long it is said to be over, after each part
+    clock_[0] = 100.0; q = pc.Toil(); out = []; pc.time = type('T', (), {'time': staticmethod(lambda: clock_[0]), '__getattr__': lambda s, n: getattr(time, n)})()
+    try:
+        for secs, share, bytes_ in plan:
+            for _ in range(int(secs * 4)): clock_[0] += .25; did_['cpu'] += share * .25; did_['io'] += bytes_ * .25; r = q.over(7)
+            out.append(round(r))
+    finally: pc.time = time
+    return out
+check('at work, then nothing more to do', toils_([(6, .9, 0), (6, 0, 0)]), [0, 5]); check('it only writes for a while', toils_([(4, .02, 900000), (5, .01, 100)]), [0, 4]); check('a pause in between is no end', toils_([(3, .9, 0), (2, 0, 0), (3, .9, 0), (5, 0, 0)]), [0, 1, 0, 4]); check('one that has never worked is waited for as long as was said', toils_([(20, .01, 0)]), [0])
+[setattr(H, n, staticmethod(v.__func__) if isinstance(v, staticmethod) else v) if v is not None else delattr(H, n) for n, v in zip(('cpu', 'io', 'processes'), kept_[1:])]
+
 home_ = pathlib.Path(os.environ['PC_HOME']) / 'person'; g_ = home_ / '.claude/skills/use-this-computer/SKILL.md'; g_.parent.mkdir(parents=True); src_ = (pathlib.Path(__file__).parents[1] / 'skill/SKILL.md').read_text('utf-8') if 'only_new' not in __file__ else 'x\n\n## Done on this computer before\nWhole jobs.\n(none yet)\n'; g_.write_text(src_, 'utf-8'); real_ = pathlib.Path.home; pathlib.Path.home = classmethod(lambda c: home_)
 try: pc.written_down(); pc.told_in_guide(); t_ = g_.read_text('utf-8'); pc.told_in_guide(); t2_ = g_.read_text('utf-8')
 finally: pathlib.Path.home = real_
