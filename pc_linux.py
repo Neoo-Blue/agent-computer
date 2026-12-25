@@ -9,7 +9,7 @@ pc_hands_else.py and pc_eyes_else.py stand on it, and on pc_mac.py, which has th
   board(), lay(things)                            the clipboard
 
 Wayland lets no program see or touch the windows of others. On GNOME pc_gnome.py asks the desktop itself and takes the place of everything here that goes to X; on other desktops this module is refused, and pc says so."""
-import collections, ctypes as C, functools, os, re, select, shutil, socket, struct, subprocess, tempfile, threading, time
+import collections, ctypes as C, functools, os, re, select, shutil, socket, struct, subprocess, sys, tempfile, threading, time
 WAYLAND = os.environ.get('XDG_SESSION_TYPE') == 'wayland' or bool(os.environ.get('WAYLAND_DISPLAY'))
 NAME = 'linux'; MOD = 'ctrl'
 X = C.CDLL('libX11.so.6'); T = C.CDLL('libXtst.so.6'); byref = C.byref; ID, PTR, INT, UINT, LONG, ULONG = C.c_ulong, C.c_void_p, C.c_int, C.c_uint, C.c_long, C.c_ulong
@@ -543,10 +543,11 @@ def kept(most=200_000_000, secs=1.0):  # everything on it, or None when it canno
     return out
 def clear(): X.XSetSelectionOwner(D, atom(CLIP), 0, 0); X.XSync(D, 0); return True
 def handed(h): return KEEPER[0].taken.get(h & BASE, 0) if KEEPER[0] else 0  # how often the program of this window has taken what lies there from us
-def leave():  # this process ends: what we have put on the clipboard is kept by a small one of its own, until somebody copies something else
+def leave(): leave_with(__file__)
+def leave_with(file):  # this process ends: what we have put on the clipboard is kept by a small one of its own, until somebody copies something else
     k = KEEPER[0]
     if not k or not k.has or not k.things: return
-    import base64, json, sys; me = subprocess.Popen([sys.executable, os.path.abspath(__file__), 'keep'], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
+    import base64, json; me = subprocess.Popen([sys.executable, os.path.abspath(file), 'keep'], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
     me.stdin.write(json.dumps({a: base64.b64encode(b).decode() for a, b in k.things.items()}).encode()); me.stdin.close(); end = time.monotonic() + 1
     while k.has and time.monotonic() < end: time.sleep(.005)
 
@@ -763,7 +764,7 @@ def read(g):  # the lines of text in a gray picture, each as [(word, x, y, width
 def names_on(): return (session().ask([(BUS, '/org/freedesktop/DBus', BUS, 'ListNames', '', ())], .5)[0] or [[]])[0]
 
 # ---- D-Bus: only what is needed to ask many questions at once and to read the answers. A program answers thousands of them in a tenth of a second when none waits for the one before
-BUS = 'org.freedesktop.DBus'; SIZES = {'y': 1, 'b': 4, 'n': 2, 'q': 2, 'i': 4, 'u': 4, 'x': 8, 't': 8, 'd': 8, 's': 4, 'o': 4, 'a': 4, 'h': 4, '(': 8, '{': 8, 'g': 1, 'v': 1}; CODE = {'n': '<h', 'q': '<H', 'i': '<i', 'u': '<I', 'x': '<q', 't': '<Q', 'd': '<d', 'b': '<I'}
+BUS = 'org.freedesktop.DBus'; SIZES = {'y': 1, 'b': 4, 'n': 2, 'q': 2, 'i': 4, 'u': 4, 'x': 8, 't': 8, 'd': 8, 's': 4, 'o': 4, 'a': 4, 'h': 4, '(': 8, '{': 8, 'g': 1, 'v': 1}; CODE = {'n': '<h', 'q': '<H', 'i': '<i', 'u': '<I', 'x': '<q', 't': '<Q', 'd': '<d', 'b': '<I', 'h': '<I'}
 @functools.lru_cache(None)
 def split(sig_):  # a signature as its single types
     out, i = [], 0
@@ -827,8 +828,8 @@ def tail(dest, iface, member, sig_, body):  # everything of a message but the ob
     return len(f), bytes(f) + bytes(-len(f) % 8) + body, len(body)
 @functools.lru_cache(2000)
 def packed(sig_, args): return pack(sig_, args)
-class Bus:  # one line to a bus. Whoever has it uses it alone
-    def __init__(s, address):
+class Bus:  # one line to a bus. Whoever has it uses it alone. FDS: open files may go along
+    def __init__(s, address, fds=False):
         s.k = None; no = None
         for a in address.split(';'):
             q = dict(x.split('=', 1) for x in a.partition(':')[2].split(',') if '=' in x)
@@ -839,6 +840,7 @@ class Bus:  # one line to a bus. Whoever has it uses it alone
         if not s.k: raise OSError(f'no way to that bus: {no}')
         s.k.sendall(b'\0AUTH EXTERNAL ' + str(os.getuid()).encode().hex().encode() + b'\r\n'); r = s.k.recv(500)
         if not r.startswith(b'OK'): raise OSError('the bus does not take us')
+        if fds: s.k.sendall(b'NEGOTIATE_UNIX_FD\r\n'); s.k.recv(500)
         s.k.sendall(b'BEGIN\r\n'); s.n = 0; s.b = b''; s.name = s.ask([(BUS, '/org/freedesktop/DBus', BUS, 'Hello', '', ())], 2)[0][0]
     def message(s, dest, path, iface, member, sig_, args):
         s.n += 1; n, rest, z = tail(dest, iface, member, sig_, packed(sig_, args) if sig_ else b''); p = path.encode(); l = len(p) + 9; l += -l % 8
@@ -863,7 +865,7 @@ class Bus:  # one line to a bus. Whoever has it uses it alone
             if k == 117: f[c] = int.from_bytes(b[i:i + 4], 'little'); i += 4
             elif k == 103: n = b[i]; f[c] = b[i + 1:i + 1 + n].decode(); i += n + 2
             else: n = int.from_bytes(b[i:i + 4], 'little'); f[c] = b[i + 4:i + 4 + n].decode('utf-8', 'replace'); i += n + 5
-        s.b = b[head + body:]; return kind, f.get(5, 0), f.get(1), f.get(3), f.get(7), f.get(8, ''), b[head:head + body]
+        s.b = b[head + body:]; s.this = int.from_bytes(b[8:12], 'little'); return kind, f.get(5, 0), f.get(1), f.get(3), f.get(7), f.get(8, ''), b[head:head + body]
     def ask(s, calls, secs=2.0):
         """The answers to all these questions, in their order: a list of values, or None where one was refused. (to whom, which object, interface, word, signature, values)"""
         end = time.monotonic() + secs; out = [None] * len(calls)
@@ -1298,7 +1300,11 @@ def cell(e, where=None, down=0, right=0):  # (row, column) of a cell, or what an
     a, b = where or (r[0][0] + down, r[1][0] + right); k = ask([(*t, TAB, 'GetAccessibleAt', 'ii', (a, b))])[0]
     if not k or k[0][1] == NONE: return None
     v = ask([(*k[0], TEXT, 'GetText', 'ii', (0, -1)), get(tuple(k[0]), ACC, 'Name')]); return v[0][0] if v[0] else v[1][0] if v[1] else ''
-if WAYLAND and __name__ != '__main__': import pc_gnome; pc_gnome.take_over()
-if __name__ == '__main__':  # keeps what is on the clipboard after pc has ended
-    import base64, json, sys; k = keeper(); k.lay({a: base64.b64decode(b) for a, b in json.loads(sys.stdin.read()).items()}); t = time.time()
+def keep():  # keeps what is on the clipboard after pc has ended
+    import base64, json; k = keeper(); k.lay({a: base64.b64decode(b) for a, b in json.loads(sys.stdin.read()).items()}); t = time.time()
     while k.has and time.time() - t < 86400: time.sleep(.5)
+if WAYLAND and __name__ != '__main__' and sys.argv[1:] != ['keep']:
+    if 'org.kde.KWin' in names_on(): import pc_kde as WAY
+    else: import pc_gnome as WAY
+    WAY.take_over()
+if __name__ == '__main__': keep()

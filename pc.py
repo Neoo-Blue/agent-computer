@@ -2271,9 +2271,9 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
             if n := on_picture(ws[0], NAT and not unfolded and not drawn_): return ws[0], n
             if came_[0]: came_[0] = False; was = None; k += 1; continue
         if NAT and k and not found and ws and SHOT[0] and lost_key(ws[0]): one_key(ws[0], LAST_KEY[1], True); SHOT[:] = [None, None]; was = None; calm = since = time.time(); continue
-        if PICKED and not found and ws and ws[0]['id'] == PICKED[0]['id'] and t - max(PICKED[2], t0) > .4 and t - PICKED[2] < 9:
+        if PICKED and not found and ws and ws[0]['id'] == PICKED[0]['id'] and t - max(PICKED[2], t0) > .4 and t - PICKED[2] < 9 and H.LAST[0] <= PICKED[2]:
             v, m, _ = PICKED; PICKED.clear(); now_ = E.now(m['ref_id'])
-            if now_ and not {'selected', 'checked'} & set(now_['states']): own_press('click', v, {**m, 'bounds': now_.get('bounds') or m['bounds']}, {}); H.settle(.03, .6); was = None; continue  # the program has gone back to the page it always begins with
+            if now_ and not {'selected', 'checked'} & set(now_['states']): own_press('click', v, {**m, 'bounds': now_.get('bounds') or m['bounds']}, {}); H.settle(.03, .6); was = None; continue  # the program was busy, and has gone back to the page it had before
         if NAT and secs >= 1 and (not found or top < 1.2) and ws and not unfolded and t - max(calm, H.LAST[0]) > .25:
             unfolded = True
             if got := reach(ws[0], name, role): return got
@@ -2600,9 +2600,9 @@ def press(verb, app, name, secs=3, held=''):  # HELD: ctrl, shift or both, as ct
         if r and was_ and was_[1]:
             if took(w, n, was_, COMING[1]): LIVELY.add(w['id'])
             elif own_press(verb, w, n, more): r += ' (done once more: the program had only just come up)'
-        if r and verb == 'click' and not more and 'Select' in (n.get('available_actions') or []) and n['role'] in ('option', 'tab', 'listitem', 'radiobutton', 'treeitem') and time.time() - (load(FIRST, {}).get('ids', {}).get(w['id']) or 0) < 9:  # it has only just come up: does it take the mouse already? What was chosen must be chosen now, or gone
-            picked = lambda m: not m or {'selected', 'checked'} & set(m['states']); end = time.time() + 1.5
-            while not picked(E.now(n['ref_id'])) and time.time() < end:
+        if r and verb == 'click' and not more and 'Select' in (n.get('available_actions') or []) and n['role'] in ('option', 'tab', 'listitem', 'radiobutton', 'treeitem'):
+            picked = lambda m: not m or {'selected', 'checked'} & set(m['states']); end = time.time() + (1.5 if time.time() - (load(FIRST, {}).get('ids', {}).get(w['id']) or 0) < 9 else 0)  # it has only just come up: does it take the mouse already? What was chosen must be chosen now, or gone
+            while time.time() < end and not picked(E.now(n['ref_id'])):
                 if WORK.still(w) > .15 and there_are(COMING[1]) <= COMING[1]: E.act(n['ref_id'], 'press'); r += ' (done once more: the program had only just come up)'; break
                 nap(.02)
             PICKED[:] = w, n, time.time()
@@ -3493,7 +3493,7 @@ def waited(app, word, secs=None):
             except Fail: last_ = []
             raise Fail(f'"{word}" did not show in {app} within {time.time() - t0:.0f} s' + ('' if time.time() > end else f'. After {toil.work:.0f} s of work the program has had nothing to do for {idle_:.0f} s: it is done, or waits for something' if firm and idle_ > 4 else ', and nothing is moving there any more') + (f'. Open: {", ".join(repr(v["title"][:50]) for v in ws[:4])}. It has: {there[:900]}' + (f'. Its text ends with: {" / ".join(last_)[-300:]}' if last_ else '') if ws else f'. No window matches "{app}" now'), 'NOT_THERE')
         nap(.04 if NAT else .2, True)
-WORK = Work(); PICKED = []  # what was chosen last in a program that had only just come up: its window, the control, when
+WORK = Work(); PICKED = []  # what was chosen last: its window, the control, when
 RESTLESS = {}  # programs that never come to rest, a film or a game: how often that was so
 def rested(w, most=.6):  # has the program finished what the last step has set off? One that has just been started gets more time
     young = time.time() - H.born(w['pid']) < 8  # the program, not only this window of it

@@ -115,8 +115,8 @@ BY_HAND = True  # a menu that no hand has opened is thrown away by the desktop, 
 SHELL = 1; SHELL_PID = [0]  # the desktop itself: the bar at the top, the overview, its own questions. It is no window, and gets this number
 def of(r, h):  # one window, from what was said about it
     if h in r['wins']: return r['wins'][h]
-    d = r['all_'].get(h); s = S.Win() if d or h == SHELL else None
-    if h == SHELL:
+    d = r['all_'].get(h); me = SHELL and h == SHELL; s = S.Win() if d or me else None
+    if me:
         if not SHELL_PID[0]: SHELL_PID[0] = (S.session().ask([(S.BUS, '/org/freedesktop/DBus', S.BUS, 'GetConnectionUnixProcessID', 's', ('org.gnome.Shell',))], 1)[0] or [0])[0]
         up = r['over'] or r['modal'] > 0; s.h = s.outer = h; s.pid, s.title, s.cls, s.app, s.kind = SHELL_PID[0], 'Overview' if r['over'] else 'GNOME Shell' if up else '', 'gnome-shell', 'gnome-shell', 'window' if up else 'dock'; s.owner, s.small, s.big, s.fixed, s.modal = 0, False, False, True, False; s.x, s.y, s.w, s.t = (0, 0, *r['size']) if up else (0, 0, r['size'][0], max(r['rooms'][0][1], 1) if r['rooms'] else 32)
     elif d:
@@ -126,7 +126,7 @@ def of(r, h):  # one window, from what was said about it
         len(S.STAYS) > 800 and S.STAYS.clear(); S.STAYS[h] = s.pid, s.app, s.cls, s.kind, s.fixed
     r['wins'][h] = s; return s
 def stack():
-    r = now(); its = [of(r, d['h']) for d in r['windows'] if d['here'] or d['small']]; me = of(r, SHELL); its = [me, *its] if me.kind == 'window' else [*its, me]; return [s for s in its if not s.small] + [s for s in its if s.small]
+    r = now(); its = [of(r, d['h']) for d in r['windows'] if d['here'] or d['small']]; me = [of(r, SHELL)] if SHELL else []; its = [*me, *its] if me and me[0].kind == 'window' else [*its, *me]; return [s for s in its if not s.small] + [s for s in its if s.small]
 def win(h): return of(now(), h) if h else None
 def there(h): return win(h) is not None
 shown = there
@@ -175,15 +175,16 @@ class Bell(threading.Thread):  # the same words as that of X
             except TimeoutError: continue
             except (OSError, EOFError): BELL[0] = None; return
             if kind != 4 or name != 'Rang': continue
-            what, w = S.unpack(k, body)
-            if what == 'board': s.board += 1; continue
-            if what == 'menu': s.open[w] = time.time(); what = 'came'
-            elif what == 'gone': s.open.pop(w, None)
-            s.tick += 1
-            for f in list(s.rings):
-                try: f(what, w)
-                except Exception: pass  # whoever listens must not make it deaf
-            if what == 'gone': S.forget(w)
+            s.rang(*S.unpack(k, body))
+    def rang(s, what, w):
+        if what == 'board': s.board += 1; return
+        if what == 'menu': s.open[w] = time.time(); what = 'came'
+        elif what == 'gone': s.open.pop(w, None)
+        s.tick += 1
+        for f in list(s.rings):
+            try: f(what, w)
+            except Exception: pass  # whoever listens must not make it deaf
+        if what == 'gone': S.forget(w)
 BELL = [None]
 def bell():
     with S.ONCE:
@@ -234,12 +235,15 @@ class Names(C.Structure): _fields_ = [(n, C.c_char_p) for n in NAMES]
 def learn(again=False):  # which sign lies on which key, from the name of the keyboard that is in use
     kind, name = (now()['used'] or ['xkb', 'us'])[:2]; name = name if kind == 'xkb' else 'us'
     if S.LAY[0] == name and not again: return
-    P, U = C.c_void_p, C.c_uint32; S.sig(XKB.xkb_context_new, P, C.c_int); S.sig(XKB.xkb_keymap_new_from_names, P, P, P, C.c_int); S.sig(XKB.xkb_keymap_key_get_syms_by_level, C.c_int, P, U, U, U, P); S.sig(XKB.xkb_keymap_num_levels_for_key, U, P, U, U); S.sig(XKB.xkb_keymap_unref, None, P); S.sig(XKB.xkb_context_unref, None, P)
-    a, _, b = name.partition('+'); c = XKB.xkb_context_new(0); m = XKB.xkb_keymap_new_from_names(c, C.byref(Names(None, None, a.encode(), b.encode() or None, None)), 0); S.KEYS.clear(); S.SPARE[:] = []; p = C.POINTER(U)()
+    a, _, b = name.partition('+'); S.sig(XKB.xkb_keymap_new_from_names, C.c_void_p, C.c_void_p, C.c_void_p, C.c_int); lays(lambda c: XKB.xkb_keymap_new_from_names(c, C.byref(Names(None, None, a.encode(), b.encode() or None, None)), 0)); S.LAY[0] = name
+def lays(made, group=0):  # MADE makes the keyboard whose signs are written down
+    P, U = C.c_void_p, C.c_uint32; S.sig(XKB.xkb_context_new, P, C.c_int); S.sig(XKB.xkb_keymap_key_get_syms_by_level, C.c_int, P, U, U, U, P); S.sig(XKB.xkb_keymap_num_levels_for_key, U, P, U, U); S.sig(XKB.xkb_keymap_num_layouts_for_key, U, P, U); S.sig(XKB.xkb_keymap_unref, None, P); S.sig(XKB.xkb_context_unref, None, P)
+    c = XKB.xkb_context_new(0); m = made(c); S.KEYS.clear(); S.SPARE[:] = []; p = C.POINTER(U)()
     for k in range(8, 256) if m else ():
-        for i in range(min(4, XKB.xkb_keymap_num_levels_for_key(m, k, 0))):
-            if XKB.xkb_keymap_key_get_syms_by_level(m, k, 0, i, C.byref(p)) == 1: S.KEYS.setdefault(p[0], []).append((k, i & 1, i >> 1))
-    [v.sort(key=lambda x: (x[2], x[1])) for v in S.KEYS.values()]; m and XKB.xkb_keymap_unref(m); XKB.xkb_context_unref(c); S.LAY[0] = name
+        g = group % max(1, XKB.xkb_keymap_num_layouts_for_key(m, k))
+        for i in range(min(4, XKB.xkb_keymap_num_levels_for_key(m, k, g))):
+            if XKB.xkb_keymap_key_get_syms_by_level(m, k, g, i, C.byref(p)) == 1: S.KEYS.setdefault(p[0], []).append((k, i & 1, i >> 1))
+    [v.sort(key=lambda x: (x[2], x[1])) for v in S.KEYS.values()]; m and XKB.xkb_keymap_unref(m); XKB.xkb_context_unref(c)
 MODS = (('shift', 1), ('ctrl', 4), ('alt', 8), ('win', 64))
 def held(): m = now(True)['mods']; return {S.code(n) for n, b in MODS if m & b}
 def capsed(): return bool(now()['caps'])
