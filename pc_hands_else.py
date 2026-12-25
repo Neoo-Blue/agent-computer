@@ -209,7 +209,7 @@ def carry(h, a, g, b, which='left', hold=(), secs=.3):  # takes something at A i
         send(move(*b)); time.sleep(.02)
         f = next((s for s in S.stack() if s.kind not in ('hint', 'menu', 'splash') and s.x <= b[0] < s.x + s.w and s.y <= b[1] < s.y + s.t), None)  # what is carried hangs under the pointer as a small window of its own
         if not f or not hangs_on(f.h, g): raise Fail(f'it was not put down: over that place lies "{f and (f.title[:60] or f.cls)}"', 'COVERED')
-    except BaseException: send(key(code('escape'), 0), key(code('escape'), 1)); raise  # it goes back to where it was
+    except BaseException: send(key(code('escape'), 0), key(code('escape'), 1)); time.sleep(.15); raise  # it goes back to where it was, when that has been heard before the button comes up
     finally: send(button(which, 1)); time.sleep(.03); send(*[key(q, 1) for q in reversed(down)])
     seen([a, b], True)
 def glide(x, y, secs=.2):  # to a place as a hand goes there, so that whatever waits for a pointer on its way notices it

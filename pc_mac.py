@@ -243,11 +243,15 @@ def under(x, y):  # the window that a click at this point would reach. What lets
     return h if s else next((s.h for s in all_ if s.kind == 'desktop'), 0) if h <= 0 or (r := one(h)) and r[2] <= WALL + 25 else h
 def process_of(e): n = INT(); return n.value if not AX.AXUIElementGetPid(e, byref(n)) else 0
 def hit(e, x, y): v = PTR(); return take(v.value) if not AX.AXUIElementCopyElementAtPosition(e, x, y, byref(v)) and v.value else None
-def bring(h, hard=False):  # HARD: past a program that would rather not
-    p = pid(h); e = same_window(h, p); patience(.6)
-    if e: get(e, 'AXMinimized') and put(e, 'AXMinimized', False); put(e, 'AXMain', True); do(e, 'AXRaise')
-    if hard or not put(app(p), 'AXFrontmost', True): n = (UINT * 2)(); AX.GetProcessForPID(p, n) or SL._SLPSSetFrontProcessWithOptions(n, h, 0x200)
-    LIST[0] = None
+def bring(h, hard=False):  # this window and no other one of its program. HARD: past a program that would rather not
+    p = pid(h); e = same_window(h, p); patience(.6); n = (UINT * 2)()
+    if e: get(e, 'AXMinimized') and put(e, 'AXMinimized', False); put(e, 'AXMain', True)
+    get(app(p), 'AXHidden') is True and put(app(p), 'AXHidden', False)
+    if front_process() != p or hard:
+        AX.GetProcessForPID(p, n) or SL._SLPSSetFrontProcessWithOptions(n, h, 0x200); end = time.monotonic() + .25
+        while front_process() != p and time.monotonic() < end: time.sleep(.005)
+        if front_process() != p: put(app(p), 'AXFrontmost', True)  # this brings all its windows along
+    e and do(e, 'AXRaise'); LIST[0] = None
 def shut(h):
     e = same_window(h, pid(h)); b = e and (get(e, 'AXCloseButton') or get(e, 'AXCancelButton')); return bool(b) and do(b, 'AXPress')
 def bare(on=True): AX.CoreDockSendNotification(PTR(cs('com.apple.showdesktop.awake')), 0)  # everything out of the way of the desktop, or back again
@@ -373,10 +377,11 @@ def send(events):
                 c = e[1]
                 if c in FLAG: PRESSED.__setitem__(c, FLAG[c]) if e[2] else PRESSED.pop(c, None)
                 if c in MEDIA: media(MEDIA[c], e[2]); continue
-                q = CG.CGEventCreateKeyboardEvent(SOURCE, c, int(e[2])); post(q, CG.CGEventGetFlags(q) & 0xa00000)
+                q = CG.CGEventCreateKeyboardEvent(SOURCE, c, int(e[2])); post(q, 0xa00000 if c in (123, 124, 125, 126) else 0x800000 if c in FN else 0x200000 if 64 < c < 93 else 0)
             elif e[0] == 'sign':  # the sign itself, with the key it lies on
                 b = e[1].encode('utf-16-le'); k = layout(e[1]) or (0, 0, 0); f = 0x20002 * bool(k[1]) | 0x80020 * bool(k[2])
                 for down in (1, 0): q = CG.CGEventCreateKeyboardEvent(SOURCE, k[0], down); CG.CGEventKeyboardSetUnicodeString(q, len(b) // 2, b); post(q, f)
+FN = {122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90, 114, 115, 116, 117, 119, 121}  # these come with the sign of the fn key, the arrows and the block of numbers with another one. Not to be read from the event: it remembers the key before, and Cmd+C with fn is no Cmd+C
 MEDIA = {1000: 0, 1001: 1, 1002: 7, 1003: 16, 1004: 17, 1005: 18}  # keys that are none: louder, quieter, mute, play, next, back
 def media(k, down):  # they go to the system as an event of their own
     kit()
@@ -690,17 +695,18 @@ class From:  # what the thing a control lies in has to say about it: its role, w
     def __init__(s, *a): s.role, s.clip, s.chosen, s.text, s.at = *a, time.monotonic()
 CAME = {}  # a control -> where it was found
 def both(a, b): x, y = max(a[0], b[0]), max(a[1], b[1]); return x, y, max(0, min(a[0] + a[2], b[0] + b[2]) - x), max(0, min(a[1] + a[3], b[1] + b[3]) - y)
-CLIPS = ('AXScrollArea', 'AXWindow', 'AXSheet')
+CLIPS = ('AXScrollArea', 'AXWebArea', 'AXWindow', 'AXSheet')
+def open_side(b): return b[0], b[1], b[2] + 4000, b[3] + 4000  # what a window that is too small cuts off at its right and at its lower edge cannot be scrolled to: a larger window shows it
 def whence(e):  # for one that was not found from above, or some time ago
     f = CAME.get(e)
     if f and time.monotonic() - f.at < 2: return f
-    clip, role, chosen, u = screen(), '', False, e
+    clip, role, chosen, u = open_side(screen()), '', False, e
     for i in range(25):
         u = get(u, 'AXParent')
         if not u: break
         v = several(u, ('AXRole', 'AXSubrole', 'AXPosition', 'AXSize', 'AXSelected')) or [None] * 5
         if not i: role, chosen = kind_(v[0], v[1]), v[0] == 'AXRow' and v[4] is True
-        if v[0] in CLIPS and v[2] and v[3]: clip = both(clip, (*v[2], *v[3]))
+        if v[0] in CLIPS and v[2] and v[3]: clip = both(clip, (*v[2], *v[3]) if v[0] in CLIPS[:2] else open_side((*v[2], *v[3])))
         if v[0] in ('AXWindow', 'AXSheet', 'AXApplication', 'AXMenuBar'): break
     f = CAME[e] = From(role, clip, chosen, ''); return f
 def kind_(role, sub): return SUB.get(sub) or ROLE.get(role, 'unknown')
@@ -781,7 +787,7 @@ def tell(e, full, menus):
     node = {'role': k, 'name': name[:2048] or None, 'value': text_[:2048] or None, 'states': states, 'bounds': dict(zip(('x', 'y', 'width', 'height'), box_)) if not nowhere else {'x': 0, 'y': 0, 'width': 0, 'height': 0}, 'available_actions': can, 'aid': 'RootWebArea' if role == 'AXWebArea' else tidy(dom) or tidy(aid) or None, 'cls': '49' if role == 'AXScrollArea' else cls_, 'ifs': (), 'n': len(kids), **more}
     if k in ('statictext', 'slider', 'progressbar', 'scrollbar', 'separator') and role != 'AXHeading' or k == 'button' and len(kids) > 8 or k == 'combobox' and not menus or k == 'textfield' and role == 'AXTextField' and dom is not None and not any((raw(q, True) or [''])[0] in ('AXIncrementor', 'AXButton', 'AXDateField') for q in kids[:3]): kids = []
     if len(kids) > SOME: node['long'] = True
-    inner = both(f.clip, (*box_[:2], *box_[2:])) if role in CLIPS and not nowhere else f.clip; piece = text_ if k == 'textfield' else f.text; len(CAME) > 60000 and CAME.clear()
+    inner = both(f.clip, box_ if role in CLIPS[:2] else open_side(box_)) if role in CLIPS and not nowhere else f.clip; piece = text_ if k == 'textfield' else f.text; len(CAME) > 60000 and CAME.clear()
     for q in kids[:SOME]: CAME[q] = From(k, inner, k in ('row', 'option', 'treeitem') and chosen is True, piece)
     return node, kids
 def shortcut(sign, mods, virtual, glyph):  # as it is pressed: Cmd+Shift+S
@@ -808,7 +814,7 @@ def tops(h, secs=2.0):  # the control that is this window, and the menu bar of i
     if s.kind == 'hint' or s.kind == 'menu':
         e = same_window(h, s.pid, s.box)
         if s.kind == 'menu': e = e or menu_there(s.pid, s.box); return [e] if e else []
-        if e and (v := raw(e)) and (t := next((tidy(q) for q in (v[4], v[2], v[3]) if tidy(q)), '') or ' '.join(q for q, _ in stands_in(v[11] or []))): return [Said(t, s.box)]
+        if e and (v := raw(e)) and (t := next((tidy(q) for q in (v[4], v[2], v[3]) if tidy(q)), '') or ' '.join(q for q, _ in stands_in(v[11] or [])[0])): return [Said(t, s.box)]
         x, y = pointer(); e = hit(app(s.pid), x, y)
         for _ in range(4):
             if e and (t := get(e, 'AXHelp')): return [Said(t, s.box)]
