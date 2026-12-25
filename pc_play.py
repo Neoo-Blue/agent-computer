@@ -39,9 +39,9 @@ class Digits:
         from PIL import Image, ImageDraw, ImageFont
         S = []
         def add(im, c): q = cls.cut(np.asarray(im)); q and S.append((max(q, key=lambda z: z[2] * z[3]), c if c.isdigit() else ''))
-        for f in cls.FONTS:
-            try: font = ImageFont.truetype(f + '.ttf', 44)
-            except OSError: continue
+        for f in (*cls.FONTS, ''):  # the last one comes with Pillow: it is there on every computer
+            try: font = ImageFont.truetype(f + '.ttf', 44) if f else ImageFont.load_default(44)
+            except (OSError, TypeError): continue
             for c in '0123456789%/': im = Image.new('RGB', (90, 76)); ImageDraw.Draw(im).text((20, 8), c, font=font, fill=(255, 255, 255)); add(im, c)
         for t, (w, h) in ((6, (24, 44)), (9, (30, 44)), (12, (32, 46))):  # as on clocks: seven bars, the four open above
             bars = dict(a=(0, 0, w, t), b=(w - t, 0, w, h // 2), c=(w - t, h // 2, w, h), d=(0, h - t, w, h), e=(0, h // 2, t, h), f=(0, 0, t, h // 2), g=(0, (h - t) // 2, w, (h + t) // 2))

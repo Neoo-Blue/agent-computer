@@ -116,5 +116,10 @@ import ast, collections, pathlib as _p
 for f_ in sorted(_p.Path(__file__).resolve().parent.parent.glob('pc*.py')):
     body_ = ast.parse(f_.read_text('utf-8')).body; names_ = [n.name for n in body_ if isinstance(n, (ast.FunctionDef, ast.ClassDef))] + [x.id for n in body_ if isinstance(n, ast.Assign) for y in n.targets for x in (y.elts if isinstance(y, ast.Tuple) else [y]) if isinstance(x, ast.Name)]
     twice_ = [k for k, v in collections.Counter(names_).items() if v > 1]; check(f'every name in {f_.name} stands for one thing', twice_, [])
+# a part that no installer brings is missing on every computer but this one
+import re
+parts_ = sorted(f_.stem for f_ in _p.Path(__file__).resolve().parent.parent.glob('pc*.py'))
+for f_, n_ in (('install.ps1', 1), ('build.sh', 2), ('pyproject.toml', 1)):
+    text_ = (_p.Path(__file__).resolve().parent.parent / f_).read_text('utf-8'); check(f'{f_} names every part', [p for p in parts_ if len(re.findall(rf'(?<![\w-]){p}(?!\w)', text_)) < n_], [])
 
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))

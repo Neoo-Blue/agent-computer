@@ -33,9 +33,9 @@ class U:
     @staticmethod
     def GetCursorPos(p): p._obj.x, p._obj.y = S.pointer(); return True
     @staticmethod
-    def GetClientRect(h, p): s = S.win(getattr(h, 'value', h)); p._obj.right, p._obj.bottom = (s.w, s.t) if s else (0, 0); return bool(s)
+    def GetClientRect(h, p): q = core(getattr(h, 'value', h)); p._obj.right, p._obj.bottom = q[2:]; return bool(q[2])
     @staticmethod
-    def ClientToScreen(h, p): s = S.win(getattr(h, 'value', h)); p._obj.x, p._obj.y = (p._obj.x + s.x, p._obj.y + s.y) if s else (0, 0); return bool(s)
+    def ClientToScreen(h, p): q = core(getattr(h, 'value', h)); p._obj.x, p._obj.y = p._obj.x + q[0], p._obj.y + q[1]; return bool(q[2])
 class K:
     @staticmethod
     def GetLocaleInfoW(_, what, b, n):  # how dates are written here, and what stands for morning and afternoon
@@ -88,6 +88,7 @@ def title(h): return S.title(h) if h and cls(h) not in ('#32768', 'tooltips_clas
 def pid(h): p = S.pid(h) if h else 0; return p, p
 def root(h): return h or None
 def frame(h): s = S.win(h); return s.box if s else (0, 0, 0, 0)  # what can be seen of the window
+def core(h): return S.core(h) or (0, 0, 0, 0) if hasattr(S, 'core') else frame(h)  # the same without its title and its edges
 def grow(h):  # makes a window as large as the screen. What it was before, to put it back; None when it is large already or cannot be
     s = S.win(h); W_ = S.screen()
     if not s or s.kind != 'window' or s.fixed or s.big or s.w * s.t > .8 * W_[2] * W_[3]: return None
@@ -550,6 +551,7 @@ def lay_down(what):  # text, a list of files, or a picture, onto the clipboard, 
 def shell(f): return f
 def apps(): return S.apps()  # everything the menu can start: [(name, id)]
 def meant(q): return S.meant(q)  # "calculator", "files", "browser": which program is that here? (its name, id)
+def on_path(n): return S.shutil_which(n) if hasattr(S, 'shutil_which') else shutil.which(n)  # a program by the name of its file
 def aimed(i): f, a = S.aimed(i); return f, shlex.join(a)  # the file behind an entry of the menu, and the words it is started with
 def start(what, args=None, verb=None):  # a program, file, folder, entry of the menu or address. The number of its process when that is known
     what = str(what); what = what[16:] if what.startswith('shell:AppsFolder') else what; what = what.lstrip('\\')
