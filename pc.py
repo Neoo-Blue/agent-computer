@@ -24,7 +24,7 @@
   pc tour APP [NAME ..] [back=NAME]   goes through all pages of a window (tabs, the list at the side of settings; or the ones you name) as fast as they come, and answers with a picture of each on one sheet, and what is on them
   pc do [FILE]               many steps at once, one per line on stdin or in FILE, same words without "pc", also open. With look as the last line the answer is a picture, the report below it.
                              A line that begins with ? is left out when its target is not there: ?click word "Got it". After a stop, the line rest goes on where it stopped
-  pc draw APP [FILE] [size=1000x700] [save=FILE.png] [place=left]   draw an SVG (stdin or FILE) with the mouse in a paint program
+  pc draw APP [FILE] [size=1000x700] [save=FILE.png] [place=left|0,0,60,80]   draw an SVG (stdin or FILE) with the mouse in a paint program
   pc py                      a small Python program on stdin with the same words, for what has to look and act in a loop: open, click, type, key, wait, drag(app, (x, y), ..),
                              there(app, name), value(app, name), names(app), words(app), picture(app), look(app), show(image). In real time: every(30, secs), pixels(app, box),
                              hold(app, "w+shift", secs), release(), turn(app, dx, dy), aim(app, x, y), background(f). In the program's own words: Dispatch("Excel.Application")
@@ -37,7 +37,7 @@
   pc play APP ["what you want to do"]   a game that is new to you, in a quarter of a minute: which figure is yours, what moves, where the numbers are, what each key does, what the web says about it, and the line with which it plays by itself
   pc again APP [N]           a job that was done before with this program, in one call with other content: lines of NAME = VALUE on stdin for what changes. pc open APP and pc know APP tell the names
   pc keys APP|SITE [WORD]    its shortcuts, and where a command is to be found       pc learn APP   only goes through its menus       pc note APP TEXT   add a line about the APP
-  pc web                     run browser Python from stdin (new_tab, wait_for_load, see, click, fill, text, js, click_at_xy ...)
+  pc web                     run browser Python from stdin (new_tab, wait_for_load, see, click, fill, text, mark, js, click_at_xy ...)
   pc browser own|mine        which browser pc web uses: one of its own, or the Chrome of the person, where they are signed in
   pc admin on|off            programs that run as administrator: a second pc with those rights. Windows asks the person once
   pc web-as windows|mac|linux|real      which system websites are told this is
@@ -3292,8 +3292,8 @@ def painted(app, svg, o, want, g, blank, away, planned, own=()):  # OWN: the col
     else:
         b = re.search(r'viewBox\s*=\s*["\'][-\d.]+[ ,]+[-\d.]+[ ,]+([\d.]+)[ ,]+([\d.]+)', svg); r = float(b[1]) / float(b[2]) if b else 1.4; T = min(p.view['height'] - 60, 900); W = round(T * r)
         if W > p.view['width'] - 60: W = p.view['width'] - 60; T = round(W / r)
-    all_ = T + D.CARD * bool(p.card); wide = W + D.SIDE * bool(p.card)
-    if (wide > p.view['width'] - 20 or all_ > p.view['height'] - 20) and not o.get('place') and (was := H.grow(p.h)): p.rest()  # a small window shows only a part of the canvas
+    all_ = T + D.CARD * bool(p.card); wide = W + D.SIDE * bool(p.card); grown = ''
+    if (wide > p.view['width'] - 20 or all_ > p.view['height'] - 20) and not o.get('place') and (was := H.grow(p.h)): p.rest(); grown = '. Its window was made large for that: place=left,top,width,height keeps it in its place'  # a small window shows only a part of the canvas
     if tuple(p.size) != (wide, all_): p.card = {}; p.resize(W, T)
     for _ in range(6 if blank else 0):  # a picture from a file may be shown smaller than it is, although there is room for it: strokes are finer at full size
         if p.scale > .99 or wide > p.view['width'] or all_ > p.view['height']: break
@@ -3317,7 +3317,7 @@ def painted(app, svg, o, want, g, blank, away, planned, own=()):  # OWN: the col
         p.resize(W, T); p.card = {}
         if tuple(p.size) != (W, T): raise Fail('the strip with the colours below the picture could not be cut off')
     at = str(TMP / f'shot-{int(time.time() * 1000)}.png'); p.picture().save(at, compress_level=1); n = sum(x[0] == 'stroke' for x in ops); f = sum(x[0] == 'fill' for x in ops)
-    print(f'drawn on {p.size[0]} x {p.size[1]}: {n} strokes and {f} fills in {time.time() - t1:.1f} s ({time.time() - t0:.1f} s in all), {ok:.1f}% as planned. Picture: {at}' + (f'\nleft out: {"; ".join(plan["notes"][:6])}' if plan['notes'] else ''))
+    print(f'drawn on {p.size[0]} x {p.size[1]}: {n} strokes and {f} fills in {time.time() - t1:.1f} s ({time.time() - t0:.1f} s in all), {ok:.1f}% as planned{grown}. Picture: {at}' + (f'\nleft out: {"; ".join(plan["notes"][:6])}' if plan['notes'] else ''))
     if o.get('save'):
         def stamp():
             try: s = g.stat(); return s.st_size, s.st_mtime_ns
@@ -3491,8 +3491,8 @@ def placed(app, where='full'):  # puts the window there: a word, or left,top,wid
         while not there_() and time.time() < end: time.sleep(.01)
         if not there_(): raise Fail(f'this window cannot be made {where}')
         how == 6 or H.front(h); H.settle(.02, .5); return 'ok' + ('' if how == 6 else ', {2} x {3}'.format(*H.frame(h)))
-    p = PLACES.get(where.lower().replace(' ', '-')); m = re.fullmatch(r'(\d+),(\d+),(\d+),(\d+)', where)
-    if m: p = tuple(int(v) / 100 for v in m.groups())
+    p = PLACES.get(where.lower().replace(' ', '-')); m = re.fullmatch(','.join([r'(\d+(?:\.\d+)?)'] * 4), where)
+    if m: p = tuple(float(v) / 100 for v in m.groups())
     if not p or p[2] < .05 or p[3] < .05: raise Fail(f'pc place APP {"|".join(PLACES)}|max|min|restore|front, or left,top,width,height in hundredths of the screen')
     w = window(app); x, y, b, t = H.room(w['hwnd']); r = H.lay(w['hwnd'], round(x + p[0] * b), round(y + p[1] * t), round(p[2] * b), round(p[3] * t)); H.front(w['hwnd']); return f'ok, {r[2]} x {r[3]}'
 def plainly(w, name):  # something of exactly this name, also when it is nothing that can be pressed: a picture, a field to drop things on
@@ -5347,7 +5347,7 @@ def py(code):  # a small program with the same words, for what has to look and a
         a = [f'{int(q[0])},{int(q[1])}' if isinstance(q, (tuple, list)) and len(q) == 2 else q for q in a]
         return [a[0], f'{int(a[1])},{int(a[2])}', *a[3:]] if len(a) > 2 and all(isinstance(q, (int, float)) for q in a[1:3]) else a
     g = {'click': lambda *a: do_('click', *place_(a)), 'double': lambda *a: do_('double', *place_(a)), 'right': lambda *a: do_('right', *place_(a)), 'type': lambda *a: type(a[0]) if len(a) == 1 else do_('type', *a), 'key': lambda *a: do_('key', *a), 'wait': lambda *a: do_('wait', *a), 'open': lambda *a, **k: file_(*a, **k) if k or len(a) > 1 and re.fullmatch(r'[rwaxbt+]{1,3}', str(a[1])) or os.path.isfile(os.path.join(L.me().cwd or os.getcwd(), str(a[0]))) else do_('open', *a), 'open_here': lambda *a, **k: file_(*a, **k) if k or len(a) > 1 and re.fullmatch(r'[rwaxbt+]{1,3}', str(a[1])) else do_('open', *a), 'drag': lambda app, *p: do_('drag', app, *[f'{int(x)},{int(y)}' for x, y in p]),
-         'there': there, 'value': value, 'windows': lambda: windows(), 'see': lambda app=None: windows() if app is None else controls(window(app)), 'names': lambda app: [n['name'] for n in controls(window(app)) if n.get('name')], 'words': read_, 'picture': lambda app=None, box=None: (lambda im: im.crop((box[0], box[1], box[0] + box[2], box[1] + box[3])) if box else im)(not_black(look, window(app) if app else None)), 'look': lambda *a: looked([str(x) for x in a]), 'tour': lambda app, *names, back='': toured(app, names, back), 'show': show, 'pixels': pixels, 'changed': changed, 'film': film, 'scout': scout, 'learn': learn, 'player': player, 'gather': gather, 'steer': steer, 'numbers': counted, 'road': road_, 'seen': lambda app, x, y, part=False: spot_seen(mine(app), x, y, part=part), 'hold': hold, 'release': lambda *k: H.let_go(*k), 'turn': turn, 'aim': aim, 'sleep': rest_, 'clip': lambda *a: clip([str(x) for x in a]), 'volume': lambda *a: loudness([str(x) for x in a]), 'background': background, 'stop': stop, **{c: (lambda c: lambda *a: do_(c, *a))(c) for c in STEPS - {'click', 'double', 'right', 'type', 'key', 'wait', 'drag'}}}
+         'there': there, 'value': value, 'windows': lambda: windows(), 'see': lambda app=None: windows() if app is None else controls(window(app)), 'names': lambda app: [n['name'] for n in controls(window(app)) if n.get('name')], 'words': read_, 'picture': lambda app=None, box=None: (lambda im: im.crop((box[0], box[1], box[0] + box[2], box[1] + box[3])) if box else im)(not_black(look, window(app) if app and app != 'screen' else None)), 'look': lambda *a: looked([str(x) for x in a]), 'tour': lambda app, *names, back='': toured(app, names, back), 'show': show, 'pixels': pixels, 'changed': changed, 'film': film, 'scout': scout, 'learn': learn, 'player': player, 'gather': gather, 'steer': steer, 'numbers': counted, 'road': road_, 'seen': lambda app, x, y, part=False: spot_seen(mine(app), x, y, part=part), 'hold': hold, 'release': lambda *k: H.let_go(*k), 'turn': turn, 'aim': aim, 'sleep': rest_, 'clip': lambda *a: clip([str(x) for x in a]), 'volume': lambda *a: loudness([str(x) for x in a]), 'background': background, 'stop': stop, **{c: (lambda c: lambda *a: do_(c, *a))(c) for c in STEPS - {'click', 'double', 'right', 'type', 'key', 'wait', 'drag'}}}
     g = {n: L.word(f) for n, f in g.items()} | {'every': every, 'cells': V.cells, 'blobs': V.blobs, 'moved': V.moved, 'find': V.find, 'stays': V.stays, 'lives': V.lives, 'effect': V.effect, 'time': type('Time', (), {'__getattr__': lambda s, n: getattr(time, n), 'sleep': staticmethod(L.word(rest_))})(), 're': re, 'Fail': Fail}
     try:
         IN_PY[0] = True

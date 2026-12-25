@@ -82,16 +82,24 @@ def even(x):  # a date goes over as it stands: without this pywin32 moves it by 
     if isinstance(x, T.date): return T.datetime(x.year, x.month, x.day, tzinfo=T.timezone.utc)
     if isinstance(x, (tuple, list)): return type(x)(even(y) for y in x) if any(isinstance(y, (T.date, tuple, list)) for y in x) else x
     return x
+BUSY = {-2147417846, -2147418111}  # it is at work and has not taken the call: a show that is just beginning, a window for colours that is open
+def patient(f, *a, **k):  # says it again until the program has time for it. Nothing is done twice: a call that was refused has done nothing
+    import pywintypes as W, time; end = time.time() + 15
+    while True:
+        try: return f(*a, **k)
+        except W.com_error as e:
+            if e.hresult not in BUSY or time.time() > end: raise
+            time.sleep(.06)
 def mend():
     from win32com.client import dynamic as D
     if getattr(D.CDispatch, 'mended', 0): return
-    import pywintypes as W, types; get, put, call = D.CDispatch.__getattr__, D.CDispatch.__setattr__, D.CDispatch.__call__
+    import pywintypes as W, types; plain = D.CDispatch.__getattr__, D.CDispatch.__setattr__, D.CDispatch.__call__; get, put, call = (lambda *a, f_=f, **k: patient(f_, *a, **k) for f in plain)
     def look(s, n):
         r = get(s, n)
         if not isinstance(r, types.MethodType) or n.startswith('_'): return r
         def do(*a, **k):
             a = tuple(map(even, a)); k = {x: even(y) for x, y in k.items()}
-            try: return r(*a, **k)
+            try: return patient(r, *a, **k)
             except W.com_error as e:
                 if e.hresult != -2147352573 or not a or k: raise
                 return s._get_good_object_(s._oleobj_.Invoke(s._oleobj_.GetIDsOfNames(0, n), 0, 2, True, *a), n)  # a property that takes an argument, and no call: Form.Section(1)

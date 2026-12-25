@@ -8,6 +8,8 @@ TIPS = {
   'Paragraphs of a text: shape.TextFrame.TextRange.Paragraphs(1). TextFrame2.TextRange.Paragraphs(1) fails from Python.',
   'To see slides without turning pages: s.Export(file, "PNG", 1280, 720), then show(Image.open(file)), several at once on one sheet.',
   'To play it: st = p.SlideShowSettings; st.StartingSlide = 1; st.EndingSlide = p.Slides.Count; st.Run(). With only the start set it ends at once. In the show the slide fills the screen: x * width / 960, and the black bars above and below. p.SlideShowWindow.View.CurrentShowPosition is 0 while one slide turns into the next.',
+  'When a program stopped in the middle of a chart, its table is still open and no other chart can begin: x = GetActiveObject("Excel.Application"), then x.Workbooks(1).Close(False). Numbers that break in a label: DataLabels().Format.TextFrame2.WordWrap = False.',
+  'One slide turns into the next: t.SlideShowTransition.EntryEffect = 3954 (Morph). Shapes that are called the same, with !! in front, move over, and a picture cropped another way (PictureFormat.Crop) is a camera that goes closer.',
   'By hand: a picture from Paint (ctrl+a, ctrl+c) of 1280 x 720 fills a slide exactly after ctrl+v, ctrl+shift+[ puts it behind the text. A chart copied in Excel takes the colours of the slide.'],
  'web_photopea.com': [
   'It takes the scripts of Photoshop: js("window.postMessage(%s, \'*\'); 0" % json.dumps(SCRIPT)) in its page, a second after wait_for_load(). A text: t = d.artLayers.add(); t.kind = LayerKind.TEXT; t.textItem.contents = "LAMP". A new picture on white: app.documents.add(400, 160, 72, "name", NewDocumentMode.RGB, DocumentFill.WHITE).',
