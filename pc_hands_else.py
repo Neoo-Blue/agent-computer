@@ -355,16 +355,20 @@ def opened(of=None, to=None):  # everything as it was before. OF: only what was 
         if to is not None: SHUT[g] = back, to; continue
         SHUT.pop(g, None); LOOKED[0] = None; taken(g, .1); back()
 SLOW = ('java', 'sun-awt')  # these look up a typed sign later, when the next one may already lie in its place
-def insert(h, text):  # straight into an ordinary text field: only Windows has such. On a Mac a whole path to save under: pasted, the system goes to that folder and leaves the name there. Any other way it becomes one long name
-    e = MAC and re.match(r'[~/].*/.', text) and '\n' not in text and S.for_name(); folder, name = os.path.split(os.path.expanduser(text)); l = Lent(); ok = False
+def insert(h, text):  # straight into an ordinary text field: only Windows has such. On a Mac a whole path to save under: to its folder first, through the little window that cmd+shift+g opens, then the name alone. Typed, the first "/" opens that window and the next signs are lost; pasted or set, the folder stays the old one
+    e = MAC and re.match(r'[~/].*/.', text) and '\n' not in text and S.for_name(); folder, name = os.path.split(os.path.expanduser(text)); g = [None, 0]
     if not e: return None
     if not os.path.isdir(folder): raise Fail(f'nothing was typed: there is no folder {folder}')
-    try:
-        if not l.put(f'{folder}/{name}'): return None
-        press(h, 'ctrl+a'); press(h, 'ctrl+v'); end = time.monotonic() + 3
-        while not (ok := S.saves_in(e, folder)) and time.monotonic() < end: time.sleep(.05)
-    finally: l.back()
-    if not ok or (S.text(e) or '') not in (name, os.path.splitext(name)[0]): raise Fail(f'that path was not taken: the name now reads "{(S.text(e) or "")[-120:]}". Go to the folder with cmd+shift+g, then type the name alone', sent=True)
+    def soon(f, secs):
+        end = time.monotonic() + secs
+        while not (r := f()) and time.monotonic() < end: time.sleep(.03)
+        return r
+    def came(): g[:] = S.focused(); return g[0] and g[0] != e and g[1] != h
+    press(h, 'cmd+shift+g')
+    if not soon(came, 3): raise Fail('nothing was typed: the window that asks for a folder has not come up', sent=True)
+    press(g[1], 'cmd+a'); paste(g[1], folder, lambda: S.text(g[0]) == folder); time.sleep(.2); press(g[1], 'return')
+    if not soon(lambda: not S.there(g[1]) and S.saves_in(e, folder), 4): raise Fail(f'it did not go to the folder {folder}: look where it stands', sent=True)
+    if not S.act(e, 'set', name) or not soon(lambda: S.text(e) in (name, os.path.splitext(name)[0]), 1): raise Fail(f'it went to the folder {folder}, but did not take the name', sent=True)
     return True
 def mark(h): return None
 def says(h): return ''

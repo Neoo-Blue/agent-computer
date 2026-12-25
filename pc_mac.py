@@ -136,13 +136,13 @@ HEADS = {}; KNOWN.append(HEADS)  # a question of a Mac has no title: then it is 
 TOPS = {}; KNOWN.append(TOPS); AGAIN = {}; KNOWN.append(AGAIN)  # a window -> the control that is the same window; and when to ask again for one that did not say
 BARE = 1 << 40; EMPTY, CLOSED, SHOWN = {}, {}, set()  # a program that has no window at all, as Preview before it has a file: while it is in front its menu bar can be used, so it is told as a window as large as the screen, under the number of its process and this. Since when that is so; when pc closed a window of it; and which programs have shown one
 def lonely(p):  # that window. None: the program is still starting, or its last window was closed on purpose
-    now = time.monotonic()
-    if p not in EMPTY:
+    now, t = time.monotonic(), EMPTY.get(p, 0)
+    if t <= 0:
+        if now < -t: return None
         try: patience(.25); m = get(app(p), 'AXMenuBar'); n = len(m and get(m, 'AXChildren') or ())
         except TimeoutError: n = 0
-        if n < 3: return None  # not ready yet, or one that only asks something
-        EMPTY[p] = now if now - CLOSED.get(p, -99) > 10 else float('inf')
-    if now - EMPTY[p] < 3: return None
+        t = EMPTY[p] = -now - .3 if n < 3 else now if now - CLOSED.get(p, -99) > 10 else float('inf')  # not ready yet, or one that only asks something: a little later once more
+    if t < 0 or now - t < 3: return None
     f = file(p); m = re.search(r'([^/]+)\.app/', f); s = Win(); s.h = s.outer = BARE | p; s.pid, s.app, s.kind, s.owner, s.small, s.big, s.fixed, s.modal = p, called(f), 'window', 0, False, True, True, False; s.title = s.cls = m[1] if m else os.path.basename(f); s.x, s.y, s.w, s.t = screen(); return s
 WALL = -2147483603; W_ = {k: cs('kCGWindow' + k) for k in ('Number', 'OwnerPID', 'OwnerName', 'Layer', 'Bounds', 'Name', 'IsOnscreen', 'Alpha')}
 def ids(): a = CG.CGWindowListCreate(1, 0); v = tuple(items(a)) if a else (); a and CF.CFRelease(a); return v  # all that can be seen, from the top down. A tenth of a millisecond
@@ -157,7 +157,11 @@ def told_of(p, secs=.4):  # which control is which window, for all windows of a 
         if n := number_on(w): TOPS[n] = out[n] = w
     return out
 def same_window(h, p, box=None):  # the control that is this window. A sheet and a bubble are in no list: they are found by what lies in the middle of them
-    if h in TOPS: return TOPS[h]
+    if h in TOPS:
+        try:
+            if get(TOPS[h], 'AXRole'): return TOPS[h]
+        except TimeoutError: return TOPS[h]
+        TOPS.pop(h, None)  # it was closed and has come back under its old number: then another control is the same window
     if h >= BARE: return None
     try:
         if e := told_of(p).get(h): return e
@@ -1037,7 +1041,7 @@ def text(e, most=200000):  # all the text in it. None: it has none, or keeps it 
     v = raw(e)
     if not v or v[1] == 'AXSecureTextField': return None
     role, value = v[0], v[4]
-    if role in ('AXList', 'AXTable', 'AXOutline'): got = get(e, 'AXSelectedRows') or get(e, 'AXSelectedChildren') or []; return ', '.join(n['name'] for q in got[:50] if (n := tell(q, False, True)[0]) and n['name'])  # of a list what is chosen in it
+    if role in ('AXList', 'AXTable', 'AXOutline'): return ', '.join(chosen_in(e))
     if role == 'AXWebArea' or not isinstance(value, str) and role in ('AXGroup', 'AXScrollArea'):
         a, z = get_raw(e, 'AXStartTextMarker'), get_raw(e, 'AXEndTextMarker')
         if a and z:
@@ -1078,7 +1082,7 @@ def act(e, what, value=None):  # False: that control cannot do this
         if role in ('AXTextArea', 'AXTextField', 'AXComboBox') and not truly_has(e, 'AXDOMIdentifier'):  # of macOS itself
             if role == 'AXTextArea' or '/' in value and value[0] in '/~' and get(e, 'AXIdentifier') == 'saveAsNameTextField': return False  # see corrects(): there it is typed or pasted. And see for_name()
             put(e, 'AXFocused', True)  # and a field to search in hears of it only when the cursor is in it
-        return put(e, 'AXValue', value)
+        FILLED[0] = time.time(); return put(e, 'AXValue', value)
     if what == 'back': return False  # a list that has slid sideways: only the wheel brings it back
     if what == 'select':
         if value is not None: return False
@@ -1117,11 +1121,35 @@ def chosen_(e):  # this one and no other. A slow program says too late that it h
     done = bool(up_) and any(put(up_, n, [e]) for n in names) or put(e, 'AXSelected', True) or get(e, 'AXSelected') is True
     if done: [put(x, 'AXSelected', False) for x in was if get(x, 'AXSelected') is True]
     return done
+def in_tools(e):  # does it lie in the bar of tools of its window?
+    for _ in range(5):
+        if not isinstance(e, El): return False
+        if got(e, 'AXRole') == 'AXToolbar': return True
+        e = got(e, 'AXParent')
+    return False
+def list_of(e):  # the list of a program that this row lies in. Not on a page: there a second press may do a thing twice
+    if not isinstance(e, El) or got(e, 'AXRole') != 'AXRow' or truly_has(e, 'AXDOMIdentifier'): return None
+    for _ in range(4):
+        e = got(e, 'AXParent')
+        if not isinstance(e, El): return None
+        if got(e, 'AXRole') in ('AXOutline', 'AXTable'): return e
+def chosen_in(e): return [n['name'] for q in (got(e, 'AXSelectedRows') or got(e, 'AXSelectedChildren') or [])[:50] if (n := tell(q, False, True)[0]) and n['name']]  # what is chosen in a list
+FILLED = [0]  # when a field was last given its text from outside
+def sifted(e, since):  # a list is sifted a moment after the words stand in the field it is searched with, and the same row stands for another entry then. E: such a row, SINCE: when the last key was pressed. -> did that have to be waited for?
+    since = max(since, FILLED[0])
+    if time.time() - since > 1.5 or not (l := list_of(e)) or not (f := focused()[0]) or got(f, 'AXSubrole') != 'AXSearchField': return False
+    was, still = None, 0
+    while (t := time.time()) - since < 1.5:
+        r = got(l, 'AXRows') or []; now = len(r), [first_words(x).lower() for x in r[:4]]; q = str(got(f, 'AXValue') or '').strip().lower()
+        if now != was: was, still = now, t
+        if t - still > .1 and q and all(q in x for x in now[1]) or t - still > .2 and t - since > .8: break
+        time.sleep(.02)
+    return True
 def one_of_several(h, x, y):  # in the Finder: is something chosen already at this point?
     if called(file(pid(h))) != 'finder': return False
     e = at(x, y, h)
     for _ in range(4):
-        if not isinstance(e, El): return False
+        if not isinstance(e, El) or got(e, 'AXRole') == 'AXMenuItem': return False  # the entry of an open menu that the pointer rests on is chosen too
         if got(e, 'AXSelected') is True: return True
         e = got(e, 'AXParent')
     return False

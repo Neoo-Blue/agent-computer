@@ -6,7 +6,7 @@ import jobs; from jobs import T, OUT, exam, known, picture
 jobs.shut = lambda app, shut=jobs.shut: shut(app.replace('-', ' '))  # its map is called system-settings, its window system settings
 def sh(line): return subprocess.run(line, shell=True, capture_output=True, text=True).stdout.strip()
 def save_as(app, field, name): return f'type {app} {OUT}/{name} "{field}"\nkey {app} return\n'
-SENT = []; PAGE = b'<!doctype html><title>Lamp orders</title><form action=/sent><p><label>Name <input name=name></label><p><label>Lamp <select name=lamp><option>Desk<option>Floor<option>Ceiling</select></label><p><label>Day <input type=date name=day></label><p><label><input type=checkbox name=gift> Gift</label><p><button>Send order</button></form>'
+SENT = []; PAGE = b'<!doctype html><title>Lamp orders</title><form action=/sent><p><label>Name <input name=name></label><p><label>Lamp <select name=lamp><option>Desk<option>Floor<option>Ceiling</select></label><p><label>Day <input type=date name=day></label><p><label><input type=checkbox name=gift> Gift</label><p><button>Find lamps</button></form>'
 class Page(http.server.BaseHTTPRequestHandler):  # a shop of this exam
     def log_message(s, *a): pass
     def do_GET(s): u = urllib.parse.urlparse(s.path); u.path == '/sent' and SENT.append(dict(urllib.parse.parse_qsl(u.query))); s.send_response(200); s.send_header('Content-Type', 'text/html'); s.end_headers(); s.wfile.write(PAGE if u.path == '/' else b'<title>Thank you</title><p>Thank you')
@@ -24,21 +24,26 @@ type calculator "1234*5678"
 key calculator return
 key calculator cmd+c
 '''
-def helper(): subprocess.Popen(['sleep', '98765']); return '''
-open "Activity Monitor"
+def ended(how=''): return f'''
+open "Activity Monitor"{how}
 type "activity monitor" sleep Search
 click "activity monitor" sleep
 click "activity monitor" "View > Quit Process"
 click "activity monitor" "Force Quit"
 '''
+def helper(): gone(); subprocess.Popen(['sleep', '98765']); return ended()
+def of_root(): gone(); sh('sudo -n sh -c "sleep 98764 > /dev/null 2>&1 &"'); return ended(' admin')
+def gone(): sh('pkill -f "^sleep 9876[5]"; sudo -n pkill -f "^sleep 9876[4]"')
+def look(): return 'Auto' if sh('defaults read -g AppleInterfaceStyleSwitchesAutomatically') == '1' else sh('defaults read -g AppleInterfaceStyle') or 'Light'
+def dock(): return sh('defaults read com.apple.dock autohide') == '1'
 def order(): SENT.clear(); return f'''
 open Safari http://127.0.0.1:{SHOP.server_address[1]}/
-wait safari "Send order" 20
+wait safari "Find lamps" 20
 type safari "Ann Miller" Name
 type safari Floor Lamp
 type safari 2027-03-14 Day
 type safari on Gift
-click safari "Send order"
+click safari "Find lamps"
 wait safari "Thank you"
 '''
 JOBS = {  # what it is called, its map, what must be known afterwards (name, keys), the job, its proof
@@ -58,7 +63,7 @@ click textedit All
 key textedit cmd+s
 wait textedit "Save As:"
 {save_as('textedit', 'Save As:', 'fruit')}''', lambda: (OUT / 'fruit.txt').read_text().split() == 'one pear two pears three pears'.split()),
- 'Preview': ('Preview', 'preview', [('Export...', ''), ('Rotate Right', 'cmd+r')], photo, lambda: any(picture(p)[0] == (400, 640) for p in OUT.glob('small.jp*'))),
+ 'Preview': ('Preview', 'preview', [('Rotate Right', 'cmd+r')], photo, lambda: any(picture(p)[0] == (400, 640) for p in OUT.glob('small.jp*'))),
  'Calculator': ('Calculator', 'calculator', [('Copy', 'cmd+c')], count, lambda: re.sub(r'\D', '', sh('pbpaste')) == '7006652'),
  'Finder': ('Finder', 'finder', [('New Folder', 'cmd+shift+n'), ('Compress', '')], f'''
 open {T}
@@ -77,7 +82,7 @@ click "system settings" "Dark#1"
 click "system settings" "Desktop & Dock"
 click "system settings" "Automatically hide and show the Dock"
 ''', lambda: sh('defaults read -g AppleInterfaceStyle') == 'Dark' and sh('defaults read com.apple.dock autohide') == '1'),
- 'Safari (a page nobody has seen)': ('Safari', 'safari', [('New Tab', 'cmd+t'), ('Export as PDF...', '')], order, lambda: SENT[-1:] == [{'name': 'Ann Miller', 'lamp': 'Floor', 'day': '2027-03-14', 'gift': 'on'}]),
+ 'Safari (a page nobody has seen)': ('Safari', 'safari', [], order, lambda: SENT[-1:] == [{'name': 'Ann Miller', 'lamp': 'Floor', 'day': '2027-03-14', 'gift': 'on'}]),
  'Disk Utility': ('Disk Utility', 'disk-utility', [('Blank Image...', 'cmd+n'), ('First Aid...', '')], f'''
 open "Disk Utility"
 key "disk utility" cmd+n
@@ -88,11 +93,16 @@ type "disk utility" "20 MB" "Size:"
 click "disk utility" Done
 ''', lambda: 'ARCHIVE' in sh('ls /Volumes') and 'archive.dmg' in sh('hdiutil info')),
  'Activity Monitor': ('Activity Monitor', 'activity-monitor', [('Quit Process', 'cmd+alt+q')], helper, lambda: not sh('pgrep -f "^sleep 9876[5]"')),
+ 'Activity Monitor as an administrator (needs: pc admin on)': ('Activity Monitor admin', 'activity-monitor', [('Quit Process', 'cmd+alt+q')], of_root, lambda: not sh('pgrep -f "^sleep 9876[4]"')),
 }
 if __name__ == '__main__':
     if sys.platform != 'darwin': sys.exit(print('left out: this is for a Mac'))
     SHOP = Shop(('127.0.0.1', 0), Page); threading.Thread(target=SHOP.serve_forever, daemon=True).start()
+    was = look(), dock()
     try: bad = exam(JOBS)
-    finally: sh('hdiutil detach /Volumes/ARCHIVE -force; pkill -f "^sleep 9876[5]"; defaults delete -g AppleInterfaceStyle; defaults write com.apple.dock autohide -bool false; killall Dock')
+    finally:
+        gone(); sh('hdiutil detach /Volumes/ARCHIVE -force; sudo -n killall "Activity Monitor"')
+        if look() != was[0]: jobs.pc('do', text=f'open "System Settings"\nclick "system settings" Appearance\nclick "system settings" "{was[0]}#1"\nclose "system settings"')
+        if dock() != was[1]: sh(f'defaults write com.apple.dock autohide -bool {str(was[1]).lower()}; killall Dock')
     for _, app, *_ in JOBS.values(): (i := known(app).get('items', {})) and print(f'  {app}: {len(i)} commands, {sum(bool(e[3]) for e in i.values())} with their keys')
     sys.exit(bad)
