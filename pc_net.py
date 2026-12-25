@@ -112,7 +112,7 @@ say = lambda s, m: s.sendall(json.dumps(m, ensure_ascii=False).encode('utf-8') +
 class Door:
     """Lets those in who have a key, one after the other. SHOWS: bar(name) -> an object with .poll() (None while it lies there, 3 when Stop was pressed) and .kill()"""
     def __init__(s, shows, does, port=PORT):
-        s.shows, s.does = shows, does; s.live = {}; s.at = threading.RLock(); s.who = ''; s.until = 0; s.busy = 0; s.bar = None; s.over = False; s.trying = 0; c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.minimum_version = ssl.TLSVersion.TLSv1_3; c.load_cert_chain(*papers()); s.ctx = c
+        s.shows, s.does = shows, does; s.live = {}; s.at = threading.RLock(); s.who = ''; s.until = 0; s.busy = 0; s.bar = None; s.over = False; s.trying = 0; s.here = set(mine()); s.asked = time.time(); c = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); c.minimum_version = ssl.TLSVersion.TLSv1_3; c.load_cert_chain(*papers()); s.ctx = c
         for p in range(port, port + 6) if port else (0,):
             s.s = one_hop(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
             if WIN: s.s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
@@ -134,6 +134,9 @@ class Door:
         finally: s.end()
     def look(s):  # now and then: whose key was taken back, who has finished, and whether Stop was pressed
         have = load('ais.json')
+        if time.time() - s.asked > 15:
+            s.asked = time.time(); now = set(mine())
+            if s.here and now and not s.here & now: s.over = True  # carried into another network: nobody there was meant
         with s.at:
             for w, (name, k) in list(s.live.items()):
                 if have.get(name, {}).get('key') != k: w.close()
@@ -287,15 +290,29 @@ def opened():  # opens the door if it is shut -> its port
         if d := load('door.json'): return d['port']
         time.sleep(.05)
     raise No('the door could not be opened')
-FIRE = '\nIf Windows asks whether Python may be reached from your network, only you can answer that. Private networks are enough.' if WIN else ''
+def program(): return os.path.realpath(getattr(sys, '_base_executable', None) or sys.executable)  # what the firewall sees: not the small file in the folder of the packages that starts it
+def fenced(port=PORT):  # does the firewall of Windows keep the others away from this Python? 'blocks': there is a rule against it
+    if not WIN: return ''
+    try: import win32com.client as w; p = w.Dispatch('HNetCfg.FwPolicy2'); now = p.CurrentProfileTypes; rules = [r for r in p.Rules if r.Enabled and r.Direction == 1 and (r.ApplicationName or '').lower() == program().lower() and r.Profiles & now]
+    except Exception: return ''  # it cannot be asked: then nothing is claimed
+    if any(r.Action == 0 for r in rules): return 'blocks'
+    if any(r.Action == 1 for r in rules): return ''
+    return 'closed' if any(now & k and p.FirewallEnabled(k) and p.DefaultInboundAction(k) == 0 for k in (1, 2, 4)) else ''
+def unfence():  # asks Windows to let the neighbours reach this one program at these ports, and nobody from further away. Windows asks the person
+    import ctypes; e = program(); f = 'netsh advfirewall firewall'; ctypes.windll.shell32.ShellExecuteW(None, 'runas', 'cmd.exe', f'/c "{f} delete rule name=all dir=in program="{e}" & {f} add rule name="pc from the network" dir=in action=allow program="{e}" protocol=TCP localport={PORT}-{PORT + 5} remoteip=localsubnet profile=any"', None, 0); end = time.time() + 25
+    while fenced() and time.time() < end: time.sleep(.5)
+    return not fenced()
+def through():  # what is to be said about the firewall, once the person has allowed the rest
+    if not fenced() or unfence(): return ''
+    return f'\n\nThe firewall of Windows still keeps the others away. Only you can change that: run this again and say yes when Windows asks, or let "{pathlib.Path(program()).name}" in {pathlib.Path(program()).parent} through under Windows Security, Firewall & network protection.'
 def main(a):
     c, rest = (a[0], a[1:]) if a else ('', [])
     if c == 'let' and rest:
         name = ' '.join(' '.join(rest).split())[:40]; old = load('ais.json')
-        asked(f'Let "{name}" use this computer from your network?\n\nIt can then do whatever you can do here, until you take that back. While it is at work a bar on the screen says so, with a button that stops it.' + ('\n\nIt has a key already. A new one takes its place.' if name in old else ''), 'Let it in')
+        asked(f'Let "{name}" use this computer from your network?\n\nIt can then do whatever you can do here, until you take that back. While it is at work a bar on the screen says so, with a button that stops it.' + ('\n\nWindows will then ask you whether its firewall may let your network reach pc.' if fenced() else '') + ('\n\nIt has a key already. A new one takes its place.' if name in old else ''), 'Let it in')
         port = opened(); secret = b32(secrets.token_bytes(16)); change('codes.json', lambda d: d.__setitem__(hashed(secret), {'name': name, 'until': time.time() + CODE_FOR})); der = ssl.PEM_cert_to_DER_cert((HOME / 'cert.pem').read_text()); at = mine()
         if not at: raise No('this computer is in no network at the moment')
-        print(f'"{name}" may come in. On the computer where it runs, with pc installed there as well, within ten minutes:\n\npc mcp join {packed(port, at, mark_of(der), un32(secret), socket.gethostname())}\n\nThe code counts once. Give it to nobody else. Take the key back: pc mcp drop "{name}". Shut the door for all: pc mcp off. It also shuts when you sign out.{FIRE}')
+        print(f'"{name}" may come in. On the computer where it runs, with pc installed there as well, within ten minutes:\n\npc mcp join {packed(port, at, mark_of(der), un32(secret), socket.gethostname())}\n\nThe code counts once. Give it to nobody else. Take the key back: pc mcp drop "{name}". Shut the door for all: pc mcp off. It also shuts when you sign out or take the computer to another network.{through()}')
     elif c == 'join' and rest:
         x = unpacked(rest[0]); t, ip = reach(x); say(t, {'code': x['secret']}); m = line_of(t); t.close()
         if 'key' not in m: raise No(m.get('no') or 'it was not taken')
@@ -310,7 +327,7 @@ def main(a):
     elif c == 'off': (HOME / 'door.json').unlink(missing_ok=True); print('the door is shut: nobody in the network can use this computer')
     elif c == 'on':
         if not (n := load('ais.json')): raise No('nobody has a key yet: pc mcp let NAME')
-        asked('Let these AIs in your network use this computer again?\n\n' + '\n'.join(n) + '\n\nThey can then do whatever you can do here.', 'Let them in'); opened(); print('the door is open for: ' + ', '.join(n) + '. Shut it: pc mcp off. It also shuts when you sign out.' + FIRE)
+        asked('Let these AIs in your network use this computer again?\n\n' + '\n'.join(n) + '\n\nThey can then do whatever you can do here.', 'Let them in'); opened(); print('the door is open for: ' + ', '.join(n) + '. Shut it: pc mcp off. It also shuts when you sign out or take the computer to another network.' + through())
     elif c == 'list': print(known())
     elif c == 'listen': Door(Shown, does).run()
     elif c == 'bar': return bar(' '.join(rest))

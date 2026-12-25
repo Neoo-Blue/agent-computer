@@ -3,6 +3,7 @@ import json, os, pathlib, queue, shutil, socket, ssl, subprocess, sys, tempfile,
 sys.stdout.reconfigure(encoding='utf-8'); D = pathlib.Path(tempfile.mkdtemp(prefix='pcnet')); [shutil.copy(p, D) for p in pathlib.Path(__file__).parents[1].glob('pc*.py')]; (D / 'skill').mkdir(); shutil.copy(pathlib.Path(__file__).parents[1] / 'skill/SKILL.md', D / 'skill'); A, B = D / 'one', D / 'two'; A.mkdir(); B.mkdir()
 for k in [k for k in os.environ if k.startswith(('PC_', 'CLAUDE', 'CODEX'))]: del os.environ[k]
 os.environ.update(PC_HOME=str(A), PYTHONIOENCODING='utf-8'); sys.path.insert(0, str(D)); import pc_go as G, pc_net as N
+N.fenced = lambda *a: ""  # the firewall is not asked here
 OTHER = {**os.environ, 'PC_HOME': str(B)}; GO = [sys.executable, str(D / 'pc_go.py')]; bad = 0; G.hidden = lambda: False
 def check(name, ok, more=''): global bad; bad += not ok; print('ok  ' if ok else 'BAD ', name, '' if ok else str(more)[:700], flush=True)
 def said(*a):  # one of the words of the person at the first computer: (its code, what it printed)
