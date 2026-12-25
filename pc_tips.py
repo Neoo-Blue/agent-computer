@@ -9,6 +9,9 @@ TIPS = {
   'To see slides without turning pages: s.Export(file, "PNG", 1280, 720), then show(Image.open(file)), several at once on one sheet.',
   'To play it: st = p.SlideShowSettings; st.StartingSlide = 1; st.EndingSlide = p.Slides.Count; st.Run(). With only the start set it ends at once. In the show the slide fills the screen: x * width / 960, and the black bars above and below. p.SlideShowWindow.View.CurrentShowPosition is 0 while one slide turns into the next.',
   'By hand: a picture from Paint (ctrl+a, ctrl+c) of 1280 x 720 fills a slide exactly after ctrl+v, ctrl+shift+[ puts it behind the text. A chart copied in Excel takes the colours of the slide.'],
+ 'web_photopea.com': [
+  'It takes the scripts of Photoshop: js("window.postMessage(%s, \'*\'); 0" % json.dumps(SCRIPT)) in its page, a second after wait_for_load(). A text: t = d.artLayers.add(); t.kind = LayerKind.TEXT; t.textItem.contents = "LAMP". A new picture on white: app.documents.add(400, 160, 72, "name", NewDocumentMode.RGB, DocumentFill.WHITE).',
+  'It answers a script only to a page that holds it in a frame (echoToOE, saveToOE), so do not wait for one. A file comes out with click("File"); click("Export as"); click("PNG"); click("Save"): a download, called like the document.'],
  'excel': [
   'Whole tables: pc py with x = GetActiveObject("Excel.Application") for the one that is open, or Dispatch("Excel.Application"); x.Visible = True; b = x.Workbooks.Add(); b.Worksheets(1).Range("A1:B3").Value = (("Month", "Sales"), ("May", 120), ("June", 90)).',
   'By hand: an empty first cell makes the first column the names below a chart: table excel "|Sold" "2024|9". alt+f1 makes the chart from where the cursor is.'],

@@ -2901,9 +2901,12 @@ def downloads():  # where the browsers put what they fetch
 FETCHING = {}  # agent: [since when it uses a browser, which files it was told about, when it used one last]
 def surfing(): q = FETCHING.setdefault(L.me().agent, [time.time(), set(), 0]); time.time() - q[2] > 300 and q.__setitem__(slice(0, 2), [time.time(), q[1]]); q[2] = time.time()
 def fetched(since, told_, last_):  # what a browser has begun to fetch since then, or is still fetching: whoever has clicked on it need not go and look
-    HALF = ('.crdownload', '.part', '.partial', '.opdownload', '.download')
-    try: rows = [(pathlib.Path(x.path), s) for x in os.scandir(downloads()) if x.is_file() and max((s := x.stat()).st_ctime, s.st_mtime) >= since - 1]
-    except OSError: return
+    HALF = ('.crdownload', '.part', '.partial', '.opdownload', '.download'); end = time.time() + 2; unnamed = lambda p: re.fullmatch(r'[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp|Unconfirmed \d+\.crdownload', p.name, re.I)
+    while True:
+        try: rows = [(pathlib.Path(x.path), s) for x in os.scandir(downloads()) if x.is_file() and max((s := x.stat()).st_ctime, s.st_mtime) >= since - 1]
+        except OSError: return
+        if not any(unnamed(p) for p, _ in rows) or time.time() > end: rows = [r for r in rows if r[0].suffix != '.tmp']; break
+        time.sleep(.06)  # Chrome gives a file its name only when all of it is there
     halves = {p.stem: s.st_size for p, s in rows if p.suffix in HALF}
     for n, size in list(halves.items())[:3]:
         if n.startswith('Unconfirmed'): print(f'a download has begun, {size:,} bytes so far; the browser may be asking whether to keep it: look')
@@ -4662,6 +4665,11 @@ def top_():  # the lane of the whole call, of which this may be a part
     while l.up: l = l.up
     return l
 def seated(title): return {'app_name': 'chrome.exe', 'title': title or '', 'bounds': {}}
+def short_of_memory(least=1.2):  # is there less than so many gigabytes left? Then everything on this computer waits for the disk
+    if not WIN: return False
+    import ctypes as C
+    class Told(C.Structure): _fields_ = [('size', C.c_ulong), ('load', C.c_ulong), *((n, C.c_ulonglong) for n in ('all', 'free', 'b', 'c', 'd', 'e', 'f'))]
+    m = Told(C.sizeof(Told)); return bool(C.windll.kernel32.GlobalMemoryStatusEx(C.byref(m))) and m.free < least * 2 ** 30
 def connected(W, who, part=None, opens_=True):  # the connection of this agent, or of this part of a job, with a page of its own. A second program of the same agent at the same time gets one for itself, only for as long as it runs. Does it open no page, it means the one that is there
     d = dress(browser()['Browser']); b = getattr(part, 'web', None) if part else HELD.get(who)
     if b and b.used: was = b.tab; b = W.Browser(9222, dress=d); b.attach(b.make() if opens_ or not was else was); b.extra = True; return b
@@ -4677,8 +4685,8 @@ def connected(W, who, part=None, opens_=True):  # the connection of this agent, 
     if not part:
         HELD[who] = HELD.pop(who)  # the one used last stands last
         try:  # every page that is open costs memory, goes on working, and is read along with the one in front: only the last few stay
-            made_ = load(MADE_, {}); there_ = {t['targetId'] for t in b.tabs()} if len(made_) > 6 else set(); old_ = sorted((at, t) for t, at in made_.items() if t in there_); keep_ = {f.read_text().strip() for f in TMP.glob('tab-*') if time.time() - f.stat().st_mtime < 7200} if len(old_) > 6 else set()
-            if len(old_) > 6: b.tidy({t for at, t in old_[:len(old_) - 6] if t not in keep_ and time.time() - at > 180}, 6)
+            most_ = 2 if short_of_memory() else 6; made_ = load(MADE_, {}); there_ = {t['targetId'] for t in b.tabs()} if len(made_) > most_ else set(); old_ = sorted((at, t) for t, at in made_.items() if t in there_); keep_ = {f.read_text().strip() for f in TMP.glob('tab-*') if time.time() - f.stat().st_mtime < 7200} if len(old_) > most_ else set()
+            if len(old_) > most_: b.tidy({t for at, t in old_[:len(old_) - most_] if t not in keep_ and time.time() - at > 180}, most_)
         except (OSError, Fail): pass
     return b
 def surf(code):  # the quick way. None: this code needs browser-use
@@ -5279,7 +5287,7 @@ def got_done(kind, text, apps, went=True):  # a piece of a job has been done: it
     d['kept'] = True
     for a in d['apps']:
         try:
-            DONE.mkdir(exist_ok=True); f = DONE / f'{a}.json'; old = jobs_of(a); title = wish_ = d['want'].get(a) or next((m[1] for k, t in d['parts'] if (m := re.search(r'^\s*#\s*((?!entry\b)\w.{8,90})', t, re.M))), ''); title = title or re.sub(r'\s+', ' ', d['parts'][0][1])[:70]; same_ = [x for x in old if x.get('began') == d['began'] or x.get('title') == title[:110]]
+            DONE.mkdir(exist_ok=True); f = DONE / f'{a}.json'; old = jobs_of(a); title = wish_ = d['want'].get(a) or next((m[1] for k, t in d['parts'] if (m := re.search(r'^\s*#\s*((?!entry\b)\w.{8,90})', t, re.M))), '') or A.deeds(d['parts']); title = title or re.sub(r'\s+', ' ', d['parts'][0][1])[:70]; same_ = [x for x in old if x.get('began') == d['began'] or x.get('title') == title[:110]]
             store(f, [x for x in old if x not in same_][-7:] + [{'n': same_[-1]['n'] if same_ else max((x['n'] for x in old), default=0) + 1, 'began': d['began'], 'at': round(now), 'title': title[:110], 'named': bool(wish_), 'secs': round(now - d['began']), 'parts': d['parts']}])
         except OSError: pass
 def jobs_of(app):  # each has a number of its own and keeps it: whoever has read of number 3 means that one, whatever has been done since

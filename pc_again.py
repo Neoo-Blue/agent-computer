@@ -129,6 +129,19 @@ def in_steps(text, names, given, taken=()):  # and out of steps: what was typed,
         if v in ('wait', 'click', 'double') and len(p) > k and plainly(p[k][0]).lower() not in ('still', 'idle') and plainly(p[1][0]).lower() != 'file': into = '' if path(plainly(p[k][0])) or re.search(r'\.\w{1,6}$|^\W*$', plainly(p[k][0])) else plainly(p[k][0])
         entry = False; out.append(l)
     return '\n'.join(out)
+def deeds(parts, most=6):  # what a job does, told by what is pressed in it, for one that nobody has given a name: "Edit > Rotate clockwise > Save as copy"
+    out = []
+    for k, t in parts:
+        if k == 'do':
+            entry = False
+            for l in t.split('\n'):
+                p = pieces(l.strip()); v = p[0][0].lstrip('?').lower() if p else ''
+                if l.strip() == '# entry': entry = True; continue
+                if v in ('click', 'double') and not entry and len(p) > 1: out.append(plainly(p[-1][0] if len(p) < 4 else p[2][0]))
+                entry = False
+        else: out += [a or b for _, a, b in re.findall(r"""\b(click|fill)\(\s*r?(?:"([^"\n]+)"|'([^'\n]+)')""", t)]
+    out = [x for x in dict.fromkeys(re.sub(r'[\s:.\u2026]+$', '', x.split('#')[0]) for x in out) if len(x) > 1 and not re.search(r'[\\/]|\.\w{2,4}$|^[\d\s,.+#-]+$', x)]
+    return ' > '.join(x[:32] for x in out[:most]) if len(out) > 1 else ''
 def part(f, how): f = re.split(r'[\\/]', f.rstrip('\\/'))[-1]; return f if how == 'name' else re.sub(r'(?<=.)\.\w{1,6}$', '', f)
 def without_secrets(kind, text):  # before a job is kept
     if kind != 'do':

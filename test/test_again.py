@@ -45,6 +45,9 @@ names, form = A.blanks([['do', 'open photos "C:\\a\\lamp.png"\nclick photos Turn
 for how in ("open_file = 'C:\\Users\\new\\t.png'\nsave_as = \"D:\\x\\\"", "open_file = r'C:\\Users\\new\\t.png'\nsave_as = 'D:\\\\x\\\\'", "open_file = 'C:/Users/new/t.png'"):
     t = A.filled(names, form, how)[0][1]; check('as it is written it is meant: ' + how[:44].replace('\n', ' '), '"C:\\Users\\new\\t.png"' in t and '"D:\\x\\"' in t or '"C:/Users/new/t.png"' in t, t)
 check('also in the rows of a table', A.as_written("rows = [('C:\\new', 1), ('a\\tb', 2)]") == "rows = [('C:\\\\new', 1), ('a\\tb', 2)]", A.as_written("rows = [('C:\\new', 1), ('a\\tb', 2)]"))
+# a job that nobody has named is told by what is pressed in it
+check('by what is pressed', A.deeds([['do', 'open photos "C:\\a\\lamp.png"\nclick "lamp.png" "Edit"\nclick photos "Rotate clockwise"\n# entry\nclick photos "Ann Field"\nclick photos "Save as copy..."\n[vlc]\nclick "Add"\nclick 12,40'], ['web', 'click("Export as"); click(\'PNG\')\nfill("Phone:", "1")\nclick(4)']]) == 'Edit > Rotate clockwise > Save as copy > Add > Export as > PNG', A.deeds([['do', 'open photos "C:\\a\\lamp.png"\nclick "lamp.png" "Edit"\nclick photos "Rotate clockwise"']]))
+check('one press alone says nothing', A.deeds([['do', 'click word OK']]) == '')
 # ---- found by reviewers
 def form_of(*parts): return A.blanks([[k, A.without_secrets(k, t)] for k, t in parts])
 def refused(names, form, new, why):
