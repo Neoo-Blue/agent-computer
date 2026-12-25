@@ -71,17 +71,23 @@ def hand_over(f, a, text):  # comes back only when that one is of another versio
         if code is None: return
         os._exit(code)
     except (EOFError, OSError): print('pc stopped in the middle of its work. Look what is done before you repeat it: pc see', file=sys.stderr); sys.exit(1)
-def talk(f, a, text, hear):  # one call to a pc that is awake: what it prints goes to HEAR. Its exit code, None when it is another version
+def talk(f, a, text, hear):  # one call to a pc that is awake: what it prints goes to HEAR. Its exit code, None when it is another version, or has gone to sleep before it took this call: then nothing is done yet
     said = '\x1e'.join([state(), os.getcwd(), '\x1f'.join(a), '\x1f'.join(f'{k}={v}' for k, v in os.environ.items())]).encode('utf-8', 'surrogatepass') + b'\x1e' + (text or b''); said = memoryview(b'%010d' % len(said) + said)
-    while said: said = said[f.write(said):]
+    try:
+        while said: said = said[f.write(said):]
+    except OSError: return None  # it begins only when it has heard everything
     def get(n):
         d = b''
         while len(d) < n:
             if not (p := f.read(n - len(d))): raise EOFError
             d += p
         return d
+    taken = False
     while True:
-        h = get(11); d = get(int(h[1:]))
+        try: h = get(11); d = get(int(h[1:]))
+        except (EOFError, OSError):
+            if taken: raise
+            return None
         if h[:1] == b'x': return None if d == b'other' else int(d)
-        hear(h[:1], d)
+        taken = True; h[:1] == b't' or hear(h[:1], d)
 if __name__ == '__main__': start()

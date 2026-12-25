@@ -129,6 +129,25 @@ def in_steps(text, names, given, taken=()):  # and out of steps: what was typed,
         if v in ('wait', 'click', 'double') and len(p) > k and plainly(p[k][0]).lower() not in ('still', 'idle') and plainly(p[1][0]).lower() != 'file': into = '' if path(plainly(p[k][0])) or re.search(r'\.\w{1,6}$|^\W*$', plainly(p[k][0])) else plainly(p[k][0])
         entry = False; out.append(l)
     return '\n'.join(out)
+def rests(n): f = n.func if isinstance(n, ast.Call) else None; return isinstance(f, ast.Attribute) and f.attr == 'sleep' or isinstance(f, ast.Name) and f.id in ('sleep', 'wait')
+def put(code, places):  # [(a piece of the program, what stands in its place)]
+    rows = [l.encode() for l in code.split('\n')]
+    for n, new in sorted(places, key=lambda x: (-x[0].lineno, -x[0].col_offset)):
+        if n.lineno == n.end_lineno: i = n.lineno - 1; rows[i] = rows[i][:n.col_offset] + new.encode() + rows[i][n.end_col_offset:]
+    return '\n'.join(r.decode() for r in rows)
+def not_in_vain(code, slept):  # a loop that asked again and again and never got its answer: once is enough the next time. SLEPT: {line: how often it slept there}
+    try: tree = ast.parse(code)
+    except SyntaxError: return code
+    out = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.For) and isinstance(n.iter, ast.Call) and getattr(n.iter.func, 'id', '') == 'range' and len(n.iter.args) == 1 and isinstance(n.iter.args[0], ast.Constant) and isinstance(n.iter.args[0].value, int) and any(isinstance(x, ast.Break) for x in ast.walk(n)):
+            if any(rests(x) and slept.get(x.lineno, 0) >= n.iter.args[0].value > 1 for x in ast.walk(n)): out.append((n.iter.args[0], '1'))
+    return put(code, out)
+def brisk(code):  # what somebody has waited who had to think: only until the page is quiet. In a loop something is waited for that has its own time
+    try: tree = ast.parse(code)
+    except SyntaxError: return code
+    inner = {id(x) for n in ast.walk(tree) if isinstance(n, (ast.For, ast.While, ast.FunctionDef, ast.Lambda, ast.ListComp, ast.GeneratorExp)) for x in ast.walk(n) if x is not n}
+    return put(code, [(n.func, 'quiet') for n in ast.walk(tree) if isinstance(n, ast.Call) and rests(n) and id(n) not in inner and len(n.args) == 1])
 def deeds(parts, most=6):  # what a job does, told by what is pressed in it, for one that nobody has given a name: "Edit > Rotate clockwise > Save as copy"
     out = []
     for k, t in parts:

@@ -159,6 +159,8 @@ Everything in it is public: the folder [library/know](library/know) here is a co
 
 **Fresh agents** did the jobs in the pictures above. Each one got its sentence, the rules of the test (which windows to leave alone, where to keep its files) and nothing else, and was asked afterwards what had held it back. That is how most of this version came about: a look at the screen takes half a thousandth of a second instead of seventeen because the one that played Tetris complained about it.
 
+**What belongs to no program** is asked for by [test/everyday.py](test/everyday.py): printing to a PDF, a folder made, filled and packed by its menus, a file made read only, a piece cut out of the screen, the Run window, the Start menu, a symbol, a terminal, a second desktop. Nine of nine, 49 seconds in all.
+
 **The basic skills** have an exam of their own, [test/basics.py](test/basics.py): 55 things everybody does at a computer, from a slider to a file dragged onto a web page, in a window made for it, in the File Explorer, in Word and on a page. **Aiming** has a [shooting range](test/range.py): twelve things that stand, walk or run were all hit, in four, six and seven seconds, and twenty circles clicked in two.
 
 **Reviewed three times** by several agents reading the code; the last time six of them brought 84 findings, each with a case that shows it. All were gone through, what was right was mended, and what can be learned from them is in the rules of [AGENTS.md](AGENTS.md) and in the tests.

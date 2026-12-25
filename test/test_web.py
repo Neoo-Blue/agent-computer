@@ -17,6 +17,9 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(T))); threading.Thread(target=srv.serve_forever, daemon=True).start(); U = f'http://127.0.0.1:{srv.server_port}/'
 exe = next(str(p) for r in ('PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA') for q in ('Google/Chrome/Application/chrome.exe', 'Microsoft/Edge/Application/msedge.exe') if os.environ.get(r) and (p := pathlib.Path(os.environ[r]) / q).exists()) if os.name == 'nt' else shutil.which('google-chrome') or shutil.which('chromium') or '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 c = subprocess.Popen([exe, '--headless=new', '--remote-debugging-port=0', f'--user-data-dir={T / "profile"}', '--no-first-run', '--window-size=1200,800', *(['--password-store=basic', '--use-mock-keychain'] if os.name != 'nt' else []), 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); a = T / 'profile/DevToolsActivePort'; end = time.time() + 15
+if os.name == 'nt':  # it ends with this test, however that one ends: nobody sees such a browser, and thirty processes of them were found
+    import ctypes, struct; K = ctypes.WinDLL('kernel32'); K.CreateJobObjectW.restype = ctypes.c_void_p; JOB = K.CreateJobObjectW(None, None); how = ctypes.create_string_buffer(144); struct.pack_into('<I', how, 16, 0x2000); K.SetInformationJobObject(ctypes.c_void_p(JOB), 9, how, 144); K.AssignProcessToJobObject(ctypes.c_void_p(JOB), ctypes.c_void_p(int(c._handle)))
+else: atexit.register(lambda: c.poll() is None and c.kill())
 while not (a.exists() and len(a.read_text().split()) > 1) and time.time() < end: time.sleep(.05)
 port, path = a.read_text().split()[:2]; POP = "(()=>{const b=[...document.querySelectorAll('[role=dialog] button')].find(b=>/reject/i.test(b.innerText));if(b){b.click();return b.innerText}return ''})()"
 b = W.Browser(int(port), path, tabfile=T / 'tab'); said = []
@@ -66,4 +69,6 @@ say_('words are looked for as they stand', [('$500' in W.around('It costs $500 t
 print('can:', W.can('new_tab("x"); js("1")'), W.can('solve_captcha()')); W.can('js("1")') and not W.can('solve_captcha()') or bad.append('can'); t = time.perf_counter(); [b.do('Runtime.evaluate', expression='1') for _ in range(50)]; print(f'one question to the page: {20 * (time.perf_counter() - t):.2f} ms')
 try: b.call('Browser.close', secs=2)
 except (W.Fail, OSError): pass
-c.wait(8) if c.poll() is None else None; srv.shutdown(); print('\nFAILED: ' + ', '.join(bad) if bad else '\nall passed'); sys.exit(bool(bad))
+try: c.wait(8)
+except subprocess.TimeoutExpired: pass
+srv.shutdown(); print('\nFAILED: ' + ', '.join(bad) if bad else '\nall passed'); sys.exit(bool(bad))

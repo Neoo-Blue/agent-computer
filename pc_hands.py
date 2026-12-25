@@ -187,10 +187,18 @@ EDGE = ('Shell_TrayWnd', 'Shell_SecondaryTrayWnd', 'TopLevelWindowForOverflowXam
 BARE = [False]  # everything was folded away to get at the desktop
 def is_front(h): f = root(U.GetForegroundWindow()); return cls(h) in EDGE or f == h or own_menu(f, h) or bool(f and h) and f != h and GUEST[0](f, h)
 SHARED = [lambda: False]  # are several at work at the same time?
+def through():  # a program with more rights than this one lies in front: then Windows drops every movement, click and key that comes from here, and tells nobody. With the taskbar in front, which belongs to everybody, they arrive
+    f = U.GetForegroundWindow()
+    if not f or not above(f): return False
+    U.SetForegroundWindow(U.FindWindowW('Shell_TrayWnd', None)); end = time.monotonic() + .5
+    while U.GetForegroundWindow() == f and time.monotonic() < end: time.sleep(.01)
+    if U.GetForegroundWindow() == f: raise Fail(f'"{title(f)[:60]}" lies in front and runs as administrator: as long as it does, Windows lets neither mouse nor keys through. The person can put another window in front, or allow it once and for all: pc admin on', 'NOT_IN_FRONT')
+    time.sleep(.15); return True  # a list that is called for in the very moment of the change is shut again with it
+def unfolded(f): return bool(f) and cls(f) == 'Windows.UI.Core.CoreWindow' and file_of(pid(f)[0]).lower().rsplit('\\', 1)[-1] in ('searchhost.exe', 'searchapp.exe', 'startmenuexperiencehost.exe', 'shellexperiencehost.exe')  # the Start menu, the search, the list of notifications: they lie over everything until somebody folds them up
 def front(h, secs=1.2):  # brings the window to the front and proves it
     h = root(h)
     if not h or not U.IsWindow(h): raise Fail('that window is gone', 'STALE_REF')
-    if cls(h) in EDGE: return h
+    if cls(h) in EDGE: through(); return h
     if cls(h) in ('Progman', 'WorkerW') and not is_front(h) and cls(root(U.GetForegroundWindow()) or 0) not in ('Progman', 'WorkerW'):  # to the front means here: everything else out of the way. It comes back at the end
         polite(); send(key(0x5B, 0, None), key(0x44, 0, None), key(0x44, 1, None), key(0x5B, 1, None)); BARE[0] = True; end = time.monotonic() + 1.5
         while cls(root(U.GetForegroundWindow()) or 0) not in ('Progman', 'WorkerW') and time.monotonic() < end: time.sleep(.02)
@@ -211,6 +219,8 @@ def front(h, secs=1.2):  # brings the window to the front and proves it
         if tied: U.AttachThreadInput(me, other, False)
         k += 1; soon = time.monotonic() + .08
         while not is_front(h) and time.monotonic() < soon: time.sleep(.004)
+        if k in (2, 5) and not is_front(h) and unfolded(U.GetForegroundWindow()): send(key(27, 0, None), key(27, 1, None)); time.sleep(.2); end = time.monotonic() + secs  # as a person does it: escape. What was typed into the search goes first, then the window
+        if k == 3 and not is_front(h) and not above(h) and through(): end = time.monotonic() + secs
     if k: ask(h, 0, ms=400)  # it has taken notice
     if k and SHARED[0](): was = LAST[0]; send(In(1, Either(k=KeyIn(0xE8, 0, 0))), In(1, Either(k=KeyIn(0xE8, 0, 2)))); LAST[0] = was  # a key that means nothing. Whoever got the last input may push a window of its own in front, and that would be the program left behind, just when its dialog is ready: what is typed here would go in there
     return h
@@ -403,7 +413,7 @@ def chord(c):  # keys for Windows itself, whichever window is in front: win+e, w
     m, v = q
     if 0x5B in m and v == 0x4C: raise Fail('win+l is not pressed: it would lock the computer, and only the person can open it again', 'POLICY_DENIED')
     if 18 in m and v == 115: raise Fail('alt+f4 needs a window: pc close APP', 'POLICY_DENIED')
-    polite(); send(*loose(), *[key(x, 0, None) for x in m], key(v, 0, None)); time.sleep(.03); send(key(v, 1, None)); time.sleep(.02); send(*[key(x, 1, None) for x in reversed(m)])
+    through(); polite(); send(*loose(), *[key(x, 0, None) for x in m], key(v, 0, None)); time.sleep(.03); send(key(v, 1, None)); time.sleep(.02); send(*[key(x, 1, None) for x in reversed(m)])
 AWAY = (({18}, 115), ({18}, 9), ({18}, 27), ({17}, 27), ({17, 16}, 27))  # alt+f4, alt+tab, alt+escape, ctrl+escape, ctrl+shift+escape: they take the program away from the work, or close it
 def loose(): return [key(v, 1, None) for v in (16, 17, 18, 91, 92) if U.GetAsyncKeyState(v) & 0x8000]  # what somebody happens to hold down
 def taken(h, most=.3):  # has the window dealt with the last key? Between two answers it takes one message out of its queue: ctrl down, the letter down, the letter up

@@ -69,7 +69,7 @@ def worth(s):  # how much a line of a title looks like the way into the game. S:
     if m := re.fullmatch(r'(\d+) ?[x\u00d7] ?(\d+)', q): return 5 - min(int(m[1]) * int(m[2]), 9999) / 1e4  # the smallest board
     if re.search(r'\b(one|1|single) player\b|^solo\b|^one$|\bsingle game\b', q) and not re.search(r'\b(two|2|network|editor)\b', q): return 9.2 if n < 4 else 7
     if BAD.search(q): return 0
-    for p, v in ((r'(start |begin |play )?(a |the )?new game|start (the |a )?game|play (the |a )?game|begin game|lets play|start new', 10), (r'start\b.*|begin\b.*', 9.5), (r'play( \w+){0,2}|new', 9), (r'(\w+ )?(normal|quick|arcade|classic|local|story|easy) game|new \w+ game', 8), (r'continue( \w+)?|resume', 6.5), (r'story|campaign|adventure|arcade|classic|local', 7), (r'skip( \w+)?', 6), (r'(very )?easy|beginner|normal', 5), (r'ok|yes|go|next|enter|ready|attack|fight|battle|race', 5), (r'(level|stage|mission|world|puzzle) (1|one)', 4), (r'game|file', 3.6)):
+    for p, v in ((r'(start |begin |play )?(a |the )?new game|start (the |a )?game|play (the |a )?game|begin game|lets play|start new', 10), (r'start\b.*|begin\b.*', 9.5), (r'play( \w+){0,2}|new', 9), (r'(\w+ )?(normal|quick|arcade|classic|local|story|easy) game|new \w+ game', 8), (r'continue( \w+)?|resume', 6.5), (r'story|campaign|adventure|arcade|classic|local', 7), (r'skip( \w+)?', 6), (r'(switch to|use|play with) (the )?keyboard( mode| controls?)?', 8), (r'(very )?easy|beginner|normal', 5), (r'ok|yes|go|next|enter|ready|attack|fight|battle|race', 5), (r'(level|stage|mission|world|puzzle) (1|one)', 4), (r'game|file', 3.6)):
         if re.fullmatch(p, q): return v
     return 0
 HUD = re.compile(r'\b(score|lives|lines|time left|level|points|moves|removed)\b\W*\d')
