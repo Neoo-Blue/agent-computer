@@ -81,4 +81,6 @@ d = pathlib.Path(tempfile.mkdtemp()); (d / 'a.pdf').write_bytes(b'PK\3\4 not one
 with wave.open(str(d / 'e.wav'), 'wb') as w: w.setparams((1, 2, 8000, 0, 'NONE', '')); w.writeframes(b'\0\0' * 12000)
 check('a file that holds another kind than its ending says', [V.is_it(d / x) for x in ('a.pdf', 'b.txt', 'c.txt', 'd.abc', 'e.wav')] == [False, False, True, True, True])
 check('what is in it, for whoever would look again', (V.told(d / 'c.txt'), V.told(d / 'e.wav'), V.told(d / 'd.abc')) == ('2 lines', '1.5 s of sound', ''), str((V.told(d / 'c.txt'), V.told(d / 'e.wav'), V.told(d / 'd.abc'))))
+c_ = lambda r, n, v='': V.list_of_kinds({'role': r, 'name': n, 'value': v, 'states': []})
+check('in the windows of Windows: neither the heading of the column "Type" nor the names used last', [c_('menubutton', 'Type'), c_('menubutton', '\u7c7b\u578b'), c_('combobox', 'File name:', 'letter.docx'), c_('combobox', 'Save as type:', 'Word Document (*.docx)'), c_('menubutton', 'All Files', 'All Files')] == [False, False, False, True, True])
 print('all right' if not bad else f'{len(bad)} wrong: {bad}'); sys.exit(bool(bad))

@@ -706,6 +706,7 @@ def file_in(a):  # does one of these words name a file that can be looked at: /t
     for x in a:
         f = pathlib.Path(x).expanduser(); f = f if f.is_absolute() else pathlib.Path(L.me().cwd or os.getcwd()) / f; kind = f.suffix[1:].lower(); shows = kind == 'pdf' or V.SORT.get(kind) == 'picture'
         if not re.search(r'[\\/]', x) and not (shows and f.is_file()): continue
+        if by_path(x) != x or not f.is_file() and any(clean(x) in clean(w['title']) for w in windows()): continue  # a program called by its path, or a window with such a title: Budget 12/2026
         if not f.is_file(): raise Fail(f'there is no file {f}', 'NOT_THERE')
         if not shows: raise Fail(f'of a file only a picture or a PDF can be shown as it is. For {f.name}: open "{f}", then look')
         return f
@@ -2542,7 +2543,7 @@ def press(verb, app, name, secs=3, held=''):  # HELD: ctrl, shift or both, as ct
                     if shown_ is not None and shows() == shown_: raise Fail(f'nothing came of "{n["name"]}"', 'NO_EFFECT')
                     if shown_ is None: r += ', but no window has come up'
             if verb == 'click' and not more:
-                if menu and LED[0] and LED[0] != 'larger window': TRAIL[:] = [(s, 'menuitem', w['id'], time.time(), short(w), False, 0) for s in LED[0].split(' > ')]  # it was led there: that is the way to it, and not what was pressed before
+                if menu and LED[0] and LED[0] != 'larger window': TRAIL[:] = [(s, 'menuitem', w['id'], time.time(), short(w), False, 0) for s in LED[0].split('; there is also ')[0].split(' > ')]  # it was led there: that is the way to it, and not what was pressed before
                 trod(w, n, bool(menu), came)
             if verb == 'click' and LED[2]: fold_back(w, n['role'] in ('checkbox', 'radiobutton'))
             elif verb == 'click' and not menu and n['role'] in ('checkbox', 'switch', 'togglebutton') and not IN_PY[0] and not untold(n):  # one click switches it on, the next one off: it is told how it stands now
@@ -4021,7 +4022,11 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
             if q[0] == 'name':
                 try: why = named(v, cs, q[1])
                 except Fail as x: why = str(x)
-                if why: v['id'] in had or H.press(v['hwnd'], 'escape'); H.settle(.05, .6); return why
+                if why:  # the window that was opened for this goes again. The first escape may only fold up its list
+                    for _ in range(3):
+                        if v['id'] in had or not any(u['id'] == v['id'] for u in windows()): break
+                        H.press(v['hwnd'], 'escape'); H.settle(.05, .6)
+                    return why
                 begun = True
                 if page: v = top(); own_press('click', v, V.asks(v['title'], controls(v), True)[1], {})
                 else: take('key', [v['id'], 'return'], 3)
@@ -4036,7 +4041,8 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
         v = window(app); k = map_of(key_of(v))
         if NAT and not WIN and not k.get('items') and not a_dialog(v) and short(v) not in BROWSERS: walked(v, 8); k = map_of(key_of(v))  # nobody has learned it yet
         out = [('click', ' > '.join(x)) for x in V.ways(commands_of(k), e)[:4]]
-        if not any(re.fullmatch(V.SAVE_AS, V.bare(x.split(' > ')[-1])) for _, x in out): out.insert(sum(V.fits(x.split(' > ')[-1], e) > 0 for _, x in out), ('key', 'cmd+shift+s' if MAC else 'f12' if short(v) in ('winword', 'excel', 'powerpnt') else 'ctrl+shift+s'))
+        if WIN or any(re.fullmatch(V.SAVE_AS, V.bare(x.split(' > ')[-1])) for _, x in out): out = [x for x in out if not re.fullmatch(V.SAVES + '|save (project|document|file|image|picture)', V.bare(x[1].split(' > ')[-1]))]  # what has a name already is written over by the plain Save, without a question
+        if not any(re.fullmatch(V.SAVE_AS, V.bare(x.split(' > ')[-1])) for _, x in out): out.insert(sum(V.fits(x.split(' > ')[-1], e) > 0 for _, x in out), ('key', 'cmd+shift+s' if MAC else 'f12' if short(v) in ('winword', 'excel', 'powerpnt', 'mspaint') else 'ctrl+shift+s'))
         return out
     todo = [None]; no = []; tries = 1; last = False
     for i, way in enumerate(todo):  # first of all: is its window open already? At the end once more where the list did not name this kind

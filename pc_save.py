@@ -69,6 +69,8 @@ def only_sifts(c): v = str(c.get('value') or c.get('name') or ''); return bool(r
 def list_of_kinds(c):  # may this be the list in which the kind of the file is chosen? One of folders, of encodings or of units is none
     if c['role'] not in ('combobox', 'menubutton') or 'disabled' in (c.get('states') or []): return False
     s, v = bare(c.get('name')), str(c.get('value') or c.get('name') or '')
+    if c['role'] == 'menubutton' and not c.get('value') and re.fullmatch(r'(item |file )?types?|typ|tipo|\u7c7b\u578b|\u985e\u578b|\u7a2e\u985e|\uc720\ud615', s): return False  # the heading of a column in the list of files: Windows lets one sift by it
+    if re.fullmatch(r'(file ?|object ?)?names?|dateiname|nom( (du|de) fichier)?|nombre( de (archivo|fichero))?|nome( (do arquivo|do ficheiro|file|del file))?|\u6587\u4ef6\u540d|\u6a94\u6848\u540d\u7a31|\u30d5\u30a1\u30a4\u30eb\u540d|\ud30c\uc77c \uc774\ub984', s): return False  # the names that were used last, each with its ending
     return not re.search(r'look in|save in|folder|places|encoding|line end|units?$|zoom', s) and bool(re.search(r'\b(type|format|kind|filter|dateityp|formato?|tipo)\b|\u7c7b\u578b|\u683c\u5f0f|\u5f62\u5f0f', s) or re.search(r'\*?\.\w{2,9}\b', v) or ANY.search(v) or re.search(r'\b(files|documents|graphics|image|microsoft|spreadsheets)\b', v, re.I))
 PART = re.compile(r'((the|current|only|just) )*(selection|selected|marked|highlighted|auswahl|ausgew\xe4hlt|s\xe9lection|selecci|selezion)|\u9009\u4e2d|\u9009\u5b9a|\u6240\u9009|\u9078\u629e', re.I)
 ALL = ('all|everything|alles?|tout|todo|tutto|\u5168\u90e8|\u6240\u6709|\u5168\u3066|\u3059\u3079\u3066', r'(all|every|(the )?(whole|entire)|complete|alle|tou(te)?s|tod[oa]s|tutt[ei]) .+', 'page|document|workbook|drawing')
@@ -129,7 +131,7 @@ def told(f):
         if e == 'wav':
             import wave
             with wave.open(str(f)) as w: return f'{w.getnframes() / w.getframerate():.1f} s of sound'
-        if e in ('txt', 'csv', 'tsv', 'md'): return some(len(f.read_text('utf-8', 'replace').splitlines()), 'line')
+        if e in ('txt', 'csv', 'tsv', 'md') and f.stat().st_size < 2e7: return some(len(f.read_text('utf-8', 'replace').splitlines()), 'line')
         if zipfile.is_zipfile(f):
             with zipfile.ZipFile(f) as z:
                 names = z.namelist(); n = lambda rx: sum(bool(re.search(rx, x)) for x in names); x = z.read('content.xml').decode('utf-8', 'replace') if 'content.xml' in names else ''; k = lambda rx: len(re.findall(rx, x))

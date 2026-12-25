@@ -1051,7 +1051,7 @@ class Game:
                 if not again or told or t.now() > end - 1: break  # a sentence has said which key begins: then it has begun
                 t.wait(.5); s.words_at = s.small(); lines = t.read(); again = False; continue  # the next page may still be fading in
             sure, how, what, words = c[0]; hit = False; often[P.read_right(words)] += 1; told = how == 'key' and sure >= 12
-            for h, w in [(how, what)] if how == 'key' else [*([('key', m_[1].lower())] if (m_ := re.match(r'\W*[-:=)]\W*([A-Za-z])', words)) else []), *((how, what), ('walk', what))[::-1 if s.deaf else 1], *([('key', words.strip()[0].lower())] if words.strip()[:1].isalpha() else []), ('key', 'enter'), ('key', 'space')]:  # some menus only listen to the keys, and some to the letter with which an entry begins. Before "- single player" there stands one that was too small to be read
+            for h, w in [(how, what)] if how == 'key' else [*([('key', m_[1].lower())] if (m_ := re.match(r'\W*[-:=)]\W*([A-Za-z])', words)) else []), *((how, what), ('walk', what))[::-1 if s.deaf else 1], *([('key', words.strip()[0].lower())] if words.strip()[:1].isalpha() else []), *(() if P.asks(lines) else (('key', 'enter'), ('key', 'space')))]:  # some menus only listen to the keys, and some to the letter with which an entry begins. Before "- single player" there stands one that was too small to be read
                 if h == 'walk':
                     if (there := s.walk_to(what, lines)) is None: break  # the mark goes round, and it is not to be seen where it is: whatever is pressed now may be "Quit"
                     if not there: continue
@@ -1138,6 +1138,8 @@ class Game:
         if len(f) < 3: return None
         D = np.abs(np.array(f)[:, None] - np.array(f)[None]).max(2); d = np.array([np.median(np.delete(D[i], i)) for i in range(len(f))]); i = int(d.argmax()); rest = np.delete(np.delete(D, i, 0), i, 1); return i if d[i] > 60 and float(np.percentile(rest, 90)) < .5 * d[i] else None
     def blind(s, what, least=.02):  # nothing says how it begins: what most games begin with
+        import pc_past as P
+        if what[0] != 'menu' and P.asks(getattr(s, 'lines', ())): s.say('it shows terms or an offer: that is for the person to decide'); return 0
         how, w = what; was = s.small(); size = s.t.size()
         if how == 'menu': w()
         elif how == 'key': s.t.tap(w)
@@ -1181,7 +1183,8 @@ class Game:
         n and s.settle(1.5); return tries
     def goes(s, tries):  # True: somebody has said how it goes on
         import pc_past as P
-        s.helped and s.led(); s.here = s.t.which() if hasattr(s.t, 'which') else None; begun = s.t.now(); s.stage = 'learns'; m = s.mind = Mind(s.t, s.keys, s.good, s.bad); s.old and s.old.get('mind') and m.recall(s.old['mind']); m.knack = (s.old or {}).get('falls'); s.cells_seen(m); drills = idle = checks = 0; heard = 0; tried_ = False; still = lost = None; read = -9.0
+        left = not s.helped and not s.began and P.asks(getattr(s, 'lines', ())) and s.stands(); s.helped and s.led(); s.here = s.t.which() if hasattr(s.t, 'which') else None; begun = s.t.now(); s.stage = 'learns'; m = s.mind = Mind(s.t, s.keys, s.good, s.bad); s.old and s.old.get('mind') and m.recall(s.old['mind']); m.knack = (s.old or {}).get('falls'); s.cells_seen(m); drills = idle = checks = 0; heard = 0; tried_ = False; still = lost = None; read = -9.0
+        if left: s.stage = 'waits for you'; return False  # terms or an offer: trying out the keys could agree to them
         def nobody():  # True: here the pupil comes to its end
             nonlocal idle, tried_
             if s.helped: return
