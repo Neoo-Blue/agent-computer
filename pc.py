@@ -5386,14 +5386,16 @@ SPOTS = re.compile(r'(?m)^\??\s?(click|double|right|drag|hover|scroll)\s.*?\s"?(
 OPENS_ = re.compile(r'(\s*(\[[^\]\n]*\]|#[^\n]*)\s*\n)*\??\s?open\b')
 LATEST = [0]
 def unlike(t): LATEST[0] = t = t if t > LATEST[0] else LATEST[0] + .001; return t  # a job is known by the moment it began, and two of them may begin within one tick of the clock
-def got_done(kind, text, apps, went=True):  # a piece of a job has been done: it is kept with the pieces before it, and offered when the program is opened the next time
+INNER = {}  # who is in the middle of a list of steps -> what the small programs in it have done. They are kept with the list, each in its place: kept by themselves as well they would be done twice the next time
+def got_done(kind, text, apps, went=True, on=False):  # a piece of a job has been done: it is kept with the pieces before it, and offered when the program is opened the next time. ON: it goes on in the same call, so it is no other job
     who = L.me().agent; now = time.time(); d = DOING.get(who)
+    if who in INNER: INNER[who].append((kind, text, list(apps), went)); return
     if d and d.get('again'): d['at'] = now; return  # the same job with other content: it is kept already
     import pc_again as A
     text = A.without_secrets(kind, text.strip('\n'))
     for s in HIDDEN.get(who, ()):
         if len(s) > 2: text = text.replace(s, A.KEPT_OUT)
-    if d and d['apps'] and not d.get('cut'):  # is this another job? Two of them kept as one would both be done again, the letter and the mail that was sent after it
+    if d and d['apps'] and not d.get('cut') and not on:  # is this another job? Two of them kept as one would both be done again, the letter and the mail that was sent after it
         form = A.blanks([[kind, text]])[1] if kind == 'do' and text.count('\n') > 1 else None; same_ = form and any(k == 'do' and A.blanks([[k, t]])[1] == form for k, t in d['parts'])  # the same steps with other content: the next job of this kind
         page_ = lambda u: (q_ := urllib.parse.urlsplit(u if '://' in u else 'https://' + u)) and (q_.hostname, q_.path.strip('/')); again_ = kind == 'web' and (u_ := opens_page(text)) and any(page_(u_) == page_(opens_page(t)) for k, t in d['parts'] if k == 'web' and opens_page(t)); webs = any(a.startswith('web_') for a in (*apps, *d['apps']))  # the same page from the beginning: the first try did not lead there. And a job on websites may go from one to the next
         if again_: d = DOING[who] = {'at': now, 'began': unlike(now), 'apps': {}, 'want': d['want'], 'parts': []}
@@ -5576,21 +5578,32 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
             noted_()  # after what was done before has been told: that begins a new job
             if k['sequences']: print('learned before (pc know shows the steps):\n' + '\n'.join('  ' + line_for(x, n, q) for x, q in list(k['sequences'].items())[:15]))
     elif c == 'do':
-        TAKEN.clear(); said = written(pathlib.Path(a[0])) if a else heard(); steps_ = script(said); windows(); whole_ = [t for g in parts(steps_) for _, s in g for t in s]; twins = bool(re.search(r'^\s*\[[^\]]*[:#]', said, re.M)); t_ = time.time()
+        TAKEN.clear(); said = written(pathlib.Path(a[0])) if a else heard(); steps_ = script(said); windows(); whole_ = [t for g in parts(steps_) for _, s in g for t in s]; twins = bool(re.search(r'^\s*\[[^\]]*[:#]', said, re.M)); t_ = time.time(); me_ = L.me().agent; INNER[me_] = []
         def keep_job(did, went):  # what was really done is kept, step by step, also when it stopped half way: the rest of it comes with the next pc do
             apps_ = []
             for x in dict.fromkeys(t[1] for t in did if len(t) > 1 and t[0].lstrip('?') in STEPS | {'open'}):
                 try: apps_.append(key_of(OPENED.get(x) or window(x)))
                 except Fail: pass
             lists_ = {tuple(str(y).lstrip('?') if not k else str(y) for k, y in enumerate(x[:3])) for x in load(LAST, []) if len(x) > 3 and x[-1] in ('treeitem', 'option', 'listitem', 'row', 'cell')}
-            got_done('do', said if twins and went else lines_of(did, {i for i, x in enumerate(did) if x[0].lstrip('?') in ('click', 'double') and tuple(str(y).lstrip('?') if not k else str(y) for k, y in enumerate(x[:3])) in lists_}), [x for x in dict.fromkeys(apps_) if x not in OF_WINDOWS and not x.startswith('web_')][:3], went)
+            own_ = INNER.pop(me_, []); apps_ = [x for x in dict.fromkeys(apps_) if x not in OF_WINDOWS and not x.startswith('web_')][:3]; row_ = []; on_ = [False]
+            def keep(kind, text, apps, went): got_done(kind, text, apps, went, on_[0]); on_[0] = True
+            def steps_so_far(went):
+                if row_: keep('do', lines_of(row_, {i for i, x in enumerate(row_) if x[0].lstrip('?') in ('click', 'double') and tuple(str(y).lstrip('?') if not k else str(y) for k, y in enumerate(x[:3])) in lists_}), apps_, went); row_.clear()
+            if twins and went: keep('do', said, apps_ + [x for q in own_ for x in q[2] if x not in apps_], went); return  # several parts at the same time are kept as they were written
+            for x in did:
+                q = next((q for q in own_ if q[0] == x[0].lstrip('?')), None)
+                if q: steps_so_far(True); own_.remove(q); keep(*q)
+                else: row_.append(x)
+            steps_so_far(went); [keep(*q) for q in own_]
         try: perform(steps_)
         except Fail:
             r_ = max((x for x in rests().values() if x['who'] == asker() and x['at'] > t_), key=lambda x: x['at'], default=None); did = list(whole_)
             for x in reversed([s for s in r_['steps'] if s[0] != '['] if r_ else did[:]):
                 if (i := next((i for i in range(len(did) - 1, -1, -1) if [str(y) for y in did[i]] == [y['text'] if isinstance(y, dict) else str(y) for y in x]), None)) is not None: del did[i]
-            did and keep_job(did, False); raise
-        keep_job(whole_, True); files_told(whole_, t_); print('worth keeping? pc save APP NAME "what it does" x=VALUE')
+            (did or INNER.get(me_)) and keep_job(did, False); raise
+        else: keep_job(whole_, True)
+        finally: INNER.pop(me_, None)
+        files_told(whole_, t_); print('worth keeping? pc save APP NAME "what it does" x=VALUE')
     elif c == 'save':
         w = window(a[0]); app, name, about, b = key_of(w), a[1], a[2], blanks(a[3:]); s = []; roles = []; used = set(); past = load(PAST, []); r = next((x for x in a[3:] if re.fullmatch(r'\d+(-\d+)?(,\d+(-\d+)?)*', x)), None)
         pick_ = [i for q in r.split(',') for i in range(int(q.split('-')[0]), int(q.split('-')[-1]) + 1)] if r else []

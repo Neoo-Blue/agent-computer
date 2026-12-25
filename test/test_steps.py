@@ -1016,6 +1016,17 @@ if pc.WIN:
     sys32 = os.path.join(os.environ['SystemRoot'], 'System32'); check('which programs live in a terminal', [pc.in_console(os.path.join(sys32, n)) for n in ('cmd.exe', 'where.exe', 'notepad.exe', 'mmc.exe', 'nothing.exe')], [True, True, False, False, False]); check('one that only opens a console: the console is meant', [str(pc.leads_to(os.path.join(sys32, n))).lower().split('\\')[-1] for n in ('dcomcnfg.exe', 'control.exe', 'notepad.exe', 'mmc.exe')], ['comexp.msc', 'none', 'none', 'none'])
     reset(); H.apps = staticmethod(lambda: [('Notes', 'notes')]); check('and no website', pc.program_of('certmgr.msc')[0], 'certmgr'); pc.store(pc.NAMES, {'photos': 'onedrive.app'}); check('nor is a program whose file is called like one', pc.program_of('photos')[0], 'onedrive-app'); pc.NAMES.unlink(missing_ok=True); pc.MENU.unlink(missing_ok=True)
 
+# small programs inside a list of steps are kept once, each between the steps around it: kept by themselves as well, a drawing on a website was drawn twice the next time
+pc.DOING.clear(); reset(Window('notes.exe', 'list - Notes', Control('document', 'Text', 60, 'x'))); was_ = pc.perform
+def inner_(steps): pc.got_done('web', 'new_tab("https://shop.example/a"); wait_for_load()\nfill("Name", "Ann Miller from the third floor of the house")', ['web_shop.example']); pc.got_done('py', 'ws = 1\nprint("and a line that is long enough to be kept")', [])
+pc.perform = inner_; text_ = 'open notes\ntype notes "one line that is long enough to be kept with the others"\nweb <<END\nnew_tab("https://shop.example/a"); wait_for_load()\nfill(3, "Ann Miller from the third floor of the house")\nEND\nkey notes ctrl+s\npy <<END\nws = 1\nprint("and a line that is long enough to be kept")\nEND\nwait notes saved'; pc.main(['do'], text_)
+d_ = pc.DOING[pc.L.me().agent]; check('steps, a page, steps, a program, steps', ([k for k, _ in d_['parts']], 'fill("Name"' in d_['parts'][1][1], 'web <<' in str(d_['parts']), 'web_shop.example' in d_['apps'], pc.INNER), (['do', 'web', 'do', 'py', 'do'], True, False, True, {}))
+def broke_(steps): inner_(steps); raise pc.Fail('step 3 of 4 stopped')
+pc.DOING.clear(); pc.perform = broke_
+try: pc.main(['do'], text_)
+except pc.Fail: pass
+check('what a program in it had done is kept when it stops half way', ([k for k, _ in pc.DOING[pc.L.me().agent]['parts']], pc.INNER), (['web', 'py'], {})); pc.perform = was_; pc.DOING.clear()
+
 # what breaks is told as what it is: words that are missing with the lines of the help about this command, a mistake of our own with its place. Never the whole help
 import re
 def told_(f, c):
