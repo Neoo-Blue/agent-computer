@@ -43,7 +43,7 @@
   pc web-as windows|mac|linux|real      which system websites are told this is
   pc popups [on|off]         what was closed by itself: popups nobody asked for, always with "later" or "not now"
   pc library [on|ask|read|off|URL]   the public library: what others learned comes from there, what you learn goes there. on: always share, ask: ask the person, read: only take
-  pc pointer on|off          the blue pointer that shows where something is being done; one in another colour for everybody who works at the same time
+  pc pointer on|off|film     the blue pointer that shows where something is being done; one in another colour for everybody who works at the same time. film: larger, and seen in recordings of the screen
   pc wake                    wake the screen; opens it when it has no password
   pc system                  this computer and how its system works: settings, installing, where files and settings lie, what is dangerous. Read it before you change anything outside a program
   pc yolo on|off             on: nothing asks the person        pc allowed   what the person has allowed; pc allowed none takes it back
@@ -77,11 +77,12 @@ if os.environ.get('PC_NATIVE') != 'off':
     except (ImportError, OSError, AttributeError) as e: print(f'(slower than it could be: {e!r})', file=sys.stderr)
 def net(u, data=None, secs=5, **more): import urllib.request as r; return r.urlopen(r.Request(u, data, **more), timeout=secs)
 STILL_ = ROOT / 'pointer-off'  # the person does not want to see the drawn pointer
+FILMED = ROOT / 'pointer-film'  # the screen is being recorded, and the pointer is to be seen in it: otherwise it is left out of every picture of the screen
 def shown():  # a pointer that glides after the mouse, so that the person sees what is being done, and by whom. Nobody waits for it
     if not NAT: return
     try: import pc_show as S
     except (ImportError, SyntaxError, OSError, AttributeError): return
-    S.SEEN[0] = H.EYE[3] = bool(os.environ.get('PC_FILM')); H.WATCH[0] = None if STILL_.exists() or os.environ.get('PC_HANDS') == 'off' else lambda points, click: S.tell(L.me().slot, points, click)
+    S.SEEN[0] = H.EYE[3] = bool(os.environ.get('PC_FILM') or FILMED.exists()); H.WATCH[0] = None if STILL_.exists() or os.environ.get('PC_HANDS') == 'off' else lambda points, click: S.tell(L.me().slot, points, click)
 LATE = {}; KEPT = {}  # LATE: what is still to be written. KEPT: files as they were last read, with the time and size they had then
 def load(f, d):
     try:
@@ -5707,8 +5708,9 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
         print('closing popups by itself is ' + ('off' if NOPOP.exists() else 'on')); [print(f"{p['at']}  {p['program']}: {p['window']}  pressed \"{p['pressed']}\"") for p in load(CLOSED, [])[-15:]]
     elif c == 'pointer':
         if a[:1] == ['off']: STILL_.touch()
-        elif a[:1] == ['on']: STILL_.unlink(missing_ok=True)
-        print('the drawn pointer is ' + ('off' if STILL_.exists() else 'on'))
+        elif a[:1] in (['on'], ['film']): STILL_.unlink(missing_ok=True)
+        if a: FILMED.touch() if a[0] == 'film' else FILMED.unlink(missing_ok=True)
+        print('the drawn pointer is ' + ('off' if STILL_.exists() else 'on, larger, and to be seen in recordings of the screen' if FILMED.exists() else 'on'))
     elif c == 'system': from pc_system import page; print(page())
     elif c == 'wake':
         look = lambda: ('locked' if H.locked() else 'unlocked') if NAT else ((ad('status') or {}).get('session') or {}).get('state', 'unknown')
