@@ -457,7 +457,7 @@ SHUTS = re.compile(r'\W*(close( ad)?|skip( ads?)?|dismiss|no,? thanks|continue t
 FIELD = '''(lock=>{const k=devicePixelRatio,W=innerWidth,H=innerHeight,AD=/doubleclick|googlesyndication|googleads|adservice|adnxs|amazon-adsystem|taboola|outbrain|criteo|2mdn|adform|pubmatic|rubicon/,c=[];
 const seen=e=>{for(let p=e;p&&p.nodeType==1;p=p.parentElement){const s=getComputedStyle(p);if(s.visibility=='hidden'||s.display=='none'||+s.opacity<.05)return false}return !(+getComputedStyle(e).zIndex<0)};
 const look=(d,dx,dy,up)=>{for(const e of d.querySelectorAll('canvas,iframe,frame,embed,object')){const q=e.getBoundingClientRect(),r={left:q.left+dx,top:q.top+dy,right:q.right+dx,bottom:q.bottom+dy,width:q.width,height:q.height};if(r.width<150||r.height<60||r.width*r.height<.02*W*H||!seen(e))continue;
-if(/FRAME/.test(e.tagName)){let h='',i=null;try{h=new URL(e.src,location.href).hostname}catch(x){}if(AD.test(h)||/google_ads|aswift/.test(e.id)||r.width*r.height<.1*W*H)continue;try{i=e.contentDocument}catch(x){}if(i&&i.body){const n=c.length;look(i,r.left+e.clientLeft,r.top+e.clientTop,up||e);if(c.length>n)continue}}c.push([up||e,r,r.width*r.height])}};
+if(/FRAME/.test(e.tagName)){let h='',i=null;try{h=new URL(e.src,location.href).hostname}catch(x){}if(AD.test(h)||/google_ads|aswift/.test(e.id)||r.width*r.height<.1*W*H)continue;try{i=e.contentDocument}catch(x){}if(i&&i.body){const n=c.length;look(i,r.left+e.clientLeft,r.top+e.clientTop,up||e);if(c.length>n)continue}}c.push([up||e,r,r.width*r.height,/FRAME/.test(e.tagName)])}if(!up&&c.some(x=>!x[3]))for(let i=c.length;i--;)if(c[i][3])c.splice(i,1)};  // a drawing before anything that comes from elsewhere: a list that only looks like games may be larger
 const box=e=>{const q=e.getBoundingClientRect();return[e,{left:q.left,top:q.top,right:q.right,bottom:q.bottom,width:q.width,height:q.height},q.width*q.height]},fits=x=>x[1].width>=150&&x[1].height>=60&&x[2]>.02*W*H&&x[2]<.92*W*H&&seen(x[0]);
 const other=()=>{for(const e of document.querySelectorAll('canvas')){for(let p=e.parentElement;p&&p!==document.body;p=p.parentElement)if(fits(box(p))){if((p.innerText||'').length<600)c.push(box(p));break}}
 if(!c.length)for(const e of document.querySelectorAll('[id],[class]'))if([e.id,...String(e.getAttribute('class')||'').split(/\\s+/)].some(n=>/^(the|main|js)?[-_]?(game|board|field|stage|arena|play(field|ground|area)?)[-_]?(area|container|board|field|canvas|wrapper|window|screen|box|frame|grid)?$/i.test(n))){const x=box(e);if(fits(x)&&(e.innerText||'').length<600)c.push(x)}};  // the drawing is put there only when the game begins; or the game is made of plain boxes, and what holds them is called after it
@@ -467,6 +467,7 @@ let l=r.left,t=r.top,R=r.right,B=r.bottom;for(const x of c.slice(1)){const q=x[1
 l=Math.max(0,l);t=Math.max(0,t);R=Math.min(W,R);B=Math.min(H,B);return R-l>100&&B-t>50?{box:[l*k,t*k,R*k,B*k],page:[W*k,H*k]}:{page:[W*k,H*k]}})'''  # where a page draws by itself: the game is there, and all around it stand its rules, lists and advertisements. LOCK: the page is held, for the same keys that move a figure would push it away
 BUTTONS = '''(()=>{const k=devicePixelRatio,o=[];for(const e of document.querySelectorAll('button,[role=button],input[type=button],input[type=submit],a,[onclick],summary')){const r=e.getBoundingClientRect();if(r.width<8||r.height<8||r.bottom<0||r.top>innerHeight)continue;const s=getComputedStyle(e);if(s.visibility=='hidden'||+s.opacity<.05||e.disabled)continue;
 if(e.tagName=='A'&&e.href&&!/^(#|javascript:)/i.test(e.getAttribute('href')||'')&&e.href.split('#')[0]!=location.href.split('#')[0])continue;const n=(e.innerText||e.value||e.getAttribute('aria-label')||e.title||'').trim().replace(/\\s+/g,' ');if(n&&n.length<41)o.push([n,r.left*k,r.top*k,r.right*k,r.bottom*k])}return{b:o.slice(0,60),h:innerHeight*k}})()'''  # what can be pressed on a page and leads nowhere else
+if MAC: FIELD, OF_OTHERS, BUTTONS = (q.replace('devicePixelRatio', '1') for q in (FIELD, OF_OTHERS, BUTTONS))  # there a window is measured in points of the page
 def own_field(w):  # that place in points of the window: (left, top, width, height). The whole page where it draws nothing. None: it is no page of pc's own browser
     if not (t := own_tab(w)) or not (g := asked_page(t, FIELD + '(true)')): return None
     h = w['hwnd']; f = H.frame(h); r = H.W.RECT(); o = H.W.POINT(); H.U.GetClientRect(H.H(h), H.C.byref(r)); H.U.ClientToScreen(H.H(h), H.C.byref(o)); W_, T_ = g['page']; x, y = o.x - f[0], o.y - f[1] + r.bottom - round(T_); a, b, c, d = g.get('box') or (0, 0, W_, T_); return round(x + a), round(y + b), round(c - a), round(d - b)
@@ -482,6 +483,9 @@ def shut_advert(w):  # an advertisement that lies over the whole page of pc's ow
             time.sleep(.3); return not asked_page(t, W.OVER)
     return False
 def own_adverts(t): return asked_page(t, OF_OTHERS) or []  # as adverts(), for a page of pc's own browser: counted from the corner of the page
+def page_corner(w, t):  # where in the window that corner is. None when the page does not answer
+    if not (h_ := asked_page(t, 'innerHeight*devicePixelRatio')): return None
+    h = w['hwnd']; f = H.frame(h); r = H.W.RECT(); o = H.W.POINT(); H.U.GetClientRect(H.H(h), H.C.byref(r)); H.U.ClientToScreen(H.H(h), H.C.byref(o)); return o.x - f[0], o.y - f[1] + r.bottom - round(h_)
 def asked_page(t, code, method='Runtime.evaluate', **more):  # one question to a page of pc's own browser, beside whoever is at work in it
     import pc_web as W
     try:
@@ -892,7 +896,7 @@ def answered(a, text, want):  # a call whose answer is a picture: what was print
     finally: l.out, l.err = out, err; pics, l.pics = l.pics, None
     said = said.getvalue()
     if not pics: print(said, end='', file=sys.stderr if code else sys.stdout); return code
-    in_ = bool(os.environ.get('PC_SEES')); space_ = K.room(begun); f = TMP / f'look-{int(time.time() * 1000)}.jpg'; im, places = lend(lambda: K.sheet([p[:3] for p in pics], said if in_ else '', bool(code), os.environ.get('PC_BEFORE', '') if in_ else '', space_, f.with_suffix('.txt'))); new = {}
+    in_ = bool(os.environ.get('PC_SEES')); space_ = K.room(begun); f = TMP / f'look-{int(time.time() * 1000)}.jpg'; im, places = lend(lambda: K.sheet(pics, said if in_ else '', bool(code), os.environ.get('PC_BEFORE', '') if in_ else '', space_, f.with_suffix('.txt'))); new = {}
     for (pic, _, _, own), q in zip(pics, places):
         for id_, size, x, y, kind in own: new.setdefault(id_, {'size': size}).setdefault(kind, []).append([*q, x, y, pic.width / (q[2] - q[0])])
     had = load(VIEWS, {})
@@ -5699,24 +5703,44 @@ def py(code):  # a small program with the same words, for what has to look and a
         WANT: 'stop', or what somebody who sees the picture knows better: click=320,240 or key=enter (how it begins: a place in the picture), good=3,#ffcc00 bad=5 (numbers from the picture, or colours), keys="x ctrl", and in words what is to be looked up."""
         import pc_learn as N
         t0 = time.perf_counter(); hint, rest = {}, []; whole, app = app, NAT and webhost(app) or app  # playsnake.org/play: it goes by its website from now on
-        for x in shlex.split(want): k, _, v = x.partition('='); (hint.update({k: v}) if v and k in ('good', 'bad', 'keys', 'click', 'key', 'paddle', 'ball', 'by', 'runner', 'jump', 'duck') else rest.append(x))
+        for x in shlex.split(want): k, _, v = x.partition('='); (hint.update({k: v}) if v and k in ('good', 'bad', 'keys', 'click', 'key', 'paddle', 'ball', 'by', 'runner', 'jump', 'duck', 'snake') else rest.append(x))
+        if rest and rest[0] in ('snake', 'paddle', 'runner'): hint[rest[0]] = 'yes'; rest = rest[1:]
         want = ' '.join(rest); those = lambda v: [tuple(int(x[i:i + 2], 16) for i in (0, 2, 4)) if len(x) == 6 else int(x) for x in re.findall(r'#?([0-9a-fA-F]{6}|\d+)\b', v or '')]; good, bad = those(hint.get('good')), those(hint.get('bad'))
         lead_ = [('click', tuple(int(v) for v in re.findall(r'\d+', hint['click'])[:2]))] if len(re.findall(r'\d+', hint.get('click', ''))) > 1 else []; lead_ += [('key', hint['key'].lower())] if hint.get('key') else []
-        on = next((j for j in reversed(going()) if j.name in ('mind', 'paddle', 'runner') and getattr(j, 'app', None) == app), None); was_ = on and on.f.__self__; on = on if on and on.alive else None
-        def quickly(me, j):  # how a paddle or a runner stands
-            for _ in range(80):
-                if not j.alive or getattr(me, 'by', None) and me.log and len(me.log) > 1 or getattr(me, 'flight', None): break
+        on = next((j for j in reversed(going()) if j.name in ('mind', 'paddle', 'runner', 'snake') and getattr(j, 'app', None) == app), None); was_ = on and on.f.__self__; on = on if on and on.alive else None
+        def there_():  # the window of the game, opened if it is not
+            nonlocal app
+            try:
+                w = mine(app)
+                if NAT and webhost(app):  # in pc's own browser, and the very page that was asked for: no tab of the person's is played in, and no other game of the same website
+                    p_ = lambda u: urllib.parse.urlsplit(u if '://' in u else 'https://' + u).path.strip('/')
+                    if w['pid'] != browser_pid() or p_(whole) and not p_(page_in(w)).startswith(p_(whole)): raise Fail('another page')
+            except Fail:
+                if NAT and webhost(app):
+                    say_, at_ = here_too(whole); print(say_)
+                    if at_ != webhost(app): print(f'(it goes by {at_}: pc play {at_})'); app = at_
+                    w = mine(app)
+                else:
+                    print(opened([app])); w = OPENED.get(app) or mine(app)
+                    try: answers(w); w = main_of(gone_past(w))
+                    except Fail as e: print(f'({e})')
+            if NAT and H.U.IsIconic(w['hwnd']): H.front(w['hwnd']); near_.pop(app, None); w = mine(app)  # one that fills the screen puts itself away as soon as anything else has the cursor for a moment
+            return w
+        def quickly(me, j):  # how a paddle, a runner or a snake stands
+            for _ in range(200 if 'yes' in hint.values() else 80):
+                if not j.alive or getattr(me, 'by', None) and me.log and len(me.log) > 1 or getattr(me, 'flight', None) or getattr(me, 'cell', None): break
                 wanted(); L.aside(time.sleep, .05)
             L.aside(time.sleep, .5); j.heard = 1e9; print(f'{time.perf_counter() - t0:.1f} s: ' + me.state() + '\n' + '; '.join(f'{t:g} s {x}' for t, x in list(me.log)[-8:])); print('it stopped: ' + j.why if j.why else f'It plays on by itself while you think. pc play {app}: how it stands, with a picture. pc play {app} stop'); me.looked = p_ = me.last if me.last is not None else me.t.look(); show(__import__('numpy').asarray(p_), app, points=True)
-        if hint.get('paddle') or hint.get('runner'):  # somebody who sees the picture has said what kind of game it is, and which figure is the own one
+        if hint.get('paddle') or hint.get('runner') or hint.get('snake'):  # somebody who sees the picture has said what kind of game it is, and which figure is the own one
+            there_()
             at_ = lambda v: tuple(int(int(q) * getattr(was_, 'scale', (1, 0, 0))[0]) for q in re.findall(r'\d+', v or '')[:2]) or None; mine(app); keys_ = lambda v: re.sub(r'[+,/]', ' ', v or '').strip()
-            saw = getattr(was_, 'looked', None); me = paddle(app, at_(hint['paddle']), at_(hint.get('ball')), keys_(hint.get('by')), saw) if hint.get('paddle') else runner(app, at_(hint['runner']), hint.get('jump') or 'space', hint.get('duck') or '', saw); j = GOING[-1]; j.app = app; quickly(me, j); return
+            saw = getattr(was_, 'looked', None); me = paddle(app, at_(hint['paddle']), at_(hint.get('ball')), keys_(hint.get('by') or hint.get('keys')), saw) if hint.get('paddle') else snake(app, keys_(hint.get('keys'))) if hint.get('snake') else runner(app, at_(hint['runner']), hint.get('jump') or 'space', hint.get('duck') or '', saw); j = GOING[-1]; j.app = app; quickly(me, j); return
         if on and on.name != 'mind':
             if want == 'stop': print(was_.state()); stop(on.name); print('it was stopped'); return
             for h, v in lead_: k_ = getattr(was_, 'scale', (1, 0, 0))[0]; q_ = was_.last; was_.t.tap(v) if h == 'key' else was_.t.click(getattr(q_, 'x', 0) + v[0] * k_, getattr(q_, 'y', 0) + v[1] * k_); L.aside(time.sleep, .4)
             quickly(was_, on); return
         g = on and was_
-        kind_ = f'You see what kind of game it is. A ball and a paddle: pc play {app} paddle=X,Y (a place on yours in this picture). A figure that runs by itself and has to leap: pc play {app} runner=X,Y jump=space duck=down. Both play at once and well.'
+        kind_ = f'You see what kind of game it is. A ball and a paddle: pc play {app} paddle (keys="q a" if you know them). A figure that runs by itself and has to leap: pc play {app} runner jump=space duck=down. A line that goes from cell to cell and grows by what it eats: pc play {app} snake. They play at once and well, and find their figure themselves; when it is the wrong one, paddle=X,Y or runner=X,Y, a place on it in this picture.'
         def answer(j, g, end, sure, first=False):  # waits until it plays, and tells how it stands. FIRST: whoever sees that it has begun may know what kind of game it is
             learns = None
             while j.alive and time.perf_counter() < end and not (g.board or g.stage == 'plays' and g.t.now() - g.since > sure):
@@ -5730,27 +5754,13 @@ def py(code):  # a small program with the same words, for what has to look and a
             else:
                 im = g.shown(); there = [f'"{w[:40]}" {x},{y}' for w, x, y in g.stands_there()[:14]]
                 print(('It has begun, and is finding out by itself what follows the keys' if first and g.stage == 'learns' and j.alive else 'It does not play yet, and goes on trying' if j.alive else 'It does not play') + f'. {kind_} Still a title or a menu: pc play {app} click=X,Y (a place in this picture) or pc play {app} key=enter, and it goes on from that, the next time by itself.' + (f' pc play {app} waits for it.' if j.alive else ' If it is one where you have to think, turn by turn, play it yourself: pc click, pc key, board() in pc py.') + (f'\nWhat it has read there: {" | ".join(there)}' if there else ''))
-        if want == 'stop': g and keep_game(app, g); print('it was stopped' if stop('mind', 'paddle', 'runner') else 'nothing was playing'); return
+        if want == 'stop': g and keep_game(app, g); print('it was stopped' if stop('mind', 'paddle', 'runner', 'snake') else 'nothing was playing'); return
         if g and not hint.get('keys'):
             if good or bad: g.name(good, bad); rest_(1)
             for x in lead_: g.help(*x)
             if lead_: g.stage = 'learns'
             answer(on, g, t0 + 11, 2.5 if lead_ else 0); g.stage == 'plays' and keep_game(app, g); show(g.shown(), app, points=True); return
-        try:
-            w = mine(app)
-            if NAT and webhost(app):  # in pc's own browser, and the very page that was asked for: no tab of the person's is played in, and no other game of the same website
-                p_ = lambda u: urllib.parse.urlsplit(u if '://' in u else 'https://' + u).path.strip('/')
-                if w['pid'] != browser_pid() or p_(whole) and not p_(page_in(w)).startswith(p_(whole)): raise Fail('another page')
-        except Fail:
-            if NAT and webhost(app):
-                say_, at_ = here_too(whole); print(say_)
-                if at_ != webhost(app): print(f'(it goes by {at_}: pc play {at_})'); app = at_
-                w = mine(app)
-            else:
-                print(opened([app])); w = OPENED.get(app) or mine(app)
-                try: answers(w); w = main_of(gone_past(w))
-                except Fail as e: print(f'({e})')
-        if NAT and H.U.IsIconic(w['hwnd']): H.front(w['hwnd']); near_.pop(app, None); w = mine(app)  # one that fills the screen puts itself away as soon as anything else has the cursor for a moment
+        w = there_()
         f = E.focused() if NAT else None
         if f and f.get('hwnd', w['hwnd']) == w['hwnd'] and (f['role'] in ('textfield', 'textarea', 'spinbutton', 'incrementor', 'combobox') or f['role'] == 'document' and 'SetValue' in (f.get('available_actions') or [])): raise Fail('the cursor is in a field for text: this is for games')
         key_ = key_of(w); old = map_of(key_).get('game') or {}; knows_ = bool(old.get('mind') or old.get('falls')); name = re.sub(r'^\(\d+\)\s*| - (Google Chrome|Microsoft\W*Edge|Chromium|Brave|Mozilla Firefox)$', '', w['title']).strip() if short(w) in BROWSERS else public_name(key_, w); name = re.sub(r'\s+(v?\d[\d.]*|by .*)$', '', re.split(r'\s[/|:\u2013\u2014-]\s', name)[0]).strip(); r = {'read': [], 'keys': []}; line = None
@@ -5994,12 +6004,17 @@ def py(code):  # a small program with the same words, for what has to look and a
             def pages_(s):
                 try: return {t['id']: t['url'] for t in json.loads(net(f'http://127.0.0.1:{PORT}/json', secs=.5).read()) if t.get('type') == 'page'} if browser_pid() else {}
                 except (OSError, ValueError): return {}
+            def leads_away(s, x, y):  # is there a link to another page at this place? Whoever follows it plays something else, or nothing
+                w = s.win(); t_ = own_tab(w) if short(w) in BROWSERS else None
+                if not t_ or not (c_ := page_corner(w, t_)): return False
+                k_ = '1' if MAC else 'devicePixelRatio'; X, Y = x - c_[0], y - c_[1]
+                return bool(asked_page(t_, f"(()=>{{const e=document.elementFromPoint({X}/{k_},{Y}/{k_}),a=e&&e.closest('a[href]');return !!a&&!/^(#|javascript:)/i.test(a.getAttribute('href'))&&a.href.split('#')[0]!=location.href.split('#')[0]}})()"))
             def beside(s):  # what lies in the page and is not of it: nobody who wants to play reads that, or clicks there
                 w = s.win()
                 if short(w) not in BROWSERS: return ()
                 if s.tabs is None: s.tabs = set(s.pages_())
-                if time.perf_counter() - s.others[0] > (2.5 if s.quick else 20):
-                    t = own_tab(w); s.quick = bool(t); x0, y0 = view_(app, ask=False).box[:2]; q = [(x0 + a, y0 + b, x0 + c, y0 + d) for a, b, c, d in own_adverts(t)] if t else adverts(w); s.others = time.perf_counter(), q
+                if time.perf_counter() - s.others[0] > (.25 if s.quick else 20):  # they come late, and where nothing was a moment ago
+                    t = own_tab(w); s.quick = bool(t); c_ = page_corner(w, t) if t else None; q = [(c_[0] + a, c_[1] + b, c_[0] + c, c_[1] + d) for a, b, c, d in own_adverts(t)] if c_ else [] if t else adverts(w); s.others = time.perf_counter(), q
                 return s.others[1]
             def look(s):
                 for i in range(12):
@@ -6029,7 +6044,14 @@ def py(code):  # a small program with the same words, for what has to look and a
             def read(s, again=2, inside=False):  # the words of a page, and not those that the browser has around it: its tabs, its address
                 w = s.win(); q = [(x['name'], tuple(map(int, x['box']))) for x in reads(w)]
                 if short(w) not in BROWSERS: return q
-                x0, y0, W_, T_ = view_(app, ask=False).box; o = s.beside(); over = next((v for v in o if (min(v[2], x0 + W_) - max(v[0], x0)) * (min(v[3], y0 + T_) - max(v[1], y0)) > .5 * W_ * T_), None)
+                x0, y0, W_, T_ = view_(app, ask=False).box; o = s.beside()
+                if W_ * T_ < .6 * w['bounds']['width'] * w['bounds']['height']:  # the field of the game is read by itself: among all the words of a page its fancy letters are passed over
+                    q = [x for x in q if not (x0 <= (x[1][0] + x[1][2]) / 2 <= x0 + W_ and y0 <= (x[1][1] + x[1][3]) / 2 <= y0 + T_)] + [(x['name'], (int(x['box'][0]) + x0, int(x['box'][1]) + y0, int(x['box'][2]) + x0, int(x['box'][3]) + y0)) for x in words(look(w).crop((x0, y0, x0 + W_, y0 + T_)))]
+                import pc_past as P
+                in_ = [x for x in q if x0 <= x[1][0] <= x0 + W_ and y0 <= x[1][1] <= y0 + T_]
+                if (ask_ := next((x for x in in_ if P.PICK.match(P.read_right(x[0]))), None)) and not P.first_of(in_):  # "Choose level:", and what there is to choose from nobody can read: it is there all the same
+                    import pc_reflex as X; q += [('the one ' + 'abcdefgh'[i], (a + x0, b + y0, c + x0, d + y0)) for i, (a, b, c, d) in enumerate(X.unread(__import__('numpy').asarray(look(w).crop((x0, y0, x0 + W_, y0 + T_))), tuple(v - o_ for v, o_ in zip(ask_[1], (x0, y0, x0, y0))))[:8])]
+                over = next((v for v in o if (min(v[2], x0 + W_) - max(v[0], x0)) * (min(v[3], y0 + T_) - max(v[1], y0)) > .5 * W_ * T_), None)
                 if over and again and (b := next((b for n, b in q if SHUTS.fullmatch(n) and over[0] <= b[0] and b[2] <= over[2] and over[1] <= b[1] and b[3] <= over[3]), None)): L.word(spot)(w, (b[0] + b[2]) // 2, (b[1] + b[3]) // 2); rest_(.6); s.others = -99.0, (); return s.read(again - 1, inside)
                 import pc_past as P
                 into = lambda b: x0 - 4 <= (b[0] + b[2]) / 2 <= x0 + W_ + 4 and y0 - 4 <= (b[1] + b[3]) / 2 <= y0 + T_ + 4; free = lambda b: not any(l <= (b[0] + b[2]) / 2 <= r and t <= (b[1] + b[3]) / 2 <= u for l, t, r, u in o); out = [(n, b) for n, b in q if into(b) and free(b)]
@@ -6038,11 +6060,12 @@ def py(code):  # a small program with the same words, for what has to look and a
                 return out + [(n, b) for n, *z in g['b'] if not into(b := (round(X + z[0]), round(Y + z[1]), round(X + z[2]), round(Y + z[3]))) and free(b) and not (P.TERMS.search(n) or P.OFFER.search(n))]  # around the field: the real buttons of the page, Start and Play again. Not the words of what is written there
             def size(s): b = s.win()['bounds']; return int(b['width']), int(b['height'])
             def click(s, x, y):
+                if s.leads_away(x, y): return
                 if any(l <= x <= r and t <= y <= u for l, t, r, u in s.beside()): return
                 try: L.word(spot)(s.win(), x, y)
                 except Fail as e:  # it has gone, or something has just come up over it: then the picture tells how it goes on
                     if e.code not in ('NOT_IN_FRONT', 'STALE_REF', 'COVERED', 'WINDOW_NOT_FOUND'): raise
-            def again(s): import pc_mind as M; g = M.Game(s); g.over = 1; return g.begin(6)  # "(R) Play again": by the words that stand there
+            def again(s): import pc_mind as M; g = M.Game(s); g.over = 1; return g.begin(6, once=True)  # "(R) Play again": by the words that stand there
             def tap(s, key):
                 if short(mine(app)) in BROWSERS and OF_BROWSER.match(key): return  # ctrl+n is a new game in many a program, and one more window here
                 s.goes(hold_, app, key, .05)
@@ -6073,19 +6096,22 @@ def py(code):  # a small program with the same words, for what has to look and a
             def hold(s, keys): hold_(app, keys, only=True)
             now = staticmethod(time.perf_counter); wait = staticmethod(wait_)
         off(Tools().look()); return goes_on(Y.Steerer(Tools(), off, keys, always, dead, soft=soft, slow=slow, hard=hard, gas=gas, brake=brake), 'steer')
-    def paddle(app, me, ball=None, by='', seen=None):
-        """A paddle that has to be where the ball comes: pong, bricks, table tennis. ME: a place (x, y) on your paddle, as it stands in the picture of pixels(app). BALL: where the ball is, if it is to be seen; else it finds it. BY: 'mouse', 'left right', 'w s'; else it finds out. It plays on by itself, and hits the ball another way every time. me.state(), me.log, show(me.strip()); .stop() ends it."""
+    def paddle(app, me=None, ball=None, by='', seen=None):
+        """A paddle that has to be where the ball comes: pong, bricks, table tennis. ME: a place (x, y) on your paddle, as it stands in the picture of pixels(app); None: it finds it. BALL: where the ball is, if it is to be seen; else it finds it. BY: 'mouse', 'left right', 'w s'; else it finds out. It plays on by itself, and hits the ball another way every time. me.state(), me.log, show(me.strip()); .stop() ends it."""
         import pc_reflex as X; H.front(mine(app)['hwnd']); return goes_on(X.Paddle(hands_(app), me, ball, by, seen), 'paddle')
-    def runner(app, me, jump='space', duck='', seen=None):
-        """A figure that runs by itself, and leaps over what comes: a dinosaur, a rabbit, a skater. ME: a place (x, y) on the figure, as it stands in the picture of pixels(app). JUMP, DUCK: the keys. How long a leap takes and how fast everything comes it finds out, and begins anew when it is over. me.state(), me.log, show(me.strip()); .stop() ends it."""
+    def runner(app, me=None, jump='space', duck='', seen=None):
+        """A figure that runs by itself, and leaps over what comes: a dinosaur, a rabbit, a skater. ME: a place (x, y) on the figure, as it stands in the picture of pixels(app); None: it finds it. JUMP, DUCK: the keys. How long a leap takes and how fast everything comes it finds out, and begins anew when it is over. me.state(), me.log, show(me.strip()); .stop() ends it."""
         import pc_reflex as X; H.front(mine(app)['hwnd']); return goes_on(X.Runner(hands_(app), me, jump, duck, seen), 'runner')
+    def snake(app, keys=''):
+        """A line that goes from cell to cell and grows by what it eats. It finds it by itself, as soon as it moves. KEYS: 'left right up down', or others in this order. How large the cells are and how fast it goes it finds out; it goes for what lies there on the shortest way that leaves it a way out, and begins anew when it is over. me.state(), me.log, show(me.strip()); .stop() ends it."""
+        import pc_reflex as X; H.front(mine(app)['hwnd']); return goes_on(X.Snake(hands_(app), keys), 'snake')
     def road_(begin=.9, top=.15, wide=.84):
         """For steer(): follows the road that lies before a car, by itself. BEGIN, TOP: between which heights of the picture it looks (0 above, 1 below); WIDE: how far to both sides. While it drives r = road() tells: r.line the middle of the road, row by row, as (y, x) in points of the picture it was given; r.bend how far it goes aside ahead (-1 to 1), r.shift which lane it has chosen, r.clear how free that lane is (0 to 1), r.body half as wide as the car is, r.sure how well it sees all that.
         To change a part of it: r.then = lambda v: v + .1 if r.bend > .3 else v; steer(app, r, gas="up")."""
         import pc_play as Y; return Y.Road(begin, top, wide)
     point_ = L.word(point_)
     hold_, wait_ = L.word(hold), L.word(rest_)  # a player that goes on by itself asks for mouse and keyboard anew at every key: somebody else may have them by now
-    def goes_on(me, name): stop('player', 'gather', 'steer', 'mind', 'paddle', 'runner'); me.strip = lambda many=6: strip_(me, many); background(me.play); j = GOING[-1]; j.name = name; me.stop = j.stop; j.heard = 0; j.tell = lambda: told_of(j, me); return me
+    def goes_on(me, name): stop('player', 'gather', 'steer', 'mind', 'paddle', 'runner', 'snake'); me.strip = lambda many=6: strip_(me, many); background(me.play); j = GOING[-1]; j.name = name; me.stop = j.stop; j.heard = 0; j.tell = lambda: told_of(j, me); return me
     def told_of(j, me):  # how it stands, and what has happened since the last answer: at the end of every answer
         q = list(me.log); new = [x for x in q if x[0] >= j.heard][-6:]; j.heard = q[-1][0] + .05 if q else 0; how = me.state() if hasattr(me, 'state') else ''; return how + (' | ' if how and new else '') + '; '.join(f'{t:g} s {x}' for t, x in new)
     def strip_(me, many):  # what the player has seen lately, with where it looked and what stood there. The last one is the one that an order "to X,Y" speaks of
@@ -6149,7 +6175,7 @@ def py(code):  # a small program with the same words, for what has to look and a
         a = [f'{int(q[0])},{int(q[1])}' if isinstance(q, (tuple, list)) and len(q) == 2 else q for q in a]
         return [a[0], f'{int(a[1])},{int(a[2])}', *a[3:]] if len(a) > 2 and all(isinstance(q, (int, float)) for q in a[1:3]) else a
     g = {'click': lambda *a: do_('click', *place_(a)), 'double': lambda *a: do_('double', *place_(a)), 'right': lambda *a: do_('right', *place_(a)), 'type': lambda *a: type(a[0]) if len(a) == 1 else do_('type', *a), 'key': lambda *a: do_('key', *a), 'wait': lambda *a: rest_(a[0]) if len(a) == 1 and isinstance(a[0], (int, float)) else do_('wait', *a), 'open': lambda *a, **k: file_(*a, **k) if k or len(a) > 1 and re.fullmatch(r'[rwaxbt+]{1,3}', str(a[1])) or os.path.isfile(os.path.join(L.me().cwd or os.getcwd(), str(a[0]))) else do_('open', *a), 'open_here': lambda *a, **k: file_(*a, **k) if k or len(a) > 1 and re.fullmatch(r'[rwaxbt+]{1,3}', str(a[1])) else do_('open', *a), 'drag': lambda app, *p: do_('drag', app, *[f'{int(x)},{int(y)}' for x, y in p]),
-         'there': there, 'value': value, 'windows': lambda: windows(), 'see': lambda app=None: windows() if app is None else controls(window(app)), 'names': lambda app: [n['name'] for n in controls(window(app)) if n.get('name')], 'words': read_, 'picture': lambda app=None, box=None: (lambda im: im.crop((box[0], box[1], box[0] + box[2], box[1] + box[3])) if box else im)(not_black(look, window(app) if app and app != 'screen' else None)), 'look': lambda *a: looked([str(x) for x in a]), 'tour': lambda app, *names, back='': toured(app, names, back), 'show': show, 'pixels': pixels, 'changed': changed, 'film': film, 'scout': scout, 'learn': learn, 'player': player, 'gather': gather, 'steer': steer, 'paddle': paddle, 'runner': runner, 'point': lambda app, x, y=None: point_(app, *(x if y is None else (x, y))), 'press_key': lambda *a: do_('key', *a), 'mind': mind, 'board': board, 'numbers': counted, 'road': road_, 'seen': lambda app, x, y, part=False: spot_seen(mine(app), x, y, part=part), 'hold': hold, 'release': lambda *k: H.let_go(*k), 'turn': turn, 'aim': aim, 'sleep': rest_, 'clip': lambda *a: clip([str(x) for x in a]), 'volume': lambda *a: loudness([str(x) for x in a]), 'background': background, 'stop': stop, **{c: (lambda c: lambda *a: do_(c, *a))(c) for c in STEPS - {'click', 'double', 'right', 'type', 'key', 'wait', 'drag'}}}
+         'there': there, 'value': value, 'windows': lambda: windows(), 'see': lambda app=None: windows() if app is None else controls(window(app)), 'names': lambda app: [n['name'] for n in controls(window(app)) if n.get('name')], 'words': read_, 'picture': lambda app=None, box=None: (lambda im: im.crop((box[0], box[1], box[0] + box[2], box[1] + box[3])) if box else im)(not_black(look, window(app) if app and app != 'screen' else None)), 'look': lambda *a: looked([str(x) for x in a]), 'tour': lambda app, *names, back='': toured(app, names, back), 'show': show, 'pixels': pixels, 'changed': changed, 'film': film, 'scout': scout, 'learn': learn, 'player': player, 'gather': gather, 'steer': steer, 'paddle': paddle, 'runner': runner, 'snake': snake, 'point': lambda app, x, y=None: point_(app, *(x if y is None else (x, y))), 'press_key': lambda *a: do_('key', *a), 'mind': mind, 'board': board, 'numbers': counted, 'road': road_, 'seen': lambda app, x, y, part=False: spot_seen(mine(app), x, y, part=part), 'hold': hold, 'release': lambda *k: H.let_go(*k), 'turn': turn, 'aim': aim, 'sleep': rest_, 'clip': lambda *a: clip([str(x) for x in a]), 'volume': lambda *a: loudness([str(x) for x in a]), 'background': background, 'stop': stop, **{c: (lambda c: lambda *a: do_(c, *a))(c) for c in STEPS - {'click', 'double', 'right', 'type', 'key', 'wait', 'drag'}}}
     g = {n: L.word(f) for n, f in g.items()} | {'every': every, 'cells': V.cells, 'blobs': V.blobs, 'moved': V.moved, 'find': V.find, 'stays': V.stays, 'lives': V.lives, 'effect': V.effect, 'time': type('Time', (), {'__getattr__': lambda s, n: getattr(time, n), 'sleep': staticmethod(L.word(rest_))})(), 're': re, 'Fail': Fail}
     try:
         IN_PY[0] = True

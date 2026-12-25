@@ -1,7 +1,7 @@
 """The two quick players (pc_reflex) in made-up games: a paddle in the pong and the bricks of test/worlds.py, with the pointer and with keys, and a runner in a small game of its own. Beside them somebody who does nothing.
-  python3 test/test_reflex.py [-v]"""
+  python3 test/test_reflex.py [-v] [snake pong ..]"""
 import os, random, sys, time; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.dirname(HERE), HERE]
-import numpy as np, worlds, pc_reflex as X
+import math, numpy as np, worlds, pc_reflex as X
 VERBOSE = '-v' in sys.argv; bad = []
 def check(ok, name, more=''): ok or bad.append(name); print('ok  ' if ok else 'BAD ', name, more if VERBOSE or not ok else '')
 class Over(Exception): pass
@@ -61,17 +61,81 @@ def runner(seed, secs=60, birds=False):
     try: me.play()
     except Over: pass
     return me, w
+class Garden:
+    """A line that goes from cell to cell over a field without walls: the edge ends it. What there is to eat has the colour of the line, and turns round. It begins after a title that blinks, with a click or a key, and counts down first."""
+    def __init__(s, seed, g=26, n=(15, 21), beat=.16):
+        r = s.r = random.Random(seed); s.g, (s.n, s.m), s.beat = g, n, beat; s.W, s.H = g * s.m + 4, g * s.n + 4; s.t = 0.0; s.bare = r.choice(((170, 200, 105), (24, 26, 40), (236, 230, 214))); s.ink = r.choice(((40, 50, 28), (60, 40, 90))) if sum(s.bare) > 300 else (214, 220, 160); s.score = s.deaths = s.best = 0; s.state = 'title'; s.since = 0.0; s.keys = set(); s.pic = None; s.queue = []; s.last = 0.0
+        s.shade = np.full((s.H, s.W, 3), s.bare, np.float32); y, x = np.mgrid[0:s.H, 0:s.W]; e = np.minimum(np.minimum(x, s.W - 1 - x), np.minimum(y, s.H - 1 - y)); s.shade *= np.clip(.88 + e / 400, 0, 1)[..., None]
+    def begin(s): s.state = 'count'; s.since = s.t
+    def start(s): s.body = [(s.m // 2, 2), (s.m // 2, 1)]; s.way = s.want = (0, 1); s.state = 'plays'; s.last = s.t; s.put(); s.born = s.t
+    def put(s):
+        while True:
+            s.food = s.r.randrange(s.m), s.r.randrange(s.n)
+            if s.food not in s.body: return
+    def key(s, k):
+        if s.state == 'title' and s.t - s.since > .4 and k in ('space', 'enter'): s.begin()
+        w = {'left': (-1, 0), 'right': (1, 0), 'up': (0, -1), 'down': (0, 1)}.get(k)
+        if w and s.state == 'plays' and (w[0] + s.way[0], w[1] + s.way[1]) != (0, 0): s.want = w
+    def run(s, d):
+        end = s.t + d
+        while s.t < end - 1e-9:
+            s.t = min(end, s.t + 1 / 60)
+            if s.state == 'count' and s.t - s.since > 1.5: s.start()
+            if s.state == 'over' and s.t - s.since > 2: s.state = 'title'; s.since = s.t
+            if s.state == 'plays' and s.t - s.last >= s.beat:
+                s.last += s.beat; s.way = s.want; u = s.body[0][0] + s.way[0], s.body[0][1] + s.way[1]
+                if not (0 <= u[0] < s.m and 0 <= u[1] < s.n) or u in s.body[:-1]: s.deaths += 1; s.best = max(s.best, len(s.body)); s.state = 'over'; s.since = s.t
+                else:
+                    s.body.insert(0, u)
+                    if u == s.food: s.score += 1; s.put()
+                    else: s.body.pop()
+    def draw(s):
+        p = s.shade.copy(); g = s.g; ink = np.array(s.ink, np.float32)
+        def cell(c, a=1.0): x, y = 2 + c[0] * g, 2 + c[1] * g; q = p[y:y + g, x:x + g]; q[1:-1, 1:-1] = q[1:-1, 1:-1] * (1 - a) + ink * a; q[0, 3:-3] = q[-1, 3:-3] = q[3:-3, 0] = q[3:-3, -1] = q[g // 2, 0] * (1 - a) + ink * a
+        def bloom(cx, cy, r, a=1.0):  # five leaves that turn round
+            y, x = np.mgrid[int(cy - r):int(cy + r) + 1, int(cx - r):int(cx + r) + 1]; z = np.hypot(x - cx, y - cy); f = np.arctan2(y - cy, x - cx) + 1.6 * s.t; m = (z < r * (.62 + .36 * np.cos(4 * f))) & (z > r * .18); y, x = y[m], x[m]; ok = (y >= 0) & (y < s.H) & (x >= 0) & (x < s.W); p[y[ok], x[ok]] = p[y[ok], x[ok]] * (1 - a) + ink * a
+        if s.state in ('plays', 'over'):
+            a = 1.0 if s.state == 'plays' else .3
+            for c in s.body: cell(c, a)
+            bloom(2 + (s.food[0] + .5) * g, 2 + (s.food[1] + .5) * g, g * .5, a)
+        if s.state == 'over': p[int(.3 * s.H):int(.45 * s.H), int(.25 * s.W):int(.75 * s.W)] = ink
+        if s.state == 'title': bloom(60, 60, 13); bloom(s.W - 60, 60, 13); p[90:120, 120:s.W - 120:9] = ink; p[90:120, 121:s.W - 120:9] = ink
+        if s.state == 'count': i = int((s.t - s.since) / .5); p[int(.35 * s.H):int(.65 * s.H), int(.45 * s.W) - 10 * i:int(.5 * s.W) + 14 * i] = ink
+        p = p.astype(np.uint8).view(worlds.Pic); p.at = s.t; s.pic = p
+class Late(Tools):  # what is seen of it is two pictures old, and it asks for a click or a key first
+    def __init__(s, w, secs): super().__init__(w, secs); s.down = ''; s.old = []
+    def look(s):
+        s.wait(.012); s.w.draw(); s.old.append(s.w.pic); del s.old[:-4]; return s.old[-3] if len(s.old) > 2 else s.old[0]
+    def hold(s, k):
+        if k and k != s.down: s.w.key(k)
+        s.down = k
+    def click(s, x, y): s.w.state == 'title' and s.w.begin()
+    def again(s): return s.w.state == 'title' and (s.w.begin() or True)
+def garden(seed, secs=45):
+    w = Garden(seed, beat=(.16, .16, .12, .09, .075, .14)[seed - 1]); me = X.Snake(Late(w, secs))
+    try: me.play()
+    except Over: pass
+    return me, w
+def snake(seed, secs=60):
+    w = worlds.World(seed, 'snake'); w.run(.3); me = X.Snake(Tools(w, secs), ' '.join(w.arrows))
+    try: me.play()
+    except Over: pass
+    z = worlds.World(seed, 'snake'); z.run(secs); return me, w, z
 def one(job):
     kind, seed = job
+    if kind == 'garden': me, w = garden(seed); return kind, seed, (w.score, w.deaths, 0, 0), me.state() + ' | ' + '; '.join(x for _, x in me.log[:5])
+    if kind == 'snake': me, w, z = snake(seed); return kind, seed, (w.score, w.deaths, z.score, z.deaths), me.state() + ' | ' + '; '.join(x for _, x in me.log[:5])
     if kind in worlds.KINDS or kind.endswith('@'): me, w, z = paddle(kind, seed); return kind, seed, (w.score, w.deaths, z.score, z.deaths), me.state() + ' | ' + '; '.join(x for _, x in me.log[:5])
     me, w = runner(seed, 60, kind == 'birds'); return kind, seed, (max([*w.runs, w.t - w.born]), w.dead, 0, 0), me.state() + ' | ' + '; '.join(x for _, x in me.log[:4])
 if __name__ == '__main__':
     import multiprocessing as P
-    t0 = time.time(); names = {'pong@': 'pong with the pointer', 'pong': 'pong with keys', 'bricks@': 'bricks with the pointer', 'bricks': 'bricks with keys', 'blocks_': 'a runner over blocks', 'birds': 'a runner over blocks and under what flies'}; rows = {}
+    t0 = time.time(); names = {'pong@': 'pong with the pointer', 'pong': 'pong with keys', 'bricks@': 'bricks with the pointer', 'bricks': 'bricks with keys', 'blocks_': 'a runner over blocks', 'birds': 'a runner over blocks and under what flies', 'snake': 'a snake', 'garden': 'a snake whose food looks like itself and turns round'}; rows = {}
+    only = [x for x in sys.argv[1:] if x in names]; names = {k: v for k, v in names.items() if not only or k in only}
     with P.Pool(min(10, P.cpu_count())) as pool:
         for kind, seed, r, said in pool.imap(one, [(k, i) for k in names for i in range(1, 7)]): rows.setdefault(kind, []).append(r); VERBOSE and print(f'    {kind:8} {seed}: {r[0]:.0f}, {r[1]} lost; nobody: {r[2]}, {r[3]} | {said}')
     for k, q in rows.items():
         got = np.mean(q, 0)
         if k in ('blocks_', 'birds'): longest = [r[0] for r in q]; check(np.median(longest) > 25 and min(longest) > 8, names[k], f'longest runs {[round(x) for x in longest]} s of 60')
+        elif k in ('snake', 'garden'): check(got[0] > 12 and got[1] < 3, names[k], f'{got[0]:.1f} eaten and {got[1]:.1f} times ended in a minute')
         else: check(got[1] < 1.5 and got[3] > 5 and got[0] > (5 if 'pong' in k else 90), names[k], f'{got[0]:.1f} points and {got[1]:.1f} lost in 45 s; nobody there: {got[2]:.1f} and {got[3]:.1f}')
     print(f'({time.time() - t0:.0f} s)', '\nFAILED: ' + ', '.join(bad) if bad else '\nall passed'); sys.exit(bool(bad))

@@ -65,12 +65,12 @@ def sheet(pics, said='', bad=False, before='', space=SHARP, whole=None):
     if one: w, h = pics[0][0].size; z = min(edge / w, edge * .8 / h, pics[0][2]); cols = 1
     else: cols, z = fit([p[0].size for p in pics], edge, edge * .85, bar); z = min(z, *(p[2] for p in pics))
     if len(rows) > 120: rows = rows[:60] + rows[-60:]  # every row is a line at least, and more than 117 fit nowhere
-    rows = [(r if len(r) < 60000 else r[:30000] + ' ... ' + r[-30000:], k) for r, k in rows]; least = sum(max(1, math.ceil(len(r) / 500)) for r, _ in rows); page = any(p[2] == 1 for p in pics)
+    rows = [(r if len(r) < 60000 else r[:30000] + ' ... ' + r[-30000:], k) for r, k in rows]; least = sum(max(1, math.ceil(len(r) / 500)) for r, _ in rows); page = any(p[2] == 1 and not any(p[3:]) for p in pics)  # with a fourth part, what its places mean, pc reckons them itself: nothing is to be told
     if one and page and w <= space[0] and h + 14 + step * min(12, least) <= highest(w, space): z = 1
     wrapped = lambda: [(l, was) for was in (1, 0) for l in wrap([r for r, k in rows if k == was], font, width - 24)]
     while True:  # as large as the model sees it, with room for a dozen lines at least
         places = []; x = y = tall = 0
-        for i, (im, name, _) in enumerate(pics):
+        for i, (im, name, *_) in enumerate(pics):
             w, h = max(1, round(im.width * z)), max(1, round(im.height * z))
             if i and i % cols == 0: x = 0; y += tall + GAP; tall = 0
             places.append((x, y + bar, x + w, y + bar + h)); x += w + GAP; tall = max(tall, h + bar)
@@ -82,8 +82,8 @@ def sheet(pics, said='', bad=False, before='', space=SHARP, whole=None):
             with open(whole, 'w', encoding='utf-8') as f: f.write('\n'.join([*old, *short(said)]))
         gone = len(lines) - most + 1; keep = max(most - 1, 0); lines = [*lines[:keep // 2], (f'... {gone} more lines ...' + (f' all of it: {whole}' if whole else ''), 1), *lines[len(lines) - (keep - keep // 2):]]
     if note: lines.insert(0, (f'(this picture is {z:.0%} of its size: a place on it times {1 / z:.3f} is the place to click at, or to drag from)' if one else '(these pictures are smaller than they should be: for a place to click at, show one of them alone)', 1))
-    foot = len(lines) * step + 14 if lines else 0; out = Image.new('RGB', (width, height + foot), (24, 26, 32)); d = ImageDraw.Draw(out); small = letters(14, ' '.join(n or '' for _, n, _ in pics))
-    for (im, name, _), p in zip(pics, places):
+    foot = len(lines) * step + 14 if lines else 0; out = Image.new('RGB', (width, height + foot), (24, 26, 32)); d = ImageDraw.Draw(out); small = letters(14, ' '.join(p[1] or '' for p in pics))
+    for (im, name, *_), p in zip(pics, places):
         size = p[2] - p[0], p[3] - p[1]; im = im.convert('RGB'); out.paste(im if im.size == size else im.resize(size, Image.LANCZOS if z < 1 else Image.BICUBIC), p[:2])
         if bar and name: d.text((p[0] + 4, p[1] - bar + 2), name[:int((p[2] - p[0]) / 7)], font=small, fill=(150, 200, 255))
     for i, (l, was) in enumerate(lines): d.text((12, height + 6 + i * step), l, font=font, fill=(150, 200, 255) if was else (255, 150, 110) if bad and re.search(r'stopped|failed|NOT', l) else (235, 236, 240))  # blue: what the commands before this one have printed

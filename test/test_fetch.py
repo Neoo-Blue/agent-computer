@@ -76,6 +76,7 @@ go('menu', 'save("b4.png", "Page menu")', 'along a name that was given', r'by Pa
 from PIL import Image
 pic = lambda w, h: Image.new('RGB', (w, h), 'white')
 im, at = K.sheet([(pic(1920, 998), 'x', 1)], 'one\ntwo'); check(at == [(0, 0, 1920, 998)], 'a large page stays as it is', at); im, at = K.sheet([(pic(1300, 700), 'x', 1)], ''); check(at == [(0, 0, 1300, 700)] and im.size == (1300, 700), 'a small one too', at)
+im, at = K.sheet([(pic(3440, 1392), 'x', 1)], 'one'); more, _ = K.sheet([(pic(3440, 1392), 'x', 1, ['w'])], 'one'); check(more.height < im.height, 'the picture of a window, whose places pc reckons itself, says nothing about them', (im.size, more.size))
 im, at = K.sheet([(pic(1920, 998), 'x', 1)], 'one', space=K.OLDER); check(at[0][2] <= 1568 and im.height > at[0][3] + 20, 'a model that sees less gets a smaller one, and is told', (at, im.size)); im, at = K.sheet([(pic(1920, 998), 'x', 2)], ''); check(at[0][2] == 1568, 'a window as before', at)
 got = []; W.SHOWS[0] = lambda im, title, points=False: got.append((im.size, points)); W.run(f'new_tab("{U}plain.html"); wait_for_load()\ncdp("Emulation.setDeviceMetricsOverride", width=1000, height=600, deviceScaleFactor=1.5, mobile=False)\nshow()', b, say=print, pictures=str(T)); check(got == [((1000, 600), True)], 'on a screen that is set to 150 % as well', got)
 try: b.call('Browser.close', secs=2)

@@ -1039,7 +1039,7 @@ class Game:
             s.t.wait(.1); b = s.small(); bare = int((b.max((0, 1)) - b.min((0, 1))).max()) < 40; since = since or (None if bare else t); calm = calm + 1 if not bare and s.other(a, b) < .02 else 0; a = b
             if calm > 2 or since and t - since > 1.5: return calm > 2
         return False
-    def begin(s, secs=20, bar=False):
+    def begin(s, secs=20, bar=False, once=False):  # ONCE: whoever asks looks for himself whether it goes on now
         """By the words, as a person does it: whatever looks most like the way into the game, until nothing there does any more."""
         import pc_past as P
         t = s.t; done = set(); end = t.now() + secs; n = 0; s.words_at = s.small(); lines = t.read(); often = s.pressed; again = told = False; page = lambda q: {P.read_right(w) for w, _ in q}; own = set(P.read_right(t.title()).split()) if hasattr(t, 'title') else set(); ways = lambda q, done=(): [x for x in P.begins(q, t.size(), done, bar and not (s.began and not s.over)) if x[1] == 'key' or x[0] > 8.5 or not set(P.read_right(x[3]).split()) <= own]  # once it has begun, "New" in the bar along the top only throws away what is going on
@@ -1051,7 +1051,7 @@ class Game:
                 if not again or told or t.now() > end - 1: break  # a sentence has said which key begins: then it has begun
                 t.wait(.5); s.words_at = s.small(); lines = t.read(); again = False; continue  # the next page may still be fading in
             sure, how, what, words = c[0]; hit = False; often[P.read_right(words)] += 1; told = how == 'key' and sure >= 12
-            for h, w in [(how, what)] if how == 'key' else [*([('key', m_[1].lower())] if (m_ := re.match(r'\W*[-:=)]\W*([A-Za-z])', words)) else []), *((how, what), ('walk', what))[::-1 if s.deaf else 1], *([('key', words.strip()[0].lower())] if words.strip()[:1].isalpha() else []), *(() if P.asks(lines) else (('key', 'enter'), ('key', 'space')))]:  # some menus only listen to the keys, and some to the letter with which an entry begins. Before "- single player" there stands one that was too small to be read
+            for h, w in [(how, what)] if how == 'key' else [*([('key', m_[1].lower())] if (m_ := re.match(r'\W*[-:=)]\W*([A-Za-z])', words)) else []), *(one := [('key', '1')] if re.search(r'\b(single|one|1)[ -]?player\b', words, re.I) and any(re.search(r'\bpress\b', w, re.I) for w, _ in lines) else []), *((how, what), ('walk', what))[::-1 if s.deaf else 1], *([('key', words.strip()[0].lower())] if words.strip()[:1].isalpha() else []), *(() if P.asks(lines) else (('key', 'enter'), ('key', 'space')))]:  # some menus only listen to the keys, and some to the letter with which an entry begins. Before "- single player" there stands one that was too small to be read
                 if h == 'walk':
                     if (there := s.walk_to(what, lines)) is None: break  # the mark goes round, and it is not to be seen where it is: whatever is pressed now may be "Quit"
                     if not there: continue
@@ -1062,6 +1062,7 @@ class Game:
                 s.words_at = s.small(); now = t.read()
                 a, b = page(lines), page(now)
                 if new > .25 or len(a & b) < .6 * max(len(a), len(b)) or not any(x[1:3] == (how, what) or x[1] == how and x[3] == words for x in ways(now)): s.began = s.began or bool(re.search(r'\b(start|play|begin)', P.read_right(words))); s.say(f'{"pressed " + w if h == "key" else "clicked"} for "{words[:40]}"'); s.way.append([h, w if h == 'key' else [int(v) for v in w], words[:60], round(new, 3)]); lines = now; hit = again = True; stays = len(a & b) > .6 * max(1, min(len(a), len(b))); break
+            if hit and once: break
             if hit: done = {(how, what), (how, words)} if stays else set()  # the page is still the same one: it stands in a bar there, beside the game that it has begun
             else: done |= {(how, what), (how, words)}
         s.steps += n; return n

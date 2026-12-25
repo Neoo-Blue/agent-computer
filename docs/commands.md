@@ -263,16 +263,18 @@ The offer of a new version came a moment too late for line 2, and swallowed the 
 | `pc py` | a small Python program with the same words, for loops and real time, and for programs that take orders in code, such as Office on Windows |
 | `pc in blender` | Python that is done inside the open Blender, before your eyes. Names stay from piece to piece. Blender has to be opened with `pc` |
 | `pc in gimp` | Script-Fu that is done inside the open GIMP. Linux only |
-| `pc play APP "win a race"` | gets to know a game that is new: which figure is yours, what moves, where the numbers are, what each key does, and the line with which it plays by itself |
+| `pc play APP "win a race"` | gets to know a game that is new: which figure is yours, what moves, where the numbers are, what each key does, and the line with which it plays by itself. A game on a website is played in the browser of `pc`: `pc play example.com/game` |
+| `pc play APP paddle`, `runner`, `snake` | for whoever knows what kind of game it is: a paddle under a ball, a figure that runs by itself and has to leap, a line that grows by what it eats. They find their figure and its keys by themselves, begin to play within seconds, and go on with the next round |
 | `pc stop` | ends what goes on in the background |
 
-A model needs seconds to think, and a game does not wait. So there are three players for `pc py`. They go on by themselves in the background and take orders from the model ("to that door", "open it"):
+A model needs seconds to think, and a game does not wait. So there are players for `pc py`. They go on by themselves in the background and take orders from the model ("to that door", "open it"):
 
 | Player | For | What goes on by itself |
 |---|---|---|
 | `player` | games seen from the eyes of the figure | it finds its way, tries doors, shoots at what moves, gets out of the way, reads its health |
 | `gather` | games seen from above, and mazes | it takes the quickest safe way to what is good, round what is bad |
 | `steer` | a car on its road, a paddle under a ball | it keeps something in the middle with two keys, and finds out how late they act |
+| `paddle`, `runner`, `snake` | the three kinds of game that `pc play` can be told as well | they find out by which keys or how the mouse moves the figure, how fast everything goes, and when to act |
 
 A race begins with one line: `steer("Racer", road(), gas="up", brake="down")`. What the players cannot do the agent writes itself, as a small program that plays on in the background and can be made better while it runs.
 
