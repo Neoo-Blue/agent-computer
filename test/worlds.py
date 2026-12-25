@@ -4,7 +4,7 @@ import math, random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-KINDS = 'catch dodge collect maze shoot pong bricks cross snake flap'.split()
+KINDS = 'catch dodge collect maze shoot pong bricks cross snake flap blocks'.split()
 class Pic(np.ndarray): at = 0.0; x = y = 0; scale = 1
 
 def sprite(r, w, h, colours):  # a figure as in old games: the same on its left and on its right, in two or three colours. Two pictures of it, for it moves its legs. (colours, where it is something)
@@ -43,7 +43,9 @@ class World:
         s.font = ImageFont.load_default(13); s.word = r.choice(('SCORE', 'Score', 'POINTS', 'Pts')); s.below = r.random() < .25; s.y0, s.y1 = (0, s.H - s.hud) if s.below else (s.hud, s.H); s.told = None
         s.me = Thing('me', s.W / 2, (s.y0 + s.y1) / 2, size, size, fig(s.mine, size, size)); s.walls = None; getattr(s, 'make_' + s.kind)(); s.home = s.me.x, s.me.y; s.next = 0.0; s.pictures = 0; s.draw_now()
     # ---- what a player may do
-    def look(s): p = s.shown[1]; return p
+    def look(s): p = s.shown[1]; return p if s.less == 1 else s.lessened(p)
+    less = 1.0
+    def lessened(s, p): h, w = p.shape[:2]; q = p[(np.arange(int(h * s.less)) / s.less).astype(int)][:, (np.arange(int(w * s.less)) / s.less).astype(int)].view(Pic); q.at = p.at; q.scale = 1; return q  # as a large window looks in a small picture
     def hold(s, keys): s.waiting.append((s.t + .015, set(k for k in keys.split('+') if k)))
     def point(s, x, y): s.waiting.append((s.t + .015, (x, y)))
     def now(s): return s.t
@@ -187,6 +189,7 @@ class World:
             for i in range(n): s.things.append(Thing('foe', w + i * w * 1.6, s.y0 + h + j * h * 1.5, w, h, s.bad))
     def taps(s, keys):
         if s.kind == 'flap' and s.fire in keys and s.dead_for <= 0: s.speed[1] = -s.jump
+        if s.kind == 'blocks' and s.dead_for <= 0 and s.flash <= 0: [s.told_(k) for k in sorted(keys)]
     def step_shoot(s, dt):
         s.go(dt, 'x'); s.ready -= dt; s.due -= dt; foes = [o for o in s.things if o.kind == 'foe']
         if s.fire in s.down and s.ready <= 0: s.ready = s.reload; s.things.append(Thing('shot', s.me.x, s.me.y - s.me.h / 2 - 4, 3, 8, s.shot, 0, -s.shotv))
@@ -214,6 +217,7 @@ class World:
         s.me.x, s.me.y = s.home; s.speed = [0.0, 0.0]; s.head = s.want = (0, 0)
         if s.kind in ('pong', 'bricks'): s.serve()
         elif s.kind == 'snake': s.make_snake(True)
+        elif s.kind == 'blocks': s.make_blocks(True)
         elif s.kind == 'flap': s.things = []; s.due = 0
         elif s.kind == 'maze':  # everybody begins at home again
             for o in s.things:
@@ -288,6 +292,90 @@ class World:
             if o.top and was >= m.x > o.x: s.win(1)
             if o.x < -40: o.gone = True
         if not s.y0 + m.h / 2 < m.y < s.y1 - m.h / 2 and s.dead_for <= 0: s.die()
+
+    # ---- pieces of four cells fall into a well: a row that is full goes away
+    FOUR = [np.array(q, bool) for q in ([[1, 1, 1, 1]], [[1, 1], [1, 1]], [[0, 1, 0], [1, 1, 1]], [[0, 1, 1], [1, 1, 0]], [[1, 1, 0], [0, 1, 1]], [[1, 0, 0], [1, 1, 1]], [[0, 0, 1], [1, 1, 1]])]
+    def make_blocks(s, again=False):
+        r = s.r
+        if not again:
+            s.high, s.wide = r.choice((18, 20, 20, 20, 22)), r.choice((10, 10, 10, 10, 10, 8, 12)); g = s.grid = min(r.randint(11, 20), (s.y1 - s.y0 - 8) // s.high); w, h = s.wide * g, s.high * g; s.ox = r.choice(((s.W - w) // 2, max(6, (s.W - w) // 5))); s.oy = s.y1 - h - r.randint(4, max(4, s.y1 - s.y0 - h - 4)); box = s.ground[s.oy:s.oy + h, s.ox:s.ox + w]; f = r.choice((0, 1, 2, 3)); light = s.back[0] > 100
+            if f: s.ground[s.oy - f:s.oy + h + f, s.ox - f:s.ox + w + f] = s.wallc
+            if s.seed % 2: s.less = random.Random(s.seed).uniform(max(.5, 6.6 / g), .97)
+            how = r.choice(('own', 'stone', 'lines', 'same')); box[:] = s.back if how == 'same' else tuple(min(255, v + 25) if light else v // 3 for v in s.back)
+            if how == 'lines': box[::g] = box[:, ::g] = tuple(int(v) + (-16 if light else 16) for v in box[1, 1])
+            if how == 'stone': q = np.random.default_rng(s.seed).integers(-14, 15, (h // 7 + 2, w // 9 + 2, 1)); box[:] = np.clip(box.astype(int) + np.repeat(np.repeat(q, 7, 0), 9, 1)[3:h + 3, 2:w + 2] + (np.add.outer(np.arange(h), np.arange(w)) % 23 == 0)[..., None] * 16, 0, 255)
+            one = r.random() < .25; hsv = __import__('colorsys').hsv_to_rgb; first = r.random(); tint = lambda i: tuple(int(255 * v) for v in hsv((first + i / 7) % 1, r.uniform(.5, 1), r.uniform(.3, .7) if light else r.uniform(.65, 1))); c = [tint(0 if one else i) for i in range(7)]; c = [c[0]] * 7 if one else c; style = r.choice(('flat', 'gap', 'bevel', 'bevel')); s.tiles_ = [s.tile(q, g, style) for q in c]; s.under = box.copy()
+            s.beat = r.uniform(.35, .9); s.smooth = r.random() < .35; s.above = r.random() < .3; s.late_ = r.choice((0, .4)); s.shade_ = r.choice((None, None, None, 'faint', 'outline')); s.next_ = r.random() < .6; s.turns_ = r.choice((1, -1)); s.anchor = r.random() < .3; s.waits_ = r.choice((0, 0, .3)); s.first_, s.again_ = r.uniform(.17, .3), r.uniform(.04, .07); name = {v: k for k, v in s.arrows.items()}; s.left_, s.right_, up, s.soft = (name[v] for v in ((-1, 0), (1, 0), (0, -1), (0, 1))); s.turn_ = r.choice((up, up, up, 'x', 'z', 'space')); s.slam = 'space' if s.turn_ != 'space' and r.random() < .6 else up if s.turn_ != up and r.random() < .4 else None; s.rows_done = s.pieces_ = 0
+        s.stack = np.full((s.high, s.wide), -1); s.flash = 0.0; s.held_ = {}; s.coming = r.randrange(7); s.spawn()
+    @staticmethod
+    def tile(c, g, style):
+        a = np.full((g, g, 3), c, np.uint8); m = np.ones((g, g), bool); e = max(1, g // 8)
+        if style == 'gap': m[-1] = m[:, -1] = False
+        if style == 'bevel': a[:e] = a[:, :e] = [min(255, int(v * 1.35) + 20) for v in c]; a[-e:] = a[:, -e:] = [int(v * .55) for v in c]
+        return a, m
+    def spawn(s):
+        s.which = s.coming; s.coming = s.r.randrange(7); s.shape = s.FOUR[s.which]; h, w = s.shape.shape; s.at_ = [1 - h if s.above else 0, (s.wide - w) // 2]; s.since = 0.0; s.rests = 0.0; s.pieces_ += 1
+        if not s.fits(s.shape, *s.at_): s.die()
+        s.show()
+    def fits(s, q, y, x): return all(0 <= x + j < s.wide and y + i < s.high and (y + i < 0 or s.stack[y + i, x + j] < 0) for i, j in zip(*np.nonzero(q)))
+    def told_(s, k):
+        y, x = s.at_
+        if k in (s.left_, s.right_): s.at_[1] += s.fits(s.shape, y, d := x + (1 if k == s.right_ else -1)) * (d - x); s.held_[k] = 0.0
+        if k == s.turn_:
+            q = np.rot90(s.shape, s.turns_); (h, w), (a, b) = s.shape.shape, q.shape; v, u = (y, x) if s.anchor else (y + (h - a) // 2, x + (w - b) // 2)
+            for d in (0, -1, 1):
+                if s.fits(q, v, u + d): s.shape = q; s.at_ = [v, u + d]; break
+        if k == s.slam:
+            while s.fits(s.shape, s.at_[0] + 1, s.at_[1]): s.at_[0] += 1
+            s.lock()
+        s.show()
+    def lock(s):
+        for i, j in zip(*np.nonzero(s.shape)):
+            if s.at_[0] + i >= 0: s.stack[s.at_[0] + i, s.at_[1] + j] = s.which
+        full = (s.stack >= 0).all(1); s.shape = np.zeros((1, 1), bool); s.flash = 1e-6
+        if full.any(): s.rows_done += int(full.sum()); s.win(10 * int(full.sum())); s.beat = max(.08, s.beat * .97); s.full = full; s.flash = max(1e-6, s.waits_)
+        else: s.full = None
+    def step_blocks(s, dt):
+        if s.flash > 0:
+            s.flash -= dt
+            if s.flash <= 0:
+                if s.full is not None: s.stack = np.concatenate([np.full((int(s.full.sum()), s.wide), -1), s.stack[~s.full]])
+                s.spawn()
+            s.show(); return
+        for k in (s.left_, s.right_):
+            if k in s.down and k in s.held_:
+                s.held_[k] += dt
+                if s.held_[k] > s.first_: t = s.held_[k] - s.again_; s.told_(k); s.held_[k] = t
+        s.since += dt; beat = min(s.beat, .05) if s.soft in s.down else s.beat; y, x = s.at_
+        if s.fits(s.shape, y + 1, x):
+            s.rests = 0.0
+            if s.since >= beat: s.since = 0.0; s.at_[0] += 1
+        else:
+            s.rests += dt
+            if s.rests > max(s.late_, beat if not s.late_ else 0): s.lock()
+        s.show()
+    def picture_of(s, q, tile, g, faint=0.0, outline=False):
+        a, m = tile; h, w = q.shape; big = np.zeros((h * g, w * g, 3), np.uint8); on = np.zeros((h * g, w * g), bool)
+        for i, j in zip(*np.nonzero(q)):
+            z = slice(i * g, i * g + g), slice(j * g, j * g + g); big[z] = a; on[z] = m
+            if outline: on[z][2:-2, 2:-2] = False
+        if faint: big = (big * faint + np.array(s.under[g // 2, g // 2]) * (1 - faint)).astype(np.uint8)
+        return big, on
+    def show(s):
+        g = s.grid; H, W = s.high * g, s.wide * g; a, on = np.zeros((H, W, 3), np.uint8), np.zeros((H, W), bool); white = s.flash > 0 and s.full is not None and int(s.flash * 20) % 2
+        def lay(q, tile, y, x, **how):  # what stands above the field is not to be seen
+            b, m = s.picture_of(q, tile, g, **how); y, x = int(round(y * g)), int(x * g); c = max(0, -y); b, m = b[c:], m[c:]; y = max(0, y); h, w = m.shape; h = min(h, H - y)
+            if h > 0: z = slice(y, y + h), slice(x, x + w); a[z][m[:h]] = b[:h][m[:h]]; on[z] |= m[:h]
+        for k in range(7):
+            if (s.stack == k).any(): lay(s.stack == k, s.tiles_[k], 0, 0)
+        if white: q = np.repeat(s.full, g); a[q] = 255; on[q] = True
+        if s.shape.any():
+            y, x = s.at_; d = y
+            while s.fits(s.shape, d + 1, x): d += 1
+            if s.shade_ and d > y: lay(s.shape, s.tiles_[s.which], d, x, **({'faint': .3} if s.shade_ == 'faint' else {'outline': True}))
+            lay(s.shape, s.tiles_[s.which], y + (min(1, s.since / s.beat) if s.smooth and d > y else 0), x)
+        s.me = Thing('me', s.ox + W / 2, s.oy + H / 2, W, H, [(a, on)] * 2); s.things = []
+        if s.next_ and s.ox + W + 4 * g + 12 < s.W: q = s.picture_of(s.FOUR[s.coming], s.tiles_[s.coming], g); s.things = [Thing('next', s.ox + W + 10 + q[1].shape[1] / 2, s.oy + 3 * g, q[1].shape[1], q[1].shape[0], [q] * 2)]
 
 def sheet(pics, wide=5):  # some of its pictures side by side
     h, w = pics[0].shape[:2]; o = Image.new('RGB', (w * wide + 4 * wide, (h + 4) * ((len(pics) + wide - 1) // wide)), (90, 90, 90))

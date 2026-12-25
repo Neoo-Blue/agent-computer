@@ -187,6 +187,57 @@ def told(got, most=5):  # what the pages say about it, each thing once
             words = set(re.findall(r'\w{4,}', t.lower()))
             if len(out) < most and words and not any(len(words & w) > .5 * min(len(words), len(w)) for w in seen): seen.add(frozenset(words)); out.append((u, t))
     return out
+# ---- what the computer itself has to read about a program: its manual, its handbook, the file that says "read me"
+READ_ME = re.compile(r'(read\W?me|manual|hand\W?book|help|keys|controls|usage|guide|index|faq|how\W?to|\.(page|docbook)$)', re.I); NO_BOOK = re.compile(r'(copying|copyright|licen[cs]e|change|news|authors|credits|thanks|todo|bugs|install|hacking|debian$|\.(jpe?g|png|gif|svg|css|js|c|h|py|so|dll|exe)(\.gz)?$)', re.I)
+def book(name, exe='', secs=.8):  # [(which page, its text)], the most telling ones first. NAME: as it is started. EXE: its file
+    import bz2, glob, gzip, os, subprocess
+    end = time.monotonic() + secs; name = re.sub(r'\.(exe|app)$', '', os.path.basename(name or ''), flags=re.I); out = []; near = []
+    if sys.platform != 'win32' and re.fullmatch(r'[\w.+-]+', name):
+        try: t = re.sub('.\x08', '', subprocess.run(['man', '-P', 'cat', name], capture_output=True, text=True, errors='replace', timeout=2, stdin=subprocess.DEVNULL, env={**os.environ, 'MANWIDTH': '200', 'MANPAGER': 'cat', 'LC_ALL': 'C.UTF-8'}).stdout); out += [(f'man {name}', t)] if len(t) > 300 else []
+        except (OSError, subprocess.SubprocessError): pass
+        near = [f'/usr/share/doc/{name}*', f'/usr/share/help/C/{name}', f'/usr/share/doc/HTML/en/{name}']
+    if '.app/' in exe: near.append(glob.escape(exe.split('.app/')[0]) + '.app/Contents/Resources/*.help')
+    elif sys.platform == 'win32' and exe and not re.search(r'\\windows\\', exe, re.I): near.append(glob.escape(os.path.dirname(exe)))
+    files = [f for d in near if name for p in ('/*', '/*/*', '/*/*/*/*.htm*')[:3 if exe.count('.app/') else 2] for f in glob.glob(d + p) if READ_ME.search(os.path.basename(f)) and not NO_BOOK.search(os.path.basename(f))]
+    for f in sorted(dict.fromkeys(files), key=lambda f: (re.search(r'keys|controls', f, re.I) is None, re.search(r'read\W?me|manual', f, re.I) is None, f.count('/')))[:40]:
+        if time.monotonic() > end: break
+        try:
+            with (gzip if f.endswith('.gz') else bz2 if f.endswith('.bz2') else __import__('builtins')).open(f, 'rb') as g: out.append((f, g.read(200_000).decode('utf-8', 'replace')))
+        except (OSError, EOFError): pass
+    return out
+def sentences(t):  # a page of a manual in pieces that say one thing each. In a table every line stands for itself
+    if re.search(r'<\w+[^>]*>', t[:3000]): p = read_page(re.sub(r'</?(?:para|title|listitem|varlistentry|term|section|item|note|td|p|page)\b[^>]*>', '<br>', t)); t = '\n\n'.join([*p.lines, *('\n'.join('  '.join(c[0].strip() for c in r) for r in q) for q in p.tables)])
+    out = []
+    for para in re.split(r'\n\s*\n', t.translate({0x2018: "'", 0x2019: "'", 0x201c: '"', 0x201d: '"'}).replace('\u2010\n', '')):
+        l = para.split('\n'); table = sum(bool(re.match(r'\s*\S+(?: \S+){0,3}(?:\s{2,}|\t| *[-:=] +)\S', x)) for x in l) > .5 * len(l)
+        out += [x.strip() for x in l] if table else re.split(r'(?<=[.;!?])\s+|,\s+(?=to\b)|\s+(?=\* )', re.sub(r'\s*\n\s*', ' ', para))
+    return [x.strip() for x in out if 3 < len(x.strip()) < 400]
+KEY_ = r'space[- ]?bar|space|(?:left |right )?(?:ctrl|control|shift|alt)|return|enter|tab|backspace'
+ACT = r'fir(?:e|es|ing)|shoot\w*|jump\w*|bombs?|throw\w*|launch\w*|cannon|laser|missiles?|pepper'
+ACT_ = ACT + r'|shots?|hit(?:s|ting)?|kick\w*|dig\w*|drop\w*|lay\w*|thrust\w*|accelerat\w*|boost|special|weapons?|turn\w*|rotat\w*|flip\w*|serve|grab\w*|attack|pick\w*|swap\w*|push\w*|blast\w*|guns?'
+GO_ = r'mov\w+|left|right|up|down|directions?|steer\w*|walk\w*|run|fly|climb\w*|duck|player'
+ELSE_ = r'quit|exit|abort|paus\w*|resum\w*|menus?|sav(?:e|es|ing)|load\w*|screen ?shots?|full ?screen|windowed|sound|music|volume|editor|toggle\w*|configur\w*|options?|title|restart\w*|help|undo|redo|name|highscore\w*|hall of fame|cheat\w*|debug|start(?:s|ing)? (?:the |a )?game|new game|select\w*|choos\w*|navigat\w*|zoom\w*|network|default:'
+def keys_told(t):  # {key: 'act' or 'go'}: with which keys a game is played, out of its manual. The arrows are left out: they are tried in any case
+    out = {}
+    for c in sentences(t):
+        m = re.match(r"""[\["'<]?([A-Za-z0-9,./;])[\]"'>]?(\s{2,}|\t|\s*[-:=]\s+|\s+key\W+)(.+)""", c); m = m if m and not (m[1] in 'aAiI' and not m[2].strip() and m[3].count(' ') > 3) else None; ks = [m[1].lower()] if m else []; l = (m[3] if m else c).lower()
+        act, go = re.search(rf'\b({ACT_})\b', l), re.search(rf'\b({GO_})\b', l)
+        if not act and not go or re.search(rf'\b({ELSE_})\b', l) and not re.search(rf'\b({ACT})\b', l): continue
+        if not ks and not re.search(r'\b(keys?|press\w*|hold\w*|hit|use[sd]?|using|controls?|player ?\d?|keyboard|bar)\b', l) and not re.match(rf'\W*({KEY_})\b\W', l): continue
+        if not ks or len(l) < 60:
+            q = [x.lower() for m in re.finditer(r'\b[A-Za-z]\b(?:\s*(?:,\s*and|,\s*or|,|/|and|or)\s*[A-Za-z]\b)+', c) for y in [re.findall(r'\b[A-Za-z]\b', re.sub(r'\b(and|or)\b', ',', m[0]))] if not {z.lower() for z in y} <= {'a', 'i'} for x in y]
+            q += [m[1].lower() for m in re.finditer(r"""["'\[<(]([A-Za-z])["'\]>)]""", c)] + [(m[1] or m[2]).lower() for m in re.finditer(r'\b([B-HJ-Zb-hj-z]) key\b|\bkey ([B-HJ-Z])\b', c)]
+            for m in re.finditer(rf'\b({KEY_})\b(?!\s*\+|-\w)', l):
+                k = re.sub(r'^(left|right) ', '', m[0]); after, before = l[m.end():], l[:m.start()]
+                if 'bar' in k or k in ('ctrl', 'alt') or re.match(r"""\W{0,3}(keys?|bar|button|to|for|or|and)\b|\s*[-:=,\]"']|\s{2,}|$""", after) and not re.search(r'\b(a|of|in|outer|white)\s+$', before) or re.search(r'(\b(press|key|hit|use|with|hold|or|and)|,)\W{1,3}(the )?$', before): q.append({'control': 'ctrl', 'return': 'enter'}.get(k, 'space' if k.startswith('space') else k))
+            ks += q
+        for k in ks: k in out and out[k] == 'act' or out.__setitem__(k, 'act' if act else 'go')
+    return out
+def keys_in(pages):  # of all the pages: ('z c', 'shift'), what moves and what does something else
+    out = {}
+    for _, t in pages:
+        for k, v in keys_told(t).items(): out[k] = 'act' if 'act' in (v, out.get(k)) else v
+    return ' '.join(k for k, v in out.items() if v == 'go' and k not in ('enter', 'tab', 'backspace', 'q')), ' '.join(k for k, v in out.items() if v == 'act' and k not in ('q', 'p', 'tab', 'backspace'))
 KEYS = {  # in our own words, for when there is no network, and because they are needed all the time
  'windows': 'show the desktop: win+d | open the File Explorer: win+e | Settings: win+i | search: win+s | run a command: win+r | history of the clipboard: win+v | all windows and desktops: win+tab | go to another window: alt+tab | half of the screen, left: win+left | half of the screen, right: win+right | full screen: win+up | smaller, or down to the taskbar: win+down | choose a layout for the window: win+z | picture of a part of the screen: win+shift+s | picture of the whole screen into a file: win+printscreen | quick settings (wifi, sound, brightness): win+a | notifications and calendar: win+n | emoji and signs: win+. | menu of the start button: win+x | new virtual desktop: win+ctrl+d | next virtual desktop: win+ctrl+right | close the virtual desktop: win+ctrl+f4 | second screen: win+p | cast to a screen: win+k | window to the next screen: win+shift+right | magnifier: win+plus | magnifier off: win+escape | Task Manager: ctrl+shift+escape | close the window: alt+f4 | menu of the window: alt+space | context menu: shift+f10 | record the screen: win+shift+r | speak instead of typing: win+h',
  'macos': 'find everything, start a program (Spotlight): cmd+space | go to another program: cmd+tab | next window of this program: cmd+` | close the window: cmd+w | end the program: cmd+q | hide the program: cmd+h | hide all others: cmd+alt+h | window into the Dock: cmd+m | settings of the program: cmd+, | full screen: ctrl+cmd+f | all windows (Mission Control): ctrl+up | windows of this program: ctrl+down | desktop to the left: ctrl+left | desktop to the right: ctrl+right | show the desktop: f11 | picture of the screen into a file: cmd+shift+3 | picture of a part of the screen: cmd+shift+4 | picture of the screen on the clipboard: ctrl+cmd+shift+3 | film the screen, choices for pictures: cmd+shift+5 | lock the screen: ctrl+cmd+q | log out: cmd+shift+q | force a program to end: cmd+alt+escape | emoji and signs: ctrl+cmd+space | the menu bar by keys: ctrl+f2 | the Dock by keys: ctrl+f3 | symbols on the right of the menu bar: ctrl+f8 | show or hide the Dock: cmd+alt+d | find a command in the menus (Help): cmd+shift+/ | go to a folder by its path: cmd+shift+g | show hidden files: cmd+shift+. | into the bin: cmd+backspace | empty the bin: cmd+shift+backspace | paste without its looks: cmd+alt+shift+v | language of the keyboard: ctrl+space',

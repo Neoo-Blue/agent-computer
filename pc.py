@@ -1668,6 +1668,9 @@ def studied(name, want=''):  # one call, and it is known: opened, all its menus 
             if t in told_ or len(told_) > 2 or len(rows) < 2: continue
             told_.add(t); first_ = next((x[0] for x in sorted(k.get('items', {}).values(), key=lambda x: -len(x[0])) if t and clean(x[0]).rstrip('.\u2026') and re.match(re.escape(clean(x[0]).rstrip('.\u2026')) + r'(\W|$)', clean(t))), ''); print(f'  its window "{t}"' + (f' ("{first_}" opens it)' if first_ else '') + f' has: {fields_of(rows)}'[:760])
         if g := [x for x in keys_known(app, want) if x[3] != 'program' and not any(x[1] in (y[3], y[4]) for y in e)][:6]: print('  more keys that fit: ' + ' | '.join(f'{x[0]} {x[1]}' for x in g))
+        if not like and exe and not e:  # no command of its own fits: does its manual on this computer speak of it?
+            import pc_learn as N
+            for f_, x in [(f_, x) for f_, t in N.book(a if w else name, exe) for x in N.around(N.sentences(t), want, 1, 340)][:2]: print(f'  its manual on this computer, {f_}: {x}')
         how = r.get('how') or map_of(app).get('how', {}).get(clean(want)[:80]) or []
         if how: print(f'  how it is done, says {how[0]}: {how[1]}')
         for u, t in [x for x in r.get('read', []) if not how or x[0] != how[0]][:1 if how else 3]: print(f'  the web, {u}: {t[:340]}')
@@ -5087,16 +5090,28 @@ def py(code):  # a small program with the same words, for what has to look and a
         if not any(k.startswith('mouse') for k in H.DOWN) and H.loose_pointer(): once_('free', 'the pointer is free: this window has not taken the mouse, so turn only moves the pointer. Click into it first; after escape a browser lets a page have it again only when a second and a half have passed')
     def learn(app, want=''):
         """Learns a game in a quarter of a minute and plays it from then on, by itself: opens it, gets past its title, finds out which figure goes where the keys or the pointer say, what is good and what is bad; meanwhile it looks up on the web which keys there are. A board is handed over as rows of letters, and whatever it does not understand as a picture. The second time it begins at once.
-        WANT: 'stop', or what somebody who sees the picture knows better: good=3,#ffcc00 bad=5 (numbers from the picture, or colours), keys="x ctrl", and in words what is to be looked up."""
+        WANT: 'stop', or what somebody who sees the picture knows better: click=320,240 or key=enter (how it begins: a place in the picture), good=3,#ffcc00 bad=5 (numbers from the picture, or colours), keys="x ctrl", and in words what is to be looked up."""
         import pc_learn as N
         t0 = time.perf_counter(); hint, rest = {}, []
-        for x in shlex.split(want): k, _, v = x.partition('='); (hint.update({k: v}) if v and k in ('good', 'bad', 'keys') else rest.append(x))
+        for x in shlex.split(want): k, _, v = x.partition('='); (hint.update({k: v}) if v and k in ('good', 'bad', 'keys', 'click', 'key') else rest.append(x))
         want = ' '.join(rest); those = lambda v: [tuple(int(x[i:i + 2], 16) for i in (0, 2, 4)) if len(x) == 6 else int(x) for x in re.findall(r'#?([0-9a-fA-F]{6}|\d+)\b', v or '')]; good, bad = those(hint.get('good')), those(hint.get('bad'))
-        on = next((j for j in going() if j.alive and j.name == 'mind' and j.app == app), None); g = on and on.f.__self__
+        lead_ = [('click', tuple(int(v) for v in re.findall(r'\d+', hint['click'])[:2]))] if len(re.findall(r'\d+', hint.get('click', ''))) > 1 else []; lead_ += [('key', hint['key'].lower())] if hint.get('key') else []
+        on = next((j for j in reversed(going()) if j.name == 'mind' and getattr(j, 'app', None) == app), None); was_ = on and on.f.__self__; on = on if on and on.alive else None; g = on and was_
+        def answer(j, g, end, sure):  # waits until it plays, and tells how it stands
+            while j.alive and time.perf_counter() < end and not (g.board or g.stage == 'plays' and g.t.now() - g.since > sure): wanted(); L.aside(time.sleep, .05)  # the player holds keys, and answers for them itself
+            print(f'{time.perf_counter() - t0:.1f} s: ' + g.told()); j.heard = g.t.now() - g.t0 + .05
+            if j.why: print('it stopped: ' + j.why + (f'. The last it did: {"; ".join(x)}' if (x := [f'{t:g} s {h} {k}' + (f' for "{q[:30]}"' if q else '') for t, h, k, q, _ in g.trace if h in ('key', 'click')][-2:] + ([f'{m.log[-1][0] - g.t0:.1f} s held ' + (' '.join(sorted(m.log[-1][1])) or 'nothing')] if (m := g.mind) and m.log else [])) else ''))
+            if g.board: BOARDS[app] = g.board; print(f'b = board({app!r})   # in pc py, the same letters as here: b.rows[r][c]; b.click(r, c) or b.click(r, c, "right") answers what has changed; b.drag((r, c), (r, c)); after a key: key({app!r}, "up"); b.look(); print(b)\nTurn by turn, so write a loop that decides by the rules of this game, and look at the picture now and then: show({app!r})')
+            elif g.stage == 'plays': print(f'It plays on by itself while you think. pc play {app}: how it stands, with a picture. You see what it cannot know: pc play {app} good=3 bad=5,#ff0000 (numbers from the picture, or colours). If the picture still shows a menu or a title: pc play {app} click=X,Y (a place in it) or key=enter. pc play {app} stop')
+            else:
+                im = g.shown(); there = [f'"{w[:40]}" {x},{y}' for w, x, y in g.stands_there()[:14]]
+                print(('It does not play yet, and goes on trying' if j.alive else 'It does not play') + f'. You see the picture: say what is to be done there, and it goes on from that, the next time by itself: pc play {app} click=X,Y (a place in this picture) or pc play {app} key=enter.' + (f' pc play {app} waits for it.' if j.alive else ' If it is one where you have to think, turn by turn, play it yourself: pc click, pc key, board() in pc py.') + (f'\nWhat it has read there: {" | ".join(there)}' if there else ''))
         if want == 'stop': g and keep_game(app, g); print('it was stopped' if stop('mind') else 'nothing was playing'); return
         if g and not hint.get('keys'):
             if good or bad: g.name(good, bad); rest_(1)
-            print(g.told()); keep_game(app, g); on.heard = g.t.now() - g.t0 + .05; show(g.shown(), app); return
+            for x in lead_: g.help(*x)
+            if lead_: g.stage = 'learns'
+            answer(on, g, t0 + 11, 2.5 if lead_ else 0); g.stage == 'plays' and keep_game(app, g); show(g.shown(), app); return
         try: w = mine(app)
         except Fail:
             print(opened([app])); w = OPENED.get(app) or mine(app)
@@ -5105,12 +5120,12 @@ def py(code):  # a small program with the same words, for what has to look and a
         if NAT and H.U.IsIconic(w['hwnd']): H.front(w['hwnd']); near_.pop(app, None); w = mine(app)  # one that fills the screen puts itself away as soon as anything else has the cursor for a moment
         f = E.focused() if NAT else None
         if f and f.get('hwnd', w['hwnd']) == w['hwnd'] and (f['role'] in ('textfield', 'textarea', 'spinbutton', 'incrementor', 'combobox') or f['role'] == 'document' and 'SetValue' in (f.get('available_actions') or [])): raise Fail('the cursor is in a field for text: this is for games')
-        key_ = key_of(w); old = map_of(key_).get('game') or {}; name = re.sub(r'^\(\d+\)\s*| - (Google Chrome|Microsoft\W*Edge|Chromium|Brave|Mozilla Firefox)$', '', w['title']).strip() if short(w) in BROWSERS else public_name(key_, w); name = re.sub(r'\s+(v?\d[\d.]*|by .*)$', '', re.split(r'\s[/|:\u2013\u2014-]\s', name)[0]).strip(); r = {'read': [], 'keys': []}; line = None
-        if mode() != 'off' and name and not of_person(name) and (want or not old.get('web')): line = threading.Thread(target=lambda: r.update(N.research(name + ' game', want or 'controls keyboard how to play', 12, keys=True)), daemon=True); line.start()
+        key_ = key_of(w); old = map_of(key_).get('game') or {}; knows_ = bool(old.get('mind') or old.get('falls')); name = re.sub(r'^\(\d+\)\s*| - (Google Chrome|Microsoft\W*Edge|Chromium|Brave|Mozilla Firefox)$', '', w['title']).strip() if short(w) in BROWSERS else public_name(key_, w); name = re.sub(r'\s+(v?\d[\d.]*|by .*)$', '', re.split(r'\s[/|:\u2013\u2014-]\s', name)[0]).strip(); r = {'read': [], 'keys': []}; line = None
+        if mode() != 'off' and name and not of_person(name) and (want or not old.get('web') and not knows_): line = threading.Thread(target=lambda: r.update(N.research(name + ' game', want or 'controls keyboard how to play', 12, keys=True)), daemon=True); line.start()
         else: r.update(old.get('web') or {})
-        told_keys = []; said = []
+        told_keys = []; said = []; pages = []; reader = threading.Thread(target=lambda: pages.extend(N.book(short(w), H.file_of(w['pid']) if NAT else '')), daemon=True); short(w) not in BROWSERS and not knows_ and reader.start()  # its manual on this computer
         try:
-            said = [str(c['name']) for c in controls(w) if c.get('name') and re.search(r'\b(arrow|key|space|shift|mouse|click|wasd|enter|press)', str(c['name']), re.I)][:12]
+            said = [str(c['name']) for c in (() if knows_ else controls(w)) if c.get('name') and re.search(r'\b(arrow|key|space|shift|mouse|click|wasd|enter|press)', str(c['name']), re.I)][:12]
             for x in said: told_keys += N.pairs(x)
         except Fail: pass
         single = lambda q: [k for _, k in q if re.fullmatch(r'[a-z0-9]|space|shift|ctrl|up|down|left|right|tab', k)]
@@ -5119,17 +5134,13 @@ def py(code):  # a small program with the same words, for what has to look and a
             if H.loose_pointer(): return False
             box = view_(app, ask=False).box; small = lambda: (lambda p: __import__('numpy').asarray(p)[::6, ::6, :3].astype(int))(seen_now(app, box, None, 0)); other = lambda a, b: float((abs(a - b).max(2) > 24).mean()) if a.shape == b.shape else 1.0
             a = small(); rest_(.12); b = small(); L.word(H.turn)(mine(app)['hwnd'], 160, 0, .06); rest_(.12); c = small(); return other(b, c) > .3 and other(b, c) > 2.5 * other(a, b)
-        if turned():  # that is seen from the eyes of the player, and another one plays it
+        if not knows_ and turned():  # that is seen from the eyes of the player, and another one plays it
             line and L.aside(line.join, 3.5); first = 'w a s d space'.split(); scout(app, ' '.join(first + [k for k in dict.fromkeys(single([*told_keys, *by_web()])) if k not in first][:9] + ['mouse'])); by_web() and print('keys, from the web: ' + '; '.join(f'{a} = {b}' for a, b in by_web()[:24])); return
-        g = mind(app, hint.get('keys') or ' '.join(dict.fromkeys(k for k in single(told_keys) if k not in ('up', 'down', 'left', 'right'))), good, bad, old); j = GOING[-1]; j.app = app; end = t0 + 24
-        while j.alive and time.perf_counter() < end and not (g.board or g.stage == 'plays' and g.t.now() - g.since > 2.5): wanted(); L.aside(time.sleep, .05)  # the player holds keys, and answers for them itself
-        if line and line.is_alive() and not g.board: L.aside(line.join, max(0, min(2, end - time.perf_counter())))
-        print(f'{time.perf_counter() - t0:.1f} s: ' + g.told()); keep_game(app, g, r); j.heard = g.t.now() - g.t0 + .05
-        if j.why: print('it stopped: ' + j.why + (f'. The last it did: {"; ".join(x)}' if (x := [f'{t:g} s {h} {k}' + (f' for "{q[:30]}"' if q else '') for t, h, k, q, _ in g.trace if h in ('key', 'click')][-2:] + ([f'{m.log[-1][0] - g.t0:.1f} s held ' + (' '.join(sorted(m.log[-1][1])) or 'nothing')] if (m := g.mind) and m.log else [])) else ''))
-        if g.board: BOARDS[app] = g.board; print(f'b = board({app!r})   # in pc py, the same letters as here: b.rows[r][c]; b.click(r, c) or b.click(r, c, "right") answers what has changed; b.drag((r, c), (r, c)); after a key: key({app!r}, "up"); b.look(); print(b)\nTurn by turn, so write a loop that decides by the rules of this game, and look at the picture now and then: show({app!r})')
-        elif g.stage == 'plays': print(f'It plays on by itself while you think. pc play {app}: how it stands, with a picture. You see what it cannot know: pc play {app} good=3 bad=5,#ff0000 (numbers from the picture, or colours). pc play {app} stop')
-        else:
-            stop('mind'); seen_ = [x['name'] for x in reads(mine(app)) if not x.get('part')][:12]; print('Nothing follows the keys or the pointer yet: it may still be at a title, a menu or a question. ' + (f'There stands: {" | ".join(seen_)}. ' if seen_ else '') + f'Do the one step that it needs (pc click {app} X,Y or pc key {app} enter), then pc play {app} once more')
+        reader.ident and L.aside(reader.join, 1); go_, act_ = N.keys_in(pages); more_ = ' '.join(dict.fromkeys([k for k in single(told_keys) if k not in ('up', 'down', 'left', 'right')] + go_.split()))
+        g = mind(app, hint.get('keys') or (f'{more_} | {act_}' if more_ or act_ else ''), good, bad, old, lead_ and [(h, (was_ or None) and h == 'click' and was_.scale, v) for h, v in lead_], was_.way if lead_ and was_ else ()); j = GOING[-1]; j.app = app; end = t0 + 11
+        if line and not knows_ and not lead_: L.aside(line.join, .1)
+        answer(j, g, end, .1 if knows_ else 2.5); keep_game(app, g, r)
+        if go_ or act_: print(f'keys, from its manual on this computer: {go_} {act_}'.replace('  ', ' '))
         if said: print('the window says: ' + ' | '.join(x[:160] for x in said[:6]))
         if by_web(): print('keys, from the web: ' + '; '.join(f'{a} = {b}' for a, b in by_web()[:16]))
         if r.get('how'): print(f'how it is done, says {r["how"][0]}: {r["how"][1]}'[:700])
@@ -5140,7 +5151,8 @@ def py(code):  # a small program with the same words, for what has to look and a
         try: key_ = key_of(mine(app)); d = g.kept()
         except Fail: return
         old = map_of(key_).get('game') or {}
-        if not d.get('mind') and old.get('mind'): d['mind'] = old['mind']; d['way'] = d['way'] or old.get('way', [])
+        if not (g.stage == 'plays' or g.board): d = dict(old)  # it is stuck: what is known already is better
+        if not d.get('mind') and old.get('mind'): d['mind'] = old['mind']; d['way'] = d.get('way') or old.get('way', [])
         web = {k: r[k] for k in ('keys', 'how') if r and r.get(k)} or old.get('web'); d.update({'web': web} if web else {}); d['at'] = round(time.time())
         said_ = [x for x in (g.knows().split('\n') if g.stage == 'plays' else [f'a board of {len(g.board.rows)} rows and {len(g.board.rows[0])} columns: board({app!r}) in pc py'] if g.board else []) if x]
         if (said_ or old) and not of_person(json.dumps([d, said_])): mapped(key_, lambda m: m.update(game=d, **({'scout': {'facts': {}, 'title': re.sub(r'\d+', '', mine(app)['title'])[:60], 'said': said_, 'at': d['at']}} if said_ else {})))
@@ -5329,7 +5341,7 @@ def py(code):  # a small program with the same words, for what has to look and a
             def hold(s, keys): hold_(app, keys, only=True)
             now = staticmethod(time.perf_counter); wait = staticmethod(wait_)
         g = Y.Gatherer(Tools(), me, good, bad, walls, free, keys, near, fear, slant, wary); return goes_on(g, 'gather')
-    def mind(app, keys='', good=(), bad=(), old=None):
+    def mind(app, keys='', good=(), bad=(), old=None, lead=(), way=()):
         """Plays a game that nobody has explained, by itself, from now on: gets past its title and its menu, finds out which figure follows the keys, what is good and what is bad, where the walls are, and begins anew when it is over. KEYS: what else it should try, 'w a s d space'. GOOD, BAD: colours (red, green, blue) that somebody has recognised already. What comes back: g.log, g.mind, show(g.shown()); .stop() ends it."""
         import pc_mind as M
         class Tools:
@@ -5370,7 +5382,9 @@ def py(code):  # a small program with the same words, for what has to look and a
                 except Fail: return None
             now = staticmethod(time.perf_counter)
         def point_(app, x, y): f = H.frame(mine(app)['hwnd']); H.steady(mine(app)['hwnd']); H.send(H.move(int(f[0] + x), int(f[1] + y)))
-        point_ = L.word(point_); g = M.Game(Tools(), keys, good, bad); g.old = old; return goes_on(g, 'mind')
+        point_ = L.word(point_); g = M.Game(Tools(), keys, good, bad); g.old = old; g.way = list(way)
+        for h, scale, v in lead: g.scale = scale or g.scale; g.help(h, v)
+        return goes_on(g, 'mind')
     def steer(app, off, keys='left right', always='', box=None, scale=0, dead=.03, soft=.25, slow=.6, hard='', gas='', brake=''):
         """Keeps something in the middle with two keys, by itself, from now on: a car on its road, a paddle under a ball, a ship under what it shoots at, a needle on its mark. OFF: your function, gets every new picture (rows, columns, 3; SCALE times smaller: 1, 2, 4 or 8, or as fits; p.x and p.y where it begins) and says how far to the right (up to 1) or to the left (down to -1) it has to go, None when it cannot tell. KEYS: the one for less and the one for more. ALWAYS: what is held down all the time. GAS: the key that makes it faster, 'up': it is held as much as it can without losing the road, more and more while it goes well, and not in a sharp bend. BRAKE: the key that makes it slower, 'down': it is only pressed when somebody could not be passed otherwise, or a bend not be taken. HARD: two more keys, left and right, for sharp bends, such as air brakes.
         road() is one that is there already: it follows the road that lies before a car, a ship, a runner: steer(app, road(), gas="up", brake="down"); it sees who drives there from afar, reckons when it will be beside them, and overtakes without losing speed. Which part of the picture is the car itself, and where the road ends, it finds out in the first second of driving.
