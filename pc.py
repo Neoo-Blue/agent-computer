@@ -4530,7 +4530,10 @@ def opened_(a):
         if len(a) > 1 and OPENED.get(n, v)['title'] != v['title']: continue  # it is called something else by now: somebody has worked in it
         if len(a) < 2: OPENED[a[0]] = v; H.front(v['hwnd']); return f'open: {short(v)} ({v["title"][:50]})'
         H.U.PostMessageW(v['hwnd'], 16, 0, 0); H.settle(.05, .6)  # one with a file is wanted: the empty one goes
-    if re.match(r'https?://[^/]', a[0], re.I) and len(a) < 2 or re.fullmatch(r'([\w-]+\.)+[a-z]{2,}(/\S*)?', a[0], re.I) and not NO_SITE.search(a[0].lower().split('/')[0]) and not os.path.exists(a[0]) and not is_program(a[0].lower()) and not any(clean(m['name']) == clean(a[0]) for m in start_apps()): return web_opened(a[0])
+    bare_ = re.fullmatch(r'([\w-]+\.)+[a-z]{2,}(/\S*)?', a[0], re.I) and not NO_SITE.search(a[0].lower().split('/')[0]) and not os.path.exists(a[0]) and not is_program(a[0].lower()) and not any(clean(m['name']) == clean(a[0]) for m in start_apps())  # example.com
+    if len(a) < 2 and (bare_ or re.match(r'https?://[^/]', a[0], re.I)):
+        if here_ := own_page(a[0]): return here_
+        if bare_: a[0] = 'https://' + a[0]
     within(a[0]); first = windows(); before = {w['id'] for w in first}
     if NAT:
         try: return started(a, before)
@@ -4559,10 +4562,16 @@ def opened_(a):
         try: return 'already open: ' + window(p.stem)['title']
         except Fail: pass
     return 'started, but no window yet: pc see'
-def web_opened(name):  # a website, in the browser of pc: the page that is open already, or a new one
-    import pc_web as W
-    url = name if '://' in name else 'https://' + name; surf(f'new_tab({url!r}); wait_for_load()'); b = HELD.get(asker()); at = next((t for t in b.tabs() if t['targetId'] == b.tab), None) if b else None
-    windows(); return 'open: ' + (f'{at["title"][:60]} ({at["url"][:90]}), in the browser of pc: pc web, or by the title of its window' if at else url)
+def own_page(name):  # a website that is open in the browser of pc already: brought to the front, and the next pc web goes on in it. Any other one opens where the person opens theirs
+    url = urllib.parse.urlsplit(name if '://' in name else 'https://' + name); host = lambda h: (h or '').lower().removeprefix('www.')
+    try: tabs = json.loads(net(f'http://127.0.0.1:{PORT}/json', secs=.5).read()) if browser_pid() else []
+    except (OSError, ValueError): return ''
+    hit = next((t for t in tabs if t.get('type') == 'page' and host((q := urllib.parse.urlsplit(t['url'])).hostname) == host(url.hostname) and url.path.strip('/') in ('', q.path.strip('/'))), None)
+    if not hit: return ''
+    who = asker(); tab_of(who).write_text(hit['id']); h = HELD.get(who); stayed()
+    try: net(f'http://127.0.0.1:{PORT}/json/activate/{hit["id"]}', secs=1).read(); h and not h.used and h.attach(hit['id'])
+    except (OSError, Fail): HELD.pop(who, None)
+    windows(); return f'open: {hit["title"][:60]} ({hit["url"][:90]}), in the browser of pc: pc web goes on in it'
 def real_path(go):  # shell:AppsFolder\\{number of a folder}\\name.exe is a file in that folder
     m = re.match(r'shell:AppsFolder\\(\{[-0-9A-F]+\})\\(.+)$', go, re.I); f = {'{6D809377-6AF0-444B-8957-A3773F02200E}': 'ProgramW6432', '{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}': 'ProgramFiles(x86)', '{F38BF404-1D43-42F2-9305-67DE0B28FC23}': 'SystemRoot'}
     if not m: return go
