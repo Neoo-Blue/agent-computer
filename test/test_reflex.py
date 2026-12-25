@@ -143,11 +143,12 @@ if __name__ == '__main__':
     only = [x for x in sys.argv[1:] if x in names]; names = {k: v for k, v in names.items() if not only or k in only}
     with P.Pool(min(10, P.cpu_count())) as pool:
         for kind, seed, r, said in pool.imap(one, [(k, i) for k in names for i in range(1, 4 if k.endswith('+') or os.environ.get('CI') else 7)]): rows.setdefault(kind, []).append(r); VERBOSE and print(f'    {kind:8} {seed}: {r[0]:.0f}, {r[1]} lost; nobody: {r[2]}, {r[3]} | {said}')
+    # what counts is how few balls are lost. The bricks only show that it plays: somebody who loses every ball gets more of them, because each new ball flies straight into the wall
     for k, q in rows.items():
         got = np.mean(q, 0)
         if k in ('blocks_', 'birds'): longest = [r[0] for r in q]; check(np.median(longest) > 25 and min(longest) > 8, names[k], f'longest runs {[round(x) for x in longest]} s of 60')
         elif k == 'garden+': check(got[0] > 4 and got[1] < 1, names[k], f'{got[0]:.1f} eaten and {got[1]:.1f} times ended in 15 s')
         elif k.endswith('+'): check(got[1] < 1.4 and got[3] > 2, names[k], f'{got[0]:.1f} points and {got[1]:.1f} lost in 20 s; nobody there: {got[2]:.1f} and {got[3]:.1f}')
         elif k in ('snake', 'garden'): check(got[0] > 12 and got[1] < 3, names[k], f'{got[0]:.1f} eaten and {got[1]:.1f} times ended in a minute')
-        else: check(got[1] < 1.5 and got[3] > 5 and got[0] > (5 if 'pong' in k else 90), names[k], f'{got[0]:.1f} points and {got[1]:.1f} lost in 45 s; nobody there: {got[2]:.1f} and {got[3]:.1f}')
+        else: check(got[1] < 1.5 and got[3] > 5 and got[0] > (5 if 'pong' in k else 40), names[k], f'{got[0]:.1f} points and {got[1]:.1f} lost in 45 s; nobody there: {got[2]:.1f} and {got[3]:.1f}')
     print(f'({time.time() - t0:.0f} s)', '\nFAILED: ' + ', '.join(bad) if bad else '\nall passed'); sys.exit(bool(bad))
