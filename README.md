@@ -57,6 +57,8 @@ There is nothing to learn: the agent reads [its guide](skill/SKILL.md) by itself
 
 An agent that runs no commands on your computer, such as the chat of the Claude app, can take `pc` as [a tool server](docs/agents.md#without-a-shell-the-tool-server) instead: `pc mcp`. That is new, and not tried in these programs yet.
 
+**Which model?** A strong one with its effort set to low. In fifteen jobs done by two models of Claude, the small one (Haiku) was no quicker: it needed twelve calls for a job instead of seven, and gave up twice ([all times](docs/measured.md#does-a-smaller-model-make-it-quicker)).
+
 ## More films
 
 Each shows a fresh agent that had never done that job, except the race, and nothing was scripted. [What each was told](docs/measured.md#the-films) beside its request stands with the measurements. Click a film to see it large.

@@ -57,6 +57,8 @@ irm https://github.com/Neoo-Blue/agent-computer/releases/latest/download/install
 
 有的 agent 不在你的电脑上运行命令。其中能连接本机 MCP 服务器的，例如 Claude 桌面应用里的聊天，可以改用 [`pc mcp`](docs/agents.md#without-a-shell-the-tool-server)；在云端运行的 agent 用不了 `pc`。`pc mcp` 是新功能，还没有在这些程序里试过。
 
+**用哪个模型？** 用强的，把思考强度（effort）调低。同样十五件事让 Claude 的两个模型各做一遍，小模型（Haiku）并不更快：平均每件事要调用十二次，大模型只要七次；还有两件没做成（[全部时间](docs/measured.md#does-a-smaller-model-make-it-quicker)）。
+
 ## 更多动图
 
 除了赛车，每段动图里都是一个全新的 agent：从没做过这件事，也没有人事先替它排好步骤。除了那句要求，它们[还被告知了什么](docs/measured.md#the-films)，都写在实测页里。点击动图可以看大图。

@@ -1,6 +1,6 @@
 # What `pc` can do
 
-Nobody has to learn this page: the agent reads [its guide](../skill/SKILL.md) by itself. It is for people who want to know what their agent can do. `pc` alone prints the list of the version you have. Back to the [front page](../README.md).
+Nobody has to learn this page: the agent reads [its guide](../skill/SKILL.md) by itself. It is for people who want to know what their agent can do. `pc` alone prints the list of the version you have, `pc web --help` everything about one of them. Back to the [front page](../README.md).
 
 - [How a job is written](#how-a-job-is-written)
 - Whole jobs: [a letter](#a-letter), [three programs at the same time](#three-programs-at-the-same-time), [a new program, and then the same job again](#a-new-program-and-then-the-same-job-again), [a long job, piece by piece](#a-long-job-piece-by-piece), [when a window gets in the way](#when-a-window-gets-in-the-way)
@@ -199,7 +199,7 @@ The offer of a new version came a moment too late for line 2, and swallowed the 
 
 | Command | What it does |
 |---|---|
-| `pc open word` | starts a program, or opens a file, a folder, a web page in your own Chrome or Edge, or a page of the Settings (`ms-settings:display`), and tells what can be done there, with the keys for it |
+| `pc open word` | starts a program, or opens a file, a folder, a web page in your own Chrome or Edge, or a page of the Settings (`ms-settings:display`), and tells what can be done there, with the keys for it. A website that is open in the browser of `pc` already (`pc open example.com`) is brought to the front there |
 | `pc study gimp "cut out a person"` | gets to know a program or website that is new: its menus and tabs, its files, and the web, all at the same time |
 | `pc keys word align` | its shortcuts, and where a command is to be found |
 | `pc know word` | what is known about it: jobs done here, steps and places from the library, advice. With a number, one job in full |
@@ -250,7 +250,7 @@ The offer of a new version came a moment too late for line 2, and swallowed the 
 
 | Command | What it does |
 |---|---|
-| `pc web` | small Python programs for web pages: `new_tab`, `see`, `click`, `fill` and more. `search()` looks something up, `read_all()` opens many pages at the same time and brings back only what stands around the words that count |
+| `pc web` | small Python programs for web pages: `new_tab`, `see`, `click`, `fill` and more. A click tells what has come up, and what lies in a menu that is known is pressed by its name alone. `search()` looks something up, `read_all()` opens many pages at the same time and brings back only what stands around the words that count |
 | `pc browser mine` | lets `pc web` use your own Chrome, where you are signed in, after asking you once. `pc browser own` goes back to a browser of its own, which begins without any of your sign-ins |
 | `pc web-as mac` | which system websites are told this is |
 

@@ -1,6 +1,6 @@
 # How it was measured, and how far it is tested
 
-All times come from **one laptop** with an Intel Core i7, 14 GB of memory and English Windows 11. Only those for administrator programs come from GitHub's servers. The times in the tables are of 24 December 2026. Back to the [front page](../README.md).
+All times come from **one laptop** with an Intel Core i7, 14 GB of memory and English Windows 11. Only those for administrator programs come from GitHub's servers. The times in the tables are of 24 December 2026, those of the [two models](#does-a-smaller-model-make-it-quicker) of the day after. Back to the [front page](../README.md).
 
 A lot else was running on that laptop, and it was often short of memory. The same job can take two to three times as long there from one day to the next. A time is a single run, not an average, unless something else is said.
 
@@ -10,6 +10,7 @@ A lot else was running on that laptop, and it was often short of memory. The sam
 
 - [A program it has never seen](#a-program-it-has-never-seen)
 - [A real agent, its thinking included](#a-real-agent-its-thinking-included)
+- [Does a smaller model make it quicker?](#does-a-smaller-model-make-it-quicker)
 - [Whole jobs and single skills](#whole-jobs-and-single-skills)
 - [How long a step takes](#how-long-a-step-takes)
 - [Programs that run as administrator](#programs-that-run-as-administrator)
@@ -80,6 +81,46 @@ A fresh agent got one job, in a sentence, in a program that it had never used. T
 - **The agents** were Claude Code with Claude Opus 5.6, its effort set to low. With high effort two of the first jobs took about as long: 27 s with the DirectX Diagnostic Tool, 33 s with the certificate manager.
 - **Not in the table:** four runs that did not end with the job done in that program. One with the certificate manager was stopped after 209 s, because a window with more rights lay in front (mended since). One was asked for a certificate that was not on the laptop, and said so. The window of Component Services has no command for what was wanted. 7-Zip asked for a password, and the agent left that to the person. Two more agents did not need `pc` at all, because IExpress and VLC have a command line.
 - There is no script for this in the repository.
+
+## Does a smaller model make it quicker?
+
+Not here. Fifteen jobs were done twice by fresh agents (Claude Code, effort low): once with Claude Opus 5.6, once with Claude Haiku 5.5, one after the other, with the same request. Before each of them `pc` was put back to what it had known at the beginning. The time runs from the moment when everything was ready until the last word of the agent. A job counts when the file that came out was right.
+
+| Job | Opus 5.6 | Haiku 5.5 |
+|---|---:|---:|
+| **Programs in which `pc` had done such a job before** | | |
+| Certificate manager: a certificate exported | 19 s, 15 s | 10 s ¹, 23 s |
+| Photos: a picture turned, a copy saved | 18 s, 21 s | 39 s, 26 s |
+| System Information: a list saved as a file | 17 s, 14 s | 68 s, 33 s |
+| Photopea, a website: a square and a word, saved as PNG | 33 s, 185 s ² | 35 s, given up after 41 s |
+| PrusaSlicer and Notepad: a model sliced and saved, time and weight written down | 31 s | 37 s |
+| **Programs of which `pc` knew nothing** | | |
+| 7-Zip: two files packed, best compression | 36 s | 47 s |
+| VLC: a playlist of two sounds | 27 s | 37 s |
+| GeoGebra, a website: a circle, a line, where they cross | 254 s ³, then 66 s | 139 s, then 117 s |
+| JS Paint, a website: moon, meadow or field, a word | 101 s ⁴, then 112 s | given up after 36 s ⁴, then 315 s |
+
+¹ With a command of the shell instead of the program. ² 120 s of it: `pc web --help` waited for an input that never came. ³ 120 s of it: the word `python` of this Windows is only a door to the Store, and hung. ⁴ A page asked "Leave site?" and held up the browser: 30 s for one, the end for the other. The second times of the last two rows are of the same day, after the mends below, with another drawing.
+
+- **Right:** Opus fifteen of fifteen, Haiku thirteen.
+- **Quicker:** Opus in eleven of the thirteen that both did.
+- **Why:** an answer of Haiku did not come sooner. For each call it thought 2.5 s, Opus 2.4 s. And it needed more of them, twelve for a job instead of seven.
+- **Haiku first, Opus when it is stuck,** was not tried as such. By these numbers it is no gain: what Haiku has spent until it gives up, 36 and 41 s, comes on top.
+- **Left out:** a sixteenth job, given to Haiku only. It asked for a print setting that this printer does not have, and Haiku rightly said so.
+- **So for speed:** the stronger model with its effort set to low. The price was not compared. Each job was done once or twice by each, on a busy laptop, so a few seconds mean nothing.
+
+What the two stumbled over was put right on the same day. Measured with the tool alone:
+
+| What was in the way | Before | After |
+|---|---:|---:|
+| a page asks "Leave site?" and nobody waits for that: every call to the browser hung | over 60 s | 0.9 s |
+| `pc web --help` waited for an input | 120 s | 0.2 s |
+| a program whose window was closed a moment ago was taken for one that is just starting: the next job in Photos | 31 s | 13 to 18 s |
+| signs like `(` were sent as other keys, and a page that listens to the keys got no text: circle, line and crossing points in GeoGebra | not possible | 3.9 s |
+| menus made of plain words were not seen: commands known of Photopea | 81 | 226 |
+| a wait for a word that never comes, behind a slicing of 11 s, with a limit of 120 s | 120 s | 21 s |
+
+**Behind something that takes long** nobody has to notice that it is over: the next steps are sent along at once. In PrusaSlicer the model was loaded, sliced and saved in one call, in 15 s with Opus and 20 s with Haiku. In the films `pc` went on 0.3 and 1.6 s after the slicing was done; the longer pause that could be seen there, 12.5 s, was the model looking and thinking.
 
 ## Whole jobs and single skills
 
