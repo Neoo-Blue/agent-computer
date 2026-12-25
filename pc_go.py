@@ -1,7 +1,7 @@
 """The pc command. A pc that is already awake in the background does the work, so nothing has to be loaded and every call starts at once.
 Nobody there yet: this one does it alone, and wakes one for the next time. Only what Python has loaded anyway is used here: every import would cost more than the whole way there and back."""
 import os, sys
-HERE = os.path.dirname(os.path.abspath(__file__)); ALONE = ('agent', 'update', 'serve', 'admin')  # these start programs of their own, or replace this one
+HERE = os.path.dirname(os.path.realpath(__file__)); ALONE = ('agent', 'update', 'serve', 'admin')  # these start programs of their own, or replace this one. The real folder: Python itself follows links when it loads a module, and the one that is awake would listen at another door
 def door(admin=False):
     if sys.platform != 'win32':  # a socket in the folder of pc, which only this person may enter. One for each screen, and for each copy of the program
         import binascii; return os.path.join(os.environ.get('PC_HOME') or os.path.expanduser('~/.pc'), 'run', '%08x' % binascii.crc32(f"{HERE} {os.environ.get('DISPLAY', '')}".encode()))

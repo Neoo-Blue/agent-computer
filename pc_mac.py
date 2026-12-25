@@ -899,7 +899,7 @@ def act(e, what, value=None):  # False: that control cannot do this
     if what == 'select':
         if value is not None: return False
         if role in ('AXRadioButton', 'AXMenuItem'): return do(e, 'AXPress')
-        up_ = parent(e); return put(e, 'AXSelected', True) or bool(up_) and (put(up_, 'AXSelectedRows', [e]) or put(up_, 'AXSelectedChildren', [e]))
+        return chosen_(e)
     if what in ('expand', 'collapse'):
         on = what == 'expand'
         if row: return put(e, 'AXDisclosing', on)
@@ -907,8 +907,10 @@ def act(e, what, value=None):  # False: that control cannot do this
         if isinstance(v[3], bool): return v[3] == on or put(e, 'AXExpanded', on) or do(e, 'AXPress')
         return do(e, 'AXShowMenu') or do(e, 'AXPress') if on else do(e, 'AXCancel')
     if what == 'press':
-        can = actions(e); n = next((n for n in ('AXPress', 'AXPick', 'AXConfirm', 'AXOpen') if n in can), None); return bool(n) and do(e, n)
+        can = actions(e); n = next((n for n in ('AXPress', 'AXPick', 'AXConfirm', 'AXOpen') if n in can), None); return bool(n) and do(e, n) or row and chosen_(e)
     return False
+def chosen_(e):  # a slow program says too late that it has done it: then it is looked at
+    up_ = parent(e); return put(e, 'AXSelected', True) or bool(up_) and (put(up_, 'AXSelectedRows', [e]) or put(up_, 'AXSelectedChildren', [e])) or get(e, 'AXSelected') is True
 def reveal(e):  # what lies outside of the part that can be seen: the bars of all that it lies in are moved until it can. How far it goes with the bar shows only when it is moved
     done = False; u = e
     for _ in range(25):
