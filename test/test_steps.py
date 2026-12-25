@@ -857,6 +857,7 @@ word_, mail_ = Window('winword.exe', 'Letter - Word', Control('textfield', 'Name
 pc.got_done('do', f'open word\ntype winword "Dear Ann,{long_}"\nkey winword ctrl+s\nwait winword letter', ['winword']); pc.got_done('py', f'app = Dispatch("Outlook.Application")\nm = app.CreateItem(0)\nm.Body = "{long_}"\nm.Send()', ['mail'])
 kept_ = lambda a: pc.load(pc.DONE / f'{a}.json', []); check('a letter and the mail after it are two jobs', (len(kept_('winword')), 'Send' in str(kept_('winword')), len(kept_('mail'))), (1, False, 1))
 pc.got_done('do', f'open word\ntype winword "Dear Ben,{long_}"\nkey winword ctrl+s\nwait winword second', ['winword']); check('and so are two letters', (len(kept_('winword')), [len(j['parts']) for j in kept_('winword')]), (2, [1, 1]))
+pc.DOING.clear(); pc.DOING[pc.L.me().agent] = {'at': time.time(), 'began': pc.unlike(time.time()), 'apps': {}, 'want': {'gallery-app': 'turn a picture', 'photos': 'turn a picture'}, 'parts': []}; pc.got_done('do', f'open photos lamp.png\nclick photos Edit\nwait photos "{long_}"\nclick photos Turn', ['photos']); check('a job is called by what was wanted, also when another program has done it than the one that was opened', [j['title'] for j in kept_('photos')], ['turn a picture']); check('and is found by the name that the person uses', (pc.who_did('gallery-app', 'Photos'), pc.who_did('winword', 'Word')), ('photos', 'winword'))
 pc.DOING.clear(); pc.got_done('py', f'x = 1\nws.Range("A1").Value = "{long_}"', ['excel'], False); pc.got_done('py', f'x = 1\nws.Range("A1").Value = "{long_}"\nws.Range("A2").Value = 2\nprint(x)', ['excel']); check('a program that was sent again from its beginning counts once', [len(j['parts']) for j in kept_('excel')], [1])
 hid = Control('textfield', 'Passwort', 60, ''); hid_node = hid.node; hid.node = lambda: {**hid_node(), 'states': ['secure']}; w = Window('login.exe', 'Log in', hid, Control('button', 'Next', 110)); reset(w); pc.DOING.clear(); do('type login hunter2-secret "Passwort"\nclick login Next')
 check('what went into a field that hides its signs stands in no file', [p.name for p in pathlib.Path(os.environ['PC_HOME']).rglob('*.json') if 'hunter2-secret' in p.read_text('utf-8')], [])
@@ -972,6 +973,19 @@ pc.reads = reads_
 
 # Firefox tells the dot before an entry of a list as part of its name
 check('the dot of a list is not part of a name', (pc.clean('\u2022 Pear'), pc.clean('\u25aa Two words'), pc.clean('\u2022\u2022\u2022'), pc.clean('a \u2022 b')), ('pear', 'two words', '\u2022\u2022\u2022', 'a \u2022 b'))
+
+# a job keeps its number, whatever is done after it, and the guide names it
+pc.DOING.clear(); me_ = pc.L.me().agent
+def job_(want, app, text): pc.DOING[me_] = {'at': time.time(), 'began': pc.unlike(time.time()), 'apps': {}, 'want': {app: want} if want else {}, 'parts': []}; pc.got_done('do', text, [app])
+turn = lambda a, b: f'open lamps "C:\\in\\{a}.png"\nclick lamps "Turn it to the right"\nclick lamps "Save as copy"\nwait lamps "Save As"\ntype lamps "C:\\out\\{b}.png"\nkey lamps return\nwait lamps {b}'
+job_('turn a picture', 'lamps', turn('a', 'b')); job_('', 'lamps', 'open lamps\nclick lamps "Something nobody has given a name"\nclick lamps "And something else that is long enough to be kept"\nclick lamps "Third"\nclick lamps "Fourth"'); job_('make it grey', 'lamps', turn('c', 'grey').replace('Turn it to the right', 'Take the colours out of it'))
+check('three jobs, three numbers', [(j['n'], j['title'][:14]) for j in pc.jobs_of('lamps')], [(1, 'turn a picture'), (2, 'open lamps cli'), (3, 'make it grey')]); job_('turn a picture', 'lamps', turn('x', 'y'))
+check('done once more it keeps its number, and is the newest', ([j['n'] for j in pc.jobs_of('lamps')], pc.job_of('lamps')[1], pc.job_of('lamps', 3)[0]['title']), ([2, 3, 1], {'open_file': repr('C:\\in\\x.png'), 'save_as': repr('C:\\out\\y.png')}, 'make it grey'))
+home_ = pathlib.Path(os.environ['PC_HOME']) / 'person'; g_ = home_ / '.claude/skills/pc/SKILL.md'; g_.parent.mkdir(parents=True); src_ = (pathlib.Path(__file__).parents[1] / 'skill/SKILL.md').read_text('utf-8') if 'only_new' not in __file__ else 'x\n\n## Done on this computer before\nWhole jobs.\n(none yet)\n'; g_.write_text(src_, 'utf-8'); real_ = pathlib.Path.home; pathlib.Path.home = classmethod(lambda c: home_)
+try: pc.written_down(); pc.told_in_guide(); t_ = g_.read_text('utf-8'); pc.told_in_guide(); t2_ = g_.read_text('utf-8')
+finally: pathlib.Path.home = real_
+rows_ = [l for l in t_.split('\n') if l.startswith('- `pc again lamps')]; check('the guide tells of both that have a name, the newest first, and of no folder', rows_, ["- `pc again lamps 1` turn a picture: open_file = '..x.png', save_as = '..y.png'", "- `pc again lamps 3` make it grey: open_file = '..c.png', save_as = '..grey.png'"])
+check('the rest of it stays as it is, also the second time', (t_.split('## Done on this')[0] == src_.split('## Done on this')[0], t2_ == t_, '(none yet)' in t_), (True, True, False)); pc.DOING.clear()
 
 # the tools of Windows go by their own names, and are no websites
 if pc.WIN:

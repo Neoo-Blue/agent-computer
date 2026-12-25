@@ -95,7 +95,7 @@ def as_text(x):  # '' for rows, and for what has to be worked out first
     except (ValueError, SyntaxError): return ''
     return v if isinstance(v, str) else ''
 def in_steps(text, names, given, taken=()):  # and out of steps: what was typed, each called like the field it went into, which files were opened, and where these words stand once more
-    out = []; block = ''; lines = text.split('\n'); i = 0; path = lambda v: re.search(r'^[A-Za-z]:[\\/]|^~?/\w', v)
+    out = []; block = ''; lines = text.split('\n'); i = 0; into = ''; path = lambda v: re.search(r'^[A-Za-z]:[\\/]|^~?/\w', v)
     def blank(value, base):
         s = repr(value)
         if s in given and value != KEPT_OUT and (not base or re.sub(r'\d+$', '', given[s]) == base): return given[s]  # another field is another blank, though the same stood in it
@@ -112,18 +112,20 @@ def in_steps(text, names, given, taken=()):  # and out of steps: what was typed,
         if v == 'type' and len(p) > k:
             s, a, b = p[k]; field = plainly(p[k + 1][0]) if len(p) > k + 1 else ''
             if re.fullmatch(r'<<\w+', s) and (j := next((j for j in range(i, len(lines)) if lines[j].strip() == s[2:]), None)): out += [l, '{' + blank('\n'.join(lines[i:j]), slug(field)) + '}', lines[j]]; i = j + 1; continue
+            if not field and path(plainly(s)): field = plainly(p[1][0]) if k == 2 and ' ' in plainly(p[1][0]) else into  # the window that asks for it, or what was pressed last
             l = l[:a] + '{' + blank(plainly(s), slug(field)) + '}' + l[b:]
         elif v == 'table':
             ns = [(a, b, blank(plainly(s), 'row')) for s, a, b in p[k:] if s[:1] == '"' or '|' in s]
             for a, b, n in reversed(ns): l = l[:a] + '{' + n + '}' + l[b:]
         elif v == 'open':
-            for s, a, b in reversed(p[1:]): l = l[:a] + '{' + blank(plainly(s), '') + '}' + l[b:] if path(plainly(s)) else l
+            for s, a, b in reversed(p[1:]): l = l[:a] + '{' + blank(plainly(s), 'open_file' if re.search(r'\.\w{1,6}$', plainly(s)) else 'open_folder') + '}' + l[b:] if path(plainly(s)) else l
         elif entry and v in ('click', 'double', 'right') and len(p) > k: s, a, b = p[k]; l = l[:a] + '{' + blank(plainly(s), 'entry') + '}' + l[b:]
         def same(w):  # does that word stand for something that has a blank: the text itself, or the name of its file?
             return len(w) > 2 and (next((n for n, x in names.items() if as_text(x) == w), '') or next((f'{n}.{how}' for n, x in names.items() if (f := as_text(x)) and path(f) for how in ('name', 'stem') if part(f, how) == w), ''))
         q = pieces(l); q = q[1:] if q and q[0][0] == '?' else q
         for s, a, b in reversed(q[k - 1:] if v in ('wait', 'click', 'double', 'right', 'look', 'close', 'drag', 'mark') else q[1:2] if v in ('key', 'type', 'table', 'scroll', 'place', 'hover') and not block else []):
             if not re.fullmatch(r'\{[\w.]+\}', s) and (n := same(plainly(s))): l = l[:a] + '{' + n + '}' + l[b:]
+        if v in ('wait', 'click', 'double') and len(p) > k and plainly(p[k][0]).lower() not in ('still', 'idle') and plainly(p[1][0]).lower() != 'file': into = '' if path(plainly(p[k][0])) or re.search(r'\.\w{1,6}$|^\W*$', plainly(p[k][0])) else plainly(p[k][0])
         entry = False; out.append(l)
     return '\n'.join(out)
 def part(f, how): f = re.split(r'[\\/]', f.rstrip('\\/'))[-1]; return f if how == 'name' else re.sub(r'(?<=.)\.\w{1,6}$', '', f)
@@ -151,7 +153,7 @@ def blanks(parts):
             try: out.append([k, in_code(t, names, given, taken)])
             except (SyntaxError, ValueError): return {}, parts
         else: out.append([k, in_steps(t, names, given, taken)])
-    order = sorted(names, key=lambda n: min((t.find(n) + 10 ** 6 * i for i, (_, t) in enumerate(out) if re.search(rf'\b{n}\b', t)), default=0)); return {n: names[n] for n in order}, out
+    order = sorted(names, key=lambda n: min((m.start() + 10 ** 6 * i for i, (k, t) in enumerate(out) if (m := re.search((r'\{' if k == 'do' else r'\b') + n + r'\b', t))), default=0)); return {n: names[n] for n in order}, out
 def filled(names, parts, new):
     given = {}; change = {}
     if new.strip():

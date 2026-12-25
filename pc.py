@@ -1564,6 +1564,7 @@ def handed_over(w, app, most=3600):  # what is known of a program, the moment it
     print(f'KNOWN: everything it can do, with its keys. By name, wherever it is: pc click {a} "NAME"; quicker: pc key {a} KEYS'); [print('  ' + x) for x in page(k, most)]
     for n, s in list(k.get('asks', {}).items())[:6]: print(f'  {n} opens {s[:420]}')
     [print('- ' + x) for x in I.doors(H.file_of(w['pid']) if w.get('pid') else '')]; TOLD_OF.add((L.me().agent, app)); say_done(app, a); return True
+def who_did(app, name): k = re.sub(r'\W+', '-', clean(name)).strip('-'); return k if k != app and not load(DONE / f'{app}.json', []) and load(DONE / f'{k}.json', []) else app  # one name in the menu, two programs behind it: Photos is the gallery, and shows a picture in another window of its own. The jobs are kept under the one that did them
 def say_done(app, a, want=''):
     if (d := DOING.get(L.me().agent)) and (d.get('again') or d['parts']): DOING.pop(L.me().agent)  # what comes now is another job
     if jobs := done_before(app): print(f'DONE BEFORE with it, every line kept (pc know {a} N prints one):'); print('\n'.join(jobs)); blanks_told(app, a, want)
@@ -1583,7 +1584,7 @@ def studied(name, want=''):  # one call, and it is known: opened, all its menus 
             except Fail as e: print(f'(it could not be opened: {e})')
         else: print('IT RUNS AS ADMINISTRATOR: it can be looked at from here, but not used. The person can change that once, with: pc admin on')
     k = map_of(app); knew = bool(k.get('items')); q = public_name(app, w); q = next((m_['name'] for m_ in start_apps() if clean(m_['name']) == clean(name) and (host_of(w) or not set(clean(q).split()) & set(clean(name).split()))), q) if NAT and w else q; on_web = app.startswith('web_') and not w; exe = H.file_of(w['pid']) if NAT and w else k.get('exe') or '' if at_once else ''
-    like = knew and bool(want) and any(sum(w_ in j['title'].lower() for w_ in I.words(want)) >= .5 * max(1, len(I.words(want))) for j in load(DONE / f'{app}.json', []))  # a job like that was done here before: nobody has to be asked
+    like = knew and bool(want) and any(sum(w_ in j['title'].lower() for w_ in I.words(want)) >= .5 * max(1, len(I.words(want))) for j in load(DONE / f'{who_did(app, name)}.json', []))  # a job like that was done here before: nobody has to be asked
     def out(): r.update({} if like else look_into(app, q, want))
     line = threading.Thread(target=out, daemon=True); line.start(); LOOKING[app] = line
     if on_web and mode() != 'off' or on_web and knew:
@@ -1613,8 +1614,8 @@ def studied(name, want=''):  # one call, and it is known: opened, all its menus 
     print(f'{q}, {"known already, ready" if knew else "learned"} in {time.time() - t0:.0f} s: ' + (f'{n} commands in {k.get("tabs", 0)} tabs and {k.get("menus", 0)} menus, {m} with keys. ' + ('It lies open in the browser of pc. In pc web: click("NAME"), press_key("KEYS"), fill("FIELD", "TEXT"), and on a drawing click_at_xy(x, y), drag' if on_web else f'Each goes by its name, wherever it is: pc click {a} "NAME"; its keys are quicker: pc key {a} KEYS. It can be started with a file or a folder: open {shlex.quote(str(k.get("start") or name))} "{"C:" + chr(92) if WIN else "/"}.."') if n else 'nothing to press was found by name; its words are read from the picture: pc look ' + str(a) if w else 'it is not open, so its menus were not seen'))
     TOLD_OF.add((L.me().agent, app)); [print('- ' + x) for x in tips_for(app)]
     for x in I.doors(exe): print('- ' + x)
-    if not say_done(app, a, want) and (k_ := re.sub(r'\W+', '-', clean(name)).strip('-')) != app: say_done(k_, name, want)  # one name in the menu, two programs behind it: Photos is the gallery, and shows a picture in another window of its own
-    if want and not DOING.get(L.me().agent, {}).get('again') and (d := DOING.setdefault(L.me().agent, {'at': time.time(), 'began': unlike(time.time()), 'apps': {}, 'want': {}, 'parts': []})): d['want'][app] = want; d['at'] = time.time()
+    say_done(who_ := who_did(app, name), a if who_ == app else name, want)
+    if want and not DOING.get(L.me().agent, {}).get('again') and (d := DOING.setdefault(L.me().agent, {'at': time.time(), 'began': unlike(time.time()), 'apps': {}, 'want': {}, 'parts': []})): d['want'].update({app: want, re.sub(r'\W+', '-', clean(name)).strip('-'): want}); d['at'] = time.time()
     if m := re.search(r'Dispatch\("([\w.]+)"\)', ' '.join(I.doors(exe))):
         import pc_own as W_
         if x := W_.calls(m[1], want or 'new open save'): print(f'  in its own words, with constants by their names (acForm, xlUp, dbText, wdStory ..): ' + ' | '.join(x)[:1500])
@@ -5248,19 +5249,40 @@ def got_done(kind, text, apps, went=True):  # a piece of a job has been done: it
     d['kept'] = True
     for a in d['apps']:
         try:
-            DONE.mkdir(exist_ok=True); f = DONE / f'{a}.json'; old = load(f, []); title = d['want'].get(a) or next((m[1] for k, t in d['parts'] if (m := re.search(r'^\s*#\s*((?!entry\b)\w.{8,90})', t, re.M))), '') or re.sub(r'\s+', ' ', d['parts'][0][1])[:70]
-            store(f, [x for x in old if x.get('began') != d['began'] and x.get('title') != title][-7:] + [{'began': d['began'], 'at': round(now), 'title': title[:110], 'secs': round(now - d['began']), 'parts': d['parts']}])
+            DONE.mkdir(exist_ok=True); f = DONE / f'{a}.json'; old = jobs_of(a); title = wish_ = d['want'].get(a) or next((m[1] for k, t in d['parts'] if (m := re.search(r'^\s*#\s*((?!entry\b)\w.{8,90})', t, re.M))), ''); title = title or re.sub(r'\s+', ' ', d['parts'][0][1])[:70]; same_ = [x for x in old if x.get('began') == d['began'] or x.get('title') == title[:110]]
+            store(f, [x for x in old if x not in same_][-7:] + [{'n': same_[-1]['n'] if same_ else max((x['n'] for x in old), default=0) + 1, 'began': d['began'], 'at': round(now), 'title': title[:110], 'named': bool(wish_), 'secs': round(now - d['began']), 'parts': d['parts']}])
         except OSError: pass
-def job_of(app, n):  # the Nth, counted from the newest: (the job, what can change in it, its parts with names for that)
+def jobs_of(app):  # each has a number of its own and keeps it: whoever has read of number 3 means that one, whatever has been done since
+    jobs = load(DONE / f'{app}.json', []); k = 0
+    for j in jobs: k = j['n'] = j.get('n') or k + 1
+    return jobs
+def job_of(app, n=0):  # number N, or the newest: (the job, what can change in it, its parts with names for that)
     import pc_again as A
-    jobs = load(DONE / f'{app}.json', [])
-    if not 0 < n <= len(jobs): raise Fail(f'{len(jobs)} jobs were done with it: pc know {app}')
-    j = jobs[len(jobs) - n]; return (j, *A.blanks(j['parts']))
+    jobs = jobs_of(app); j = next((j for j in jobs if j['n'] == n), None) if n else jobs[-1] if jobs else None
+    if not j: raise Fail(f'there is no job number {n} of {app} here' + (f'. There are: {", ".join(str(j["n"]) for j in jobs)}: pc know {app}' if jobs else ', and none at all: pc study ' + app))
+    return (j, *A.blanks(j['parts']))
+GUIDE = re.compile(r'(\n## Done on this computer before\n[^\n]*\n)(?:(?:- `pc again |\(none yet)[^\n]*(?:\n|$))*')
+def told_in_guide(most=14):  # the whole jobs that were done here stand in the guide that an agent reads first: one like it is then done with the very first call. Only names of files, no folders and nothing that was typed: a guide may be copied about
+    import pc_again as A; rows = {}; short_ = lambda s: s if len(s) < 64 else s[:30] + '..' + s[-30:]
+    def told(n, v): s = A.as_text(v); return f"'..{re.split(r'[\\/]', s)[-1]}'" if re.match(r'[A-Za-z]:[\\/]|~?/\w', s) else repr(short_(s)) if n.startswith('entry') or s in ('on', 'off') else '..'
+    for f in DONE.glob('*.json'):
+        for j in jobs_of(f.stem):
+            if j['began'] in rows or not j.get('named', not re.sub(r'\s+', ' ', j['parts'][0][1]).startswith(j['title'][:30])): continue  # one that is only called like its first line tells nobody what it does
+            try: names = A.blanks(j['parts'])[0]
+            except Exception: continue
+            if names and not any(A.KEPT_OUT in v for v in names.values()): rows[j['began']] = j['at'], f'- `pc again {f.stem} {j["n"]}` {j["title"].replace(chr(96), "")}: ' + ', '.join(f'{n} = {told(n, v)}' for n, v in list(names.items())[:9]) + (', ..' if len(names) > 9 else '') + '\n'
+    text = ''.join(r for _, r in sorted(rows.values(), reverse=True)[:most]) or '(none yet)\n'
+    for d in ('.claude', '.agents'):
+        p = pathlib.Path.home() / d / 'skills/pc/SKILL.md'
+        try:
+            t = p.read_bytes().decode('utf-8'); new = GUIDE.sub(lambda m: m[1] + text, t.replace('\r\n', '\n'))
+            if new != t.replace('\r\n', '\n'): q = p.with_name('SKILL.new'); q.write_bytes(new.encode('utf-8')); os.replace(q, p)
+        except (OSError, UnicodeDecodeError): pass
 def blanks_told(app, a, want='', most=3300):  # the one that fits best, ready to be filled in
     import pc_inside as I
-    jobs = load(DONE / f'{app}.json', []); rows = [(j['title'] + ' ' + ' '.join(t for _, t in j['parts'])[:4000], len(jobs) - i) for i, j in enumerate(jobs) if sum(len(t) for _, t in j['parts']) > 120]
+    rows = [(j['title'] + ' ' + ' '.join(t for _, t in j['parts'])[:4000], j['n']) for j in jobs_of(app) if sum(len(t) for _, t in j['parts']) > 120]
     if not rows: return
-    n = (I.fits(rows, want, lambda r: r[0], 1) or [max(rows, key=lambda r: -r[1])])[0][1] if want else max(rows, key=lambda r: -r[1])[1]
+    n = (want and I.fits(rows, want, lambda r: r[0], 1) or rows[-1:])[0][1]
     try: j, names, _ = job_of(app, n)
     except Exception: return
     if not names: return
@@ -5282,7 +5304,7 @@ def files_told(steps, t0):  # the files that these steps were to write: are they
         except OSError: pass
 def again(name, n, new):
     import pc_again as A
-    app, w = program_of(name); t0 = time.time(); j, names, parts = job_of(app, n)
+    app, w = program_of(name); t0 = time.time(); j, names, parts = job_of(who_did(app, name), n)
     try: parts = A.filled(names, parts, new)
     except (ValueError, SyntaxError) as e: raise Fail(f'{e}. Nothing was done') from None
     by_itself = bool(parts) and parts[0][0] == 'do' and OPENS_.match(parts[0][1])  # it opens the program itself
@@ -5297,7 +5319,7 @@ def again(name, n, new):
     DOING[L.me().agent] = {'at': time.time(), 'again': True, 'apps': {}, 'want': {}, 'parts': []}; typed_ = []
     try:
         for i, (k, t) in enumerate(row):
-            more_ = f'After that {len(row) - i - 1} more of the {len(row)} parts of this job are still to be done: pc know {name} {n} shows them' if i < len(row) - 1 else ''
+            more_ = f'After that {len(row) - i - 1} more of the {len(row)} parts of this job are still to be done: pc know {name} {j["n"]} shows them' if i < len(row) - 1 else ''
             if k == 'py':
                 if r := py(t): more_ and print(more_, file=sys.stderr); return r
             else:
@@ -5308,10 +5330,9 @@ def again(name, n, new):
     finally: DOING.pop(L.me().agent, None)
     print(f'done again, with what was new, in {time.time() - t0:.1f} s (it was: {j["title"][:80]})'); files_told(typed_, t0)  # what comes after it is another job
 def done_before(app, n=None):  # the list of them, or one whole
-    jobs = load(DONE / f'{app}.json', [])
-    if n is None: return [f'  {len(jobs) - i}. {j["title"]} ({", ".join(dict.fromkeys(k for k, _ in j["parts"]))}, {sum(t.count(chr(10)) + 1 for _, t in j["parts"])} lines, {time.strftime("%Y-%m-%d", time.localtime(j["at"]))})' for i, j in reversed(list(enumerate(jobs)))]
-    if not 0 < n <= len(jobs): raise Fail(f'there are {len(jobs)} jobs that were done with it: pc know {app}')
-    return '\n'.join(f'---- pc {k}\n{t}' for k, t in jobs[len(jobs) - n]['parts'])
+    jobs = jobs_of(app)
+    if n is None: return [f'  {j["n"]}. {j["title"]} ({", ".join(dict.fromkeys(k for k, _ in j["parts"]))}, {sum(t.count(chr(10)) + 1 for _, t in j["parts"])} lines, {time.strftime("%Y-%m-%d", time.localtime(j["at"]))})' for j in reversed(jobs)]
+    return '\n'.join(f'---- pc {k}\n{t}' for k, t in job_of(app, n)[0]['parts'])
 STOPPED = {}  # where the last program of each agent stopped: (its text, the first and the last line of the statement that failed)
 RUN = {'claude': (['claude'], ['-p'], ['--dangerously-skip-permissions']), 'codex': (['codex'], ['exec', '--skip-git-repo-check'], ['--dangerously-bypass-approvals-and-sandbox']), 'opencode': (['opencode'], ['run'], ['--auto'])}
 NEWS = 'https://github.com/Neoo-Blue/agent-computer/releases/latest'; LOOKED = ROOT / 'looked-for-update'; NOUP = ROOT / 'update-off'
@@ -5426,8 +5447,9 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
         told(app, s, True)
     elif c == 'know':
         app, w = program_of(a[0]); app = key_of(w) if w and app in BROWSERS and w.get('pid') == browser_pid() else app  # in the browser of pc it is the page that the agent has opened
-        if a[1:] and a[1].isdigit(): j, names, _ = job_of(app, int(a[1])); print('what can change, for pc again:'); [print(f'  {x} = {v}') for x, v in names.items()]; return print(done_before(app, int(a[1])))
-        if done_before(app): say_done(app, a[0], ' '.join(a[1:]))
+        who_ = who_did(app, a[0])
+        if a[1:] and a[1].isdigit(): j, names, _ = job_of(who_, int(a[1])); print('what can change, for pc again:'); [print(f'  {x} = {v}') for x, v in names.items()]; return print(done_before(who_, int(a[1])))
+        if done_before(who_): say_done(who_, a[0], ' '.join(a[1:]))
         k = fetch(app); tips = tips_for(app)
         for x in tips: print('- ' + x)
         for n, s in k['sequences'].items(): print(line_for(n, a[0], s) + '\n    ' + '; '.join(shlex.join([t[0], *t[2:]]) for t in s['steps']))
@@ -5439,7 +5461,7 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
     elif c == 'again':
         if a[2:] or a[1:] and not a[1].isdigit(): raise Fail(f'what is different comes on stdin, one line NAME = VALUE for each:  pc again {a[0]} 1 <<\'E\'. Nothing was done')
         if text is None: import pc_go; text = pc_go.told().decode('utf-8', 'replace')
-        return again(a[0], int(a[1]) if a[1:] else 1, text)
+        return again(a[0], int(a[1]) if a[1:] else 0, text)
     elif c == 'keys':
         app, w = program_of(a[0]); want = ' '.join(a[1:]); rows = keys_known(app, want)
         if not rows and not map_of(app).get('web'): print('(looking it up)', file=sys.stderr); L.aside(look_into, app, public_name(app, w), ''); rows = keys_known(app, want)
@@ -5733,7 +5755,11 @@ def serve(up=False):
         for e_ in (os.environ, own): e_.pop('OPENBLAS_NUM_THREADS', None) if many is None else e_.update(OPENBLAS_NUM_THREADS=many)  # the programs that are started from here are not to have it
         try: import pc_draw, pc_web; from PIL import Image; words(Image.new('RGB', (200, 60), 'white')); start_apps(); E.focused()  # all parts now, so that none comes from a newer version later
         except Exception: pass
+        told_ = 0
         while True:
+            if not up and ROOT in pathlib.Path(__file__).parents:
+                try: now_ = max((f.stat().st_mtime for f in DONE.glob('*.json')), default=0); now_ == told_ or told_in_guide(); told_ = now_
+                except Exception: pass  # a list that is a moment old does no harm
             time.sleep(20)
             if H.EYE[0] and time.perf_counter() - H.EYE[0].used > 60: H.EYE[0].close()  # nobody looks: then Windows need not hand the screen over
             for k in [k for k, f in list(FILMS.items()) if f.pics and time.perf_counter() - f.pics[-1][0] > 900]: FILMS.pop(k, None)
