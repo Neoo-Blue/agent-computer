@@ -140,7 +140,8 @@ def doors(exe):
         except (OSError, ValueError): return []
     return DOORS[str(exe)]
 TEXTS = {'image/svg+xml': 'svg', 'application/vnd.jgraph.mxfile': 'drawio', 'application/x-openscad': 'scad', 'text/vnd.graphviz': 'gv', 'application/vnd.recordare.musicxml+xml': 'musicxml', 'text/x-lilypond': 'ly', 'application/vnd.google-earth.kml+xml': 'kml', 'application/gpx+xml': 'gpx', 'image/vnd.dxf': 'dxf'}  # documents that are plain text: whoever can write them need not draw them
-def as_text(name, e): return f'its documents are plain text (.{e}): a whole one can be written as a file and then opened, open {name} "/path/name.{e}". That is much quicker than making it step by step, and by hand comes only what is left to change'
+def as_text(name, e): return f'its documents are plain text (.{e}): ' + (f'draw {name} "save=/path/name.svg" <<SVG takes a whole drawing at once' if e == 'svg' else f'a whole one can be written as a file and then opened, open {name} "/path/name.{e}"') + '. That is much quicker than making it step by step, and by hand comes only what is left to change'
+def takes_svg(exe): return any('plain text (.svg)' in x for x in doors(exe)) or pathlib.PurePath(str(exe)).stem.lower() == 'inkscape'  # are its own documents SVG?
 def doors_mac(exe):  # its dictionary for AppleScript, and the commands that lie in it
     app = next((p for p in pathlib.Path(exe).parents if p.suffix == '.app'), None); out = []
     if not app: return out

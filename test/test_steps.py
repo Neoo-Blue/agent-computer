@@ -348,13 +348,13 @@ with Slow(w.h, .2) as s_: later(2.4, lambda: PC.windows.insert(0, Window('winwor
 end_(); check('a shortcut that got lost is pressed once more, once', (r, keys()), ('ok', 2))
 w = office(); im = Image.new('RGB', (300, 200), 'white'); im.paste('gray', (100, 0, 300, 200)); end_ = f12(lambda: PICTURE.__setitem__(0, im), .4)
 with Slow(w.h, .2) as s_: r = step('wait', 'winword', 'Save As', '2.6')
-end_(); check('one that has changed something is not', (r[:4], keys()), ('STOP', 1)); pc.E.clear = lambda h: False
+end_(); check('one that has changed something is not', (r[:4], keys()), ('STOP', 1)); pc.E.clear = lambda h: False; in_view_ = pc.in_view; pc.in_view = lambda w: False  # from here on there is no picture to go by
 w = office(); end_ = f12(lambda: w.c.append(Control('button', 'Pane', 60)), .9)
 with Slow(w.h, .05) as s_: pc.COST.clear(); r = step('wait', 'winword', 'Save As', '2.6')
 end_(); check('nor where that shows only among the controls', (r[:4], keys()), ('STOP', 1))
 w = office(); pc.COST['winword', 'App'] = .06; end_ = f12(lambda: w.c.append(Control('button', 'Pane', 60)), .1)
 with Slow(w.h, .06) as s_: r = step('wait', 'winword', 'Save As', '2.6')
-end_(); check('nor where that shows a tenth of a second after the key', (r[:4], keys()), ('STOP', 1))
+end_(); check('nor where that shows a tenth of a second after the key', (r[:4], keys()), ('STOP', 1)); pc.in_view = in_view_
 w = office(); pc.E.clear = lambda h: True; PICTURE[:] = [Image.new('RGB', (300, 200), 'white')]; end_ = f12(); ask_ = H.ask; H.ask = lambda h, m, w=0, l=None, ms=1000: None if ms == 200 else 0; r = step('wait', 'winword', 'Save As', '2.6'); H.ask = ask_; end_(); check('nor in a program that does not answer: the key still lies before it', (r[:4], keys()), ('STOP', 1)); pc.E.clear = lambda h: False
 w = office(); save = Window('winword.exe', 'Save As', Control('button', 'Save', 10), pid=w.pid, b=B(100, 100, 400, 300), cls='#32770'); PC.windows.insert(0, save); PC.front = save; H.LAST[0] = time.time(); step('key', 'winword', 'return'); later(.2, lambda: (setattr(save, 'open', False), setattr(PC, 'front', w))); later(.6, lambda: setattr(w, 'title', 'plan - Word'))
 with Slow(w.h, .2) as s_: E.tree(save.h); r, d = timed('wait', 'winword', 'plan')
@@ -460,6 +460,17 @@ if Image:
     TROUBLE[:] = [hangs]; g = T / 'again.png'; r = draw(size='300x200', save=str(g)); check('Paint freezes: ended, and drawn again on a new white picture', (r, [d for d in PC.did if d.startswith(('open', 'start', 'draw', 'key'))], g.exists()), (0, ['open again.png', 'draw', 'open again.png', 'draw', 'key ctrl+s'], True))
     TROUBLE[:] = [hangs, hangs]; g = T / 'never.png'; r = draw(size='300x200', save=str(g)); check('twice: given up, and nothing is left behind', ('second time' in r, g.exists(), PC.did.count('draw')), (True, False, 2))
     asks = Window('mspaint.exe', 'x'); g = T / 'odd.png'; old_open = pc.opened; pc.opened = lambda a: (old_open(a), setattr(PC.windows[0], 'file', None))[0]; r = draw(size='300x200', save=str(g)); pc.opened = old_open; check('Paint asks where to save after all: it is told, and there is no file in the way', (r, PC.did[-2:], g.exists()), (0, ['key ctrl+s', 'key return'], True))
+    def open_doc(a): f = pathlib.Path(a[1]); PC.did.append(re.sub(r'-\d+', '', f'open {f.name}')); w = Window('inkscape.exe', f'{f.name} - Inkscape'); w.text = f.read_text(encoding='utf-8'); PC.windows.insert(0, w); PC.front = w; pc.OPENED[a[0]] = w.row(); return 'open'
+    was_ = pc.opened, pc.in_svg, pc.saved; pc.opened, pc.in_svg, pc.saved = open_doc, lambda a: a == 'inkscape', lambda a, p: PC.did.append(f'save {pathlib.Path(p).name}') or 'ok'
+    def handed(svg=SVG, **o):
+        reset(); out, sys.stdout = sys.stdout, io.StringIO()
+        try: return pc.drawn('inkscape', svg, o), PC.did, PC.windows and PC.windows[0].text.strip()
+        except Fail as e: return 'STOP ' + str(e), PC.did, ''
+        finally: sys.stdout = out
+    head = lambda w, h: SVG.replace('<svg', f'<svg width="{w}" height="{h}" xmlns="http://www.w3.org/2000/svg"'); f = T / 'logo.svg'; r = handed(save=str(f)); check('a program whose own documents are SVG gets the drawing itself, with what was left out of its first line', (r, f.read_text(encoding='utf-8').strip()), ((0, ['open logo.svg'], head(30, 20)), head(30, 20)))
+    r = handed(size='300x200', save=str(T / 'logo.png')); check('as a picture, and in another size', r, (0, ['open logo.svg', 'save logo.png'], head(300, 200)))
+    r = handed(SVG.replace('viewBox="0 0 30 20"', 'width="30px" height="20"'), size='60x40'); check('a size without a frame of its own: what is in it grows with it', r[2], '<svg width="60" height="40" viewBox="0 0 30 20" xmlns="http://www.w3.org/2000/svg"><rect width="30" height="20" fill="#ed1c24"/></svg>')
+    f = T / 'broken.svg'; r = handed(SVG.replace('/>', '>'), save=str(f)); check('a drawing that breaks off is not even opened', (r[0][:26], r[1], f.exists()), ('STOP that SVG cannot be re', [], False)); pc.opened, pc.in_svg, pc.saved = was_
     f = T / 'gone.png'; TROUBLE[:] = [lambda w: (_ for _ in ()).throw(Fail('something is in the way'))]; draw(size='300x200', save=str(f)); left = PC.windows[0]; left.ink = False; keep_ = dict(pc.OPENED)
     def next_(**o): PC.did.clear(); pc.OPENED.update(keep_); out, sys.stdout = sys.stdout, io.StringIO(); r = pc.drawn('paint', SVG, o); sys.stdout = out; return r
     r = next_(size='300x200'); check('what is drawn next does not land in the window that still has the name of the picture that failed', (r, PC.did[:1], left.ink), (0, ['open empty'], False))

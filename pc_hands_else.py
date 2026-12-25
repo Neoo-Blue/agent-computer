@@ -371,8 +371,10 @@ def insert(h, text):  # straight into an ordinary text field: only Windows has s
         return r
     def came(): g[:] = S.focused(); return g[0] and g[0] != e and g[1] != h
     def there(k): soon(lambda: not stuck(g[1]), 8); press(g[1], k)  # it looks through the disk while the folder is written, and a slow Mac has no answer in that time
-    press(h, 'cmd+shift+g')
-    if not soon(came, 3): raise Fail('nothing was typed: the window that asks for a folder has not come up', sent=True)
+    for _ in range(3):  # Preview loses it for a moment after the kind of file was chosen
+        press(h, 'cmd+shift+g')
+        if soon(came, 1.2) or S.for_name() != e: break
+    if not soon(came, 2): raise Fail('nothing was typed: the window that asks for a folder has not come up', sent=True)
     if S.text(g[0]) != folder and not (S.act(g[0], 'set', folder) and soon(lambda: S.text(g[0]) == folder, .5)): there('cmd+a'); paste(g[1], folder, lambda: S.text(g[0]) == folder); time.sleep(.2)  # it opens with the last folder in it. Pasted over the same one, it had arrived at once by all signs, the old clipboard came back, and that was what got pasted
     there('return')
     if not soon(lambda: not S.there(g[1]) and S.saves_in(e, folder), 4): raise Fail(f'it did not go to the folder {folder}: look where it stands', sent=True)

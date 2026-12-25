@@ -28,5 +28,6 @@ got_ = [w for _, w in I.places([('\u65b0\u5efa', '\u6587\u4ef6 > \u65b0\u5efa'),
 import plistlib, tempfile
 with tempfile.TemporaryDirectory() as d_:
     def app_(name, *kinds): p = pathlib.Path(d_) / f'{name}.app' / 'Contents'; (p / 'MacOS').mkdir(parents=True); (p / 'Info.plist').write_bytes(plistlib.dumps({'CFBundleDocumentTypes': [{'CFBundleTypeExtensions': [*kinds]}]})); return ' '.join(I.doors_mac(p / 'MacOS' / name))
-    got_ = app_('Sign Maker', 'svg', 'png'), app_('Photos', 'png', 'svg'), app_('Nothing'); check('a program whose own documents are plain text: that they can be written as a file, and how it is opened', 'open "Sign Maker" "/path/name.svg"' in got_[0] and got_[1:] == ('', ''), str(got_))
+    got_ = app_('Sign Maker', 'svg', 'png'), app_('Photos', 'png', 'svg'), app_('Graph Maker', 'gv'), app_('Nothing'); check('a program whose own documents are plain text: how a whole one gets into it', 'draw "Sign Maker" "save=/path/name.svg" <<SVG' in got_[0] and 'open "Graph Maker" "/path/name.gv"' in got_[2] and got_[1::2] == ('', ''), str(got_))
+    was_ = I.doors; I.doors = lambda exe: [got_[('sign', 'photos', 'graph').index(exe)]] if exe in ('sign', 'photos', 'graph') else []; check('which of them pc draw hands the SVG to', [I.takes_svg(x) for x in ('sign', 'photos', 'graph', '/usr/bin/inkscape', '/usr/bin/kate')] == [True, False, False, True, False]); I.doors = was_
 print('all right' if not bad else f'{len(bad)} wrong: {bad}'); sys.exit(bool(bad))

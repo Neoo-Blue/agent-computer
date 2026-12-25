@@ -3623,6 +3623,7 @@ def drawn(app, svg, o):  # a drawing, with the mouse, in Paint. Says how much of
         if isinstance(r, Exception): raise r
         return r
     q = clean(app).removesuffix('.exe'); q = load(NAMES, {}).get(q) or KNOWN.get(q) or q; kind = D.painter(q) or (D.Pinta if not WIN and clean(app) == 'paint' else None)
+    if not kind and in_svg(app): return as_document(app, svg, o, m, g)
     if kind is D.Pinta:  # it is always given a picture, with all the colours of the drawing on its card
         if not m: b = re.search(r'viewBox\s*=\s*["\'][-\d.]+[ ,]+[-\d.]+[ ,]+([\d.]+)[ ,]+([\d.]+)', svg); r = float(b[1]) / float(b[2]) if b else 1.4; k = H.room(); w_, h_ = k[2] - 420, k[3] - 270; m = (round(min(w_, h_ * r)), round(min(h_, w_ / r))); o = {**o, 'size': f'{m[0]}x{m[1]}'}
         g = g or TMP / f'drawing-{int(time.time() * 1000)}.png'; think(); r = plans[m]
@@ -3645,6 +3646,34 @@ def drawn(app, svg, o):  # a drawing, with the mouse, in Paint. Says how much of
     finally: E.SAFE[0] = False
     if r is None: away(); return drawn(app, svg, {**o, 'again': True})  # Paint had frozen
     return r
+def in_svg(app):  # does this program keep its own documents as SVG? Inkscape does
+    import pc_inside as I
+    try: w = next(iter(matching(app, windows())), None)
+    except Fail: w = None
+    n = None if w else pick(start_apps(), app); exe = H.file_of(w['pid']) if w else n and H.aimed(n['id'])[0]
+    return bool(exe) and I.takes_svg(exe)
+def as_document(app, svg, o, m, g):  # there the drawing is no picture of the SVG but the SVG itself: nothing has to be drawn, and every shape in it stays one that can be changed
+    import xml.etree.ElementTree as X
+    t = svg.strip(); top_ = re.search(r'<svg\b[^>]*>', t); size_ = lambda k: (v := re.search(rf'\s{k}\s*=\s*["\']([\d.]+)(?:px)?["\']', top_[0])) and float(v[1])
+    if not top_: raise Fail('that is no SVG: it has no <svg ..>. Nothing was drawn')
+    was = size_('width'), size_('height'); b = re.search(r'viewBox\s*=\s*["\'][-\d.]+[ ,]+[-\d.]+[ ,]+([\d.]+)[ ,]+([\d.]+)', top_[0]); new_ = top_[0]
+    for k, v in (('xmlns', 'http://www.w3.org/2000/svg'), *([('xmlns:xlink', 'http://www.w3.org/1999/xlink')] if 'xlink:' in t else [])):
+        if not re.search(rf'\s{k}\s*=', new_): new_ = f'<svg {k}="{v}"' + new_[4:]
+    if want_ := m or not all(was) and b and (float(b[1]), float(b[2])):  # without a size of its own a program takes the one of a sheet of paper
+        if not b and all(was): new_ = f'<svg viewBox="0 0 {was[0]:g} {was[1]:g}"' + new_[4:]
+        new_ = f'<svg width="{want_[0]:g}" height="{want_[1]:g}"' + re.sub(r'\s(width|height)\s*=\s*("[^"]*"|\'[^\']*\')', '', new_[4:])
+    t = t[:top_.start()] + new_ + t[top_.end():]
+    try: root = X.fromstring(t)
+    except X.ParseError as e: raise Fail(f'that SVG cannot be read, so nothing was drawn: {e}') from None
+    kinds = [x.tag.rpartition('}')[2] for x in root.iter() if isinstance(x.tag, str)]; n = sum(k in ('path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'text', 'image', 'use') for k in kinds)
+    if not n: raise Fail('there is nothing to draw in that')
+    f = g if g and g.suffix.lower() == '.svg' else TMP / f'{g.stem if g else "drawing"}-{int(time.time() * 1000)}.svg'
+    with open(f, 'x', encoding='utf-8') as h: h.write(t + '\n')
+    opened([app, str(f)]); w = window(app); o.get('place') and placed(w['id'], o['place'])
+    print(f'drawn: {n} shapes, open in {short(w)} as {f.name}, and each can be changed there' + (f'. saved: {f}' if f == g else ''))
+    if g and f != g: print(saved(app, str(g)))
+    if not g: print(f'Its file is {f}: save {short(w)} FILE puts it where it belongs')
+    return 0
 def painted(app, svg, o, want, g, blank, away, planned, own=()):  # OWN: the colours on the card below the picture
     import pc_draw as D; t0 = time.time(); tall = (want[0] + D.SIDE, want[1] + D.CARD) if own else want
     def paint(new=False, file=None):  # FILE: the white picture to draw on
@@ -3661,7 +3690,7 @@ def painted(app, svg, o, want, g, blank, away, planned, own=()):  # OWN: the col
                     if not w: raise Fail('Paint did not open a window of its own for this drawing')
                     OPENED[app] = w; RUNS[app] = H.Held(w['pid']); is_ours(w['pid'], at, w['id'])
         else: w = OPENED[app]
-        if not D.painter(short(w)): raise Fail(f'pc draw knows {"Paint and Pinta" if WIN else "Pinta (" + ("brew install --cask pinta" if MAC else "sudo apt install pinta, or flatpak install flathub com.github.PintaProject.Pinta") + ")"} only. In {short(w)} choose the tool with pc click and draw with pc drag')
+        if not D.painter(short(w)): raise Fail(f'pc draw knows {"Paint and Pinta" if WIN else "Pinta (" + ("brew install --cask pinta" if MAC else "sudo apt install pinta, or flatpak install flathub com.github.PintaProject.Pinta") + ")"} and Inkscape only. In {short(w)} choose the tool with pc click and draw with pc drag')
         file and FILED.add(w['hwnd']); o.get('place') and placed(w['id'], o['place']); H.front(w['hwnd']); end = time.time() + (2.5 if WIN else 9)
         while True:  # its window is there before the picture in it
             try:
