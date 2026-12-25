@@ -82,6 +82,8 @@ class H:
     DOWN = {}; WHO = [lambda: None]; SHARED = [lambda: False]; BARE = [False]
     def let_go(*names, of=None): PC.did.append('let go')
     def loose_pointer(): return False
+    def of_root(p): return False
+    def on_path(n): return None
     def by_hand(secs=1.0): return False
     def hear(needed): pass
     def tap_at(h, x, y, which='left', count=1, secs=.02): PC.did.append(f'tap {x},{y}')
