@@ -232,6 +232,8 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
     def wait(seconds=1.0):
         end = now() + seconds
         while now() < end: b.pump(min(end, now() + .5))
+    def slept(seconds=1.0):  # time.sleep of a program. In which of its lines, and how often: a loop that has waited in vain to its end need not wait the next time
+        f = sys._getframe(1); k = f.f_code.co_filename, f.f_lineno; b.slept[k] = b.slept.get(k, 0) + 1; wait(seconds)
     def wait_for_load(timeout=15.0):  # the document is there and nothing has been fetched for a moment
         end = now() + timeout; quiet = done = None; s = b.here()
         while now() < end:
@@ -466,10 +468,10 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
             except Fail: pass
             if now() > end: raise Fail(f'"{what}" did not come up within {secs:g} s. The page is {page_info()["title"][:80]!r}')
             b.pump(now() + .06)
-    return {k: v for k, v in locals().items() if callable(v) and k not in ('say', 'ask_first', 'raw', 'page', 'tid', 'look_for', 'after', 'bare', 'in_folder', 'places')} | {'json': json, 're': re, 'time': type('Time', (), {'__getattr__': lambda s, n: getattr(time, n), 'sleep': staticmethod(wait)})(), 'Fail': Fail}
+    return {k: v for k, v in locals().items() if callable(v) and k not in ('say', 'ask_first', 'raw', 'page', 'tid', 'look_for', 'after', 'bare', 'in_folder', 'places', 'slept')} | {'json': json, 're': re, 'time': type('Time', (), {'__getattr__': lambda s, n: getattr(time, n), 'sleep': staticmethod(slept)})(), 'Fail': Fail}
 
 def run(code, b, say=print, ask_first=None, popups=None, pictures='.', carry=None, folder='.'):
-    b.numbers = {}; b.notes.clear(); b.fresh.clear(); b.tab in b.sessions and b.attach(b.tab)
+    b.numbers, b.slept = {}, {}; b.notes.clear(); b.fresh.clear(); b.tab in b.sessions and b.attach(b.tab)
     try: r = play(code, helpers(b, say, ask_first, popups, pictures, folder), carry); [say(n) for n in b.notes]; return r
     finally:
         try: b.rest()

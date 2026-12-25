@@ -593,11 +593,11 @@ def passages(pool, T, W, H):  # an area without its narrow parts falls into room
     while front:
         new = []
         for p in front:
-            i = rooms[p]
-            for q in (p - 1, p + 1, p - W, p + W):
+            i = rooms[p]; k = (p // W - y0 + 1) * w + p % W - x0 + 1
+            for q, m in ((p - 1, k - 1), (p + 1, k + 1), (p - W, k - w), (p + W, k + w)):
+                if not M[m]: continue  # not in the area. M has a margin all round, so what lies at the edge of the picture has no neighbour on its other side
                 j = rooms.get(q)
-                if j is None:
-                    if M[(q // W - y0 + 1) * w + q % W - x0 + 1]: rooms[q] = i; new.append(q)
+                if j is None: rooms[q] = i; new.append(q)
                 elif color[i] != color[j]: c = T[p] or T[q] or color[i] or color[j]; meet.setdefault(c, []); meet[c] += [(p % W, p // W)] if all(abs(p % W - x) + abs(p // W - y) > 2 for x, y in meet[c][-6:]) else []
         front = new
     return {p: color[i] for p, i in rooms.items()}, meet
@@ -1098,15 +1098,27 @@ MIXER = {}  # where the window for own colours has its field and its button, for
 PALETTE = ['#' + c for c in '000000 7f7f7f 880015 ed1c24 ff7f27 fff200 22b14c 00a2e8 3f48cc a349a4 ffffff c3c3c3 b97a57 ffaec9 ffc90e efe4b0 b5e61d 99d9ea 7092be c8bfe7'.split()]
 def rgb(c): return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
 def apart(a, b): return sum(abs(x - y) for x, y in zip(a, b))
+def grip(q, W, T, z):  # is there a handle of the canvas under this point? They sit in the corners and in the middle of each edge, 32 points of the screen long, and reach over the outermost line of the picture: whoever presses there pulls the canvas to another size
+    near = lambda v, n: min(v, n - 1 - v) * z < 2; mid = lambda v, n: abs(v - n / 2) * z < 22; x, y = q; return near(x, W) and (mid(y, T) or near(y, T)) or near(y, T) and mid(x, W)
+def off_grips(pts, W, T, z=1):  # the same line, begun where no handle is: from its other end, or from further on, back to its beginning and along it once more
+    pts = [list(q) for q in pts]
+    if not grip(pts[0], W, T, z): return pts
+    if not grip(pts[-1], W, T, z): return pts[::-1]
+    k = next((i for i, q in enumerate(pts) if not grip(q, W, T, z)), None)
+    if k is not None: return pts[k:0:-1] + pts
+    a, b = max(zip(pts, pts[1:]), key=lambda s: math.dist(*s), default=(pts[0], pts[0])); m = [round((a[0] + b[0]) / 2), round((a[1] + b[1]) / 2)]; m = m if not grip(m, W, T, z) else [min(max(pts[0][0], 3), W - 4), min(max(pts[0][1], 3), T - 4)]; i = pts.index(a) if len(pts) > 1 else 0; return [m] + pts[i::-1] + pts
 class Paint:
     ALL = False  # it has colours of its own: only the others are put on the card
+    tells = False  # which colour it draws with
+    by = 6  # so exactly
+    mixed = 0  # how many colours were mixed
     def __init__(s, E, H, h, Fail, press, fill, want=None): s.want = want; s.E, s.H, s.h, s.Fail, s.press, s.fill = E, H, h, Fail, press, fill; s.last = None; s.held = [None, None, None]; s.own = {}; s.card = {}; s.off = [0, 0]; s.slow = 0; s.pause = lambda: False; s.look()
     def look(s):
         t = s.E.tree(s.h); i = next((i for i, n in enumerate(t) if n['aid'] == 'PencilTool'), None); boxes = {}
         for k, n in enumerate(t): n['role'] == 'option' and boxes.setdefault(n['up'], []).append(k)
         if i is None and boxes: raise s.Fail('the window of Paint is too narrow to show its tools: give it at least 57 hundredths of the screen, such as place=0,50,57,50')
         if i is None: raise s.Fail('this does not look like Paint')
-        s.tools = [n for n in t if n['role'] == 'switch' and n['up'] == t[i]['up']]; box = max(boxes, key=lambda b: (len(boxes[b]) == 30, b)); s.colours = [t[k] for k in boxes[box]]; s.edit = next((n for n in t[boxes[box][-1] + 1:] if n['role'] == 'button'), None); s.now = next((n['bounds'] for n in t[max(0, box - 6):box] if n['role'] == 'radiobutton'), None)
+        s.tools = [n for n in t if n['role'] == 'switch' and n['up'] == t[i]['up']]; box = max(boxes, key=lambda b: (len(boxes[b]) == 30, b)); s.colours = [t[k] for k in boxes[box]]; s.edit = next((n for n in t[boxes[box][-1] + 1:] if n['role'] == 'button'), None); s.now = next((n['bounds'] for n in t[max(0, box - 6):box] if n['role'] == 'radiobutton'), None); s.tells = s.tells or bool(s.now)
         s.image = next((n['bounds'] for n in t if n['aid'] == 'image'), None); s.view = next((n['bounds'] for n in t if n['aid'] == 'scrollViewer'), None); s.slider = next((n for n in t if n['role'] == 'slider' and n['bounds']['height'] > n['bounds']['width']), None)
         if not s.image or not s.image['width'] or not s.image['height'] or not s.view: raise s.Fail('Paint shows no picture yet')
         m = re.findall(r'\d+', next((n['name'] for n in t if n['aid'] == 'CanvasSizeTextBlock' and n['name']), '')); s.size = (int(m[0]), int(m[1])) if len(m) > 1 else (s.image['width'], s.image['height']); s.scale = s.image['width'] / s.size[0]; s.t = t
@@ -1147,7 +1159,11 @@ class Paint:
             except s.Fail as e:
                 if getattr(e, 'sent', False) or getattr(e, 'code', '') not in ('STALE_REF', 'NOT_THERE') or k == 2: raise
                 s.until(s.seen) or s.look()
-    def colour(s, c, again=True):
+    def taken(s, c, by=6):  # is this the colour that Paint draws with now? Nearly all points of the spot must have it: the dark ground of the ribbon, or the shadow of a pointer over it, is close enough to a dark blue to be taken for it
+        if not s.now: s.seen()
+        if not s.now: return not s.tells  # the row is being made anew at this moment
+        b = s.now; r = s.H.region(b['x'] + b['width'] // 2 - 1, b['y'] + b['height'] // 2 - 1, 3, 3); return sum(apart((r[i + 2], r[i + 1], r[i]), rgb(c)) < by for i in range(0, 36, 4)) > 6
+    def colour(s, c, again=3):
         import time
         if s.held[1] == c: return
         near = min(range(20), key=lambda i: apart(rgb(PALETTE[i]), rgb(c)))
@@ -1159,10 +1175,16 @@ class Paint:
             if not f: time.sleep(.3); f = s.until(lambda: s.part('HexTextBox'))  # its list of own colours freezes Paint when somebody looks into it: it has to be there before it can be left out
             if not f: raise s.Fail('the window for colours did not open')
             s.fill(f, c); b = s.E.at(*known[1], 'PrimaryButton') if quick else None; b = b or s.part('PrimaryButton'); s.mixer = mid(f), mid(b); MIXER[tuple(room)] = [(x - X, y - Y) for x, y in s.mixer]; s.press(b); s.until(lambda: not s.E.at(*s.mixer[0], 'HexTextBox'), 2); s.H.settle(.03, .5); s.E.SAFE[0] = True
-            s.until(s.seen) or s.look(); s.own[c] = 20 + len(s.own)
-        if s.now:  # chosen is not yet in use: what Paint shows as its colour is what it draws with
-            b = s.now; ok = s.until(lambda: s.shows(b['x'] + b['width'] // 2, b['y'] + b['height'] // 2, rgb(c), 1), 1 if own else 2)
-            if not ok and again: s.own.pop(c, None); s.card.update({c: None} if c in s.card else {}); s.until(s.seen) or s.look(); s.tool(s.held[0], True); return s.colour(c, False)  # something else stands in that place: mixed anew. The card itself is still there, and has to be cut off at the end
+            s.until(s.seen) or s.look(); k = 20 + s.mixed % 10; s.mixed += 1; s.own = {**{n: v for n, v in s.own.items() if v != k}, c: k}  # ten places: the eleventh takes the first one's
+        is_ = PALETTE[near] if apart(rgb(PALETTE[near]), rgb(c)) < 12 and not own else c
+        if not s.until(lambda: s.taken(is_, s.by), 1 if own else 2) and not (again < 2 and s.taken(is_, 40) and (s.__setattr__('by', 40) or True)):  # a screen that shows every colour a little different is told by the third try  # chosen is not yet in use: what Paint shows as its colour is what it draws with
+            if not again: raise s.Fail(f'Paint does not take the colour {c}')  # never on with another one: that cannot be mended any more
+            s.until(s.seen) or s.look()
+            for _ in range(3):  # somebody has pulled the canvas to another size, and the card lies elsewhere: that is taken back
+                if not s.card or tuple(s.size) == getattr(s, 'whole', tuple(s.size)): break
+                s.H.press(s.h, 'ctrl+z'); s.H.settle(.05, .6); s.until(s.seen) or s.look()
+                if tuple(s.size) == s.whole: s.held[1] = None; s.tool(s.held[0], True); return s.colour(c, again - 1)
+            s.own.pop(c, None); s.card.update({c: None} if c in s.card else {}); s.until(s.seen) or s.look(); s.tool(s.held[0], True); return s.colour(c, again - 1)  # something else stands in that place: mixed anew. The card itself is still there, and has to be cut off at the end
         s.held[1] = c
     def at(s, p): return int(s.image['x'] + s.off[0] + (p[0] + .5) * s.scale), int(s.image['y'] + s.off[1] + (p[1] + .5) * s.scale)
     def corner(s):  # where the canvas really begins on the screen. In the middle of an odd number of points it lies between two of them, Windows tells the one before and Paint draws at the one after: every line would be one point off, and a colour runs out through the gap that is left at the edge
@@ -1183,7 +1205,7 @@ class Paint:
         try: return s.draw(ops)
         finally: s.E.SAFE[0] = was
     def draw(s, ops):
-        done = 0; s.H.front(s.h); poured = []; s.corner()
+        done = 0; s.H.front(s.h); poured = []; s.corner(); s.whole = tuple(s.size)
         def check():  # a click gets lost now and then: each area is looked at, and filled once more when it is still empty
             s.sync()
             for q in [q for q in poured if not s.shows(*q, pen, 1)]:
@@ -1196,7 +1218,7 @@ class Paint:
                 if op[0] == 'pen': s.width(op[2])
                 pen = rgb(op[1])
             else:
-                p = [s.at(q) for q in (op[1] if op[0] == 'stroke' else [op[1]])]
+                p = [s.at(q) for q in (off_grips(op[1], *s.size, s.scale) if op[0] == 'stroke' else [op[1]] if not grip(op[1], *s.size, s.scale) else [[min(max(op[1][0], 2), s.size[0] - 3), min(max(op[1][1], 2), s.size[1] - 3)]])]
                 for again in range(4):
                     try: s.H.drag(s.h, p); break
                     except s.Fail:  # something came in front of it

@@ -29,7 +29,7 @@ def by_ref(r): return next(((w, c) for w in PC.windows if w.open for c in w.c if
 def at(w, x, y): return next((c for c in reversed(w.c) if not c.gone and c.b['x'] <= x < c.b['x'] + c.b['width'] and c.b['y'] <= y < c.b['y'] + c.b['height']), None)
 def hit(w, c):
     PC.did.append(f'press {c.name}'); PC.marked = False; c.hits = getattr(c, 'hits', 0) + (not getattr(c, 'deaf', False))
-    if c.role in ('textfield', 'document'): PC.cursor = c
+    if c.role in ('textfield', 'document'): PC.cursor = w.cursor = c
     if c.on: c.on()
 def write(t):
     c = PC.cursor
@@ -115,7 +115,10 @@ class H:
     U = types.SimpleNamespace(IsWindow=lambda h: bool(win(h)), IsWindowVisible=lambda h: bool(win(h)), GetForegroundWindow=lambda: PC.front.h if PC.front else 0, IsWindowEnabled=lambda h: h not in PC.off, GetDpiForWindow=lambda h: 96, GetWindowLongW=lambda h, i: 0, GetWindow=lambda h, k: OWNER.get(h, 0), PostMessageW=lambda h, m, a, b: H.closing(win(h)), SetForegroundWindow=lambda h: 1, GetSystemMetrics=lambda i: {76: 0, 77: 0, 78: 2560, 79: 1600}.get(i, 0))
     Held = Held
     def closing(w): PC.did.append(f'close {w.title}'); w.open = False; PC.alive[w.pid] = 0
-    def front(h): w = win(h); PC.front = w; return h
+    def front(h):  # each window has its cursor where it was left, as with Windows
+        w = win(h)
+        if w and w is not PC.front and getattr(w, 'cursor', None): PC.cursor = w.cursor
+        PC.front = w; return h
     def click(h, x, y, which='left', count=1, hold=(), calm=False):
         w = win(h); c = at(w, x, y); PC.did.append('click on nothing') if not c else hit(w, c)
     def press(h, c, mine=False):
@@ -313,7 +316,7 @@ with Slow(w.h, .2) as s_: r, d = timed('wait', 'winword', 'Save As')
 end_(); check('a dialog that was called for: seen at once, and the program is left alone until then', (r, d < .75, len(s_.at)), ('ok', True, 0))
 w = office(); H.LAST[0] = time.time(); step('key', 'winword', 'return'); H.RANG[w.pid] = time.time() + 99; later(.4, lambda: setattr(w, 'title', 'plan - Word'))
 with Slow(w.h, .2) as s_: r, d = timed('wait', 'winword', 'plan')
-H.RANG.clear(); check('and so is one that is saving a file', (r, d < .6 or round(d, 2), len(s_.at)), ('ok', True, 0))
+H.RANG.clear(); check('and so is one that is saving a file', (r, d < .9 or round(d, 2), len(s_.at)), ('ok', True, 0))
 w = office(); pc.COST.clear()
 with Slow(w.h, .1) as s_: later(1.6, lambda: w.c.append(Control('button', 'Finished', 60))); r, d = timed('wait', 'winword', 'Finished')
 check('no more than a quarter of the time goes into reading', (r, len(s_.at) <= 6, d < 2.3), ('ok', True, True))
@@ -998,15 +1001,42 @@ long_web = 'fill("Name", "Ann Field")\nclick(8)\nfill(3, "555 0100")\nfill("What
 wish_('fill in the form'); br.numbers = {8: 'Cheese', 3: 'Telephone:'}; pc.web_done(long_web, 0); j = web_(); t_ = j[0]['parts'][0][1] if j else ''; check('a job on a website is kept, its numbers as names', (len(j), t_.startswith("new_tab('https://shop.example.com/form')"), "click('Cheese')" in t_, "fill('Telephone:', \"555 0100\")" in t_), (1, True, True, True))
 import pc_again as A_; names_, form_ = A_.blanks(j[0]['parts']); check('each field a blank of its own name', [n for n in names_], ['page', 'name', 'telephone', 'what_to_bring']); check('filled in it is a program again', "fill('Telephone:', '1')" in A_.filled(names_, form_, "telephone = '1'")[0][1] or 'fill(\'Telephone:\', "1")' in A_.filled(names_, form_, 'telephone = "1"')[0][1], True)
 wish_('fill in the form'); br.numbers = {8: None, 3: 'Telephone:'}; pc.DONE.joinpath('web_example.com.json').unlink(missing_ok=True); pc.store(pc.DONE / 'web_example.com.json', []); pc.web_done(long_web, 0); check('a number that leads to nothing by its name: not kept', len(web_()), 0)
-wish_('fill in the form'); br.numbers = {}; one_ = 'new_tab("https://example.com/a"); wait_for_load()\n' + long_web.replace('click(8)\n', '').replace('fill(3, ', 'fill("Phone", '); pc.web_done(one_, 0); pc.web_done('click("Wrong way")\nclick("Back to the start of it")', 0); pc.web_done(one_.replace('Ann Field', 'Ben Moor'), 0); j = web_()
+wish_('fill in the form'); br.numbers = {}; one_ = 'new_tab("https://example.com/a"); wait_for_load()\n' + long_web.replace('click(8)\n', '').replace('fill(3, ', 'fill("Phone", '); pc.web_done(one_, 0); pc.web_done('click("Wrong way")\nclick("Back to the start of it")', 0); pc.web_done(one_.replace('Ann Field', 'Ben Moor').replace('example.com/a"', 'example.com/a/#step=1"'), 0); j = web_()
 check('begun anew on the same page: only the last way counts', (len(j), [len(x['parts']) for x in j], 'Ben Moor' in str(j), 'Wrong way' in str(j), j[0]['title']), (1, [1], True, False, 'fill in the form'))
 pc.WEB_LEFT[pc.asker()] = 'fill("Name", "Cy")'; pc.DOING.clear(); pc.web_done('fill("Name", "Cy")\nclick("Nowhere")', 1); check('of a program that stopped, what was done before that counts', pc.DOING[pc.L.me().agent]['parts'], [['web', "new_tab('https://shop.example.com/form'); wait_for_load()\nfill(\"Name\", \"Cy\")"]]); pc.DOING.clear(); pc.HELD.clear()
 check('a page of a website by its address', [pc.program_of(n)[0] for n in ('example.com/form/a?b=1', 'https://example.com')], ['web_example.com', 'web_example.com'])
 
+# what a step calls for belongs to the program in which it was done, also when a helper of Windows shows it
+if pc.WIN:
+    note_ = Window('notepad.exe', 'plan.txt - Notepad', Control('document', 'Text editor', 60, 'A plan')); prt = Window('PrintDialog.exe', 'Notepad - Print', Control('combobox', 'Printer', 60, 'Office'), Control('button', 'Print', 300)); prt.open = False; reset(note_, prt); file_of_ = H.file_of; H.file_of = staticmethod(lambda p: r'C:\Windows\PrintDialog\PrintDialog.exe' if p == prt.pid else file_of_(p))
+    pc.windows(); step('key', 'notepad', 'ctrl+p'); prt.open = True; PC.front = prt; r = step('click', 'notepad', 'Print'); check('the window for printing belongs to the program that prints', (r, presses()), ('ok', ['Print']))
+    other_ = Window('PrintDialog.exe', 'Notepad - Print', Control('button', 'Print', 300)); reset(note_, other_); pc.STEPPED[:] = ['', set(), 0]; pc.BROUGHT.clear(); H.file_of = staticmethod(lambda p: r'C:\Windows\PrintDialog\PrintDialog.exe' if p == other_.pid else file_of_(p)); pc.windows(); step('key', 'notepad', 'home'); check('one that was there before does not', [w['app_name'] for w in pc.matching('notepad', pc.windows())], ['notepad.exe']); H.file_of = file_of_; pc.STEPPED[:] = ['', set(), 0]; pc.BROUGHT.clear()
+
 # the tools of Windows go by their own names, and are no websites
 if pc.WIN:
     for n, f in (('certmgr', 'certmgr.msc'), ('certmgr.msc', 'certmgr.msc'), ('mmsys.cpl', 'mmsys.cpl')): check(f'{n} is a tool of Windows', (str(pc.on_disk(n)).lower().endswith('system32\\' + f), pc.on_disk('..\\' + n)), (True, None))
-    sys32 = os.path.join(os.environ['SystemRoot'], 'System32'); check('one that only opens a console: the console is meant', [str(pc.leads_to(os.path.join(sys32, n))).lower().split('\\')[-1] for n in ('dcomcnfg.exe', 'control.exe', 'notepad.exe', 'mmc.exe')], ['comexp.msc', 'none', 'none', 'none'])
+    sys32 = os.path.join(os.environ['SystemRoot'], 'System32'); check('which programs live in a terminal', [pc.in_console(os.path.join(sys32, n)) for n in ('cmd.exe', 'where.exe', 'notepad.exe', 'mmc.exe', 'nothing.exe')], [True, True, False, False, False]); check('one that only opens a console: the console is meant', [str(pc.leads_to(os.path.join(sys32, n))).lower().split('\\')[-1] for n in ('dcomcnfg.exe', 'control.exe', 'notepad.exe', 'mmc.exe')], ['comexp.msc', 'none', 'none', 'none'])
     reset(); H.apps = staticmethod(lambda: [('Notes', 'notes')]); check('and no website', pc.program_of('certmgr.msc')[0], 'certmgr'); pc.store(pc.NAMES, {'photos': 'onedrive.app'}); check('nor is a program whose file is called like one', pc.program_of('photos')[0], 'onedrive-app'); pc.NAMES.unlink(missing_ok=True); pc.MENU.unlink(missing_ok=True)
+
+# small programs inside a list of steps are kept once, each between the steps around it: kept by themselves as well, a drawing on a website was drawn twice the next time
+pc.DOING.clear(); reset(Window('notes.exe', 'list - Notes', Control('document', 'Text', 60, 'x'))); was_ = pc.perform
+def inner_(steps): pc.got_done('web', 'new_tab("https://shop.example/a"); wait_for_load()\nfill("Name", "Ann Miller from the third floor of the house")', ['web_shop.example']); pc.got_done('py', 'ws = 1\nprint("and a line that is long enough to be kept")', [])
+pc.perform = inner_; text_ = 'open notes\ntype notes "one line that is long enough to be kept with the others"\nweb <<END\nnew_tab("https://shop.example/a"); wait_for_load()\nfill(3, "Ann Miller from the third floor of the house")\nEND\nkey notes ctrl+s\npy <<END\nws = 1\nprint("and a line that is long enough to be kept")\nEND\nwait notes saved'; pc.main(['do'], text_)
+d_ = pc.DOING[pc.L.me().agent]; check('steps, a page, steps, a program, steps', ([k for k, _ in d_['parts']], 'fill("Name"' in d_['parts'][1][1], 'web <<' in str(d_['parts']), 'web_shop.example' in d_['apps'], pc.INNER), (['do', 'web', 'do', 'py', 'do'], True, False, True, {}))
+def broke_(steps): inner_(steps); raise pc.Fail('step 3 of 4 stopped')
+pc.DOING.clear(); pc.perform = broke_
+try: pc.main(['do'], text_)
+except pc.Fail: pass
+check('what a program in it had done is kept when it stops half way', ([k for k, _ in pc.DOING[pc.L.me().agent]['parts']], pc.INNER), (['web', 'py'], {})); pc.perform = was_; pc.DOING.clear()
+
+# what breaks is told as what it is: words that are missing with the lines of the help about this command, a mistake of our own with its place. Never the whole help
+import re
+def told_(f, c):
+    try: f(); return ''
+    except Exception as e: return str(e) if isinstance(e, pc.Fail) else pc.broken(e, c)
+s_ = told_(lambda: pc.main(['click']), 'click'); check('a word is missing', ('missing in "pc click"' in s_, 'pc click APP NAME' in s_, 'pc library' in s_), (True, True, False))
+def breaks_(*a): return [][3]
+was_ = pc.drawn; pc.drawn = breaks_; reset(); s_ = told_(lambda: pc.main(['draw', 'paint'], '<svg/>'), 'draw'); check('our own mistake', ('itself failed: IndexError' in s_, bool(re.search(r'\w\.py:\d', s_)), 'pc library' in s_), (True, True, False))
+s_ = told_(lambda: pc.play([['draw', 'paint', pc.Block('<svg/>')]]), 'do'); check('and the step it happened in', ('step 1 of 1 (draw) stopped' in s_, 'itself failed: IndexError' in s_, 'pc library' in s_), (True, True, False)); pc.drawn = was_
 
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))

@@ -8,6 +8,7 @@ class Tools:  # its thinking costs time in the made-up world as well
     def __init__(s, w): s.w = w; s.took = []; s.last = time.perf_counter()
     def look(s): return s.w.look()
     def hold(s, k): s.w.hold(k)
+    def point(s, x, y): s.w.point(x, y)
     def now(s): return s.w.now()
     def wait(s, d): s.w.run(max(d, .004))
 def play(seed, kind, secs=60, say=False):
@@ -30,7 +31,7 @@ def one(a):
     except Exception: import traceback; return k, i, (0,) * 9, 'BROKE ' + traceback.format_exc()[-500:]
 if __name__ == '__main__':
     import multiprocessing as P
-    a = sys.argv[1:]; o = lambda n, d: a[a.index(n) + 1] if n in a else d; lo, hi = map(int, o('--seeds', '100-104').split('-')); secs = float(o('--secs', 60)); kinds = [k for k in worlds.KINDS if k in a] or worlds.KINDS; jobs = [(k, i, secs, '-v' in a) for k in kinds for i in range(lo, hi + 1)]; rows = {}; many = int(o('--jobs', P.cpu_count()))
+    a = sys.argv[1:]; o = lambda n, d: a[a.index(n) + 1] if n in a else d; lo, hi = map(int, o('--seeds', '100-104').split('-')); secs = float(o('--secs', 60)); kinds = [k for k in a if k.rstrip('@') in worlds.KINDS] or [*worlds.KINDS, 'catch@', 'dodge@', 'pong@', 'bricks@']; jobs = [(k, i, secs, '-v' in a) for k in kinds for i in range(lo, hi + 1)]; rows = {}; many = int(o('--jobs', P.cpu_count()))
     with P.Pool(many) as pool:
         for k, i, r, what in (pool.imap(one, jobs) if many > 1 else map(one, jobs)):
             rows.setdefault(k, []).append(r); '-q' in a or print(f'{k:8} {i}: first half {r[0]:5} points {r[1]:3} deaths, second {r[2]:5} {r[3]:3}; by chance {r[4]:5} {r[5]:3}, {r[6]:5} {r[7]:3}; {r[8]:.0f} ms', what, flush=True)

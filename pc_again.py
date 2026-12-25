@@ -45,7 +45,7 @@ def in_code(code, names, given, taken=()):  # takes them out of one program
         base = re.sub(r'\W+', '_', wish or word and not re.match(r'\d', word) and not re.search(r'^[A-Za-z]:[\\/]', said) and word or ('rows' if isinstance(v, (ast.List, ast.Tuple, ast.Dict, ast.Set)) else 'path' if isinstance(v, ast.Constant) and re.search(r'^[A-Za-z]:[\\/]|[\\/]\w+\.\w{2,5}$', str(v.value)) else 'sql' if isinstance(v, ast.Constant) and re.match(r'(create|select|insert|update|alter)\s', str(v.value), re.I) else 'text')).strip('_').lower() or 'text'; n = base; i = 2
         while n in names or n in taken or keyword.iskeyword(n): n = f'{base}{i}'; i += 1
         names[n] = s; given[s] = n; return n
-    taken = set(taken) | set(re.findall(r'[^\W\d]\w*', code))
+    taken = set(taken) | set(words_of(code))
     def walk(n, wish=''):
         if isinstance(n, ast.JoinedStr): return  # a text that is put together: its pieces belong to the program
         big = isinstance(n, (ast.List, ast.Tuple, ast.Dict)) and not isinstance(getattr(n, 'ctx', None), ast.Store) and len(n.elts if not isinstance(n, ast.Dict) else n.keys) > 1 and plain_value(n) and any(isinstance(x, ast.Constant) and isinstance(x.value, str) and len(x.value) > 1 for x in ast.walk(n))
@@ -129,6 +129,25 @@ def in_steps(text, names, given, taken=()):  # and out of steps: what was typed,
         if v in ('wait', 'click', 'double') and len(p) > k and plainly(p[k][0]).lower() not in ('still', 'idle') and plainly(p[1][0]).lower() != 'file': into = '' if path(plainly(p[k][0])) or re.search(r'\.\w{1,6}$|^\W*$', plainly(p[k][0])) else plainly(p[k][0])
         entry = False; out.append(l)
     return '\n'.join(out)
+def rests(n): f = n.func if isinstance(n, ast.Call) else None; return isinstance(f, ast.Attribute) and f.attr == 'sleep' or isinstance(f, ast.Name) and f.id in ('sleep', 'wait')
+def put(code, places):  # [(a piece of the program, what stands in its place)]
+    rows = [l.encode() for l in code.split('\n')]
+    for n, new in sorted(places, key=lambda x: (-x[0].lineno, -x[0].col_offset)):
+        if n.lineno == n.end_lineno: i = n.lineno - 1; rows[i] = rows[i][:n.col_offset] + new.encode() + rows[i][n.end_col_offset:]
+    return '\n'.join(r.decode() for r in rows)
+def not_in_vain(code, slept):  # a loop that asked again and again and never got its answer: once is enough the next time. SLEPT: {line: how often it slept there}
+    try: tree = ast.parse(code)
+    except SyntaxError: return code
+    out = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.For) and isinstance(n.iter, ast.Call) and getattr(n.iter.func, 'id', '') == 'range' and len(n.iter.args) == 1 and isinstance(n.iter.args[0], ast.Constant) and isinstance(n.iter.args[0].value, int) and any(isinstance(x, ast.Break) for x in ast.walk(n)):
+            if any(rests(x) and slept.get(x.lineno, 0) >= n.iter.args[0].value > 1 for x in ast.walk(n)): out.append((n.iter.args[0], '1'))
+    return put(code, out)
+def brisk(code):  # what somebody has waited who had to think: only until the page is quiet. In a loop something is waited for that has its own time
+    try: tree = ast.parse(code)
+    except SyntaxError: return code
+    inner = {id(x) for n in ast.walk(tree) if isinstance(n, (ast.For, ast.While, ast.FunctionDef, ast.Lambda, ast.ListComp, ast.GeneratorExp)) for x in ast.walk(n) if x is not n}
+    return put(code, [(n.func, 'quiet') for n in ast.walk(tree) if isinstance(n, ast.Call) and rests(n) and id(n) not in inner and len(n.args) == 1])
 def deeds(parts, most=6):  # what a job does, told by what is pressed in it, for one that nobody has given a name: "Edit > Rotate clockwise > Save as copy"
     out = []
     for k, t in parts:
@@ -160,8 +179,12 @@ def without_secrets(kind, text):  # before a job is kept
         if p and p[0][0].lstrip('?').lower() == 'type' and len(p) > k + 1 and SECRET.search(plainly(p[k + 1][0])): l = l[:p[k][1]] + quoted(KEPT_OUT) + l[p[k][2]:]
         out.append(l)
     return '\n'.join(out)
+def words_of(code):  # every name in it that means something to Python. What stands in a text is none: "sun" may well be the blank called sun
+    try: tree = ast.parse(code)
+    except SyntaxError: return re.findall(r'[^\W\d]\w*', code)
+    return {w for n in ast.walk(tree) for f in ('id', 'attr', 'arg', 'name', 'asname', 'module') if isinstance(v := getattr(n, f, None), str) for w in v.split('.')} | {x for n in ast.walk(tree) if isinstance(n, (ast.Global, ast.Nonlocal)) for x in n.names} | set(keyword.kwlist)
 def blanks(parts):
-    names, given, out = {}, {}, []; taken = {x for k, t in parts if k in CODE for x in re.findall(r'[^\W\d]\w*', t)}  # no name that means something in any of its programs
+    names, given, out = {}, {}, []; taken = {x for k, t in parts if k in CODE for x in words_of(t)}  # no name that means something in any of its programs
     for k, t in needed(parts):
         if k in CODE:
             try: out.append([k, in_code(t, names, given, taken)])
@@ -169,7 +192,13 @@ def blanks(parts):
         else: out.append([k, in_steps(t, names, given, taken)])
     order = sorted(names, key=lambda n: min((m.start() + 10 ** 6 * i for i, (k, t) in enumerate(out) if (m := re.search((r'\{' if k == 'do' else r'\b') + n + r'\b', t))), default=0)); return {n: names[n] for n in order}, out
 def as_written(new):  # 'C:\Users\me' as everybody writes it: for Python that is no text at all, or another one (\n, \t). A place on the disk is taken as it stands
-    rows = [f'{m[1]}{m[3]!r}' if (m := re.fullmatch(r"""(\s*\w+\s*=\s*)(['"])([A-Za-z]:\\(?!\\)[^'"]*)\2\s*""", l)) else l for l in new.split('\n')]; new = '\n'.join(rows)
+    rows = [f'{m[1]}{m[3]!r}' if (m := re.fullmatch(r"""(\s*\w+\s*=\s*)(['"])([A-Za-z]:\\(?!\\)[^'"]*)\2\s*""", l)) else l for l in new.split('\n')]
+    def bare(l):  # name = lamp shop: text without quotes is text all the same
+        m = re.fullmatch(r'\s*(\w+)\s*=\s*([^\s\'"\[{(].*?)\s*', l)
+        if not m: return l
+        try: ast.parse(m[2], mode='eval'); return l
+        except SyntaxError: return f'{m[1]} = {m[2]!r}'
+    rows = [bare(l) for l in rows]; new = '\n'.join(rows)
     try: found = [t for t in tokenize.generate_tokens(io.StringIO(new).readline) if t.type == tokenize.STRING and re.match(r"""(['"])[A-Za-z]:\\(?!\\)""", t.string) and t.start[0] == t.end[0]]
     except (tokenize.TokenError, IndentationError, SyntaxError): return new
     for t in reversed(found): i = t.start[0] - 1; rows[i] = rows[i][:t.start[1]] + repr(t.string[1:-1]) + rows[i][t.end[1]:]
@@ -182,6 +211,8 @@ def filled(names, parts, new):
             if n.targets[0].id == 'change' and 'change' not in names: change = ast.literal_eval(n.value); continue  # {'old': 'new'}: a word that stands in it as it is
             if n.targets[0].id not in names: raise ValueError(f'there is no "{n.targets[0].id}" in it. It has: ' + ', '.join(names))
             given[n.targets[0].id] = ast.unparse(n.value)
+            words = {x.id for x in ast.walk(n.value) if isinstance(x, ast.Name)}  # sun = idea: a word that the job does not know is meant as text
+            if words and not any(re.search(rf'\b{w}\s*=(?!=)|\b(?:def|as|for|import)\b[^\n]*\b{w}\b', t) for w in words for k, t in parts if k in CODE): given[n.targets[0].id] = repr(ast.get_source_segment(new, n.value))
     if change and (not isinstance(change, dict) or not all(isinstance(x, str) for q in change.items() for x in q)): raise ValueError("change has to look like {'old': 'new'}")
     edge = lambda x: (r'(?<!\w)' if x[:1].isascii() else '') + re.escape(x) + (r'(?!\w)' if x[-1:].isascii() else '')  # Chinese has no gaps between words
     rx = re.compile('|'.join(edge(x) for x in sorted(change, key=len, reverse=True))) if change else None

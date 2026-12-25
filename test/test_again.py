@@ -45,9 +45,17 @@ names, form = A.blanks([['do', 'open photos "C:\\a\\lamp.png"\nclick photos Turn
 for how in ("open_file = 'C:\\Users\\new\\t.png'\nsave_as = \"D:\\x\\\"", "open_file = r'C:\\Users\\new\\t.png'\nsave_as = 'D:\\\\x\\\\'", "open_file = 'C:/Users/new/t.png'"):
     t = A.filled(names, form, how)[0][1]; check('as it is written it is meant: ' + how[:44].replace('\n', ' '), '"C:\\Users\\new\\t.png"' in t and '"D:\\x\\"' in t or '"C:/Users/new/t.png"' in t, t)
 check('also in the rows of a table', A.as_written("rows = [('C:\\new', 1), ('a\\tb', 2)]") == "rows = [('C:\\\\new', 1), ('a\\tb', 2)]", A.as_written("rows = [('C:\\new', 1), ('a\\tb', 2)]"))
+# text without quotes is text all the same
+t = A.filled(names, form, 'open_file = C:\\in\\new lamp.png\nsave_as = D:\\x\\y.png')[0][1]; check('a place without quotes', '"C:\\in\\new lamp.png"' in t and '"D:\\x\\y.png"' in t, t)
+names, form = A.blanks([['web', 'new_tab("https://a.b"); size = 3\nshape("o", 480, "sun")\nshape("r", 760, "roof")\nfill("Title", "first plan")']]); t = A.filled(names, form, '\n'.join(f'{n} = {v}' for n, v in zip([n for n, v in names.items() if v in ("'sun'", "'roof'", "'first plan'")], ('roof', 'two rooms', 'size'))))[0][1]
+check('a word, two words, and a name that the job knows', "shape('o', 480, 'roof')".replace("'", '"') in t.replace("'", '"') and '"two rooms"' in t.replace("'", '"') and 'fill("Title", size)' in t.replace("'", '"'), t)
 # a job that nobody has named is told by what is pressed in it
 check('by what is pressed', A.deeds([['do', 'open photos "C:\\a\\lamp.png"\nclick "lamp.png" "Edit"\nclick photos "Rotate clockwise"\n# entry\nclick photos "Ann Field"\nclick photos "Save as copy..."\n[vlc]\nclick "Add"\nclick 12,40'], ['web', 'click("Export as"); click(\'PNG\')\nfill("Phone:", "1")\nclick(4)']]) == 'Edit > Rotate clockwise > Save as copy > Add > Export as > PNG', A.deeds([['do', 'open photos "C:\\a\\lamp.png"\nclick "lamp.png" "Edit"\nclick photos "Rotate clockwise"']]))
 check('one press alone says nothing', A.deeds([['do', 'click word OK']]) == '')
+# waiting: what was waited for in vain is not waited for again, and a pause ends when the page is quiet
+vain = 'import time\nfor i in range(40):\n    time.sleep(.5)\n    if js("window.done"): break\nfor i in range(9):\n    time.sleep(.5)\n    if there("Ready"): break\ntime.sleep(3); click("Go")\nfor x in rows: time.sleep(.2); click(x)'
+got = A.not_in_vain(vain, {3: 40, 6: 2}); check('a loop that has waited to its end asks once, the others as before', 'range(1)' in got and 'range(9)' in got and 'range(40)' not in got, got)
+got = A.brisk(vain); check('a pause outside a loop ends when the page is quiet', 'quiet(3); click("Go")' in got and got.count('time.sleep') == 3, got)
 # ---- found by reviewers
 def form_of(*parts): return A.blanks([[k, A.without_secrets(k, t)] for k, t in parts])
 def refused(names, form, new, why):
