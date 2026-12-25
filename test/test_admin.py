@@ -50,7 +50,7 @@ try:
     was = begins(); code, said = pc('open', 'services.msc'); check('a tool of Windows is opened with those rights by itself, now that they are there', code == 0 and level_of('mmc.exe') >= 0x3000, (hex(level_of('mmc.exe')), said[:300]))
     for how, want in (('Disabled', 4), ('Manual', 3)):
         t = time.time(); code, said = pc('do', text=f'[services]\ndouble "Print Spooler"\nwait "Print Spooler Properties"\ntype "{how}" "Startup type:"\nclick OK\n'); time.sleep(.5); check(f'the service is set to {how} ({time.time() - t:.1f} s)', begins() == want, (begins(), said))
-    code, said = pc('see', 'services', 'Spooler'); check('and its list tells it', 'Manual' in said, said)
+    code, said = pc('see', 'services', 'Print Spooler'); check('and its list tells it', 'Manual' in said, said)
     code, said = pc('scroll', 'services', 'down', '3'); check('the wheel turns there', code == 0, said); code, said = pc('place', 'services', 'left'); check('and the window can be put to the left', code == 0, said); code, said = pc('close', 'services'); end = time.time() + 5
     while level_of('mmc.exe') and time.time() < end: time.sleep(.1)
     check('closed as well', level_of('mmc.exe') == 0, said)

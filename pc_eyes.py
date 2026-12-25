@@ -636,7 +636,7 @@ def _told(c, limit, secs):  # a node for every row. Of the other columns only wh
     r = _rect(c); away = {'x': r.left, 'y': r.bottom, 'width': 0, 'height': 0}
     for i, t in enumerate(names):
         row = _Row(f'u{k}.{i}', c, i, t); x = {'ref_id': row, 'role': 'option', 'name': t[:LONGEST] or None, 'value': None, 'states': ['offscreen'], 'bounds': dict(away), 'available_actions': ['Click', 'Select', 'ScrollTo', 'SetFocus'], 'aid': None, 'cls': ''}
-        if top <= i < last and (flat or n <= 500): x.update({a: v for a, v in row.node().items() if a in ('states', 'bounds')}, value=', '.join(v for m in more if i - top < len(m) and (v := m[i - top].strip())) or None)
+        if top <= i < last and (flat or n <= 500): x.update({a: v for a, v in row.node().items() if a in ('states', 'bounds')}, value=', '.join(v if len(v) < 50 else v[:46] + '..' for m in more if i - top < len(m) and (v := m[i - top].strip())) or None)  # one long column must not push the others out of sight
         out.append(x)
     return out
 def _titled(c, limit, secs, full):  # such a list as tree() tells it: itself, its titles and its rows
