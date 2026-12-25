@@ -25,4 +25,8 @@ got_ = ways_('make a new image 800x600, fill it dark blue, add large white text,
 got_ = ways_('open the photo, make it black and white and show it in full screen', 3); check('as people say it, not as the menu does', got_ == ['File > Open...', 'Image > Mode > Grayscale', 'View > Fullscreen'], str(got_))
 check('a menu of the bar is no command, and nothing comes twice', 'Image' not in ways_('scale the image', 9) and len(set(ways_('scale the image', 9))) == len(ways_('scale the image', 9)), str(ways_('scale the image', 9)))
 got_ = [w for _, w in I.places([('\u65b0\u5efa', '\u6587\u4ef6 > \u65b0\u5efa'), ('\u5bfc\u51fa', '\u6587\u4ef6 > \u5bfc\u51fa'), ('\u586b\u5145', '\u7f16\u8f91 > \u586b\u5145')], '\u65b0\u5efa\u56fe\u7247\uff0c\u586b\u5145\u84dd\u8272\uff0c\u5bfc\u51fa', lambda r: r[1], 3)]; check('in Chinese as well', [x[-2:] for x in got_] == ['\u65b0\u5efa', '\u586b\u5145', '\u5bfc\u51fa'], str(got_))
+import plistlib, tempfile
+with tempfile.TemporaryDirectory() as d_:
+    def app_(name, *kinds): p = pathlib.Path(d_) / f'{name}.app' / 'Contents'; (p / 'MacOS').mkdir(parents=True); (p / 'Info.plist').write_bytes(plistlib.dumps({'CFBundleDocumentTypes': [{'CFBundleTypeExtensions': [*kinds]}]})); return ' '.join(I.doors_mac(p / 'MacOS' / name))
+    got_ = app_('Sign Maker', 'svg', 'png'), app_('Photos', 'png', 'svg'), app_('Nothing'); check('a program whose own documents are plain text: that they can be written as a file, and how it is opened', 'open "Sign Maker" "/path/name.svg"' in got_[0] and got_[1:] == ('', ''), str(got_))
 print('all right' if not bad else f'{len(bad)} wrong: {bad}'); sys.exit(bool(bad))

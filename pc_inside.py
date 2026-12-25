@@ -139,6 +139,8 @@ def doors(exe):
         try: DOORS[str(exe)] = (_doors if WIN else doors_mac if sys.platform == 'darwin' else doors_linux)(exe)
         except (OSError, ValueError): return []
     return DOORS[str(exe)]
+TEXTS = {'image/svg+xml': 'svg', 'application/vnd.jgraph.mxfile': 'drawio', 'application/x-openscad': 'scad', 'text/vnd.graphviz': 'gv', 'application/vnd.recordare.musicxml+xml': 'musicxml', 'text/x-lilypond': 'ly', 'application/vnd.google-earth.kml+xml': 'kml', 'application/gpx+xml': 'gpx', 'image/vnd.dxf': 'dxf'}  # documents that are plain text: whoever can write them need not draw them
+def as_text(name, e): return f'its documents are plain text (.{e}): a whole one can be written as a file and then opened, open {name} "/path/name.{e}". That is much quicker than making it step by step, and by hand comes only what is left to change'
 def doors_mac(exe):  # its dictionary for AppleScript, and the commands that lie in it
     app = next((p for p in pathlib.Path(exe).parents if p.suffix == '.app'), None); out = []
     if not app: return out
@@ -146,6 +148,7 @@ def doors_mac(exe):  # its dictionary for AppleScript, and the commands that lie
     try: about = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
     except (OSError, ValueError, plistlib.InvalidFileException): about = {}
     if about.get('NSAppleScriptEnabled') in (True, 'YES', 'true', 1) or about.get('OSAScriptingDefinition'): out.append(f"its own words, the fastest way for much at once: osascript -e 'tell application \"{app.stem}\" to ..' (sdef \"{app}\" lists them all)")
+    if e := next((e for e in [str(x).lower() for x in (about.get('CFBundleDocumentTypes') or [{}])[0].get('CFBundleTypeExtensions') or []][:1] if e in TEXTS.values()), ''): out.append(as_text(f'"{app.stem}"' if ' ' in app.stem else app.stem, e))
     mine = [p for d in ('Contents/Helpers', 'Contents/SharedSupport/bin', 'Contents/Resources/bin', 'Contents/Resources/app/bin', 'Contents/MacOS') if (app / d).is_dir() for p in sorted((app / d).iterdir()) if p.is_file() and os.access(p, os.X_OK) and str(p) != str(exe) and not re.search(r'crash|update|helper|report|\.(dylib|so)$', p.name, re.I)]
     if mine: out.append('commands that come with it: ' + ', '.join(map(str, mine[:6])))
     return out
@@ -159,6 +162,7 @@ def doors_linux(exe):  # what else its entry in the menu can start, its page in 
         for part in re.split(r'^\[Desktop Action [^\]]+\]\s*$', t, flags=re.M)[1:]:
             d = dict(re.findall(r'^(Name|Exec)\s*=\s*(.*?)\s*$', part.split('\n[')[0], re.M)); line = re.sub(r'\s*%[a-zA-Z]', '', d.get('Exec', ''))
             if line and len(shlex.split(line)) > 1: ways.append(f"{line} ({d.get('Name', '')})")
+        if (m := re.search(r'^MimeType\s*=\s*([^;\n]+)', t, re.M)) and m[1].strip() in TEXTS and not any('plain text' in x for x in out): out.append(as_text(pathlib.Path(exe).stem, TEXTS[m[1].strip()]))
     if ways: out.append('it also starts with: ' + ', '.join(dict.fromkeys(ways[:9])))
     pages = [n for n in sorted(names) if any(next(pathlib.Path(d).glob(f'man1/{n}.1*'), None) for d in ('/usr/share/man', '/usr/local/share/man'))]
     if pages: out.append(f'what it can do from the shell: man {pages[0]}')

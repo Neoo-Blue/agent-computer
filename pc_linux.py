@@ -1079,7 +1079,7 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
         elif what == 'chosen' and v[1] != NONE: second.append(get(tuple(v), ACC, 'Name')); whom.append((i, 'value'))
         elif what == 'labels':
             for kind, to in v:
-                if kind == 2 and to: asks = [get(tuple(to[0]), ACC, 'Name'), *([(*to[0], TEXT, 'GetText', 'ii', (0, -1))] if gtk4(es[i]) else [])]; second += asks; whom += [(i, 'label')] * len(asks)  # since 4.2 the label beside an entry of a menu has no name, only words
+                if kind == 2 and to: node['by'] = tuple(to[0]); asks = [get(tuple(to[0]), ACC, 'Name'), *([(*to[0], TEXT, 'GetText', 'ii', (0, -1))] if gtk4(es[i]) else [])]; second += asks; whom += [(i, 'label')] * len(asks)  # since 4.2 the label beside an entry of a menu has no name, only words
     for i, v in zip(of, a[len(more):]):
         out[i][1] = heirs(es[i], [tuple(x) for x in (v[0] if v else []) if x[1] != NONE], out[i][0]['role'])
         if out[i][0]['cls'] == '39' and len(out[i][1]) == 1: len(ALONE) > 5000 and ALONE.clear(); ALONE[out[i][1][0]] = es[i]
@@ -1278,6 +1278,11 @@ def act(e, what, value=None):  # False: that control cannot do this
     names = [x[0] if x else '' for x in ask([(*e, ACT, 'GetName', 'i', (i,)) for i in range(min(8, (ask([get(e, ACT, 'NActions')])[0] or [0])[0]))])]
     want = {'press': ('click', 'press', 'activate', 'jump', 'toggle', 'open', 'select', 'check', 'uncheck', 'dodefault', 'invoke'), 'expand': ('expand or contract', 'expand', 'open', 'press', 'showmenu'), 'collapse': ('expand or contract', 'collapse', 'close', 'press')}[what]
     i = next((names.index(n) for w in want for n in names if n.lower().replace('_', ' ') == w), 0 if names and what == 'press' else None); return i is not None and pressed((*e, ACT, 'DoAction', 'i', (i,)))
+def in_bar(e):  # does this field stand in a bar with tools?
+    for _ in range(5):
+        if not (e := parent(e)): return False
+        if (ask([(*e, ACC, 'GetRole', '', ())])[0] or [0])[0] == 63: return True
+    return False
 def insert(e, words): n = ask([get(e, TEXT, 'CaretOffset')])[0]; return bool(n) and bool((ask([(*e, EDIT_, 'InsertText', 'isi', (n[0], words, len(words.encode())))])[0] or [False])[0])
 def caret(e, to=None):  # (how long the text is, where the cursor stands in it), or puts it to another place
     if to is not None: return ask([(*e, TEXT, 'SetCaretOffset', 'i', (to,))])[0]

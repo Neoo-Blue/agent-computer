@@ -1,7 +1,7 @@
 """The exam of test/jobs.py with programs that come with every Mac: learned from nothing, then a whole job in one go, with its proof in a file or from the system itself.
 For a Mac that nobody uses: the look of the system is changed and put back, and what lies on the clipboard goes.
 jobs_mac.py [WORD ..]   only the programs with this word in their name.   -k   what is known of them stays known: only the jobs"""
-import http.server, re, socketserver, subprocess, sys, threading, urllib.parse
+import http.server, re, socketserver, subprocess, sys, threading, time, urllib.parse
 import jobs; from jobs import T, OUT, exam, known, picture
 jobs.shut = lambda app, shut=jobs.shut: shut(app.replace('-', ' '))  # its map is called system-settings, its window system settings
 def sh(line): return subprocess.run(line, shell=True, capture_output=True, text=True).stdout.strip()
@@ -32,7 +32,7 @@ click "activity monitor" "View > Quit Process"
 click "activity monitor" "Force Quit"
 '''
 def helper(): gone(); subprocess.Popen(['sleep', '98765']); return ended()
-def of_root(): gone(); sh('sudo -n sh -c "sleep 98764 > /dev/null 2>&1 &"'); return ended(' admin')
+def of_root(): gone(); time.sleep(6); sh('sudo -n sh -c "sleep 98764 > /dev/null 2>&1 &"'); return ended(' admin')  # what has ended stays in that list for five more seconds
 def gone(): sh('pkill -f "^sleep 9876[5]"; sudo -n pkill -f "^sleep 9876[4]"')
 def look(): return 'Auto' if sh('defaults read -g AppleInterfaceStyleSwitchesAutomatically') == '1' else sh('defaults read -g AppleInterfaceStyle') or 'Light'
 def dock(): return sh('defaults read com.apple.dock autohide') == '1'

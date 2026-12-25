@@ -105,7 +105,7 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
     if hasattr(S, 'cut_off') and not menus: S.cut_off(got, under)
     _flow(got, under, off, max(.05, min(1, end - time.monotonic())))
     for e, n in got.items():
-        _whole(e, n, got, under)
+        _whole(e, n, got, under); n.get('by') in got and _called(n, got)
         if n['cls'] == '12' and n['name']:  # the parts of a date. In Chrome each is called "Month Birthday", in Firefox only "Month"
             row = list(under.get(e, ()))
             for k in row:
@@ -122,9 +122,14 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
         use = _useful(n); p = up if n['role'] in ('switch', 'button', 'checkbox') and n['name'] else None
         while p is not None and (out[p]['role'], out[p]['name']) != (n['role'], n['name']): p = out[p]['up']
         if (use or everything or n['value'] or n['name'] or n['role'] == 'window') and p is None and keep(n):  # the switch in a line of that name, which is a switch itself: one thing
-            n.pop('ifs', None); n.pop('n', None); n.update(ref_id=_ref(n.pop('own', e), h) if use else None, depth=depth, up=up); out.append(_finish(n, full)); up, depth = len(out) - 1, depth + 1
+            [n.pop(k, None) for k in ('ifs', 'n', 'by')]; n.update(ref_id=_ref(n.pop('own', e), h) if use else None, depth=depth, up=up); out.append(_finish(n, full)); up, depth = len(out) - 1, depth + 1
         stack += [(k, depth, up) for k in reversed(under.get(e, ()))]
     return out
+def _called(n, got):  # Audacity 2.4 says of a field that the words one row higher belong to it. What stands neither in its row nor in its column is not its name: then the words right before it are
+    a, b = n['bounds'], got[n['by']]['bounds']; one = lambda p, q, k, s: p[k] < q[k] + q[s] and q[k] < p[k] + p[s]
+    if not a['width'] or not b['width'] or one(a, b, 'y', 'height') or one(a, b, 'x', 'width'): return
+    own = [q for q in got.values() if q['role'] == 'statictext' and q['name'] and one(a, q['bounds'], 'y', 'height') and 0 <= a['x'] - q['bounds']['x'] - q['bounds']['width'] < 60]
+    if own: n['name'] = max(own, key=lambda q: q['bounds']['x'])['name']
 KEYS = re.compile(r'((Ctrl|Strg|Alt|Shift|Umschalt|Super|Meta)\+)+\S.{0,9}|F\d\d?|Del(ete)?|Ins(ert)?|Backspace|Menu')
 def _whole(e, n, got, under):  # what GTK 4 tells in pieces: a button that unfolds something has the true one in it, and an entry of a menu a label with its keys
     ks = [k for k in under.get(e, ()) if k in got]
@@ -217,7 +222,7 @@ def tree(hwnd, limit=4000, secs=4.0, view='useful', full=False):
         pause = .04
         while True:
             tops = S.tops(h, max(.1, end - time.monotonic())); o = hasattr(S, 'over') and S.over(h); r = _walk([o[0]] if o else tops, h, limit, end, full, view == 'all', keep=lambda n: n['role'] != 'group' or h != getattr(S, 'SHELL', 0))  # what such a dialog covers can neither be read nor pressed
-            if not _hollow(r) or time.monotonic() + pause > min(end - .3, start + 2): return r
+            if not _hollow(r) or time.monotonic() + pause > min(end - .3, start + 3.5): return r
             time.sleep(pause); pause *= 1.5
     r = asked(work)
     if not r and s.kind not in ('menu', 'hint'): r.append(_finish({'ref_id': None, 'role': 'window', 'name': s.title or None, 'value': None, 'states': [], 'bounds': _box(s.box), 'available_actions': [], 'aid': None, 'cls': s.cls, 'depth': 0, 'up': None}, full))  # it tells nothing of its controls
@@ -231,7 +236,7 @@ def over(hwnd):  # the dialog that a program shows inside its window, over every
 def _node(e, h, full=False, secs=1.0):
     r = S.look([e], full, secs, S.shift(h), True)
     if not r or not r[0][0]: return None
-    n = r[0][0]; [n.pop(k, None) for k in ('ifs', 'n', 'long')]; n.update(ref_id=_ref(e, h), depth=0, up=None); return _finish(n, full)
+    n = r[0][0]; [n.pop(k, None) for k in ('ifs', 'n', 'long', 'by')]; n.update(ref_id=_ref(e, h), depth=0, up=None); return _finish(n, full)
 def focused(secs=1.0):
     """The control that has the keyboard: a node as in tree(), always with a ref_id, and with pid and hwnd (the window in front). None when nothing has it."""
     def work():
@@ -266,6 +271,10 @@ def act(ref_id, what, value=None, secs=2.0):
     if not asked(work): raise Eyes('ACTION_NOT_SUPPORTED', SAYS['ACTION_NOT_SUPPORTED'])
     if what == 'set': WROTE[0] = time.time()
     return 'ok'
+def in_bar(ref_id):  # does this field stand in a bar with tools? Not one of a browser, where return leads somewhere
+    e, h = _find(ref_id)
+    try: return hasattr(S, 'in_bar') and S.kit(h) not in ('Gecko', 'Chromium') and asked(S.in_bar, e)
+    except Eyes: return False
 def page_of(ref_id):  # of a line of text that is a control of its own: the one that holds it and its neighbours. None: this is the whole text
     e, h = _find(ref_id)
     try: p = hasattr(S, 'page_of') and asked(S.page_of, e); return _ref(p, h) if p else None
