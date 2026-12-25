@@ -24,6 +24,7 @@ class Thing:
 
 class World:
     def __init__(s, seed, kind=None, lag=.05):
+        s.mouse = str(kind).endswith('@'); kind = kind and kind.rstrip('@'); s.pointer = None  # catch@ is the same game, but the figure goes where the pointer is
         s.seed = seed; r = s.r = random.Random(seed * 7919 + 13); s.kind = kind or KINDS[seed % len(KINDS)]; s.W, s.H = r.choice(((320, 240), (400, 300), (300, 360), (360, 270))); s.t = 0.0; s.lag = lag; s.score = 0; s.deaths = 0; s.events = []; s.down = set(); s.waiting = []; s.things = []; s.dead_for = 0.0; s.next_shot = 0.0; s.shown = []; s.pointer = None
         dark = r.random() < .75; hue = lambda lo, hi: tuple(int(r.uniform(lo, hi)) for _ in range(3)); s.back = hue(0, 50) if dark else hue(170, 235)
         far = lambda c, o: max(abs(a - b) for a, b in zip(c, o))
@@ -44,6 +45,7 @@ class World:
     # ---- what a player may do
     def look(s): p = s.shown[1]; return p
     def hold(s, keys): s.waiting.append((s.t + .015, set(k for k in keys.split('+') if k)))
+    def point(s, x, y): s.waiting.append((s.t + .015, (x, y)))
     def now(s): return s.t
     def wait(s, d): s.run(max(d, .0))
     def run(s, secs):
@@ -52,7 +54,10 @@ class World:
     # ---- the clock
     def step(s, dt):
         s.t += dt
-        while s.waiting and s.waiting[0][0] <= s.t: new = s.waiting.pop(0)[1]; s.pressed = new - s.down; s.down = new; s.taps(s.pressed)
+        while s.waiting and s.waiting[0][0] <= s.t:
+            new = s.waiting.pop(0)[1]
+            if isinstance(new, tuple): s.pointer = new; continue
+            new = {s.fire if s.mouse and k == 'mouse' else k for k in new}; s.pressed = new - s.down; s.down = new; s.taps(s.pressed)
         for o in s.things: o.age += dt
         if s.dead_for > 0:
             s.dead_for -= dt
@@ -85,6 +90,7 @@ class World:
         want = [0.0, 0.0]
         for k in s.down:
             if k in s.arrows: a = s.arrows[k]; want[0] += a[0]; want[1] += a[1]
+        if s.mouse: want = [max(-9, min(9, (p - q) / max(dt, 1e-3) / s.pace)) for p, q in zip(s.pointer or (s.me.x, s.me.y), (s.me.x, s.me.y))]
         for i, ax in enumerate('xy'):
             v = want[i] * s.pace if ax in axes else 0.0; s.speed[i] = v if not s.glide else s.speed[i] + (v - s.speed[i]) * min(1, dt / s.glide)
         m = s.me; x, y = m.x + s.speed[0] * dt, m.y + s.speed[1] * dt; m.x = min(max(x, m.w / 2), s.W - m.w / 2) if not s.blocked(x, m.y) else m.x; m.y = min(max(y, s.y0 + m.h / 2), s.y1 - m.h / 2) if not s.blocked(m.x, y) else m.y

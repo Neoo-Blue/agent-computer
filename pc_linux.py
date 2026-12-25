@@ -79,6 +79,17 @@ KNOWN = [FRAMES]  # everything that is noted down by the number of a window
 STAYS = {}; KNOWN.append(STAYS)  # what a window never changes: its process, its class, its kind, whether its size is fixed
 OWNERS = {}  # which client of the screen a process is: menus do not always say whose they are
 BASE = ~0x1fffff
+XRES = lib('libXRes.so.1')
+class Spec(C.Structure): _fields_ = [('client', ID), ('mask', C.c_uint)]
+class Told_(C.Structure): _fields_ = [('spec', Spec), ('length', C.c_long), ('value', PTR)]
+if XRES: sig(XRES.XResQueryClientIds, INT, PTR, C.c_long, PTR, PTR, PTR); sig(XRES.XResGetClientPid, INT, PTR); sig(XRES.XResClientIdsDestroy, None, C.c_long, PTR)
+def owner_told(w):  # old programs do not say which process they are. The server knows it of everybody on this computer
+    if not XRES: return 0
+    n, q, z = C.c_long(), C.POINTER(Told_)(), Spec(w, 2)
+    try:
+        if XRES.XResQueryClientIds(D, 1, C.byref(z), C.byref(n), C.byref(q)): return 0
+        p = next((p for i in range(n.value) if (p := XRES.XResGetClientPid(C.byref(q[i]))) > 0), 0); XRES.XResClientIdsDestroy(n, q); return p
+    except (OSError, ValueError): return 0
 def of_process(p):
     try: return os.path.basename(os.readlink(f'/proc/{p}/exe')).removesuffix(' (deleted)')
     except OSError: return ''
@@ -94,10 +105,16 @@ def lasting(w, managed):
     if (k := STAYS.get(w)) and k[0]:
         if alive(k[0]): return k
         forget(w)  # the program has gone, and the next one was given the same number for its window
-    p = one(w, '_NET_WM_PID') or (o if alive(o := OWNERS.get(w & BASE, 0)) else 0); app, c = named(w, p); types = [atom_name(t) for t in prop(w, '_NET_WM_WINDOW_TYPE', 8) or []]; kind = next((KIND[t] for t in types if t in KIND), None) or ('window' if managed else 'menu')
+    p = one(w, '_NET_WM_PID') or (o if alive(o := OWNERS.get(w & BASE, 0)) else 0) or owner_told(w); app, c = named(w, p); types = [atom_name(t) for t in prop(w, '_NET_WM_WINDOW_TYPE', 8) or []]; kind = next((KIND[t] for t in types if t in KIND), None) or ('window' if managed else 'menu')
     if p: OWNERS[w & BASE] = p
     if len(STAYS) > 800: STAYS.clear()
     STAYS[w] = k = p, app, c, kind, fixed(w); return k
+FULL = {}  # a client -> the window that it has laid over the whole screen: how older games fill it. The one that the window manager knows of stays underneath, small and empty
+def laid_over(w): k = FULL.get(w & BASE); a = k and attr(k); return (k, a) if a and a.state == 2 else None
+def core(w):  # the inside of a window, without what the window manager has put around it, and without the shadow that it draws around itself: (x, y, width, height)
+    q = laid_over(w); k = q[0] if q else w; its = [c for c in tree_of(k)[1] if (b := attr(c)) and b.state == 2] if q else []; k = its[0] if len(its) == 1 else k; a = attr(k)
+    if not a: return None
+    x, y, _ = spot(k); l, r, u, d = (prop(k, '_GTK_FRAME_EXTENTS', 4) or [0] * 4)[:4]; return x + l, y + u, a.w - l - r, a.h - u - d
 def describe(w, outer=0, managed=True, a=None):
     a = a or attr(w)
     if not a: return None
@@ -108,7 +125,9 @@ def describe(w, outer=0, managed=True, a=None):
     if managed:
         if e := prop(w, '_NET_FRAME_EXTENTS', 4): l, r, u, d = e[:4]
         if e := prop(w, '_GTK_FRAME_EXTENTS', 4): l, r, u, d = l - e[0], r - e[1], u - e[2], d - e[3]  # the shadow that a program draws around itself
-    s.x, s.y, s.w, s.t = x - l, y - u, a.w + l + r, a.h + u + d; return s
+    s.x, s.y, s.w, s.t = x - l, y - u, a.w + l + r, a.h + u + d
+    if managed and FULL and (q := laid_over(w)): s.outer, s.x, s.y, s.w, s.t, s.big = q[0], q[1].x, q[1].y, q[1].w, q[1].h, True
+    return s
 def floats(a): return bool(a) and a.state == 2 and bool(a.override) and a.kind != 2 and a.w > 3 and a.h > 3 and -a.w < a.x < SIZE[0] and -a.h < a.y < SIZE[1]  # a menu, a hint, a list: something that the window manager has no say in, and that can be seen
 LIST = [-1, 0.0, []]
 def stack():  # everything a person can see, from the top down. What is put away comes last. Asked again only when the bell has rung since then
@@ -118,13 +137,17 @@ def stack():  # everything a person can see, from the top down. What is put away
 def look_around():
     _, kids = tree_of(ROOT); tops = set(kids); mine = {}; here = one(ROOT, '_NET_CURRENT_DESKTOP'); out, away = [], []
     for c in prop(ROOT, '_NET_CLIENT_LIST_STACKING') or prop(ROOT, '_NET_CLIENT_LIST') or []: mine[frame_of(c, tops)] = c
+    all_ = {c & BASE for c in mine.values()}
     for k in reversed(kids):
         if c := mine.pop(k, None): s = describe(c, k)
         else:
             a = attr(k)
             if not floats(a): continue
             s = describe(k, k, False, a)
-            if not s.pid or a.w >= SIZE[0] and a.h >= SIZE[1] and not s.title: continue  # the glass pane of a window manager
+            if a.w >= SIZE[0] and a.h >= SIZE[1] and not s.title:  # the glass pane of a window manager, or the screen of a game
+                if k & BASE in all_: FULL[k & BASE] = k
+                continue
+            if not s.pid: continue
         if not s: continue
         if c and s.kind not in ('dock', 'desktop') and not s.small and (n := prop(c, '_NET_WM_DESKTOP', 1)) and n[0] not in (here, 0xffffffff, 0xffffffffffffffff): continue  # on another desktop
         (away if s.small else out).append(s)
@@ -145,7 +168,7 @@ def under(x, y):  # the window that lies open at this point
     top = spot(ROOT, int(x), int(y))[2]
     if not top: return next((s.h for s in stack() if s.kind == 'desktop'), 0)
     for c in prop(ROOT, '_NET_CLIENT_LIST') or []:
-        if frame_of(c) == top: return c
+        if frame_of(c) == top or FULL.get(c & BASE) == top: return c
     return top
 def tell(w, name, *l, to=None):
     e = Message(type=33, window=w, what=atom(name), format=32); e.l[:len(l)] = l; X.XSendEvent(D, to or ROOT, 0, 0 if to else 0x180000, byref(e)); X.XFlush(D)
@@ -161,7 +184,7 @@ def show(h, how):  # big, small, back
 def place(h, x, y, w, t):  # what can be seen of it comes there
     for _ in range(3):
         s = win(h)
-        if not s: return
+        if not s or laid_over(h): return
         if abs(s.x - x) + abs(s.y - y) + abs(s.w - w) + abs(s.t - t) < 2: return
         a = attr(h); f = attr(s.outer) if s.outer != h else a; fx, fy = (f.x, f.y) if s.outer != h else (a.x, a.y); X.XMoveResizeWindow(D, h, fx + x - s.x, fy + y - s.y, max(1, a.w + w - s.w), max(1, a.h + t - s.t)); X.XSync(D, 0); was = s.box; end = time.monotonic() + .25
         while time.monotonic() < end and (s := win(h)) and s.box == was: time.sleep(.01)
@@ -619,14 +642,14 @@ def aimed(i):  # (the file behind an entry of the menu, the words that go with i
     if not e: return '', []
     a = [x for x in shlex.split(e[1]) if not re.fullmatch(r'%[a-zA-Z]', x)]
     while a and (a[0] == 'env' or re.match(r'\w+=', a[0])): a.pop(0)
-    return (shutil.which(a[0]) or a[0], a[1:]) if a else ('', [])
+    return (shutil_which(a[0]) or a[0], a[1:]) if a else ('', [])
 SEEING = {'QT_LINUX_ACCESSIBILITY_ALWAYS_ON': '1', 'QT_ACCESSIBILITY': '1', 'GNOME_ACCESSIBILITY': '1', 'ACCESSIBILITY_ENABLED': '1'}  # so that a program tells about its controls from the first moment on
 CHROMIUM = ('chrome', 'chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable', 'brave-browser', 'microsoft-edge', 'code', 'code-insiders', 'codium', 'slack', 'discord', 'electron', 'obsidian', 'signal-desktop', 'teams', 'spotify', 'vivaldi')
 def run(a, folder=None):  # its number
     a = [*a]; os.path.basename(a[0]) in CHROMIUM and '--force-renderer-accessibility' not in a and a.insert(1, '--force-renderer-accessibility')
     d = os.environ.get('XDG_RUNTIME_DIR') or ''; f = os.path.join(d if os.access(d, os.W_OK) else tempfile.gettempdir(), f'pc-said-{time.time_ns()}')
     ear = subprocess.Popen(['sh', '-c', 'umask 77; head -c 20000 >"$0"; exec cat >/dev/null', f], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)  # the first of what it says is kept, to tell why it has ended. Not through a line to pc itself: that would break when pc goes to sleep, and take the program along
-    try: p = subprocess.Popen(a, stdin=subprocess.DEVNULL, stdout=ear.stdin, stderr=ear.stdin, start_new_session=True, close_fds=True, cwd=folder, env={**os.environ, **SEEING})
+    try: p = subprocess.Popen(a, stdin=subprocess.DEVNULL, stdout=ear.stdin, stderr=ear.stdin, start_new_session=True, close_fds=True, cwd=folder, env={**os.environ, **SEEING, 'PATH': paths()})
     finally: ear.stdin.close()
     SAID[p.pid] = f, p; return p.pid
 SAID = {}  # a program that was started here -> (the file with its words, itself)
@@ -659,7 +682,8 @@ def start(what, args=(), root=False):  # a program, an entry of the menu, a file
         return run_([f, *own, *args], e[2])
     if os.path.isfile(what) and os.access(what, os.X_OK) and not re.search(r'\.\w{2,5}$', os.path.basename(what)) or shutil_which(what) and '/' not in what: return run_([what, *args])
     p = run(['xdg-open', what]); return 0 if p else 0  # another program takes it over: which one, its window will tell
-def shutil_which(n): import shutil; return shutil.which(n)
+def paths(): return os.pathsep.join(dict.fromkeys([*(os.environ.get('PATH') or '/usr/bin:/bin').split(os.pathsep), '/usr/local/bin', '/usr/games', '/usr/local/games', '/usr/sbin', '/sbin', '/snap/bin', '/var/lib/flatpak/exports/bin', os.path.expanduser('~/.local/bin')]))  # where programs lie: a service, or a shell over the net, is not told of all of it
+def shutil_which(n): return shutil.which(n, path=paths())
 def volume(to=None, mute=None):
     def do(*a):
         try: return subprocess.run(a, capture_output=True, text=True, timeout=3)

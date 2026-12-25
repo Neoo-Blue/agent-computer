@@ -1,6 +1,6 @@
 ---
 name: use-this-computer
-description: How to use this computer. Read before controlling any window, program, game or web page on it, when the user asks to open, click, drag, type, fill in, draw, play, save or check something in a program or on a website, to learn an unknown program, or to use a program that has no command line.
+description: Use any program, game or web page on this computer. Read before controlling anything on its screen, when the user asks to open, click, drag, type, fill in, draw, play, save or check something in a program or on a website, to learn an unknown program, or to use a program that has no command line.
 allowed-tools: Bash(pc:*), PowerShell(pc:*)
 ---
 # Using this computer
@@ -34,7 +34,7 @@ click word "Blank document"
 type word "The lamp maker's year"
 S
 ```
-**The word comes back at once, and the piece is done while you write the next one**, one behind the other. The first piece goes out in your very first seconds: the program open, the first line, the first shape. No piece longer than fifteen steps or thirty lines of code, and each one leaves something to be seen. Every answer tells how the pieces before it went. One that stops at a mistake stops those behind it: put that right, then go on. An ordinary call, such as `pc look word`, waits for all of them first; so look when you need to know, not after every piece.
+**The word comes back at once, and the piece is done while you write the next one**, one behind the other. The first piece goes out in your very first seconds: the program open (`pc then study APP ".."` opens it as well), the first line, the first shape. A long piece of code is better written into a file and sent with `<`: then only the lines that change are written again. No piece longer than fifteen steps or thirty lines of code, and each one leaves something to be seen. Every answer tells how the pieces before it went. One that stops at a mistake stops those behind it: put that right, then go on. An ordinary call, such as `pc look word`, waits for all of them first; so look when you need to know, not after every piece.
 
 ## Steps
 - `[word]` on a line of its own: what follows is done in Word, so its lines need not name the program. Without it every step does: `click word "Insert"`.

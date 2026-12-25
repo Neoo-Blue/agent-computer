@@ -6,7 +6,7 @@ def door(admin=False):
     if sys.platform != 'win32':  # a socket in the folder of pc, which only this person may enter. One for each screen, and for each copy of the program
         import binascii; return os.path.join(os.environ.get('PC_HOME') or os.path.expanduser('~/.pc'), 'run', '%08x' % binascii.crc32(f"{HERE} {os.environ.get('DISPLAY', '')}".encode()))
     return r'\\.\pipe\pc-' + ('admin-' + ''.join(c for c in os.environ.get('USERNAME', '') if c.isalnum()) if admin else ''.join(c for c in os.environ.get('USERNAME', '') + '-' + os.path.normcase(os.environ.get('PC_HOME') or HERE) if c.isalnum() or c == '-')[-120:])  # the second one runs as administrator and is only there after "pc admin on"
-def state(): return '-'.join(str(os.stat(os.path.join(HERE, f)).st_mtime_ns) for f in ('pc.py', 'pc_eyes.py', 'pc_hands.py', 'pc_eyes_else.py', 'pc_hands_else.py', 'pc_linux.py', 'pc_mac.py', 'pc_draw.py', 'pc_system.py', 'pc_web.py', 'pc_lanes.py', 'pc_show.py', 'pc_look.py', 'pc_tips.py', 'pc_live.py', 'pc_learn.py', 'pc_play.py', 'pc_sight.py', 'pc_inside.py', 'pc_own.py', 'pc_again.py', 'pc_past.py', 'pc_mind.py') if os.path.exists(os.path.join(HERE, f)))  # another version than the one that is awake
+def state(): return '-'.join(str(os.stat(os.path.join(HERE, f)).st_mtime_ns) for f in sorted(os.listdir(HERE)) if f.startswith('pc') and f.endswith('.py'))  # another version than the one that is awake
 class Busy(Exception): pass
 def out_file():  # which file the output goes into
     if sys.platform == 'win32':
@@ -41,8 +41,8 @@ def knock(tries=1500, admin=False):  # it does one thing after the other: while 
         except (FileNotFoundError, PermissionError, ConnectionRefusedError): return None  # nobody there, or one with other rights
         except OSError: time.sleep(.02)
     raise Busy('pc is busy with another job. Nothing was done; try again when that is over')
-UNSEEN = """This command runs on a desktop that nobody sees: the agent keeps its commands apart from the windows of the person (Antigravity does that on Windows). There is no window here, so nothing was done.
-Only the person can change that. Tell them: when they type "pc see" once in a terminal of their own, the pc that stays awake there also answers calls from here, until half an hour after the last one."""
+UNSEEN = """This command runs on a desktop that nobody sees: the agent keeps its commands apart from the windows of the person, as Antigravity and the sandbox of Codex do on Windows. There is no window here, so nothing was done.
+Only the person can change that, and it is for them to decide. Tell them that this page says what there is to be set: https://github.com/Neoo-Blue/agent-computer/blob/main/docs/agents.md"""
 def hidden():  # is this such a desktop?
     if sys.platform != 'win32': return False
     import ctypes; U, K = ctypes.WinDLL('user32'), ctypes.WinDLL('kernel32'); U.GetThreadDesktop.restype = ctypes.c_void_p; b = ctypes.create_unicode_buffer(256)
@@ -62,16 +62,17 @@ def start():
     eyes(a, text)
     try: f = None if alone else knock()
     except Busy as e: print(e, file=sys.stderr); sys.exit(1)  # two of them would type on one keyboard
-    if not f and a[:1] == ['sleep']: return
-    if not f and not alone and hidden(): print(UNSEEN, file=sys.stderr); sys.exit(1)
+    if not f and not alone and a[:1] != ['sleep'] and hidden(): print(UNSEEN, file=sys.stderr); sys.exit(1)
     if not f and a[:1] == ['then'] and not alone:  # somebody has to be there who does it after this call has ended
         import pc, time; pc.wake_one()
         for _ in range(250):
             if f := knock(): break
             time.sleep(.02)
-    if not f:
-        if a[:1] == ['then'] and a[1:]: sys.argv[1:2] = []  # nobody can stay awake here: then it is done right now
-        import pc; return pc.start(text)
+    if f: hand_over(f, a, text)
+    if a[:1] == ['sleep']: return
+    if a[:1] == ['then'] and a[1:]: sys.argv[1:2] = []  # nobody can stay awake here: then it is done right now
+    import pc; return pc.start(text)  # nobody there, or one of another version, which goes to sleep: this one does the work
+def hand_over(f, a, text):  # comes back only when that one is of another version
     shut = []
     def hear(k, d):  # what it prints. Somebody may want only the first lines (| head): the work goes on all the same
         o = sys.stdout if k == b'o' else sys.stderr
@@ -80,22 +81,26 @@ def start():
         except OSError: shut.append(k)
     try:
         code = talk(f, a, text, hear)
-        if code is None:
-            if a[:1] == ['sleep']: return
-            import pc; return pc.start(text)  # it is of another version and goes to sleep; this one does the work
+        if code is None: return
         os._exit(code)
     except (EOFError, OSError): print('pc stopped in the middle of its work. Look what is done before you repeat it: pc see', file=sys.stderr); sys.exit(1)
-def talk(f, a, text, hear):  # one call to a pc that is awake: what it prints goes to HEAR. Its exit code, None when it is another version
+def talk(f, a, text, hear):  # one call to a pc that is awake: what it prints goes to HEAR. Its exit code, None when it is another version, or has gone to sleep before it took this call: then nothing is done yet
     said = '\x1e'.join([state(), os.getcwd(), '\x1f'.join(a), '\x1f'.join(f'{k}={v}' for k, v in os.environ.items())]).encode('utf-8', 'surrogatepass') + b'\x1e' + (text or b''); said = memoryview(b'%010d' % len(said) + said)
-    while said: said = said[f.write(said):]
+    try:
+        while said: said = said[f.write(said):]
+    except OSError: return None  # it begins only when it has heard everything
     def get(n):
         d = b''
         while len(d) < n:
             if not (p := f.read(n - len(d))): raise EOFError
             d += p
         return d
+    taken = False
     while True:
-        h = get(11); d = get(int(h[1:]))
+        try: h = get(11); d = get(int(h[1:]))
+        except (EOFError, OSError):
+            if taken: raise
+            return None
         if h[:1] == b'x': return None if d == b'other' else int(d)
-        hear(h[:1], d)
+        taken = True; h[:1] == b't' or hear(h[:1], d)
 if __name__ == '__main__': start()
