@@ -54,6 +54,7 @@ class Nodes(list):
     took = 0  # seconds that the reading needed
     cut = ''  # 'limit' or 'time' when there is more than what was read
     strays = False
+    long = ()  # lists so long that only what is in sight was read of them
 class Ref(str):  # a name for a control that holds on to the control itself
     def __new__(cls, name, element, window): r = super().__new__(cls, name); r.element, r.window = element, window; return r
 COUNT = [0]
@@ -89,7 +90,7 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
         deeper = []; open_ = [n['bounds'] for n, _ in r if n and n['cls'] == '28' and 'offscreen' not in n['states']]
         for e, (n, kids) in zip(level, r):
             if not n or n['cls'] == '28' and 'offscreen' in n['states'] and n['bounds'] in open_: continue  # a tab of Firefox behind the one that is open: it lies in the same place
-            if n.pop('long', False): kids = S.in_sight(e, off, min(.8, max(.1, end - time.monotonic())))  # of thousands only those that can be seen
+            if n.pop('long', False): out.long += e,; kids = S.in_sight(e, off, min(.8, max(.1, end - time.monotonic())))  # of thousands only those that can be seen
             if n['role'] in ('menu', 'menuitem') and e not in tops and (not menus or menus == 'open' and not {'selected', 'expanded', 'focused'} & {*n['states']}): kids = []
             if menus == 'open' and n['role'] in ('document', 'table', 'list', 'listbox', 'tree', 'canvas', 'textfield', 'combobox', 'dialog') and e not in tops: kids = []  # no menu bar in there  # what is in a closed menu nobody sees, though some say it can be seen. An open one is a window of its own
             got[e] = n; under[e] = kids = [k for k in kids if k not in seen]; seen.update(kids); deeper += kids
@@ -166,7 +167,7 @@ def tree(hwnd, limit=4000, secs=4.0, view='useful', full=False):
     r = asked(work)
     if not r and s.kind not in ('menu', 'hint'): r.append(_finish({'ref_id': None, 'role': 'window', 'name': s.title or None, 'value': None, 'states': [], 'bounds': _box(s.box), 'available_actions': [], 'aid': None, 'cls': s.cls, 'depth': 0, 'up': None}, full))  # it tells nothing of its controls
     if r and r[0]['role'] in ('window', 'dialog') and r[0]['depth'] == 0: r[0]['bounds'] = _box(s.box)  # without the shadow that some count in
-    r.took = time.monotonic() - start; return r
+    r.took = time.monotonic() - start; len(LONG) > 200 and LONG.clear(); LONG[h] = r.long; return r
 
 # ---- one control
 def _node(e, h, full=False, secs=1.0):
@@ -226,14 +227,36 @@ def inside(ref_id, secs=1.0, most=80):  # what lies in a control: the line to ty
     try: r = asked(lambda: _walk([e], h, max(most, 200), time.monotonic() + secs, everything=True, menus=True))
     except Eyes: return []
     return [n for n in r if not n['ref_id'] or n['ref_id'].element != e][:most]
+def entries(ref_id, secs=2.0):  # all the entries of a drop-down list, open or not and however many. Each can be pressed as it is, also far out of sight
+    e, h = _find(ref_id); end = time.monotonic() + secs
+    def work():
+        level, out = [e], []
+        for _ in range(4):
+            r = S.look(level, False, max(.05, end - time.monotonic()), (0, 0), True); kids = []
+            for x, (n, ks) in zip(level, r):
+                if n and x != e and n['role'] in ('menuitem', 'option', 'listitem', 'treeitem', 'cell') and n['name']: out.append((x, n))
+                elif n: kids += S.all_in(x) if n.get('long') and n.get('n', 0) < 5000 and hasattr(S, 'all_in') else ks
+            level = kids
+            if not level: break
+        return out
+    try: r = asked(work)
+    except Eyes: return []
+    for x, n in r: [n.pop(k, None) for k in ('ifs', 'n', 'long', 'flow')]; n.update(ref_id=_ref(x, h), depth=0, up=None, closed=True, bounds=_box((0, 0, 0, 0)), states=[s for s in n['states'] if s != 'offscreen']); _finish(n, False)
+    return [n for _, n in r]
+LONG = {}  # the long lists of each window, as they were met when it was read last
+def far(hwnd, secs=2.0):  # what lies in the long lists of a window that was just read, out of sight as well: [node]. act(ref, 'show') brings one into sight
+    if not hasattr(S, 'named_in'): return []
+    h = _handle(hwnd)
+    try: return [{'ref_id': _ref(x, h), 'role': 'cell', 'name': n[:2048], 'value': None, 'states': ['offscreen'], 'bounds': _box((0, 0, 0, 0)), 'available_actions': ['ScrollTo'], 'aid': None, 'cls': '', 'depth': 0, 'up': None} for e in LONG.get(h, ())[:3] for x, n in asked(S.named_in, e, secs)]
+    except Eyes: return []
 def find(hwnd, name, secs=2.0, most=12, by='Name'):  # the controls of a window with exactly this name, upper and lower case alike
     q = name.lower(); return [{**n, 'up': None, 'depth': 0} for n in tree(hwnd, secs=secs) if (n['ref_id'] or n['aid'] == 'RootWebArea') and (n['name' if by == 'Name' else 'aid'] or '').lower() == q][:most]
 def entry(hwnd, names, secs=1.5):
     """The entry of a menu that nobody has opened: NAMES from the word in the bar down to its own. Programs here let it be pressed as it is, which takes neither the mouse nor any unfolding. None when there is no such thing, or when it is switched off: many a program looks only when the menu is opened at what can be used now"""
     import pc_hands_else as hands
-    if not getattr(S, 'presses', lambda h: True)(_handle(hwnd)): return None
     h = _handle(hwnd); bare = lambda s: (m[1] if (m := KEYS_BEHIND.match(s or '')) else s or '').lower().rstrip(' .\u2026')
     def work():
+        if not getattr(S, 'presses', lambda h: True)(h): return None
         at = next((e for e, n in hands.bar(h) if bare(n['name']) == bare(names[0])), None); n = None
         for name in names[1:]:
             kids = S.look([at], False, secs, (0, 0), True)[0][1] if at else []; at = None

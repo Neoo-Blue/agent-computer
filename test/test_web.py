@@ -15,8 +15,8 @@ for f, h in P.items(): (T / f).write_text('<!doctype html><meta charset=utf-8>' 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(T))); threading.Thread(target=srv.serve_forever, daemon=True).start(); U = f'http://127.0.0.1:{srv.server_port}/'
-exe = next(str(p) for r in ('PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA') for q in ('Google/Chrome/Application/chrome.exe', 'Microsoft/Edge/Application/msedge.exe') if os.environ.get(r) and (p := pathlib.Path(os.environ[r]) / q).exists())
-c = subprocess.Popen([exe, '--headless=new', '--remote-debugging-port=0', f'--user-data-dir={T / "profile"}', '--no-first-run', '--window-size=1200,800', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); a = T / 'profile/DevToolsActivePort'; end = time.time() + 15
+exe = next(str(p) for r in ('PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA') for q in ('Google/Chrome/Application/chrome.exe', 'Microsoft/Edge/Application/msedge.exe') if os.environ.get(r) and (p := pathlib.Path(os.environ[r]) / q).exists()) if os.name == 'nt' else shutil.which('google-chrome') or shutil.which('chromium') or '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+c = subprocess.Popen([exe, '--headless=new', '--remote-debugging-port=0', f'--user-data-dir={T / "profile"}', '--no-first-run', '--window-size=1200,800', *(['--password-store=basic', '--use-mock-keychain'] if os.name != 'nt' else []), 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); a = T / 'profile/DevToolsActivePort'; end = time.time() + 15
 while not (a.exists() and len(a.read_text().split()) > 1) and time.time() < end: time.sleep(.05)
 port, path = a.read_text().split()[:2]; POP = "(()=>{const b=[...document.querySelectorAll('[role=dialog] button')].find(b=>/reject/i.test(b.innerText));if(b){b.click();return b.innerText}return ''})()"
 b = W.Browser(int(port), path, tabfile=T / 'tab'); said = []
@@ -46,7 +46,7 @@ go(code('talk.html', 'click("Other tab")\nprint(page_info()["title"])\nclose_tab
 def say_(name, ok, more=''): ok or bad.append(name); print('ok  ' if ok else 'BAD ', name, '' if ok else more)
 # what has piled up while an agent was thinking, sixteen thousand messages of a page with advertisements: read at once
 import json, socket, struct
-a_, c_ = socket.socketpair(); w_ = W.Wire.__new__(W.Wire); w_.s, w_.rest, w_.i = c_, bytearray(), 0; pile = b''
+a_, c_ = socket.socketpair(); w_ = W.Wire.__new__(W.Wire); w_.s, w_.rest, w_.i = c_, bytearray(), 0; pile = bytearray()
 for i in range(16000): d_ = json.dumps({'method': ('Network.requestWillBeSent', 'Network.responseReceived', 'Network.dataReceived', 'Network.loadingFinished')[i % 4], 'params': {'requestId': str(i // 4), 'type': 'Fetch', 'request': 'x' * 1100}, 'sessionId': 'S'}, separators=(',', ':')).encode(); pile += struct.pack('>BBH', 129, 126, len(d_)) + d_
 d_ = b'{"id":7,"result":{}}'; pile += struct.pack('>BB', 129, len(d_)) + d_; threading.Thread(target=lambda: a_.sendall(pile), daemon=True).start(); q_ = W.Browser.__new__(W.Browser); q_.w, q_.got, q_.sessions, q_.open, q_.tab = w_, {}, {}, {}, None; t_ = time.perf_counter()
 while 7 not in q_.got and time.perf_counter() - t_ < 9: q_.pump(W.now() + 1)

@@ -35,7 +35,7 @@ wait geany "Save File"
 type geany "{OUT}/fruit.txt" "Name:"
 key geany return
 ''', lambda: (OUT / 'fruit.txt').read_text().split() == 'one pear two pears three pears'.split()),
- 'Gnumeric (GTK 3, a spreadsheet)': ('Gnumeric', 'usr-bin-gnumeric', [('Save As', 'ctrl+shift+s'), ('Print...', 'ctrl+p')], f'''
+ 'Gnumeric (GTK 3, a spreadsheet)': ('Gnumeric', 'gnumeric', [('Save As', 'ctrl+shift+s'), ('Print...', 'ctrl+p')], f'''
 open Gnumeric
 table gnumeric "Month|Sales" "January|12" "February|30" "Sum|=B2+B3"
 key gnumeric ctrl+shift+s
@@ -115,17 +115,18 @@ def shut(app):  # everything of it, the dialogs first
 def fresh():
     shutil.rmtree(T, True); OUT.mkdir(parents=True); tone(T / 'tone.wav'); (T / 'a.txt').write_text('one\ntwo\nthree\n'); (T / 'b.txt').write_text('one\n2\nthree\n')
     d = sqlite3.connect(T / 'library.db'); d.execute('create table books (name text, year integer)'); d.execute("insert into books values ('Emma', 1815)"); d.commit(); d.close()
-if __name__ == '__main__':
+def exam(jobs):
     keep = '-k' in sys.argv; only = [a.lower() for a in sys.argv[1:] if a[0] != '-']; bad = 0; plain = lambda s: re.sub(r'\W+', ' ', s.lower()).strip(); fresh(); sums = []
-    for name, (start, app, must, job, proof) in JOBS.items():
+    for name, (start, app, must, job, proof) in jobs.items():
         if only and not any(w in name.lower() for w in only): continue
         first = 0; miss = []; have = {}
         if not keep:
-            for d in ('maps', 'knowledge'): (HOME / d / f'{app}.json').unlink(missing_ok=True)
-            t = time.time(); code, said = pc('study', start); first = time.time() - t; end = time.time() + 2
+            for d in ('maps', 'know'): (HOME / d / f'{app}.json').unlink(missing_ok=True)
+            t = time.time(); code, said = pc('study', *start.rsplit(' ', 1)) if start.endswith(' admin') else pc('study', start); first = time.time() - t; end = time.time() + 2
             while not known(app).get('items') and time.time() < end: time.sleep(.05)  # what was learned is written down after the answer
         have = {plain(e[0]): e[3] for e in known(app).get('items', {}).values()}; miss = [n for n, c in must if plain(n) not in have or c and have[plain(n)] != c]
         if not keep: shut(app); time.sleep(1)
+        job = job() if callable(job) else job
         t = time.time(); code2, said2 = pc('do', text=job.strip() + '\n'); end = time.time() + 5; ok = False; second = time.time() - t
         while not ok and time.time() < end:
             try: ok = bool(proof())
@@ -136,4 +137,5 @@ if __name__ == '__main__':
         miss and not keep and print('\n'.join('      learning: ' + x[:200] for x in said.strip().splitlines()[:8]))
         slow = [x for x in said2.splitlines() if (m := re.search(r'\((\d+\.\d) s\)$', x)) and float(m[1]) > .9]; slow and print('      slow: ' + ' | '.join(x[:110] + ' ' + x[-7:] for x in slow))
         shut(app)
-    print('all of them' if not bad else f'{bad} not yet', '' if not sums else f'| learning {sum(a for a, _, _ in sums) / len(sums):.1f} s, a job {sum(b for _, b, _ in sums) / len(sums):.1f} s, a step {sum(b for _, b, _ in sums) / max(1, sum(n for _, _, n in sums)):.2f} s on average'); sys.exit(bool(bad))
+    print('all of them' if not bad else f'{bad} not yet', '' if not sums else f'| learning {sum(a for a, _, _ in sums) / len(sums):.1f} s, a job {sum(b for _, b, _ in sums) / len(sums):.1f} s, a step {sum(b for _, b, _ in sums) / max(1, sum(n for _, _, n in sums)):.2f} s on average'); return bool(bad)
+if __name__ == '__main__': sys.exit(exam(JOBS))

@@ -150,6 +150,7 @@ def doors_mac(exe):  # its dictionary for AppleScript, and the commands that lie
     return out
 def doors_linux(exe):  # what else its entry in the menu can start, its page in the manual, and the name under which it takes orders on the bus
     import pc_linux as S, shlex; exe = os.path.realpath(exe); out, ways, names = [], [], {pathlib.Path(exe).stem}
+    if re.match(r'(python|perl|ruby|java|node|gjs|bash|dash|sh|mono)[\d.]*$', os.path.basename(exe)): return []  # that is who reads the program, not the program
     for _, f in S.apps():
         g, _own = S.aimed(f)
         if not g or os.path.realpath(g) != exe and not (os.path.dirname(exe) not in ('/usr/bin', '/bin', '/usr/local/bin') and os.path.dirname(os.path.realpath(g)) == os.path.dirname(exe)): continue
