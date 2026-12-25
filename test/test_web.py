@@ -21,6 +21,8 @@ P['keys.html'] = '''<title>Keys</title><textarea id=h style="position:absolute;l
 i.addEventListener('keydown',()=>{document.title='keys in the field'})</script>'''
 P['tools.html'] = '''<title>Tools</title><style>i{display:inline-block;width:26px;height:26px;background:#ddd}</style><i title=Ellipse onclick="document.title='round'"></i><i title="Fill it" onclick="document.title='full'"></i>
 <p title="A long note about this text">Words that are read</p><abbr title="Light emitting diode">LED</abbr><div title="The whole board" style="width:700px;height:300px;background:#eee"></div>'''
+P['paint.html'] = '''<title>Paint</title><style>i{display:inline-block;width:18px;height:18px}</style><canvas id=c width=600 height=300 style="width:300px;height:150px;border:1px solid" onclick="document.title=event.offsetX"></canvas>
+<div data-original-title="<div>Pencil <b>(P)</b></div>" style="width:30px;height:30px;background:#eee" onclick="document.title='pencil'"></div><div>''' + ''.join(f'<i style="background:{q}" onclick="document.title=this.style.background"></i>' for q in ('black', '#7f7f7f', 'rgb(237, 28, 36)', '#fff200', '#22b14c', '#3f48cc')) + '''</div><p>words</p>'''
 for f, h in P.items(): (T / f).write_text('<!doctype html><meta charset=utf-8>' + h, 'utf-8')
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
@@ -86,6 +88,8 @@ go('print(see(most=9))', 'and see() names it first, with its keys', r'came up at
 W.WAYS[0] = lambda what, url: ['Edit'] if what == 'Turn' else []
 go('press_key("Escape")\nprint(click("Turn"))\nprint(js("document.title"))', 'what lies in a menu is pressed by its name alone', 'turned'); go('print(click("Nowhere", .5))', 'and what lies in none is not there', 'nothing called .Nowhere'); W.WAYS[0] = lambda what, url: []
 go(code('tools.html', 'print(see())\nprint(click("Fill it"), js("document.title"))'), 'a small picture with a tip is a tool, a text or a board with one is none', r'^Tools\s+\S+\s+1 button "Ellipse"\s+2 button "Fill it"\s+clicked button "Fill it".*full$')
+go(code('paint.html', 'print(see())'), 'where the board lies, which tools there are by their tips, and which colours', r'button "Pencil \(P\)".*a drawing or board from \d+,\d+ to \d+,\d+, 600 x 300 points of its own.*#000000 #7f7f7f #ed1c24 #fff200 #22b14c #3f48cc')
+go('print(click("yellow"), js("document.title"))\nprint(click("#4048c8"), js("document.title"))\nprint(click("Pencil"), js("document.title"))\ntry: click("purple rain", 1)\nexcept Fail as e: print("none")', 'a colour is pressed by its name or its number, the nearest there is', r'rgb\(255, 242, 0\).*rgb\(63, 72, 204\).*pencil\s+none')
 # what draws its own text listens to the keys only: a line comes sign by sign, each with the key it lies on. The sign ( has the number of the key down
 go(code('keys.html', 'click_at_xy(100,40)\ntype_text("c: Circle((1, 2), 3) & 50% - \'x\'.")\npress_key("Enter")\nfor k in "(.)": press_key(k)\nprint(js("o.textContent"))'), 'a line for something that only listens to the keys', r"^c: Circle\(\(1, 2\), 3\) & 50% - 'x'\./\(\.\) moved 0$")
 go('click("Plain")\ntype_text("all at once (1)")\nprint(js("i.value"), "|", js("document.title"))', 'into a field it goes all at once', r'^all at once \(1\) \| Keys$')
