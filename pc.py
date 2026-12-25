@@ -5386,7 +5386,7 @@ def got_done(kind, text, apps, went=True):  # a piece of a job has been done: it
         if len(s) > 2: text = text.replace(s, A.KEPT_OUT)
     if d and d['apps'] and not d.get('cut'):  # is this another job? Two of them kept as one would both be done again, the letter and the mail that was sent after it
         form = A.blanks([[kind, text]])[1] if kind == 'do' and text.count('\n') > 1 else None; same_ = form and any(k == 'do' and A.blanks([[k, t]])[1] == form for k, t in d['parts'])  # the same steps with other content: the next job of this kind
-        again_ = kind == 'web' and (u_ := opens_page(text)) and any(k == 'web' and u_ in t for k, t in d['parts']); webs = any(a.startswith('web_') for a in (*apps, *d['apps']))  # the same page from the beginning: the first try did not lead there. And a job on websites may go from one to the next
+        page_ = lambda u: (q_ := urllib.parse.urlsplit(u if '://' in u else 'https://' + u)) and (q_.hostname, q_.path.strip('/')); again_ = kind == 'web' and (u_ := opens_page(text)) and any(page_(u_) == page_(opens_page(t)) for k, t in d['parts'] if k == 'web' and opens_page(t)); webs = any(a.startswith('web_') for a in (*apps, *d['apps']))  # the same page from the beginning: the first try did not lead there. And a job on websites may go from one to the next
         if again_: d = DOING[who] = {'at': now, 'began': unlike(now), 'apps': {}, 'want': d['want'], 'parts': []}
         other = not set(apps) & set(d['apps']); begins = same_ or kind == 'do' and OPENS_.match(text) or other and kind == 'py' and re.search(r'\b(Dispatch|GetActiveObject)\(', text)
         if not again_ and (begins or other and apps and NAT and not webs and not {re.sub(r'\W+', '-', short(w)).strip('-') for w in windows()} & set(d['apps'])): d = {'want': d['want'] if not d.get('kept') else {}}; d = DOING[who] = {'at': now, 'began': unlike(now), 'apps': {}, 'want': d['want'], 'parts': []}
@@ -5611,7 +5611,7 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
     elif c == 'know':
         app, w = program_of(a[0]); app = key_of(w) if w and app in BROWSERS and w.get('pid') == browser_pid() else app  # in the browser of pc it is the page that the agent has opened
         who_ = who_did(app, a[0])
-        if a[1:] and a[1].isdigit(): j, names, _ = job_of(who_, int(a[1])); print('what can change, for pc again:'); [print(f'  {x} = {v}') for x, v in names.items()]; return print(done_before(who_, int(a[1])))
+        if a[1:] and a[1].isdigit(): j, names, _ = job_of(who_, int(a[1])); [print('- ' + x) for x in tips_for(app)]; print('what can change, for pc again:'); [print(f'  {x} = {v}') for x, v in names.items()]; return print(done_before(who_, int(a[1])))
         if done_before(who_): say_done(who_, a[0], ' '.join(a[1:]))
         k = fetch(app); tips = tips_for(app)
         for x in tips: print('- ' + x)
