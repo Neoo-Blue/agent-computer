@@ -1,6 +1,6 @@
 name: install
 # the installer for Linux and macOS as somebody new runs it, and a first job with what it has set up. Windows has windows.yml
-on: { push: { branches: ["linux-try**", "mac-try**"] }, workflow_dispatch: {} }
+on: { push: { branches: ["linux-try**"] }, workflow_dispatch: {} }
 jobs:
   linux:
     strategy: { fail-fast: false, matrix: { on: [ubuntu-latest], image: ["ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04", "debian:13", "fedora:latest", "archlinux:latest", "opensuse/tumbleweed:latest"], include: [{ image: "debian:13", on: ubuntu-24.04-arm }] } }
