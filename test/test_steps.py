@@ -17,6 +17,7 @@ class Window:
     n = 0
     def __init__(s, app, title, *controls, pid=None, b=None, cls='App'): Window.n += 1; s.h = 100 + Window.n; s.app, s.title, s.c, s.pid, s.b, s.cls, s.open = app, title, list(controls), pid or 1000 + Window.n, b or B(0, 0, 900, 700), cls, True
     def row(s): return {'id': f'w-{s.h}', 'hwnd': s.h, 'app_name': s.app, 'title': s.title, 'pid': s.pid, 'bounds': dict(s.b), 'is_focused': PC.front is s, 'cls': s.cls, 'accessible': True, 'visible': True, 'minimized': False}
+pc.KNOWN.update(word='winword', paint='mspaint', powerpoint='powerpnt', access='msaccess', calculator='calculatorapp', settings='systemsettings')  # the computer that is made up here is one with Windows
 class PC:  # the state of the made-up computer, and everything that was done on it
     windows = []; off = set(); front = None; cursor = None; marked = False; did = []; alive = {}; hung = set(); asked = []; answer = 'No'
 def reset(*w, seen=1):

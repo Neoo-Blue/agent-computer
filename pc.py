@@ -1569,7 +1569,7 @@ def studied(name, want=''):  # one call, and it is known: opened, all its menus 
     if fresh_: mapped(app, lambda k: k.setdefault('asks', {}).update(fresh_))
     while line.is_alive() and time.time() - t0 < (8 if not knew else 2.5): wanted(); L.aside(line.join, .1)
     k = map_of(app); n = len(k.get('items', {})); m = sum(bool(e_[3]) for e_ in k.get('items', {}).values()); g = k.get('web', {}).get('keys', []); a = short(w) if w else name
-    print(f'{q}, {"known already, ready" if knew else "learned"} in {time.time() - t0:.0f} s: ' + (f'{n} commands in {k.get("tabs", 0)} tabs and {k.get("menus", 0)} menus, {m} with keys. ' + ('It lies open in the browser of pc. In pc web: click("NAME"), press_key("KEYS"), fill("FIELD", "TEXT"), and on a drawing click_at_xy(x, y), drag' if on_web else f'Each goes by its name, wherever it is: pc click {a} "NAME"; its keys are quicker: pc key {a} KEYS. It can be started with a file or a folder: open {shlex.quote(str(k.get("start") or name))} "C:\\.."') if n else 'nothing to press was found by name; its words are read from the picture: pc look ' + str(a) if w else 'it is not open, so its menus were not seen'))
+    print(f'{q}, {"known already, ready" if knew else "learned"} in {time.time() - t0:.0f} s: ' + (f'{n} commands in {k.get("tabs", 0)} tabs and {k.get("menus", 0)} menus, {m} with keys. ' + ('It lies open in the browser of pc. In pc web: click("NAME"), press_key("KEYS"), fill("FIELD", "TEXT"), and on a drawing click_at_xy(x, y), drag' if on_web else f'Each goes by its name, wherever it is: pc click {a} "NAME"; its keys are quicker: pc key {a} KEYS. It can be started with a file or a folder: open {shlex.quote(str(k.get("start") or name))} "{"C:" + chr(92) if WIN else "/"}.."') if n else 'nothing to press was found by name; its words are read from the picture: pc look ' + str(a) if w else 'it is not open, so its menus were not seen'))
     TOLD_OF.add((L.me().agent, app)); [print('- ' + x) for x in tips_for(app)]
     for x in I.doors(exe): print('- ' + x)
     say_done(app, a, want)
@@ -3056,12 +3056,18 @@ def drawn(app, svg, o):  # a drawing, with the mouse, in Paint. Says how much of
         try: plans[m] = D.plan(svg, *m)
         except Exception as e: plans[m] = e
     def plan(size):  # thought out while Paint starts
-        if size == m: busy.join()
+        if size == m and busy.ident: busy.join()
         r = plans.get(size) or D.plan(svg, *size)
         if isinstance(r, Exception): raise r
         return r
-    busy = threading.Thread(target=think, daemon=True); m and busy.start()
-    if m and g and g.suffix.lower() == '.png' and 0 < m[0] * m[1] < 60_000_000 and 'mspaint' in (q := clean(app).removesuffix('.exe'), load(NAMES, {}).get(q) or KNOWN.get(q)):  # a window named by its number or title is drawn in as it is. Any other kind of file is left to the window for saving, for Paint has questions about some of them
+    q = clean(app).removesuffix('.exe'); q = load(NAMES, {}).get(q) or KNOWN.get(q) or q; kind = D.painter(q) or (D.Pinta if not WIN and clean(app) == 'paint' else None)
+    if kind is D.Pinta:  # it is always given a picture, with all the colours of the drawing on its card
+        if not m: b = re.search(r'viewBox\s*=\s*["\'][-\d.]+[ ,]+[-\d.]+[ ,]+([\d.]+)[ ,]+([\d.]+)', svg); r = float(b[1]) / float(b[2]) if b else 1.4; k = H.room(); w_, h_ = k[2] - 420, k[3] - 270; m = (round(min(w_, h_ * r)), round(min(h_, w_ / r))); o = {**o, 'size': f'{m[0]}x{m[1]}'}
+        g = g or TMP / f'drawing-{int(time.time() * 1000)}.png'; think(); r = plans[m]
+        if isinstance(r, Exception): raise r
+        own = list(dict.fromkeys(x[1] for x in r['ops'] if x[0] in ('pen', 'bucket')))
+    busy = threading.Thread(target=think, daemon=True); m and m not in plans and busy.start()
+    if m and g and g.suffix.lower() == '.png' and 0 < m[0] * m[1] < 60_000_000 and kind:  # a window named by its number or title is drawn in as it is. Any other kind of file is left to the window for saving, for Paint has questions about some of them
         own = own[:m[0] // 12]; white = D.empty(*m, own)
         try: f = open(g, 'xb')  # x: never over a file that has come up meanwhile
         except FileExistsError: raise Fail(f'{g} is there already, nothing was drawn') from None
@@ -3093,8 +3099,8 @@ def painted(app, svg, o, want, g, blank, away, planned, own=()):  # OWN: the col
                     if not w: raise Fail('Paint did not open a window of its own for this drawing')
                     OPENED[app] = w; RUNS[app] = H.Held(w['pid']); is_ours(w['pid'], at)
         else: w = OPENED[app]
-        if short(w) != 'mspaint': raise Fail(f'pc draw knows Paint only. In {short(w)} choose the tool with pc click and draw with pc drag')
-        file and FILED.add(w['hwnd']); o.get('place') and placed(w['id'], o['place']); H.front(w['hwnd']); end = time.time() + 2.5
+        if not D.painter(short(w)): raise Fail(f'pc draw knows {"Paint and Pinta" if WIN else "Pinta (" + ("brew install --cask pinta" if MAC else "sudo apt install pinta, or flatpak install flathub com.github.PintaProject.Pinta") + ")"} only. In {short(w)} choose the tool with pc click and draw with pc drag')
+        file and FILED.add(w['hwnd']); o.get('place') and placed(w['id'], o['place']); H.front(w['hwnd']); end = time.time() + (2.5 if WIN else 9)
         while True:  # its window is there before the picture in it
             try:
                 p = hand(w)
@@ -3102,7 +3108,7 @@ def painted(app, svg, o, want, g, blank, away, planned, own=()):  # OWN: the col
             except Fail:
                 if time.time() > end: raise
             time.sleep(.03)
-    def hand(w): return D.Paint(E, H, w['hwnd'], Fail, lambda n: own_press('click', next(v for v in windows() if v['hwnd'] == w['hwnd']), n, {}), lambda n, t: fill(next(v for v in windows() if v['hwnd'] == w['hwnd']), n, t))
+    def hand(w): return D.painter(short(w))(E, H, w['hwnd'], Fail, lambda n: own_press('click', next(v for v in windows() if v['hwnd'] == w['hwnd']), n, {}), lambda n, t: fill(next(v for v in windows() if v['hwnd'] == w['hwnd']), n, t), tall)
     p = paint(file=g if blank else None); written_on = lambda: len(set(p.picture().resize((60, 60)).tobytes())) > 1
     if own and tuple(p.size) == tall: p.card = D.card(*want, own); p.rest(); p.until(lambda: p.shows(*p.at(p.card[own[0]]), D.rgb(own[0]), 1), 1.5)
     elif blank: p.rest(); p.until(lambda: not written_on(), 1.5)
@@ -3117,11 +3123,11 @@ def painted(app, svg, o, want, g, blank, away, planned, own=()):  # OWN: the col
     if tuple(p.size) != (wide, all_): p.card = {}; p.resize(W, T)
     for _ in range(6 if blank else 0):  # a picture from a file may be shown smaller than it is, although there is room for it: strokes are finer at full size
         if p.scale > .99 or wide > p.view['width'] or all_ > p.view['height']: break
-        was = p.scale; H.press(p.h, 'ctrl+pageup'); H.settle(); p.rest()
+        was = p.scale; p.zoom(True); H.settle(); p.rest()
         if p.scale <= was: break
     if p.image['width'] > p.view['width'] or p.image['height'] > p.view['height']:
         for _ in range(6):
-            H.press(p.h, 'ctrl+pagedown'); H.settle(); p.rest()
+            p.zoom(False); H.settle(); p.rest()
             if p.image['width'] <= p.view['width'] and p.image['height'] <= p.view['height']: break
     plan = planned(p.bare()); ops = plan['ops']; t1 = time.time()
     if not any(x[0] in ('stroke', 'fill') for x in ops): raise Fail('there is nothing to draw in that: ' + '; '.join(plan['notes'][:4]))
@@ -3251,7 +3257,7 @@ def scrolled(app, way='down', much=None, over=None):  # where the pointer is of 
         while was is not None and not went and time.time() < end: wanted(); now_ = pic(); went = now_ is not None and seen_change(was, now_); went or lend(time.sleep, .03)
         if not went: return 'ok' if i or was is None else f'ok, but nothing has moved: that is the {way} already, or something else there has to be scrolled'
     return f'ok, but something was still moving at the end: the {way} may be further on'
-KEEP_NOT = {"don't save", 'no', 'discard', 'nicht speichern', 'nein', 'ne pas enregistrer', 'non', 'no guardar', 'não salvar', 'non salvare', '不保存', '否', '儲存しない', '保存しない', '저장 안 함', '아니요', 'не сохранять', 'нет'}
+KEEP_NOT = {"don't save", 'no', 'discard', 'discard changes', 'close without saving', 'quit without saving', 'ohne speichern schließen', 'schließen ohne speichern', 'fermer sans enregistrer', 'cerrar sin guardar', 'chiudi senza salvare', 'fechar sem salvar', '不保存直接关闭', '关闭而不保存', '保存せずに閉じる', 'nicht speichern', 'nein', 'ne pas enregistrer', 'non', 'no guardar', 'não salvar', 'non salvare', '不保存', '否', '儲存しない', '保存しない', '저장 안 함', '아니요', 'не сохранять', 'нет'}
 BACK_ = {'cancel', 'abbrechen', 'annuler', 'cancelar', 'annulla', 'annuleren', '\u53d6\u6d88', '\u30ad\u30e3\u30f3\u30bb\u30eb', '\ucde8\uc18c', '\u043e\u0442\u043c\u0435\u043d\u0430'}
 def painted_not(v):  # the same button where a program draws its question itself (Blender): only beside one that says Cancel, or below a line that asks
     seen = [x for x in [*reads(v), *again_read(v, "Don't Save")] if not x.get('part')]; no = {same_words(x) for x in KEEP_NOT if len(x) > 3 or re.search(f'[{EAST}]', x)}; u = unit(v)
@@ -3262,7 +3268,7 @@ def closed(app, discard=False):  # a window that came up during the work. What i
     w = window(app); q = None
     if (own := next((v for v in windows() if v['id'] in owners(w)), None)) and blocks(w) and keeps_not(w):  # a question about saving is open. The one from the last time, or has the person just closed something of their own?
         k = clean(app).removesuffix('.exe'); was = USED.get(k, (None,))[0]
-        if was in (own['id'], w['id']) or k in re.split(r' [-|\u2013\u2014] ', bare_title(own))[0]: q, w = w, own
+        if was in (own['id'], w['id']) or k in re.split(r' [-|\u2013\u2014] ', bare_title(own))[0] or not USED and came_up(own) and ours(own['pid']): q, w = w, own  # nothing is remembered yet right after the very first call: then it counts that pc has started this program itself
         elif not (w := next((v for v in windows() if v['id'] == was), None)): raise Fail(f'"{own["title"][:60]}" asks something, and that is not the window that was worked in. Name the one to close by its title')
     h = w['hwnd']
     if not came_up(w): raise Fail(f'"{w["title"][:60]}" was open before the work began: the person closes it')
@@ -4171,6 +4177,8 @@ OPENED = {}  # the window of what was opened last, so that nobody has to look fo
 def framed(w):  # with a title bar like the window of a program. A welcome picture has none, or is a little tool window of its own
     style = H.U.GetWindowLongW(w['hwnd'], -16); return bool(style & 0xC00000 == 0xC00000 or style & 0xF0000) and not H.U.GetWindowLongW(w['hwnd'], -20) & 0x80 and 'splash' not in w['cls'].lower()
 def started(a, before):
+    if re.match(r'https?://', a[0]) and len(a) == 1: a = [('chrome' if on_disk('chrome') else 'msedge') if WIN else (H.meant('browser') or ('chrome',))[0], a[0]]  # a page: in the browser of this computer
+    if clean(a[0]).removesuffix('.exe') in ('chrome', 'google chrome', 'edge', 'msedge', 'microsoft edge', 'chromium', 'brave') and not MAC: a = [a[0], '--hide-crash-restore-bubble', *a[1:]]  # no question about the pages of the last time over what is shown now
     try: return started_(a, before)
     finally: EXPECTED.pop(L.me(), None)
 def started_(a, before):  # the window is told by its program, never by just being new: something else may come up at the same moment
@@ -4330,6 +4338,11 @@ def my_words(say):  # the same words as in pc's own browser (pc_web.py), as far 
         while j < len(t) and t[j]['depth'] > t[i]['depth']: j += 1
         return w, t[i], t[i + 1:j]
     def labelled_all(t): return labelled(t, None)
+    def running(t):  # what stands on a page, one thing after the other. A link in a sentence is told twice, within it and by itself
+        out = ['']
+        for n in t:
+            if n['role'] in ('statictext', 'link', 'cell', 'option') and (v := (n.get('name') or '').strip()) and not (n['role'] == 'link' and v in out[-1]) and not (n['role'] == 'statictext' and v == out[-1]): out.append(v)
+        return '\n'.join(out)
     def page_info(): w, d, t = page(); b = d['bounds']; return {'url': d.get('value') or '', 'title': d.get('name') or w['title'].rsplit(' - ', 1)[0], 'w': int(b['width']), 'h': int(b['height'])}
     def state(w=None):
         try: w, d, t = page(w); return d.get('value'), d.get('name'), len(t)
@@ -4421,7 +4434,7 @@ def my_words(say):  # the same words as in pc's own browser (pc_web.py), as far 
         if g and g['role'] not in FIELDS: raise Fail(f'"{n.get("name")}" did not take the cursor; nothing was typed')
         H.press(w['hwnd'], 'ctrl+a'); put_text(w, str(value), over=True) if str(value) else H.press(w['hwnd'], 'delete')
         return E.text_of(n['ref_id']) or str(value)
-    def text(selector=None, limit=4000): w, d, t = page(); v = re.sub(r'\\n{3,}'.replace('\\\\', '\\'), '\n\n', (E.text_of(d['ref_id']) if d.get('ref_id') else None) or '\n'.join(n['name'] for n in t if n['role'] == 'statictext' and n.get('name'))).strip(); return v if len(v) <= limit else v[:limit] + f'\n... {len(v) - limit} more signs'
+    def text(selector=None, limit=4000): w, d, t = page(); v = re.sub(r'\\n{3,}'.replace('\\\\', '\\'), '\n\n', (E.text_of(d['ref_id']) if d.get('ref_id') else None) or running(t)).strip(); return v if len(v) <= limit else v[:limit] + f'\n... {len(v) - limit} more signs'
     def wait_for(what, secs=10):
         end = time.time() + secs; q = what.lower()
         while True:
@@ -4954,18 +4967,18 @@ def py(code):  # a small program with the same words, for what has to look and a
             def hold(s, keys): hold_(app, keys, only=True)
             now = staticmethod(time.perf_counter); wait = staticmethod(wait_)
         g = Y.Gatherer(Tools(), me, good, bad, walls, free, keys, near, fear, slant, wary); return goes_on(g, 'gather')
-    def steer(app, off, keys='left right', always='', box=None, scale=4, dead=.03, soft=.25, slow=.6, hard='', gas=''):
-        """Keeps something in the middle with two keys, by itself, from now on: a car on its road, a paddle under a ball, a ship under what it shoots at, a needle on its mark. OFF: your function, gets every new picture (rows, columns, 3; SCALE times smaller, p.x and p.y where it begins) and says how far to the right (up to 1) or to the left (down to -1) it has to go, None when it cannot tell. KEYS: the one for less and the one for more. ALWAYS: what is held down all the time. GAS: the key that makes it faster, 'up': it is held as much as it can without losing the road, more and more while it goes well, and not in a sharp bend. HARD: two more keys, left and right, for sharp bends, such as air brakes.
-        road() is one that is there already: it follows the road that lies before a car, a ship, a runner: steer(app, road(), gas="up"); Which part of the picture is the car itself, and where the road ends, it finds out in the first second of driving.
+    def steer(app, off, keys='left right', always='', box=None, scale=0, dead=.03, soft=.25, slow=.6, hard='', gas='', brake=''):
+        """Keeps something in the middle with two keys, by itself, from now on: a car on its road, a paddle under a ball, a ship under what it shoots at, a needle on its mark. OFF: your function, gets every new picture (rows, columns, 3; SCALE times smaller: 1, 2, 4 or 8, or as fits; p.x and p.y where it begins) and says how far to the right (up to 1) or to the left (down to -1) it has to go, None when it cannot tell. KEYS: the one for less and the one for more. ALWAYS: what is held down all the time. GAS: the key that makes it faster, 'up': it is held as much as it can without losing the road, more and more while it goes well, and not in a sharp bend. BRAKE: the key that makes it slower, 'down': it is only pressed when somebody could not be passed otherwise, or a bend not be taken. HARD: two more keys, left and right, for sharp bends, such as air brakes.
+        road() is one that is there already: it follows the road that lies before a car, a ship, a runner: steer(app, road(), gas="up", brake="down"); it sees who drives there from afar, reckons when it will be beside them, and overtakes without losing speed. Which part of the picture is the car itself, and where the road ends, it finds out in the first second of driving.
         How late the keys act it finds out by itself. me.always = 'up+a', me.off = f change it while it goes on; show(me.strip()), me.late, me.e; .stop() ends it."""
         import pc_play as Y
-        w = mine(app); area = box or view_(app).box
+        w = mine(app); area = box or view_(app).box; scale = scale or next((z for z in (8, 4, 2) if area[2] / z >= 300), 1)
         class Tools:
             scale_ = scale
             def look(s): p = seen_now(app, area, None, 0, s.scale_); film_.saw(p, p.at); return p
             def hold(s, keys): hold_(app, keys, only=True)
             now = staticmethod(time.perf_counter); wait = staticmethod(wait_)
-        off(Tools().look()); return goes_on(Y.Steerer(Tools(), off, keys, always, dead, soft=soft, slow=slow, hard=hard, gas=gas), 'steer')
+        off(Tools().look()); return goes_on(Y.Steerer(Tools(), off, keys, always, dead, soft=soft, slow=slow, hard=hard, gas=gas, brake=brake), 'steer')
     def road_(begin=.9, top=.15, wide=.84):
         """For steer(): follows the road that lies before a car, by itself. BEGIN, TOP: between which heights of the picture it looks (0 above, 1 below); WIDE: how far to both sides. While it drives r = road() tells: r.line the middle of the road, row by row, as (y, x) in points of the picture it was given; r.bend how far it goes aside ahead (-1 to 1), r.shift which lane it has chosen, r.clear how free that lane is (0 to 1), r.body half as wide as the car is, r.sure how well it sees all that.
         To change a part of it: r.then = lambda v: v + .1 if r.bend > .3 else v; steer(app, r, gas="up")."""

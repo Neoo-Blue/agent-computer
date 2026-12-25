@@ -597,7 +597,7 @@ def apps():  # [(name, its file)]
     return out
 COMMON = {}  # what people call a kind of program -> (the kind of file that it opens, words that its entry says about itself, words in its name)
 for names_, *how_ in (('calculator', '', ';Calculator;', 'alculat|kcalc'), ('files|file manager|file explorer|explorer|finder', 'inode/directory', ';FileManager;', ''), ('browser|web browser|internet', 'x-scheme-handler/https', ';WebBrowser;', ''),
-                      ('text editor|editor|notepad|textedit', 'text/plain', ';TextEditor;', ''), ('terminal|console|command prompt', '', ';TerminalEmulator;', ''), ('paint|paint program|drawing program', '', ';RasterGraphics;', r'paint|^pinta$|^drawing$'),
+                      ('text editor|editor|notepad|textedit', 'text/plain', ';TextEditor;', ''), ('terminal|console|command prompt', '', ';TerminalEmulator;', ''), ('paint|paint program|drawing program', '', ';RasterGraphics;', r'^pinta$||paint|^drawing$'),
                       ('settings|system settings|control panel|preferences', '', '', r'^settings( manager)?$|^system settings$|^control cent'), ('task manager|activity monitor|system monitor', '', ';Monitor;', r'^(task manager|system monitor)$'), ('image viewer|picture viewer|photos|preview', 'image/png', '', 'image viewer'),
                       ('pdf viewer|pdf reader', 'application/pdf', '', 'document viewer|pdf'), ('mail|email', 'x-scheme-handler/mailto', ';Email;', ''), ('video player|media player', 'video/mp4', ';Player;', ''), ('music player', 'audio/mpeg', ';Player;', ''), ('word processor', 'application/vnd.oasis.opendocument.text', ';WordProcessor;', ''),
                       ('spreadsheet', 'application/vnd.oasis.opendocument.spreadsheet', ';Spreadsheet;', ''), ('presentation program', 'application/vnd.oasis.opendocument.presentation', ';Presentation;', ''), ('screenshot|snipping tool', '', '', 'screenshot'), ('app store|software', '', ';PackageManager;', '^software$')):
@@ -610,7 +610,7 @@ def meant(q):  # the program of that kind that is used here: (its name, its file
         except (OSError, subprocess.SubprocessError): d = ''
         if d and (x := next((x for x in every if last(x[1]) == d), None)): return x
     desk = os.environ.get('XDG_CURRENT_DESKTOP', '').lower(); every.sort(key=lambda x: not (desk and desk.split(':')[-1] in last(x[1]).lower()))  # what belongs to this desktop first
-    return named and next((x for x in every if re.search(named, x[0], re.I)), None) or says and next((x for x in every if says in f';{entry(x[1])[5]};'), None) or None
+    return next((x for w in named.split('||') if w for x in every if re.search(w, x[0], re.I)), None) or says and next((x for x in every if says in f';{entry(x[1])[5]};'), None) or None
 def aimed(i):  # (the file behind an entry of the menu, the words that go with it)
     import shlex, shutil; e = entry(i)
     if not e: return '', []
@@ -812,7 +812,7 @@ class line_open:  # one of the lines to the programs, for as long as it is neede
 # ---- controls. An element: (which program, which object)
 A = 'org.a11y.atspi.'; ACC, ACT, COMP, TEXT, EDIT_, VAL, SEL, TAB = (A + x for x in ('Accessible', 'Action', 'Component', 'Text', 'EditableText', 'Value', 'Selection', 'Table')); PROPS = 'org.freedesktop.DBus.Properties'
 NONE = '/org/a11y/atspi/null'; REG = ('org.a11y.atspi.Registry', '/org/a11y/atspi/accessible/root')
-ROLE = {n: r for r, ns in {'unknown': (0, 67, 70, 107, 106), 'statictext': (1, 29, 81, 83, 116, 73, 105, 119, 120, 121, 122, 123, 127, 128, 108, 109), 'dialog': (2, 9, 16, 19, 22), 'image': (3, 26, 27, 80, 100, 13), 'group': (4, 5, 6, 14, 15, 17, 18, 20, 21, 24, 28, 30, 36, 39, 46, 49, 53, 68, 71, 72, 74, 78, 84, 85, 86, 87, 99, 102, 103, 104, 110, 111, 112, 113, 114, 115, 117, 118, 124, 125, 126, 25), 'checkbox': (7,), 'menuitem': (8, 35, 45, 59), 'column': (10,),
+ROLE = {n: r for r, ns in {'unknown': (0, 67, 70, 107, 106), 'statictext': (1, 29, 81, 83, 116, 73, 105, 119, 120, 121, 122, 123, 127, 128, 108, 109), 'dialog': (2, 9, 16, 19, 22), 'image': (3, 26, 27, 80, 100, 13), 'canvas': (6,), 'group': (4, 5, 14, 15, 17, 18, 20, 21, 24, 28, 30, 36, 39, 46, 49, 53, 68, 71, 72, 74, 78, 84, 85, 86, 87, 99, 102, 103, 104, 110, 111, 112, 113, 114, 115, 117, 118, 124, 125, 126, 25), 'checkbox': (7,), 'menuitem': (8, 35, 45, 59), 'column': (10,),
         'combobox': (11,), 'textfield': (12, 40, 76, 77, 79), 'window': (23, 69), 'list': (31,), 'option': (32,), 'menu': (33, 41), 'tab': (37,), 'tablist': (38,), 'progressbar': (42,), 'button': (43,), 'radiobutton': (44,), 'cell': (47, 56, 57, 58), 'scrollbar': (48,), 'separator': (50,), 'slider': (51,), 'incrementor': (52,), 'status': (54, 101), 'table': (55, 66), 'text': (60, 61), 'switch': (62, 130), 'toolbar': (63,), 'tooltip': (64,), 'outline': (65,),
         'application': (75,), 'document': (82, 92, 93, 94, 95, 96, 97), 'link': (88,), 'row': (90,), 'treeitem': (91,), 'listbox': (98,), 'menubutton': (129,), 'menubar': (34,)}.items() for n in ns}
 ACTIVE, ARMED, BUSY, CHECKED, COLLAPSED, DEFUNCT, EDITABLE, ENABLED, EXPANDABLE, EXPANDED, FOCUSABLE, FOCUSED = range(1, 13); MODAL, MULTILINE, MANY, PRESSED, SELECTABLE, SELECTED, SENSITIVE, SHOWING, VISIBLE, MANAGES, MIXED, REQUIRED, CHECKABLE, POPS, READONLY = 16, 17, 18, 20, 22, 23, 24, 25, 30, 31, 32, 33, 41, 42, 43
@@ -905,7 +905,7 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
         if hyper: want('flow', TEXT, 'GetText', 'ii', (0, -1))  # Firefox and LibreOffice say nothing at all when more is asked for than there is
         elif not secret and 'Text' in ifs and (k in ('textfield', 'combobox', 'incrementor') or k == 'cell' or not name and k in ('statictext', 'group', 'document', 'link')): want('text', TEXT, 'GetText', 'ii', (0, -1 if k == 'cell' or role == 73 else 2048))
         if 'Value' in ifs and k in ('slider', 'incrementor', 'progressbar', 'scrollbar'): want('value', *get(e, VAL, 'CurrentValue')); full and want('most', *get(e, VAL, 'MaximumValue'))
-        if 'Document' in ifs and role in (82, 95): want('url', A + 'Document', 'GetAttributeValue', 's', ('DocURL',))
+        if 'Document' in ifs and role in (82, 95): [want('url', A + 'Document', 'GetAttributeValue', 's', (q,)) for q in ('DocURL', 'URI')]  # Firefox calls it so, Chrome the other way
         if k in ('combobox', 'listbox') and 'Selection' in ifs: want('chosen', SEL, 'GetSelectedChild', 'i', (0,))
         if used and (not name or k in ('textfield', 'combobox')) or full and used or k == 'incrementor' and 'Document' in ifs: want('attrs', ACC, 'GetAttributes', '', ())
         if not name and (used or k == 'image'): want('about', *get(e, ACC, 'Description')); used and want('labels', ACC, 'GetRelationSet', '', ())
@@ -922,7 +922,7 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
             if not node['name'] and node['role'] != 'button': node['name'] = v.replace('\ufffc', '')[:2048].strip(' \n\u2022') or None; '\ufffc' in v and node.update(flow=v[:2048])
         elif what == 'text' and v == '' and node['role'] != 'cell' and node['cls'] != '73': second.append((*es[i], TEXT, 'GetText', 'ii', (0, -1))); whom.append((i, 'value' if node['role'] not in ('statictext', 'group', 'link') else 'label'))
         elif what == 'text': v = v.replace('\ufffc', '').strip('\n')[:2048]; node['value' if node['role'] not in ('statictext', 'group', 'link') and (node['name'] or node['role'] != 'cell') else 'name'] = v or None
-        elif what == 'url': node['value'] = v or None
+        elif what == 'url': node['value'] = v or node['value']
         elif what == 'value': node['value'] = str(int(v)) if v == int(v) else repr(round(v, 6)) if abs(v) < 1e15 else None
         elif what == 'most': node['most'] = v
         elif what == 'attrs' and isinstance(v, dict): node['aid'] = v.get('id') or None; node['hint'] = v.get('placeholder-text'); node['cls'] = v.get('class') or node['cls']; v.get('keyshortcuts') and node.update(keys=v['keyshortcuts']); node['role'] == 'incrementor' and 'valuetext' in v and not v['valuetext'].isdigit() and node.update(value=v['valuetext'] if node['value'] != '0' else None)  # PM; a part of a date that is still empty
@@ -1046,10 +1046,14 @@ def act(e, what, value=None):  # False: that control cannot do this
     if what == 'focus': return does((*e, COMP, 'GrabFocus', '', ()))
     if what == 'show': return does((*e, COMP, 'ScrollTo', 'u', (6,))) or does((*e, COMP, 'GrabFocus', '', ()))  # GTK 3 knows only the second: what gets the cursor is brought into sight
     if what == 'set':
-        if does((*e, EDIT_, 'SetTextContents', 's', (value,))): return True
         try: v = float(value)
-        except ValueError: return False
-        return does((*e, PROPS, 'Set', 'ssv', (VAL, 'CurrentValue', ('d', v))))
+        except ValueError: v = None
+        if v is not None and ask([get(e, VAL, 'CurrentValue')])[0]:  # a number is more than what is written there: a field of GTK would show the new one and go on working with the old one
+            end = time.time() + .5; did = does((*e, PROPS, 'Set', 'ssv', (VAL, 'CurrentValue', ('d', v))))
+            while did and time.time() < end:  # a browser tells the new one a moment later
+                if (r := ask([get(e, VAL, 'CurrentValue')])[0]) and abs(r[0] - v) < 1e-6: return True
+                time.sleep(.01)
+        return does((*e, EDIT_, 'SetTextContents', 's', (value,)))
     if what == 'back': return False  # a list that has slid sideways: only the wheel brings it back
     if what == 'select':
         if value is not None: return False

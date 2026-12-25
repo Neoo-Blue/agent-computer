@@ -117,7 +117,7 @@ WORDS = ('statictext', 'link', 'button', 'cell', 'column', 'option', 'switch', '
 def _flow(got, under, off=(0, 0), secs=1.0):
     """A sentence with links in it: one text with the names of the links where they stand, and each link once more by itself, for it can be pressed. What only repeats the words of the thing it lies in is left out.
     With a field or a button in it the pieces stay as they are, each in its own place: the words beside a field are its name."""
-    mixed = set(); plain = lambda t: ' '.join((t or '').split()); loose = []
+    mixed = set(); plain = lambda t: ' '.join((t or '').split()); loose = []; within = lambda k: got[k]['name'] or ' '.join(filter(None, (within(x) for x in under.get(k, ()) if x in got and x != k)))  # words in a font of their own are a thing of their own
     for e in reversed(list(got)):
         n = got[e]; flow = n.pop('flow', None); ks = [k for k in under.get(e, ()) if k in got]
         if not ks: continue
@@ -126,7 +126,7 @@ def _flow(got, under, off=(0, 0), secs=1.0):
             own = [k for k in under[e] if k not in got or got[k]['cls'] != '116']; parts = flow.split('\ufffc')
             if e in mixed and len(own) == len(under[e]) == len(parts) - 1: loose += [(e, i, len('\ufffc'.join(parts[:i])) + bool(i) + len(p) - len(p.lstrip()), p.strip()) for i, p in enumerate(parts) if p.strip()]  # Firefox does not tell the words between the fields one by one
             if e in mixed or not flow.strip('\ufffc \n\xa0\u2022'): n['name'] = None
-            elif len(own) == len(parts) - 1: n['name'] = plain(''.join(a + b for a, b in zip(parts, [*((got[k]['name'] or '') if k in got else '' for k in own), ''])))[:2048].strip(' \u2022') or None
+            elif len(own) == len(parts) - 1: n['name'] = plain(''.join(a + b for a, b in zip(parts, [*(within(k) if k in got else '' for k in own), ''])))[:2048].strip(' \u2022') or None
         if n['name'] and e not in mixed and (flow or n['role'] in WORDS): name = plain(n['name']); under[e] = [k for k in under[e] if k in got and not (got[k]['role'] == 'statictext' and not any(x in got for x in under.get(k, ())) and plain(got[k]['name']) in name)]
     more = {}
     for (e, i, a, t), b in zip(loose, S.pieces([(e, a, a + len(t)) for e, _, a, t in loose], off, secs) if loose else ()):

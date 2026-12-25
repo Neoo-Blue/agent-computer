@@ -228,7 +228,9 @@ def drag(h, points, which='left', steps=0):  # one stroke, in one batch: fast, a
     x, y = points[0]; apart(x, y); send(move(x, y)); here(h, x, y); inside(h, *points[-1]) and here(h, *points[-1]); p = points
     if len(p) == 1: p = [p[0], p[0]]
     if steps: p = [(round(a[0] + (b[0] - a[0]) * i / steps), round(a[1] + (b[1] - a[1]) * i / steps)) for a, b in zip(p, p[1:]) for i in range(steps)] + [p[-1]]  # for things that are dragged and look where they are on the way
-    send(move(*p[0]), button(which, 0), *[move(*q) for q in p[1:]]); taken(h, .5); send(move(*p[-1]), button(which, 1)); seen(p, len(points) < 3)  # let go only when it has seen the way: several movements that wait together are made one
+    send(move(*p[0]), button(which, 0))
+    for q in p[1:]: send(move(*q)); len(p) > 2 and taken(h, .05)  # a program looks only at the newest of the movements that wait in line, and a circle would become a straight line
+    taken(h, .5); send(move(*p[-1]), button(which, 1)); seen(p, len(points) < 3)  # let go only when it has seen the way: several movements that wait together are made one
 def pull(h, a, b, which='left'):  # from one place to another, the way a hand does it. Programs draw a frame or the thing itself under the pointer, and what counts is how far that has come when the button goes up
     (l, r), (t, u) = sorted((a[0], b[0])), sorted((a[1], b[1])); half = lambda p, q: (p + q) // 2
     spots = [(b[0] - 9, b[1] - 9, 19, 19)] + ([(b[0] - 6, half(t, u) - 6, 13, 13), (half(l, r) - 6, b[1] - 6, 13, 13)] if r - l > 60 and u - t > 60 else [])  # where it goes to, and the far edges of a frame
@@ -481,7 +483,25 @@ def picture(h=None):  # (width, height, bytes as BGRX) of a window, also when it
     if not p: raise Fail('that window gives no picture of itself', 'ACTION_FAILED')
     return p
 EYE = [None, 0, 0, False]
-def camera(): return None
+class Camera:  # the same as the one of pc_live.py for Windows, made of pictures of the screen: when one came there is when it was first seen
+    def __init__(s): s.last = {}; s.used = 0
+    def take(s, x, y, w, h, after=None, secs=0.0, level=0):
+        s.used = time.perf_counter(); end = s.used + secs; k = x, y, w, h, level
+        while True:
+            at = time.perf_counter(); raw = S.grab(x, y, w, h)
+            if level: from PIL import Image; raw = Image.frombuffer('RGBX', (w, h), raw, 'raw', 'RGBX', 0, 1).reduce(1 << level).tobytes('raw', 'RGBX')  # each point the middle of those it stands for
+            was = s.last.get(k)
+            if was and was[0] == raw: at = was[1]
+            else:
+                if len(s.last) > 8: s.last.clear()
+                s.last[k] = raw, at
+            if after is None or at > after: return raw, at
+            if time.perf_counter() >= end: return None, at
+            time.sleep(.003)
+    def close(s): s.last.clear()
+def camera():
+    if not EYE[0]: EYE[0] = Camera()
+    return EYE[0]
 def read(g): return S.read(g)  # the text in a picture
 def region(x, y, w, h): return S.grab(x, y, w, h)  # a piece of the screen as it looks now, as BGRX
 
