@@ -331,6 +331,15 @@ def shut(h):
     if b: return do(b, 'AXPress')
     if e and (s := win(h)) and s.kind in ('dialog', 'tool'): bring(h); k = code('escape'); send([('key', k, 1), ('key', k, 0)])  # one without a button for it, as the sheet that asks for a folder
     return bool(e)
+def bar(text, word, title):  # a line at the lower middle, over everything, that takes the keys from nobody. True: its button was pressed. Otherwise it lies there until its process ends
+    needs(); a = msg('NSApplication', 'sharedApplication'); msg(a, 'setActivationPolicy:', 1, t=(LONG,), r=BOOL)  # 1: nothing of it in the Dock
+    line = msg('NSTextField', 'labelWithString:', cs(text)); knob = msg('NSButton', 'buttonWithTitle:target:action:', cs(word), a, SEL('stop:')); msg(line, 'setTextColor:', msg('NSColor', 'whiteColor'), r=None)
+    p, q = (msg(v, 'fittingSize', r=Size) for v in (line, knob)); s = msg(msg('NSScreen', 'mainScreen'), 'visibleFrame', r=Rect); w, t = p.w + q.w + 42, max(p.h, q.h) + 14
+    n = msg(msg('NSPanel', 'alloc'), 'initWithContentRect:styleMask:backing:defer:', Rect(s.x + (s.w - w) / 2, s.y + 14, w, t), 128, 2, False, t=(Rect, ULONG, ULONG, BOOL))  # 128: a click on it does not bring this program to the front
+    msg(n, 'setTitle:', cs(title), r=None); msg(n, 'setLevel:', 25, t=(LONG,), r=None); msg(n, 'setCollectionBehavior:', 1 | 16 | 256, t=(ULONG,), r=None); msg(n, 'setHidesOnDeactivate:', False, t=(BOOL,), r=None)  # on every desktop, also beside a program that fills the screen
+    msg(n, 'setBackgroundColor:', msg('NSColor', 'colorWithSRGBRed:green:blue:alpha:', .85, .28, .06, 1, t=(REAL,) * 4), r=None)
+    for v, z, x in (line, p, 14), (knob, q, p.w + 28): msg(v, 'setFrame:', Rect(x, (t - z.h) / 2, z.w, z.h), t=(Rect,), r=None); msg(msg(n, 'contentView'), 'addSubview:', v, r=None)
+    msg(n, 'orderFrontRegardless', r=None); msg(a, 'run', r=None); return True
 def bare(on=True): AX.CoreDockSendNotification(PTR(cs('com.apple.showdesktop.awake')), 0)  # everything out of the way of the desktop, or back again
 SIZES = os.path.join(tempfile.gettempdir(), f'pc-sizes-{os.getuid()}.json')  # how large a window was before it became as large as the screen. The next call of pc is another process
 def sizes(new=None):

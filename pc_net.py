@@ -214,11 +214,7 @@ class Shown:  # the bar, in a process of its own
         except OSError: pass
 def bar(name):  # lies on the screen as long as somebody from the network is at work here. Its end: 3 when Stop was pressed
     text = f'"{name}" is using this computer from your network'
-    if MAC:
-        while True:
-            r = subprocess.run(['osascript', '-e', 'on run a', '-e', f'display dialog (item 1 of a) with title "{BAR}" buttons {{"Stop"}} giving up after 3000', '-e', 'end run', text], capture_output=True, text=True)
-            if 'Stop' in r.stdout and 'gave up:true' not in r.stdout: return 3
-            if r.returncode: time.sleep(2)
+    if MAC: import pc_mac; return 3 if pc_mac.bar('\u25cf ' + text, 'Stop', BAR) else 0
     import tkinter as tk
     t = tk.Tk(); t.withdraw(); t.title(BAR); t.overrideredirect(True); t.attributes('-topmost', True); t.configure(bg='#d9480f'); out = [0]
     def stop(): out[0] = 3; t.destroy()
