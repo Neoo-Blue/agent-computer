@@ -217,6 +217,7 @@ def bar(name):  # lies on the screen as long as somebody from the network is at 
     if MAC: import pc_mac; return 3 if pc_mac.bar('\u25cf ' + text, 'Stop', BAR) else 0
     import tkinter as tk
     t = tk.Tk(); t.withdraw(); t.title(BAR); t.overrideredirect(True); t.attributes('-topmost', True); t.configure(bg='#d9480f'); out = [0]
+    if not WIN: t.attributes('-type', 'notification')  # without a word of what it is, a desktop on X11 takes it for a menu that stands open
     def stop(): out[0] = 3; t.destroy()
     tk.Label(t, text='\u25cf ' + text, bg='#d9480f', fg='white', font=('', 11), padx=14, pady=8).pack(side='left'); tk.Button(t, text='Stop', command=stop, font=('', 11, 'bold'), padx=14, takefocus=0).pack(side='left', padx=8, pady=5); t.update_idletasks()
     w, h = t.winfo_reqwidth(), t.winfo_reqheight(); t.geometry(f'{w}x{h}+{(t.winfo_screenwidth() - w) // 2}+{t.winfo_screenheight() - h - 70}'); t.deiconify()
