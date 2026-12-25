@@ -18,8 +18,16 @@ class Tools:  # its thinking costs time in the made-up world as well
     def wait(s, d):
         s.w.run(max(d, .003))
         if s.w.t > s.end: raise Over
-def paddle(kind, seed, secs=45):
-    w = worlds.World(seed, kind); w.run(.3); me = X.Paddle(Tools(w, secs), (w.me.x, w.me.y))
+class Large(Tools):  # the same game three times as large, as they are on a screen. In the middle hangs a net, and its dashes look just like the ball
+    def look(s):
+        p = super().look(); q = np.repeat(np.repeat(np.asarray(p), 3, 0), 3, 1).view(worlds.Pic); q.at = p.at
+        if s.w.kind == 'pong':
+            z = s.w.ballm[0][0]; d = 3 * len(z); up = getattr(s.w, 'up', False); m = q.shape[1 if up else 0] // 2
+            for a in range(d, q.shape[0 if up else 1] - d, 2 * d): (q[a:a + d, m - d // 2:m + d // 2] if up else q[m - d // 2:m + d // 2, a:a + d])[:] = z[len(z) // 2, len(z) // 2]
+        return q
+    def point(s, x, y): super().point(x / 3, y / 3)
+def paddle(kind, seed, secs=45, large=False):
+    w = worlds.World(seed, kind); w.run(.3); me = X.Paddle((Large if large else Tools)(w, secs))
     try: me.play()
     except Over: pass
     z = worlds.World(seed, kind); z.run(secs); return me, w, z
@@ -111,8 +119,10 @@ class Late(Tools):  # what is seen of it is two pictures old, and it asks for a 
         s.down = k
     def click(s, x, y): s.w.state == 'title' and s.w.begin()
     def again(s): return s.w.state == 'title' and (s.w.begin() or True)
-def garden(seed, secs=45):
-    w = Garden(seed, beat=(.16, .16, .12, .09, .075, .14)[seed - 1]); me = X.Snake(Late(w, secs))
+class Vast(Late):  # over a whole page, three times as large
+    def look(s): p = super().look(); q = np.repeat(np.repeat(np.asarray(p), 3, 0), 3, 1).view(worlds.Pic); q.at = p.at; return q
+def garden(seed, secs=45, vast=False):
+    w = Garden(seed, beat=(.16, .16, .12, .09, .075, .14)[seed - 1]); me = X.Snake((Vast if vast else Late)(w, secs))
     try: me.play()
     except Over: pass
     return me, w
@@ -123,19 +133,21 @@ def snake(seed, secs=60):
     z = worlds.World(seed, 'snake'); z.run(secs); return me, w, z
 def one(job):
     kind, seed = job
-    if kind == 'garden': me, w = garden(seed); return kind, seed, (w.score, w.deaths, 0, 0), me.state() + ' | ' + '; '.join(x for _, x in me.log[:5])
+    if kind.startswith('garden'): me, w = garden(seed, 15 if kind.endswith('+') else 45, kind.endswith('+')); return kind, seed, (w.score, w.deaths, 0, 0), me.state() + ' | ' + '; '.join(x for _, x in me.log[:5])
     if kind == 'snake': me, w, z = snake(seed); return kind, seed, (w.score, w.deaths, z.score, z.deaths), me.state() + ' | ' + '; '.join(x for _, x in me.log[:5])
-    if kind in worlds.KINDS or kind.endswith('@'): me, w, z = paddle(kind, seed); return kind, seed, (w.score, w.deaths, z.score, z.deaths), me.state() + ' | ' + '; '.join(x for _, x in me.log[:5])
+    if kind in worlds.KINDS or kind.endswith(('@', '+')): me, w, z = paddle(kind.rstrip('+'), seed, 20 if kind.endswith('+') else 45, kind.endswith('+')); return kind, seed, (w.score, w.deaths, z.score, z.deaths), me.state() + ' | ' + '; '.join(x for _, x in me.log[:5])
     me, w = runner(seed, 60, kind == 'birds'); return kind, seed, (max([*w.runs, w.t - w.born]), w.dead, 0, 0), me.state() + ' | ' + '; '.join(x for _, x in me.log[:4])
 if __name__ == '__main__':
     import multiprocessing as P
-    t0 = time.time(); names = {'pong@': 'pong with the pointer', 'pong': 'pong with keys', 'bricks@': 'bricks with the pointer', 'bricks': 'bricks with keys', 'blocks_': 'a runner over blocks', 'birds': 'a runner over blocks and under what flies', 'snake': 'a snake', 'garden': 'a snake whose food looks like itself and turns round'}; rows = {}
+    t0 = time.time(); names = {'pong@': 'pong with the pointer', 'pong': 'pong with keys', 'bricks@': 'bricks with the pointer', 'bricks': 'bricks with keys', 'pong+': 'pong on a large screen', 'bricks+': 'bricks on a large screen', 'blocks_': 'a runner over blocks', 'birds': 'a runner over blocks and under what flies', 'snake': 'a snake', 'garden': 'a snake whose food looks like itself and turns round', 'garden+': 'the same over a whole page'}; rows = {}
     only = [x for x in sys.argv[1:] if x in names]; names = {k: v for k, v in names.items() if not only or k in only}
     with P.Pool(min(10, P.cpu_count())) as pool:
-        for kind, seed, r, said in pool.imap(one, [(k, i) for k in names for i in range(1, 7)]): rows.setdefault(kind, []).append(r); VERBOSE and print(f'    {kind:8} {seed}: {r[0]:.0f}, {r[1]} lost; nobody: {r[2]}, {r[3]} | {said}')
+        for kind, seed, r, said in pool.imap(one, [(k, i) for k in names for i in range(1, 4 if k.endswith('+') or os.environ.get('CI') else 7)]): rows.setdefault(kind, []).append(r); VERBOSE and print(f'    {kind:8} {seed}: {r[0]:.0f}, {r[1]} lost; nobody: {r[2]}, {r[3]} | {said}')
     for k, q in rows.items():
         got = np.mean(q, 0)
         if k in ('blocks_', 'birds'): longest = [r[0] for r in q]; check(np.median(longest) > 25 and min(longest) > 8, names[k], f'longest runs {[round(x) for x in longest]} s of 60')
+        elif k == 'garden+': check(got[0] > 4 and got[1] < 1, names[k], f'{got[0]:.1f} eaten and {got[1]:.1f} times ended in 15 s')
+        elif k.endswith('+'): check(got[1] < 1.4 and got[3] > 2, names[k], f'{got[0]:.1f} points and {got[1]:.1f} lost in 20 s; nobody there: {got[2]:.1f} and {got[3]:.1f}')
         elif k in ('snake', 'garden'): check(got[0] > 12 and got[1] < 3, names[k], f'{got[0]:.1f} eaten and {got[1]:.1f} times ended in a minute')
         else: check(got[1] < 1.5 and got[3] > 5 and got[0] > (5 if 'pong' in k else 90), names[k], f'{got[0]:.1f} points and {got[1]:.1f} lost in 45 s; nobody there: {got[2]:.1f} and {got[3]:.1f}')
     print(f'({time.time() - t0:.0f} s)', '\nFAILED: ' + ', '.join(bad) if bad else '\nall passed'); sys.exit(bool(bad))

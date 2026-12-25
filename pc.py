@@ -5989,7 +5989,7 @@ def py(code):  # a small program with the same words, for what has to look and a
     def point_(app, x, y): f = H.frame(mine(app)['hwnd']); H.steady(mine(app)['hwnd']); H.send(H.move(int(f[0] + x), int(f[1] + y)))
     def hands_(app):  # what a player that goes on by itself sees and does in a game: only its field, on a website as well
         class Tools:
-            others = -99.0, (); tabs = None; quick = True; field = -9.0; shut = []
+            others = -99.0, (); tabs = None; quick = True; field = -9.0; shut = []; small = 1  # SMALL 2: pictures half as large, made by the graphics card
             def still_there(s):  # a menu goes, and the field of the game comes; or the page is laid out anew
                 if not s.quick or time.perf_counter() - s.field < 1: return
                 s.field = time.perf_counter(); w = s.win(); b_ = short(w) in BROWSERS; b_ and shut_advert(w) and s.shut.append(s.field); g = own_field(w) if b_ else None
@@ -6019,7 +6019,7 @@ def py(code):  # a small program with the same words, for what has to look and a
             def look(s):
                 for i in range(12):
                     s.still_there()
-                    try: s.p = p = seen_now(app, view_(app, ask=False).box, None, 0); film_.saw(p, p.at); return p
+                    try: s.p = p = seen_now(app, view_(app, ask=False).box, None, 0, s.small); film_.saw(p, p.at); return p
                     except Fail as e:  # a dialog of its own is just coming up over it, or it has put itself away: a moment later there is something to be seen again
                         if i > 10 or e.code not in ('ACTION_FAILED', 'NOT_IN_FRONT', 'MINIMIZED', 'STALE_REF', 'NOT_THERE'): raise
                         near_.pop(app, None); rest_(.08); s.win(); e.code == 'MINIMIZED' and H.front(mine(app)['hwnd'])

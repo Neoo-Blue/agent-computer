@@ -7,7 +7,7 @@ Somebody who sees the picture says which one is the figure. How it is moved, wha
 
 TOOLS: look() the newest picture (rows, columns, 3) with .at, when it was taken; point(x, y) puts the pointer there, in points of that picture; hold(keys) holds exactly these; now(); wait(secs).
 .play() goes on until somebody stops it. .log what has happened, .state() how it stands, .pics what it has seen lately."""
-import collections, math
+import collections, heapq, math
 import numpy as np
 
 _n = np.arange(256, dtype=np.int16)
@@ -69,12 +69,12 @@ class Quick:
         return p
     def wake(s, keys, every=1.0, since=None, read=3):  # nothing goes on: what mostly begins it, one after the other. SINCE: when it still went on. READ: after how many of them the words are looked at; 0: before each of them
         n = s.t.now(); lately = [k for t, k in s.woke if t > (s.moved_ if since is None else since)]
-        if s.woke and n - s.woke[-1][0] < (every if len(lately) < 8 else 6): return False
+        if s.woke and n - s.woke[-1][0] < (every if len(lately) < 12 else 6): return False
         i = len(lately); words = i % 2 == 0 if not read else i % (len(keys) + 4) == read
         if words and hasattr(s.t, 'again'):  # what stands there, as on every title
             on = s.t.again(); s.woke.append((s.t.now() + 2 * bool(on), 'read')); s.say('it is over, or it asks something: ' + ('gone on by its words' if on else 'no word there leads on')); s.held = ''; return True  # it may count down from three first
-        if len(lately) == 8: s.say('nothing moves any more. Look at it')
-        k = keys[(i // 2 if not read else i) % len(keys)]; s.woke.append((n, k)); s.say(f'nothing moves: {k}'); s.t.click(getattr(s.last, 'x', 0) + s.last.shape[1] // 2, getattr(s.last, 'y', 0) + s.last.shape[0] // 2) if k == 'click' else s.tap(k); return True
+        if len(lately) == 12: s.say('nothing moves any more. Look at it')
+        k = keys[(i // 2 if not read else i) % len(keys)]; s.woke.append((n, k)); s.say(f'nothing moves: {k}'); s.t.click(getattr(s.last, 'x', 0) + s.last.shape[1] * getattr(s.last, 'scale', 1) // 2, getattr(s.last, 'y', 0) + s.last.shape[0] * getattr(s.last, 'scale', 1) // 2) if k == 'click' else s.tap(k); return True
 
 class Paddle(Quick):
     def __init__(s, tools, me=None, ball=None, by='', seen=None): super().__init__(tools); s.auto = me is None; s.from_ = seen; s.at_me, s.at_ball, s.by, s.said = me, ball, by if by == 'mouse' else '', by; s.hits = s.missed = 0; s.track = collections.deque(maxlen=9); s.walls = None; s.pos = None; s.goal = None; s.aside = 0.0; s.speed = 300.0; s.seen = tools.now(); s.look_ = None; s.still = {}
@@ -162,18 +162,19 @@ class Paddle(Quick):
         else: s.say(f'it follows {s.by}' + ('' if s.by == 'mouse' else f', about {s.speed:.0f} points a second'))
         s.seen = s.t.now()
     # ---- the ball: small, and it goes
-    fixed = np.zeros((0, 2)); scan = -9.0, np.zeros((0, 2))
+    fixed = np.zeros((0, 2)); scan = -9.0, np.zeros((0, 2)); loose = 1.8; step = 1
     def survey(s, p):  # what looks like the ball and stays where it is: the dashes of a net, bricks, digits
         if s.look_ is None or p.at - s.scan[0] < (.12 if s.scan[0] < 0 or not len(s.fixed) else .7): return
         was, s.track = s.track, collections.deque(maxlen=9); now = np.array([c[:2] for c in s.cells(p)]).reshape(-1, 2); s.track = was; old = s.scan[1]; s.scan = p.at, now
+        s.loose = 1.8 + (s.step if s.step > 1 else 0)  # looked at every third point only, a thing lies up to so far beside its place
         if len(now) and len(old): s.fixed = now[(np.abs(now[:, None] - old[None]).max(2) < 1.6).any(1)]
         else: s.fixed = np.zeros((0, 2))
     def cells(s, p):  # everything that is not ground and small enough
         from pc_mind import parts
-        q = np.asarray(p)[..., :3]; H, W = q.shape[:2]; x0 = y0 = 0; k = 1
+        q = np.asarray(p)[..., :3]; H, W = q.shape[:2]; x0 = y0 = 0; k = s.step = 1
         if s.track and p.at - s.track[-1][0] < .25:  # round where it must be by now: that is quick
             t, x, y = s.track[-1]; vx, vy = s.pace(); d = p.at - t; r = 45 + 1.6 * math.hypot(vx, vy) * d + 2 * (s.look_ or (0, 10))[1]; x0, y0 = int(min(max(0, x - r), W - 8)), int(min(max(0, y - r), H - 8)); q = q[y0:int(y + r) + 1, x0:int(x + r) + 1]
-        elif s.look_ is not None and s.look_[1] > 7: k = max(1, min(H, W) // 220); q = q[::k, ::k]
+        elif s.look_ is not None and s.look_[1] > 7: k = s.step = max(1, min(min(H, W) // 220, int(s.look_[1] // 5))); q = q[::k, ::k]  # each side of the ball is still five points: otherwise its size jumps about from picture to picture, and nobody knows it again
         m = off(q, s.g) > 40 if s.look_ is None else off(q, s.look_[0]) < 60; a, b = max(0, int((s.line - s.thick / 2 - 1 - (x0 if s.ax else y0)) / k)), max(0, int((s.line + s.thick / 2 + 2 - (x0 if s.ax else y0)) / k)); o = y0 if s.ax else x0; u, v = max(0, int(((s.pos or 0) - s.size / 2 - 2 - o) / k)), max(0, int(((s.pos or 0) + s.size / 2 + 3 - o) / k))
         if s.ax == 0: m[a:b, u:v] = False
         else: m[u:v, a:b] = False
@@ -181,7 +182,9 @@ class Paddle(Quick):
         if s.look_ is not None: z = s.look_[1]; ok &= (np.maximum(w, h) < 1.9 * z + 3) & (np.maximum(w, h) > .4 * z - 1)
         i = np.nonzero(ok)[0]; return [((l[k] + r[k]) / 2, (t[k] + b[k]) / 2, max(int(w[k]), int(h[k])), int(n[k])) for k in i] if len(i) < 400 else []
     def ball_now(s, p):
-        s.survey(p); n = p.at; q = [c for c in s.cells(p) if not len(s.fixed) or np.abs(s.fixed - c[:2]).max(1).min() > 1.8]; keys = {(round(x), round(y)) for x, y, *_ in q}; before = bool(s.still); s.still = {k: s.still.get(k, n) for k in keys}; free = [c for c in q if n - s.still[(round(c[0]), round(c[1]))] < .12]  # what has stood at one place is a digit, or a brick
+        s.survey(p); n = p.at; q = [c for c in s.cells(p) if not len(s.fixed) or np.abs(s.fixed - c[:2]).max(1).min() > s.loose]; keys = {(round(x), round(y)) for x, y, *_ in q}; before = bool(s.still); s.still = {k: s.still.get(k, n) for k in keys}; free = [c for c in q if n - s.still[(round(c[0]), round(c[1]))] < .12]  # what has stood at one place is a digit, or a brick
+        z = list(s.track)[-5:]
+        if len(z) == 5 and z[-1][0] - z[0][0] > .07 and max(max(a[k] for a in z) - min(a[k] for a in z) for k in (1, 2)) < 2.5: s.fixed = np.vstack([s.fixed, [z[-1][1:]]]); q = [c for c in q if math.hypot(c[0] - z[-1][1], c[1] - z[-1][2]) > 4]; s.track.clear()  # a ball does not stand still: that was a dash of the net, or a letter
         if s.track and n - s.track[-1][0] < .4:
             t, x, y = s.track[-1]; vx, vy = s.pace(); dt = n - t; c = min(free or q, key=lambda c: math.hypot(c[0] - x - vx * dt, c[1] - y - vy * dt), default=None)
             if c and math.hypot(c[0] - x - vx * dt, c[1] - y - vy * dt) < max(26, 1.3 * math.hypot(vx, vy) * dt + 14): return s.took_(p, n, c)
@@ -189,7 +192,7 @@ class Paddle(Quick):
             return None
         s.track.clear(); s.cand = [z for z in getattr(s, 'cand', []) if n - z[-1][0] < .15]  # lost, or never seen: whatever small thing goes straight on is it
         for c in [c for c in q if before and s.still[(round(c[0]), round(c[1]))] == n]:  # what stood there in the picture before does not go anywhere: a letter is none, however many stand in a row
-            z = next((z for z in s.cand if 1.5 < math.hypot(c[0] - z[-1][1], c[1] - z[-1][2]) < 60 and (len(z) < 2 or (c[0] - z[-1][1]) * (z[-1][1] - z[-2][1]) + (c[1] - z[-1][2]) * (z[-1][2] - z[-2][2]) > 0) and abs(c[2] - z[-1][3]) < 5), None)
+            z = next((z for z in s.cand if 1.5 < math.hypot(c[0] - z[-1][1], c[1] - z[-1][2]) < 60 and (len(z) < 2 or (c[0] - z[-1][1]) * (z[-1][1] - z[-2][1]) + (c[1] - z[-1][2]) * (z[-1][2] - z[-2][2]) > 0) and abs(c[2] - z[-1][3]) < 5 + 2 * s.step), None)
             if z: z.append((n, c[0], c[1], c[2]))
             else: s.cand.append([(n, c[0], c[1], c[2])])
         z = max(s.cand, key=len, default=())
@@ -221,6 +224,7 @@ class Paddle(Quick):
             return
         n, x, y = b; vx, vy = s.pace(); u, v, du, dv = (x, y, vx, vy) if s.ax == 0 else (y, x, vy, vx); r = (s.look_ or (0, 8))[1] / 2; lo, hi = s.walls or (r, s.long - r)
         if s.walls is None: s.walls = [r, s.long - r]
+        s.walls = [min(s.walls[0], u), max(s.walls[1], u)]; lo, hi = s.walls  # where the ball has been there is no wall: it may have been turned back by the side of a brick
         q = list(s.track)
         if len(q) > 3:  # a wall is where it turned back
             z = [k[1 + s.ax] for k in q[-3:]]
@@ -318,7 +322,12 @@ class Snake(Quick):
     def play(s):
         s.first()
         while True:
-            p = s.look(); n = s.t.now()
+            p = s.look(); n = s.t.now(); k = 1
+            if min(p.shape[:2]) >= 760:  # a field as large as the screen has nothing more to tell, and takes many times as long to look at
+                k = 2 if min(p.shape[:2]) < 1500 else 4
+                if hasattr(s.t, 'small'): s.t.small = k
+                p = p[::k, ::k]
+            s.dim = p.shape[:2]
             if s.follow(p, n): s.go(p)
             elif n - s.moved_ < .5 and n - max(s.stepped, s.tried) > 3 and (s.c is not None or s.more): s.c = None; s.cell = 0.0; s.which += 1; s.tried = n; s.fresh()  # something goes on there, and I am not to be found: it may look different now, or the ground is another one
             elif n - s.stepped > max(1.0, 7 * s.beat):
@@ -326,7 +335,7 @@ class Snake(Quick):
                     s.falls += 1; s.best = max(s.best, s.size); s.say(f'it ended, {s.size} long')
                     if s.next_ is not None: s.told(s.next_, 2)  # what lay there where it wanted to go
                     s.fresh()
-                s.wake(('right', 'space', 'click', 'enter'), .9 if n - s.moved_ > .8 else 2.5, s.stepped, 0)
+                s.wake(('right', 'click', 'right', 'space', 'right', 'enter'), .9 if n - s.moved_ > .8 else 2.5, s.stepped, 0)  # many wait for the first direction, and hear it only after a click
             s.t.wait(.001)
     def follow(s, p, n):
         """Has it gone on by a cell? What is new in its colour is its head."""
@@ -367,7 +376,7 @@ class Snake(Quick):
         s.way = next(k for k, q in s.WAYS.items() if q == (i, j)); s.beat = .8 * s.beat + .2 * min((n - s.stepped) / steps, 1.0); s.stepped = n; s.marks.append((U, V, a[2], a[3])); del s.marks[:-150]; s.fit(); return True
     def measure(s, c, n):
         """Three steps in a line, one as far as the other and one as long as the other: that is a cell. What else changes in between, something to eat that turns round, does not keep to that."""
-        s.marks = [m for m in s.marks if n - m[0] < 2][-60:] + [(n, sorted(c, key=lambda q: -q[2])[:6])]; H = min(s.last.shape[:2])
+        s.marks = [m for m in s.marks if n - m[0] < 2][-60:] + [(n, sorted(c, key=lambda q: -q[2])[:6])]; H = min(s.dim)
         for e in s.marks[-1][1]:
             for i in range(len(s.marks) - 2, 0, -1):
                 t1, B = s.marks[i]
@@ -423,33 +432,36 @@ class Snake(Quick):
             for k, (i, j) in s.WAYS.items():
                 d = x + i, y + j
                 if inside(d) and not wall[d[::-1]] and free.get(d, 0) < at and not (wx[y, min(x, d[0])] if i else wy[min(y, d[1]), x]): yield k, d
-        def reach(c, free, at=1):  # all the cells one gets to, how far each is, and from where
-            came = {c: (None, None, 0)}; todo = collections.deque([c])
+        def path(f):  # the shortest way there, looked for in its direction first: over an open field that is hardly more than the way itself
+            far = lambda c: abs(c[0] - f[0]) + abs(c[1] - f[1]); todo = [(far(head), 0, head)]; came = {head: None}; n = {head: 0}
             while todo:
-                x = todo.popleft(); n = came[x][2]
-                for k, d in ways(x, at + n, free):
-                    if d not in came: came[d] = x, k, n + 1; todo.append(d)
-            return came
-        def safe(c, free):  # is there room enough until a way opens?
+                _, m, c = heapq.heappop(todo); m = -m
+                if c == f:
+                    way = []
+                    while c != head: way.append(c); c = came[c]
+                    return way[::-1]
+                if m > n[c]: continue
+                for k, e in ways(c, m + 1, free):
+                    if c == head and k == back or e in n and n[e] <= m + 1: continue
+                    n[e] = m + 1; came[e] = c; heapq.heappush(todo, (m + 1 + far(e), -m - 1, e))
+            return None
+        def safe(c, free):  # is there room enough until a way opens? More than I am long is always enough
             room = {c}; todo = [c]; opens = 9999
-            while todo:
+            while todo and len(room) <= len(free) + 8:
                 x, y = todo.pop()
                 for i, j in s.WAYS.values():
                     d = x + i, y + j
                     if not inside(d) or wall[d[::-1]] or d in room or (wx[y, min(x, d[0])] if i else wy[min(y, d[1]), x]): continue
                     if d in free: opens = min(opens, free[d]) if d != c else opens
                     else: room.add(d); todo.append(d)
-            return len(room) - opens, len(room)
+            return (1 if len(room) > len(free) + 8 else len(room) - opens), len(room)
         def later(way, more):  # my own cells when that way has been gone
             z = (tr[-len(mine):] + way)[-(len(mine) + more):]; n = len(z); return {c: i + 1 for i, c in enumerate(z)}
-        came = reach(head, free); want = goal = None
-        for f in sorted((f for f in food if f in came), key=lambda f: came[f][2])[:4]:
-            way = [f]
-            while came[way[-1]][0] != head: way.append(came[way[-1]][0])
-            way.reverse(); left, room = safe(f, later(way, 2))
-            if left >= 0: goal, want = f, came[way[0]][1]; break
+        back = s.BACK.get(s.way); want = goal = None  # nobody can turn round on the spot
+        for f in sorted(food, key=lambda f: abs(f[0] - head[0]) + abs(f[1] - head[1]))[:4]:
+            if (way := path(f)) and safe(f, later(way, 2))[0] >= 0: goal = f; want = next(k for k, q in s.WAYS.items() if q == (way[0][0] - head[0], way[0][1] - head[1])); break
         if not want:  # nothing to be had without a trap: keep close to walls and to myself, that leaves the rest in one piece
-            can = [(k, d, *safe(d, later([d], 1))) for k, d in ways(head, 1, free)]; good = [q for q in can if q[2] >= 0]
+            can = [(k, d, *safe(d, later([d], 1))) for k, d in ways(head, 1, free) if k != back]; good = [q for q in can if q[2] >= 0]
             if good: want = min(good, key=lambda q: (sum(1 for _ in ways(q[1], 2, free)), q[0] != s.way))[0]
             elif can: want = max(can, key=lambda q: (q[3], q[0] == s.way))[0]
         if not want: return
