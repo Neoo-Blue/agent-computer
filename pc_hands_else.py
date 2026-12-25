@@ -1,7 +1,7 @@
 """The hands of pc on Linux and Mac: what pc_hands.py is on Windows, under the same names, so that pc.py needs to know nothing of the difference.
 Below it lies one file for each system (pc_linux.py, pc_mac.py) with the few things that are really different. Nothing is sent before it is proven that the right window is in front and lies under the pointer.
 What moves the mouse and holds keys is the same as in pc_hands.py, line by line: whoever changes it there changes it here."""
-import atexit, collections, ctypes as C, ctypes.wintypes as W, os, re, shlex, shutil, signal, sys, threading, time
+import atexit, collections, ctypes as C, ctypes.wintypes as W, os, re, shlex, shutil, signal, subprocess, sys, threading, time
 if sys.platform == 'darwin': import pc_mac as S
 else: import pc_linux as S
 
@@ -230,7 +230,9 @@ def drag(h, points, which='left', steps=0):  # one stroke, in one batch: fast, a
     x, y = points[0]; apart(x, y); send(move(x, y)); here(h, x, y); inside(h, *points[-1]) and here(h, *points[-1]); p = points
     if len(p) == 1: p = [p[0], p[0]]
     if steps: p = [(round(a[0] + (b[0] - a[0]) * i / steps), round(a[1] + (b[1] - a[1]) * i / steps)) for a, b in zip(p, p[1:]) for i in range(steps)] + [p[-1]]  # for things that are dragged and look where they are on the way
-    send(move(*p[0]), button(which, 0), *[move(*q) for q in p[1:]]); taken(h, .5); send(move(*p[-1]), button(which, 1)); seen(p, len(points) < 3)  # let go only when it has seen the way: several movements that wait together are made one
+    send(move(*p[0]), button(which, 0))
+    for q in p[1:]: send(move(*q)); len(p) > 2 and taken(h, .05)  # a program looks only at the newest of the movements that wait in line, and a circle would become a straight line
+    taken(h, .5); send(move(*p[-1]), button(which, 1)); seen(p, len(points) < 3)  # let go only when it has seen the way: several movements that wait together are made one
 def pull(h, a, b, which='left'):  # from one place to another, the way a hand does it. Programs draw a frame or the thing itself under the pointer, and what counts is how far that has come when the button goes up
     (l, r), (t, u) = sorted((a[0], b[0])), sorted((a[1], b[1])); half = lambda p, q: (p + q) // 2
     spots = [(b[0] - 9, b[1] - 9, 19, 19)] + ([(b[0] - 6, half(t, u) - 6, 13, 13), (half(l, r) - 6, b[1] - 6, 13, 13)] if r - l > 60 and u - t > 60 else [])  # where it goes to, and the far edges of a frame
@@ -485,7 +487,25 @@ def picture(h=None):  # (width, height, bytes as BGRX) of a window, also when it
     if not p: raise Fail('that window gives no picture of itself', 'ACTION_FAILED')
     return p
 EYE = [None, 0, 0, False]
-def camera(): return None
+class Camera:  # the same as the one of pc_live.py for Windows, made of pictures of the screen: when one came there is when it was first seen
+    def __init__(s): s.last = {}; s.used = 0
+    def take(s, x, y, w, h, after=None, secs=0.0, level=0):
+        s.used = time.perf_counter(); end = s.used + secs; k = x, y, w, h, level
+        while True:
+            at = time.perf_counter(); raw = S.grab(x, y, w, h)
+            if level: from PIL import Image; raw = Image.frombuffer('RGBX', (w, h), raw, 'raw', 'RGBX', 0, 1).reduce(1 << level).tobytes('raw', 'RGBX')  # each point the middle of those it stands for
+            was = s.last.get(k)
+            if was and was[0] == raw: at = was[1]
+            else:
+                if len(s.last) > 8: s.last.clear()
+                s.last[k] = raw, at
+            if after is None or at > after: return raw, at
+            if time.perf_counter() >= end: return None, at
+            time.sleep(.003)
+    def close(s): s.last.clear()
+def camera():
+    if not EYE[0]: EYE[0] = Camera()
+    return EYE[0]
 def read(g): return S.read(g)  # the text in a picture
 def region(x, y, w, h): return S.grab(x, y, w, h)  # a piece of the screen as it looks now, as BGRX
 
@@ -534,12 +554,22 @@ def lay_down(what):  # text, a list of files, or a picture, onto the clipboard, 
 # ---- starting programs
 def shell(f): return f
 def apps(): return S.apps()  # everything the menu can start: [(name, id)]
+def meant(q): return S.meant(q)  # "calculator", "files", "browser": which program is that here? (its name, id)
 def aimed(i): f, a = S.aimed(i); return f, shlex.join(a)  # the file behind an entry of the menu, and the words it is started with
 def start(what, args=None, verb=None):  # a program, file, folder, entry of the menu or address. The number of its process when that is known
     what = str(what); what = what[16:] if what.startswith('shell:AppsFolder') else what; what = what.lstrip('\\')
-    try: return S.start(what, shlex.split(args) if isinstance(args, str) else args or ())
+    if verb == 'runas' and not hasattr(S, 'as_root'): raise Fail('here the system itself asks the person when a program needs the rights of an administrator: open it without the word admin', 'PERM_DENIED')
+    try: return S.start(what, shlex.split(args) if isinstance(args, str) else args or (), *([True] if verb == 'runas' else []))
     except FileNotFoundError: raise Fail('there is no such program or file', 'APP_NOT_FOUND') from None
     except OSError as e: raise Fail(f'it could not be started: {e.strerror or e}') from None
+def held_up(p): return S.held_up(p) if hasattr(S, 'held_up') else None  # why a program that was started shows nothing: 'password', or (how it ended, its last words)
+def free_rights(): return hasattr(S, 'free_rights') and S.free_rights()  # does nobody ask for a password when something needs the rights of an administrator?
+def of_root(p):  # does it run with the rights of the administrator?
+    try: return (int(subprocess.run(['ps', '-o', 'uid=', '-p', str(p)], capture_output=True, text=True).stdout or -1) if MAC else os.stat(f'/proc/{p}').st_uid) == 0
+    except (OSError, ValueError): return False
+def admin(on):
+    if not hasattr(S, 'admin'): raise Fail('here the system itself asks the person when something needs the rights of an administrator', 'PERM_DENIED')
+    if e := S.admin(on): raise Fail(f'not set up: {e}')
 def who(p): return os.path.basename(S.file(p)).lower(), ''
 def born(p): return S.born(p)
 def line_of(p): return shlex.join(S.line(p))  # with what a process was started
@@ -566,7 +596,8 @@ def end(p, secs=4):  # ends a process and what it has started, and waits until i
         for x in all_:
             try: os.kill(x, how)
             except ProcessLookupError: pass
-            except PermissionError: raise Fail('that program belongs to somebody else and cannot be ended', 'PERM_DENIED') from None
+            except PermissionError:
+                if not free_rights() or subprocess.run(['sudo', '-n', 'kill', f'-{int(how)}', str(x)], capture_output=True).returncode and S.alive(x): raise Fail('that program belongs to somebody else and cannot be ended', 'PERM_DENIED') from None
         while time.monotonic() < until:
             if not any(map(S.alive, all_)): return True
             time.sleep(.02)

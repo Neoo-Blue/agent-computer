@@ -54,6 +54,7 @@ class Nodes(list):
     took = 0  # seconds that the reading needed
     cut = ''  # 'limit' or 'time' when there is more than what was read
     strays = False
+    long = ()  # lists so long that only what is in sight was read of them
 class Ref(str):  # a name for a control that holds on to the control itself
     def __new__(cls, name, element, window): r = super().__new__(cls, name); r.element, r.window = element, window; return r
 COUNT = [0]
@@ -72,6 +73,7 @@ KEYS_BEHIND = re.compile(r'(.*\S)\s+((?:(?:Ctrl|Strg|Alt|Shift|Umschalt|Meta)\+)
 def _finish(n, full):  # what only this side knows: which shortcut stands in the name, and the words that pc expects
     if n['role'] == 'tab' and n['name']: n['name'] = MEMORY.sub('', n['name'])
     if n['role'] == 'menuitem' and (m := KEYS_BEHIND.match(n['name'] or '')): n['name'] = m[1]; full and n.setdefault('keys', m[2])
+    if n['role'] == 'switch' and {'collapsed', 'expanded'} & set(n['states']) and n['name'] and (b := n['bounds'])['width'] > 8 * b['height'] > 0: b['width'] = min(b['width'], int((1.5 + .5 * len(n['name'])) * b['height']))  # a part that folds out: only its arrow and its words take a click, not the empty line behind them
     if full: n.setdefault('keys', None); n.setdefault('letters', None); n.setdefault('most', None)
     return n
 def _useful(n): return n['role'] in INTERACTIVE or bool(set(n['available_actions']) - {'ScrollTo', 'SetFocus', 'Scroll'})
@@ -81,20 +83,27 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
     while level:
         left = end - time.monotonic()
         if left <= .02 or len(got) >= limit: out.cut = 'time' if left <= .02 else 'limit'; break
-        try: r = S.look(level, full, left, off, menus, panes=panes)
+        try: r = S.look(level, full, left, off, bool(menus), panes=panes)
         except TimeoutError:
             if not got: raise
             out.cut = 'time'; break
-        deeper = []
+        deeper = []; open_ = [n['bounds'] for n, _ in r if n and n['cls'] == '28' and 'offscreen' not in n['states']]
         for e, (n, kids) in zip(level, r):
-            if not n: continue
-            if n.pop('long', False): kids = S.in_sight(e, off, min(.8, max(.1, end - time.monotonic())))  # of thousands only those that can be seen
-            if n['role'] in ('menu', 'menuitem') and not menus and e not in tops: kids = []  # what is in a closed menu nobody sees, though some say it can be seen. An open one is a window of its own
+            if not n or n['cls'] == '28' and 'offscreen' in n['states'] and n['bounds'] in open_: continue  # a tab of Firefox behind the one that is open: it lies in the same place
+            if n.pop('long', False): out.long += e,; kids = S.in_sight(e, off, min(.8, max(.1, end - time.monotonic())))  # of thousands only those that can be seen
+            if n['role'] in ('menu', 'menuitem') and e not in tops and (not menus or menus == 'open' and not {'selected', 'expanded', 'focused'} & {*n['states']}): kids = []
+            if menus == 'open' and n['role'] in ('document', 'table', 'list', 'listbox', 'tree', 'canvas', 'textfield', 'combobox', 'dialog') and e not in tops: kids = []  # no menu bar in there  # what is in a closed menu nobody sees, though some say it can be seen. An open one is a window of its own
             got[e] = n; under[e] = kids = [k for k in kids if k not in seen]; seen.update(kids); deeper += kids
             if n['cls'] == '49' and 'offscreen' not in n['states'] or e in panes and n['role'] not in ('tab', 'tablist'): panes.update(kids)
         level = deeper[:limit]
-    _flow(got, under)
+    bars = [e for e, n in got.items() if n['role'] == 'menubar']; hidden = [e for e in bars if 'offscreen' in got[e]['states']]  # LibreOffice tells of its menu bar twice: as GTK shows it, and as it would paint it itself, which nobody sees
+    if len(hidden) < len(bars): got = {e: n for e, n in got.items() if e not in hidden}
+    _flow(got, under, off, max(.05, min(1, end - time.monotonic())))
     for e, n in got.items():
+        if n['cls'] == '12' and n['name']:  # the parts of a date. In Chrome each is called "Month Birthday", in Firefox only "Month"
+            row = list(under.get(e, ()))
+            for k in row:
+                if k in got: row += under.get(k, ()); q = got[k]; q['role'] in ('incrementor', 'textfield') and q['name'] and n['name'] not in q['name'] and q.update(name=f"{q['name']} {n['name']}")
         if n['role'] != 'cell': continue
         if n['value'] == n['name']: n['value'] = None
         some = [k for k in under.get(e, ()) if k in got and got[k]['role'] == 'cell' and got[k]['name']]  # a cell of several parts, a picture and a word: one thing for whoever looks
@@ -110,29 +119,37 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
         stack += [(k, depth, up) for k in reversed(under.get(e, ()))]
     return out
 WORDS = ('statictext', 'link', 'button', 'cell', 'column', 'option', 'switch', 'tab', 'checkbox', 'radiobutton', 'menubutton', 'menuitem', 'treeitem')
-def _flow(got, under):
+def _flow(got, under, off=(0, 0), secs=1.0):
     """A sentence with links in it: one text with the names of the links where they stand, and each link once more by itself, for it can be pressed. What only repeats the words of the thing it lies in is left out.
     With a field or a button in it the pieces stay as they are, each in its own place: the words beside a field are its name."""
-    mixed = set(); plain = lambda t: ' '.join((t or '').split())
+    mixed = set(); plain = lambda t: ' '.join((t or '').split()); loose = []; within = lambda k: got[k]['name'] or ' '.join(filter(None, (within(x) for x in under.get(k, ()) if x in got and x != k)))  # words in a font of their own are a thing of their own
     for e in reversed(list(got)):
         n = got[e]; flow = n.pop('flow', None); ks = [k for k in under.get(e, ()) if k in got]
         if not ks: continue
         if any(k in mixed or got[k]['role'] not in ('link', 'statictext', 'image') for k in ks): mixed.add(e)
         if flow:
             own = [k for k in under[e] if k not in got or got[k]['cls'] != '116']; parts = flow.split('\ufffc')
+            if e in mixed and len(own) == len(under[e]) == len(parts) - 1: loose += [(e, i, len('\ufffc'.join(parts[:i])) + bool(i) + len(p) - len(p.lstrip()), p.strip()) for i, p in enumerate(parts) if p.strip()]  # Firefox does not tell the words between the fields one by one
             if e in mixed or not flow.strip('\ufffc \n\xa0\u2022'): n['name'] = None
-            elif len(own) == len(parts) - 1: n['name'] = plain(''.join(a + b for a, b in zip(parts, [*((got[k]['name'] or '') if k in got else '' for k in own), ''])))[:2048].strip(' \u2022') or None
+            elif len(own) == len(parts) - 1: n['name'] = plain(''.join(a + b for a, b in zip(parts, [*(within(k) if k in got else '' for k in own), ''])))[:2048].strip(' \u2022') or None
         if n['name'] and e not in mixed and (flow or n['role'] in WORDS): name = plain(n['name']); under[e] = [k for k in under[e] if k in got and not (got[k]['role'] == 'statictext' and not any(x in got for x in under.get(k, ())) and plain(got[k]['name']) in name)]
+    more = {}
+    for (e, i, a, t), b in zip(loose, S.pieces([(e, a, a + len(t)) for e, _, a, t in loose], off, secs) if loose else ()):
+        if b and b[2] > 0: k = e[0], f'{e[1]}#{i}'; got[k] = {'role': 'statictext', 'name': plain(t), 'value': None, 'states': [], 'bounds': _box(b), 'available_actions': [], 'aid': None, 'cls': '116'}; more.setdefault(e, {})[i] = k
+    for e, ks in more.items(): old = under[e]; under[e] = [x for i in range(len(old) + 1) for x in (ks.get(i), old[i] if i < len(old) else None) if x]
 def _hollow(nodes):  # browsers build the tree of a page only once somebody asks, and answer meanwhile with a page that has no name, no address and nothing in it
     pages = [i for i, n in enumerate(nodes) if n['aid'] == 'RootWebArea']; return bool(pages) and not any(nodes[i]['name'] or nodes[i]['value'] or any(n['up'] == i for n in nodes) for i in pages)
 def _menu(h, s, limit, end, full):  # a menu tells its entries as part of the window it belongs to: those that lie where it lies
     tops = S.tops(h)
     if tops: return _walk(tops, h, limit, end, full, menus=True, keep=lambda n: n['role'] != 'window')
     out = Nodes(); l, t, r, u = s.x - 2, s.y - 2, s.x + s.w + 2, s.y + s.t + 2; lies = lambda n: (b := n['bounds'])['width'] > 0 and l <= b['x'] and t <= b['y'] and b['x'] + b['width'] <= r and b['y'] + b['height'] <= u
-    for v in S.stack():
-        if v.pid != s.pid or v.kind not in ('window', 'dialog', 'tool') or not (tops := S.tops(v.h)): continue
-        some = _walk(tops, v.h, limit, end, full, keep=lambda n: n['role'] in ('menu', 'menuitem', 'option', 'treeitem', 'cell', 'separator', 'button', 'textfield') and lies(n))
-        if len(some) > len(out): out = some
+    own = S.owner(h); all_ = [v for v in S.stack() if v.pid == s.pid and v.kind in ('window', 'dialog', 'tool')]; all_ = [v for v in all_ if v.h == own] or all_
+    for roles in (('menu', 'menuitem', 'separator'), ('menu', 'menuitem', 'option', 'treeitem', 'cell', 'separator', 'button', 'textfield')):  # GTK keeps the entries of an open menu below the word that opened it. Only without any the rest counts, for a toolbar may lie under the menu
+        for v in all_:
+            if not (tops := S.tops(v.h)): continue
+            some = _walk(tops, v.h, limit, end, full, menus='open' if len(roles) == 3 else False, keep=lambda n: n['role'] in roles and lies(n))
+            if len(some) > len(out): out = some
+        if any(n['role'] != 'separator' for n in out): break
     return out
 def tree(hwnd, limit=4000, secs=4.0, view='useful', full=False):
     """The controls of a window: ref_id, role, name, value, states, bounds, available_actions, depth, aid, cls, up (place of the parent in the list).
@@ -150,7 +167,7 @@ def tree(hwnd, limit=4000, secs=4.0, view='useful', full=False):
     r = asked(work)
     if not r and s.kind not in ('menu', 'hint'): r.append(_finish({'ref_id': None, 'role': 'window', 'name': s.title or None, 'value': None, 'states': [], 'bounds': _box(s.box), 'available_actions': [], 'aid': None, 'cls': s.cls, 'depth': 0, 'up': None}, full))  # it tells nothing of its controls
     if r and r[0]['role'] in ('window', 'dialog') and r[0]['depth'] == 0: r[0]['bounds'] = _box(s.box)  # without the shadow that some count in
-    r.took = time.monotonic() - start; return r
+    r.took = time.monotonic() - start; len(LONG) > 200 and LONG.clear(); LONG[h] = r.long; return r
 
 # ---- one control
 def _node(e, h, full=False, secs=1.0):
@@ -210,8 +227,49 @@ def inside(ref_id, secs=1.0, most=80):  # what lies in a control: the line to ty
     try: r = asked(lambda: _walk([e], h, max(most, 200), time.monotonic() + secs, everything=True, menus=True))
     except Eyes: return []
     return [n for n in r if not n['ref_id'] or n['ref_id'].element != e][:most]
+def entries(ref_id, secs=2.0):  # all the entries of a drop-down list, open or not and however many. Each can be pressed as it is, also far out of sight
+    e, h = _find(ref_id); end = time.monotonic() + secs
+    def work():
+        level, out = [e], []
+        for _ in range(4):
+            r = S.look(level, False, max(.05, end - time.monotonic()), (0, 0), True); kids = []
+            for x, (n, ks) in zip(level, r):
+                if n and x != e and n['role'] in ('menuitem', 'option', 'listitem', 'treeitem', 'cell') and n['name']: out.append((x, n))
+                elif n: kids += S.all_in(x) if n.get('long') and n.get('n', 0) < 5000 and hasattr(S, 'all_in') else ks
+            level = kids
+            if not level: break
+        return out
+    try: r = asked(work)
+    except Eyes: return []
+    for x, n in r: [n.pop(k, None) for k in ('ifs', 'n', 'long', 'flow')]; n.update(ref_id=_ref(x, h), depth=0, up=None, closed=True, bounds=_box((0, 0, 0, 0)), states=[s for s in n['states'] if s != 'offscreen']); _finish(n, False)
+    return [n for _, n in r]
+LONG = {}  # the long lists of each window, as they were met when it was read last
+def far(hwnd, secs=2.0):  # what lies in the long lists of a window that was just read, out of sight as well: [node]. act(ref, 'show') brings one into sight
+    if not hasattr(S, 'named_in'): return []
+    h = _handle(hwnd)
+    try: return [{'ref_id': _ref(x, h), 'role': 'cell', 'name': n[:2048], 'value': None, 'states': ['offscreen'], 'bounds': _box((0, 0, 0, 0)), 'available_actions': ['ScrollTo'], 'aid': None, 'cls': '', 'depth': 0, 'up': None} for e in LONG.get(h, ())[:3] for x, n in asked(S.named_in, e, secs)]
+    except Eyes: return []
 def find(hwnd, name, secs=2.0, most=12, by='Name'):  # the controls of a window with exactly this name, upper and lower case alike
     q = name.lower(); return [{**n, 'up': None, 'depth': 0} for n in tree(hwnd, secs=secs) if (n['ref_id'] or n['aid'] == 'RootWebArea') and (n['name' if by == 'Name' else 'aid'] or '').lower() == q][:most]
+def entry(hwnd, names, secs=1.5):
+    """The entry of a menu that nobody has opened: NAMES from the word in the bar down to its own. Programs here let it be pressed as it is, which takes neither the mouse nor any unfolding. None when there is no such thing, or when it is switched off: many a program looks only when the menu is opened at what can be used now"""
+    import pc_hands_else as hands
+    h = _handle(hwnd); bare = lambda s: (m[1] if (m := KEYS_BEHIND.match(s or '')) else s or '').lower().rstrip(' .\u2026')
+    def work():
+        if not getattr(S, 'presses', lambda h: True)(h): return None
+        at = next((e for e, n in hands.bar(h) if bare(n['name']) == bare(names[0])), None); n = None
+        for name in names[1:]:
+            kids = S.look([at], False, secs, (0, 0), True)[0][1] if at else []; at = None
+            for _ in range(2):  # some put another one in between that has no name
+                r = S.look(kids, False, secs, (0, 0), True) if kids else []; hit = next(((e, m) for e, (m, _) in zip(kids, r) if m and m['role'] != 'separator' and bare(m['name']) == bare(name)), None)
+                if hit: at, n = hit; break
+                kids = [k for m, ks in r if m and not m['name'] for k in ks]
+            if not at: return None
+        return at, n
+    try: got = asked(work)
+    except Eyes: return None
+    if not got or not got[1] or 'disabled' in got[1]['states'] or not got[1]['available_actions']: return None
+    e, n = got; n.pop('ifs', None); n.pop('n', None); n.pop('long', None); n.pop('flow', None); n.update(ref_id=_ref(e, h), depth=0, up=None, closed=True, bounds=_box((0, 0, 0, 0))); return _finish(n, False)
 def where(ref_id, secs=1.0):
     e, h = _find(ref_id); b = asked(S.box, e, S.shift(h))
     if not b: raise Eyes('STALE_REF', SAYS['STALE_REF'])

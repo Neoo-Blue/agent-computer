@@ -1,0 +1,8 @@
+<!doctype html><title>Form of all kinds</title><body style="font:14px sans-serif">
+<p><label>Date <input type=date></label> <label>Both <input type=datetime-local></label></p>
+<p><label>Month <input type=month></label> <label>Volume <input type=range min=0 max=50 value=10></label> <label>Count <input type=number value=3></label></p>
+<p><label>Town <input list=t><datalist id=t><option>Oslo<option>Bergen</datalist></label> <label>Password <input type=password></label></p>
+<p><label>Many <select multiple size=3><option>one<option>two<option>three</select></label></p>
+<div role=combobox aria-label="Fruit" aria-expanded=false tabindex=0 onclick="b.hidden=!b.hidden" style="border:1px solid;width:90px">Apple</div><ul id=b role=listbox hidden><li role=option tabindex=0 onclick="this.parentNode.previousElementSibling.textContent=this.textContent;b.hidden=true">Apple<li role=option tabindex=0 onclick="this.parentNode.previousElementSibling.textContent=this.textContent;b.hidden=true">Pear</ul>
+<button onclick="out.textContent=[...document.querySelectorAll('input,select')].map(x=>x.type=='password'?x.value.length:x.multiple?[...x.selectedOptions].map(o=>o.text).join('+'):x.value).join(' ; ')+' ; '+document.querySelector('[role=combobox]').textContent">Tell</button> <button onclick="out.textContent=confirm('Really do it?')">Ask me</button> <button onclick="out.textContent=prompt('Your name?')">Prompt</button>
+<p id=out>nothing yet</p></body>

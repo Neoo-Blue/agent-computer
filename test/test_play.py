@@ -117,6 +117,6 @@ check('numbers are read by their signs', not wrong and len(asked) < 12, f'{wrong
 w = Maze(3, 0); g = Y.Gatherer(w, (255, 255, 0), (230, 230, 230), [], (20, 20, 200), keys='a d w s'); check('other keys than the arrows', set(g.keys.values()) == set('adws'), g.keys)
 g.round(); g.colours(good=(230, 230, 230)); g.round(); check('its colours can be changed while it plays', g.ground is not None and not g.anew)
 g = Y.Gatherer(w, (255, 255, 0), (230, 230, 230)); check('without a word about walls nothing is one, but what is in the way', g.walled)
-r = Y.Road(); r.see = lambda p: .25; r.then = lambda v: v + .5; check('what a road says can be changed on its way', r(None) == .75)
+r = Y.Road(); r.see = lambda p: .25; r.then = lambda v: v + .5; check('what a road says can be changed on its way', r(np.zeros((40, 60, 3), np.uint8)) == .75)
 
 print('all right' if not bad else f'{len(bad)} wrong: {bad}'); sys.exit(bool(bad))

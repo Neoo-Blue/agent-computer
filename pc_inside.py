@@ -133,9 +133,38 @@ def registered(name):
     except OSError: return False
 DOORS = {}  # asked again and again, and the folder of a large program holds twenty thousand files
 def doors(exe):
-    if not WIN or not exe: return []
-    if str(exe) not in DOORS: DOORS[str(exe)] = _doors(exe)
+    if not exe: return []
+    if str(exe) not in DOORS:
+        try: DOORS[str(exe)] = (_doors if WIN else doors_mac if sys.platform == 'darwin' else doors_linux)(exe)
+        except (OSError, ValueError): return []
     return DOORS[str(exe)]
+def doors_mac(exe):  # its dictionary for AppleScript, and the commands that lie in it
+    app = next((p for p in pathlib.Path(exe).parents if p.suffix == '.app'), None); out = []
+    if not app: return out
+    import plistlib
+    try: about = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+    except (OSError, ValueError, plistlib.InvalidFileException): about = {}
+    if about.get('NSAppleScriptEnabled') in (True, 'YES', 'true', 1) or about.get('OSAScriptingDefinition'): out.append(f"its own words, the fastest way for much at once: osascript -e 'tell application \"{app.stem}\" to ..' (sdef \"{app}\" lists them all)")
+    mine = [p for d in ('Contents/Helpers', 'Contents/SharedSupport/bin', 'Contents/Resources/bin', 'Contents/Resources/app/bin', 'Contents/MacOS') if (app / d).is_dir() for p in sorted((app / d).iterdir()) if p.is_file() and os.access(p, os.X_OK) and str(p) != str(exe) and not re.search(r'crash|update|helper|report|\.(dylib|so)$', p.name, re.I)]
+    if mine: out.append('commands that come with it: ' + ', '.join(map(str, mine[:6])))
+    return out
+def doors_linux(exe):  # what else its entry in the menu can start, its page in the manual, and the name under which it takes orders on the bus
+    import pc_linux as S, shlex; exe = os.path.realpath(exe); out, ways, names = [], [], {pathlib.Path(exe).stem}
+    if re.match(r'(python|perl|ruby|java|node|gjs|bash|dash|sh|mono)[\d.]*$', os.path.basename(exe)): return []  # that is who reads the program, not the program
+    for _, f in S.apps():
+        g, _own = S.aimed(f)
+        if not g or os.path.realpath(g) != exe and not (os.path.dirname(exe) not in ('/usr/bin', '/bin', '/usr/local/bin') and os.path.dirname(os.path.realpath(g)) == os.path.dirname(exe)): continue
+        names.add(os.path.basename(g)); t = open(f, encoding='utf-8', errors='replace').read()
+        for part in re.split(r'^\[Desktop Action [^\]]+\]\s*$', t, flags=re.M)[1:]:
+            d = dict(re.findall(r'^(Name|Exec)\s*=\s*(.*?)\s*$', part.split('\n[')[0], re.M)); line = re.sub(r'\s*%[a-zA-Z]', '', d.get('Exec', ''))
+            if line and len(shlex.split(line)) > 1: ways.append(f"{line} ({d.get('Name', '')})")
+    if ways: out.append('it also starts with: ' + ', '.join(dict.fromkeys(ways[:9])))
+    pages = [n for n in sorted(names) if any(next(pathlib.Path(d).glob(f'man1/{n}.1*'), None) for d in ('/usr/share/man', '/usr/local/share/man'))]
+    if pages: out.append(f'what it can do from the shell: man {pages[0]}')
+    at = [n for n in S.names_on() if not n.startswith((':', 'org.freedesktop.DBus'))]; who = S.session().ask([('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'GetConnectionUnixProcessID', 's', (n,)) for n in at], 1)
+    bus = [n for n, r in zip(at, who) if r and os.path.realpath(S.file(r[0]) or '/') == exe]
+    if bus: out.append(f'takes orders on the session bus as {", ".join(bus[:4])}: gdbus introspect --session --dest {bus[0]} --object-path / --recurse')
+    return out
 def _doors(exe):
     exe = pathlib.Path(exe); out = []; names = servers().get(exe.name.lower(), []); app = [n for n in names if re.search(r'\.application$', n, re.I)] or [n for n in dict.fromkeys(x.split('.')[0] + '.Application' for x in names) if registered(n)]
     if app: out.append('its own words, the fastest way for much at once: ' + ', '.join(f'Dispatch("{n}")' for n in app[:3]) + ' in pc py')

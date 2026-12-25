@@ -1,6 +1,6 @@
 # Drives real programs on a real desktop through the installed pc command, and checks what truly happened (files, not messages).
 import json, os, pathlib, subprocess, sys, tempfile, time
-sys.stdout.reconfigure(encoding='utf-8'); os.environ['PC_TIME'] = '1'; HOME = pathlib.Path.home(); BIN = HOME / '.pc' / 'bin'; PC = str(BIN / ('pc.exe' if sys.platform == 'win32' else 'pc')); T = pathlib.Path(tempfile.mkdtemp()); bad = []
+sys.stdout.reconfigure(encoding='utf-8'); os.environ['PC_TIME'] = '1'; HOME = pathlib.Path.home(); BIN = HOME / '.pc' / 'bin'; PC = os.environ.get('PC') or str(BIN / ('pc.exe' if sys.platform == 'win32' else 'pc')); T = pathlib.Path(tempfile.mkdtemp()); bad = []; NOTE = 'notepad' if sys.platform == 'win32' else 'text editor'
 def pc(*a, stdin=None, secs=40):
     s = time.time(); r = subprocess.run([PC, *a], input=stdin, capture_output=True, encoding='utf-8', errors='replace', timeout=secs); t = time.time() - s
     print(f"  $ pc {' '.join(a)[:100]}  [{t:.2f} s, exit {r.returncode}]\n    " + (r.stdout + r.stderr).strip().replace('\n', '\n    ')[:1500], flush=True); return r, t
@@ -38,12 +38,12 @@ def web():
     code = 'new_tab("https://example.com")\nwait_for_load()\nprint(js("document.title"), "|", js("navigator.platform"), "|", js("navigator.userAgentData.platform"))\n'
     r, _ = pc('web', stdin=code); check('browser: opened a page and read it', 'Example Domain' in r.stdout); pc('web-as', 'mac'); r, _ = pc('web', stdin=code); check('websites are told Mac', 'macOS' in r.stdout); pc('web-as', 'real')
 def popup():
-    pc('open', 'notepad'); pc('see', 'notepad', 'Text Editor'); log = T / 'popup.log'; read = lambda: log.read_text('utf-8') if log.exists() else ''
-    show = lambda *a: (subprocess.Popen([sys.executable, str(pathlib.Path(__file__).with_name('popup.py')), str(log), *a]), time.sleep(2.5))
-    show('Software Update', 'A new version is available.', 'Install now', 'Remind me later'); r, t = pc('type', 'notepad', 'still writing'); time.sleep(.5)
-    check(f'an update popup is refused by itself ({t:.1f} s with the step)', read().strip() == 'Remind me later'); r, _ = pc('see', 'notepad', 'still'); check('and the step went through', 'still writing' in r.stdout)
-    show('Notes', 'Save changes before closing?', 'Save', "Don't save", 'Cancel'); pc('type', 'notepad', ' more'); time.sleep(.5); check('a question about saving is left alone', read().strip() == 'Remind me later')
-    show('Software Update', 'You have unsaved work.', 'Restart now', 'Close'); pc('type', 'notepad', ' again'); time.sleep(.5); check('an update window that speaks of unsaved work is left alone', read().strip() == 'Remind me later'); show('Music', 'Log in to listen.', 'Log in', 'Cancel'); pc('type', 'notepad', ' x'); time.sleep(.5); check("another program's own window is left alone", read().strip() == 'Remind me later'); r, _ = pc('popups'); check('only the first was closed', r.stdout.count('pressed') == 1)
+    pc('open', NOTE); pc('see', NOTE); log = T / 'popup.log'; read = lambda: log.read_text('utf-8') if log.exists() else ''
+    show = lambda *a: (subprocess.Popen(['/usr/bin/python3' if sys.platform == 'linux' else sys.executable, str(pathlib.Path(__file__).with_name('popup.py')), str(log), *a]), time.sleep(2.5))
+    show('Software Update', 'A new version is available.', 'Install now', 'Remind me later'); r, t = pc('type', NOTE, 'still writing'); time.sleep(.5)
+    check(f'an update popup is refused by itself ({t:.1f} s with the step)', read().strip() == 'Remind me later'); r, _ = pc('see', NOTE, 'still'); check('and the step went through', 'still writing' in r.stdout)
+    show('Notes', 'Save changes before closing?', 'Save', "Don't save", 'Cancel'); pc('type', NOTE, ' more'); time.sleep(.5); check('a question about saving is left alone', read().strip() == 'Remind me later')
+    show('Software Update', 'You have unsaved work.', 'Restart now', 'Close'); pc('type', NOTE, ' again'); time.sleep(.5); check('an update window that speaks of unsaved work is left alone', read().strip() == 'Remind me later'); show('Music', 'Log in to listen.', 'Log in', 'Cancel'); pc('type', NOTE, ' x'); time.sleep(.5); check("another program's own window is left alone", read().strip() == 'Remind me later'); r, _ = pc('popups'); check('only the first was closed', r.stdout.count('pressed') == 1)
     page = "data:text/html,<title>shop</title><div style='position:fixed;bottom:0'>We use cookies <button onclick=document.title='accepted'>Accept all</button><button onclick=document.title='rejected'>Reject all</button></div>"
     r, _ = pc('web', stdin=f'new_tab({page!r})\nwait_for_load()\nprint("TITLE", js("document.title"))\n'); check('cookies are refused on a page', 'rejected' in r.stdout)
 def shelf():  # learned on one computer, there on the next. On a shelf for tests, not the public one
