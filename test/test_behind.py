@@ -1,0 +1,39 @@
+"""Menus that lie behind a button, as the programs of GNOME have them: what is in them is read without opening one, from trees made up here after gedit (GTK 3) and GNOME Text Editor (GTK 4).
+And the arrow at the end of a line, the only sign that more lies behind it in GTK 3. Runs anywhere"""
+import importlib.util, os, pathlib, sys, tempfile, types; sys.stdout.reconfigure(encoding='utf-8')
+import numpy as np
+from PIL import Image, ImageDraw
+os.environ['PC_HOME'] = tempfile.mkdtemp(); os.environ['PC_NATIVE'] = 'off'; root = pathlib.Path(__file__).parents[1]; sys.path.insert(0, str(root)); bad = []
+def check(name, ok, more=''): print('ok   ' if ok else 'WRONG', name, '' if ok else more); ok or bad.append(name)
+def tree(*rows):  # (depth, role, name) one below the other -> {element: (role, name, [its children])}
+    all_, up = {}, []
+    for i, (d, role, name) in enumerate(rows):
+        all_[i] = role, name, []; del up[d:]
+        if up: all_[up[-1]][2].append(i)
+        up.append(i)
+    return all_
+FOUR = tree((0, 'window', 'Text Editor'), (1, 'button', 'Open'), (2, 'button', 'Open'), (1, 'button', ''), (2, 'button', 'View'), (3, 'menu', ''), (4, 'group', ''), (5, 'menuitem', 'Line Numbers'), (5, 'menuitem', 'Save As\u2026'), (6, 'statictext', 'Shift+Ctrl+S'), (5, 'menuitem', 'Spaces Per Tab'),
+            (4, 'group', ''), (5, 'menuitem', 'Spaces Per Tab'), (5, 'menuitem', '2'), (5, 'menuitem', '4'))
+THREE = tree((0, 'window', 'gedit'), (1, 'switch', 'Menu'), (1, 'group', ''), (2, 'button', 'New Window'), (2, 'button', 'View'), (1, 'button', 'New tab (Ctrl+T)'))
+S = types.ModuleType('stand_in'); S.T = FOUR; S.FOLDS = {3: 5}
+S.there = lambda h: True; S.shift = lambda h: (0, 0); S.folds = lambda h, es: {e: m for e, m in S.FOLDS.items() if e in es}
+S.look = lambda es, *a: [({'role': S.T[e][0], 'name': S.T[e][1], 'states': [], 'bounds': {'x': 0, 'y': 9 * e, 'width': 90, 'height': 9}, 'available_actions': [], 'value': None}, S.T[e][2]) for e in es]
+sys.modules['pc_mac'] = sys.modules['pc_linux'] = S; import pc_eyes_else as E
+def buttons(t): return [E._finish({'role': r, 'name': n or 'View', 'states': [], 'bounds': {'x': 0, 'y': 0, 'width': 30, 'height': 30}, 'ref_id': E._ref(e, 1)}, True) for e, (r, n, _) in t.items() if r in ('button', 'switch')]
+got = E.behind(1, buttons(FOUR)); rows = [(n['name'], n['keys'], up) for n, up in got[0][1]] if got else []
+check('what lies behind a button of GTK 4, with its keys and with the page behind one of its entries', rows == [('Line Numbers', None, []), ('Save As\u2026', 'Shift+Ctrl+S', []), ('Spaces Per Tab', None, []), ('2', None, ['Spaces Per Tab']), ('4', None, ['Spaces Per Tab'])], str(rows))
+S.T, S.FOLDS = THREE, {1: 2}; bs = buttons(THREE); got = E.behind(1, bs); rows = [n['name'] for n, _ in got[0][1]] if got else []
+check('and behind one of GTK 3', got and got[0][0]['name'] == 'Menu' and rows == ['New Window', 'View'], str(rows))
+check('keys that stand in the name of a button', [(b['name'], b['keys']) for b in bs if b['name'].startswith('New tab')] == [('New tab', 'Ctrl+T')], str(bs))
+n = {'role': 'button', 'name': '', 'available_actions': []}; E._whole(3, n, {4: {'role': 'button', 'name': 'View', 'available_actions': ['Click']}}, {3: [4]}); check('a button in a button is one that unfolds something', (n['role'], n['name'], n['available_actions'], n['own']) == ('menubutton', 'View', ['Click'], 4), str(n))
+
+s = importlib.util.spec_from_file_location('pc', str(root / 'pc.py')); pc = importlib.util.module_from_spec(s); s.loader.exec_module(pc)
+def line(draw, w=220, h=30, back=250, ink=60):  # the last piece of a line of a menu, as the screen gives it
+    im = Image.new('RGB', (w, h), (back,) * 3); draw(ImageDraw.Draw(im), w, h, (ink,) * 3)
+    def region(x, y, a, b): return np.dstack([np.asarray(im)[y:y + b, x:x + a, ::-1], np.zeros((b, a), np.uint8)]).tobytes()
+    pc.H = types.SimpleNamespace(region=region); return pc.arrow_at_end({'bounds': {'x': 0, 'y': 0, 'width': w, 'height': h}})
+arrow = lambda d, w, h, c: d.polygon([(w - 18, h // 2 - 5), (w - 12, h // 2), (w - 18, h // 2 + 5)], fill=c); open_ = lambda d, w, h, c: d.line([(w - 18, h // 2 - 5), (w - 13, h // 2), (w - 18, h // 2 + 5)], fill=c, width=2)
+SIGNS = {'a full arrow': (arrow, True), 'an open one': (open_, True), 'nothing': (lambda *a: None, False), 'its keys': (lambda d, w, h, c: d.text((w - 50, 8), 'Ctrl+S', fill=c), False), 'a box': (lambda d, w, h, c: d.rectangle([w - 22, 9, w - 11, 20], outline=c), False),
+         'a tick': (lambda d, w, h, c: d.line([(w - 22, 15), (w - 18, 20), (w - 11, 9)], fill=c, width=2), False), 'an arrow that points down': (lambda d, w, h, c: d.polygon([(w - 24, 12), (w - 12, 12), (w - 18, 18)], fill=c), False), 'a long name': (lambda d, w, h, c: d.rectangle([20, 12, w - 8, 18], fill=c), False)}
+wrong = [(k, b) for k, (f, want) in SIGNS.items() for b in (250, 40) if line(f, back=b, ink=60 if b > 99 else 230) != want]; check(f'the arrow at the end of a line, on light and on dark, and {len(SIGNS) - 2} other things that are none', not wrong, str(wrong))
+print('all right' if not bad else f'{len(bad)} wrong: {bad}'); sys.exit(bool(bad))

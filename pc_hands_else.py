@@ -98,6 +98,7 @@ def grow(h):  # makes a window as large as the screen. What it was before, to pu
 def back(h, p):
     if S.there(h): S.show(h, 'back'); time.sleep(.05); S.place(h, *p)
 def room(h=None): return S.room(h)
+def beyond(x, y): return not any(a <= x < a + c and b <= y < b + d for a, b, c, d in S.screens())  # on no screen at all: the pointer would stop at the edge, and press what lies there
 def into_sight(h):  # of which a part lies beyond the edge of the screen: wholly to where it can be seen and pressed. False when it is there already
     a, b, c, d = frame(h); x, y, w, t = room(h)
     if not c or a >= x - 1 and b >= y - 1 and a + c <= x + w + 1 and b + d <= y + t + 1 or S.big(h): return False
@@ -314,6 +315,9 @@ def names_of(c): *m, last = c.lower().split('+') if not c.endswith('+') else [c.
 AWAY = {'cmd+q', 'cmd+tab', 'cmd+h', 'cmd+alt+escape', 'cmd+alt+h'} if MAC else {'alt+f4', 'alt+tab', 'alt+escape', 'ctrl+escape', 'ctrl+alt+delete', 'ctrl+alt+backspace', 'win+l', 'ctrl+alt+l'}  # they take the program away from the work, or close it
 NEVER = {'control+cmd+q', 'cmd+shift+q'} if MAC else {'win+l', 'ctrl+alt+l', 'ctrl+alt+delete', 'ctrl+alt+backspace'}  # they lock the computer or end everything, and only the person can open it again
 def among(c, those): c = same(c); return any(names_of(c) == names_of(x) for x in those)
+def to_desktop(c):  # a shortcut that the desktop keeps for itself: in Xfce ctrl+f12 leads to the twelfth workspace, and no window ever gets it
+    if not hasattr(S, 'grabbed') or among(c, AWAY) or not re.search(r'\+|^f\d+$', c.lower()): return False
+    q = combo(c); return bool(q) and S.grabbed(q[1], q[0])
 def chord(c):  # keys for the system itself, whichever window is in front: win+e, volumeup
     q = combo(c)
     if q is None: raise Fail(f'there is no key called "{c}"')
@@ -410,9 +414,9 @@ class Was(dict): pass
 def kept(most=200_000_000, secs=1.0): k = S.kept(most, secs); return None if k is None else Was(k)  # everything on the clipboard, or None when it cannot be kept whole
 def put(things): return S.lay(dict(things)) if things else S.clear()
 def free_board(most=0): pass  # nobody can hold it here
-def paste(h, text, arrived=None, secs=.8, refused=None, same=None):  # False: not possible without losing what is on the clipboard
+def paste(h, text, arrived=None, secs=.8, refused=None, same=None, more=None):  # False: not possible without losing what is on the clipboard. MORE: the same in other forms as well, {kind: bytes}
     was = kept(); text = text.replace('\r\n', '\n')
-    if was is None or not S.lay({**S.as_text(text), **S.SECRETLY}): return False
+    if was is None or not S.lay({**S.as_text(text), **(more or {}), **S.SECRETLY}): return False
     try:
         n = S.handed(h)
         if not press(h, 'ctrl+shift+v' if not MAC and re.search('term|konsole|kitty|alacritty', cls(h).lower()) else 'ctrl+v'): return False
@@ -424,7 +428,7 @@ def paste(h, text, arrived=None, secs=.8, refused=None, same=None):  # False: no
             if got and calm > 2 and now - got > (.5 if arrived else .06): break  # it has it, whatever it made of it
             if t > (secs if arrived else 1.2) and calm > 6 and not got or t > 12: break
     finally: put(was)
-    return True
+    return 'taken' if got else True
 class Lent:  # the clipboard for several texts one after the other: kept once and put back once. What the person copies meanwhile is what they get back
     def __init__(s): s.was = s.mine = None; s.at = 0
     def put(s, text):  # False: not possible without losing what is on it
@@ -536,7 +540,7 @@ def bar(h):  # [(element, node)] of the words in the menu bar, looked for from t
         if m := next((k for n, k in r if n and n['role'] == 'menubar' and k and n['bounds']['width']), None): return [(e, n) for e, (n, _) in zip(m, S.look(m, True, 1, S.shift(h))) if n and n['name']]
         level = [k for n, ks in r if n and n['role'] not in ('document', 'table', 'outline', 'list', 'toolbar', 'textfield') for k in ks][:300]
     return []
-def menus(h, deep=3):  # what is in the menus of a program, without opening them: [(text, [what is below])]. Behind a tab its shortcut, as Windows writes it
+def menus(h, deep=7):  # what is in the menus of a program, without opening them: [(text, [what is below])]. Behind a tab its shortcut, as Windows writes it. Qt lays one without a name between a word and its entries: three floors of a menu are six there
     if hasattr(S, 'menus'): return S.menus(h)
     try:
         top = bar(h); out = [(n['name'], []) for _, n in top]; level = [(e, o[1]) for (e, _), o in zip(top, out)]

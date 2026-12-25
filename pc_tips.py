@@ -1,5 +1,13 @@
 """What is worth knowing about a program before the first step, found out by agents at work and tried again before it was written down here. pc know APP shows it.
 Only what cannot be seen in the program itself, or what cost somebody time. Nothing is taken from strangers: whoever wants to add something sends a change to this file."""
+SAME = {  # programs that are the same on every system, by what their name begins with
+ 'libreoffice-writer': [
+  'A new table has no lines that print unless its style is chosen in the same window: click "Default Table Style" before click "Insert". For one that is there already: the cursor in it, click "AutoFormat Styles...", wait "AutoFormat", click "Default Table Style", click "OK".'],
+}
+LINUX = {
+ 'gimp': [
+  '''pc in gimp <<'E' .. E does Script-Fu in its open window, in a fraction of a second. Ready there, in GIMP 2 and 3 alike: (new 800 600 '(0 0 139)) makes a picture in that colour and shows it, (words "Hello" 200 '(255 255 255)) puts text into the middle, 200 pixels high (behind that X Y: with its upper left corner there), (export "/path.png") writes the whole picture as it is seen. img and layer are the picture that was opened last and its layer, names stay from piece to piece, and a mistake is told with its place. pc look gimp shows what came of it.'''],
+}
 TIPS = {
  'blender': [
   "Python in its open window: pc in blender <<'E' .. E. Names stay from piece to piece, and bpy, bmesh, np, math, Vector are there. show() draws the window in the middle of a piece; view(turn=20, up=15, far=8, at=(0, 0, 1), shading=\"MATERIAL\", bare=True) turns the 3D view, bare without grid, handles and panels; whole() lets it fill the window; empty() clears the scene.",

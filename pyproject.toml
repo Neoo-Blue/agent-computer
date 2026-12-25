@@ -10,6 +10,7 @@ requires-python = ">=3.12"
 dependencies = [
   "pillow",
   "numpy",
+  "pypdfium2",
   "rapidocr; sys_platform == 'linux'",
   "onnxruntime; sys_platform == 'linux'",
   "pywin32; sys_platform == 'win32'",
@@ -30,4 +31,4 @@ pc = "pc_go:start"
 version = { attr = "pc.VERSION" }
 
 [tool.setuptools]
-py-modules = ["pc", "pc_go", "pc_eyes", "pc_hands", "pc_draw", "pc_web", "pc_lanes", "pc_show", "pc_look", "pc_tips", "pc_system", "pc_live", "pc_learn", "pc_play", "pc_sight", "pc_inside", "pc_own", "pc_again", "pc_past", "pc_board", "pc_mind", "pc_blocks", "pc_eyes_else", "pc_hands_else", "pc_linux", "pc_mac", "pc_blender", "pc_agents", "pc_mcp"]
+py-modules = ["pc", "pc_go", "pc_eyes", "pc_hands", "pc_draw", "pc_web", "pc_lanes", "pc_show", "pc_look", "pc_tips", "pc_system", "pc_live", "pc_learn", "pc_play", "pc_sight", "pc_inside", "pc_own", "pc_again", "pc_past", "pc_save", "pc_board", "pc_mind", "pc_blocks", "pc_eyes_else", "pc_hands_else", "pc_linux", "pc_mac", "pc_blender", "pc_gimp", "pc_agents", "pc_mcp"]

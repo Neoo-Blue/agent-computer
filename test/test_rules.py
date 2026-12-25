@@ -127,6 +127,30 @@ m.ready_for({}); check('return waits until Save is on', len(asked_), 3); m.WIN, 
 # what goes to a search engine: no people, no companies, no numbers, no files; but every word of the program and all that everybody knows
 for w_, want_ in [('write to Maria Novak, 0171 5550199, about C:\\clients\\offer 2026.docx and play tetris', 'write to , about and play tetris'), ('Send Maria the invoice as PDF', 'Send the invoice as PDF'), ('write a letter to Mr. Novak about the rent', 'write a letter to about the rent'), ('make a table for Acme Holdings GmbH with sums', 'make a table for with sums'), ('invite J. Smith to the meeting on Monday', 'invite to the meeting on Monday'), ('a biography of Ludwig van Beethoven with pictures', 'a biography of with pictures'), ('Maria Novak gets a birthday card', 'gets a birthday card'), ('type "Dear Anna, see you soon" and make it bold', 'type and make it bold'), ('给王小明写一封信，并导出为PDF', '给 写一封信，并导出为PDF'), ('mail offer@example.com a price of $4,500', 'mail a price of'), ('把合同.pdf转成图片', '转成图片'), ('open report.pdf and turn a page', 'open and turn a page'),
     *[(x, x) for x in ('export to PDF', 'translate the page to German', 'insert a Gantt chart', 'use the Solver to find the best price', 'Export a trusted root certificate as DER file', 'draw a picture from an SVG with the mouse and save as png', 'record a macro with Python', 'convert Celsius to Fahrenheit', 'open Google Drive', '给高级选项加边框', '把文档导出为PDF', 'Create a new sheet. Then Format it as currency', 'mail merge for Excel')]]: check(f'to a search engine: {w_[:50]}', m.for_everybody(w_), want_)
+# one name in several menus: the nearer one is meant, and where two are equally near nobody can say
+was_ = m.map_of, m.key_of; it_ = lambda n, *up: [n, 'menuitem', [[u, 'menuitem'] for u in up], '', '']; m.key_of = lambda w: 'letters'
+m.map_of = lambda k: {'items': {'styles > title': it_('Title', 'Styles'), 'insert > field > title': it_('Title', 'Insert', 'Field'), 'table > rows': it_('Rows', 'Table'), 'select > rows': it_('Rows', 'Select'), 'bold': it_('Bold', 'Format')}}
+for n_, want_ in (('Title', 'Styles > Title'), ('Insert > Field > Title', 'Insert > Field > Title'), ('Rows', 'Rows'), ('Bold', 'Bold'), ('Italic', 'Italic')): check(f'"{n_}" means', m.known_as({}, n_), want_)
+m.map_of, m.key_of = was_
+# the name of a program may have several words, and not everybody puts them in quotes
+was_ = m.start_apps, m.NAT; m.start_apps, m.NAT = lambda *a: [{'name': n} for n in ('LibreOffice Writer', 'LibreOffice', 'Files', 'Google Chrome')], True
+for a_, want_ in ((['libreoffice', 'writer', 'a', 'title'], ['libreoffice writer', 'a', 'title']), (['Google', 'Chrome'], ['Google Chrome']), (['libreoffice', 'write', 'a', 'letter'], ['libreoffice', 'write', 'a', 'letter']), (['files', 'copy'], ['files', 'copy']), (['gimp'], ['gimp'])): check(' '.join(a_), m.in_words(a_), want_)
+m.start_apps, m.NAT = was_
+# code for the open GIMP: what is wrong is told with its place, and what a piece has named is there for the next one
+import json, pc_gimp as G_, tempfile
+for c_, want_ in (('(a (b))', None), ('(a "(" #\\) ; )\n)', None), ('(a\n(b)', '1 closing bracket missing: the one that was opened in line 1 is never closed'), ('(a)\n)', 'one closing bracket too many in line 2'), ('(a)\n(b "c)', 'the text that begins in line 2 has no closing "')): check('brackets of ' + c_.replace('\n', ' '), G_.level(c_), want_)
+check('its expressions one by one', G_.pieces("(a b) 'c (d \"e)\") ; f\n(g)"), ['(a b)', "'c", '(d "e)")', '(g)'])
+def gimp_(end, names='', said='', sent=[]):  # what GIMP would write
+    def send(way, code): p = code.split('open-input-file "')[1].split('.scm"')[0]; sent.append(open(p + '.scm').read()); [open(p + x, 'w').write(t) for x, t in (('.said', said), ('.names', '(define x \'3)\n' * G_.OWN + names), ('.end', end + '\n'))]; return True
+    return send
+box_ = tempfile.mkdtemp(); go_ = lambda code, *a: G_.done(gimp_(*a), code, box_, 7, lambda: True, lambda: None); before_ = G_.count(G_.FIRST)
+check('what it says and the value', go_('(define a 5) (list a)', '(5)', "(define a '5)\n(define f #<port>)\n", 'hello\n'), (True, 'hello\n(5)')); check('the names go along', go_('(b)', '#t'), (True, '')); check('they stand before the next piece', "(define a '5)" in gimp_.__defaults__[2][1] and '#<' not in gimp_.__defaults__[2][1], True)
+check('the third expression was wrong', go_('(a)\n(b)\n(c 1)', f'("pc-no" {before_ + 3} "eval: unbound variable:" c)'), (False, 'expression 3 ("(c 1)"): eval: unbound variable: c\nWhat stands before it is done, and all names are still there. Send only the rest anew, put right'))
+check('one that takes nothing', G_.done(lambda *a: False, '(a)', box_, 7, lambda: True, lambda: None), (None, ''))
+# notes come with the programs that they are for, wherever these run
+was_ = m.SYS, m.WIN
+for s_, app_, want_ in (('linux', 'gimp', 'pc in gimp'), ('linux', 'gimp-2.10', 'pc in gimp'), ('mac', 'gimp', ''), ('mac', 'libreoffice-writer', 'Default Table Style'), ('linux', 'excel', ''), ('windows', 'excel', 'Whole tables')): m.SYS, m.WIN = s_, s_ == 'windows'; t_ = ' '.join(m.tips_for(app_)); check(f'notes for {app_} on {s_}', want_ in t_ and bool(t_) == bool(want_), True)
+m.SYS, m.WIN = was_
 # the second function of a name takes the place of the first one without a word
 import ast, collections, pathlib as _p
 for f_ in sorted(_p.Path(__file__).resolve().parent.parent.glob('pc*.py')):

@@ -27,7 +27,7 @@ def leads_on(title, items, alone=False):
     """The button that leads past this window. ITEMS: its controls as {name, role, states}. ALONE: the program shows nothing else yet, so what closes this window may end it. ->
     (button or None, [boxes to be unticked before], why not)"""
     said = ' . '.join([str(title or ''), *(str(c.get('name') or '') for c in items)]); states = lambda c: c.get('states') or []; able = [c for c in items if c.get('name') and 'disabled' not in states(c) and 'offscreen' not in states(c)]
-    fields = [c for c in items if c['role'] in ('textfield', 'searchfield', 'textarea', 'spinbutton', 'incrementor') and 'readonly' not in states(c)]; first = bool(WELCOME.search(said)); best = []
+    fields = [c for c in items if c['role'] in ('textfield', 'textarea', 'spinbutton', 'incrementor') and 'readonly' not in states(c) and not re.match(r'(search|filter|find|suche|recherche|buscar|cerca)|\u641c\u7d22|\u67e5\u627e', bare(c.get('name')))]; first = bool(WELCOME.search(said)); best = []
     for i, c in enumerate(able):
         if c['role'] not in ('button', 'link', 'splitbutton', 'switch'): continue
         s = bare(c['name']); no = bool(WITHOUT.search(s)); n = ON.get(s) or first and ON_FIRST.get(s) or 10 * no

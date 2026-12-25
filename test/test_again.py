@@ -58,6 +58,7 @@ got = A.not_in_vain(vain, {3: 40, 6: 2}); check('a loop that has waited to its e
 got = A.brisk(vain); check('a pause outside a loop ends when the page is quiet', 'quiet(3); click("Go")' in got and got.count('time.sleep') == 3, got)
 # ---- found by reviewers
 def form_of(*parts): return A.blanks([[k, A.without_secrets(k, t)] for k, t in parts])
+names, form = form_of(['do', '[gimp]\nsave "/home/me/plan.png"\n[end]\nsave inkscape "/home/me/x.svg" over\nwait file /home/me/plan.png']); check('the step that saves is asked for its place', form[0][1] == '[gimp]\nsave {save_as}\n[end]\nsave inkscape {save_as2} over\nwait file {save_as}', form[0][1])
 def refused(names, form, new, why):
     try: A.filled(names, form, new); return False
     except ValueError as e: return why in str(e)

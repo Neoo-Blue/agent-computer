@@ -77,6 +77,7 @@ class Win:  # one window. KIND: window dialog tool menu hint dock desktop. SMALL
 KIND = {'_NET_WM_WINDOW_TYPE_' + a: b for a, b in (('MENU', 'menu'), ('DROPDOWN_MENU', 'menu'), ('POPUP_MENU', 'menu'), ('COMBO', 'menu'), ('TOOLTIP', 'hint'), ('NOTIFICATION', 'tool'), ('DND', 'hint'), ('SPLASH', 'splash'), ('DOCK', 'dock'), ('DESKTOP', 'desktop'), ('DIALOG', 'dialog'), ('UTILITY', 'tool'), ('TOOLBAR', 'tool'), ('NORMAL', 'window'))}
 KNOWN = [FRAMES]  # everything that is noted down by the number of a window
 STAYS = {}; KNOWN.append(STAYS)  # what a window never changes: its process, its class, its kind, whether its size is fixed
+YOUNG = {}; KNOWN.append(YOUNG)  # but LibreOffice opens every window as soffice, and calls it libreoffice-draw once it knows what is in it: until when the class of a window is asked for again
 OWNERS = {}  # which client of the screen a process is: menus do not always say whose they are
 BASE = ~0x1fffff
 XRES = lib('libXRes.so.1')
@@ -103,23 +104,31 @@ def fixed(w):
     n = C.cast(byref(h), C.POINTER(INT)); return bool(h[0] & 48 == 48) and n[6 + 0] == n[6 + 2] and n[6 + 1] == n[6 + 3]  # flags(8 bytes) x y w h min_w min_h max_w max_h
 def lasting(w, managed):
     if (k := STAYS.get(w)) and k[0]:
-        if alive(k[0]): return k
+        if alive(k[0]):
+            if time.monotonic() < YOUNG.get(w, 0) and (n := named(w, k[0]))[1] not in ('', k[2]): STAYS[w] = k = (k[0], *n, *k[3:])
+            return k
         forget(w)  # the program has gone, and the next one was given the same number for its window
     p = one(w, '_NET_WM_PID') or (o if alive(o := OWNERS.get(w & BASE, 0)) else 0) or owner_told(w); app, c = named(w, p); types = [atom_name(t) for t in prop(w, '_NET_WM_WINDOW_TYPE', 8) or []]; kind = next((KIND[t] for t in types if t in KIND), None) or ('window' if managed else 'menu')
     if p: OWNERS[w & BASE] = p
     if len(STAYS) > 800: STAYS.clear()
-    STAYS[w] = k = p, app, c, kind, fixed(w); return k
+    STAYS[w] = k = p, app, c, kind, fixed(w); YOUNG[w] = time.monotonic() + 20; return k
 FULL = {}  # a client -> the window that it has laid over the whole screen: how older games fill it. The one that the window manager knows of stays underneath, small and empty
 def laid_over(w): k = FULL.get(w & BASE); a = k and attr(k); return (k, a) if a and a.state == 2 else None
 def core(w):  # the inside of a window, without what the window manager has put around it, and without the shadow that it draws around itself: (x, y, width, height)
     q = laid_over(w); k = q[0] if q else w; its = [c for c in tree_of(k)[1] if (b := attr(c)) and b.state == 2] if q else []; k = its[0] if len(its) == 1 else k; a = attr(k)
     if not a: return None
     x, y, _ = spot(k); l, r, u, d = (prop(k, '_GTK_FRAME_EXTENTS', 4) or [0] * 4)[:4]; return x + l, y + u, a.w - l - r, a.h - u - d
+def called_by(w, pid, app):  # LibreOffice's dialogs call themselves soffice, and hang on a document that is called libreoffice-writer: one program has one name, that of the window it all belongs to
+    for _ in range(6):
+        up = one(w, 'WM_TRANSIENT_FOR')
+        if up in (0, w, ROOT) or not attr(up) or (k := lasting(up, True))[0] != pid or not k[1]: break
+        w, app = up, k[1]
+    return app
 def describe(w, outer=0, managed=True, a=None):
     a = a or attr(w)
     if not a: return None
     s = Win(); s.h = w; s.pid, s.app, s.cls, s.kind, s.fixed = lasting(w, managed); s.outer = outer or w; st = {atom_name(x) for x in prop(w, '_NET_WM_STATE', 32) or []}; s.title = words_of(prop(w, '_NET_WM_NAME')) or (prop(w, 'WM_NAME') or b'').decode('latin-1').rstrip('\0')
-    up = one(w, 'WM_TRANSIENT_FOR'); s.owner = up if up not in (0, w, ROOT) else 0; s.small = managed and ('_NET_WM_STATE_HIDDEN' in st or a.state != 2 and (prop(w, 'WM_STATE', 2) or [1])[0] == 3); s.big = {'_NET_WM_STATE_MAXIMIZED_VERT', '_NET_WM_STATE_MAXIMIZED_HORZ'} <= st or '_NET_WM_STATE_FULLSCREEN' in st; s.modal = '_NET_WM_STATE_MODAL' in st
+    up = one(w, 'WM_TRANSIENT_FOR'); s.owner = up if up not in (0, w, ROOT) else 0; s.app = called_by(w, s.pid, s.app) if s.owner and s.pid else s.app; s.small = managed and ('_NET_WM_STATE_HIDDEN' in st or a.state != 2 and (prop(w, 'WM_STATE', 2) or [1])[0] == 3); s.big = {'_NET_WM_STATE_MAXIMIZED_VERT', '_NET_WM_STATE_MAXIMIZED_HORZ'} <= st or '_NET_WM_STATE_FULLSCREEN' in st; s.modal = '_NET_WM_STATE_MODAL' in st
     if s.owner and s.kind == 'window' and managed: s.kind = 'dialog'
     x, y, _ = spot(w); l = r = u = d = 0
     if managed:
@@ -333,6 +342,21 @@ def layout(ch, plain=False):  # (the key a sign lies on, shift, altgr). PLAIN: a
     learn(); k = next((KEYS[s] for s in syms(ch) if s in KEYS), None)
     if k: return k[0]
     return (LATIN[ch.lower()], 0, 0) if plain and ch.lower() in LATIN else None
+class Row(C.Structure): _fields_ = [('per', INT), ('codes', C.POINTER(C.c_ubyte))]
+class With(C.Structure): _fields_ = [('mods', INT), ('status', INT)]
+class Heard(C.Structure): _fields_ = [('dev', INT), ('len', INT), ('bits', PTR)]
+ASKED_FOR = {}
+def grabbed(v, held_):  # does the desktop keep this key for itself (the window manager, a program for shortcuts)? Then no window ever gets it. V: its number, HELD_: the numbers of those that are held with it. X gives one key to one program only and refuses it to the next: that tells it
+    if not ASKED_FOR: sig(X.XGrabKey, INT, PTR, INT, UINT, ID, INT, INT, INT); sig(X.XUngrabKey, INT, PTR, INT, UINT, ID); sig(X.XGetModifierMapping, C.POINTER(Row), PTR); sig(X.XFreeModifiermap, INT, C.POINTER(Row)); XI and (sig(XI.XIQueryVersion, INT, PTR, PTR, PTR), XI.XIQueryVersion(D, byref(INT(2)), byref(INT(2))), sig(XI.XIGrabKeycode, INT, PTR, INT, INT, ID, INT, INT, INT, PTR, INT, PTR), sig(XI.XIUngrabKeycode, INT, PTR, INT, INT, ID, INT, PTR))
+    k = v, *sorted(set(held_)); now = time.monotonic()
+    if k in ASKED_FOR and now - ASKED_FOR[k][1] < 60: return ASKED_FOR[k][0]
+    m = X.XGetModifierMapping(D); n = m.contents.per; mask = sum(1 << i for i in range(8) if set(m.contents.codes[i * n:(i + 1) * n]) & set(held_)); X.XFreeModifiermap(m); X.XSync(D, 0); was = BAD[0]
+    X.XGrabKey(D, v, mask, ROOT, 0, 1, 1); X.XSync(D, 0); no = BAD[0] > was
+    if not no: X.XUngrabKey(D, v, mask, ROOT)
+    if not no and XI:  # GNOME asks for its keys in the newer way, and the two do not know of each other
+        b = (C.c_ubyte * 4)(4); h = Heard(1, 4, C.addressof(b)); w = With(mask, 0); no = XI.XIGrabKeycode(D, 1, v, ROOT, 1, 1, 0, byref(h), 1, byref(w)) > 0
+        if not no: XI.XIUngrabKeycode(D, 1, v, ROOT, 1, byref(w))
+    X.XSync(D, 0); ASKED_FOR[k] = no, now; return no
 def held(): b = C.create_string_buffer(32); X.XQueryKeymap(D, b); r = b.raw; return {i for i in range(8, 256) if r[i >> 3] >> (i & 7) & 1}
 def capsed(): g = (C.c_ubyte * 40)(); X.XkbGetState(D, 0x100, byref(g)); return bool(g[3] & 2 or g[6] & 2)
 def write(text, gap, look, taken):  # signs, as they are. LOOK(n): before every tenth, whether to go on. TAKEN(): waits until the program has read the keys so far
@@ -871,6 +895,8 @@ ROLE = {n: r for r, ns in {'unknown': (0, 67, 70, 107, 106), 'statictext': (1, 2
         'application': (75,), 'document': (82, 92, 93, 94, 95, 96, 97), 'link': (88,), 'row': (90,), 'treeitem': (91,), 'listbox': (98,), 'menubutton': (129,), 'menubar': (34,)}.items() for n in ns}
 ACTIVE, ARMED, BUSY, CHECKED, COLLAPSED, DEFUNCT, EDITABLE, ENABLED, EXPANDABLE, EXPANDED, FOCUSABLE, FOCUSED = range(1, 13); MODAL, MULTILINE, MANY, PRESSED, SELECTABLE, SELECTED, SENSITIVE, SHOWING, VISIBLE, MANAGES, MIXED, REQUIRED, CHECKABLE, POPS, READONLY = 16, 17, 18, 20, 22, 23, 24, 25, 30, 31, 32, 33, 41, 42, 43
 def bits(v): return (v[0] | v[1] << 32) if v and len(v) > 1 else v[0] if v else 0
+def gtk4(e): return '/a11y/' in e[1] and not e[1].startswith('/org/a11y/')
+def state_of(e, v): s = bits(v); return s | 1 << SHOWING if s >> VISIBLE & 1 and gtk4(e) else s  # many a GTK 4 says only that a thing is there, and never that it is to be seen
 def get(e, iface, name): return (*e, PROPS, 'Get', 'ss', (iface, name))
 def ask(calls, secs=2.0):
     with line_open() as b: return b.ask(calls, secs)
@@ -904,14 +930,27 @@ def tops(h, secs=2.0):  # [the control that is this window]. Several for a menu 
         best.append((4 * (same and name == s.title) + 2 * same + 7 * lies + size + (st >> SHOWING & 1) + 2 * (st >> ACTIVE & 1) * (front() == h), -i, k, same or size))
     best = [x for x in best if x[3]] or (best if len(best) == 1 and s.kind in ('window', 'dialog') else [])
     if s.kind == 'menu': best = [x for x in best if x[0] > 3]  # it must lie there
-    if not best: return []
-    k = max(best)[2]; len(TOPS) > 200 and TOPS.clear(); TOPS[h] = [k, s.pid, 0, 0]; offset(h, s, k, secs); return [k]
+    if not (k := max(best)[2] if best else s.kind == 'menu' and unfolded(s)): return []
+    len(TOPS) > 200 and TOPS.clear(); TOPS[h] = [k, s.pid, 0, 0]; offset(h, s, k, secs); return [k]
+def below(es, secs=1.0): return [[tuple(k) for k in (r or [[]])[0] if k[1] != NONE] for r in ask([(*e, ACC, 'GetChildren', '', ()) for e in es], secs)]
+def unfolded(s):  # GTK 4 keeps an open menu below its button, though it is a window of its own: the element that is as large as that window
+    for v in stack():
+        level = [t for t in tops(v.h) if gtk4(t)] if v.pid == s.pid and v.kind in ('window', 'dialog', 'tool') else []
+        while level := [k for ks in below(level) for k in ks]:
+            if e := next((e for e, b in zip(level, ask([*map(lies, level)])) if b and abs(b[0][2] - s.w) < 2 and abs(b[0][3] - s.t) < 2), None): return e
+def folds(h, es=()):  # {a button: the menu that lies behind it}. GTK 3 notes with the menu whose it is, GTK 4 with the button (of ES) what it unfolds
+    own = [k for t in tops(h) if not gtk4(t) for k in all_in(t)]; es = [e for e in es if gtk4(e)]; up_ = [tuple(p[0]) if p else e for e, p in zip(es, ask([get(e, ACC, 'Parent') for e in es]))]; out = {}
+    r = ask([(*x, ACC, 'GetRelationSet', '', ()) for x in [*own, *es, *up_]]); to = lambda v, kind: next((tuple(t[0]) for k, t in (v or [[]])[0] if t and k == kind), None); n = len(own); m = n + len(es)
+    for x, v in zip(own, r): out.update({to(v, 15): x} if to(v, 15) else {})
+    for e, v, u in zip(es, r[n:m], r[m:]): out.update({e: to(v, 3) or to(u, 3)} if to(v, 3) or to(u, 3) else {})  # the button lies in another one, and that one says it
+    return out
 def family(p):  # a program may have its windows in one process and its controls in another one: a child, or the one that has started it
     out = [p, up(p)]; return out + [a for a in set(PROGRAMS.values()) if a not in out and up(a) == p]
 def offset(h, s, k, secs):  # GTK 4 counts from the corner of its own window, others from that of the screen
     b = (ask([(*k, COMP, 'GetExtents', 'u', (0,))], secs)[0] or [(0, 0, 0, 0)])[0]; a = attr(h)
     if not a or b[2] < 2: return
     x, y, _ = spot(h); t = TOPS.get(h) or [0, 0]  # it may have closed just now, and another thread has forgotten it
+    if gtk4(k): c = (x, y) if near((a.w, a.h), b[2:], 2) else s.box; t[2:] = c[0] - b[0], c[1] - b[1]; return  # with its shadow, or without it
     t[2:] = (x, y) if b[0] == b[1] == 0 and (abs(x) > 2 or abs(y) > 2) and abs(b[2] - a.w) < 80 and not near(b, s.box, 2) else (0, 0)  # with its frame it may truly lie in the corner of the screen
 def shift(h): k = TOPS.get(h); return (k[2], k[3]) if k else (0, 0)
 ASTRAY = {}  # what lies in the inner pane of LibreOffice -> (that pane, what holds it). Whenever its window has changed size that pane forgets the menu bar above it, and all in it is told too high, until the pointer comes in. What holds it is told right, but the pane names another as its parent: so whoever has only one thing in it is noted down on the way (ALONE)
@@ -924,11 +963,15 @@ def heirs(e, kids):
     if p := ASTRAY.get(e): len(ASTRAY) > 50000 and ASTRAY.clear(); ASTRAY.update(dict.fromkeys(kids, p))
     return kids
 def all_in(e, secs=1.0): return heirs(e, [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())], secs)[0] or [[]])[0] if x[1] != NONE])  # also of a long one, of which look() shows only what is in sight
+def inner(h):  # the dialogs that a program has drawn into its own window instead of opening one for them
+    own = [k for t in tops(h) for k in all_in(t)]; return [k for k, r in zip(own, ask([(*k, ACC, 'GetRole', '', ()) for k in own])) if r and ROLE.get(r[0]) == 'dialog']
 def named_in(e, secs=1.5, most=6000):  # [(element, its name)]: all that lies in a long list, seen or not
     k = all_in(e, secs)[:most]; name = lambda es: [v[0] if v else '' for v in ask([get(x, ACC, 'Name') for x in es], secs)]; says = name(k); mute = [i for i, n in enumerate(says) if not n]
     parts = [[tuple(x) for x in (r or [[]])[0] if x[1] != NONE] for r in ask([(*k[i], ACC, 'GetChildren', '', ()) for i in mute], secs)]; flat = name([x for p in parts for x in p]); at = 0
     for i, p in zip(mute, parts): says[i] = ' '.join(filter(None, flat[at:at + len(p)])); at += len(p)  # a cell with a picture and a word in it: the word is its name
     return [(x, n) for x, n in zip(k, says) if n]
+def called(s, k):  # GTK 4 tells what a button is called and what it is for as one, _Save Save, and of one without a name the kind: GtkMenuButton, EditorSourceView
+    t = s.replace('_', ''); n = len(t) // 2; return '' if re.fullmatch('(Gtk|Adw|Hdy)[A-Z]\\w+' if k in ('button', 'statictext', 'menuitem', 'option', 'link') else '([A-Z][a-z0-9]+){2,}', s) else t[:n] if n and t[n] == ' ' and t[:n] == t[n + 1:] else s
 SIGNS_ONLY = re.compile('[\ue000-\uf8ff]+')  # letters of a font that holds only little pictures
 SOME = 300; BINDING = re.compile(r'<(\w+)>')
 def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
@@ -943,9 +986,10 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
         if role is None and st is None: out.append([None, [], None]); continue
         if role == 46 and e in ALONE and e not in ASTRAY: ASTRAY[e] = (e, ALONE[e])
         dx, dy = offs.get(ASTRAY.get(e), off)
-        st = bits(st); ifs = {x[len(A):] for x in ifs or [] if x.startswith(A)}; has = lambda k: bool(st >> k & 1); k = ROLE.get(role, 'unknown'); x, y, w, t = box or (0, 0, 0, 0); n = n if isinstance(n, int) else 0
+        st = state_of(e, st); ifs = {x[len(A):] for x in ifs or [] if x.startswith(A)}; has = lambda k: bool(st >> k & 1); k = ROLE.get(role, 'unknown'); x, y, w, t = box or (0, 0, 0, 0); n = n if isinstance(n, int) else 0
         edit = (has(EDITABLE) or role == 12) and not has(READONLY);  # a field for a date takes no text itself, its parts do
-        secret = role == 40; name = SIGNS_ONLY.sub('', name or '').strip(); nowhere = w <= 0 or t <= 0 or x < -20000 or y < -20000
+        secret = role == 40; name = SIGNS_ONLY.sub('', name or '').strip(); name = called(name, k) if gtk4(e) else name; nowhere = w <= 0 or t <= 0 or x < -20000 or y < -20000
+        if nowhere and gtk4(e): st &= ~(1 << SHOWING)
         if ((nowhere or not has(VISIBLE)) and not has(SHOWING) or nowhere and k == 'cell') and not menus and k != 'application' and not (e in panes and has(VISIBLE) and k != 'cell'): out.append([None, [], None]); continue  # a page of a dialog that is not the one in front, a closed menu: nobody sees it, nor what lies in it
         if k == 'text': k = 'textfield' if edit or role == 60 else 'statictext'
         if k in ('statictext', 'group', 'document') and edit and 'EditableText' in ifs and has(FOCUSABLE): k = 'textfield'
@@ -1003,7 +1047,7 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
         if out[i][0]['cls'] == '39' and len(out[i][1]) == 1: len(ALONE) > 5000 and ALONE.clear(); ALONE[out[i][1][0]] = es[i]
     for (i, what), v in zip(whom, b.ask(second, left()) if second else []):
         if what == 'kids': out[i][1] = heirs(es[i], [tuple(x) for x in (v[0] if v else []) if x[1] != NONE]); continue
-        if v and v[0]: out[i][0]['value' if what == 'value' else 'name'] = v[0].replace('\ufffc', '').strip('\n')[:2048] or None
+        if v and v[0]: out[i][0]['value' if what == 'value' else 'name'] = (called(v[0], out[i][0]['role']) if gtk4(es[i]) else v[0]).replace('\ufffc', '').strip('\n')[:2048] or None
     for x in out:
         if n := x[0]:
             if not n['name'] and n.get('hint'): n['name'] = n['hint']
@@ -1017,21 +1061,24 @@ def pieces(wanted, off, secs=1.0):  # [(element, from, to)]: where these letters
 def bound(node, v):  # "n;<Alt>f:n;<Primary>s": the letter in an open menu, the way there, the shortcut
     p = v.split(';'); say = lambda s: '+'.join([*({'primary': 'Ctrl', 'control': 'Ctrl'}.get(x.lower(), x) for x in BINDING.findall(s)), BINDING.sub('', s).upper()]) if s else ''
     if len(p) > 2 and p[2]: node['keys'] = say(p[2])
-    elif len(p) == 1 and '<' in v or re.fullmatch(r'(Ctrl|Alt|Shift|Super)\+.+|F\d+', v): node['keys'] = say(v)
+    elif len(p) == 1 and '<' in v and v[-1] != '>' or re.fullmatch(r'(Ctrl|Alt|Shift|Super)\+.+|F\d+', v): node['keys'] = say(v)
     if len(p) > 1 and p[1]: node['letters'] = ', '.join(say(x) for x in p[1].split(':') if x)
 def box(e, off=(0, 0)): r, *p = ask([*map(lies, (e, *ASTRAY.get(e, ())))]); off = lag(off, p); return r and (r[0][0] + off[0], r[0][1] + off[1], r[0][2], r[0][3])
 def parent(e): r = ask([get(e, ACC, 'Parent')])[0]; return tuple(r[0]) if r and r[0][1] != NONE else None
+def page_of(e):  # what holds this paragraph and its neighbours, each of which is a text of its own (LibreOffice). None: it is no paragraph
+    r = ask([(*e, ACC, 'GetRole', '', ())])[0]; p = r and r[0] == 73 and parent(e); return p if p and text(p) is not None else None
 def paged(e, x, y, off):  # a notebook of GTK 3 looks for what lies at a place among its tabs only, never in the page that is shown
     pages = [tuple(k) for r in ask([(*t, ACC, 'GetChildren', '', ()) for t in all_in(e)]) for k in (r or [[]])[0] if k[1] != NONE]; r = ask([q for p in pages for q in (lies(p), (*p, ACC, 'GetState', '', ()))]); x, y = x - off[0], y - off[1]
     return next((p for p, b, st in zip(pages, r[::2], r[1::2]) if b and st and bits(st[0]) >> SHOWING & 1 and 0 <= x - b[0][0] < b[0][2] and 0 <= y - b[0][1] < b[0][3]), None)
 def at(x, y, h):  # the innermost control at a point of this window
     e = next(iter(tops(h)), None); seen = set(); last = None
+    if e and kit(h) == 'gtk' and len(k := all_in(e)[::-1]) > 1: r = ask([q for x_ in k for q in (lies(x_), (*x_, ACC, 'GetState', '', ()))]); e = next((x_ for x_, b, st in zip(k, r[::2], r[1::2]) if b and st and bits(st[0]) >> SHOWING & 1 and 0 <= x - b[0][0] < b[0][2] and 0 <= y - b[0][1] < b[0][3]), e)  # a menu that GTK 3 unfolds inside the window comes last and lies above all the rest, which the window itself does not say
     while e:
         o = aside(e, shift(h)); r, role = ask([(*e, COMP, 'GetAccessibleAtPoint', 'iiu', (int(x) - o[0], int(y) - o[1], 0)), (*e, ACC, 'GetRole', '', ())])
         if last and role and role[0] == 46 and e not in ASTRAY: ASTRAY[e] = (e, last); continue
         k = tuple(r[0]) if r and r[0][1] != NONE else None
         if not k or k == e or k in seen: k = paged(e, x, y, o) if role and role[0] == 38 else None
-        if not k or k in seen: return e
+        if not k or k in seen: return None if gtk4(e) and not last else e  # GTK 4 has no name for many a part of it, a picture on a button: nobody can tell then
         seen.add(k); heirs(e, [k]); last, e = e, k
 def in_table(e, b, off, secs):  # the cells of a big table between the first and the last one that can be seen
     _, _, W, H = screen(); l, t, r, u = max(b[0], 0), max(b[1], 0), min(b[0] + b[2], W), min(b[1] + b[3], H); put = lambda x, y: (*e, COMP, 'GetAccessibleAtPoint', 'iiu', (x - off[0], y - off[1], 0)); ok = lambda v: tuple(v[0]) if v and v[0][1] != NONE else None
@@ -1100,12 +1147,12 @@ def focused():  # (the control with the cursor, its window). As the programs hav
     with ONCE: TOLD[0] = TOLD[0] or Told()
     with line_open() as b:
         f = FOCUS[0]
-        if f and f[0] == e[0] and (r := b.ask([(*f, ACC, 'GetState', '', ()), (*f, ACC, 'GetRole', '', ())], .5))[0] and bits(r[0][0]) >> FOCUSED & 1 and bits(r[0][0]) >> SHOWING & 1 and not (f == e) and (not qt or r[1] and r[1][0] in (40, 60, 61, 79)): return cursor_in(f, bits(r[0][0]), b), h
+        if f and f[0] == e[0] and (r := b.ask([(*f, ACC, 'GetState', '', ()), (*f, ACC, 'GetRole', '', ())], .5))[0] and state_of(f, r[0][0]) >> FOCUSED & 1 and state_of(f, r[0][0]) >> SHOWING & 1 and not (f == e) and (not qt or r[1] and r[1][0] in (40, 60, 61, 79)): return cursor_in(f, bits(r[0][0]), b), h
         level, end, box_, mine = [e], time.monotonic() + .8, None, []
         while level and time.monotonic() < end:
             r = b.ask([q for k in level[:1500] for q in ((*k, ACC, 'GetState', '', ()), get(k, ACC, 'ChildCount'))], 1); go = []
             for k, s, n in zip(level, r[::2], r[1::2]):
-                s = bits(s[0]) if s else 0
+                s = state_of(k, s[0]) if s else 0
                 if s >> FOCUSED & 1 and k != e:
                     if qt: mine.append(k)
                     elif not n or not 0 < n[0] <= SOME: FOCUS[0] = k; return cursor_in(k, s, b), h
@@ -1127,6 +1174,17 @@ def text(e, most=200000):  # all the text in it. None: it has none, or keeps it 
     if t and '\ufffc' in t and r[3] and r[3][0]: k = [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())])[0] or [[]])[0] if x[1] != NONE]; p = ask([q for x in k for q in ((*x, ACC, 'GetRole', '', ()), (*x, TEXT, 'GetText', 'ii', (0, -1)))], 3); p = iter([v[0] if v else '' for a, v in zip(p[::2], p[1::2]) if a != [116]]); t = re.sub('\ufffc', lambda m: next(p, ''), t)
     if not t and VAL in r[1][0] and (n := ask([get(e, VAL, 'CurrentValue')])[0]): return str(int(n[0])) if n[0] == int(n[0]) else repr(round(n[0], 6))  # a slider of a page
     return t
+def pressed(c, secs=2.0):  # Qt answers only when the window that has come up from it is closed again. It was pressed, then, and nobody waits for more
+    had = {s.h for s in stack()}; end = time.monotonic() + secs; well = lambda r: r is not None and (not r or r[0] is not False)
+    with line_open() as b:
+        try: return well(b.ask([c], .1)[0])
+        except TimeoutError: mine = b.n
+        while time.monotonic() < end:
+            if any(s.h not in had and s.kind != 'hint' for s in stack()): return True
+            try: kind, to, _, _, _, k, body = b.next(time.monotonic() + .03)
+            except TimeoutError: continue
+            if to == mine: return kind == 2 and well(unpack(k, body) if k else [])
+    raise TimeoutError
 def act(e, what, value=None):  # False: that control cannot do this
     does = lambda c: (r := ask([c], 2)[0]) is not None and (not r or r[0] is not False)
     if what == 'focus': return does((*e, COMP, 'GrabFocus', '', ()))
@@ -1147,9 +1205,11 @@ def act(e, what, value=None):  # False: that control cannot do this
         return bool(up_ and i) and does((*up_, SEL, 'SelectChild', 'i', (i[0],)))
     names = [x[0] if x else '' for x in ask([(*e, ACT, 'GetName', 'i', (i,)) for i in range(min(8, (ask([get(e, ACT, 'NActions')])[0] or [0])[0]))])]
     want = {'press': ('click', 'press', 'activate', 'jump', 'toggle', 'open', 'select', 'check', 'uncheck', 'dodefault', 'invoke'), 'expand': ('expand or contract', 'expand', 'open', 'press', 'showmenu'), 'collapse': ('expand or contract', 'collapse', 'close', 'press')}[what]
-    i = next((names.index(n) for w in want for n in names if n.lower().replace('_', ' ') == w), 0 if names and what == 'press' else None); return i is not None and does((*e, ACT, 'DoAction', 'i', (i,)))
+    i = next((names.index(n) for w in want for n in names if n.lower().replace('_', ' ') == w), 0 if names and what == 'press' else None); return i is not None and pressed((*e, ACT, 'DoAction', 'i', (i,)))
 def insert(e, words): n = ask([get(e, TEXT, 'CaretOffset')])[0]; return bool(n) and bool((ask([(*e, EDIT_, 'InsertText', 'isi', (n[0], words, len(words.encode())))])[0] or [False])[0])
-def caret(e): r = ask([get(e, TEXT, 'CharacterCount'), get(e, TEXT, 'CaretOffset')]); return (r[0][0], r[1][0]) if r[0] and r[1] else None
+def caret(e, to=None):  # (how long the text is, where the cursor stands in it), or puts it to another place
+    if to is not None: return ask([(*e, TEXT, 'SetCaretOffset', 'i', (to,))])[0]
+    r = ask([get(e, TEXT, 'CharacterCount'), get(e, TEXT, 'CaretOffset')]); return (r[0][0], r[1][0]) if r[0] and r[1] else None
 def marks(e, a, z): r = ask([(*e, TEXT, 'GetNSelections', '', ())])[0]; c = (*e, TEXT, 'SetSelection', 'iii', (0, a, z)) if r and r[0] else (*e, TEXT, 'AddSelection', 'ii', (a, z)); v = ask([c])[0]; return bool(v and v[0])
 def marked(e): r = ask([(*e, TEXT, 'GetSelection', 'i', (0,))])[0]; return (r[0], r[1]) if r and len(r) > 1 and r[0] != r[1] else None  # from where to where a text is marked
 def cell(e, where=None, down=0, right=0):  # (row, column) of a cell, or what another one of its table holds
