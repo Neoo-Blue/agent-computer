@@ -55,6 +55,7 @@ WIN, MAC = sys.platform == 'win32', sys.platform == 'darwin'
 SYS = 'windows' if WIN else 'mac' if MAC else 'linux'
 HOME = pathlib.Path.home(); ROOT = pathlib.Path(os.environ.get('PC_HOME') or HOME / '.pc'); BIN = ROOT / 'bin'
 KNOW = ROOT / 'know'; KNOW.mkdir(parents=True, exist_ok=True); TMP = ROOT / 'tmp'; TMP.mkdir(exist_ok=True)
+WIN and os.environ.setdefault('AGENT_DESKTOP_HOME', str(ROOT / 'tools' / 'agent-desktop'))  # it keeps its things with ours, not in a folder of its own beside them
 AD = os.environ.get('PC_AD') or str(BIN / ('agent-desktop.exe' if WIN else 'agent-desktop')); YOLO = ROOT / 'yolo'; ALLOW = ROOT / 'allowed.json'; LAST = ROOT / 'last.json'; PAST = ROOT / 'steps.json'
 if MAC: os.environ.setdefault('SSL_CERT_FILE', '/etc/ssl/cert.pem')  # some Pythons on a Mac come without the list of trusted sites
 QUIET = {'creationflags': 0x08000000} if WIN else {}; EXE = '.exe' if WIN else ''
@@ -1519,15 +1520,19 @@ def public_name(app, w=None):  # what the world calls it: never the title of a w
     if app.startswith('web_'): return app[4:]
     s = NAMED.get(app) or (H.called(H.file_of(w['pid']))[0] if NAT and w and w.get('pid') and not host_of(w) else '') or next((n for n, e in load(NAMES, {}).items() if e == app), '') or app; return re.sub(r'\s+', ' ', re.sub(r'\.exe$|[\u00ae\u2122\u00a9]|\(.*?\)|\bv?\d+(\.\d+)+\b', '', s, flags=re.I)).strip() or app
 LOOKING = {}  # what is being looked up at the moment: {program: thread}
+def for_everybody(want, app=''):  # a wish as it may go to a search engine: without the names of open documents and of people, without addresses, numbers and files
+    import pc_learn as N
+    whole = lambda x: r'(?<![A-Za-z0-9])' + re.escape(x) + r'(?![A-Za-z0-9])'; plain_ = ' '.join(N.KEYS.values()); names_ = {y for v in list(EVERY) for x in re.split(r' [-|\u2013\u2014:] ', v['title'])[:-1] for y in (x.strip(' *\u25cf\u2022'), re.sub(r'\.[A-Za-z]\w{1,4}$', '', x).strip(' *\u25cf\u2022')) if len(y) > 2} | set(PERSON)  # what a window is called is the name of a document or a person
+    for x in sorted(names_, key=len, reverse=True): want = want if re.search(whole(x), plain_, re.I) else re.sub(whole(x), ' ', want, flags=re.I if x in PERSON or ' ' in x else 0)  # but for "New Tab", which is a word of the program
+    m_ = load(NAMES, {}); want = N.no_names(want, set(re.findall(r'[^\W\d_]{2,}', ' '.join([plain_, app, *(map_of(app)['items'] if app else ()), *NAMED, *NAMED.values(), *m_, *map(str, m_.values())]).lower())))
+    return ' '.join(re.sub(r'\S*@\w\S*|(https?://|www\.)\S+|[a-z]:\\\S*|\\\\\S+|\S+\\\S+|(?<!\S)~?/\w[\w.-]*/\S*|\S+\.(txt|rtf|md|csv|json|xml|html?|log|pdf|docx?|xls[xmb]?|pptx?|od[tsp]|png|jpe?g|gif|svg|psd|tiff?|mp[34]|zip|eml|msg)\b|(?<![a-z])[$\u20ac\u00a3\u00a5]\s?\d[\d.,]*|\d{5,}|(\d[ .()/-]?){7,}', ' ', want, flags=re.I).split())  # no address, number or file goes to a search engine
 TOLD_OF = set()
 def look_into(app, name, want='', secs=14):  # the second line: what the world knows. Kept for a month
     import pc_learn as N
     asked_ = clean(want)[:80]
     if of_person(name) and app.startswith('web_') or mode() == 'off': return {'keys': [], 'from': [], 'read': [], 'asked': {}}  # then nobody shall hear which programs are used here
     if h_ := map_of(app).get('how', {}).get(asked_): return {'keys': [], 'from': [], 'read': [], 'how': h_, 'asked': {}}  # looked up before
-    whole = lambda x: r'(?<![A-Za-z0-9])' + re.escape(x) + r'(?![A-Za-z0-9])'; plain_ = ' '.join(N.KEYS.values()); names_ = {y for v in list(EVERY) for x in re.split(r' [-|\u2013\u2014:] ', v['title'])[:-1] for y in (x.strip(' *\u25cf\u2022'), re.sub(r'\.[A-Za-z]\w{1,4}$', '', x).strip(' *\u25cf\u2022')) if len(y) > 2} | set(PERSON)  # what a window is called is the name of a document or a person
-    for x in sorted(names_, key=len, reverse=True): want = want if re.search(whole(x), plain_, re.I) else re.sub(whole(x), ' ', want, flags=re.I if x in PERSON or ' ' in x else 0)  # but for "New Tab", which is a word of the program
-    want = ' '.join(re.sub(r'\S*@\w\S*|(https?://|www\.)\S+|[a-z]:\\\S*|\\\\\S+|\S+\\\S+|(?<!\S)~?/\w[\w.-]*/\S*|\S+\.(txt|rtf|md|csv|json|xml|html?|log|pdf|docx?|xls[xmb]?|pptx?|od[tsp]|png|jpe?g|gif|svg|psd|tiff?|mp[34]|zip|eml|msg)\b|(?<![a-z])[$\u20ac\u00a3\u00a5]\s?\d[\d.,]*|\d{5,}|(\d[ .()/-]?){7,}', ' ', want, flags=re.I).split())  # no address, number or file goes to a search engine
+    want = for_everybody(want, app)
     k = map_of(app); old = k.get('web', {}); fresh_ = old.get('keys') and time.time() - old.get('at', 0) < 30 * 86400; r = N.research(name, want, secs, keys=not fresh_)
     if r['keys'] or not old and r['asked'].get('keys'): mapped(app, lambda k: k.update(web={'at': round(time.time()), 'keys': r['keys'], 'from': r['from']})); written_down()
     if r.get('how') and asked_: mapped(app, lambda k: k.update(how=dict([*((a, b) for a, b in k.get('how', {}).items() if a != asked_), (asked_, r['how'])][-8:]))); written_down()
@@ -5088,7 +5093,7 @@ def py(code):  # a small program with the same words, for what has to look and a
         """Learns a game in a quarter of a minute: reads on the web, in its window and on its page which keys there are, and meanwhile tries out what they do. One answer, with a picture and the line that lets it play by itself."""
         import pc_learn as N
         w = mine(app); name = re.sub(r'^\(\d+\)\s*| - (Google Chrome|Microsoft\W*Edge|Chromium|Brave|Mozilla Firefox)$', '', w['title']).strip() if short(w) in BROWSERS else public_name(key_of(w), w); name = re.sub(r'\s+(v?\d[\d.]*|by .*)$', '', re.split(r'\s[/|:\u2013\u2014-]\s', name)[0]).strip(); r = {}
-        if mode() != 'off' and name and not of_person(name): line = threading.Thread(target=lambda: r.update(N.research(name + ' game', want or 'controls keyboard how to play', 12, keys=True)), daemon=True); line.start()
+        if mode() != 'off' and name and not of_person(name): line = threading.Thread(target=lambda: r.update(N.research(name + ' game', for_everybody(want) or 'controls keyboard how to play', 12, keys=True)), daemon=True); line.start()
         else: line = None
         told_keys = []
         try:

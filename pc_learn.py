@@ -115,6 +115,20 @@ def get(url, secs=7, most=3_000_000):  # (address in the end, text). '' when the
     except LookupError: return q.url, raw.decode('utf-8', 'replace')
 NOT_THERE = re.compile(r'(^|\.)(youtube|youtu|pinterest|facebook|instagram|tiktok|amazon|ebay|reddit|quora|scribd|x|twitter|linkedin|udemy)\.(com|be|de)$|^(www\.)?(google|bing|duckduckgo)\.')
 OFFICIAL = re.compile(r'^(support|help|helpx|docs?|manual|learn|wiki|developer|code)\.|/(docs?|help|manual|support|documentation|reference)/')
+TO_SOMEBODY = set('to for dear hi hello hey mr mrs ms miss dr prof sir herr herrn frau an lieber liebe hallo monsieur madame mme mlle sr sra señor señora write mail email call invite send ask tell text message remind phone thank meet pay'.split())
+OF_ALL = set('english german french spanish italian portuguese dutch polish russian ukrainian turkish arabic hebrew hindi japanese korean chinese mandarin latin greek swedish danish norwegian finnish czech hungarian vietnamese thai celsius fahrenheit euro dollar unicode python java javascript google microsoft apple windows mac macos linux android iphone wikipedia youtube facebook instagram whatsapp telegram github internet bluetooth monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december'.split())
+OF_A_NAME = set('van von der den de la le da di del dos el al bin ibn zu y'.split()); CHINESE = re.compile('(?<=[给向跟找约请叫])(?:[王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤]|欧阳|司马|诸葛|上官)[\u4e00-\u9fff]{1,2}?(?=发|写|打|寄|回|说|讲|看|的|转|留|送|付|来|去|做|开|[，。、,.\\s]|$|先生|女士|小姐|老师|经理|同学|医生|总)')
+def no_names(want, known=()):  # people and companies do not go to a search engine: what stands in quotes, two or more words with a capital beside each other, and one after "to", "Mr" or "write", unless the program knows the word, or everybody
+    mine = lambda x: x.lower() in known or x.lower() in OF_ALL or 1 < len(x) < 6 and x.isupper(); bare = lambda x: re.sub(r"^\W+|(['’]s)?\W*$", '', x)
+    w = CHINESE.sub(' ', re.sub('["“„«「『]([^"“”„»」』]{1,400})["“”»」』]', lambda m: m[1] if all(map(mine, map(bare, m[1].split()))) else ' ', want)).split(); b = [bare(x) for x in w]; cap = [x[:1].isupper() and not mine(x) for x in b]; first = [not i or w[i - 1][-1] in '.:;!?' and len(b[i - 1]) > 2 for i in range(len(w))]; out = set(); i = 0
+    while i < len(w):
+        j = i + 1
+        if cap[i]:
+            if first[i] and b[i].lower() in TO_SOMEBODY: i = j; continue
+            while j < len(w) and not first[j] and (cap[j] or b[j].lower() in OF_A_NAME and any(cap[k] for k in range(j, min(j + 3, len(w))) if all(b[q].lower() in OF_A_NAME for q in range(j, k)))): j += 1
+            if j > i + 1 or i and b[i - 1].lower() in TO_SOMEBODY: out.update(range(i, j))
+        i = j
+    return ' '.join(x for i, x in enumerate(w) if i not in out)
 def look_up(words, most=8, secs=7):  # [(title, address)] of a search engine that answers without a browser. [] when it does not want to
     try: _, t = get('https://lite.duckduckgo.com/lite/?q=' + urllib.parse.quote_plus(words), secs)
     except (OSError, ValueError): return []
