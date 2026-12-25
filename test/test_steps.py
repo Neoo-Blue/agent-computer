@@ -1001,10 +1001,16 @@ check('begun anew on the same page: only the last way counts', (len(j), [len(x['
 pc.WEB_LEFT[pc.asker()] = 'fill("Name", "Cy")'; pc.DOING.clear(); pc.web_done('fill("Name", "Cy")\nclick("Nowhere")', 1); check('of a program that stopped, what was done before that counts', pc.DOING[pc.L.me().agent]['parts'], [['web', "new_tab('https://shop.example.com/form'); wait_for_load()\nfill(\"Name\", \"Cy\")"]]); pc.DOING.clear(); pc.HELD.clear()
 check('a page of a website by its address', [pc.program_of(n)[0] for n in ('example.com/form/a?b=1', 'https://example.com')], ['web_example.com', 'web_example.com'])
 
+# what a step calls for belongs to the program in which it was done, also when a helper of Windows shows it
+if pc.WIN:
+    note_ = Window('notepad.exe', 'plan.txt - Notepad', Control('document', 'Text editor', 60, 'A plan')); prt = Window('PrintDialog.exe', 'Notepad - Print', Control('combobox', 'Printer', 60, 'Office'), Control('button', 'Print', 300)); prt.open = False; reset(note_, prt); file_of_ = H.file_of; H.file_of = staticmethod(lambda p: r'C:\Windows\PrintDialog\PrintDialog.exe' if p == prt.pid else file_of_(p))
+    pc.windows(); step('key', 'notepad', 'ctrl+p'); prt.open = True; PC.front = prt; r = step('click', 'notepad', 'Print'); check('the window for printing belongs to the program that prints', (r, presses()), ('ok', ['Print']))
+    other_ = Window('PrintDialog.exe', 'Notepad - Print', Control('button', 'Print', 300)); reset(note_, other_); pc.STEPPED[:] = ['', set(), 0]; pc.BROUGHT.clear(); H.file_of = staticmethod(lambda p: r'C:\Windows\PrintDialog\PrintDialog.exe' if p == other_.pid else file_of_(p)); pc.windows(); step('key', 'notepad', 'home'); check('one that was there before does not', [w['app_name'] for w in pc.matching('notepad', pc.windows())], ['notepad.exe']); H.file_of = file_of_; pc.STEPPED[:] = ['', set(), 0]; pc.BROUGHT.clear()
+
 # the tools of Windows go by their own names, and are no websites
 if pc.WIN:
     for n, f in (('certmgr', 'certmgr.msc'), ('certmgr.msc', 'certmgr.msc'), ('mmsys.cpl', 'mmsys.cpl')): check(f'{n} is a tool of Windows', (str(pc.on_disk(n)).lower().endswith('system32\\' + f), pc.on_disk('..\\' + n)), (True, None))
-    sys32 = os.path.join(os.environ['SystemRoot'], 'System32'); check('one that only opens a console: the console is meant', [str(pc.leads_to(os.path.join(sys32, n))).lower().split('\\')[-1] for n in ('dcomcnfg.exe', 'control.exe', 'notepad.exe', 'mmc.exe')], ['comexp.msc', 'none', 'none', 'none'])
+    sys32 = os.path.join(os.environ['SystemRoot'], 'System32'); check('which programs live in a terminal', [pc.in_console(os.path.join(sys32, n)) for n in ('cmd.exe', 'where.exe', 'notepad.exe', 'mmc.exe', 'nothing.exe')], [True, True, False, False, False]); check('one that only opens a console: the console is meant', [str(pc.leads_to(os.path.join(sys32, n))).lower().split('\\')[-1] for n in ('dcomcnfg.exe', 'control.exe', 'notepad.exe', 'mmc.exe')], ['comexp.msc', 'none', 'none', 'none'])
     reset(); H.apps = staticmethod(lambda: [('Notes', 'notes')]); check('and no website', pc.program_of('certmgr.msc')[0], 'certmgr'); pc.store(pc.NAMES, {'photos': 'onedrive.app'}); check('nor is a program whose file is called like one', pc.program_of('photos')[0], 'onedrive-app'); pc.NAMES.unlink(missing_ok=True); pc.MENU.unlink(missing_ok=True)
 
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))
