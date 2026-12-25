@@ -152,7 +152,7 @@ def web_get(url, headers=None, secs=20.0):
     with urlopen(Request(url, headers={'User-Agent': 'Mozilla/5.0', 'Accept-Encoding': 'identity', **(headers or {})}), timeout=secs) as r: return r.read().decode(r.headers.get_content_charset() or 'utf-8', 'replace')
 
 # ---- inside the page. What can be used on it, what it is called, and where it is; also in open shadow roots and in frames of the same site
-LIB = r'''(()=>{if(window.__pc&&window.__pc.v==7)return;const P=window.__pc={v:7,list:[]};
+LIB = r'''(()=>{if(window.__pc&&window.__pc.v==8)return;const P=window.__pc={v:8,list:[]};
 const norm=s=>(s||'').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\s+/g,' ').trim();P.norm=norm;
 P.all=function*(sel,root,dx,dy){root=root||document;dx=dx||0;dy=dy||0;for(const e of root.querySelectorAll('*')){if(e.matches(sel))yield[e,dx,dy];if(e.shadowRoot)yield*P.all(sel,e.shadowRoot,dx,dy);if(e.tagName=='IFRAME'||e.tagName=='FRAME'){let d=null;try{d=e.contentDocument}catch(x){}if(d){const r=e.getBoundingClientRect();yield*P.all(sel,d,dx+r.left+e.clientLeft,dy+r.top+e.clientTop)}}}};
 P.shown=e=>{const r=e.getBoundingClientRect();if(r.width<2||r.height<2)return e.type=='checkbox'||e.type=='radio'?P.label(e)!=null:false;const s=getComputedStyle(e);return s.visibility!='hidden'&&s.display!='none'&&+s.opacity>.02&&!e.closest('[aria-hidden=true],[inert]')};
@@ -167,7 +167,8 @@ P.USE='a[href],button,input:not([type=hidden]),select,textarea,summary,[role=but
 P.tip=e=>{if(!e.title||/^(IFRAME|FRAME|ABBR|HTML|BODY|LINK|STYLE|SVG|OPTION|TD|TH|TR|TABLE|TIME)$/i.test(e.tagName)||(e.innerText||'').trim()||e.parentElement&&e.parentElement.closest(P.USE)||e.querySelector(P.USE))return false;const r=e.getBoundingClientRect();return r.width>7&&r.height>7&&r.width<=96&&r.height<=96};P.can=e=>e.matches(P.USE)||P.tip(e);  // a small picture that says what it is when the pointer rests on it is there to be pressed, whatever it is made of
 const KEYS=/^(?:(?:ctrl|control|alt|option|shift|cmd|command|meta|strg|umschalt|[\u2318\u2325\u21e7\u2303])\s*\+?\s*)+(?:\S{1,9}|page ?up|page ?down)$|^F\d{1,2}$/i;
 const own=e=>{let s='';for(const c of e.childNodes)if(c.nodeType==3)s+=c.data;return norm(s)};const there=e=>e.getClientRects().length>0&&(e.checkVisibility?e.checkVisibility({opacityProperty:true,visibilityProperty:true}):P.shown(e));
-const said=function*(){for(const[e]of P.all('*')){if(/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|OPTION|HTML|HEAD|BODY)$/.test(e.tagName))continue;const u=P.can(e),t=own(e)||(u?norm(e.textContent).slice(0,80)||P.name(e):'');if(t&&there(e))yield[e,t.slice(0,80),u]}};
+const whole=e=>{const s=norm(e.innerText);return s.length<=80&&[...e.children].every(c=>/^(U|B|I|EM|STRONG|SMALL|SUP|SUB|FONT|MARK|SPAN)$/.test(c.tagName)&&!P.can(c)&&!KEYS.test(norm(c.innerText)))?s:''};  // <u>B</u>asic colours: one word, of which one letter is marked
+const said=function*(){const cov=new Set();for(const[e]of P.all('*')){if(/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|OPTION|HTML|HEAD|BODY)$/.test(e.tagName))continue;if(cov.has(e.parentElement)){cov.add(e);continue}const u=P.can(e);let t=own(e);if(t&&e.children.length){const w=whole(e);if(w){t=w;cov.add(e)}}t=t||(u?norm(e.textContent).slice(0,80)||P.name(e):'');if(t&&there(e))yield[e,t.slice(0,80),u]}};
 P.snap=()=>{P.was=new WeakMap();for(const[e,t]of said())P.was.set(e,t)};
 P.news=()=>{const o=[];if(!P.was)return o;const have=new Map();for(const[e,t,u]of said()){if(P.was.get(e)===t||!u&&e.parentElement&&e.parentElement.closest(P.USE))continue;const n=u?P.name(e).slice(0,110):t;if(!n)continue;const l=o[o.length-1];if(!u&&KEYS.test(n)){if(l&&!l.k&&l.e.parentElement&&l.e.parentElement.contains(e))l.k=n;continue}if(!u&&(n.length>60||!/[\p{L}\p{N}]/u.test(n)))continue;const x={e,n,u,k:''},h=have.get(n);if(h){if(u&&!h.u)Object.assign(h,x);continue}have.set(n,x);o.push(x)}return o};
 P.see=(words,most)=>{const q=norm(words).toLowerCase(),out=[],seen=new Set();P.list=[];let more=0,fresh=0;for(const x of P.news()){if(q&&!x.n.toLowerCase().includes(q)||fresh>=40)continue;P.list.push(x.e);seen.add(x.e);fresh=P.list.length;out.push([fresh,x.u?P.role(x.e):'entry',x.n,x.u?P.value(x.e):x.k,!!x.e.disabled||x.e.getAttribute('aria-disabled')=='true'])}
@@ -290,6 +291,7 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
         if not all(at): raise Fail('these cannot be seen on the screen at the same time: ' + ' and '.join(repr(n) for n in names if n))
         at = iter(at); return [tuple(q) if n is None else tuple(next(at)) for q, n in zip(whats, names)], names
     def drag(start, *to, secs=.3, button='left', modifiers=0):  # pulls from one place to the next ones, as a hand does: points (x, y) or names. It draws, moves, marks, pulls a slider or an edge, and drops things where the page takes them
+        if len(to) > 2 and len(to) % 2 and all(isinstance(q, (int, float)) for q in (start, *to)): q = (start, *to); start, *to = zip(q[::2], q[1::2])  # drag(10, 20, 300, 40)
         pts, names = places([start, *to]); s_ = b.here(); last = pts[0]; down = done = False; n = max(4, round(secs / .02 / max(1, len(pts) - 1))); at_ = lambda p: dict(x=p[0], y=p[1], modifiers=modifiers)
         if ask_first:
             t = raw('document.title'); [ask_first(q, t) for q in names if q]

@@ -1569,11 +1569,17 @@ def web_face(app, name, want=''):  # a page as a program: everything that can be
                 t = re.sub(r'\s+(or|and|,|/|-)*\s*$', '', t).strip()
                 if k and 2 < len(t) < 60: items.setdefault(clean(t), [t, 'key', [['keys it shows itself', 'group']], k, ''])
             f['press_key']('Escape')
-        menus_ = web_menus(f, app, r['title']) if not here_ else {}
+        menus_ = web_menus(f, app, r['title']) if not here_ or not map_of(app).get('menus') else {}
         for m_, rows in menus_.items():
             for t, k in rows: s = plain_name({'title': r['title'], 'app_name': app, 'cls': ''}, {'name': t, 'role': 'menuitem'}); s and items.setdefault(clean(s), [s, 'menuitem', [[m_, 'menuitem']], k, ''])
         mapped(app, lambda m: m.update(items=items, lang=tongue_(), at=round(time.time()), tabs=0, menus=len(menus_), canvas=r['canvas'])); return r
-    finally: b.w.shut()
+    finally:
+        page_, who_ = b.tab, asker(); b.w.shut(); b.sessions.clear(); b.mine.clear()
+        if page_:  # whoever has asked goes on in this very page
+            tab_of(who_).write_text(page_); h = HELD.get(who_)
+            if h and not h.used:
+                try: h.attach(page_)
+                except (OSError, Fail): HELD.pop(who_, None)
 FACES = {}  # how each window was built when its menus were looked at last
 def new_face(w):  # a known program shows something of itself that it has not shown before: the ribbon behind its first page, the menus of another of its windows. Learned at once, and told
     if not NAT or not w or w.get('cls') == '#32770' or short(w) in BROWSERS or w['bounds']['width'] < 400 or os.environ.get('PC_ALONE') or not came_up(w) or w['id'] not in CLAIMED or foreign(w) or blocks_(w): return  # not one that the person has opened meanwhile and is writing in
@@ -5029,11 +5035,12 @@ def stayed():  # a page of pc's own browser asks something ("Leave site?") in a 
         time.sleep(.12)
     if n: print('(a page of the browser asked whether to leave it, and nobody was waiting for that: it stays as it is)')
     return n
+def tab_of(who): import zlib; return TMP / f'tab-{zlib.crc32(who.encode()):08x}'  # which page this agent is in
 def connected(W, who, part=None, opens_=True):  # the connection of this agent, or of this part of a job, with a page of its own. A second program of the same agent at the same time gets one for itself, only for as long as it runs. Does it open no page, it means the one that is there
     d = dress(browser()['Browser']); W.FREE[0] = stayed; stayed(); b = getattr(part, 'web', None) if part else HELD.get(who)
     if b and b.used: was = b.tab; b = W.Browser(PORT, dress=d); b.attach(b.make() if opens_ or not was else was); b.extra = True; return b
     if not b or b.dress != d or not b.alive():
-        b = W.Browser(PORT, tabfile=None if part else TMP / f'tab-{__import__("zlib").crc32(who.encode()):08x}', dress=d); there_ = {t['targetId'] for t in b.tabs()}; last = lambda f: f.read_text().strip() if f.exists() else ''
+        b = W.Browser(PORT, tabfile=None if part else tab_of(who), dress=d); there_ = {t['targetId'] for t in b.tabs()}; last = lambda f: f.read_text().strip() if f.exists() else ''
         if part: part.web = b
         else: HELD[who] = b
         if part or last(b.file) not in there_ and (b.theirs() or any(last(f) in there_ for f in TMP.glob('tab-*'))): b.attach(b.make())  # the pages that are there belong to others. Is there nobody else, it goes on with the page that is open
