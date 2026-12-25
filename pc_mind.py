@@ -1286,7 +1286,7 @@ class Game:
     def shown(s):
         """The newest picture, with everything in it that it has made out: yellow the figure, green good, red bad, white not known yet, blue a wall, each with the number of its kind."""
         from PIL import Image, ImageDraw
-        m = s.mind; p = np.asarray(m.all_ if m and hasattr(m, 'all_') else s.t.look())[..., :3]; j = max(1, -(-max(p.shape[:2]) // 1560)); o_ = getattr(s.t, 'p', None); s.scale = j, getattr(o_, 'x', 0), getattr(o_, 'y', 0); im = Image.fromarray(np.ascontiguousarray(p[::j, ::j])); d = ImageDraw.Draw(im)
+        m = s.mind; p = np.asarray(m.all_ if m and hasattr(m, 'all_') else s.t.look())[..., :3]; s.looked = p.copy(); j = max(1, -(-max(p.shape[:2]) // 1560)); o_ = getattr(s.t, 'p', None); s.scale = j, getattr(o_, 'x', 0), getattr(o_, 'y', 0); im = Image.fromarray(np.ascontiguousarray(p[::j, ::j])); d = ImageDraw.Draw(im)
         if not m or not m.known: return im
         if m.player: b = m.player; l, r = b.walls or (b.x0, b.x1); q = m.k / j; d.rectangle([m.sides[1] / j + l * q - 2, 0, m.sides[1] / j + r * q + 2, (b.floor or m.H) * q + 2], outline=(255, 225, 0), width=2); return im
         q = m.k / j; o_ = m.sides[1] / j; box = lambda x, y, w, h, c, n='': (d.rectangle((o_ + (x - w / 2) * q - 2, (y - h / 2) * q - 2, o_ + (x + w / 2) * q + 2, (y + h / 2) * q + 2), outline=c, width=2), n and d.text((o_ + (x + w / 2) * q + 4, (y - h / 2) * q - 4), n, fill=c)); of = {k.n: what for k, _, what in s.seen_()}; told = collections.Counter()

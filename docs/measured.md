@@ -122,6 +122,49 @@ What the two stumbled over was put right on the same day. Measured with the tool
 
 **Behind something that takes long** nobody has to notice that it is over: the next steps are sent along at once. In PrusaSlicer the model was loaded, sliced and saved in one call, in 15 s with Opus and 20 s with Haiku. In the films `pc` went on 0.3 and 1.6 s after the slicing was done; the longer pause that could be seen there, 12.5 s, was the model looking and thinking.
 
+## A website it has never seen
+
+Twenty-seven jobs on twenty-six websites, on 25 December 2026, each by a fresh agent (Claude Opus 5.6, effort low), with `pc` knowing nothing of the website. The time runs from the request to the answer, all thinking included. In between `pc` was improved, so the rounds are not of the same version.
+
+| Round | Website and job | Time |
+|---|---|---:|
+| 1 | mermaid.live: a diagram as SVG | 31 s |
+| | sqliteonline.com: a sum over a table as CSV | 49 s |
+| | piskelapp.com: a drawing of single points as PNG | 64 s |
+| | SVG-Edit: a drawing as SVG | 79 s ¹ |
+| 2 | regex101.com: an expression tried out | 25 s |
+| | kleki.com: a picture painted, as PNG | 63 s |
+| | vectorpea.com: a shape as SVG | 77 s |
+| 3 | timeanddate.com: days between two dates | 26 s |
+| | jasondavies.com: a word cloud as SVG | 55 s |
+| | jsoneditoronline.org: a list sorted, as JSON | 57 s |
+| | onlinegantt.com: a plan of three tasks | 88 s |
+| 4 | CyberChef: a text turned twice, as a file | 19 s |
+| | tldraw.com: two boxes and an arrow as SVG | 30 s |
+| | dillinger.io: a page of Markdown as HTML | 31 s |
+| | rawgraphs.io: a bar chart as SVG | 63 s |
+| | **From here on with `save(path)` and pictures of the page in its own size** | |
+| 5 | tableconvert.com: a table as Markdown | 16 s |
+| | carbon.now.sh: a picture of code as SVG | 19 s |
+| | diagrams.net: a flow chart as SVG | 40 s |
+| | sketch.io: a circle and a line as PNG | 52 s |
+| 6 | Google Maps: a way on foot | 13 s |
+| | ikea.com: the three cheapest floor lamps | 18 s |
+| | photopea.com: a word in a picture as PNG | 39 s |
+| | excalidraw.com: a triangle of circles as PNG | 78 s ² |
+| 7 | desmos.com: two graphs as PNG | 17 s |
+| | excalidraw.com once more | 40 s |
+| | qrcode-monkey.com: a QR code as PNG | 41 s |
+| | tablesgenerator.com: a table as LaTeX | not done ³ |
+
+¹ About 15 s of it because the address in the request was wrong. ² About 35 s of it by a mistake of that version: the website could not hand its file over. Mended before round 7. ³ It wanted to press *Remove* for a column too many. `pc` asked the person at the computer, nobody was there, and it stopped.
+
+- **Within a minute:** nine of fifteen in the first four rounds, ten of twelve in the last three. In the middle 55 s before, 39 s after.
+- **What was made was looked at** or checked in the file: all of it was right.
+- **What took the time** in the first rounds: finding where a website saves, waiting for the file and putting it into its place (six of eight jobs), and places read off a picture that was smaller than the page (three of eight).
+
+`save(path)` alone, without an agent, on seventeen of these websites right after they were opened: the file was there after 0.2 to 3.6 s, in the middle after 1.0 s, on all seventeen.
+
 ## Whole jobs and single skills
 
 **Thirty whole jobs in a row** ([test/bench.py](../test/bench.py)), each from the empty screen to the finished result: 30 of 30 right in the last run, with 459 s of work in `pc`, about 15 s each, while the laptop was busy. The run before it, in the morning of the same day, also had all thirty right, in 402 s. The quickest one with all right took 297 s, the day before. Others, while `pc` was being built, had 25 to 29 right.

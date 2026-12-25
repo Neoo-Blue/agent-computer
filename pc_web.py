@@ -62,7 +62,7 @@ class Wire:
 
 # ---- the browser
 IDLE = re.compile(rb'\{"method":"Network\.(?!requestWillBeSent"|loadingFinished"|loadingFailed"|requestServedFromCache")')  # what nobody here asks for, and what most of the messages of a busy page are: they are not even taken apart
-NO_PICKER = 'for(const n of["showSaveFilePicker","showOpenFilePicker","showDirectoryPicker"])delete window[n]'  # all of them: many ask for the one that opens to find out whether there is one that saves. a website that may choose a place on the disk asks in a window of Windows, where no program for a page gets to. Without it all of them give the file as a download, as they do in every other browser
+HERE = 'for(const n of["showSaveFilePicker","showOpenFilePicker","showDirectoryPicker"])delete window[n];try{Object.defineProperty(Navigator.prototype,"maxTouchPoints",{get:()=>0,configurable:true});for(const o of[window,Window.prototype,Document.prototype,HTMLElement.prototype])for(const n of["ontouchstart","ontouchend","ontouchmove","ontouchcancel"])delete o[n]}catch(e){}'  # what every page is told about this browser before it begins. No touching: on a laptop with a touch screen some take nothing but a finger, and here only the mouse and the keys are used. No windows for files, all of them: many ask for the one that opens to find out whether there is one that saves. a website that may choose a place on the disk asks in a window of Windows, where no program for a page gets to. Without it all of them give the file as a download, as they do in every other browser
 ALL = weakref.WeakSet()  # the connections there are. Each belongs to one agent, or to one part of a job, and has a current tab of its own
 class Browser:
     def __init__(s, port=9222, path=None, secs=5, own=True, tabfile=None, dress=None):
@@ -118,7 +118,7 @@ class Browser:
             x = s.sessions[tid] = s.call('Target.attachToTarget', targetId=tid, flatten=True)['sessionId']; s.post('Page.enable', x); s.post('Network.enable', x)
             if x not in s.blank: s.post('Emulation.setFocusEmulationEnabled', x, enabled=True)  # it behaves as if it were in front, although others may be. An empty page gets that when something has come into it: Chrome 159 breaks down when it is told so just before
             if s.dress: s.post('Emulation.setUserAgentOverride', x, **s.dress)
-            if s.own: s.post('Page.addScriptToEvaluateOnNewDocument', x, source=NO_PICKER); s.post('Runtime.evaluate', x, expression=NO_PICKER)
+            if s.own: s.post('Page.addScriptToEvaluateOnNewDocument', x, source=HERE); s.post('Runtime.evaluate', x, expression=HERE)
         if (x := s.sessions[tid]) in s.deaf: s.deaf.discard(x); s.post('Network.enable', x)
         s.tab = tid; s.sessions[tid] = s.sessions.pop(tid)  # the one used last stands last
         if s.file:
