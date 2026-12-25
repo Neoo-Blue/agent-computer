@@ -91,8 +91,10 @@ def fixed(w):
     if not X.XGetWMNormalHints(D, w, byref(h), byref(s)): return False
     n = C.cast(byref(h), C.POINTER(INT)); return bool(h[0] & 48 == 48) and n[6 + 0] == n[6 + 2] and n[6 + 1] == n[6 + 3]  # flags(8 bytes) x y w h min_w min_h max_w max_h
 def lasting(w, managed):
-    if (k := STAYS.get(w)) and k[0]: return k
-    p = one(w, '_NET_WM_PID') or OWNERS.get(w & BASE, 0); app, c = named(w, p); types = [atom_name(t) for t in prop(w, '_NET_WM_WINDOW_TYPE', 8) or []]; kind = next((KIND[t] for t in types if t in KIND), None) or ('window' if managed else 'menu')
+    if (k := STAYS.get(w)) and k[0]:
+        if alive(k[0]): return k
+        forget(w)  # the program has gone, and the next one was given the same number for its window
+    p = one(w, '_NET_WM_PID') or (o if alive(o := OWNERS.get(w & BASE, 0)) else 0); app, c = named(w, p); types = [atom_name(t) for t in prop(w, '_NET_WM_WINDOW_TYPE', 8) or []]; kind = next((KIND[t] for t in types if t in KIND), None) or ('window' if managed else 'menu')
     if p: OWNERS[w & BASE] = p
     if len(STAYS) > 800: STAYS.clear()
     STAYS[w] = k = p, app, c, kind, fixed(w); return k
@@ -138,7 +140,7 @@ def big(h): return {'_NET_WM_STATE_MAXIMIZED_VERT', '_NET_WM_STATE_MAXIMIZED_HOR
 def title(h): return words_of(prop(h, '_NET_WM_NAME')) or (prop(h, 'WM_NAME') or b'').decode('latin-1').rstrip('\0')
 def front(): return one(ROOT, '_NET_ACTIVE_WINDOW')
 def owner(h): o = one(h, 'WM_TRANSIENT_FOR'); return o if o not in (0, h, ROOT) else 0
-def pid(h): k = STAYS.get(h); return k[0] if k and k[0] else (s.pid if (s := win(h)) else 0)
+def pid(h): k = STAYS.get(h); return k[0] if k and k[0] and alive(k[0]) else (s.pid if (s := win(h)) else 0)
 def under(x, y):  # the window that lies open at this point
     top = spot(ROOT, int(x), int(y))[2]
     if not top: return next((s.h for s in stack() if s.kind == 'desktop'), 0)
@@ -196,7 +198,7 @@ class Bell(threading.Thread):
     """RINGS: called with (what, window): came gone moved front name state. TICK goes up with each of them. OPEN: the menus that are open. BOARD: how often something was copied"""
     def __init__(s):
         super().__init__(name='bell', daemon=True); s.rings, s.open, s.known = [], {}, set(); s.d = X.XOpenDisplay(None); s.tick = s.board = 0; s.fix = -1
-        s.mine = X.XCreateSimpleWindow(s.d, ROOT, -10, -10, 1, 1, 0, 0, 0); X.XSelectInput(s.d, ROOT, 0x80000 | 0x400000)
+        s.mine = X.XCreateSimpleWindow(s.d, ROOT, -10, -10, 1, 1, 0, 0, 0); X.XSelectInput(s.d, ROOT, 0xa0000 | 0x400000)  # 0x20000 with it: Qt sends its answer to the question whether it is alive only to those who ask for this too
         if FX:
             a, b = INT(), INT()
             if FX.XFixesQueryExtension(s.d, byref(a), byref(b)): s.fix = a.value; FX.XFixesSelectSelectionInput(s.d, s.mine, atom('CLIPBOARD'), 7)
@@ -827,6 +829,11 @@ def programs(b, secs=1.0):  # {process: [(name on the bus, its root)]}
     out = {}; [out.setdefault(PROGRAMS[x[0]], []).append(x) for x in all_]; return out
 TOPS = {}; KNOWN.append(TOPS)  # a window of X -> the control that is the same window; and by how much its places are off
 def near(a, b, most=8): return all(abs(x - y) <= most for x, y in zip(a, b))
+KITS = {}; KNOWN.append(KITS)
+def kit(h):  # what the program draws its controls with: GAIL (GTK 2), gtk (GTK 3), Qt, Gecko, Chromium ..
+    if h not in KITS: t = tops(h, 1); r = ask([(t[0][0], '/org/a11y/atspi/accessible/root', PROPS, 'Get', 'ss', ('org.a11y.atspi.Application', 'ToolkitName'))], 1)[0] if t else None; KITS[h] = str(r[0] if r else '')
+    return KITS[h]
+def presses(h): return kit(h) in ('GAIL', 'Qt')  # may an entry of a closed menu be pressed from outside? GTK 2 and Qt do it when they come to it. GTK 3 does it while it is still answering, and when that opens a dialog it tells nobody anything until the dialog is closed again
 def tops(h, secs=2.0):  # [the control that is this window]. Several for a menu that says nothing about itself
     s = win(h)
     if not s: return []
@@ -973,6 +980,11 @@ def in_table(e, b, off, secs):  # the cells of a big table between the first and
 def in_sight(e, off, secs, rows=60):  # of a list with very many entries those that can be seen: asked by what lies at each place
     b = box(e, off); off = aside(e, off)
     if not b or b[2] < 4 or b[3] < 4: return []
+    n = ask([get(e, ACC, 'ChildCount')], secs)[0]
+    if n and 0 < n[0] <= 3000:  # the places of all of them at once cost less than asking what lies at a hundred points (Inkscape's 432 colours: 16 ms, and 8 ms for every single point)
+        _, _, W, H = screen(); l, t, r, u = max(b[0], 0) - off[0], max(b[1], 0) - off[1], min(b[0] + b[2], W) - off[0], min(b[1] + b[3], H) - off[1]
+        k = [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())], secs)[0] or [[]])[0] if x[1] != NONE]
+        if got := [x for x, v in zip(k, ask([(*x, COMP, 'GetExtents', 'u', (0,)) for x in k], secs)) if v and v[0][2] > 0 and v[0][3] > 0 and v[0][0] < r and v[0][0] + v[0][2] > l and v[0][1] < u and v[0][1] + v[0][3] > t]: return got
     if cells := in_table(e, b, off, secs): return heirs(e, cells)
     _, _, W, H = screen(); x0, y0, x1, y1 = max(b[0], 0), max(b[1], 0), min(b[0] + b[2], W), min(b[1] + b[3], H); end = time.monotonic() + secs; out, seen = [], set(); ys = range(y0 + 6, y1 - 2, max(9, (y1 - y0) // (rows * 2))); xs = range(x0 + 12, x1 - 2, max(24, (x1 - x0) // 40))
     pts = [(x, y) for y in ys for x in xs]
@@ -1010,23 +1022,33 @@ def cursor_in(e, st, b):  # in a table that keeps its cells to itself: the one w
     if k and k[1] != NONE and b.ask([(*k, ACC, 'GetState', '', ())], .5)[0]: return k
     if c := by_its_box(e, b): WITHIN[e] = c; return c
     ks = in_sight(e, (0, 0), .6); return next((k for k, v in zip(ks, b.ask([(*k, ACC, 'GetState', '', ()) for k in ks], .6)) if v and bits(v[0]) >> FOCUSED & 1), e)
+def the_one(ks, b):  # in Qt many say that they have the cursor: the text that has it, every button and box that hands it on to that text, and the current tab of every row. A text comes first; a tab counts when its row says so too
+    r = b.ask([q for k in ks for q in ((*k, ACC, 'GetRole', '', ()), get(k, ACC, 'Parent'))], .5); best = []
+    for i, (k, role, up_) in enumerate(zip(ks, r[::2], r[1::2])):
+        role = role[0] if role else 0
+        if role == 37 and up_ and (q := b.ask([(*up_[0], ACC, 'GetState', '', ())], .5)[0]) and not bits(q[0]) >> FOCUSED & 1: continue
+        best.append((4 if role in (40, 61, 79) else 2 if role in (7, 43, 62) else 1 if role in (20, 38, 39, 85) else 3, i, k))
+    return max(best)[2] if best else None
 def focused():  # (the control with the cursor, its window). As the programs have told, and otherwise the way down from the window in front, along what can be seen
     h = front(); e = next(iter(tops(h)), None) if h else None
     if not e: return None, h
+    qt = kit(h) == 'Qt'
     with ONCE: TOLD[0] = TOLD[0] or Told()
     with line_open() as b:
         f = FOCUS[0]
-        if f and f[0] == e[0] and (r := b.ask([(*f, ACC, 'GetState', '', ())], .5)[0]) and bits(r[0]) >> FOCUSED & 1 and bits(r[0]) >> SHOWING & 1 and not (f == e): return cursor_in(f, bits(r[0]), b), h
-        level, end, box_ = [e], time.monotonic() + .8, None
+        if f and f[0] == e[0] and (r := b.ask([(*f, ACC, 'GetState', '', ()), (*f, ACC, 'GetRole', '', ())], .5))[0] and bits(r[0][0]) >> FOCUSED & 1 and bits(r[0][0]) >> SHOWING & 1 and not (f == e) and (not qt or r[1] and r[1][0] in (40, 61, 79)): return cursor_in(f, bits(r[0][0]), b), h
+        level, end, box_, mine = [e], time.monotonic() + .8, None, []
         while level and time.monotonic() < end:
             r = b.ask([q for k in level[:1500] for q in ((*k, ACC, 'GetState', '', ()), get(k, ACC, 'ChildCount'))], 1); go = []
             for k, s, n in zip(level, r[::2], r[1::2]):
                 s = bits(s[0]) if s else 0
                 if s >> FOCUSED & 1 and k != e:
-                    if not n or not 0 < n[0] <= SOME: FOCUS[0] = k; return cursor_in(k, s, b), h
-                    box_ = k; go = [k]; break  # it has the cursor, or something in it
+                    if qt: mine.append(k)
+                    elif not n or not 0 < n[0] <= SOME: FOCUS[0] = k; return cursor_in(k, s, b), h
+                    else: box_ = k; go = [k]; break  # it has the cursor, or something in it
                 if s >> SHOWING & 1 and n and 0 < n[0] <= SOME: go.append(k)
             level = [tuple(x) for v in b.ask([(*k, ACC, 'GetChildren', '', ()) for k in go], 1) if v for x in v[0] if x[1] != NONE]
+        if mine and (box_ := the_one(mine, b)): s = b.ask([(*box_, ACC, 'GetState', '', ())], .5)[0]; FOCUS[0] = box_; return cursor_in(box_, bits(s[0]) if s else 0, b), h
         if box_: FOCUS[0] = box_
     return box_, h
 def text(e, most=200000):  # all the text in it. None: it has none, or keeps it to itself
