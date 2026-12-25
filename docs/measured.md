@@ -222,7 +222,7 @@ The first five are 960 x 576: the screen, and below it a strip with what is bein
 
 How far Windows 10, ARM, Mac and Linux are stands [on the front page](../README.md#where-it-runs).
 
-- **There is only one mouse.** `pc` works with the real mouse and keyboard, so you and it get in each other's way when both work at the same time. Pages in its own browser are the exception.
+- **There is only one mouse.** `pc` works with the real mouse and keyboard, so you and it get in each other's way when both work at the same time. Pages in its own browser are the exception. What the agent has sent ahead with `pc then` stops as soon as you touch mouse or keyboard.
 - **A locked screen** cannot be controlled, nor the question Windows itself asks before a program gets administrator rights.
 - **Games are not mastered.** The players that are built in find their way, but they do not know what a door, a key or an exit is. The model has to tell them.
 - **Other agents than Claude Code** get the report and the path of a picture, not the picture itself, unless they use `pc mcp`.
