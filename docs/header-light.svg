@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 84" width="960" height="84" role="img" aria-labelledby="name">
+  <title id="name">agent-computer</title>
+  <!-- The hyphen is the way of the pointer that pc shows on the screen: from the agent to the computer. It goes there once, presses and rests. The faint line below it keeps the name together from the start. -->
+  <defs>
+    <linearGradient id="line" gradientUnits="userSpaceOnUse" x1="225.7" y1="0" x2="562.8" y2="0"><stop offset="0" stop-color="#1f2328"/><stop offset=".55" stop-color="#1468ff"/></linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#46beff"/><stop offset="1" stop-color="#1468ff"/></linearGradient>
+  </defs>
+  <style>
+    .line { stroke-dasharray: 347.1 367.1; animation: line 1.2s .4s cubic-bezier(.3, .1, .2, 1) backwards; }
+    .hand { animation: hand 1.2s .4s cubic-bezier(.3, .1, .2, 1) backwards; }
+    .ring { transform-origin: 562.8px 32px; animation: ring .5s 1.6s ease-out backwards; }
+    @keyframes line { from { stroke-dashoffset: 357.1; } }
+    @keyframes hand { from { transform: translateX(-337.1px); } }
+    @keyframes ring { from { transform: scale(.2); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .line, .hand, .ring { animation: none; } }
+  </style>
+  <g fill="none" stroke="#1f2328" stroke-width="6.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M35.3 32A16 16 0 0 1 3.3 32A16 16 0 0 1 35.3 32M35.3 16V48M83.94 32A16 16 0 0 1 51.94 32A16 16 0 0 1 83.94 32M83.94 16V47.5A16 16 0 0 1 55.33 57.35M100.88 32H132.58A16 16 0 1 0 126.43 44.61M147.94 16V48M147.94 29.76A13.76 13.76 0 0 1 175.46 29.76L175.46 48M198.82 6.08V39.04A8.96 8.96 0 0 0 209.03 47.91M189.86 16H208.23"/>
+    <path d="M634.7 19.74A16 16 0 1 0 634.7 44.26M680.73 32A16 16 0 0 1 648.73 32A16 16 0 0 1 680.73 32M697.37 16V48M697.37 28.48A12.48 12.48 0 0 1 722.33 28.48V48M722.33 28.48A12.48 12.48 0 0 1 747.29 28.48V48M766.49 16V63.68M798.49 32A16 16 0 0 1 766.49 32A16 16 0 0 1 798.49 32M815.13 16V34.24A13.76 13.76 0 0 0 842.65 34.24M842.65 16V48M866.01 6.08V39.04A8.96 8.96 0 0 0 876.22 47.91M857.05 16H875.42M888.01 32H919.71A16 16 0 1 0 913.56 44.61M935.07 16V48M935.07 30.72A14.72 14.72 0 0 1 956.7 17.72"/>
+    <path stroke-opacity=".2" d="M225.7 32H562.8"/>
+    <path class="line" stroke="url(#line)" d="M225.7 32H562.8"/>
+  </g>
+  <circle class="ring" cx="562.8" cy="32" r="19" fill="#1468ff" fill-opacity=".14" stroke="#1468ff" stroke-opacity=".7" stroke-width="2.2"/>
+  <path class="hand" d="M562.8 32 L562.8 74.5 L573.34 64.98 L580.48 80.62 L588.64 76.88 L581.84 61.58 L595.1 60.22 Z" fill="url(#blue)" stroke="#fff" stroke-width="4.4" stroke-linejoin="round" paint-order="stroke"/>
+</svg>
