@@ -32,6 +32,8 @@ Many agents ask you before they run a command, and offer to allow it from then o
 
 Some keep their commands in a sandbox. That is a good thing, and it also keeps them from your windows: `pc` then finds no window, or is not found at all. Whether `pc` may run outside of it is for you to decide, not for the agent. The guide tells agents to ask you, and never to change such a setting themselves.
 
+**On a Mac** the system gives the two permissions that `pc` needs, *Accessibility* and *Screen & System Audio Recording*, to the program that starts it: Terminal, your editor, or the app of the agent. Each of them has to be allowed on its own. Then run `pc sleep`, close that program completely and start it again. If something is still missing, `pc check`, run by the agent, names the program and the permission.
+
 | Agent | What stands between `pc` and your windows | What you can set, if you want to |
 |---|---|---|
 | **Codex** and the ChatGPT app | Its sandbox is on | A file `~/.codex/rules/pc.rules` with the line `prefix_rule(pattern = [["pc", "pc.exe"]], decision = "allow")`, then start it again. Plain lines that begin with `pc`, such as `pc do steps.txt`, then run outside the sandbox without a question; a line with `<<`, `>` or a variable does not count as plain. **This in effect lifts the sandbox:** through `pc` an agent can run any program and any code, with your rights. Without this line it can ask you each time |
@@ -58,7 +60,9 @@ On a hidden desktop, as in Antigravity and the older sandboxes of Codex on Windo
 { "mcpServers": { "pc": { "command": "C:\\Users\\YOU\\.pc\\bin\\pc.exe", "args": ["mcp"] } } }
 ```
 
-It is new. [A test](../test/test_mcp.py) speaks to it as an agent would, but it has not been tried in any of these programs yet.
+On a Mac the command is `/Users/YOU/.pc/bin/pc`, on Linux `/home/YOU/.pc/bin/pc`. The agent reads this file when it starts: close it completely afterwards and open it again.
+
+It is new. [A test](../test/test_mcp.py) speaks to it as an agent would, with every change. In a real program it was tried once, in Antigravity 2.43.1 on Windows: under *Plugins > Installed > MCP Servers* it then says "pc, 2 tools enabled". Its agent, with Gemini, opened Notepad, wrote three lines, saved the file and looked at the window, all in 52 seconds. In the Claude app and in Codex it has not been tried yet.
 
 ## Pictures
 

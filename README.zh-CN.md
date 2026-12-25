@@ -51,11 +51,11 @@ irm https://github.com/Neoo-Blue/agent-computer/releases/latest/download/install
 |---|---|
 | **Claude Code** | 本页凡是有 agent 参与的数据，都是用它实测的 |
 | **Codex**，包括 ChatGPT 应用里的 | 能找到说明书。它的沙箱不让 `pc` 接触你的窗口，[除非你放行](docs/agents.md#what-an-agent-may-do-is-up-to-you) |
-| **Antigravity** | 会得到说明书。在 Windows 上，它让命令看不到你的窗口，可以在它的设置里把 `pc` 添加为 [MCP 服务器](docs/agents.md#without-a-shell-the-tool-server)，但还没有在那里试过 |
+| **Antigravity** | 会得到说明书。在 Windows 上，它让命令看不到你的窗口。在它的设置里把 `pc` 添加为 [MCP 服务器](docs/agents.md#without-a-shell-the-tool-server) 就能用：它的 agent 用记事本写好一个小文件、存盘并看了画面，用时 52 秒 |
 | **Hermes Agent** | 会得到说明书，用它的本地终端运行 `pc` |
 | **OpenClaw、OpenCode、Goose、Gemini CLI、GitHub Copilot、Grok Build（原 Cursor）、Devin（原 Windsurf）、Kiro、Amp、Droid、Qwen Code、Kimi Code** 和[更多](docs/agents.md) | 会得到说明书，还没试过 |
 
-有的 agent 不在你的电脑上运行命令。其中能连接本机 MCP 服务器的，例如 Claude 桌面应用里的聊天，可以改用 [`pc mcp`](docs/agents.md#without-a-shell-the-tool-server)；在云端运行的 agent 用不了 `pc`。`pc mcp` 是新功能，还没有在这些程序里试过。
+有的 agent 不在你的电脑上运行命令。其中能连接本机 MCP 服务器的，例如 Claude 桌面应用里的聊天，可以改用 [`pc mcp`](docs/agents.md#without-a-shell-the-tool-server)；在云端运行的 agent 用不了 `pc`。`pc mcp` 是新功能，目前只在 Antigravity 里试过。
 
 **用哪个模型？** 用强的，把思考强度（effort）调低。同样十五件事让 Claude 的两个模型各做一遍，小模型（Haiku）并不更快：平均每件事要调用十二次，大模型只要七次；还有两件没做成（[全部时间](docs/measured.md#does-a-smaller-model-make-it-quicker)）。
 
@@ -152,7 +152,7 @@ STEPS
 
 - 按下付款、发送、删除的按钮：*No*（不允许）、*Just once*（只这一次）或 *Always here*（在这里总是允许）。它靠按钮上的文字判断，只认得十种语言里的常见说法。中文的“付款”“支付”“购买”“下单”“转账”“发送”“发布”“删除”它认得，“提交订单”“结算”“充值”“发表”认不得。`pc allowed none` 收回你选过的 *Always here*。
 - 让 `pc web`（操作网页的命令）改用你自己的 Chrome（`pc browser mine`）。平时它用 `pc` 自己的浏览器，那里起初没有你的任何登录。你同意之后，凡是你在 Chrome 里已登录的网站，它都能以你的身份操作。`pc browser own` 收回。
-- 以管理员身份打开程序。每次都问，直到你对这个程序选了 *Always*（总是允许）。前提是开了 `pc admin on`；`pc admin off` 全部收回。
+- 在 Windows 上以管理员身份打开程序。每次都问，直到你对这个程序选了 *Always*（总是允许）。前提是开了 `pc admin on`；`pc admin off` 全部收回。在 Mac 和 Linux 上，由系统自己向你要密码（除非 `sudo` 本来就不用密码）。
 - 结束卡死的程序。只有任务开始之前里面就已经开着东西时才问。
 
 **下面这些事 `pc` 不会弹窗问你，约束 agent 的只有说明书：**
@@ -165,8 +165,8 @@ STEPS
 **另外你应该知道：**
 
 - agent 可以用 `pc open` 在你自己的 Chrome 或 Edge 里打开网页，再像操作别的窗口那样去操作。这时不会先问你。
-- `pc yolo on` 会先问你一次，之后付款、发送、删除、使用你的 Chrome、结束卡死的程序、分享存下的步骤，都不再问。这时用 `pc agent` 启动的 Claude Code、Codex 和 OpenCode 也会跳过它们自己的询问，Codex 连自己的沙箱也会关掉。只有以管理员身份运行的程序，`pc` 仍然会问。`pc yolo off` 关闭。
-- `pc admin on` 会留下一个通往管理员权限的入口，任何以你的身份运行的程序也都能利用它。你自己以管理员身份打开的程序，agent 可以直接操作，不会先问你能不能用；里面的付款、发送、删除按钮仍然会问。这一项只在 GitHub 的 Windows Server 上试过。`pc admin off` 关掉这个入口。
+- `pc yolo on` 会先问你一次，之后付款、发送、删除、使用你的 Chrome、结束卡死的程序、分享存下的步骤，都不再问。这时用 `pc agent` 启动的 Claude Code、Codex 和 OpenCode 也会跳过它们自己的询问，Codex 连自己的沙箱也会关掉。只有在 Windows 上，对以管理员身份运行的程序，`pc` 仍然会问。`pc yolo off` 关闭。
+- `pc admin on` 会留下一个通往管理员权限的入口，任何以你的身份运行的程序也都能利用它。你自己以管理员身份打开的程序，agent 可以直接操作，不会先问你能不能用；里面的付款、发送、删除按钮仍然会问。在 Windows 上，这一项在 GitHub 的 Windows Server 和一台笔记本上试过。`pc admin off` 关掉这个入口。**在 Mac 和 Linux 上，`pc admin on` 放开得更多：** 问你一次、输入一次密码之后，`sudo` 不再要密码，Linux 桌面上的密码窗口也不再要，`pc` 也不会在每个程序之前问你。删除 `.pc` 之前请先运行 `pc admin off`，否则这个设置会留下来。
 - `pc` 自己的浏览器开着时，你电脑上的其他程序也能控制它。
 - 在 agent 里按 Esc，工作就停。启动 agent 之前设置环境变量 `PC_ONLY=notepad,excel`，`pc` 就只用这两个程序：这是护栏，不是锁。
 
@@ -184,7 +184,7 @@ STEPS
 
 - **只有一只鼠标。** 它用的是你真实的鼠标和键盘，所以你很难同时工作。它自己浏览器里的网页除外。agent 提前发出的步骤，你一碰鼠标或键盘就会停下。
 - **游戏会玩，但不精通。** 全新的 agent 在收到要求后 55 到 60 秒，就让 2048 和打砖块自己玩起来了，但还谈不上精通。
-- **够不着的：** 锁屏，以及 Windows 授予管理员权限之前自己弹出的确认窗口（UAC）。
+- **够不着的：** 锁屏，Windows 授予管理员权限之前自己弹出的确认窗口（UAC），以及所有使用 Wayland 的 Linux 桌面。
 - **Claude Code 以外的 agent** 会得到说明书，但还没有人实测过。直接返回结果画面只有在 Claude Code 里或通过 `pc mcp` 才行，其他 agent 拿到的是文字报告和图片路径。
 - **没有签名：** Windows 或杀毒软件可能会对 `pc.exe` 和随它安装的一些工具发出警告。
 - **中文版 Windows 还没测过：** 所有测试和用时都来自英文版，`pc` 的弹窗和报告也只有英文。画面上的中文靠 Windows 自带的中文识别来读（要先装好）：整行读得不错，只有两个字的按钮有时会漏掉，包括“付款”“发送”“删除”。`pc` 读不出按钮上的字，就不会弹窗问你。
@@ -211,7 +211,7 @@ STEPS
 
 [![Windows 上的测试](https://github.com/Neoo-Blue/agent-computer/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/Neoo-Blue/agent-computer/actions/workflows/windows.yml)
 
-每次改动，GitHub 都会自动测试：用真实的程序、网页和弹窗跑一遍，做一场基本功考试，再在一台模拟电脑上做 340 多项检查。
+每次改动，GitHub 都会自动测试：用真实的程序、网页和弹窗跑一遍，做一场基本功考试，再在一台模拟电脑上做 340 多项检查。以上都在 Windows 上进行。在 Linux 和 Mac 上，每个新版本发布之前，GitHub 会先安装一遍，再用它做一件简单的事。
 
 装好 `pc` 之后，在你自己的电脑上，进入安装时用 `git clone` 下载的 `agent-computer` 文件夹：
 
@@ -225,7 +225,7 @@ $py = "$HOME\.pc\py\Scripts\python.exe"
 
 ## 用到的项目
 
-[uv](https://github.com/astral-sh/uv)、[browser-use](https://github.com/browser-use/browser-use)、[agent-desktop](https://github.com/vercel-labs/agent-desktop)、Windows 自带的文字识别，以及 Python 和 Pillow、numpy、pywin32、PyWinRT。
+[uv](https://github.com/astral-sh/uv)、[browser-use](https://github.com/browser-use/browser-use)、[agent-desktop](https://github.com/vercel-labs/agent-desktop)、Windows 自带的文字识别（Mac 上用 macOS 自带的，Linux 上用 [RapidOCR](https://github.com/RapidAI/RapidOCR)），以及 Python 和 Pillow、numpy、pywin32、PyWinRT。
 
 遇到问题？先运行 `pc check`，再提一个 [issue](https://github.com/Neoo-Blue/agent-computer/issues)。想改进它，不论是人还是 agent，请先读 [AGENTS.md](AGENTS.md)。
 

@@ -23,7 +23,7 @@ One step per line, all of them in one call, without `pc` in front. The words are
 | `rest`, `rest skip` | after a stop: goes on with the step that stopped, or with the one after it |
 | `look word` | as the last line: the answer is a picture of the window, with the report of the steps below it |
 
-The examples are written for Bash. In PowerShell the lines go into a file, and the call is `pc do steps.txt`. What `pc again` needs goes through a pipe there: `Get-Content new.txt | pc again git-gui 1`. `C:\work` stands for a folder that exists already, and the files that are saved in it are new.
+The examples are written for Bash. In PowerShell the lines go into a file, and the call is `pc do steps.txt`. What `pc again` needs goes through a pipe there: `Get-Content new.txt | pc again git-gui 1`. `C:\work` stands for a folder that exists already, and the files that are saved in it are new. The paths and programs in these examples are those of Windows.
 
 ### A letter
 
@@ -191,6 +191,7 @@ The offer of a new version came a moment too late for line 2, and swallowed the 
 | `pc then COMMAND` | sends it ahead: the word comes back at once, and it is done behind what was sent before. `pc then` alone waits for all of it |
 | `pc again APP 1` | a job that was done here before, with other content. Only the lines that change are given |
 | `pc save APP NAME "what it does" x=VALUE` | keeps the last steps under a name, with blanks for what was typed |
+| `pc save APP PATH` | saves or exports the document into that file; the ending of its name says the kind. `over` at the end replaces a file that is there already |
 | `pc run APP NAME x=VALUE` | repeats kept steps, your own or those from the library |
 | `pc steps` | lists the last steps that worked, with numbers for `pc save` |
 | `pc pause 2` | waits a moment for a person who looks on |
@@ -199,7 +200,7 @@ The offer of a new version came a moment too late for line 2, and swallowed the 
 
 | Command | What it does |
 |---|---|
-| `pc open word` | starts a program, or opens a file, a folder, a web page in your own Chrome or Edge, or a page of the Settings (`ms-settings:display`), and tells what can be done there, with the keys for it. A website that is open in the browser of `pc` already (`pc open example.com`) is brought to the front there |
+| `pc open word` | starts a program, or opens a file, a folder, a web page in your own Chrome or Edge, or, on Windows, a page of the Settings (`ms-settings:display`), and tells what can be done there, with the keys for it. A website that is open in the browser of `pc` already (`pc open example.com`) is brought to the front there |
 | `pc study gimp "cut out a person"` | gets to know a program or website that is new: its menus and tabs, its files, and the web, all at the same time |
 | `pc keys word align` | its shortcuts, and where a command is to be found |
 | `pc know word` | what is known about it: jobs done here, steps and places from the library, advice. With a number, one job in full |
@@ -258,9 +259,10 @@ The offer of a new version came a moment too late for line 2, and swallowed the 
 
 | Command | What it does |
 |---|---|
-| `pc draw paint picture.svg` | turns an SVG into a picture in Paint, with strokes and fills, drawn with the mouse |
-| `pc py` | a small Python program with the same words, for loops and real time, and for programs that take orders in code, such as Office |
+| `pc draw paint picture.svg` | turns an SVG into a picture in Paint, on Mac and Linux in [Pinta](https://www.pinta-project.com), with strokes and fills, drawn with the mouse |
+| `pc py` | a small Python program with the same words, for loops and real time, and for programs that take orders in code, such as Office on Windows |
 | `pc in blender` | Python that is done inside the open Blender, before your eyes. Names stay from piece to piece. Blender has to be opened with `pc` |
+| `pc in gimp` | Script-Fu that is done inside the open GIMP. Linux only |
 | `pc play APP "win a race"` | gets to know a game that is new: which figure is yours, what moves, where the numbers are, what each key does, and the line with which it plays by itself |
 | `pc stop` | ends what goes on in the background |
 
@@ -278,7 +280,7 @@ A race begins with one line: `steer("Racer", road(), gas="up", brake="down")`. W
 
 | Command | What it does |
 |---|---|
-| `pc admin on` | lets it use programs that run as administrator. Sets up a second `pc` in `%ProgramFiles%\pc`, started by a Windows task. Windows asks you, for `on` and for `off` |
+| `pc admin on` | lets it use programs that run as administrator. Sets up a second `pc` in `%ProgramFiles%\pc`, started by a Windows task. Windows asks you, for `on` and for `off`. On a Mac and on Linux it takes the password away from `sudo` instead, for every program that you start, and `pc` does not ask before each one |
 | `pc yolo on` | the agent pays, sends and deletes, uses your Chrome, ends a program that hangs, and shares steps it has saved, all without asking. Claude Code, Codex and OpenCode, when `pc agent` starts them, then skip their own questions too, and Codex runs without its sandbox. You are asked once, before it is on. `pc yolo off` ends it |
 | `pc allowed` | what you have allowed for good. `pc allowed none` takes it back. What you allowed for programs that run as administrator goes with `pc admin off` |
 | `pc popups` | lists the windows it has put off or closed by itself during the work. `pc popups off` leaves them to you, but not what stands before a program that it has just started |
@@ -308,7 +310,7 @@ A race begins with one line: `steer("Racer", road(), gas="up", brake="down")`. W
 
 **You see where it works.** A drawn pointer shows it. When several parts of a job go on at the same time, each has its own colour.
 
-**It measures instead of guessing.** How long to wait and whether a click was taken is measured in the window itself, the same way in every program. `pc` asks Windows for the buttons and fields. Only where a program tells nothing are its words read from the picture, and a field is found by the words beside it.
+**It measures instead of guessing.** How long to wait and whether a click was taken is measured in the window itself, the same way in every program. `pc` asks the system for the buttons and fields. Only where a program tells nothing are its words read from the picture, and a field is found by the words beside it.
 
 **It finds what is hidden.** Once a program is known, `click "Page Number"` goes there by itself, wherever that command is. Menus that show up only later are learned when they appear. A few programs get more: nine programs and one website come with advice for the agent ([pc_tips.py](../pc_tips.py)), twelve programs with a list of shortcuts.
 
@@ -316,7 +318,7 @@ A race begins with one line: `steer("Racer", road(), gas="up", brake="down")`. W
 
 **It answers with a picture in Claude Code:** what came of the job, with the report of the steps below it. Other agents get the report and the path of the picture.
 
-**It stays awake for a while.** After a call a `pc` waits in the background, so nothing has to be loaded for the next one. After half an hour without work it ends. Nothing starts with Windows. [How long a step takes](measured.md#how-long-a-step-takes)
+**It stays awake for a while.** After a call a `pc` waits in the background, so nothing has to be loaded for the next one. After half an hour without work it ends. Nothing starts with the computer. [How long a step takes](measured.md#how-long-a-step-takes)
 
 **It gets popups out of the way.** Nagging windows about updates, tips or ratings that come up during the work are answered with "later" or "not now". It presses "close" or "cancel" on one of them only when it shows nothing but a tip or the offer of a new version. What stands before a program that `pc` has just started, such as a welcome, is gone past with "next", "continue", "ok" or "close". A box in it that would send something about you is unticked first. On pages in its own browser, cookie banners and offers are refused or closed.
 
@@ -337,7 +339,7 @@ They come in a small window of their own. No answer means no.
 | Question | When | Your answers |
 |---|---|---|
 | May it press this button? | before one that pays, sends or deletes | *No*, *Just once* or *Always here* |
-| May it open this as administrator? | each time, after `pc admin on`, until you say *Always* for that program. With another file behind it you are asked again | *No*, *Just once* or *Always* |
+| May it open this as administrator? (Windows) | each time, after `pc admin on`, until you say *Always* for that program. With another file behind it you are asked again | *No*, *Just once* or *Always* |
 | End this program and start it again? | it has frozen, and something in it was open before the work began | *No* or *End and restart* |
 | May `pc web` use your own Chrome? | at `pc browser mine`. A page that `pc open` opens comes up in your own Chrome or Edge without this question, and can be used there like any program | *No* or *Allow* |
 | May it share what it learns? | once, when there is something to share | *No* or *Yes, always* |
@@ -350,7 +352,7 @@ It is asked for a word on the picture and for a point in a window too, and on we
 
 It goes by words alone. So it also asks when something is dropped on a folder that is called "Post".
 
-**The part that runs as administrator** keeps its own list of what you have allowed. `pc yolo on` does not reach it: it goes on asking.
+**On Windows the part that runs as administrator** keeps its own list of what you have allowed. `pc yolo on` does not reach it: it goes on asking.
 
 ## The public library
 

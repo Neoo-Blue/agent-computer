@@ -51,11 +51,11 @@ There is nothing to learn: the agent reads [its guide](skill/SKILL.md) by itself
 |---|---|
 | **Claude Code** | All that is said here about agents at work was measured with it |
 | **Codex**, also in the ChatGPT app | Finds the guide. Its sandbox keeps `pc` from your windows until [you allow it](docs/agents.md#what-an-agent-may-do-is-up-to-you) |
-| **Antigravity** | Gets the guide. On Windows it keeps its commands from your windows. [The tool server](docs/agents.md#without-a-shell-the-tool-server) is meant for that, but not tried there yet |
+| **Antigravity** | Gets the guide. On Windows it keeps its commands from your windows. Through [the tool server](docs/agents.md#without-a-shell-the-tool-server) it works: its agent wrote and saved a small file in Notepad and looked at it, in 52 seconds |
 | **Hermes Agent** | Gets the guide, and runs `pc` with its local terminal |
 | **OpenClaw, OpenCode, Goose, Gemini CLI, GitHub Copilot, Grok Build (once Cursor), Devin (once Windsurf), Kiro, Amp, Droid, Qwen Code, Kimi Code** and [more](docs/agents.md) | Get the guide. Not tried yet |
 
-An agent that runs no commands on your computer, such as the chat of the Claude app, can take `pc` as [a tool server](docs/agents.md#without-a-shell-the-tool-server) instead: `pc mcp`. That is new, and not tried in these programs yet.
+An agent that runs no commands on your computer, such as the chat of the Claude app, can take `pc` as [a tool server](docs/agents.md#without-a-shell-the-tool-server) instead: `pc mcp`. That is new, and tried in Antigravity only.
 
 **Which model?** A strong one with its effort set to low. In fifteen jobs done by two models of Claude, the small one (Haiku) was no quicker: it needed twelve calls for a job instead of seven, and gave up twice ([all times](docs/measured.md#does-a-smaller-model-make-it-quicker)).
 
@@ -152,7 +152,7 @@ An agent with `pc` can do on your computer what you can do. There is no sandbox 
 
 - presses a button that pays, sends or deletes: *No*, *Just once* or *Always here*. It goes by the words on the button, in ten languages. `pc allowed none` takes your *Always* back.
 - lets `pc web` into your own Chrome (`pc browser mine`). After your yes it acts as you on every website where you are signed in. `pc browser own` ends that.
-- opens a program as administrator, until you say *Always* for that program. This needs `pc admin on`, and `pc admin off` takes it all back.
+- opens a program as administrator on Windows, until you say *Always* for that program. This needs `pc admin on`, and `pc admin off` takes it all back. On a Mac and on Linux the system itself asks for your password instead, unless `sudo` works without one.
 - ends a program that has frozen, if anything in it was open before the work began.
 
 **Only its guide keeps the agent from**
@@ -165,8 +165,8 @@ An agent with `pc` can do on your computer what you can do. There is no sandbox 
 **And you should know**
 
 - An agent can open a page in your own Chrome or Edge with `pc open`, and use it there like any other window. Nothing asks you first.
-- `pc yolo on`, after asking you once, lets the agent pay, send, delete, use your Chrome, end a program that hangs and share steps it has saved, all without a question. Claude Code, Codex and OpenCode, when `pc agent` starts them, then skip their own questions too, and Codex runs without its sandbox. Only for programs that run as administrator does `pc` go on asking. `pc yolo off` ends it.
-- `pc admin on` opens a door that any program running as you could use too. A program that you opened as administrator yourself is then used without asking. This was tried on GitHub's Windows Server only. `pc admin off` closes the door.
+- `pc yolo on`, after asking you once, lets the agent pay, send, delete, use your Chrome, end a program that hangs and share steps it has saved, all without a question. Claude Code, Codex and OpenCode, when `pc agent` starts them, then skip their own questions too, and Codex runs without its sandbox. Only on Windows, and only for programs that run as administrator, does `pc` go on asking. `pc yolo off` ends it.
+- `pc admin on` opens a door that any program running as you could use too. A program that you opened as administrator yourself is then used without asking. On Windows this was tried on GitHub's Windows Server and on one laptop. `pc admin off` closes the door. **On a Mac and on Linux `pc admin on` goes further:** after one question and your password, `sudo` asks for no password any more, on Linux the password windows of the desktop do not either, and `pc` does not ask before each program. Run `pc admin off` before you delete `.pc`, or this stays.
 - While `pc`'s own browser is open, other programs on your computer can control it.
 - Esc in the agent stops the work. `PC_ONLY=notepad,excel`, set before the agent starts, keeps `pc` to those programs: a guard rail, not a lock.
 
@@ -184,7 +184,7 @@ An agent with `pc` can do on your computer what you can do. There is no sandbox 
 
 - **One mouse for two.** It uses your real mouse and keyboard, so you can hardly work at the same time. Pages in its own browser are the exception. What the agent has sent ahead stops as soon as you touch mouse or keyboard.
 - **Games are played, not mastered.** Fresh agents had 2048 and Breakout playing by themselves 55 to 60 seconds after the request, but did not master them.
-- **Out of reach:** a locked screen, and the question that Windows itself asks before a program gets administrator rights.
+- **Out of reach:** a locked screen, the question that Windows itself asks before a program gets administrator rights, and every Linux desktop on Wayland.
 - **Other agents than Claude Code** get the guide, but nobody has measured them with it yet. Pictures as answers come only in Claude Code and through `pc mcp`; the others get a report and the path of the picture.
 - **Not signed:** Windows or a virus scanner may warn about `pc.exe` and some of the tools it brings.
 
@@ -209,7 +209,7 @@ An agent with `pc` can do on your computer what you can do. There is no sandbox 
 
 [![Tests on Windows](https://github.com/Neoo-Blue/agent-computer/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/Neoo-Blue/agent-computer/actions/workflows/windows.yml)
 
-GitHub tests every change with real programs, web pages and popups, with an exam of basic skills, and with more than 340 checks on a made-up computer.
+GitHub tests every change on Windows with real programs, web pages and popups, with an exam of basic skills, and with more than 340 checks on a made-up computer. On Linux and Mac it installs each new version and does a small first job with it before that version goes out.
 
 On your own computer, in the folder of the copy, once `pc` is installed:
 
@@ -223,7 +223,7 @@ Both expect English Windows. They open real windows and use your mouse and keybo
 
 ## Built on
 
-[uv](https://github.com/astral-sh/uv), [browser-use](https://github.com/browser-use/browser-use), [agent-desktop](https://github.com/vercel-labs/agent-desktop), the text reader of Windows, and Python with Pillow, numpy, pywin32 and PyWinRT.
+[uv](https://github.com/astral-sh/uv), [browser-use](https://github.com/browser-use/browser-use), [agent-desktop](https://github.com/vercel-labs/agent-desktop), the text reader of Windows, on a Mac that of macOS, on Linux [RapidOCR](https://github.com/RapidAI/RapidOCR), and Python with Pillow, numpy, pywin32 and PyWinRT.
 
 Something does not work? Run `pc check`, then open an [issue](https://github.com/Neoo-Blue/agent-computer/issues). Whoever wants to change something, person or agent, begins with [AGENTS.md](AGENTS.md).
 

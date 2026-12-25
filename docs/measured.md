@@ -179,7 +179,7 @@ There is no script for these in `test/`: take them as an order of magnitude.
 
 [test/test_admin.py](../test/test_admin.py) sets the administrator part up with the full rights that GitHub's servers have, so the question of Windows itself never comes up there. Then a `pc` with ordinary rights makes a key in the registry editor (2.3 s) and changes the way a service starts (1.8 to 2.4 s). At the end that part is taken away again. The test plays the person who answers the questions of `pc`.
 
-This runs only on GitHub's Windows Server. Nobody has tried it yet on a computer that is used every day.
+This runs on GitHub's Windows Server with every change. On a laptop with Windows 11 it was tried once: Windows asked its question, and Character Map was then opened as administrator, written into, read and closed.
 
 ## On GitHub, with every change
 
@@ -193,7 +193,7 @@ This runs only on GitHub's Windows Server. Nobody has tried it yet on a computer
 | admin | programs that run as administrator | 2025 |
 | over-an-old-one | the installer over the first version, while its files are in use | 2025 |
 
-Before a new version goes out, [release.yml](../.github/workflows/release.yml) installs it on a clean Windows with the line from the front page, and uses Notepad with it, from Git Bash and from PowerShell. Only then does it become the newest one. After that it checks that a copy which calls itself 0.0.1 updates itself.
+Before a new version goes out, [release.yml](../.github/workflows/release.yml) installs it on a clean Windows with the line from the front page, and uses Notepad with it, from Git Bash and from PowerShell. It also installs it on Ubuntu 24.04 (Intel/AMD and ARM) and on macOS 15 (Apple chip and Intel), and writes a text there. Only then does it become the newest one. After that it checks that a copy which calls itself 0.0.1 updates itself.
 
 ## The films
 
@@ -223,7 +223,7 @@ The first five are 960 x 576: the screen, and below it a strip with what is bein
 How far Windows 10, ARM, Mac and Linux are stands [on the front page](../README.md#where-it-runs).
 
 - **There is only one mouse.** `pc` works with the real mouse and keyboard, so you and it get in each other's way when both work at the same time. Pages in its own browser are the exception. What the agent has sent ahead with `pc then` stops as soon as you touch mouse or keyboard.
-- **A locked screen** cannot be controlled, nor the question Windows itself asks before a program gets administrator rights.
+- **A locked screen** cannot be controlled, nor the question Windows itself asks before a program gets administrator rights. Neither can a Linux desktop on Wayland.
 - **Games are not mastered.** The players that are built in find their way, but they do not know what a door, a key or an exit is. The model has to tell them.
 - **Other agents than Claude Code** get the report and the path of a picture, not the picture itself, unless they use `pc mcp`.
 - **`pc admin on`** has never been tried on a computer that somebody uses every day.
