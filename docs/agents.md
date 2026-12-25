@@ -64,6 +64,26 @@ On a Mac the command is `/Users/YOU/.pc/bin/pc`, on Linux `/home/YOU/.pc/bin/pc`
 
 It is new. [A test](../test/test_mcp.py) speaks to it as an agent would, with every change. In a real program it was tried once, in Antigravity 2.43.1 on Windows: under *Plugins > Installed > MCP Servers* it then says "pc, 2 tools enabled". Its agent, with Gemini, opened Notepad, wrote three lines, saved the file and looked at the window, all in 52 seconds. In the Claude app and in Codex it has not been tried yet.
 
+## An AI on another computer in your network
+
+An AI can also use a computer that it does not run on: the agent on your laptop works on the PC in the next room. **This is off until you switch it on,** on each computer by itself. Both computers need `pc`, and both have to be in the same network.
+
+1. On the computer that is to be used, in a terminal: `pc mcp let "Claude on the laptop"`. A window asks you. After your yes it gives you a code for this one AI. The code counts once, for ten minutes.
+2. On the other computer: `pc mcp join PC1-...`. It says what goes into the settings of the AI, such as `claude mcp add "pc-desk" -- pc mcp at "desk"`.
+
+| On the computer that is used | |
+|---|---|
+| `pc mcp list` | who has a key, and when each of them was last here |
+| `pc mcp drop "Claude on the laptop"` | takes the key back, and cuts the line if it is open |
+| `pc mcp off` | shuts the door for all. It also shuts when you sign out or restart. `pc mcp on` opens it again, after asking you |
+
+- **What you allow:** the AI can do on that computer whatever you can do there. Before it pays, sends or deletes, `pc` asks on the screen of that computer. `pc update`, `pc admin`, `pc agent`, `pc yolo`, `pc allowed`, `pc library` and `pc browser` are not to be had this way. That keeps mistakes out, not malice: whoever has a key can also run programs there. So give one only to an AI that you trust.
+- **While it is at work** a bar on the screen says which AI it is, with a button *Stop*. It ends the work at once and shuts the door. One AI at a time: the next one has its turn a minute after the last call.
+- **On the way** everything is encrypted (TLS 1.3). The code holds the mark of the certificate, so no other computer can pass for yours. Every AI has a key of its own. The packets do not get past the first router: nobody outside your network reaches this, not even when your router lets them in.
+- **Windows** may ask whether Python may be reached from your network. Only you can answer that. Private networks are enough.
+
+It is new. [A test](../test/test_net.py) plays both computers with every change. Between two real computers it has not been tried yet.
+
 ## Pictures
 
 Only in Claude Code, and through the tool server, is the answer of `pc look` the picture itself. All others get the report and the path of the picture, and open that file with their own tool for pictures.

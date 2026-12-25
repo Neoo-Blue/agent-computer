@@ -55,6 +55,7 @@
   pc yolo on|off             on: nothing asks the person        pc allowed   what the person has allowed; pc allowed none takes it back
   pc agent claude|codex|hermes|.. TASK   start an agent that uses this computer        pc agents [off]   which agents are here, and the guide for each of them
   pc mcp                     the same as a tool server (MCP), for an agent without a shell on this computer: the person adds it to the settings of that agent
+  pc mcp let NAME | join CODE | at COMPUTER | list | drop NAME | on | off   for an AI on another computer in the same network. Off until the person allows it, one key for each AI
   pc check   is everything working
   pc update [on|off]         get the newest version now; it also looks once a day by itself unless that is off"""
 VERSION = '0.3.0'
@@ -68,6 +69,7 @@ AD = os.environ.get('PC_AD') or str(BIN / ('agent-desktop.exe' if WIN else 'agen
 if MAC: os.environ.setdefault('SSL_CERT_FILE', '/etc/ssl/cert.pem')  # some Pythons on a Mac come without the list of trusted sites
 QUIET = {'creationflags': 0x08000000} if WIN else {}; EXE = '.exe' if WIN else ''
 ASKS = 'pc asks'  # the title of our own question window; no agent may touch it
+BAR = 'pc is being used from the network'  # and that of the bar with the button that stops an AI from another computer (pc_net.py)
 for s in ('stdout', 'stderr', 'stdin'):  # the one that runs as administrator is started by a task of Windows, without any console: there are none of the three
     if getattr(sys, s) is None: setattr(sys, s, open(os.devnull, 'r' if s == 'stdin' else 'w', encoding='utf-8'))
     getattr(sys, s).reconfigure(encoding='utf-8', errors='replace')
@@ -351,7 +353,7 @@ def windows():
     global SEEN_AT
     if NAT and time.time() - SEEN_AT < .012 and SEEN and H.topped() < SEEN_AT and not L.several(): return list(SEEN)  # listed a moment ago, and no window has come, gone or changed its name since
     d = E.windows() if NAT else ad('list_windows'); o = only()
-    d = [w for w in (d if isinstance(d, list) else d['windows']) if w.get('title') != ASKS]; real = {w['app_name'] for w in d if w.get('accessible')}
+    d = [w for w in (d if isinstance(d, list) else d['windows']) if w.get('title') not in (ASKS, BAR)]; real = {w['app_name'] for w in d if w.get('accessible')}
     d = [w for w in d if w.get('accessible') is not False or w['app_name'] not in real]  # helper windows a program keeps hidden
     for w in d if NAT else []:
         if HOSTS.match(h := w['app_name'].lower().removesuffix('.exe')) and (g := guest(w['pid'], h)): w['host'] = h; w['app_name'] = g

@@ -57,7 +57,9 @@ def told(secs=1.5, rest=20):  # what is written to this call. Many who start a p
     if got: t.join(rest)
     return b''.join(got)
 def start():
-    if sys.argv[1:2] == ['mcp']: import pc_mcp; return pc_mcp.serve()
+    if sys.argv[1:2] == ['mcp']:
+        if sys.argv[2:]: import pc_net; sys.exit(pc_net.start(sys.argv[2:]))  # other AIs in the same network
+        import pc_mcp; return pc_mcp.serve()
     a = sys.argv[1:]; b = a[1:] if a[:1] == ['then'] else a; alone = not a or a[0] in ALONE or os.environ.get('PC_ALONE') or os.environ.get('PC_NATIVE') == 'off'; text = None
     asks = b[1:] in (['-h'], ['--help'])  # what a command does: nothing is read for that
     if asks: a = b

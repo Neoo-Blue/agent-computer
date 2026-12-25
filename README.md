@@ -55,7 +55,7 @@ There is nothing to learn: the agent reads [its guide](skill/SKILL.md) by itself
 | **Hermes Agent** | Gets the guide, and runs `pc` with its local terminal |
 | **OpenClaw, OpenCode, Goose, Gemini CLI, GitHub Copilot, Grok Build (once Cursor), Devin (once Windsurf), Kiro, Amp, Droid, Qwen Code, Kimi Code** and [more](docs/agents.md) | Get the guide. Not tried yet |
 
-An agent that runs no commands on your computer, such as the chat of the Claude app, can take `pc` as [a tool server](docs/agents.md#without-a-shell-the-tool-server) instead: `pc mcp`. That is new, and tried in Antigravity only.
+An agent that runs no commands on your computer, such as the chat of the Claude app, can take `pc` as [a tool server](docs/agents.md#without-a-shell-the-tool-server) instead: `pc mcp`. That is new, and tried in Antigravity only. An AI on [another computer in your network](docs/agents.md#an-ai-on-another-computer-in-your-network) can use this one as well, once you have let it in. That is off until you switch it on.
 
 **Which model?** A strong one with its effort set to low. In fifteen jobs done by two models of Claude, the small one (Haiku) was no quicker: it needed twelve calls for a job instead of seven, and gave up twice ([all times](docs/measured.md#does-a-smaller-model-make-it-quicker)).
 
