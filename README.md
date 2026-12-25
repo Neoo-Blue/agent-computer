@@ -139,6 +139,7 @@ A job that went well is kept on your computer as a form, with what was typed, bu
 |---|---|---|
 | **`pc` alone**, nine programs and a website | knows the program after 2&nbsp;to&nbsp;16&nbsp;s | does a whole job in 3&nbsp;to&nbsp;17&nbsp;s |
 | **A fresh agent**, its thinking included | first job done after 15&nbsp;to&nbsp;37&nbsp;s in six programs and websites, after 102&nbsp;s in a seventh | jobs of the same kind, each by another fresh agent, while `pc` was being improved: 14&nbsp;to&nbsp;39&nbsp;s at the end |
+| **A fresh agent on a website it has never seen**, its thinking included | in the last three of seven rounds ten of twelve jobs were done within a minute, in the middle after 39&nbsp;s; one was not done at all | not measured |
 
 The laptop was often short of memory: on another day the same job can take two to three times as long. [Every program and every time](docs/measured.md)
 
@@ -187,7 +188,7 @@ An agent with `pc` can do on your computer what you can do. There is no sandbox 
 ## What does not work yet
 
 - **One mouse for two.** It uses your real mouse and keyboard, so you can hardly work at the same time. Pages in its own browser are the exception. What the agent has sent ahead stops as soon as you touch mouse or keyboard.
-- **Games are played, not mastered.** Fresh agents had 2048 and Breakout playing by themselves 55 to 60 seconds after the request, but did not master them.
+- **Games are played, not mastered.** On websites, games with a paddle, a running figure or a snake were being played 11 to 17 seconds after the request. For other games the agent writes its own player, which took 45 to 166 seconds. [All games and scores](docs/measured.md#a-game-it-has-never-played)
 - **Out of reach:** a locked screen, the question that Windows itself asks before a program gets administrator rights, and every Linux desktop on Wayland.
 - **Other agents than Claude Code** get the guide, but nobody has measured them with it yet. Pictures as answers come only in Claude Code and through `pc mcp`; the others get a report and the path of the picture.
 - **Not signed:** Windows or a virus scanner may warn about `pc.exe` and some of the tools it brings.

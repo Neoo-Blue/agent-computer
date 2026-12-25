@@ -11,6 +11,8 @@ A lot else was running on that laptop, and it was often short of memory. The sam
 - [A program it has never seen](#a-program-it-has-never-seen)
 - [A real agent, its thinking included](#a-real-agent-its-thinking-included)
 - [Does a smaller model make it quicker?](#does-a-smaller-model-make-it-quicker)
+- [A website it has never seen](#a-website-it-has-never-seen)
+- [A game it has never played](#a-game-it-has-never-played)
 - [Whole jobs and single skills](#whole-jobs-and-single-skills)
 - [How long a step takes](#how-long-a-step-takes)
 - [Programs that run as administrator](#programs-that-run-as-administrator)
@@ -164,6 +166,35 @@ Twenty-seven jobs on twenty-six websites, on 25 December 2026, each by a fresh a
 - **What took the time** in the first rounds: finding where a website saves, waiting for the file and putting it into its place (six of eight jobs), and places read off a picture that was smaller than the page (three of eight).
 
 `save(path)` alone, without an agent, on seventeen of these websites right after they were opened: the file was there after 0.2 to 3.6 s, in the middle after 1.0 s, on all seventeen.
+
+## A game it has never played
+
+Fourteen times a game on a website, on the same day, each by a fresh agent (Claude Opus 5.6, effort low), with `pc` knowing nothing of the game. Each was asked for as many points as it could get in about a minute of play. *Played after* is the time from the request until something played well, *in all* the time to the answer, the minute of play included.
+
+| Round | Game | Played after | In all | The game showed | Played by |
+|---|---|---:|---:|---|---|
+| 1 | a running dinosaur (chromedino.com) | 69 s | 145 s | 713 points | a program the agent wrote |
+| | Pong (ponggame.org) | 166 s | 267 s | won 10 to 0 | the same |
+| | Breakout (jakesgordon.com) | 45 s | 128 s | 2,550 points | the same |
+| | 2048 (play2048.co) | 65 s | 140 s | 5,384 points | the same |
+| 2 | Pong (jakesgordon.com) | 50 s | 135 s | 1 to 1 | a program the agent wrote |
+| | the dinosaur (elgoog.im) | 75 s | 154 s | 779 points | the same |
+| | Snake (playsnake.org) | 70 s | 160 s | 1,290 points | the same |
+| | Space Invaders (freeinvaders.org) | 57 s | 137 s | 2,270 points | the same |
+| | **From here on with players that find their own figure** | | | | |
+| 3 | Pong (jakesgordon.com) | 17 s | 82 s | 1 to 6 ¹ | `pc play .. paddle` |
+| | the dinosaur (elgoog.im) | 11 s | 87 s | 382 points | `pc play .. runner` |
+| | Breakout (jakesgordon.com) | 16 s | 90 s | 4,325 points | `pc play .. paddle` |
+| | Snake (patorjk.com) | 64 s | 227 s | 61 long ² | a program the agent wrote |
+| 4 | Pong (jakesgordon.com) | 17 s | 83 s | 1 to 0 | `pc play .. paddle` |
+| | Snake (patorjk.com) | 14 s | 79 s | 56 long, still alive | `pc play .. snake` |
+
+¹ It lost sight of the ball behind the net, whose dashes look just like it. Mended before round 4. ² The player of `pc` was too slow for a field that fills the whole page. Mended before round 4.
+
+- **Without a program of its own:** the five games of the last two rounds in which a player of `pc` played were being played 11 to 17 s after the request. In the first two rounds it had taken 45 to 166 s.
+- **Not better in everything:** with the dinosaur the agents' own programs got further (713 and 779 points) than the player (382).
+- **Only three kinds of game** have such a player: a paddle, a runner, a snake. For all others the agent still writes its own program, or `pc` finds out by itself what follows the keys, which works for simple games only.
+- **In made-up games** of the same kinds ([test/test_reflex.py](../test/test_reflex.py)), six different ones each: the paddle lost less than one ball in 45 s, the runner fell less than once in a minute, the snake ate about 30 in a minute and did not run into anything.
 
 ## Whole jobs and single skills
 
