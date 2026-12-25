@@ -10,13 +10,26 @@ P = {'form.html': '''<title>Form</title><h1>Order</h1><form onsubmit="event.prev
      'talk.html': '''<title>T</title><button onclick="alert('hello');o.textContent='after alert'">Say</button><button onclick="o.textContent='answer '+confirm('Delete it?')">Question</button><a href="form.html" target=_blank>Other tab</a><p id=o></p>''',
      'cookie.html': '''<title>K</title><h1>Shop</h1><div role=dialog style="position:fixed;bottom:0;background:#fff">We use cookies <button onclick="document.title='accepted'">Accept all</button><button onclick="document.title='rejected';this.parentElement.remove()">Reject all</button></div>''',
      'twins.html': '<title>W</title>' + ''.join(f'<div>Person {i} <button onclick="document.title=\'edit {i}\'">Edit</button></div>' for i in range(1, 4)), 'many.html': '<title>M</title>' + ''.join(f'<a href="#{i}">Link number {i}</a> ' for i in range(500)) + '<div contenteditable=true aria-label="Note">old</div><button disabled>Not now</button>'}
+P['report.html'] = '''<title>Report</title><p>Nothing here.</p><div style="height:2600px"></div><p>In total the number of <b>private</b> points has reached
+  more than 43&nbsp;<i>million</i> in 2025.</p><p style="display:none">about 19 million</p><div style="height:300px;overflow:auto"><div style="height:900px"></div><p>There are about 19 million homes</p><p>with a drive.</p><div style="height:900px"></div></div><div style="height:1500px"></div><script>var lost="about 7 million"</script>'''
 P['names.html'] = '<title>N</title><p id=o></p>' + ''.join(f"""<button onclick="o.textContent+=this.textContent">{n}</button> """ for n in ("Don't save", "Don't allow", 'Turn off microphone (ctrl + d)', 'Row 10', 'Page 12', '不发送', 'Send later', 'Uninstall', 'Buy all', 'Save changes')) + '<label>Search mail <input id=i></label>'
+P['menus.html'] = '''<title>Menus</title><style>.m{display:none;position:absolute;top:30px;background:#eee}.m.on{display:block}</style><span class=b onclick="o('f')" role=button>File</span> <span class=b onclick="o('e')" role=button>Edit</span>
+<div class=m id=f><div><span>New...</span> <span>Ctrl + N</span></div><div><span><u>O</u>pen</span></div><div><span>Send to</span></div></div><div class=m id=e><div onclick="document.title='turned'"><span>Turn</span></div><div><span>Mirror</span></div></div>
+<script>function o(i){document.querySelectorAll('.m').forEach(x=>x.classList.toggle('on',x.id==i))};addEventListener('keydown',e=>e.key=='Escape'&&o(''))</script>'''
+P['keys.html'] = '''<title>Keys</title><textarea id=h style="position:absolute;left:-900px;width:5px;height:5px"></textarea><canvas id=c width=300 height=60 style="background:#eee" onclick="h.focus()"></canvas><input id=i aria-label=Plain><p id=o></p>
+<script>let s='',moved=0;h.addEventListener('keydown',e=>{if([37,38,39,40,46,33,34,35,36,45].includes(e.keyCode)){moved++;return}if(e.key.length==1&&!e.ctrlKey){s+=e.key;e.preventDefault()}if(e.key=='Enter')s+='/';o.textContent=s+' moved '+moved});
+i.addEventListener('keydown',()=>{document.title='keys in the field'})</script>'''
+P['tools.html'] = '''<title>Tools</title><style>i{display:inline-block;width:26px;height:26px;background:#ddd}</style><i title=Ellipse onclick="document.title='round'"></i><i title="Fill it" onclick="document.title='full'"></i>
+<p title="A long note about this text">Words that are read</p><abbr title="Light emitting diode">LED</abbr><div title="The whole board" style="width:700px;height:300px;background:#eee"></div>'''
 for f, h in P.items(): (T / f).write_text('<!doctype html><meta charset=utf-8>' + h, 'utf-8')
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(T))); threading.Thread(target=srv.serve_forever, daemon=True).start(); U = f'http://127.0.0.1:{srv.server_port}/'
-exe = next(str(p) for r in ('PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA') for q in ('Google/Chrome/Application/chrome.exe', 'Microsoft/Edge/Application/msedge.exe') if os.environ.get(r) and (p := pathlib.Path(os.environ[r]) / q).exists())
-c = subprocess.Popen([exe, '--headless=new', '--remote-debugging-port=0', f'--user-data-dir={T / "profile"}', '--no-first-run', '--window-size=1200,800', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); a = T / 'profile/DevToolsActivePort'; end = time.time() + 15
+exe = next(str(p) for r in ('PROGRAMFILES', 'PROGRAMFILES(X86)', 'LOCALAPPDATA') for q in ('Google/Chrome/Application/chrome.exe', 'Microsoft/Edge/Application/msedge.exe') if os.environ.get(r) and (p := pathlib.Path(os.environ[r]) / q).exists()) if os.name == 'nt' else shutil.which('google-chrome') or shutil.which('chromium') or '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+c = subprocess.Popen([exe, '--headless=new', '--remote-debugging-port=0', f'--user-data-dir={T / "profile"}', '--no-first-run', '--window-size=1200,800', *(['--password-store=basic', '--use-mock-keychain'] if os.name != 'nt' else []), 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); a = T / 'profile/DevToolsActivePort'; end = time.time() + 15
+if os.name == 'nt':  # it ends with this test, however that one ends: nobody sees such a browser, and thirty processes of them were found
+    import ctypes, struct; K = ctypes.WinDLL('kernel32'); K.CreateJobObjectW.restype = ctypes.c_void_p; JOB = K.CreateJobObjectW(None, None); how = ctypes.create_string_buffer(144); struct.pack_into('<I', how, 16, 0x2000); K.SetInformationJobObject(ctypes.c_void_p(JOB), 9, how, 144); K.AssignProcessToJobObject(ctypes.c_void_p(JOB), ctypes.c_void_p(int(c._handle)))
+else: atexit.register(lambda: c.poll() is None and c.kill())
 while not (a.exists() and len(a.read_text().split()) > 1) and time.time() < end: time.sleep(.05)
 port, path = a.read_text().split()[:2]; POP = "(()=>{const b=[...document.querySelectorAll('[role=dialog] button')].find(b=>/reject/i.test(b.innerText));if(b){b.click();return b.innerText}return ''})()"
 b = W.Browser(int(port), path, tabfile=T / 'tab'); said = []
@@ -44,6 +57,13 @@ go(tries('Allow', 'Turn on microphone', 'Row 1', 'Page 2', '发送', 'Install', 
 go('print(fill("Search", "lamps"))', 'says which field it was', r'the field is called "Search mail".*lamps'); go('raise SystemExit("not signed in")', 'why a program gave up', 'not signed in')
 go(code('talk.html', 'click("Other tab")\nprint(page_info()["title"])\nclose_tab()\nprint(page_info()["title"])'), 'back to the tab before it', 'Form\\s+T')
 def say_(name, ok, more=''): ok or bad.append(name); print('ok  ' if ok else 'BAD ', name, '' if ok else more)
+# what has piled up while an agent was thinking, sixteen thousand messages of a page with advertisements: read at once
+import json, socket, struct
+a_, c_ = socket.socketpair(); w_ = W.Wire.__new__(W.Wire); w_.s, w_.rest, w_.i = c_, bytearray(), 0; pile = bytearray()
+for i in range(16000): d_ = json.dumps({'method': ('Network.requestWillBeSent', 'Network.responseReceived', 'Network.dataReceived', 'Network.loadingFinished')[i % 4], 'params': {'requestId': str(i // 4), 'type': 'Fetch', 'request': 'x' * 1100}, 'sessionId': 'S'}, separators=(',', ':')).encode(); pile += struct.pack('>BBH', 129, 126, len(d_)) + d_
+d_ = b'{"id":7,"result":{}}'; pile += struct.pack('>BB', 129, len(d_)) + d_; threading.Thread(target=lambda: a_.sendall(pile), daemon=True).start(); q_ = W.Browser.__new__(W.Browser); q_.w, q_.got, q_.sessions, q_.open, q_.tab = w_, {}, {}, {}, None; t_ = time.perf_counter()
+while 7 not in q_.got and time.perf_counter() - t_ < 9: q_.pump(W.now() + 1)
+t_ = time.perf_counter() - t_; say_(f'sixteen thousand messages that have piled up are read at once ({t_:.2f} s)', t_ < 1 and q_.open['S'] == {}); a_.close(); c_.close()
 # two agents at the same time: each has a page of its own. A name without a folder means the folder of the agent, and a program ends when nobody waits for it any more
 first = b; b = W.Browser(int(port), path); b.attach(b.make()); go(code('react.html', 'fill("City","Rome")\nprint(js("o.textContent"), page_info()["title"])'), 'another agent works in a page of its own', 'state Rome R'); second, b = b, first; go('print(page_info()["title"])', 'and the first one finds its page as it left it', '^T$')
 (T / 'agent').mkdir(); (T / 'agent' / 'note.txt').write_text('hers'); W.run('open("out.txt", "w").write(open("note.txt").read()); capture_screenshot("page.png")', b, pictures=str(T), folder=str(T / 'agent')); say_('files go into the folder of the agent', (T / 'agent' / 'out.txt').exists() and (T / 'agent' / 'page.png').exists() and not pathlib.Path('out.txt').exists(), repr(([p.name for p in (T / 'agent').iterdir()], pathlib.Path('out.txt').exists())))
@@ -53,10 +73,25 @@ threading.Timer(.4, lambda: W.STOP.__setitem__(0, nobody)).start(); t = time.tim
 go(code('form.html', 'print(js("document.title"))'), 'a page', 'Form'); t = time.time(); b.post('Page.crash', b.here()); go('wait_for_load()\nprint(js("document.title"))', 'a page that has broken down is there again by itself', '^Form$'); say_('and that is noticed at once', time.time() - t < 8, f'{time.time() - t:.1f} s')
 many_ = [b.make() for _ in range(15)]; n_ = b.tidy(set(many_[:9])); say_('old pages are closed when there are many, but not those that somebody still needs', n_ <= 9 and len(b.tabs()) >= 12 and all(x in {q['targetId'] for q in b.tabs()} for x in many_[9:]), f'{n_}, {len(b.tabs())}')
 second.shut_ = second.w.shut(); W.ALL.discard(second)
-for q in b.tabs()[1:]: b.call('Target.closeTarget', targetId=q['targetId'])
+for q in b.tabs()[1:]: b.going.add(q['targetId']); b.call('Target.closeTarget', targetId=q['targetId'])
 b.sessions.clear(); b.tab = None; b.here(); W.run('close_tab()', b, pictures=str(T)); say_('the last page is closed: another one stays, and with it the browser', len(b.tabs()) == 1)
+seen_ = '\nprint(json.dumps(js(' + repr('[...CSS.highlights.get("pc")].map(x=>[x.toString().replace(/\\s+/g," "),x.getBoundingClientRect()]).map(([t,q])=>[t,q.top>0&&q.bottom<innerHeight])') + ')))'
+go(code('report.html', 'print(mark("More than 43 million"))' + seen_), 'the place where a number stands is shown and marked, over the borders of its parts', r'has reached more than 43 million in 2025.*"more than 43 million", true')
+go(code('report.html', 'print(mark("about 19 million homes"))' + seen_), 'also inside a part that scrolls by itself, and never what is hidden', r'There are about 19 million homes.*"about 19 million homes", true')
+go(code('report.html', 'print([mark("about 7 million"), mark("homes with a drive"), mark("40 million")])'), 'what does not stand there is said', r"not on this page: .about 7 million.*not on this page: .40 million.*'', '.*There are about 19 million homes with a drive.*''")
 say_('words are looked for as they stand', [('$500' in W.around('It costs $500 today', q)) for q in ('$500', 'costs (about|\\$)', 'price|\\$\\d+')] == [True, True, True] and W.around('a price here. ' + 'x ' * 400 + 'costing there', 'price|cost(s|ing)?', 20).count('- ') == 2 and 'more places' in W.around(' '.join(f'lamp {i} ' + 'x ' * 400 for i in range(25)), 'lamp'), repr(W.around('It costs $500 today', '$500')))
+# a menu that is made of plain words, as many programs in a page have it: what came up is told, with its keys, and what lies in a menu is found by its name
+go(code('menus.html', 'print(click("File"))'), 'what a click has brought up is told, whatever it is made of', r'came up: New\.\.\. \| Open \| Send to')
+go('print(see(most=9))', 'and see() names it first, with its keys', r'came up at the last click:\s+1 entry "New\.\.\." = Ctrl \+ N\s+2 entry "Open"\s+3 entry "Send to"\s+besides that:\s+4 button "File"')
+W.WAYS[0] = lambda what, url: ['Edit'] if what == 'Turn' else []
+go('press_key("Escape")\nprint(click("Turn"))\nprint(js("document.title"))', 'what lies in a menu is pressed by its name alone', 'turned'); go('print(click("Nowhere", .5))', 'and what lies in none is not there', 'nothing called .Nowhere'); W.WAYS[0] = lambda what, url: []
+go(code('tools.html', 'print(see())\nprint(click("Fill it"), js("document.title"))'), 'a small picture with a tip is a tool, a text or a board with one is none', r'^Tools\s+\S+\s+1 button "Ellipse"\s+2 button "Fill it"\s+clicked button "Fill it".*full$')
+# what draws its own text listens to the keys only: a line comes sign by sign, each with the key it lies on. The sign ( has the number of the key down
+go(code('keys.html', 'click_at_xy(100,40)\ntype_text("c: Circle((1, 2), 3) & 50% - \'x\'.")\npress_key("Enter")\nfor k in "(.)": press_key(k)\nprint(js("o.textContent"))'), 'a line for something that only listens to the keys', r"^c: Circle\(\(1, 2\), 3\) & 50% - 'x'\./\(\.\) moved 0$")
+go('click("Plain")\ntype_text("all at once (1)")\nprint(js("i.value"), "|", js("document.title"))', 'into a field it goes all at once', r'^all at once \(1\) \| Keys$')
 print('can:', W.can('new_tab("x"); js("1")'), W.can('solve_captcha()')); W.can('js("1")') and not W.can('solve_captcha()') or bad.append('can'); t = time.perf_counter(); [b.do('Runtime.evaluate', expression='1') for _ in range(50)]; print(f'one question to the page: {20 * (time.perf_counter() - t):.2f} ms')
 try: b.call('Browser.close', secs=2)
 except (W.Fail, OSError): pass
-c.wait(8) if c.poll() is None else None; srv.shutdown(); print('\nFAILED: ' + ', '.join(bad) if bad else '\nall passed'); sys.exit(bool(bad))
+try: c.wait(8)
+except subprocess.TimeoutExpired: pass
+srv.shutdown(); print('\nFAILED: ' + ', '.join(bad) if bad else '\nall passed'); sys.exit(bool(bad))

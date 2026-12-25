@@ -103,8 +103,9 @@ while W.t < 25: m.round(); W.step(1 / 60); W.step(1 / 60)
 check('it sees where the road goes and stays on it', W.out == 0 and abs(W.x) < 2, f'off the road {W.out:.1f} s of 25')
 
 # ---- a number is read by its signs, once somebody slower has said what they are
-try: font = ImageFont.truetype('arialbd.ttf', 60)
-except OSError: font = ImageFont.load_default(60)
+for f_ in ('arialbd.ttf', 'Arial Bold.ttf', 'LiberationSans-Bold.ttf', 'DejaVuSans-Bold.ttf'):
+    try: font = ImageFont.truetype(f_, 60); break
+    except OSError: font = ImageFont.load_default(60)
 asked = []; now = [0]
 def number(n, back=(20, 30, 25)): im = Image.new('RGB', (260, 90), back); d = ImageDraw.Draw(im); d.rectangle((10, 35, 40, 50), fill=(250, 250, 250)); d.rectangle((18, 25, 32, 62), fill=(250, 250, 250)); d.text((90, 8), str(n), font=font, fill=(250, 250, 250)); return np.asarray(im)
 D = Y.Digits(lambda p: (asked.append(1), str(now[0]))[1]); wrong = []
@@ -116,6 +117,6 @@ check('numbers are read by their signs', not wrong and len(asked) < 12, f'{wrong
 w = Maze(3, 0); g = Y.Gatherer(w, (255, 255, 0), (230, 230, 230), [], (20, 20, 200), keys='a d w s'); check('other keys than the arrows', set(g.keys.values()) == set('adws'), g.keys)
 g.round(); g.colours(good=(230, 230, 230)); g.round(); check('its colours can be changed while it plays', g.ground is not None and not g.anew)
 g = Y.Gatherer(w, (255, 255, 0), (230, 230, 230)); check('without a word about walls nothing is one, but what is in the way', g.walled)
-r = Y.Road(); r.see = lambda p: .25; r.then = lambda v: v + .5; check('what a road says can be changed on its way', r(None) == .75)
+r = Y.Road(); r.see = lambda p: .25; r.then = lambda v: v + .5; check('what a road says can be changed on its way', r(np.zeros((40, 60, 3), np.uint8)) == .75)
 
 print('all right' if not bad else f'{len(bad)} wrong: {bad}'); sys.exit(bool(bad))

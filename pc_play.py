@@ -14,7 +14,7 @@ class Log(list):  # what happened, the last few hundred of it
 
 class Digits:
     """Reads the numbers on the screen of a game, in a few thousandths of a second. It knows the digits of the fonts of this computer and those of clocks and machines; what looks like none of them a slower reader is asked about once (SLOW, gives the text of a small picture or '')."""
-    FONTS = 'arialbd arial impact consolab consola courbd verdanab verdana tahomabd trebucbd segoeuib segoeui timesbd georgiab calibrib bahnschrift comicbd framd ariblk lucon micross cambriab palab seguibl DejaVuSans-Bold DejaVuSansMono LiberationSans-Bold Helvetica Menlo'.split(); KNOWN = None
+    FONTS = 'arialbd arial impact consolab consola courbd verdanab verdana tahomabd trebucbd segoeuib segoeui timesbd georgiab calibrib bahnschrift comicbd framd ariblk lucon micross cambriab palab seguibl DejaVuSans-Bold DejaVuSansMono LiberationSans-Bold LiberationMono-Bold Ubuntu-B FreeSansBold Helvetica Menlo'.split() + ['Arial Bold', 'Arial', 'Impact', 'Verdana Bold', 'Verdana', 'Tahoma Bold', 'Trebuchet MS Bold', 'Georgia Bold', 'Courier New Bold', 'Times New Roman Bold', 'Comic Sans MS Bold', 'Arial Black']; KNOWN = None
     def __init__(s, slow=None): s.slow, s.signs, s.asked, s.value, s.by = slow, [], -9.0, None, None
     @staticmethod
     def cut(p, low=.38, tall=48, by=None):  # the signs of a picture, from left to right: (x, y, width, height, their shape on 10 x 14 squares). What touches the edge does not count. BY: 'colour' or 'light' makes them out from what lies along the edge, where a number fills most of its field
@@ -39,9 +39,9 @@ class Digits:
         from PIL import Image, ImageDraw, ImageFont
         S = []
         def add(im, c): q = cls.cut(np.asarray(im)); q and S.append((max(q, key=lambda z: z[2] * z[3]), c if c.isdigit() else ''))
-        for f in cls.FONTS:
-            try: font = ImageFont.truetype(f + '.ttf', 44)
-            except OSError: continue
+        for f in (*cls.FONTS, ''):  # the last one comes with Pillow: it is there on every computer
+            try: font = ImageFont.truetype(f + '.ttf', 44) if f else ImageFont.load_default(44)
+            except (OSError, TypeError): continue
             for c in '0123456789%/': im = Image.new('RGB', (90, 76)); ImageDraw.Draw(im).text((20, 8), c, font=font, fill=(255, 255, 255)); add(im, c)
         for t, (w, h) in ((6, (24, 44)), (9, (30, 44)), (12, (32, 46))):  # as on clocks: seven bars, the four open above
             bars = dict(a=(0, 0, w, t), b=(w - t, 0, w, h // 2), c=(w - t, h // 2, w, h), d=(0, h - t, w, h), e=(0, h // 2, t, h), f=(0, 0, t, h // 2), g=(0, (h - t) // 2, w, (h + t) // 2))
@@ -743,8 +743,8 @@ class Steerer:
     """Keeps something in the middle with two keys: a car on its road, a paddle under a ball, a ship under what it shoots at. OFF(p) says for every picture how far to the right (more than 0) or to the left (less than 0) it has to go, -1 to 1; None: not to be seen, then it does what it did.
     A key acts late, and what it has set in motion goes on for a moment. How late is found out on the way: it is that time by which the movement follows the keys best. So it lets go early instead of swinging to and fro.
     ALWAYS: a key that is held all the time. GAS: the key that makes it faster. It is held all the time at first; before a bend, or where no lane is free, it goes at half speed; and whenever it has lost its way it goes slower, .share is the part of its full speed, until it can keep to it: so it finds out by itself how fast it can go. Where it goes off by more than SLOW it is let go altogether. HARD: two more keys, left and right, for just such sharp bends (air brakes, drifting)."""
-    def __init__(s, tools, off, keys='left right', always='', dead=.03, late=.12, soft=.25, slow=.6, hard='', gas=''):
-        s.t, s.off, (s.minus, s.plus), s.always, s.dead, s.late, s.soft = tools, off, keys.split()[:2], always, dead, late, soft; s.slow, s.hard = slow, (hard.split() + ['', ''])[:2]; s.gas, s.share, s.least, s.stood, s.astray, s.lost = gas, 1.0, .3, False, None, -9.0; s.seen = collections.deque(maxlen=3); s.seen_at = s.freed = -9.0; s.tries = s.nowhere = 0; s.free_for = 1.3; s.pushed = None; s.speed = 0.0; s.timed = None; s.giving = True; s.away = ''; s.forced = collections.deque(); s.judged = tools.now(); s.past = collections.deque(maxlen=240); s.down = None; s.rounds = 0; s.pics = collections.deque(maxlen=60); s.log = Log(); s.begun = tools.now(); s.e = 0.0
+    def __init__(s, tools, off, keys='left right', always='', dead=.03, late=.12, soft=.25, slow=.6, hard='', gas='', brake=''):
+        s.brake = brake; s.t, s.off, (s.minus, s.plus), s.always, s.dead, s.late, s.soft = tools, off, keys.split()[:2], always, dead, late, soft; s.slow, s.hard = slow, (hard.split() + ['', ''])[:2]; s.gas, s.share, s.least, s.stood, s.astray, s.lost = gas, 1.0, .3, False, None, -9.0; s.seen = collections.deque(maxlen=3); s.seen_at = s.freed = -9.0; s.tries = s.nowhere = 0; s.free_for = 1.3; s.pushed = None; s.speed = 0.0; s.timed = None; s.giving = True; s.away = ''; s.forced = collections.deque(); s.judged = tools.now(); s.past = collections.deque(maxlen=240); s.down = None; s.rounds = 0; s.pics = collections.deque(maxlen=60); s.log = Log(); s.begun = tools.now(); s.e = 0.0
     def say(s, *a): s.log.append((round(s.t.now() - s.begun, 1), ' '.join(str(x) for x in a)))
     def hold(s, k):
         if k != s.down: s.t.hold(k); s.down = k
@@ -760,7 +760,7 @@ class Steerer:
         if len(t) < 90 or np.abs(np.diff(q[:, 2])).sum() < 4: return
         e = np.interp(t, q[:, 0], q[:, 1]); k = q[np.clip(np.searchsorted(q[:, 0], t, side='right') - 1, 0, len(q) - 1), 2]; v = np.gradient(np.convolve(e, np.ones(5) / 5, 'same'), .02)[3:-3]; k = k[3:-3]; best = min(range(2, 22), key=lambda n: float(np.corrcoef(k[:-n], v[n:])[0, 1]) if k[:-n].std() > 0 and v[n:].std() > 0 else 0); s.late += .3 * (best * .02 - s.late)
     def round(s):
-        p = s.t.look(); now = s.t.now(); s.rounds += 1; e = s.off(p)
+        p = s.t.look(); now = s.t.now(); s.rounds += 1; hasattr(s.off, 'clock') and setattr(s.off, 'clock', now); e = s.off(p)
         if s.rounds % 10 == 0: k = max(1, 4 // p.scale); s.pics.append((now, p[::k, ::k].copy(), s.down or '', {'off': f'{e:+.2f}' if e is not None else 'not seen'}, None)); s.shot = len(s.pics)
         try: return s.steer(p, now, e)
         finally:
@@ -771,6 +771,9 @@ class Steerer:
             if until < 0: s.forced[0] = key, now - until; until = now - until
             if now < until: return s.hold('+'.join(x for x in ((s.plus if key == 'right' else s.minus if key == 'left' else '' if key == 'let' else key), s.always, s.gas if key != 'let' else '') if x))
             s.forced.popleft()
+        if (duty := getattr(s.off, 'duty', None)) is not None and e is not None and getattr(s.off, 'ready', True):  # the road itself knows how hard to steer, and whether to give gas
+            key = 0 if abs(duty) < .08 else int(math.copysign(1, duty)) if abs(duty) > .9 or (now * 11) % 1 < abs(duty) else 0; s.e = e; s.off.brakes = 1.0 if s.brake else .2; s.stood = False; s.past.append((now, e, key, getattr(s.off, 'mid', e))); s.off.key(now, key)
+            return s.hold('+'.join(x for x in (s.always, s.gas if s.off.gas else s.brake, s.plus if key > 0 else s.minus if key < 0 else '') if x))
         bend = abs(getattr(s.off, 'bend', 0.0)); less = bend > .35 * s.share + .05 or getattr(s.off, 'clear', 1.0) < .35
         if s.gas:  # how fast it goes: about five seconds of gas make it as fast as it can be, and five without let it stand. So it can hold back before a bend, or where no lane is free, without coming to stand
             t = now - s.timed if s.timed is not None else 0.0; s.timed = now; s.speed = min(1.0, max(0.0, s.speed + min(t, .3) / 5 * (1 if s.gas in (s.down or '').split('+') else -1))); aim = s.share * (.55 if less else 1) + .001; s.speed = min(s.speed, .15) if getattr(s.off, 'crawls', False) else s.speed; s.giving = s.speed < (aim if s.giving else aim - .06)
@@ -795,17 +798,144 @@ class Steerer:
         s.e = e; past = [x for x in s.past if now - x[0] < .12]; v = (e - past[0][1]) / (now - past[0][0]) if past and now - past[0][0] > .03 else 0.0; before = next((x for x in s.past if now - x[0] < .3), None); out = (mid - before[3]) / (now - before[0]) if before and now - before[0] > .15 else 0.0; soon = e + max(-1.5, min(1.5, v)) * s.late * 1.3; key = 0 if abs(soon) < s.dead else 1 if soon > 0 else -1
         if key and abs(soon) < s.soft and (now * 12) % 1 > .35 + .65 * abs(soon) / s.soft: key = 0  # a little: only now and then
         s.pushed = (s.pushed or now) if s.gas and key * mid > .4 and out * key > -.1 else None; fast = s.pushed is not None and .2 < now - s.pushed < 2.5  # it steers against it and is carried further out all the same: too fast for this bend, so off the gas until it comes round
-        sharp = abs(soon) > s.slow and e * soon > 0 and abs(mid) > .4; s.past.append((now, e, key, mid)); s.hold('+'.join(x for x in (s.always, '' if fast or sharp and (now * 4) % 1 > .5 else go[1], s.plus if key > 0 else s.minus if key < 0 else '', s.hard[soon > 0] if sharp else '') if x))
+        sharp = abs(soon) > s.slow and e * soon > 0 and abs(mid) > .4; s.past.append((now, e, key, mid)); hasattr(s.off, 'key') and s.off.key(now, key); s.hold('+'.join(x for x in (s.always, '' if fast or sharp and (now * 4) % 1 > .5 else go[1], s.plus if key > 0 else s.minus if key < 0 else '', s.hard[soon > 0] if sharp else '') if x))
         if s.rounds % 60 == 0 and len(s.past) > 100: s.learn()
     def play(s, secs=3600):
         end = s.t.now() + secs
         while s.t.now() < end: s.round(); s.t.wait(.004)
         s.hold(''); return 'time is up'
 
+class Traffic:
+    """An even road, row by row, and what stands or drives on it. How wide the road is in a row tells how far away that row is, uphill and downhill as well: 1 is where half the road is as wide as half the picture."""
+    def __init__(s): s.steep = None; s.steeps = collections.deque(maxlen=60); s.know = []; s.paces = collections.deque(maxlen=40); s.pace = 5.0; s.quick = 1.3; s.rows = None; s.grain = collections.deque(maxlen=60); s.lanes = []; s.belief = None; s.v = 0.0; s.way_ = 0.0; s.sure = 0.0; s.flat = None; s.flats = collections.deque(maxlen=300); s.lies = (0.0, 0.0, 0.0); s.lied = 0; s.bend = 0.0; s.plan = None
+    fast = property(lambda s: max(s.v, .3) if s.sure > .4 else 5.0)  # units a second; on a road without any grain nothing tells how fast it goes
+    def lie(s, road, bend):
+        """Where the road lies right before the car, from both its edges at once: on even ground they are two straight lines that meet at the horizon, and how flat they run follows from how high the eye is, which never changes. So one of them is enough where a lorry hides the other, or where that lies outside the picture. ROAD: what has its colour, from the lowest row upwards. Gives (where it is on the road, in which row before the lowest one the lines meet, how well that fits)."""
+        import numpy as np
+        n, W = road.shape; h = W / 2; b = max(3, W // 50); d = 3 * b; q = np.cumsum(np.pad(road.astype(np.float32), ((0, 0), (d, d)), mode='edge'), 1); q = np.pad(q, ((0, 0), (1, 0))); i = np.arange(W + 1) + d; r, l = (x - o - .3 * (1 - x) * (1 - o) for x, o in (((q[:, i] - q[:, i - b]) / b, (q[:, i + d] - q[:, i]) / d), ((q[:, i + b] - q[:, i]) / b, (q[:, i] - q[:, i - d]) / d)))  # 1: here the road ends on the right, here on the left; less than 0: there is none. It goes on beyond a stripe
+        for E, i, j in ((r, slice(W - b, None), slice(W - b, W)), (l, slice(0, b + 1), slice(0, b))): E[:, i] = np.where(road[:, j].mean(1) > .5, .25, -.3)[:, None]  # it may well end outside the picture, but only where it goes on up to there
+        me0, top0, sure = s.lies; c0 = s.flat or 2.5; y = np.arange(0, n, 2); u = W / 320
+        tops = np.arange(26, 150, 4.0) * u if sure < .4 or s.lied % 8 == 0 else np.arange(-24, 25, 3.0) * u + top0; slopes = np.arange(-.6, 6.6, .1); s.lied += 1
+        for fine in (0, 1):
+            w = c0 * (tops[:, None] - y); far = h / np.maximum(w, 1); use = (w > .28 * h) & (far < 3.2); many = np.maximum(use.sum(1), 8)[:, None]; more = h + bend * h * far
+            def on(E, sign, slopes): i = np.round(more[:, None] + sign * slopes[None, :, None] * (tops[:, None] - y)[:, None]).astype(int); return np.where(use[:, None], E[y[None, None], np.clip(i, 0, W)], 0).sum(-1) / many
+            sr, sl = (slopes, slopes) if not fine else best; R, L = on(r, 1, sr), on(l, -1, sl); c = (sr[:, None] + sl[None]) / 2; me = (sl[None] - sr[:, None]) / np.maximum(2 * c, .1)
+            good = R[:, :, None] + L[:, None] - (.8 * np.abs(np.log(np.maximum(c, .1) / c0)).clip(0, 1.5) + .8 * sure * np.minimum(np.abs(me - me0), .5) + 9 * (np.abs(me) > 1.35))[None] - (.15 * sure * np.minimum(np.abs(tops - top0) / (20 * u), 1))[:, None, None]
+            i = np.unravel_index(int(good.argmax()), good.shape); top = float(tops[i[0]]); a_, b_ = sr[i[1]], sl[i[2]]; best = a_ + np.arange(-.12, .121, .03), b_ + np.arange(-.12, .121, .03); tops = top + np.arange(-3, 3.1, 1) * u
+        c, me, good = float(c[i[1], i[2]]), float(me[i[1], i[2]]), float((R[i[0], i[1]] + L[i[0], i[2]]) / 2)
+        if good > .6: s.flats.append(c); s.flat = float(np.median(s.flats)) if len(s.flats) > 8 else s.flat
+        s.lies = me, top, max(0.0, min(1.0, good)); s.c_ = c; return s.lies
+    def see(s, p, kind, low, mid, body=0):
+        """P: the picture. KIND: the colour of the road (middle, spread, usual distance from it). LOW: the lowest row that the car itself does not cover. MID: where the middle of the road is there, more or less. BODY: half as wide as the car is; to the left and right of it others may drive as well, further down than LOW."""
+        import numpy as np
+        H, W = p.shape[:2]; q = np.asarray(p)[:low + 1].astype(np.float32); m = q.mean(2) + 12; mu = kind[0]
+        z = np.stack([np.log(m) * 1.6, (q[:, :, 0] - q[:, :, 1]) / m * 2.2, (q[:, :, 2] - q[:, :, 1]) / m * 2.2], 2); road = np.zeros((low + 1, W), bool); mu = np.array(mu, float)
+        n = max(4, H // 16); c = z[low - n:low + 1, max(0, int(min(max(mid, .3 * W), .7 * W) - .15 * W)):int(min(max(mid, .3 * W), .7 * W) + .15 * W)].reshape(-1, 3); s.grain.append(np.percentile(np.abs(c - np.median(c, 0)), 75, axis=0)); most = np.maximum(2.8 * np.median(s.grain, 0), (.2, .1, .1))  # how much its colour changes from place to place
+        s.lie((np.abs(z[max(0, low - H // 4):low + 1][::-1] - mu) < most).all(2), s.bend)
+        # its two edges, from below upwards. It becomes narrower; where only one of them jumps inwards somebody stands before it
+        L, R, rows = [], [], []; l, r = 0.0, float(W); vl = vr = 0.0; gone = 0; w_ = None
+        for y in range(low, -1, -1):
+            a, b = max(0, int(l + vl - 2)), min(W, int(np.ceil(r + vr + 2))); road[y] = (np.abs(z[y] - mu) < most).all(1); g = road[y, a:b]; n = np.count_nonzero(g); wide = r - l
+            if n < max(2, .08 * wide):
+                gone += 1
+                if gone > max(2, .1 * wide): break
+                l += vl; r += vr; L.append(l); R.append(r); rows.append(y); continue
+            mu += .25 * (z[y, a:b][g].mean(0) - mu)  # far away it takes on the colour of the air
+            i = np.flatnonzero(g); x0, x1 = a + i[0], a + i[-1] + 1; dl, dr = x0 - l, r - x1; much = max(3.0, .09 * wide); gone = 0
+            if rows and dl > much and dr <= much: x0 = l + max(0.0, vl) if vl < much else l  # hidden on the left
+            elif rows and dr > much and dl <= much: x1 = r + min(0.0, vr) if vr > -much else r
+            elif dl > much and dr > much: vl = vr = 0.0  # behind a crest it is narrower all at once
+            if x1 - x0 < 3: break
+            if abs(x0 - l) <= much: vl += .2 * ((x0 - l) - vl)
+            if abs(x1 - r) <= much: vr += .2 * ((x1 - r) - vr)
+            l, r = float(x0), float(x1); L.append(l); R.append(r); rows.append(y)
+        n = len(rows) - gone  # where it is not to be seen any more it has come to its end
+        L, R, rows = L[:n], R[:n], rows[:n]
+        if n < 8: s.rows = None; return None
+        s.L, s.R = np.array(L), np.array(R)
+        L, R, y = np.array(L), np.array(R), np.array(rows, float); A, B = L < 1.5, R > W - 1.5; w = (R - L) / 2; both = np.flatnonzero(~A & ~B)
+        if not len(both): s.rows = None; return None
+        t = both[(w[both] > .22 * W) | (np.arange(len(both)) < 10)]
+        if len(t) > 5 and t[-1] - t[0] < 1.5 * len(t):
+            c = -np.polyfit(np.arange(len(t)), w[t], 1)[0]
+            if .3 < c < 8: s.steeps.append(c); s.steep = float(np.median(s.steeps))
+        f = both[0]; c = s.steep or 1.5; i = np.arange(n); w = np.where(i < f, w[f] + c * (f - i), w); M = np.where(A & ~B, R - w, np.where(B & ~A, L + w, (L + R) / 2))
+        w = np.maximum(w, 1.0); far = np.maximum.accumulate(W / 2 / w); no = A & B & (i < f); k = ~no & (far < max(6, 2 * far[f]))
+        if no.any():  # its middle there follows from where it lies further up
+            g = np.polyfit(far[k], ((M - W / 2) / w)[k], 2 if k.sum() > 20 and np.ptp(far[k]) > 2 else 1 if k.sum() > 5 and np.ptp(far[k]) > .3 else 0, w=np.sqrt(np.abs(np.gradient(far)[k]).clip(1e-3, 1))) if k.sum() > 1 else [(M[f] - W / 2) / w[f]]; M[no] = W / 2 + w[no] * np.polyval(g, far[no])
+        s.rows, s.M, s.w, s.far = np.array(rows), M, w, far
+        # who stands on it: by the foot. What is above that hides what lies behind, and tells nothing about where that is
+        x = np.arange(W); full = ~road[s.rows]; w, far, left, right = s.w, s.far, W / 2 - body - 2, W / 2 + body + 2; below = np.arange(int(.96 * H), s.rows[0], -1) if body else x[:0]
+        if len(below):  # beside the car, down to its wheels: who is there is hidden behind it in part
+            w_ = w[0] + (s.steep or 1.5) * (below - s.rows[0]); q = np.asarray(p)[below].astype(np.float32); m = q.mean(2) + 12; z = np.stack([np.log(m) * 1.6, (q[:, :, 0] - q[:, :, 1]) / m * 2.2, (q[:, :, 2] - q[:, :, 1]) / m * 2.2], 2); g = (np.abs(z - np.array(kind[0], float)) >= most).any(2) & ~((x > left) & (x < right))
+            M, w, far, full = np.concatenate([W / 2 + (M[0] - W / 2) / w[0] * w_, M]), np.concatenate([w_, w]), np.concatenate([W / 2 / w_, far]), np.concatenate([g, full])
+        odd = full & (np.abs(x[None] - M[:, None]) < .93 * w[:, None]); taken = np.zeros(W, bool); out = []; wide = w
+        for i in range(len(wide)):
+            w = wide[i]; g = odd[i] & ~taken
+            if not g.any(): continue
+            e = np.flatnonzero(np.diff(np.concatenate([[0], g.view(np.int8), [0]])))
+            for a, b in zip(e[::2], e[1::2]):
+                if b - a < max(2.5, .11 * w): continue
+                up = full[i:i + max(2, int(np.ceil(.12 * w)) + 1), a:b]  # does it go on above that? A stripe on the road does not
+                if up.mean() < .7: continue
+                d = int(np.ceil(.15 * w)); a0 = max(0, a - d); k = np.flatnonzero(full[i:i + max(2, int(.3 * w)), a0:b + d].mean(0) > .4); a_, b_ = (max(a0 + k[0], min(a, int(M[i] - w))), min(a0 + k[-1] + 1, max(b, int(M[i] + w)))) if len(k) else (a, b)
+                if i < len(below) and b_ - a_ < .5 * w:
+                    if left - 3 <= b_ < right: b_ = int(a_ + .5 * w)  # it goes on behind the car
+                    elif left < a_ <= right + 3: a_ = max(0, int(b_ - .5 * w))
+                out.append((float(((a_ + b_) / 2 - M[i]) / w), float((b_ - a_) / w), float(far[i]), i)); taken[max(0, a_ - 1):b_ + 1] = True
+        return out
+    def speed(s, p, at):
+        """How fast it goes, in those same units a second: by how much the stripes, the kerbs and the grass beside the road have come nearer since the picture before, wherever they lie. A guess from two pictures may be wrong; nobody goes fast at one moment and slowly at the next, so all of them together are right."""
+        import numpy as np
+        if s.rows is None: return
+        W = p.shape[1]; Z, step = np.arange(.9, 4, .02), .02; V = np.arange(0, 12.01, .25); n = min(len(s.rows), int(np.searchsorted(s.far, Z[-1])) + 1); q = np.asarray(p)[s.rows[:n]].astype(np.float32).mean(2); at_ = np.array([np.linspace(a, b, 4) for a, b in ((-1.5, -1.2), (-1.12, -1.03), (-.36, -.3), (.3, .36), (1.03, 1.12), (1.2, 1.5))])
+        x = s.M[:n, None, None] + at_[None] * s.w[:n, None, None]; ok = ((x >= 0) & (x < W - 1)).all(2); v = q[np.arange(n)[:, None, None], np.clip(x, 0, W - 1).astype(int)].mean(2); new = np.full((len(at_), len(Z)), np.nan)
+        for i in range(len(at_)):
+            if ok[:, i].sum() > 12: new[i] = np.interp(Z, s.far[:n][ok[:, i]], v[ok[:, i], i], left=np.nan, right=np.nan)
+        last = s.lanes[-1][1] if s.lanes else at; s.lanes = [o for o in s.lanes if 0 < at - o[1] < .13][-4:]
+        if s.lanes:
+            like = np.zeros(len(V)); old, t = min(s.lanes, key=lambda o: abs(at - o[1] - .07)); dt = at - t  # longer ago, and kerbs that come in regular steps would have moved on by a whole one
+            for j, e in enumerate(V):
+                d = e * dt / step; i = int(d); r = d - i; N = len(Z) - i - 1
+                if N < 45: break
+                a = old[:, i:i + N] * (1 - r) + old[:, i + 1:i + 1 + N] * r; b = new[:, :N]; ok = np.isfinite(a) & np.isfinite(b); k = ok.sum(1); g = k > 40
+                if not g.any(): continue
+                ok, k = ok[g], k[g][:, None]; a, b = (np.where(ok, c, 0) for c in (a[g], b[g])); a, b = (np.where(ok, c - c.sum(1, keepdims=True) / k, 0) for c in (a, b)); e = np.sqrt((a * a).sum(1) * (b * b).sum(1)); big = np.minimum(e / k[:, 0], 60); like[j] = ((a * b).sum(1) / (e + 1e-3) * big).sum() / (big.sum() + 8)
+            much = np.exp(-.5 * ((V[:, None] - V[None]) / max(4 * (at - last), .05)) ** 2); b = np.ones(len(V)) / len(V) if s.belief is None else s.belief; b = (.999 * (much / much.sum(0)) @ b + .001 / len(V)) * np.exp(3 * like); s.belief = b = b / b.sum(); j = int(b.argmax()); g = slice(max(0, j - 2), j + 3); s.v = float((b[g] * V[g]).sum() / b[g].sum())
+            s.sure += .03 * ((b[g].sum() > .5) - s.sure)
+        s.way_ += s.fast * max(0.0, min(.2, at - last)); s.lanes.append((new, at))
+    def follow(s, seen, at):
+        """The same ones as in the picture before, and how fast it comes up to each: s.know = [[where, how wide, how far, how much nearer in a second (None: not known yet), when seen last, since when]]."""
+        import numpy as np
+        old, s.know = s.know, []
+        for u, w, z, i in seen:
+            q = min((q for q in old if abs(q[0] - u) < .2 + .1 * z / 3 and .67 * z < q[2] < 1.5 * z), key=lambda q: abs(q[0] - u) + abs(q[2] - (q[3] or s.pace) * (at - q[4]) - z) * .3, default=None)
+            if q is None: s.know.append([u, w, z, None, at, at, z, at, 0.0]); continue
+            old = [x for x in old if x is not q]; dt = at - q[4]
+            if dt <= 0: s.know.append(q); continue
+            v = (q[2] - z) / dt; t = at - q[5]; v = v if q[3] is None else q[3] + min(1, dt / .25) * (v - q[3]); to = q[8] + min(1, dt / .35) * (max(-1.5, min(1.5, (u - q[0]) / dt)) - q[8]) if at - q[5] > .1 else 0.0; s.know.append([q[0] + .5 * (u - q[0]), q[1] + .3 * (w - q[1]), z, v, at, q[5], q[6], at, to])
+            if t > .3 and dt < .2 and v > .5: s.paces.append(v / s.fast)
+        s.know += [[*q[:2], q[2] - (s.pace if q[3] is None else q[3]) * (at - q[4]), q[3], at, *q[5:]] for q in old if at - q[7] < (.6 if q[2] < 1.2 else .3) and .2 < q[2] < 2.2 and q[7] - q[5] > .1]  # hidden for a moment, or already beside it
+        s.pace = max(.5, s.fast * (float(np.percentile(s.paces, 70)) if len(s.paces) > 8 else .75))
+    def way(s, me, own, z0, push=None, slow=None, quick=None, ahead=0.0):
+        """Where to go from here so that nobody is in the way when it gets there: (where on the road it is then, a tenth of a second each; what that costs: 10 and more is a collision or the grass; how hard it has to steer now, -1 to 1). ME: where it is now, OWN: how wide it is, both as parts of half the road; Z0: how far away its own wheels are. QUICK: how fast the keys push it to the side at each of these moments, PUSH: what else does, as a bend. SLOW: by how much less it comes up to everybody at each of them."""
+        import numpy as np
+        U = np.linspace(-1.2, 1.2, 61); du = U[1] - U[0]; m = len(U); n = 26; bad = np.zeros((n, m)); t = np.arange(n) * .1 + ahead; push = np.zeros(n) if push is None else push; quick = np.full(n, s.quick) if quick is None else quick; gone = np.concatenate([[0], np.cumsum(slow[:-1]) * .1]) if slow is not None else np.zeros(n)
+        for u, w, z, v, *_, to in s.know:
+            sure = 1 if v is not None or z < 1.2 else .5; v = s.pace if v is None else v;  # seen for the first time: that may be anything
+            far = z - z0 - v * t + gone; on = (far < .5 + .12 * max(v, 0)) & (far > -.5 - .12 * max(v, 0))  # how far off it is at each moment
+            if not on.any(): continue
+            d = np.abs(U[None] - np.clip(u + .7 * to * np.minimum(t[on], .8), -.95, .95)[:, None]) - (w + own) / 2; bad[on] = np.maximum(bad[on], sure * np.where(d < .02, 10.0, np.maximum(0, 3 - 15 * (d - .02))))
+        edge = 1 - .35 * own; keep = np.zeros((n, m)) if s.plan is None else 1.2 * np.minimum(np.abs(U[None] - np.interp(t - ahead + s.plan[1], t - ahead, s.plan[0])[:, None]), .5) * (t < .9 + ahead)[:, None]; cost = bad + (.8 * U * U + np.where(np.abs(U) > edge, 2 + 8 * (np.abs(U) - edge), 0))[None]; cost_, cost = cost, cost + keep; best = np.zeros((n, m)); go = np.zeros((n, m), int); best[-1] = cost[-1]; i = np.arange(m)
+        for j in range(n - 2, -1, -1):
+            a, b = (int(round((q * quick[j] + push[j]) * .1 / du)) for q in (-1, 1)); steps = np.arange(a, max(a, b) + 1); to = i[None] + steps[:, None]; q = np.where((to >= 0) & (to < m), best[j + 1][np.clip(to, 0, m - 1)], 1e3 + 1e3 * np.abs(to - m // 2) / m) + .06 * np.abs(steps - push[j] * .1 / du)[:, None] * du; k = q.argmin(0); go[j] = np.clip(i + steps[k], 0, m - 1); best[j] = cost[j] + q[k, i]
+        x = x0 = int(np.abs(U - me).argmin()); out = []; worst = 0.0
+        for j in range(n): out.append(float(U[x])); worst += float(cost_[j, x]) * (1 if j < 13 else .25) if j else 0.0; x = go[j, x]
+        three = min(3, n - 1); return out, worst, float(np.clip(((out[three] - out[0]) / (.1 * three) - float(np.mean(push[:three]))) / quick[0], -1, 1))
 class Road:
     """Where the road goes, for whoever drives on it: Steerer(tools, Road(), always='up'). Two things tell a road in any game: row by row it looks the same on its left and on its right, and what lies right in front of the wheels is part of it. Its middle is followed upwards by both, without jumps, from picture to picture, up to where nothing comes nearer any more: that is the horizon. Gives how far to the right (up to 1) or left (down to -1) it goes; .line is the middle, row by row, .sure how well it is seen (0 to 1), .far where it ends (0 above, 1 below), .bend how far it goes aside from here to there. On an even road it also sees what stands or drives there, and takes a lane that is free: .shift.
     BEGIN: at which height of the picture it begins to look at most (0 above, 1 below); where the car itself is, which stands still while the ground flies past, it finds out on the way. TOP: how high it looks at most."""
-    def __init__(s, begin=.9, top=.15, wide=.84): s.begin, s.top, s.wide = begin, top, wide; s.kinds = []; s.old = s.size = s.last = None; s.line = []; s.sure = s.bend = 0.0; s.pictures = 0; s.at = s.went = -9.0; s.far = top; s.goes = s.body = None; s.many = 0; s.shift = s.shift_ = s.side = s.even = s.lay = s.under = s.mid = 0.0; s.known = 0; s.half = s.deep = None; s.wides = collections.deque(maxlen=60); s.flow = 0.0; s.flows = collections.deque(maxlen=900); s.clear = 1.0; s.tops, s.widths = (collections.deque(maxlen=900) for _ in range(2))
+    def __init__(s, begin=.9, top=.15, wide=.84): s.begin, s.top, s.wide = begin, top, wide; s.kinds = []; s.old = s.size = s.last = None; s.line = []; s.edge = []; s.traffic = Traffic(); s.keys = collections.deque(maxlen=900); s.places = collections.deque(maxlen=900); s.curves = collections.deque(maxlen=200); s.slides = False; s.kappa = s.turns = s.fits = s.curve = s.me = 0.0; s.late = .06; s.brakes = .2; s.duty = None; s.asphalt = None; s.placed = s.fear = 0.0; s.gas = True; s.path = []; s.worst = 0.0; s.sure = s.bend = 0.0; s.pictures = 0; s.at = s.went = -9.0; s.far = top; s.goes = s.body = None; s.many = 0; s.shift = s.shift_ = s.side = s.even = s.lay = s.under = s.mid = 0.0; s.known = 0; s.half = s.deep = None; s.wides = collections.deque(maxlen=60); s.flow = 0.0; s.flows = collections.deque(maxlen=900); s.clear = 1.0; s.tops, s.widths = (collections.deque(maxlen=900) for _ in range(2))
     then = None  # a change of what it says: road.then = lambda v: v + .1
     crawls = property(lambda s: len(s.flows) > 90 and s.flow < .68 * sorted(s.flows)[len(s.flows) // 2])  # much less changes from picture to picture than usual: it has lost its speed
     ready = property(lambda s: s.many > 12 and s.at - s.went < 1.0)  # does it drive? Standing still nobody can tell what is road and what is car
@@ -843,18 +973,78 @@ class Road:
         if not len(ok): return np.full(n, w / 2 if s.old is None else float(np.clip(s.old[0], 0, w))), want
         if ok[0]: c = np.polyfit(ok[:7], x[ok[:7]], 1)[0] if len(ok) > 3 else 0.0; x[:ok[0]] = x[ok[0]] + (c * (i[:ok[0]] - ok[0])).clip(-.5 * w, .5 * w)
         ok = np.nonzero(np.isfinite(x))[0]; return np.interp(i, ok, x[ok]), want
-    def __call__(s, p): v = s.see(p); return s.then(v) if s.then and v is not None else v
+    def drive(s, p, k, at):
+        """On an even road: looks far ahead, tells the others apart, and goes where nobody will be when it gets there. What it gives back is how far it has to go to the side. Where the keys push the car itself to the side, instead of turning it, it says as well how hard to steer (.duty) and whether there is time to give gas (.gas)."""
+        import numpy as np
+        g = max(1, round(p.shape[1] / 320)); f = np.asarray(p)[::g, ::g]; H, W = f.shape[:2]; t = s.traffic; seen = t.see(f, s.asphalt, min(H - 1, int(s.edge[0][0] / g)), s.edge[0][1] / g, (s.body or .13 * W * g / k) * k / g); s.duty = None
+        if seen is None: return None
+        t.speed(f, at); t.follow(seen, at); z0 = W / 2 / (t.w[0] + (t.steep or 1.5) * max(0.0, .95 * H - t.rows[0])); me = [float((W / 2 - t.M[0]) / t.w[0])] + [t.lies[0]] * (t.lies[2] > .4); own = float(np.clip(2 * (s.body or .13 * W * g / k) * k / g * z0 / (W / 2), .1, .8)); aside = (t.M - W / 2) / t.w; far = t.far < min(t.far[-1], 9)
+        if far.sum() > 12 and np.ptp(t.far[far]) > 1.5: s.curves.append((t.way_ + 2, float(np.clip(np.polyfit(t.far[far], aside[far], 2, w=np.sqrt(np.abs(np.gradient(t.far)[far]).clip(1e-3, 1)))[0], -.4, .4)), min(4.0, float(np.ptp(t.far[far])) / 2.5) ** 3))
+        v = t.fast; curve = s.curve = t.bend = s.bends(t.way_); t.plan = (s.path, at - s.placed) if s.path and at - s.placed < .3 else None; dt = max(0.0, min(.2, at - s.placed)); s.placed = at; will = s.me + ((s.turns * v * s.steered(at - dt - s.late, at - s.late) + s.kappa * v * v * curve) * dt if s.slides and dt else 0.0)
+        seen = min(me, key=lambda x: abs(x - will)); s.places.append((at, seen, curve, v)); me = seen if s.pictures < 60 else will + float(np.clip(.5 * (seen - will), -max(.06, 1.8 * dt), max(.06, 1.8 * dt)) + .04 * np.clip(sum(me) / len(me) - will, -.3, .3))  # two ways of looking: the one that fits to where it has steered is right
+        if s.pictures % 15 == 0: s.pushed()
+        now = np.arange(26) * .1; push = None; ways = {}
+        if s.slides:
+            on = np.array([max((s.bends(t.way_ + v * x + e) for e in (0, 1.5)), key=abs) for x in now[::3]]).repeat(3)[:len(now)]; more = np.clip(s.speed_(at, .3) - s.turns * v * s.steered(at - .3 - s.late, at - s.late) - s.kappa * v * v * curve, -1.2, 1.2) * .7 * np.exp(-now / .8); ahead = float(np.clip((s.clock or at) - at, 0, .15)) + s.late; me_ = me + (s.turns * v * s.steered(at - s.late, at - s.late + ahead) + s.kappa * v * v * curve + .5 * float(more[0])) * ahead  # what is pressed now acts so much later than what the picture shows; until then the keys pressed before go on acting. what the bend does, and what else has carried it to the side just now
+            for share in (1.0, .8, .6, .35) if v > 1.5 else (1.0,):  # with full gas, or slower? What pushes to the side in a bend grows with the square of the speed
+                x = np.maximum(share, 1 - s.brakes * now); ways[share] = t.way(me_, own, z0, np.clip(1.25 * s.kappa * v * v * on * x * x + more, -4, 4), (1 - x) * v if share < 1 else None, np.maximum(s.turns * v * x, .15), ahead)
+            best = min(ways, key=lambda q: ways[q][1] + 6 * (1 - q)); best = best if ways[best][1] < .7 * ways[1.0][1] else 1.0; path, worst, s.duty = ways[best]; s.fear += .3 * ((best < 1) - s.fear); s.gas = s.fear < .6  # one picture alone may be wrong, and what the brake takes in a moment the gas needs five to give back
+        else: path, worst, _ = t.way(me, own, z0)
+        u = np.interp((t.far - z0) / t.pace, now, path); near = t.far < max(z0 + .35 * t.pace, t.far[min(5, len(t.far) - 1)]); by = np.abs(np.gradient(t.far)) * near + 1e-6; s.line = [(float(y) * g, float(x) * g) for y, x in zip(t.rows, t.M + u * t.w)]; s.me, s.path, s.own, s.z0, s.worst = me, path, own, z0, worst; s.clear = 1.0 if worst < 9 else .3; s.mid = float(np.clip(-.75 * me, -1, 1)); s.shift = path[3] - me
+        return float(np.clip(1.5 * ((aside + u) * by).sum() / by.sum(), -1, 1))
+    def key(s, now, k): s.keys.append((now, k))  # which way it has steered: -1, 0, 1
+    def speed_(s, at, back=.2):  # how fast it goes to the side
+        q = [x for x in s.places if at - x[0] < back]; return max(-3.0, min(3.0, (q[-1][1] - q[0][1]) / (q[-1][0] - q[0][0]))) if len(q) > 2 and q[-1][0] - q[0][0] > .4 * back else 0.0
+    def steered(s, a, b):  # how hard on average between two moments
+        import bisect
+        n = bisect.bisect_right(s.keys, (a, 9)) - 1; t, total = a, 0.0
+        for i in range(max(n, 0), len(s.keys)):
+            x, k = s.keys[i]; end = min(b, s.keys[i + 1][0] if i + 1 < len(s.keys) else b); total += k * max(0.0, end - max(x, a))
+            if end >= b: break
+        return total / max(b - a, 1e-6)
+    def bends(s, d):  # how the road bends at this place: what was seen from afar, when it lay two units ahead
+        q = sorted((c, w) for x, c, w in s.curves if abs(x - d) < 1.2) or sorted((c, w) for _, c, w in list(s.curves)[-9:]); half = sum(w for _, w in q) / 2  # the further it saw, the more that counts
+        for c, w in q:
+            half -= w
+            if half <= 0: return c
+        return 0.0
+    def pushed(s):
+        """Do the keys push the car itself to the side, as in the old racers, instead of turning it? How fast, how late, and what does a bend do to it? All of it follows from how it has moved in the last half minute: the keys act with the speed, a bend with its square."""
+        import numpy as np
+        q = np.array(s.places); k = np.array(s.keys, float)
+        if len(q) < 90 or len(k) < 20 or q[-1, 0] - q[0, 0] < 4: return
+        t = np.arange(max(q[0, 0], k[0, 0]) + .3, q[-1, 0] - .12, .05); moved = (np.interp(t + .1, q[:, 0], q[:, 1]) - np.interp(t - .1, q[:, 0], q[:, 1])) / .2; c, v = (np.interp(t, q[:, 0], q[:, j]) for j in (2, 3)); ok = (np.abs(moved) < 4) & (v > .8); sums = np.concatenate([[0], np.cumsum(k[:-1, 1] * np.diff(k[:, 0]))]); best = None
+        if ok.sum() < 60: return
+        for late in (.02, .06, .1, .14):
+            A = np.stack([(np.interp(t + .1 - late, k[:, 0], sums) - np.interp(t - .1 - late, k[:, 0], sums)) / .2 * v, c * v * v], 1)[ok]; y = moved[ok]; w = np.ones(len(y))
+            if np.abs(A[:, 0]).sum() < .1 * len(y): return
+            for _ in range(10): z = np.linalg.lstsq(np.concatenate([A * w[:, None], np.diag([.5, .5])]), np.concatenate([y * w, [0, 0]]), rcond=None)[0]; e = y - A @ z; w = 1 / np.sqrt(1 + (e / .3) ** 2)
+            fits = 1 - float(np.median(np.abs(e)) / (np.median(np.abs(y)) + .02))
+            if best is None or fits > best[0]: best = fits, late, z
+        s.fits, late, (a, b) = best; s.slides = s.fits > (.1 if s.slides else .2) and a > .05
+        if s.slides: r = .5 if s.turns else 1; s.turns += r * (float(np.clip(a, .05, 1)) - s.turns); s.kappa += r * (float(np.clip(b, -2, 2)) - s.kappa); s.late += r * (late - s.late)
+    same = said = None; fresh = 0.0; clock = 0.0
+    def __call__(s, p):
+        few = np_(p)[::5, ::5]; at = float(getattr(p, 'at', 0.0) or 0.0)
+        if s.same is not None and at and at - s.fresh < .25 and few.shape == s.same.shape and (few == s.same).all(): v = s.said  # the screen has not changed yet: who took this for a new picture would think that everything stands still
+        else: s.same, s.fresh = few.copy(), at; v = s.said = s.see(p)
+        return s.then(v) if s.then and v is not None else v
     def see(s, p):
         import numpy as np
-        k = max(1, round(p.shape[1] / 84)); h, w = p.shape[0] // k, p.shape[1] // k; s.size == (h, w) or s.sizes(h, w); a, b, c, rows = s.a, s.b, s.c, s.rows; f = max(1, k // 3); s.pictures += 1
+        k = max(1, round(p.shape[1] / 84)); h, w = p.shape[0] // k, p.shape[1] // k; s.size == (h, w) or s.sizes(h, w); a, b, c, rows = s.a, s.b, s.c, s.rows; f = max(1, k // 3); s.pictures += 1; s.duty = None
         q = np.asarray(p)[(a * k) + f // 2:(b + 1) * k:f, f // 2:w * k:f].astype(np.float32); e = k // f; H, W = (b + 1 - a), w; q = q[:H * e, :W * e].reshape(H, e, W, e, 3).mean((1, 3)) if e > 1 and q.shape[0] >= H * e and q.shape[1] >= W * e else q[::max(1, e), ::max(1, e)][:H, :W]
         m = q.mean(2) + 12; z = np.stack([np.log(m) * 1.6, (q[:, :, 0] - q[:, :, 1]) / m * 2.2, (q[:, :, 2] - q[:, :, 1]) / m * 2.2], 2); y = z[::-1][:(rows[0] - rows[-1]) + 1:max(1, rows[0] - rows[1])]; at = float(getattr(p, 'at', 0.0) or s.pictures / 30); s.horizon(y, at)
         near = np.sort(s.goes[:len(rows) // 3])[len(rows) // 6]; n = len(rows)
         if s.many > 8 and near > .3: low = np.nonzero(np.convolve(s.goes, np.ones(3) / 3, 'same') < .35 * near)[0]; n = max(len(rows) // 3, int(low[low > len(rows) // 4][0]) if (low > len(rows) // 4).any() else n)
         s.far = float(rows[n - 1] / h); y, rows = y[:n], rows[:n]; g_ = s.g[:n]
-        j0 = min(s.first, max(0, n - 6)); y, rows, n = y[j0:], rows[j0:], n - j0; g_ = g_[j0:]; old = s.old[j0:] if s.old is not None and len(s.old) > j0 + 3 else None
+        low_ = y[:3]; j0 = min(s.first, max(0, n - 6)); y, rows, n = y[j0:], rows[j0:], n - j0; g_ = g_[j0:]; old = s.old[j0:] if s.old is not None and len(s.old) > j0 + 3 else None
         l, r = y[:, s.L], y[:, s.R]; mean = np.einsum('rcdk,rcd->rck', l + r, g_) / 2; both = np.einsum('rcdk,rcdk,rcd->rc', l, r, g_) - (mean * mean).sum(2); all_ = np.einsum('rcdk,rcdk,rcd->rc', l, l, g_) / 2 + np.einsum('rcdk,rcdk,rcd->rc', r, r, g_) / 2 - (mean * mean).sum(2); same = both / (all_ + .02) * s.part[j0:j0 + n]  # as much alike to its left and to its right
-        x0 = w / 2 if old is None else float(np.clip(old[0], .2 * w, .8 * w)); t = y[:max(2, h // 25), max(0, int(x0 - .12 * w)):int(x0 + .12 * w)].reshape(-1, 3); mu, sd = np.median(t, 0), t.std(0) + .2; raw = np.percentile(np.abs(t - mu), 60, axis=0) * 1.5; near = min(s.kinds, key=lambda e: float((((e[0] - mu) / e[1]) ** 2).sum()), default=None)  # like what lies before the wheels
+        x0 = w / 2 if old is None else float(np.clip(old[0], .2 * w, .8 * w)); t = y[:max(2, h // 25), max(0, int(x0 - .12 * w)):int(x0 + .12 * w)].reshape(-1, 3)
+        e = int(s.body or .13 * w) + 2; beside = [low_[:, a:b].reshape(-1, 3) for a, b in ((max(0, w // 2 - e - w // 10), max(1, w // 2 - e)), (w // 2 + e, w // 2 + e + w // 10))]
+        if s.known < 40:  # what is before it at the very beginning may be the back of a lorry: the road lies beside its wheels as well, on both sides
+            if (np.abs(np.median(beside[0], 0) - np.median(beside[1], 0)) < (.2, .09, .09)).all(): t = np.concatenate(beside)
+        mu, sd = np.median(t, 0), t.std(0) + .2; raw = np.percentile(np.abs(t - mu), 60, axis=0) * 1.5; near = min(s.kinds, key=lambda e: float((((e[0] - mu) / e[1]) ** 2).sum()), default=None)  # like what lies before the wheels
+        if near is not None and (s.asphalt is None or (np.abs(t - near[0]) < (.2, .09, .09)).all(1).mean() > .5): s.asphalt = near
         goes_ = at - s.went < .3 or s.many < 12  # only while it drives: what it stands before is no road
         if goes_ and near is not None:  # is it of one colour, as roads of asphalt are? Only the road itself can tell that, not the grass beside it and not a lorry before it. And the longer it has been so, the less it is given up when only half of it lies before the wheels
             if (np.abs(t - near[0]) < (.2, .09, .09)).all(1).mean() > .5: s.known = min(1000, s.known + 1); s.even += .04 * (1 - s.even)
@@ -867,7 +1057,7 @@ class Road:
         strict = np.zeros((n, w), np.float32)
         for mu, sd, raw in s.kinds: like = np.maximum(like, np.exp(-.5 * np.minimum((((y - mu) / sd) ** 2).sum(2) / 2.5, 20))); strict = np.maximum(strict, np.exp(-.5 * np.minimum((((y - mu) / np.maximum(raw, (.16, .07, .07))) ** 2).sum(2) / 2.5, 20)))  # STRICT: for a road of one colour
         a_, b_ = (float((strict if s.even > .5 else like)[:max(3, n // 3), z].mean()) for z in (slice(0, w // 2), slice(w // 2, None))); s.side = b_ - a_ if max(a_, b_) > .25 and abs(b_ - a_) > .1 else s.lay  # on which side the road is: more than 0 the right one. Where none is to be seen: where it was last
-        z = int(s.body or .13 * w); u = (strict if s.even > .5 else like)[:max(2, n // 5), max(0, w // 2 - z):w // 2 + z].mean(1); s.under = float(u[:3].max() if s.even > .5 else u.mean())  # behind a crest only the first row shows any road. is there road right before the wheels?
+        z = int(s.body or .13 * w); u = (strict if s.even > .5 else like)[:max(2, n // 5), max(0, w // 2 - z):w // 2 + z].mean(1); s.under = float(u[:3].max() if s.even > .5 else u.mean()); s.under = max(s.under, min(float((np.abs(q - s.asphalt[0]) < (.25, .12, .12)).all(1).mean()) for q in beside) if s.even > .5 and s.asphalt is not None else 0.0)  # behind a crest only the first row shows any road, or none: then it lies beside the wheels, on both sides. is there road right before the wheels?
         e = max(1, w // 40); f = np.cumsum(np.pad(like, ((0, 0), (e + 1, e)), mode='edge'), 1); like = (f[:, 2 * e + 1:] - f[:, :-2 * e - 1]) / (2 * e + 1); like0, rows_ = strict, rows; score = same + .5 * like
         if old is not None and at - s.at < .4: j = min(n, len(old)); score[:j] -= .25 * np.minimum(1, np.abs(c[None] - old[:j, None]) / (.12 * w))  # a road does not jump
         s.at = at; j = min(n, 5); score[:j] -= .5 * ((c - w / 2) / (.3 * w)) ** 2; S = score[0] - .5 * ((c - w / 2) / (.3 * w)) ** 2; back = []; T = np.full((5, w), -1e9)  # it lies before the car, more or less in the middle
@@ -882,13 +1072,8 @@ class Road:
             mid_, wide_ = s.edges(ground); k_ = len(mid_)
             if 0 < k_ < 6 and m > 5: mid_, wide_ = np.append(mid_, np.full(6 - k_, mid_[-1])), np.append(wide_, np.full(6 - k_, wide_[-1])); k_ = 6  # behind a crest: only a little of it is to be seen
             if k_ > 5: n = k_; rows = rows_[:n]; line = np.convolve(np.pad(mid_, 2, mode='edge'), np.ones(5) / 5, 'valid'); each = np.maximum(np.interp(np.arange(n), np.arange(len(each)), each), .5); s.old = np.concatenate([np.full(j0, line[0]), line]); s.far = float(rows[-1] / h)
-            size = np.clip(wide_ / wide_[0], .06, 1) if k_ > 5 else np.linspace(1, .1, n)
-            for i in range(n):  # stripes painted on the road are part of it: whatever is much narrower than the car itself
-                q = np.nonzero(like0[i] > .5)[0]; gap = np.diff(q)
-                for j in np.nonzero((gap > 1) & (gap <= 1 + max(1.0, .5 * (s.body or .13 * w) * size[i])))[0]: like0[i, q[j] + 1:q[j + 1]] = 1
-            off_ = np.cumsum(np.pad(1 - like0[:n], ((0, 0), (1, 0))), 1); half = float(wide_[0]) if k_ > 5 else .4 * w
-            body = s.body if s.body else .13 * w; now_ = w / 2 - line[0]; L = np.linspace(-1, 1, 21) * max(0.0, half - 1.25 * body); reach = .25 * (half + 1) * (1 / size - 1); X = line[None] + (now_ + np.clip(L[:, None] - now_, -reach[None], reach[None])) * size[None]; lo, hi = (np.clip(X + q * 1.15 * body * size[None], 0, w).astype(int) for q in (-1, 1)); i = np.arange(n)[None]
-            full = (off_[i, np.maximum(hi, lo + 1).clip(0, w)] - off_[i, lo]) / np.maximum(1, hi - lo); near_ = np.interp(np.linspace(0, 1, n), (0, .15, .6, 1), (.8, 1, .7, .1)); cost = (full * near_[None]).sum(1) / near_.sum() + .08 * np.abs(L) / (half + 1) + .1 * np.abs(L - now_) / (half + 1) + .2 * np.minimum(1, 2 * np.abs(L - s.shift_) / (half + 1)); s.shift = s.shift_ = float(L[int(cost.argmin())]); s.clear = 1 - float((full * near_[None]).sum(1)[int(cost.argmin())] / near_.sum()); line = line + s.shift * size
+            s.edge = [((r_ + .5) * k, (x_ + .5) * k) for r_, x_ in zip(rows, line)]
         s.line = [((r_ + .5) * k, (x_ + .5) * k) for r_, x_ in zip(rows, line)]; g = (each + .1) * np.interp(np.linspace(1, 0, n), (0, .25, .8, 1), (1.2, 1, .4, .2)); s.sure = float(each.mean()); s.mid = float(np.clip((s.old[j0] - w / 2) / (w / 2), -1, 1)); s.lay = s.mid if s.sure > .35 and abs(s.old[j0] - w / 2) > .06 * w else s.lay; j = max(1, n // 4); m = s.old[j0:]; s.bend = float(m[-j:].mean() - m[:j].mean()) / (w / 2)
         if s.even > .5 and s.under < .2 and s.many > 12: s.bend = 0.0; way = s.side or s.lay; s.mid = .8 if way > 0 else -.8; return .7 if way > 0 else -.7  # it has come off the road: back to it
+        if s.even > .5 and s.many > 12 and s.edge and (v := s.drive(p, k, at)) is not None: return v
         return float(np.clip(((line + .5 - w / 2) * g).sum() / (g.sum() + 1e-6) / (w / 2) * 1.6, -1, 1)) if s.sure > .1 else None

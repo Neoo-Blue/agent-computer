@@ -26,7 +26,7 @@ jobs:
       - name: the steps on a made-up computer, the drawing planner, the background process, the web helpers
         timeout-minutes: 22
         shell: bash
-        run: for t in steps bell draw live learn play sight awake web inside own again read; do ~/.pc/py/Scripts/python.exe test/test_$t.py || exit 1; done
+        run: for t in agents mcp system steps bell draw live learn play sight awake web inside own again read; do ~/.pc/py/Scripts/python.exe test/test_$t.py || exit 1; done
       - name: the skills
         timeout-minutes: 6
         shell: bash
@@ -48,11 +48,23 @@ jobs:
         timeout-minutes: 8
         shell: bash
         env: { PC_PICS: "${{ runner.temp }}/pics" }
-        run: ~/.pc/py/Scripts/python.exe test/basics.py controls mouse keys drops files windows pages reading system
+        run: ~/.pc/py/Scripts/python.exe test/basics.py controls mouse keys drops files windows starts lists pages reading system
       - name: how the screen looked where something went wrong
         if: failure()
         uses: actions/upload-artifact@v4
         with: { name: "basics-${{ matrix.os }}", path: "${{ runner.temp }}/pics" }
+  admin:  # programs that run as administrator, from a pc that has ordinary rights itself
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - name: install from this copy
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1
+      - name: the exam
+        timeout-minutes: 7
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe test/test_admin.py
   over-an-old-one:  # somebody has the first version, and its files are in use
     runs-on: windows-2025
     timeout-minutes: 8

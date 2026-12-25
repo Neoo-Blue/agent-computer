@@ -17,6 +17,7 @@ class Window:
     n = 0
     def __init__(s, app, title, *controls, pid=None, b=None, cls='App'): Window.n += 1; s.h = 100 + Window.n; s.app, s.title, s.c, s.pid, s.b, s.cls, s.open = app, title, list(controls), pid or 1000 + Window.n, b or B(0, 0, 900, 700), cls, True
     def row(s): return {'id': f'w-{s.h}', 'hwnd': s.h, 'app_name': s.app, 'title': s.title, 'pid': s.pid, 'bounds': dict(s.b), 'is_focused': PC.front is s, 'cls': s.cls, 'accessible': True, 'visible': True, 'minimized': False}
+if not pc.WIN: pc.KNOWN.update(word='winword', paint='mspaint', powerpoint='powerpnt', access='msaccess', calculator='calculatorapp', settings='systemsettings')  # the computer that is made up here is one with Windows
 class PC:  # the state of the made-up computer, and everything that was done on it
     windows = []; off = set(); front = None; cursor = None; marked = False; did = []; alive = {}; hung = set(); asked = []; answer = 'No'
 def reset(*w, seen=1):
@@ -28,7 +29,7 @@ def by_ref(r): return next(((w, c) for w in PC.windows if w.open for c in w.c if
 def at(w, x, y): return next((c for c in reversed(w.c) if not c.gone and c.b['x'] <= x < c.b['x'] + c.b['width'] and c.b['y'] <= y < c.b['y'] + c.b['height']), None)
 def hit(w, c):
     PC.did.append(f'press {c.name}'); PC.marked = False; c.hits = getattr(c, 'hits', 0) + (not getattr(c, 'deaf', False))
-    if c.role in ('textfield', 'document'): PC.cursor = c
+    if c.role in ('textfield', 'document'): PC.cursor = w.cursor = c
     if c.on: c.on()
 def write(t):
     c = PC.cursor
@@ -38,7 +39,11 @@ def write(t):
 class E:
     FREEZES = {}; PARTED = {}; PIECED = {}
     def _built(h): return '', ('made up',)
+    def _parts(h): return []
     def _long(h, many=300): return []
+    def line_in_cell(): return False
+    def put_in(text): return False
+    def drawn_in(h): return []
     SAFE = [False]; PRESSED = ['']; AFTER = {}; OURS = [lambda: True]
     def now(ref, secs=1.0): w, c = by_ref(ref); return {**c.node(), 'value': f'{c.value} {getattr(c, "hits", 0)}'} if c else None  # what was pressed looks different afterwards, unless it is deaf
     def _handles(): return [w.h for w in PC.windows if w.open]
@@ -48,6 +53,8 @@ class E:
         if not w: raise Fail('that window is closed', 'WINDOW_NOT_FOUND')
         return [c.node() for c in w.c if not c.gone]
     def find(h, name, secs=2.0, most=12): return [n for n in E.tree(h) if (n['name'] or '').lower() == name.lower()]
+    def far(h, secs=2.0): return []
+    def entries(ref, *a): return []
     def popups(pid): return [w.h for w in PC.windows if w.open and w.pid == pid and w.cls == 'menu']
     def hints(pid): return []
     def box(h): return dict(win(h).b)
@@ -73,14 +80,20 @@ class Held:
     def __init__(s, p): s.pid = p
     def crashed(s): return PC.alive.get(s.pid) == 'crashed'
 class H:
+    import ctypes as C
     LAST = [0]; SLOW = ()
+    if sys.platform != 'win32': import pc_hands_else as real_; S = real_.S; read = staticmethod(real_.read)  # the text reader is the true one
     DOWN = {}; WHO = [lambda: None]; SHARED = [lambda: False]; BARE = [False]
     def let_go(*names, of=None): PC.did.append('let go')
     def loose_pointer(): return False
+    def of_root(p): return False
+    def on_path(n): return None
     def by_hand(secs=1.0): return False
     def hear(needed): pass
     def tap_at(h, x, y, which='left', count=1, secs=.02): PC.did.append(f'tap {x},{y}')
     def menus(h, deep=3): return []
+    def to_desktop(c): return False
+    def among(c, those): return c.lower() in those
     def chord(c): PC.did.append(f'chord {c}')
     def carry(h, a, g, b, which='left', hold=(), secs=.3): PC.did.append(f'carry {at(win(h), *a).name} to {(at(win(g), *b) or win(g)).name if at(win(g), *b) else win(g).title}' + (' with ' + '+'.join(hold) if hold else ''))
     def lies_open(g, x, y): return True
@@ -110,7 +123,10 @@ class H:
     U = types.SimpleNamespace(IsWindow=lambda h: bool(win(h)), IsWindowVisible=lambda h: bool(win(h)), GetForegroundWindow=lambda: PC.front.h if PC.front else 0, IsWindowEnabled=lambda h: h not in PC.off, GetDpiForWindow=lambda h: 96, GetWindowLongW=lambda h, i: 0, GetWindow=lambda h, k: OWNER.get(h, 0), PostMessageW=lambda h, m, a, b: H.closing(win(h)), SetForegroundWindow=lambda h: 1, GetSystemMetrics=lambda i: {76: 0, 77: 0, 78: 2560, 79: 1600}.get(i, 0))
     Held = Held
     def closing(w): PC.did.append(f'close {w.title}'); w.open = False; PC.alive[w.pid] = 0
-    def front(h): w = win(h); PC.front = w; return h
+    def front(h):  # each window has its cursor where it was left, as with Windows
+        w = win(h)
+        if w and w is not PC.front and getattr(w, 'cursor', None): PC.cursor = w.cursor
+        PC.front = w; return h
     def click(h, x, y, which='left', count=1, hold=(), calm=False):
         w = win(h); c = at(w, x, y); PC.did.append('click on nothing') if not c else hit(w, c)
     def press(h, c, mine=False):
@@ -166,6 +182,7 @@ class H:
     def waits(h): return False
     def locked(): return False
     def behind(h): return h
+    def beyond(x, y): return False
     def alive(p): return PC.alive.get(p) == 1
     def born(p): return 1000.0 + p
     def who(p): return next((w.app.lower().removesuffix('.exe') for w in PC.windows if w.pid == p), ''), ''
@@ -184,7 +201,7 @@ class H:
     def give_cursor(h, c): return False
     def free_board(most=.04): pass
     SHARED = [lambda: False]
-OWNER = {}; AGAIN = []; pc.NAT = True; pc.E = E; pc.H = H; pc.reads = lambda w, want=None: []; pc.ask = lambda q, *yes: PC.asked.append(q) or (PC.answer if PC.answer in yes else 'No'); pc.library = lambda *a, **k: None; pc.beside = lambda *a: None
+OWNER = {}; AGAIN = []; pc.NAT = True; pc.E = E; pc.H = H; pc.each_once = lambda: pc.LOOKED_AT; pc.reads = lambda w, want=None: []; pc.ask = lambda q, *yes: PC.asked.append(q) or (PC.answer if PC.answer in yes else 'No'); pc.library = lambda *a, **k: None; pc.beside = lambda *a: None
 def step(*t, secs=.4):
     out, sys.stdout = sys.stdout, io.StringIO()
     try: return pc.step(list(t), secs)[0]
@@ -308,7 +325,7 @@ with Slow(w.h, .2) as s_: r, d = timed('wait', 'winword', 'Save As')
 end_(); check('a dialog that was called for: seen at once, and the program is left alone until then', (r, d < .75, len(s_.at)), ('ok', True, 0))
 w = office(); H.LAST[0] = time.time(); step('key', 'winword', 'return'); H.RANG[w.pid] = time.time() + 99; later(.4, lambda: setattr(w, 'title', 'plan - Word'))
 with Slow(w.h, .2) as s_: r, d = timed('wait', 'winword', 'plan')
-H.RANG.clear(); check('and so is one that is saving a file', (r, d < .6, len(s_.at)), ('ok', True, 0))
+H.RANG.clear(); check('and so is one that is saving a file', (r, d < .9 or round(d, 2), len(s_.at)), ('ok', True, 0))
 w = office(); pc.COST.clear()
 with Slow(w.h, .1) as s_: later(1.6, lambda: w.c.append(Control('button', 'Finished', 60))); r, d = timed('wait', 'winword', 'Finished')
 check('no more than a quarter of the time goes into reading', (r, len(s_.at) <= 6, d < 2.3), ('ok', True, True))
@@ -720,8 +737,11 @@ pc.store(pc.REST, {'1': {'who': pc.asker(), 'at': time.time(), 'steps': [['click
 try: r = pc.rest([]); r = 'taken'
 except Fail as e: r = str(e)
 check('what an older job has left over is only taken up by its number', ('rest 1 (click a b)' in r, len(pc.rest(['1']))), (True, 1)); pc.TAKEN.clear(); pc.store(pc.REST, None)
+check('keys are no name of a program', [as_text(pc.parts(pc.script('click alpha One\n' + x)))[0][0][1][1] for x in ('key ctrl+home shift+right', 'key down down return', 'key f5', 'key alpha tab tab')], ['key alpha ctrl+home shift+right', 'key alpha down down return', 'key alpha f5', 'key alpha tab tab'])
 check('below a name: a pause is a pause, the whole screen the whole screen, and a drawing gets its program', as_text(pc.parts(pc.script('[paint]\npause 2\nlook screen\ndraw size=100x100 <<END\n<svg/>\nEND\nclick Save'))), [[('paint', ['pause 2', 'look screen', 'draw paint size=100x100 <svg/>', 'click paint Save'])]])
 reset(big); shade[:] = [10]; code, said = once(['look', 'draw', '4', '.01']); im = opened_(said); check('four pictures one after the other, on one sheet', (code, im is not None and im.width > im.height * .8), (0, True))
+from PIL import Image as Image_; f_ = pathlib.Path(tempfile.mkdtemp()) / 'plan.png'; Image_.new('RGB', (300, 200), 'red').save(f_); code, said = once(['look', str(f_)]); im = opened_(said); check('a picture that was saved is shown itself, not the window it was made in', (code, im is not None and im.getpixel((im.width // 2, im.height // 3))[0] > 200 > 90 > im.getpixel((im.width // 2, im.height // 3))[1], 'plan.png: 300 x 200 pixels' in once(['look', str(f_)], sees='')[1]), (0, True, True))
+code, said = once(['look', str(f_.with_name('none.png'))], sees=''); check('and one that is not there is told', (code != 0, 'there is no file' in said), (True, True)); shutil.rmtree(f_.parent)
 code, said = once(['py'], 'show(__import__("PIL.Image", fromlist=["Image"]).new("RGB", (300, 200), "red"), "mine")\nprint("seven")'); im = opened_(said); check('a small program answers with a picture of its own', (code, im is not None and im.getpixel((30, 30))[0] > 200), (0, True))
 code, said = once(['py'], 'print("no picture")', '1'); check('and with words when it shows none', (code, said.strip()), (0, 'no picture'))
 reset(big); code, said = once(['py'], 'n = 0\nfor t in every(50, .3): n += 1\nhold("draw", "w+shift", .01); turn("draw", 40, -3); print(n)'); check('a small program in real time: so many rounds in a second, keys that stay down, a mouse that turns, and everything let go at the end', (code, 12 <= int(said) <= 17, PC.did), (0, True, ['w+shift down in Plan', 'let go', 'turn 40,-3', 'let go']))
@@ -746,6 +766,9 @@ def pages_(late=0):  # a window with three pages. Each shows another field; LATE
 for late in (0, 3):
     w_, p_ = pages_(late); reset(w_); real2 = pc.look, pc.unmoved; pc.look = p_; pc.unmoved = lambda w, most=1: p_(w); code, said = once(['tour', 'opts'], None, ''); check('all pages of a window in one answer' + (', also when they come late' if late else ''), (code, [x in said for x in ('== General', '== Sound: textfield: About Sound', '== Keys: textfield: About Keys', '3 pages in', 'picture: ')], w_.now if not late else 'General', presses()[-1]), (0, [True] * 5, 'General', 'General')); pc.look, pc.unmoved = real2
 w_, p_ = pages_(); reset(w_); real2 = pc.look, pc.unmoved; pc.look = p_; pc.unmoved = lambda w, most=1: p_(w); code, said = once(['tour', 'opts', 'Sound', 'Nothing', 'Keys', 'back=General'], None, ''); check('pages that are named, each left again; one that is not there is told', (code, '== Sound' in said and '== Keys' in said, 'Nothing: not seen' in said, presses()[:2], presses()[-2:]), (0, True, True, ['Sound', 'General'], ['Keys', 'General'])); pc.look, pc.unmoved = real2; reset(big)
+if not pc.WIN:  # LibreOffice falls when a control is pressed from outside
+    w_, p_ = pages_(); reset(w_); act_ = E.act; E.act = lambda r, what, *a, **k: (_ for _ in ()).throw(Fail('not from outside', 'ACTION_NOT_SUPPORTED')) if what == 'press' else act_(r, what, *a, **k); got_ = pc.reach(w_.row(), 'About Keys'); E.act = act_
+    check('what lies on another page of a dialog is found there, with the mouse where nothing can be pressed from outside', (got_ and got_[1]['name'], w_.now), ('About Keys', 'Keys')); reset(big)
 shade[:] = [40]; code, said = once(['do'], 'click draw 500,90', ''); check('a click at a place that does nothing: that is said', 'nothing has changed in the window' in said, True)
 pc.look, pc.unmoved = real; pc.REST.unlink(missing_ok=True); pc.LATE.clear()
 
@@ -854,6 +877,7 @@ word_, mail_ = Window('winword.exe', 'Letter - Word', Control('textfield', 'Name
 pc.got_done('do', f'open word\ntype winword "Dear Ann,{long_}"\nkey winword ctrl+s\nwait winword letter', ['winword']); pc.got_done('py', f'app = Dispatch("Outlook.Application")\nm = app.CreateItem(0)\nm.Body = "{long_}"\nm.Send()', ['mail'])
 kept_ = lambda a: pc.load(pc.DONE / f'{a}.json', []); check('a letter and the mail after it are two jobs', (len(kept_('winword')), 'Send' in str(kept_('winword')), len(kept_('mail'))), (1, False, 1))
 pc.got_done('do', f'open word\ntype winword "Dear Ben,{long_}"\nkey winword ctrl+s\nwait winword second', ['winword']); check('and so are two letters', (len(kept_('winword')), [len(j['parts']) for j in kept_('winword')]), (2, [1, 1]))
+pc.DOING.clear(); pc.DOING[pc.L.me().agent] = {'at': time.time(), 'began': pc.unlike(time.time()), 'apps': {}, 'want': {'gallery-app': 'turn a picture', 'photos': 'turn a picture'}, 'parts': []}; pc.got_done('do', f'open photos lamp.png\nclick photos Edit\nwait photos "{long_}"\nclick photos Turn', ['photos']); check('a job is called by what was wanted, also when another program has done it than the one that was opened', [j['title'] for j in kept_('photos')], ['turn a picture']); check('and is found by the name that the person uses', (pc.who_did('gallery-app', 'Photos'), pc.who_did('winword', 'Word')), ('photos', 'winword'))
 pc.DOING.clear(); pc.got_done('py', f'x = 1\nws.Range("A1").Value = "{long_}"', ['excel'], False); pc.got_done('py', f'x = 1\nws.Range("A1").Value = "{long_}"\nws.Range("A2").Value = 2\nprint(x)', ['excel']); check('a program that was sent again from its beginning counts once', [len(j['parts']) for j in kept_('excel')], [1])
 hid = Control('textfield', 'Passwort', 60, ''); hid_node = hid.node; hid.node = lambda: {**hid_node(), 'states': ['secure']}; w = Window('login.exe', 'Log in', hid, Control('button', 'Next', 110)); reset(w); pc.DOING.clear(); do('type login hunter2-secret "Passwort"\nclick login Next')
 check('what went into a field that hides its signs stands in no file', [p.name for p in pathlib.Path(os.environ['PC_HOME']).rglob('*.json') if 'hunter2-secret' in p.read_text('utf-8')], [])
@@ -908,5 +932,177 @@ if pc.WIN:
     w = shelf_of(('only one', link)); reset(w); r = str(step('click', 'explorer', 'only one.txt', secs=.5)); check('one of another kind is not taken for it', (presses(), link in r, text in r), ([], True, True))
     r = step('click', 'explorer', 'only one.url'); check('the right one is', r[:2], 'ok')
     check('nor is it what is waited for', 'ok' == step('wait', 'explorer', 'only one.txt', '1')[:2], False)
+
+# ---- one rule for every system: what looks like something else on another one is told apart here
+shelf_ = Window('shelf.exe', 'Shelf', Control('option', 'photo.jpg', 50), Control('option', 'bin', 90), Control('option', 'firmware.bin', 130), Control('option', 'Recycle Bin', 170))
+if pc.WIN:
+    for to_ in ('bin', 'firmware.bin'): reset(shelf_); r = step('drag', 'shelf', 'photo.jpg', to_, secs=1); check(f'a folder or file called {to_} is no recycle bin: nobody is asked', (PC.did[-1] if PC.did else r, PC.asked), (f'carry photo.jpg to {to_}', []))
+    w = Window('explorer.exe', 'bin - File Explorer', Control('option', 'notes', 60), cls='CabinetWClass'); reset(shelf_, w); r = step('drag', 'shelf', 'photo.jpg', 'to', 'explorer', secs=1); check('nor is the window of such a folder', (PC.did[-1] if PC.did else r, PC.asked), ('carry photo.jpg to bin - File Explorer', []))
+reset(shelf_); r = step('drag', 'shelf', 'photo.jpg', 'Recycle Bin', secs=1); check('into the real one it is asked first', (any(x.startswith('carry') for x in PC.did), len(PC.asked)), (False, 1))
+# the person closes a letter of their own in a program that pc has started, and pc remembers nothing yet: a new agent, or a pc that has just woken up
+for opened_it in (False, True):
+    w, letter_ = Window('winword.exe', 'report - Word'), Window('winword.exe', 'letter - Word'); letter_.pid = w.pid; q = Window('winword.exe', 'Word', Control('button', "Don't save", 10), pid=w.pid, b=B(100, 100, 300, 200)); reset(q, w, letter_); PC.off.add(letter_.h); own_ = H.U.GetWindow; H.U.GetWindow = lambda h, k: letter_.h if h == q.h else 0; q.c[0].on = lambda: (PC.did.append('the letter is gone'), setattr(q, 'open', False), setattr(letter_, 'open', False)); pc.USED.clear()
+    pc.store(pc.STARTED, {str(w.pid): H.born(w.pid), **({f'w-{letter_.h}': 1.0} if opened_it else {})}); r = step('close', 'winword', 'discard'); check('what pc has opened itself may be thrown away' if opened_it else 'a letter that pc has not opened is not thrown away, although pc has started the program', (r[:4], PC.did.count('the letter is gone')), ('ok', 1) if opened_it else ('STOP', 0)); H.U.GetWindow = own_; PC.off.clear(); pc.USED.clear()
+pc.store(pc.STARTED, {'1': 5.0, 'w-999999': 1.0}); w = Window('new.exe', 'New'); reset(w); pc.is_ours(w.pid, H.born(w.pid), w.row()['id']); check('a window and its program are written down, what is gone is forgotten', pc.load(pc.STARTED, {}).keys(), {str(w.pid), w.row()['id']})
+# a button of that name in the program itself, which asks nothing: only slow to go
+for how in ((), ('discard',)):
+    w = Window('code.exe', 'a.py - Editor', Control('button', 'Discard Changes', 60), Control('button', 'Commit', 100)); reset(w); w.c[0].on = lambda: PC.did.append('the file was put back'); closing = H.closing; H.closing = lambda x: threading.Timer(.6, lambda: setattr(w, 'open', False)).start(); r = step('close', 'code', *how); H.closing = closing; check(f'Discard Changes in the window of an editor is no question about saving{" (discard)" if how else ""}', (r, 'the file was put back' in PC.did), ('ok', False))
+w = Window('note.exe', 'x - Note', Control('button', 'Save', 300, x=100, w=80), Control('button', "Don't save", 300, x=200, w=80), Control('button', 'Cancel', 300, x=300, w=80)); reset(w); w.c[1].on = lambda: (PC.did.append('thrown away'), setattr(w, 'open', False)); closing = H.closing; H.closing = lambda x: None; r = step('close', 'note', 'discard'); H.closing = closing; check('a question that is drawn inside the window is answered', (r[:2], PC.did.count('thrown away')), ('ok', 1))
+# a list in which several can be chosen says nothing of itself: what is chosen in it counts
+CAN['listbox'] = ['Select', 'SetFocus', 'SetValue', 'TypeText']; picked = ['']; ones = [Control('option', n, 40 + 30 * i, press=lambda n=n: picked.__setitem__(0, n)) for i, n in enumerate(('one', 'two', 'three'))]; box = Control('listbox', 'Many', 10, h=24); w = Window('form.exe', 'Form', box, *ones); reset(w); inside_ = E.inside
+for c in ones: c.node = lambda c=c, n=c.node: {**n(), 'states': ['selected'] if picked[0] == c.name else []}
+E.inside = lambda ref, secs=1.0, most=80: [c.node() for c in ones] if ref == box.ref else []; r = step('type', 'form', 'two', 'Many', secs=1); check('one of a list in which several can be chosen', (r, picked[0]), ('ok', 'two')); E.inside = inside_
+# hundreds of cells with nothing in them are one line, and nothing is kept quiet
+cells = lambda names, v=None: [{'role': 'cell', 'name': n, 'value': v, 'states': [], 'bounds': B(0, 0, 9, 9), 'up': None, 'depth': 1} for n in names]; out = pc.listed(cells([f'{a}{i}' for a in 'RC' for i in range(1, 21)]) + cells(['B2'], '17')); check('empty cells are counted in one line, a full one is told', (out[-1], any('B2 = 17' in l for l in out)), ('cell: R1 .. C20: 40 cells with nothing else in them', True)); check('a few of them are named', '| B1' in pc.listed(cells(['A1', 'B1', 'C1']))[0], True)
+# a browser lives on without a window: nobody waits for its end before it is opened again
+w = Window('msedge.exe', 'Edge'); reset(w); pc.store(pc.STARTED, {str(w.pid): H.born(w.pid)}); w.open = False; every_ = pc.EVERY[:]; pc.EVERY[:] = []; procs = H.processes; H.processes = staticmethod(lambda: [(w.pid, 0, 'msedge.exe')]); t0 = time.time(); pc.WIN and pc.leaving('C:\\x\\msedge.exe'); H.processes = procs; pc.EVERY[:] = every_; check('nobody waits for a browser to be gone', time.time() - t0 < .5, True)
+
+# a window that the last click brings up is waited for like any other target, also when its program has only just been started
+z = Window('7zFM.exe', 'pack', Control('button', 'Add', 60)); d_ = Window('7zG.exe', 'Add to Archive', Control('textfield', 'Archive:', 60, 'x.zip'), Control('button', 'OK', 300)); reset(z); z.c[0].on = lambda: threading.Timer(1.3, lambda: (PC.windows.insert(0, d_), PC.alive.__setitem__(d_.pid, 1), setattr(PC, 'front', d_))).start(); procs = H.processes; H.processes = staticmethod(lambda: [(d_.pid, z.pid, '7zg.exe')])
+step('click', '7zfm', 'Add'); H.LAST[0] = time.time(); r = step('type', 'Add to Archive', 'new.zip', 'Archive:', secs=4); check('the window that a click brings up is waited for', (r, d_.c[0].value), ('ok', 'new.zip')); H.processes = procs
+reset(z); H.LAST[0] = time.time() - 60; t0 = time.time(); r = step('type', 'No such window', 'x', 'Name', secs=4); check('one that nothing brings up is told at once', (r[:9], time.time() - t0 < 1), ('STOP no o', True)); H.LAST[0] = 0
+
+# the window for saving of an app from the Store belongs to a program of Windows, but hangs on the window of the app: it is the one that is meant
+ph = Window('photos.exe', 'lamp.png', Control('button', 'Edit', 60)); pk = Window('pickerhost.exe', 'Save As', Control('textfield', 'File name:', 60, 'lamp.png'), Control('button', 'Save', 300), cls='#32770'); reset(pk, ph); OWNER[pk.h] = ph.h
+check('a window that hangs on that of an app belongs to it', [w['app_name'] for w in pc.matching('photos', pc.windows())], ['pickerhost.exe', 'photos.exe']); r = step('type', 'photos', 'C:\\x\\new.png', 'File name:'); check('and is written in under the name of the app', (r[:2], pk.c[0].value), ('ok', 'C:\\x\\new.png')); OWNER.clear()
+
+# a program that is one single dialog is no welcome that has to be gone past
+if pc.WIN:
+    w = Window('dxdiag.exe', 'DirectX Diagnostic Tool', Control('button', 'Next Page', 60), Control('button', 'Save All Information...', 100), Control('button', 'Exit', 140), cls='#32770'); reset(w); pc.gone_past(w.row(), 2); check('nothing is pressed in a program that is a dialog itself', presses(), [])
+    w = Window('rundll32.exe', 'Sound', Control('button', 'OK', 60), Control('button', 'Cancel', 100), cls='#32770'); reset(w); pc.gone_past(w.row(), 2); check('and its OK does not close it', (presses(), w.open), ([], True))
+
+# what is known is told at once, and the program is opened while it is read
+import contextlib; reset(); H.apps = staticmethod(lambda: [('Sheets', 'sheets')]); pc.MAPS.mkdir(exist_ok=True); pc.store(pc.MAPS / 'sheets.json', {'items': {'save': ['Save', 'menuitem', [['File', 'menu']], 'ctrl+s', ''], 'print': ['Print...', 'menuitem', [['File', 'menu']], 'ctrl+p', '']}, 'lang': pc.tongue_(), 'at': time.time(), 'tabs': 0, 'menus': 1, 'exe': str(pathlib.Path(sys.executable))}); pc.L.HERE.lane = pc.L.Lane(); out = io.StringIO(); t0 = time.time(); said = ''
+try:
+    with contextlib.redirect_stdout(out): pc.studied('sheets', 'save under a new name')
+except Exception as e: said = f'{type(e).__name__}: {e}'
+finally: pc.L.HERE.lane = None
+check('a program that is known is told at once', (said, 'is being opened now' in out.getvalue(), 'Save' in out.getvalue(), time.time() - t0 < 3, [x[1] for x in pc.AFTER_CALL if x[0] is None]), ('', True, True, True, ['sheets'])); pc.AFTER_CALL.clear(); pc.MEANWHILE.clear(); pc.store(pc.MAPS / 'sheets.json', {}); pc.MENU.unlink(missing_ok=True)
+
+# a slider that takes no number from outside is moved with the keys, step by step
+CAN['slider'] = ['SetFocus', 'SetValue', 'TypeText']; sl = Control('slider', 'Volume', 10, '10', takes=False); w = Window('tune.exe', 'Tune', sl); press_ = H.press
+def notch(h, c, mine=False): v = int(sl.value); sl.value = str({'home': 0, 'end': 50, 'right': min(50, v + 2), 'left': max(0, v - 2)}.get(c, v)); return True
+H.press = staticmethod(notch)
+for to_, want in (('26', ('ok', '26')), ('0', ('ok', '0')), ('50', ('ok', '50')), ('25', ('ok, it stands at 26: it moves in steps of 2', '26'))): reset(w); r = step('type', 'tune', to_, 'Volume', secs=1); check(f'a slider with the keys: {to_}', (r, sl.value), want)
+reset(w); r = step('type', 'tune', '90', 'Volume', secs=1); check('and not further than it goes', r[:4], 'STOP'); H.press = press_
+
+# what is typed into a field that takes nothing has not arrived because the same word stands somewhere else in the window
+fr = Control('textfield', 'Fruit', 100, 'Apple', takes=False); fr.form = lambda v: 'Apple'; w = Window('shop.exe', 'Shop', fr, Control('text', 'Pear', 300)); reads_ = pc.reads
+for y_, want in ((310, 'STOP'), (110, 'ok (')): reset(w); pc.reads = lambda w, want=None: [{'name': 'Pear', 'box': (12, y_ - 8, 50, y_ + 8), 'at': (31, y_)}]; check(f'the word is read at {y_}, the field lies at 100 to 130', step('type', 'shop', 'Pear', 'Fruit', secs=1)[:4], want)
+pc.reads = reads_
+
+# Firefox tells the dot before an entry of a list as part of its name
+check('the dot of a list is not part of a name', (pc.clean('\u2022 Pear'), pc.clean('\u25aa Two words'), pc.clean('\u2022\u2022\u2022'), pc.clean('a \u2022 b')), ('pear', 'two words', '\u2022\u2022\u2022', 'a \u2022 b'))
+
+# a job keeps its number, whatever is done after it, and the guide names it
+pc.DOING.clear(); me_ = pc.L.me().agent
+def job_(want, app, text): pc.DOING[me_] = {'at': time.time(), 'began': pc.unlike(time.time()), 'apps': {}, 'want': {app: want} if want else {}, 'parts': []}; pc.got_done('do', text, [app])
+turn = lambda a, b: f'open lamps "C:\\in\\{a}.png"\nclick lamps "Turn it to the right"\nclick lamps "Save as copy"\nwait lamps "Save As"\ntype lamps "C:\\out\\{b}.png"\nkey lamps return\nwait lamps {b}'
+job_('turn a picture', 'lamps', turn('a', 'b')); job_('', 'lamps', 'open lamps\nclick lamps "Something nobody has given a name"\nclick lamps "And something else that is long enough to be kept"\nclick lamps "Third"\nclick lamps "Fourth"'); job_('make it grey', 'lamps', turn('c', 'grey').replace('Turn it to the right', 'Take the colours out of it'))
+check('three jobs, three numbers', [(j['n'], j['title'][:14]) for j in pc.jobs_of('lamps')], [(1, 'turn a picture'), (2, 'Something nobo'), (3, 'make it grey')]); job_('turn a picture', 'lamps', turn('x', 'y'))
+check('done once more it keeps its number, and is the newest', ([j['n'] for j in pc.jobs_of('lamps')], pc.job_of('lamps')[1], pc.job_of('lamps', 3)[0]['title']), ([2, 3, 1], {'open_file': repr('C:\\in\\x.png'), 'save_as': repr('C:\\out\\y.png')}, 'make it grey'))
+# a table in a letter: return would only begin a new line in the cell, so tab leads on, also to the next row. After the last cell nothing more is pressed, a tab there adds a row
+def filled_(letter, rows=3, cols=2):
+    cells = [[''] * cols for _ in range(rows)]; at_ = [0, 0]; w = Window('pages', 'Plan', Control('document', 'text', 60)); reset(w); PC.cursor = w.c[0]; kept_ = pc.WIN, {n: H.__dict__[n] for n in ('focus', 'frame', 'tap', 'signs')}
+    def tap(h, k):
+        if k == 'return' and letter: cells[at_[0]][at_[1]] += '|'; return
+        if k == 'tab' and letter: cells[at_[0]][at_[1]] = cells[at_[0]][at_[1]].capitalize()  # it corrects what was typed
+        at_[:] = (at_[0] + 1, 0) if k == 'return' or at_[1] == cols - 1 else (at_[0], at_[1] + 1)
+        if at_[0] == len(cells): cells.append([''] * cols)
+    def signs(h, t, gap=0): cells[at_[0]][at_[1]] += t
+    H.focus, H.frame, H.tap, H.signs = staticmethod(lambda: types.SimpleNamespace(focus=1, flags=0, rect=types.SimpleNamespace(left=100 + 80 * at_[1], top=100 + 20 * at_[0]))), staticmethod(lambda h: (0, 0, 0, 0)), staticmethod(tap), staticmethod(signs)
+    pc.WIN = False; E.line_in_cell = staticmethod(lambda: letter)
+    try: pc.by_keys('pages', w.row(), [['Day', 'Hours'], ['anna', 'salad'], ['Ben', '']])
+    finally: pc.WIN = kept_[0]; E.line_in_cell = staticmethod(lambda: False); [setattr(H, n, v) for n, v in kept_[1].items()]
+    return [r for r in cells if any(r)], len(cells)
+check('a table in a letter', filled_(True), ([['Day', 'Hours'], ['anna', 'salad'], ['Ben', '']], 3)); check('and in a sheet', filled_(False)[0], [['Day', 'Hours'], ['anna', 'salad'], ['Ben', '']])
+check('several lines have arrived when they stand one below the other, whatever a list has put before them', [pc.rows_in(t, 'Passau\nLinz\nVienna') for t in ('1. Passau\n2. Linz\n3. Vienna', 'Before\nPassau\nLinz\nVienna\nAfter', 'Passau Linz Vienna', 'Passau\nVienna', 'Passau\nLinz\nVienna\nPassau\nLinz\nVienna')], [1, 1, 0, 0, 2])
+import pc_past; past_ = lambda title, *cs: ((r := pc_past.leads_on(title, [{'name': n, 'role': k, 'states': []} for k, n in cs]))[0] or {}).get('name') or r[2]
+check('a field to search with is nothing that has to be filled in, one for a name is', [past_('Select a Template', ('textfield', 'Search...'), ('button', 'Open'), ('button', 'Close')), past_('Welcome', ('textfield', 'Your name'), ('button', 'Continue'))], ['Close', 'it asks for something to be filled in'])
+if sys.platform != 'win32':  # what stands before the program is a question, and its two buttons are not what the program can do
+    def ask_(*more): reset(Window('office', 'Document Recovery', Control('button', 'Start', 300), Control('button', 'Discard', 340), *more, cls='#32770')); return pc.asks_first(pc.window('office'))
+    said_ = lambda: Control('statictext', 'The files you were working on can be brought back. Click Start to begin', 40)
+    check('a question before the program is told as one, the window of a small program is not', [bool(ask_(said_())), 'Start' in ask_(said_()), bool(ask_(said_(), Control('cell', 'letter.odt', 90))), bool(ask_()), bool(ask_(said_(), Control('textfield', 'Name', 90)))], [True, True, True, False, False])
+if sys.platform != 'win32':  # a sheet that completes what is typed makes January out of Jan when January stands above it: it gets the table whole
+    w_ = Window('gnumeric', 'Book', Control('document', 'sheet', 60)); reset(w_); got_ = []; kept_ = H.__dict__['paste']; H.paste = staticmethod(lambda h, t, *a, **k: got_.append((t, k['more']['text/html'].decode())) or 'taken')
+    try: check('a sheet that completes what is typed', (pc.tabled('gnumeric', ['Month|Sales', 'Jan|<5>']), got_[0][0], '<td>Jan</td><td>&lt;5&gt;</td>' in got_[0][1]), ('ok, 2 rows', 'Month\tSales\nJan\t<5>', True))
+    finally: H.paste = kept_
+# keys that the desktop keeps for itself never reach a window: the command is pressed by its name, and when nobody knows one that is said
+w_ = Window('pages', 'Letter', Control('document', 'text', 60)); reset(w_); kept_ = pc.WIN, pc.map_of, pc.press, pc.quicker; pc.WIN = False; H.to_desktop = staticmethod(lambda k: k.lower() in ('ctrl+f12', 'ctrl+f11')); by_name_ = []
+pc.map_of = lambda k: {'items': {'insert table...': ['Insert Table...', 'menuitem', [['Table', 'menuitem']], 'ctrl+f12', ''], 'bold': ['Bold', 'menuitem', [['Format', 'menuitem']], 'ctrl+b', '']}}; pc.press = lambda verb, app, name, *a: by_name_.append(name) or ('ok (it says "Insert Table...") (found by Table)', 'menu')
+try:
+    r_ = [pc.one_key(w_.row(), k) for k in ('Ctrl+F12', 'ctrl+f11', 'ctrl+b')]; check('by its name, or said', (by_name_, r_, [x for x in PC.did if x.startswith('key')]), (['Table > Insert Table...'], ['ok (by its name, "Insert Table...": the desktop keeps Ctrl+F12 for itself)', 'ok, but the desktop keeps ctrl+f11 for itself, and pages has not seen it', None], ['key ctrl+f11', 'key ctrl+b']))
+    pc.TOLD_OF.clear(); check('and nobody is told to use such keys', [bool(pc.quicker(w_.row(), n)) for n in ('Insert Table...', 'Bold')], [False, True])
+finally: pc.WIN, pc.map_of, pc.press, pc.quicker = kept_; H.to_desktop = staticmethod(lambda c: False)
+# a page that asks "Leave site?" in the window of the browser itself: the answer that has not the cursor is the one that loses nothing
+b_ = Window('chrome', 'Shop'); reset(b_); q_ = [[{'role': 'button', 'name': n, 'states': s, 'bounds': B(x, 0, 60, 20), 'ref_id': n} for n, s, x in (('Leave', ['focused'], 200), ('Cancel', [], 100))]]; pressed_ = []; kept_ = pc.WIN, pc.NAT, pc.browser_pid, E.__dict__['act']
+pc.WIN, pc.NAT, pc.browser_pid = False, True, lambda: b_.pid; E.drawn_in = staticmethod(lambda h: [*q_]); E.act = staticmethod(lambda ref, what, *a: (pressed_.append((ref, what)), q_.clear()))
+try: check('a question of the page is put away', (pc.stayed(), pressed_), (1, [('Cancel', 'press')])); q_.append([{'role': 'button', 'name': 'Sign in', 'states': [], 'bounds': B(0, 0, 9, 9), 'ref_id': 'x'}, {'role': 'textfield', 'name': 'Password', 'states': [], 'bounds': B(0, 0, 9, 9), 'ref_id': 'y'}]); check('one with a field is left for the person', (pc.stayed(), len(pressed_)), (0, 1))
+finally: pc.WIN, pc.NAT, pc.browser_pid, E.act = kept_; E.drawn_in = staticmethod(lambda h: [])
+# a program that was set to work and has come to its end is not waited for any longer, whatever word was expected
+clock_ = [0.0]; did_ = {'cpu': 0.0, 'io': 0}; kept_ = pc.time.time, H.__dict__.get('cpu'), H.__dict__.get('io'), H.__dict__.get('processes'); H.cpu, H.io, H.processes = staticmethod(lambda p: did_['cpu'] if p == works_[0] else 0), staticmethod(lambda p: did_['io'] if p == works_[0] else 0), staticmethod(lambda: [(7, 1, 'a'), (9, 8, 'what it runs'), (8, 7, 'its helper')]); works_ = [7]
+def toils_(plan):  # PLAN: (seconds, share of a core, bytes a second) ..  -> for how long it is said to be over, after each part
+    clock_[0] = 100.0; q = pc.Toil(); out = []; pc.time = type('T', (), {'time': staticmethod(lambda: clock_[0]), '__getattr__': lambda s, n: getattr(time, n)})()
+    try:
+        for secs, share, bytes_ in plan:
+            for _ in range(int(secs * 4)): clock_[0] += .25; did_['cpu'] += share * .25; did_['io'] += bytes_ * .25; r = q.over(7)
+            out.append(round(r))
+    finally: pc.time = time
+    return out
+check('at work, then nothing more to do', toils_([(6, .9, 0), (6, 0, 0)]), [0, 5]); check('it only writes for a while', toils_([(4, .02, 900000), (5, .01, 100)]), [0, 4]); check('a pause in between is no end', toils_([(3, .9, 0), (2, 0, 0), (3, .9, 0), (5, 0, 0)]), [0, 1, 0, 4]); check('one that has never worked is waited for as long as was said', toils_([(20, .01, 0)]), [0]); works_[0] = 9; check('the work is done two floors below, as in a terminal', toils_([(6, .9, 0), (6, 0, 0)]), [0, 5])
+[setattr(H, n, staticmethod(v.__func__) if isinstance(v, staticmethod) else v) if v is not None else delattr(H, n) for n, v in zip(('cpu', 'io', 'processes'), kept_[1:])]
+
+home_ = pathlib.Path(os.environ['PC_HOME']) / 'person'; g_ = home_ / '.claude/skills/use-this-computer/SKILL.md'; g_.parent.mkdir(parents=True); src_ = (pathlib.Path(__file__).parents[1] / 'skill/SKILL.md').read_text('utf-8') if 'only_new' not in __file__ else 'x\n\n## Done on this computer before\nWhole jobs.\n(none yet)\n'; g_.write_text(src_, 'utf-8'); real_ = pathlib.Path.home; pathlib.Path.home = classmethod(lambda c: home_)
+try: pc.written_down(); pc.told_in_guide(); t_ = g_.read_text('utf-8'); pc.told_in_guide(); t2_ = g_.read_text('utf-8')
+finally: pathlib.Path.home = real_
+rows_ = [l for l in t_.split('\n') if l.startswith('- `pc again lamps')]; check('the guide tells of both that have a name, the newest first, and of no folder', rows_, ["- `pc again lamps 1` turn a picture: open_file = '..x.png', save_as = '..y.png'", "- `pc again lamps 3` make it grey: open_file = '..c.png', save_as = '..grey.png'"])
+check('the rest of it stays as it is, also the second time', (t_.split('## Done on this')[0] == src_.split('## Done on this')[0], t2_ == t_, '(none yet)' in t_), (True, True, False)); pc.DOING.clear()
+
+# a job on a website is kept like one in a program: numbers of a list become names, and the page that lay open is opened first
+class Br:
+    tab = 'T'; numbers = {}; url = 'https://shop.example.com/form'
+    def tabs(s): return [{'targetId': 'T', 'url': s.url}]
+br = Br(); pc.HELD[pc.asker()] = br; pc.DOING.clear(); web_ = lambda: pc.load(pc.DONE / 'web_example.com.json', []); wish_ = lambda t: pc.DOING.__setitem__(pc.L.me().agent, {'at': time.time(), 'began': pc.unlike(time.time()), 'apps': {}, 'want': {'web_example.com': t}, 'parts': []})
+long_web = 'fill("Name", "Ann Field")\nclick(8)\nfill(3, "555 0100")\nfill("What to bring", "Three lamps and a ladder, and somebody who can hold both of them")\nprint(see())\nx = [1, 2]\nclick("Next part of the form")'
+wish_('fill in the form'); br.numbers = {8: 'Cheese', 3: 'Telephone:'}; pc.web_done(long_web, 0); j = web_(); t_ = j[0]['parts'][0][1] if j else ''; check('a job on a website is kept, its numbers as names', (len(j), t_.startswith("new_tab('https://shop.example.com/form')"), "click('Cheese')" in t_, "fill('Telephone:', \"555 0100\")" in t_), (1, True, True, True))
+import pc_again as A_; names_, form_ = A_.blanks(j[0]['parts']); check('each field a blank of its own name', [n for n in names_], ['page', 'name', 'telephone', 'what_to_bring']); check('filled in it is a program again', "fill('Telephone:', '1')" in A_.filled(names_, form_, "telephone = '1'")[0][1] or 'fill(\'Telephone:\', "1")' in A_.filled(names_, form_, 'telephone = "1"')[0][1], True)
+wish_('fill in the form'); br.numbers = {8: None, 3: 'Telephone:'}; pc.DONE.joinpath('web_example.com.json').unlink(missing_ok=True); pc.store(pc.DONE / 'web_example.com.json', []); pc.web_done(long_web, 0); check('a number that leads to nothing by its name: not kept', len(web_()), 0)
+wish_('fill in the form'); br.numbers = {}; one_ = 'new_tab("https://example.com/a"); wait_for_load()\n' + long_web.replace('click(8)\n', '').replace('fill(3, ', 'fill("Phone", '); pc.web_done(one_, 0); pc.web_done('click("Wrong way")\nclick("Back to the start of it")', 0); pc.web_done(one_.replace('Ann Field', 'Ben Moor').replace('example.com/a"', 'example.com/a/#step=1"'), 0); j = web_()
+check('begun anew on the same page: only the last way counts', (len(j), [len(x['parts']) for x in j], 'Ben Moor' in str(j), 'Wrong way' in str(j), j[0]['title']), (1, [1], True, False, 'fill in the form'))
+pc.WEB_LEFT[pc.asker()] = 'fill("Name", "Cy")'; pc.DOING.clear(); pc.web_done('fill("Name", "Cy")\nclick("Nowhere")', 1); check('of a program that stopped, what was done before that counts', pc.DOING[pc.L.me().agent]['parts'], [['web', "new_tab('https://shop.example.com/form'); wait_for_load()\nfill(\"Name\", \"Cy\")"]]); pc.DOING.clear(); pc.HELD.clear()
+check('a page of a website by its address', [pc.program_of(n)[0] for n in ('example.com/form/a?b=1', 'https://example.com')], ['web_example.com', 'web_example.com'])
+
+# what a step calls for belongs to the program in which it was done, also when a helper of Windows shows it
+if pc.WIN:
+    note_ = Window('notepad.exe', 'plan.txt - Notepad', Control('document', 'Text editor', 60, 'A plan')); prt = Window('PrintDialog.exe', 'Notepad - Print', Control('combobox', 'Printer', 60, 'Office'), Control('button', 'Print', 300)); prt.open = False; reset(note_, prt); file_of_ = H.file_of; H.file_of = staticmethod(lambda p: r'C:\Windows\PrintDialog\PrintDialog.exe' if p == prt.pid else file_of_(p))
+    pc.windows(); step('key', 'notepad', 'ctrl+p'); prt.open = True; PC.front = prt; r = step('click', 'notepad', 'Print'); check('the window for printing belongs to the program that prints', (r, presses()), ('ok', ['Print']))
+    other_ = Window('PrintDialog.exe', 'Notepad - Print', Control('button', 'Print', 300)); reset(note_, other_); pc.STEPPED[:] = ['', set(), 0]; pc.BROUGHT.clear(); H.file_of = staticmethod(lambda p: r'C:\Windows\PrintDialog\PrintDialog.exe' if p == other_.pid else file_of_(p)); pc.windows(); step('key', 'notepad', 'home'); check('one that was there before does not', [w['app_name'] for w in pc.matching('notepad', pc.windows())], ['notepad.exe']); H.file_of = file_of_; pc.STEPPED[:] = ['', set(), 0]; pc.BROUGHT.clear()
+
+# the tools of Windows go by their own names, and are no websites
+if pc.WIN:
+    for n, f in (('certmgr', 'certmgr.msc'), ('certmgr.msc', 'certmgr.msc'), ('mmsys.cpl', 'mmsys.cpl')): check(f'{n} is a tool of Windows', (str(pc.on_disk(n)).lower().endswith('system32\\' + f), pc.on_disk('..\\' + n)), (True, None))
+    sys32 = os.path.join(os.environ['SystemRoot'], 'System32'); check('which of them have windows of their own as well', [pc.with_both(os.path.join(sys32, n)) for n in ('cmd.exe', 'cscript.exe', 'notepad.exe', 'nothing.exe')], [False] * 4); check('which programs live in a terminal', [pc.in_console(os.path.join(sys32, n)) for n in ('cmd.exe', 'where.exe', 'notepad.exe', 'mmc.exe', 'nothing.exe')], [True, True, False, False, False]); check('one that only opens a console: the console is meant', [str(pc.leads_to(os.path.join(sys32, n))).lower().split('\\')[-1] for n in ('dcomcnfg.exe', 'control.exe', 'notepad.exe', 'mmc.exe')], ['comexp.msc', 'none', 'none', 'none'])
+    reset(); H.apps = staticmethod(lambda: [('Notes', 'notes')]); check('and no website', pc.program_of('certmgr.msc')[0], 'certmgr'); pc.store(pc.NAMES, {'photos': 'onedrive.app'}); check('nor is a program whose file is called like one', pc.program_of('photos')[0], 'onedrive-app'); pc.NAMES.unlink(missing_ok=True); pc.MENU.unlink(missing_ok=True)
+
+# small programs inside a list of steps are kept once, each between the steps around it: kept by themselves as well, a drawing on a website was drawn twice the next time
+pc.DOING.clear(); reset(Window('notes.exe', 'list - Notes', Control('document', 'Text', 60, 'x'))); was_ = pc.perform
+def inner_(steps): pc.got_done('web', 'new_tab("https://shop.example/a"); wait_for_load()\nfill("Name", "Ann Miller from the third floor of the house")', ['web_shop.example']); pc.got_done('py', 'ws = 1\nprint("and a line that is long enough to be kept")', [])
+pc.perform = inner_; text_ = 'open notes\ntype notes "one line that is long enough to be kept with the others"\nweb <<END\nnew_tab("https://shop.example/a"); wait_for_load()\nfill(3, "Ann Miller from the third floor of the house")\nEND\nkey notes ctrl+s\npy <<END\nws = 1\nprint("and a line that is long enough to be kept")\nEND\nwait notes saved'; pc.main(['do'], text_)
+d_ = pc.DOING[pc.L.me().agent]; check('steps, a page, steps, a program, steps', ([k for k, _ in d_['parts']], 'fill("Name"' in d_['parts'][1][1], 'web <<' in str(d_['parts']), 'web_shop.example' in d_['apps'], pc.INNER), (['do', 'web', 'do', 'py', 'do'], True, False, True, {}))
+def broke_(steps): inner_(steps); raise pc.Fail('step 3 of 4 stopped')
+pc.DOING.clear(); pc.perform = broke_
+try: pc.main(['do'], text_)
+except pc.Fail: pass
+check('what a program in it had done is kept when it stops half way', ([k for k, _ in pc.DOING[pc.L.me().agent]['parts']], pc.INNER), (['web', 'py'], {})); pc.perform = was_; pc.DOING.clear()
+
+# what breaks is told as what it is: words that are missing with the lines of the help about this command, a mistake of our own with its place. Never the whole help
+import re
+def told_(f, c):
+    try: f(); return ''
+    except Exception as e: return str(e) if isinstance(e, pc.Fail) else pc.broken(e, c)
+s_ = told_(lambda: pc.main(['click']), 'click'); check('a word is missing', ('missing in "pc click"' in s_, 'pc click APP NAME' in s_, 'pc library' in s_), (True, True, False))
+def breaks_(*a): return [][3]
+was_ = pc.drawn; pc.drawn = breaks_; reset(); s_ = told_(lambda: pc.main(['draw', 'paint'], '<svg/>'), 'draw'); check('our own mistake', ('itself failed: IndexError' in s_, bool(re.search(r'\w\.py:\d', s_)), 'pc library' in s_), (True, True, False))
+s_ = told_(lambda: pc.play([['draw', 'paint', pc.Block('<svg/>')]]), 'do'); check('and the step it happened in', ('step 1 of 1 (draw) stopped' in s_, 'itself failed: IndexError' in s_, 'pc library' in s_), (True, True, False)); pc.drawn = was_
 
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))

@@ -4,6 +4,7 @@
   keys(exe)         [(what it does, keys)] from the table of keys in the file, as far as the file says what they do
   doors(exe)        ['Dispatch("Word.Application")', 'commands beside it: 7z.exe', ..]
   fits(rows, want)  the rows that speak of what is wanted, the best first: a rare word counts more than one that stands everywhere
+  places(rows, want, way)  the commands for each thing that a wish is made of
 
 Data only: the files are read, nothing in them is run."""
 import collections, math, os, pathlib, re, struct, sys, time
@@ -133,9 +134,38 @@ def registered(name):
     except OSError: return False
 DOORS = {}  # asked again and again, and the folder of a large program holds twenty thousand files
 def doors(exe):
-    if not WIN or not exe: return []
-    if str(exe) not in DOORS: DOORS[str(exe)] = _doors(exe)
+    if not exe: return []
+    if str(exe) not in DOORS:
+        try: DOORS[str(exe)] = (_doors if WIN else doors_mac if sys.platform == 'darwin' else doors_linux)(exe)
+        except (OSError, ValueError): return []
     return DOORS[str(exe)]
+def doors_mac(exe):  # its dictionary for AppleScript, and the commands that lie in it
+    app = next((p for p in pathlib.Path(exe).parents if p.suffix == '.app'), None); out = []
+    if not app: return out
+    import plistlib
+    try: about = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
+    except (OSError, ValueError, plistlib.InvalidFileException): about = {}
+    if about.get('NSAppleScriptEnabled') in (True, 'YES', 'true', 1) or about.get('OSAScriptingDefinition'): out.append(f"its own words, the fastest way for much at once: osascript -e 'tell application \"{app.stem}\" to ..' (sdef \"{app}\" lists them all)")
+    mine = [p for d in ('Contents/Helpers', 'Contents/SharedSupport/bin', 'Contents/Resources/bin', 'Contents/Resources/app/bin', 'Contents/MacOS') if (app / d).is_dir() for p in sorted((app / d).iterdir()) if p.is_file() and os.access(p, os.X_OK) and str(p) != str(exe) and not re.search(r'crash|update|helper|report|\.(dylib|so)$', p.name, re.I)]
+    if mine: out.append('commands that come with it: ' + ', '.join(map(str, mine[:6])))
+    return out
+def doors_linux(exe):  # what else its entry in the menu can start, its page in the manual, and the name under which it takes orders on the bus
+    import pc_linux as S, shlex; exe = os.path.realpath(exe); out, ways, names = [], [], {pathlib.Path(exe).stem}
+    if re.match(r'(python|perl|ruby|java|node|gjs|bash|dash|sh|mono)[\d.]*$', os.path.basename(exe)): return []  # that is who reads the program, not the program
+    for _, f in S.apps():
+        g, _own = S.aimed(f)
+        if not g or os.path.realpath(g) != exe and not (os.path.dirname(exe) not in ('/usr/bin', '/bin', '/usr/local/bin') and os.path.dirname(os.path.realpath(g)) == os.path.dirname(exe)): continue
+        names.add(os.path.basename(g)); t = open(f, encoding='utf-8', errors='replace').read()
+        for part in re.split(r'^\[Desktop Action [^\]]+\]\s*$', t, flags=re.M)[1:]:
+            d = dict(re.findall(r'^(Name|Exec)\s*=\s*(.*?)\s*$', part.split('\n[')[0], re.M)); line = re.sub(r'\s*%[a-zA-Z]', '', d.get('Exec', ''))
+            if line and len(shlex.split(line)) > 1: ways.append(f"{line} ({d.get('Name', '')})")
+    if ways: out.append('it also starts with: ' + ', '.join(dict.fromkeys(ways[:9])))
+    pages = [n for n in sorted(names) if any(next(pathlib.Path(d).glob(f'man1/{n}.1*'), None) for d in ('/usr/share/man', '/usr/local/share/man'))]
+    if pages: out.append(f'what it can do from the shell: man {pages[0]}')
+    at = [n for n in S.names_on() if not n.startswith((':', 'org.freedesktop.DBus'))]; who = S.session().ask([('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'GetConnectionUnixProcessID', 's', (n,)) for n in at], 1)
+    bus = [n for n, r in zip(at, who) if r and os.path.realpath(S.file(r[0]) or '/') == exe]
+    if bus: out.append(f'takes orders on the session bus as {", ".join(bus[:4])}: gdbus introspect --session --dest {bus[0]} --object-path / --recurse')
+    return out
 def _doors(exe):
     exe = pathlib.Path(exe); out = []; names = servers().get(exe.name.lower(), []); app = [n for n in names if re.search(r'\.application$', n, re.I)] or [n for n in dict.fromkeys(x.split('.')[0] + '.Application' for x in names) if registered(n)]
     if app: out.append('its own words, the fastest way for much at once: ' + ', '.join(f'Dispatch("{n}")' for n in app[:3]) + ' in pc py')
@@ -220,3 +250,30 @@ def fits(rows, want, text=lambda r: r[0], most=8, own=''):  # OWN: the name of t
     worth = [math.log(1 + len(rows) / (1 + sum(h[i] for h in hit))) * (.35 if q[i] in WEAK else 1) / (1 + .2 * i) for i in range(len(q))]  # what is said first is what it is about
     got = sorted(((sum(w * h for w, h in zip(worth, hh)) - min(.25, len(low[i]) / 400), -i) for i, hh in enumerate(hit) if any(hh)), reverse=True); best = got[0][0] if got else 0
     return [rows[-i] for v, i in got if v > .4 * best][:most]
+CUT = re.compile(r'[,;:!?\n]+|\.(?=\s|$)|\b(?:and|then|und|dann|et|puis|luego)\b|[\u3001\u3002\uff0c\uff1b]', re.I)
+SAID = [(re.compile(f'({a})$'), b.split()) for a, b in (  # what people say -> how a program calls it, never the other way round
+    ('red|green|blue|orange|yellow|white|black|gr[ae]y|purple|violet|pink|brown|dark|bright', 'color colour fill'), ('grayscale', 'desat gray grey black'),
+    (r'words?|writ\w*|type|letters|say\w*|titled?|headline', 'text'), (r'middle|cent(er|re)\w*|beside|evenly', 'align cent'), (r'loud\w*|quiet\w*', 'volum amplif gain normali'), ('run|start|execute', 'run execut start play'),
+    ('half|twice|pixels?|px|wide', 'scale resiz size'), ('jpe?g|png|webp|gif|bmp|tiff?|pdf|svg|mp3|wav|ogg|flac|csv|xlsx|docx|odt', 'export save'), ('goto', 'go jump'))]
+SMALL = 'new', 'all', 'as'  # little words that are commands, or half of one: New, Save All, Export As
+ENDS = r'(?:e|y|s|es|ed|er|ers|ing|ings|ion|al|ment|ness|\w(?:ed|er|ing))?(?!\w)'  # photo is not Photocopy, and four is not Fourier
+def places(rows, want, way, most=10, own=''):
+    """The commands that a wish needs, each a row with its name in front, WAY(row) with the menus it lies in. "New image, fill it blue, export it" speaks of three things, and no command fits all of them: so the best for the first, for the second, for the third, then the next best of each"""
+    token = lambda s: re.findall(r'[^\W_]+', s.lower()); depth = lambda r: way(r).count(' > '); tops = {way(r).split(' > ')[0].lower() for r in rows if depth(r)}; rows = list({way(r): r for r in rows if depth(r) or r[0].lower() not in tops}.values())
+    low = [way(r).lower() for r in rows]; names = [[x for x in token(r[0]) if x in SMALL or x not in LITTLE] for r in rows]; every = {x for n in names for x in n}; mine = set(token(own)); out = []
+    for part in [p for p in CUT.split(re.sub(r'\bblack (and|&) white\b', 'grayscale', re.sub(r'\bgo to\b', 'goto', want, flags=re.I), flags=re.I)) if p and p.strip()] or [want]:
+        t = token(part); q = list(dict.fromkeys([*words(part), *(a + b for a, b in zip(t, t[1:]) if a + b in every), *(x for x in SMALL if x in t)])); has = []  # full screen is fullscreen
+        if not q: continue
+        for x in q:
+            a, b = (re.compile(rf'(?<!\w){x}(?!\w)'), None) if x in SMALL else meant(x); s = stem(x); more = [y for r, ys in SAID if r.match(x) for y in ys]
+            if x not in SMALL and s.isascii() and len(s) < 6: a = re.compile(r'(?<!\w)' + re.escape(s) + ENDS)
+            has.append((a, re.compile((b.pattern + '|' if b else '') + r'(?<!\w)(' + '|'.join(more) + ')') if more else b, .6 if any(a.search(y) for y in low) else .9))
+        n_ = range(len(q)); val = lambda i, s: 1 if has[i][0].search(s) else has[i][2] if has[i][1] and has[i][1].search(s) else 0; tells = {x: [val(i, x) for i in n_] for x in every}
+        name = [[max((tells[x][i] for x in n), default=0) for i in n_] for n in names]; path = [[val(i, s) for i in n_] for s in low]; whole = [sum(max(tells[x]) for x in n) / len(n) if n else 0 for n in names]  # how much of its own name was said
+        worth = [math.log(1 + len(rows) / (1 + sum(v[i] > 0 for v in path))) * (0 if x in mine else .35 if x in WEAK else .5 if x in SMALL else 1) for i, x in enumerate(q)]; hit = [[max(a, .5 * b) for a, b in zip(*x)] for x in zip(name, path)]; left = [1.0] * len(q); took = []; first = 0
+        while len(took) < most:
+            v, j = max(((sum(w * l * h for w, l, h in zip(worth, left, hit[j])) + .8 * sum(worth) * ('new' in q and names[j] == ['new'] and not took) + 1.6 * whole[j] * max([l for l, a in zip(left, name[j]) if a] or [0]) - .2 * depth(rows[j]), -j) for j in range(len(rows)) if any(path[j]) and -j not in took), default=(0, 0))
+            if v <= 0 or v < .2 * (first := first or v): break
+            took.append(j); left = [l * (1 - .5 * h) for l, h in zip(left, hit[-j])]  # what is served already counts for less: the next one is for the rest
+        out.append([rows[-j] for j in took])
+    return list({way(o[k]): o[k] for k in range(most) for o in out if len(o) > k}.values())[:most]

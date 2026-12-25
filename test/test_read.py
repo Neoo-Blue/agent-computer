@@ -1,6 +1,6 @@
 """What is only painted has to be read: small type, letters taken for others, a second look in another size. Pictures are made here, nothing is opened or pressed. Needs Windows' own reader for English."""
 import pathlib, sys, time; sys.stdout.reconfigure(encoding='utf-8')
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent)); import pc as M
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent)); import pc as M, pc_look
 from PIL import Image, ImageDraw, ImageFont
 bad = []
 def check(what, ok, more=''): print('ok   ' if ok else 'WRONG', what, more); ok or bad.append(what)
@@ -17,7 +17,7 @@ for read, others, want in (('Joggle Window', [], 'Toggle Window'), ('Open Becent
     check(f'{read} in a menu is {want}', M.better_read(read, others) == want, M.better_read(read, others))
 WORDS = ['Options', 'Continue', 'New folder', 'Level 12', 'Health 85', 'Save as', 'Press any key', 'Directory:', 'Commit message', 'Cancel', 'Apply', 'Browse']
 def page(size, back=(240, 240, 240), ink=(20, 20, 20)):  # two columns of words, the last ones beside a white field with a frame
-    f = ImageFont.truetype('segoeui.ttf', size); im = Image.new('RGB', (size * 34, size * 16), back); d = ImageDraw.Draw(im)
+    f = pc_look.letters(size) if sys.platform != 'win32' else ImageFont.truetype('segoeui.ttf', size); im = Image.new('RGB', (size * 34, size * 16), back); d = ImageDraw.Draw(im)
     for i, t in enumerate(WORDS): x, y = 12 + i % 2 * size * 17, 10 + i // 2 * round(size * 2.5); d.text((x, y), t, fill=ink, font=f); w = d.textlength(t, font=f); d.rectangle((x + w + 3, y - 1, x + w + size * 5, y + size * 1.5), fill=(255, 255, 255), outline=(120, 120, 120))
     return im
 try: M.words(page(20))

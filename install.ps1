@@ -1,9 +1,9 @@
 # Sets up pc: lets an AI agent on this computer use its programs. Everything goes into %USERPROFILE%\.pc
-# Remove it again: delete that folder, %USERPROFILE%\.claude\skills\pc and %USERPROFILE%\.agents\skills\pc
+# Remove it again: pc agents off (takes the guide away from your agents), pc sleep, then delete that folder
 & {  # in a scope of its own, so that nothing of this stays behind in your window
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-$from = '__FROM__'; $sums = '__SUMS__'; $parts = 'pc.py', 'pc_go.py', 'pc_eyes.py', 'pc_hands.py', 'pc_draw.py', 'pc_web.py', 'pc_lanes.py', 'pc_show.py', 'pc_look.py', 'pc_tips.py', 'pc_live.py', 'pc_learn.py', 'pc_play.py', 'pc_sight.py', 'pc_inside.py', 'pc_own.py', 'pc_again.py', 'pyproject.toml'
+$from = '__FROM__'; $sums = '__SUMS__'; $parts = 'pc.py', 'pc_go.py', 'pc_eyes.py', 'pc_hands.py', 'pc_draw.py', 'pc_web.py', 'pc_lanes.py', 'pc_show.py', 'pc_look.py', 'pc_tips.py', 'pc_system.py', 'pc_live.py', 'pc_learn.py', 'pc_play.py', 'pc_sight.py', 'pc_inside.py', 'pc_own.py', 'pc_again.py', 'pc_past.py', 'pc_save.py', 'pc_board.py', 'pc_mind.py', 'pc_blocks.py', 'pc_eyes_else.py', 'pc_hands_else.py', 'pc_linux.py', 'pc_mac.py', 'pc_blender.py', 'pc_gimp.py', 'pc_agents.py', 'pc_mcp.py', 'pyproject.toml'
 $want = @{ 'SKILL.md' = '__' }; foreach ($f in $parts) { $want[$f] = '__' }
 if ($sums -notlike '__*') { foreach ($p in $sums -split ';') { $k, $v = $p -split '='; $want[$k] = $v } }
 if ($from -like '__*') { $from = $PSScriptRoot }  # run from a copy of the repository
@@ -51,7 +51,9 @@ try {
   Swap "$root\py\Scripts\pc.exe" "$bin\pc.exe"
   foreach ($f in 'pc.cmd', 'pc', 'pc.py') { if (Test-Path "$bin\$f") { Remove-Item "$bin\$f" } }  # from earlier versions
   $guide = if (Test-Path "$from/skill/SKILL.md") { "$from/skill/SKILL.md" } else { "$from/SKILL.md" }
-  foreach ($d in "$me\.claude\skills\pc", "$me\.agents\skills\pc") { New-Item -ItemType Directory -Force $d | Out-Null; Fetch $guide $want['SKILL.md'] "$d\SKILL.md" }
+  Fetch $guide $want['SKILL.md'] "$app\SKILL.md"
+  $said = & "$bin\pc.exe" agents 2>&1  # puts it where each agent on this computer looks for guides
+  if ($LASTEXITCODE) { throw "The guide could not be put in its place: $said" }
   if (-not $same) {
     Write-Host '3/4 browser control'
     Run "$bin\uv.exe" tool install --force --python 3.12 browser-use
@@ -68,8 +70,8 @@ try {
   if (-not $env:PC_UPDATE) {
     Write-Host '4/4 check'
     & "$bin\pc.exe" check
-    Write-Host ''
-    Write-Host 'Ready. Open a NEW terminal, start claude, and say for example:'
+    Write-Host ''; $said | ForEach-Object { Write-Host "$_" }; Write-Host ''
+    Write-Host 'Ready. Open a NEW terminal, start your agent there, and say for example:'
     Write-Host '  Use this computer: open Notepad, write a shopping list and save it to my Documents.'
   }
 } finally { Pop-Location; foreach ($k in $old.Keys) { if ($null -eq $old[$k]) { Remove-Item "Env:$k" } else { [Environment]::SetEnvironmentVariable($k, $old[$k]) } } }

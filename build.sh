@@ -1,6 +1,7 @@
 #!/bin/bash
-# build.sh OUT FROM: the installer files with their checksums filled in. FROM is where the installer will find them.
-set -euo pipefail; D="$(cd "$(dirname "$0")" && pwd)"; mkdir -p "$1"; cp "$D"/{pc,pc_go,pc_eyes,pc_hands,pc_draw,pc_web,pc_lanes,pc_show,pc_look,pc_tips,pc_live,pc_learn,pc_play,pc_sight,pc_inside,pc_own,pc_again}.py "$D/pyproject.toml" "$D/skill/SKILL.md" "$1/"
+# build.sh OUT FROM: the installer files with their checksums filled in. FROM is where the installers will find them. Which parts there are stands in pyproject.toml
+set -euo pipefail; D="$(cd "$(dirname "$0")" && pwd)"; mkdir -p "$1"; cp "$D/pyproject.toml" "$D/skill/SKILL.md" "$1/"; parts=$(grep '^py-modules' "$D/pyproject.toml" | grep -o '"pc[a-z_]*"' | tr -d '"')
 sum() { (sha256sum "$1" 2>/dev/null || shasum -a 256 "$1") | cut -d' ' -f1; }
-S=""; for f in pc.py pc_go.py pc_eyes.py pc_hands.py pc_draw.py pc_web.py pc_lanes.py pc_show.py pc_look.py pc_tips.py pc_live.py pc_learn.py pc_play.py pc_sight.py pc_inside.py pc_own.py pc_again.py pyproject.toml SKILL.md; do S="$S;$f=$(sum "$1/$f")"; done
-sed -e "s|__FROM__|$2|" -e "s|__SUMS__|${S#;}|" "$D/install.ps1" > "$1/install.ps1"
+S=""; for p in $parts; do cp "$D/$p.py" "$1/"; S="$S;$p.py=$(sum "$1/$p.py")"; done
+for f in pyproject.toml SKILL.md; do S="$S;$f=$(sum "$1/$f")"; done
+for i in install.ps1 install.sh; do sed -e "s|__FROM__|$2|" -e "s|__SUMS__|${S#;}|" "$D/$i" > "$1/$i"; done

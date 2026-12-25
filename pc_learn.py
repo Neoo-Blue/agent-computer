@@ -83,11 +83,12 @@ def pairs(text):  # [(what it does, keys)], in the order of the page
         head = [plain(c[0]).lower() for c in rows[0]] if all(c[1] for c in rows[0]) or not any(combo(c[0]) for c in rows[0]) else []; body = rows[1:] if head else rows; keys = []
         for i in range(wide):
             q = [plain(r[i][0]) for r in body if len(r) > i and plain(r[i][0])]
+            if len(q) > 3 and max(map([x.lower() for x in q].count, {x.lower() for x in q})) > .5 * len(q): continue  # the same in most of its rows: a cross that says where it works, and no key
             if q and (re.search(r'\bkey|short|press|taste|touche|tecla', ''.join(head[i:i + 1])) or not all(re.fullmatch(r'\W*\d+\W*', x) for x in q)) and sum(combo(r[i][0]) is not None for r in body if len(r) > i and plain(r[i][0])) >= .55 * len(q): keys.append(i)
         if not keys: continue
         of = lambda i: head[i] if len(head) > i else ''; mac_ = [i for i in keys if re.search(r'\bmac|os x|apple', of(i))]; here = mac_ if MAC and mac_ else [i for i in keys if i not in mac_] or ([] if len(keys) > 1 or mac_ else keys); here = [i for i in here if re.search(r'win|\bpc\b', of(i))] or here
         if not here: continue
-        first = lambda x: next((plain(l) for l in x.split('\n') if len(plain(l)) > 2), plain(x)); k = here[0]; rest = [i for i in range(wide) if i not in keys]
+        first = lambda x: next((plain(l) for l in x.split('\n') if len(plain(l)) > 2), plain(x)); held = lambda i: sum('+' in (combo(r[i][0]) or '') for r in body if len(r) > i); k = max(here, key=lambda i: (held(i) > 1.5 * held(here[0]), -i)); rest = [i for i in range(wide) if i not in keys]  # "A" in one column and "Ctrl + A" in the next: the second one is what is pressed
         if not rest: continue
         said = lambda i: [plain(r[i][0]).lower() for r in body if len(r) > i and plain(r[i][0])]
         what = max(rest, key=lambda i: (bool(re.search(r'action|command|function|descri|task|to do|result|what|does|purpose|operation', of(i))), len(set(said(i))) > .6 * len(said(i)), sum(min(60, len(x)) for x in said(i)) - 5 * i))  # what it does is another thing in every row. Where it can be used is the same in many
@@ -115,6 +116,20 @@ def get(url, secs=7, most=3_000_000):  # (address in the end, text). '' when the
     except LookupError: return q.url, raw.decode('utf-8', 'replace')
 NOT_THERE = re.compile(r'(^|\.)(youtube|youtu|pinterest|facebook|instagram|tiktok|amazon|ebay|reddit|quora|scribd|x|twitter|linkedin|udemy)\.(com|be|de)$|^(www\.)?(google|bing|duckduckgo)\.')
 OFFICIAL = re.compile(r'^(support|help|helpx|docs?|manual|learn|wiki|developer|code)\.|/(docs?|help|manual|support|documentation|reference)/')
+TO_SOMEBODY = set('to for dear hi hello hey mr mrs ms miss dr prof sir herr herrn frau an lieber liebe hallo monsieur madame mme mlle sr sra señor señora write mail email call invite send ask tell text message remind phone thank meet pay'.split())
+OF_ALL = set('english german french spanish italian portuguese dutch polish russian ukrainian turkish arabic hebrew hindi japanese korean chinese mandarin latin greek swedish danish norwegian finnish czech hungarian vietnamese thai celsius fahrenheit euro dollar unicode python java javascript google microsoft apple windows mac macos linux android iphone wikipedia youtube facebook instagram whatsapp telegram github internet bluetooth monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december'.split())
+OF_A_NAME = set('van von der den de la le da di del dos el al bin ibn zu y'.split()); CHINESE = re.compile('(?<=[给向跟找约请叫])(?:[王李张刘陈杨黄赵吴周徐孙马朱胡郭何高林罗郑梁谢宋唐许韩冯邓曹彭曾肖田董袁潘蒋蔡余杜叶程苏魏吕丁任沈姚卢姜崔钟谭陆汪范金石廖贾夏韦付方白邹孟熊秦邱江尹薛闫段雷侯龙史陶黎贺顾毛郝龚邵万钱严覃武戴莫孔向汤]|欧阳|司马|诸葛|上官)[\u4e00-\u9fff]{1,2}?(?=发|写|打|寄|回|说|讲|看|的|转|留|送|付|来|去|做|开|[，。、,.\\s]|$|先生|女士|小姐|老师|经理|同学|医生|总)')
+def no_names(want, known=()):  # people and companies do not go to a search engine: what stands in quotes, two or more words with a capital beside each other, and one after "to", "Mr" or "write", unless the program knows the word, or everybody
+    mine = lambda x: x.lower() in known or x.lower() in OF_ALL or 1 < len(x) < 6 and x.isupper(); bare = lambda x: re.sub(r"^\W+|(['’]s)?\W*$", '', x)
+    w = CHINESE.sub(' ', re.sub('["“„«「『]([^"“”„»」』]{1,400})["“”»」』]', lambda m: m[1] if all(map(mine, map(bare, m[1].split()))) else ' ', want)).split(); b = [bare(x) for x in w]; cap = [x[:1].isupper() and not mine(x) for x in b]; first = [not i or w[i - 1][-1] in '.:;!?' and len(b[i - 1]) > 2 for i in range(len(w))]; out = set(); i = 0
+    while i < len(w):
+        j = i + 1
+        if cap[i]:
+            if first[i] and b[i].lower() in TO_SOMEBODY: i = j; continue
+            while j < len(w) and not first[j] and (cap[j] or b[j].lower() in OF_A_NAME and any(cap[k] for k in range(j, min(j + 3, len(w))) if all(b[q].lower() in OF_A_NAME for q in range(j, k)))): j += 1
+            if j > i + 1 or i and b[i - 1].lower() in TO_SOMEBODY: out.update(range(i, j))
+        i = j
+    return ' '.join(x for i, x in enumerate(w) if i not in out)
 def look_up(words, most=8, secs=7):  # [(title, address)] of a search engine that answers without a browser. [] when it does not want to
     try: _, t = get('https://lite.duckduckgo.com/lite/?q=' + urllib.parse.quote_plus(words), secs)
     except (OSError, ValueError): return []
@@ -187,8 +202,60 @@ def told(got, most=5):  # what the pages say about it, each thing once
             words = set(re.findall(r'\w{4,}', t.lower()))
             if len(out) < most and words and not any(len(words & w) > .5 * min(len(words), len(w)) for w in seen): seen.add(frozenset(words)); out.append((u, t))
     return out
+# ---- what the computer itself has to read about a program: its manual, its handbook, the file that says "read me"
+READ_ME = re.compile(r'(read\W?me|manual|hand\W?book|help|keys|controls|usage|guide|index|faq|how\W?to|\.(page|docbook)$)', re.I); NO_BOOK = re.compile(r'(copying|copyright|licen[cs]e|change|news|authors|credits|thanks|todo|bugs|install|hacking|debian$|\.(jpe?g|png|gif|svg|css|js|c|h|py|so|dll|exe)(\.gz)?$)', re.I)
+def book(name, exe='', secs=.8):  # [(which page, its text)], the most telling ones first. NAME: as it is started. EXE: its file
+    import bz2, glob, gzip, os, subprocess
+    end = time.monotonic() + secs; name = re.sub(r'\.(exe|app)$', '', os.path.basename(name or ''), flags=re.I); out = []; near = []
+    if sys.platform != 'win32' and re.fullmatch(r'[\w.+-]+', name):
+        try: t = re.sub('.\x08', '', subprocess.run(['man', '-P', 'cat', name], capture_output=True, text=True, errors='replace', timeout=2, stdin=subprocess.DEVNULL, env={**os.environ, 'MANWIDTH': '200', 'MANPAGER': 'cat', 'LC_ALL': 'C.UTF-8'}).stdout); out += [(f'man {name}', t)] if len(t) > 300 else []
+        except (OSError, subprocess.SubprocessError): pass
+        near = [f'/usr/share/doc/{name}*', f'/usr/share/help/C/{name}', f'/usr/share/doc/HTML/en/{name}']
+    if '.app/' in exe: near.append(glob.escape(exe.split('.app/')[0]) + '.app/Contents/Resources/*.help')
+    elif sys.platform == 'win32' and exe and not re.search(r'\\windows\\', exe, re.I): near.append(glob.escape(os.path.dirname(exe)))
+    files = [f for d in near if name for p in ('/*', '/*/*', '/*/*/*/*.htm*')[:3 if exe.count('.app/') else 2] for f in glob.glob(d + p) if READ_ME.search(os.path.basename(f)) and not NO_BOOK.search(os.path.basename(f))]
+    for f in sorted(dict.fromkeys(files), key=lambda f: (re.search(r'keys|controls', f, re.I) is None, re.search(r'read\W?me|manual', f, re.I) is None, f.count('/')))[:40]:
+        if time.monotonic() > end: break
+        try:
+            with (gzip if f.endswith('.gz') else bz2 if f.endswith('.bz2') else __import__('builtins')).open(f, 'rb') as g: out.append((f, g.read(200_000).decode('utf-8', 'replace')))
+        except (OSError, EOFError): pass
+    return out
+def sentences(t):  # a page of a manual in pieces that say one thing each. In a table every line stands for itself
+    if re.search(r'<\w+[^>]*>', t[:3000]): p = read_page(re.sub(r'</?(?:para|title|listitem|varlistentry|term|section|item|note|td|p|page)\b[^>]*>', '<br>', t)); t = '\n\n'.join([*p.lines, *('\n'.join('  '.join(c[0].strip() for c in r) for r in q) for q in p.tables)])
+    out = []
+    for para in re.split(r'\n\s*\n', t.translate({0x2018: "'", 0x2019: "'", 0x201c: '"', 0x201d: '"'}).replace('\u2010\n', '')):
+        l = para.split('\n'); table = sum(bool(re.match(r'\s*\S+(?: \S+){0,3}(?:\s{2,}|\t| *[-:=] +)\S', x)) for x in l) > .5 * len(l)
+        out += [x.strip() for x in l] if table else re.split(r'(?<=[.;!?])\s+|,\s+(?=to\b)|\s+(?=\* )', re.sub(r'\s*\n\s*', ' ', para))
+    return [x.strip() for x in out if 3 < len(x.strip()) < 400]
+KEY_ = r'space[- ]?bar|space|(?:left |right )?(?:ctrl|control|shift|alt)|return|enter|tab|backspace'
+ACT = r'fir(?:e|es|ing)|shoot\w*|jump\w*|bombs?|throw\w*|launch\w*|cannon|laser|missiles?|pepper'
+ACT_ = ACT + r'|shots?|hit(?:s|ting)?|kick\w*|dig\w*|drop\w*|lay\w*|thrust\w*|accelerat\w*|boost|special|weapons?|turn\w*|rotat\w*|flip\w*|serve|grab\w*|attack|pick\w*|swap\w*|push\w*|blast\w*|guns?'
+GO_ = r'mov\w+|left|right|up|down|directions?|steer\w*|walk\w*|run|fly|climb\w*|duck|player'
+ELSE_ = r'quit|exit|abort|paus\w*|resum\w*|menus?|sav(?:e|es|ing)|load\w*|screen ?shots?|full ?screen|windowed|sound|music|volume|editor|toggle\w*|configur\w*|options?|title|restart\w*|help|undo|redo|name|highscore\w*|hall of fame|cheat\w*|debug|start(?:s|ing)? (?:the |a )?game|new game|select\w*|choos\w*|navigat\w*|zoom\w*|network|default:'
+def keys_told(t):  # {key: 'act' or 'go'}: with which keys a game is played, out of its manual. The arrows are left out: they are tried in any case
+    out = {}
+    for c in sentences(t):
+        m = re.match(r"""[\["'<]?([A-Za-z0-9,./;])[\]"'>]?(\s{2,}|\t|\s*[-:=]\s+|\s+key\W+)(.+)""", c); m = m if m and not (m[1] in 'aAiI' and not m[2].strip() and m[3].count(' ') > 3) else None; ks = [m[1].lower()] if m else []; l = (m[3] if m else c).lower()
+        act, go = re.search(rf'\b({ACT_})\b', l), re.search(rf'\b({GO_})\b', l)
+        if not act and not go or re.search(rf'\b({ELSE_})\b', l) and not re.search(rf'\b({ACT})\b', l): continue
+        if not ks and not re.search(r'\b(keys?|press\w*|hold\w*|hit|use[sd]?|using|controls?|player ?\d?|keyboard|bar)\b', l) and not re.match(rf'\W*({KEY_})\b\W', l): continue
+        if not ks or len(l) < 60:
+            q = [x.lower() for m in re.finditer(r'\b[A-Za-z]\b(?:\s*(?:,\s*and|,\s*or|,|/|and|or)\s*[A-Za-z]\b)+', c) for y in [re.findall(r'\b[A-Za-z]\b', re.sub(r'\b(and|or)\b', ',', m[0]))] if not {z.lower() for z in y} <= {'a', 'i'} for x in y]
+            q += [m[1].lower() for m in re.finditer(r"""["'\[<(]([A-Za-z])["'\]>)]""", c)] + [(m[1] or m[2]).lower() for m in re.finditer(r'\b([B-HJ-Zb-hj-z]) key\b|\bkey ([B-HJ-Z])\b', c)]
+            for m in re.finditer(rf'\b({KEY_})\b(?!\s*\+|-\w)', l):
+                k = re.sub(r'^(left|right) ', '', m[0]); after, before = l[m.end():], l[:m.start()]
+                if 'bar' in k or k in ('ctrl', 'alt') or re.match(r"""\W{0,3}(keys?|bar|button|to|for|or|and)\b|\s*[-:=,\]"']|\s{2,}|$""", after) and not re.search(r'\b(a|of|in|outer|white)\s+$', before) or re.search(r'(\b(press|key|hit|use|with|hold|or|and)|,)\W{1,3}(the )?$', before): q.append({'control': 'ctrl', 'return': 'enter'}.get(k, 'space' if k.startswith('space') else k))
+            ks += q
+        for k in ks: k in out and out[k] == 'act' or out.__setitem__(k, 'act' if act else 'go')
+    return out
+def keys_in(pages):  # of all the pages: ('z c', 'shift'), what moves and what does something else
+    out = {}
+    for _, t in pages:
+        for k, v in keys_told(t).items(): out[k] = 'act' if 'act' in (v, out.get(k)) else v
+    return ' '.join(k for k, v in out.items() if v == 'go' and k not in ('enter', 'tab', 'backspace', 'q')), ' '.join(k for k, v in out.items() if v == 'act' and k not in ('q', 'p', 'tab', 'backspace'))
 KEYS = {  # in our own words, for when there is no network, and because they are needed all the time
  'windows': 'show the desktop: win+d | open the File Explorer: win+e | Settings: win+i | search: win+s | run a command: win+r | history of the clipboard: win+v | all windows and desktops: win+tab | go to another window: alt+tab | half of the screen, left: win+left | half of the screen, right: win+right | full screen: win+up | smaller, or down to the taskbar: win+down | choose a layout for the window: win+z | picture of a part of the screen: win+shift+s | picture of the whole screen into a file: win+printscreen | quick settings (wifi, sound, brightness): win+a | notifications and calendar: win+n | emoji and signs: win+. | menu of the start button: win+x | new virtual desktop: win+ctrl+d | next virtual desktop: win+ctrl+right | close the virtual desktop: win+ctrl+f4 | second screen: win+p | cast to a screen: win+k | window to the next screen: win+shift+right | magnifier: win+plus | magnifier off: win+escape | Task Manager: ctrl+shift+escape | close the window: alt+f4 | menu of the window: alt+space | context menu: shift+f10 | record the screen: win+shift+r | speak instead of typing: win+h',
+ 'macos': 'find everything, start a program (Spotlight): cmd+space | go to another program: cmd+tab | next window of this program: cmd+` | close the window: cmd+w | end the program: cmd+q | hide the program: cmd+h | hide all others: cmd+alt+h | window into the Dock: cmd+m | settings of the program: cmd+, | full screen: ctrl+cmd+f | all windows (Mission Control): ctrl+up | windows of this program: ctrl+down | desktop to the left: ctrl+left | desktop to the right: ctrl+right | show the desktop: f11 | picture of the screen into a file: cmd+shift+3 | picture of a part of the screen: cmd+shift+4 | picture of the screen on the clipboard: ctrl+cmd+shift+3 | film the screen, choices for pictures: cmd+shift+5 | lock the screen: ctrl+cmd+q | log out: cmd+shift+q | force a program to end: cmd+alt+escape | emoji and signs: ctrl+cmd+space | the menu bar by keys: ctrl+f2 | the Dock by keys: ctrl+f3 | symbols on the right of the menu bar: ctrl+f8 | show or hide the Dock: cmd+alt+d | find a command in the menus (Help): cmd+shift+/ | go to a folder by its path: cmd+shift+g | show hidden files: cmd+shift+. | into the bin: cmd+backspace | empty the bin: cmd+shift+backspace | paste without its looks: cmd+alt+shift+v | language of the keyboard: ctrl+space',
  'explorer': 'new folder: ctrl+shift+n | rename: f2 | new tab: ctrl+t | new window: ctrl+n | close the tab: ctrl+w | address bar: alt+d | search: ctrl+f | one folder up: alt+up | back: alt+left | forward: alt+right | properties: alt+return | delete to the recycle bin: delete | refresh: f5 | select all: ctrl+a | full screen: f11 | preview pane: alt+p | details pane: alt+shift+p | copy the path: ctrl+shift+c | large symbols: ctrl+shift+2 | list: ctrl+shift+5 | details: ctrl+shift+6 | next pane: f6 | choose one more with space held: ctrl+space | copy: ctrl+c | cut: ctrl+x | paste: ctrl+v | undo: ctrl+z',
  'winword': 'copy: ctrl+c | cut: ctrl+x | paste: ctrl+v | undo: ctrl+z | redo: ctrl+y | select all: ctrl+a | find: ctrl+f | save: ctrl+s | open a file: ctrl+o | new: ctrl+n | print: ctrl+p | save as: f12 | close the document: ctrl+w | bold: ctrl+b | italic: ctrl+i | underline: ctrl+u | replace: ctrl+h | go to: ctrl+g | insert a link: ctrl+k | repeat the last action: f4 | check spelling: f7 | paste only the text: ctrl+shift+v | search for a command (Tell me): alt+q | fold or unfold the ribbon: ctrl+f1 | align left: ctrl+l | centre: ctrl+e | align right: ctrl+r | justify: ctrl+j | heading 1: ctrl+alt+1 | heading 2: ctrl+alt+2 | heading 3: ctrl+alt+3 | normal text: ctrl+shift+n | larger type: ctrl+shift+. | smaller type: ctrl+shift+, | one point larger: ctrl+] | one point smaller: ctrl+[ | window for the font: ctrl+d | bulleted list: ctrl+shift+l | indent: ctrl+m | indent less: ctrl+shift+m | hanging indent: ctrl+t | single line spacing: ctrl+1 | double line spacing: ctrl+2 | one and a half line spacing: ctrl+5 | page break: ctrl+return | line break: shift+return | section and column break, column: ctrl+shift+return | footnote: ctrl+alt+f | endnote: ctrl+alt+d | comment: ctrl+alt+m | track changes: ctrl+shift+e | superscript: ctrl+shift+plus | subscript: ctrl+= | all capitals: ctrl+shift+a | small capitals: ctrl+shift+k | change case: shift+f3 | clear the format of letters: ctrl+space | clear the format of the paragraph: ctrl+q | styles: ctrl+shift+s | pane of styles: ctrl+alt+shift+s | mark an entry for the table of contents: alt+shift+o | update fields: f9 | equation: alt+= | date as a field: alt+shift+d | page number as a field: alt+shift+p | show hidden signs: ctrl+shift+8 | print layout: ctrl+alt+p | outline: ctrl+alt+o | paragraph up: alt+shift+up | paragraph down: alt+shift+down | to the beginning: ctrl+home | to the end: ctrl+end | select to the end: ctrl+shift+end | en dash: ctrl+numpadminus | optional hyphen: ctrl+minus | non-breaking space: ctrl+shift+space | copy the format: ctrl+alt+c | paste the format: ctrl+alt+v',
  'excel': "copy: ctrl+c | cut: ctrl+x | paste: ctrl+v | undo: ctrl+z | redo: ctrl+y | select all: ctrl+a | find: ctrl+f | save: ctrl+s | open a file: ctrl+o | new: ctrl+n | print: ctrl+p | save as: f12 | close the document: ctrl+w | bold: ctrl+b | italic: ctrl+i | underline: ctrl+u | replace: ctrl+h | go to: ctrl+g | insert a link: ctrl+k | repeat the last action: f4 | check spelling: f7 | paste only the text: ctrl+shift+v | search for a command (Tell me): alt+q | fold or unfold the ribbon: ctrl+f1 | edit the cell: f2 | new line in a cell: alt+return | fill the marked cells with the entry: ctrl+return | sum: alt+= | table: ctrl+t | filter on or off: ctrl+shift+l | chart beside the cells: alt+f1 | chart on its own sheet: f11 | format cells: ctrl+1 | number format: ctrl+shift+1 | time format: ctrl+shift+2 | date format: ctrl+shift+3 | currency format: ctrl+shift+4 | percent format: ctrl+shift+5 | general format: ctrl+shift+` | border round it: ctrl+shift+7 | no borders: ctrl+shift+minus | fill down: ctrl+d | fill right: ctrl+r | flash fill: ctrl+e | today's date: ctrl+; | the time now: ctrl+shift+; | insert cells, rows, columns: ctrl+shift+plus | delete cells, rows, columns: ctrl+minus | whole row: shift+space | whole column: ctrl+space | hide rows: ctrl+9 | hide columns: ctrl+0 | show rows again: ctrl+shift+9 | edge of the data, down: ctrl+down | mark to the edge of the data: ctrl+shift+down | mark all of the data: ctrl+a | last used cell: ctrl+end | first cell: ctrl+home | next sheet: ctrl+pagedown | sheet before: ctrl+pageup | new sheet: shift+f11 | make a reference fixed ($): f4 | show formulas: ctrl+` | paste special: ctrl+alt+v | insert a function: shift+f3 | name a range: ctrl+f3 | recalculate: f9 | group rows: alt+shift+right | ungroup: alt+shift+left | note: shift+f2 | strike through: ctrl+5 | quick analysis: ctrl+q | open the list of a cell: alt+down",

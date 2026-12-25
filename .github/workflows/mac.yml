@@ -1,0 +1,18 @@
+name: mac
+on: { push: { branches: ["mac-try**"] }, workflow_dispatch: {} }
+jobs:
+  try:
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env: { PC: "${{ github.workspace }}/pc", PC_PICS: "${{ github.workspace }}/pics", PYTHONIOENCODING: utf-8 }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - run: |
+          pip install -q pillow numpy; mkdir -p pics; printf '#!/bin/sh\nexec "%s" "%s/pc_go.py" "$@"\n' "$(which python)" "$PWD" > pc; chmod +x pc; sw_vers -productVersion; ./pc check || true
+      - run: if [ -f try.sh ]; then bash try.sh; fi
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: "pics-${{ matrix.os }}", path: pics }

@@ -11,5 +11,15 @@ check('constants.shBlue, whichever program it belongs to', O.Names(['Shop.Applic
 try: O.Names(['Shop.Application']).shPink; check('a name that there is not is said plainly', False)
 except AttributeError as e: check('a name that there is not is said plainly', 'shPink' in str(e))
 if sys.platform == 'win32':
+    import pywintypes; tries_ = [0]
+    def busy_():
+        tries_[0] += 1
+        if tries_[0] < 4: raise pywintypes.com_error(-2147417846, 'busy', None, None)
+        return 'done'
+    def refuses_(): tries_[0] += 1; raise pywintypes.com_error(-2147352567, 'no', None, None)
+    check('a program that is busy is asked again', O.patient(busy_) == 'done' and tries_ == [4], str(tries_)); tries_[0] = 0
+    try: O.patient(refuses_)
+    except pywintypes.com_error: pass
+    check('one that says no is not', tries_ == [1], str(tries_))
     t = time.time(); l = O.library('Shell.Application'); check('the library of a real program of Windows', any(n == 'MinimizeAll' for _, n, _ in l['calls']), f'{len(l["calls"])} calls in {(time.time() - t) * 1000:.0f} ms')
 shutil.rmtree(O.KEPT, ignore_errors=True); print('all right' if not bad else f'{len(bad)} wrong: {bad}'); sys.exit(bool(bad))

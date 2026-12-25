@@ -187,10 +187,18 @@ EDGE = ('Shell_TrayWnd', 'Shell_SecondaryTrayWnd', 'TopLevelWindowForOverflowXam
 BARE = [False]  # everything was folded away to get at the desktop
 def is_front(h): f = root(U.GetForegroundWindow()); return cls(h) in EDGE or f == h or own_menu(f, h) or bool(f and h) and f != h and GUEST[0](f, h)
 SHARED = [lambda: False]  # are several at work at the same time?
+def through():  # a program with more rights than this one lies in front: then Windows drops every movement, click and key that comes from here, and tells nobody. With the taskbar in front, which belongs to everybody, they arrive
+    f = U.GetForegroundWindow()
+    if not f or not above(f): return False
+    U.SetForegroundWindow(U.FindWindowW('Shell_TrayWnd', None)); end = time.monotonic() + .5
+    while U.GetForegroundWindow() == f and time.monotonic() < end: time.sleep(.01)
+    if U.GetForegroundWindow() == f: raise Fail(f'"{title(f)[:60]}" lies in front and runs as administrator: as long as it does, Windows lets neither mouse nor keys through. The person can put another window in front, or allow it once and for all: pc admin on', 'NOT_IN_FRONT')
+    time.sleep(.15); return True  # a list that is called for in the very moment of the change is shut again with it
+def unfolded(f): return bool(f) and cls(f) == 'Windows.UI.Core.CoreWindow' and file_of(pid(f)[0]).lower().rsplit('\\', 1)[-1] in ('searchhost.exe', 'searchapp.exe', 'startmenuexperiencehost.exe', 'shellexperiencehost.exe')  # the Start menu, the search, the list of notifications: they lie over everything until somebody folds them up
 def front(h, secs=1.2):  # brings the window to the front and proves it
     h = root(h)
     if not h or not U.IsWindow(h): raise Fail('that window is gone', 'STALE_REF')
-    if cls(h) in EDGE: return h
+    if cls(h) in EDGE: through(); return h
     if cls(h) in ('Progman', 'WorkerW') and not is_front(h) and cls(root(U.GetForegroundWindow()) or 0) not in ('Progman', 'WorkerW'):  # to the front means here: everything else out of the way. It comes back at the end
         polite(); send(key(0x5B, 0, None), key(0x44, 0, None), key(0x44, 1, None), key(0x5B, 1, None)); BARE[0] = True; end = time.monotonic() + 1.5
         while cls(root(U.GetForegroundWindow()) or 0) not in ('Progman', 'WorkerW') and time.monotonic() < end: time.sleep(.02)
@@ -211,6 +219,8 @@ def front(h, secs=1.2):  # brings the window to the front and proves it
         if tied: U.AttachThreadInput(me, other, False)
         k += 1; soon = time.monotonic() + .08
         while not is_front(h) and time.monotonic() < soon: time.sleep(.004)
+        if k in (2, 5) and not is_front(h) and unfolded(U.GetForegroundWindow()): send(key(27, 0, None), key(27, 1, None)); time.sleep(.2); end = time.monotonic() + secs  # as a person does it: escape. What was typed into the search goes first, then the window
+        if k == 3 and not is_front(h) and not above(h) and through(): end = time.monotonic() + secs
     if k: ask(h, 0, ms=400)  # it has taken notice
     if k and SHARED[0](): was = LAST[0]; send(In(1, Either(k=KeyIn(0xE8, 0, 0))), In(1, Either(k=KeyIn(0xE8, 0, 2)))); LAST[0] = was  # a key that means nothing. Whoever got the last input may push a window of its own in front, and that would be the program left behind, just when its dialog is ready: what is typed here would go in there
     return h
@@ -403,7 +413,7 @@ def chord(c):  # keys for Windows itself, whichever window is in front: win+e, w
     m, v = q
     if 0x5B in m and v == 0x4C: raise Fail('win+l is not pressed: it would lock the computer, and only the person can open it again', 'POLICY_DENIED')
     if 18 in m and v == 115: raise Fail('alt+f4 needs a window: pc close APP', 'POLICY_DENIED')
-    polite(); send(*loose(), *[key(x, 0, None) for x in m], key(v, 0, None)); time.sleep(.03); send(key(v, 1, None)); time.sleep(.02); send(*[key(x, 1, None) for x in reversed(m)])
+    through(); polite(); send(*loose(), *[key(x, 0, None) for x in m], key(v, 0, None)); time.sleep(.03); send(key(v, 1, None)); time.sleep(.02); send(*[key(x, 1, None) for x in reversed(m)])
 AWAY = (({18}, 115), ({18}, 9), ({18}, 27), ({17}, 27), ({17, 16}, 27))  # alt+f4, alt+tab, alt+escape, ctrl+escape, ctrl+shift+escape: they take the program away from the work, or close it
 def loose(): return [key(v, 1, None) for v in (16, 17, 18, 91, 92) if U.GetAsyncKeyState(v) & 0x8000]  # what somebody happens to hold down
 def taken(h, most=.3):  # has the window dealt with the last key? Between two answers it takes one message out of its queue: ctrl down, the letter down, the letter up
@@ -809,11 +819,33 @@ def kin(p, first, since):  # was this process started by pc, or by something pc 
 class Exec(C.Structure): _fields_ = [('size', W.DWORD), ('mask', W.ULONG), ('hwnd', H), ('verb', W.LPCWSTR), ('file', W.LPCWSTR), ('params', W.LPCWSTR), ('dir', W.LPCWSTR), ('show', C.c_int), ('inst', H), ('ids', H), ('cls', W.LPCWSTR), ('key', H), ('hot', W.DWORD), ('icon', H), ('proc', H)]
 WHY = {2: 'there is no such program or file', 3: 'there is no such folder', 5: 'Windows did not allow it', 740: 'it only runs as administrator', 1155: 'no program is set for this kind of file', 1223: 'it asked for administrator rights and nobody said yes'}
 @shell
-def start(what, args=None, verb=None):  # a program, file, folder, Start menu entry (shell:AppsFolder\\ID) or address. The number of its process when Windows tells it
-    S = C.WinDLL('shell32', use_last_error=True); e = Exec(C.sizeof(Exec), 0x540, None, verb, what, args, None, 1); send(In(0, Either(m=MouseIn())))  # the empty event lets the new window come to the front
+def start(what, args=None, verb=None, calm=False):  # CALM: without a black window beside its own, for a program that writes into one as well. a program, file, folder, Start menu entry (shell:AppsFolder\\ID) or address. The number of its process when Windows tells it
+    S = C.WinDLL('shell32', use_last_error=True); e = Exec(C.sizeof(Exec), 0x8540 if calm else 0x540, None, verb, what, args, None, 1); send(In(0, Either(m=MouseIn())))  # the empty event lets the new window come to the front
     if not S.ShellExecuteExW(C.byref(e)): n = C.get_last_error(); raise Fail(WHY.get(n, f'Windows could not start it (error {n})'), 'APP_NOT_FOUND' if n in (2, 3) else 'ACTION_FAILED')
     try: return K.GetProcessId(e.proc) if e.proc else 0
     finally: e.proc and K.CloseHandle(e.proc)
+@shell
+def able(ending):  # which programs open files with that ending, by the names that Windows shows
+    O, S = C.WinDLL('ole32'), C.WinDLL('shell32'); sig(O.CoTaskMemFree, None, H); sig(S.SHAssocEnumHandlers, C.c_long, W.LPCWSTR, C.c_int, C.POINTER(H)); e = H(); out = []
+    call = lambda o, n, *a: C.WINFUNCTYPE(C.c_long, H, *[t for t, _ in a])(C.cast(C.cast(o, C.POINTER(H))[0], C.POINTER(H))[n])(o, *[v for _, v in a])
+    if S.SHAssocEnumHandlers(ending, 0, C.byref(e)) or not e: return out
+    while not call(e, 3, (W.ULONG, 1), (C.POINTER(H), C.byref(h := H())), (C.POINTER(W.ULONG), C.byref(n := W.ULONG()))) and n.value and h:
+        s = H()
+        if not call(h, 4, (C.POINTER(H), C.byref(s))) and s: out.append(C.wstring_at(s.value)); O.CoTaskMemFree(s)
+        call(h, 2)
+    call(e, 2); return out
+@shell
+def hand(i, args):  # an app that came as a package (I: its id), with a file or with words. As an entry of the Start menu it would drop them without a sound. The number of its process
+    import os, subprocess; O, S = C.WinDLL('ole32'), C.WinDLL('shell32'); sig(O.CLSIDFromString, C.c_long, W.LPCWSTR, H); sig(O.CoCreateInstance, C.c_long, H, H, W.DWORD, H, C.POINTER(H)); sig(S.SHCreateItemFromParsingName, C.c_long, W.LPCWSTR, H, H, C.POINTER(H)); sig(S.SHCreateShellItemArrayFromShellItem, C.c_long, H, H, C.POINTER(H))
+    guid = lambda s: (O.CLSIDFromString(s, g := (C.c_ubyte * 16)()), g)[1]; call = lambda o, n, *a: C.WINFUNCTYPE(C.c_long, H, *[t for t, _ in a])(C.cast(C.cast(o, C.POINTER(H))[0], C.POINTER(H))[n])(o, *[v for _, v in a]); m, item, many, p = H(), H(), H(), W.DWORD(); hr = -1
+    if O.CoCreateInstance(guid('{45BA127D-10A8-46EA-8AB7-56EA9078943C}'), None, 4, guid('{2E941141-7F97-4756-BA1D-9DECDE894A3D}'), C.byref(m)) or not m: raise Fail('Windows could not start it', 'ACTION_FAILED')
+    send(In(0, Either(m=MouseIn())))  # as in start()
+    try:
+        if len(args) == 1 and os.path.exists(args[0]) and not S.SHCreateItemFromParsingName(os.path.abspath(args[0]), None, guid('{43826D1E-E718-42EE-BC55-A1E261C37BFE}'), C.byref(item)) and not S.SHCreateShellItemArrayFromShellItem(item, guid('{B63EA76D-1F85-456F-A19C-48159EFA858B}'), C.byref(many)): hr = call(m, 4, (W.LPCWSTR, i), (H, many), (W.LPCWSTR, None), (C.POINTER(W.DWORD), C.byref(p)))
+        if hr: hr = call(m, 3, (W.LPCWSTR, i), (W.LPCWSTR, subprocess.list2cmdline(args)), (C.c_int, 0), (C.POINTER(W.DWORD), C.byref(p)))  # it takes no such files that way: as words, if it reads any
+    finally: [call(o, 2) for o in (many, item, m) if o]
+    if hr: raise Fail(f'Windows could not start it (error {hr & 0xffffffff:x})', 'ACTION_FAILED')
+    return p.value
 def who(p):  # (file name of the program, its app id when it came as a package) of a process
     q = K.OpenProcess(0x1000, False, p)
     if not q: return '', ''
