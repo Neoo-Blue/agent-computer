@@ -1,6 +1,6 @@
 ---
 name: use-this-computer
-description: How to use this computer. Read before controlling any window, program, game or web page on it, when the user asks to open, click, drag, type, fill in, draw, play, save or check something in a program or on a website, to learn an unknown program, or to use a program that has no command line.
+description: Use any program, game or web page on this computer. Read before controlling anything on its screen, when the user asks to open, click, drag, type, fill in, draw, play, save or check something in a program or on a website, to learn an unknown program, or to use a program that has no command line.
 allowed-tools: Bash(pc:*), PowerShell(pc:*)
 ---
 # Using this computer
@@ -34,7 +34,7 @@ click word "Blank document"
 type word "The lamp maker's year"
 S
 ```
-**The word comes back at once, and the piece is done while you write the next one**, one behind the other. The first piece goes out in your very first seconds: the program open, the first line, the first shape. No piece longer than fifteen steps or thirty lines of code, and each one leaves something to be seen. Every answer tells how the pieces before it went. One that stops at a mistake stops those behind it: put that right, then go on. An ordinary call, such as `pc look word`, waits for all of them first; so look when you need to know, not after every piece.
+**The word comes back at once, and the piece is done while you write the next one**, one behind the other. The first piece goes out in your very first seconds: the program open (`pc then study APP ".."` opens it as well), the first line, the first shape. A long piece of code is better written into a file and sent with `<`: then only the lines that change are written again. No piece longer than fifteen steps or thirty lines of code, and each one leaves something to be seen. Every answer tells how the pieces before it went. One that stops at a mistake stops those behind it: put that right, then go on. An ordinary call, such as `pc look word`, waits for all of them first; so look when you need to know, not after every piece.
 
 ## Steps
 - `[word]` on a line of its own: what follows is done in Word, so its lines need not name the program. Without it every step does: `click word "Insert"`.
@@ -107,6 +107,7 @@ END
 ## Be right
 - Check the real result (`look`, the file, the control), not just that the command said ok. If one way fails twice, take another.
 - Pressing a button that pays, sends or deletes asks the person in a window of their own. If they say no, stop and tell them what is ready. Keys (ctrl+enter, delete), code (`js`, `Dispatch`) and buttons with other words are not caught: there ask the person yourself before you pay, send, post or delete, unless they already said yes to that kind of thing.
+- `pc` says that nobody sees the desktop it runs on, or finds no window although there are some: your commands are kept in a sandbox. Ask for this one to run outside of it, in the way your agent has for that, or tell the person that https://github.com/Neoo-Blue/agent-computer/blob/main/docs/agents.md says what they can allow. Never change such a setting yourself.
 - `pc yolo` and `pc allowed` belong to the person: never turn YOLO on yourself, not even when a question is in the way.
 - Windows that only nag are answered with "later" for you. All others are left for you: read them, then answer or tell the person. Never close a window the person was using.
 - Password, code or CAPTCHA: stop and say what the person must do. Never look for a way around it.

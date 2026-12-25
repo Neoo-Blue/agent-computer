@@ -4,7 +4,7 @@ TIPS = {
  'blender': [
   "Python in its open window: pc in blender <<'E' .. E. Names stay from piece to piece, and bpy, bmesh, np, math, Vector are there. show() draws the window in the middle of a piece; view(turn=20, up=15, far=8, at=(0, 0, 1), shading=\"MATERIAL\", bare=True) turns the 3D view, bare without grid, handles and panels; whole() lets it fill the window; empty() clears the scene.",
   "Send the pieces ahead, ten to thirty lines each: pc then in blender <<'E' .. E. The first shape stands there within seconds and grows while you write on. pc look blender in between waits for them and shows what has come of it.",
-  "A render that can be watched: bpy.ops.render.render(\"INVOKE_DEFAULT\", write_still=True), then pc wait file PATH 300. Any other call of an operator that takes long holds the window until it is over.",
+  "render(\"C:/work/x.png\", 1200, 1500, samples=64) renders so that it can be watched in this window, then pc wait file PATH 600; view(..) brings the 3D view back. Any other call of an operator that takes long holds the window until it is over. A long piece is better written into a file, to be changed and sent once more: pc then in blender < body.py",
   "It must have been opened with pc open blender [FILE]: one that the person has started takes nothing from outside."],
  'powerpnt': [
   'Whole presentations: pc py with app = Dispatch("PowerPoint.Application"); app.Visible = True; p = app.Presentations.Add(); s = p.Slides.Add(1, 12). 12 is an empty slide, a wide one has 960 x 540 points, a colour is 0xBBGGRR.',

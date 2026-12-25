@@ -16,7 +16,9 @@ def out_file():  # which file the output goes into
     return os.readlink('/proc/self/fd/1')
 def eyes(a, text):  # Claude Code takes a command whose whole output is a picture for a picture. Only when it goes into the file of Claude Code itself: any other file belongs to somebody who wants the words. What commands before this one have printed in the same call would stand before it: it goes into the picture instead
     os.environ['PC_SEES'] = os.environ['PC_BEFORE'] = ''
-    if not os.environ.get('CLAUDECODE') or not (a[:1] in (['look'], ['do']) or a[:1] in (['py'], ['web']) and any(w in (text or b'look(') for w in (b'look(', b'show('))): return
+    if not (a[:1] in (['look'], ['do']) or a[:1] in (['py'], ['web']) and any(w in (text or b'look(') for w in (b'look(', b'show('))): return
+    if os.environ.get('PC_PICTURES'): os.environ['PC_SEES'] = '1'; return  # pc mcp hands a picture on as a picture
+    if not os.environ.get('CLAUDECODE'): return
     try:
         o = os.fstat(1)
         if o.st_mode & 0o170000 != 0o100000 or o.st_size > 30000: return
@@ -41,8 +43,8 @@ def knock(tries=1500, admin=False):  # it does one thing after the other: while 
         except (FileNotFoundError, PermissionError, ConnectionRefusedError): return None  # nobody there, or one with other rights
         except OSError: time.sleep(.02)
     raise Busy('pc is busy with another job. Nothing was done; try again when that is over')
-UNSEEN = """This command runs on a desktop that nobody sees: the agent keeps its commands apart from the windows of the person (Antigravity does that on Windows). There is no window here, so nothing was done.
-Only the person can change that. Tell them: when they type "pc see" once in a terminal of their own, the pc that stays awake there also answers calls from here, until half an hour after the last one."""
+UNSEEN = """This command runs on a desktop that nobody sees: the agent keeps its commands apart from the windows of the person, as Antigravity and the sandbox of Codex do on Windows. There is no window here, so nothing was done.
+Only the person can change that, and it is for them to decide. Tell them that this page says what there is to be set: https://github.com/Neoo-Blue/agent-computer/blob/main/docs/agents.md"""
 def hidden():  # is this such a desktop?
     if sys.platform != 'win32': return False
     import ctypes; U, K = ctypes.WinDLL('user32'), ctypes.WinDLL('kernel32'); U.GetThreadDesktop.restype = ctypes.c_void_p; b = ctypes.create_unicode_buffer(256)
@@ -55,6 +57,7 @@ def told(secs=1.5):  # what is written to this call. Many who start a program le
     if got: t.join(20)
     return b''.join(got)
 def start():
+    if sys.argv[1:2] == ['mcp']: import pc_mcp; return pc_mcp.serve()
     a = sys.argv[1:]; b = a[1:] if a[:1] == ['then'] else a; alone = not a or a[0] in ALONE or os.environ.get('PC_ALONE') or os.environ.get('PC_NATIVE') == 'off'; text = None
     if not alone and b and (b[0] in ('web', 'py', 'in') or b[0] == 'again' and not (sys.stdin and sys.stdin.isatty()) or b[0] == 'do' and len(b) < 2 or b[0] == 'draw' and all(x.startswith(('size=', 'save=', 'place=')) for x in b[2:])):  # what is to be done is read before the line is taken: whoever writes it may need pc too
         text = b'' if not sys.stdin else told() if b[0] == 'again' else sys.stdin.buffer.read()
@@ -62,9 +65,15 @@ def start():
     eyes(a, text)
     try: f = None if alone else knock()
     except Busy as e: print(e, file=sys.stderr); sys.exit(1)  # two of them would type on one keyboard
+    if not f and not alone and a[:1] != ['sleep'] and hidden(): print(UNSEEN, file=sys.stderr); sys.exit(1)
+    if not f and a[:1] == ['then'] and not alone:  # somebody has to be there who does it after this call has ended
+        import pc, time; pc.wake_one()
+        for _ in range(250):
+            if f := knock(): break
+            time.sleep(.02)
     if f: hand_over(f, a, text)
     if a[:1] == ['sleep']: return
-    if not f and not alone and hidden(): print(UNSEEN, file=sys.stderr); sys.exit(1)
+    if a[:1] == ['then'] and a[1:]: sys.argv[1:2] = []  # nobody can stay awake here: then it is done right now
     import pc; return pc.start(text)  # nobody there, or one of another version, which goes to sleep: this one does the work
 def hand_over(f, a, text):  # comes back only when that one is of another version
     shut = []
