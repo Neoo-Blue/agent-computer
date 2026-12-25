@@ -4239,7 +4239,7 @@ def in_drawn(w, g, n, row):  # a slide: it tells nothing of its text. The place 
 def where_(e):  # the last lines of our own code before a mistake, for whoever has to mend it
     import traceback; return [f'{pathlib.Path(q.filename).name}:{q.lineno}' for q in traceback.extract_tb(e.__traceback__)[-3:]]
 TAKES_APART = {'main', 'step', 'take', 'clip', 'loudness', 'dragged', 'opened_', 'started', 'started_', 'by_admin', 'looked'}  # they read the words of a command one by one: when these run out, some are missing
-def about(c): rows = re.findall(r'(?m)^  pc .*(?:\n   .*)*', __doc__); return '\n'.join(r for r in rows if re.search(rf'(?:pc |\||APP |/){re.escape(c)}\b', r)) or __doc__  # what the help says about this command
+def about(c): rows = [m[0] for m in re.finditer(r'(?m)^( *)pc .*(?:\n\1 .*)*', __doc__)]; return '\n'.join(r for r in rows if re.search(rf'(?:pc |\||APP |/){re.escape(c)}\b', r)) or __doc__  # what the help says about this command. Python 3.13 and later take the common indent away
 def broken(e, c):  # what is told when something breaks that is not meant to: words that are missing, or the place in our own code. Never the whole help for a mistake of ours
     import traceback; last = traceback.extract_tb(e.__traceback__)[-1]
     if isinstance(e, IndexError) and last.name in TAKES_APART and pathlib.Path(last.filename).name == 'pc.py': return f'something is missing in "pc {c}":\n{about(c)}'

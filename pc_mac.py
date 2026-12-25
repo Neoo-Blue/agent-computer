@@ -969,6 +969,9 @@ def awake(p):
     if p in AWAKE: return
     len(AWAKE) > 300 and AWAKE.clear(); m = re.match(r'.*?\.app(?=/)', file(p)); AWAKE[p] = bool(m and made_of_chromium(m[0]))
     if AWAKE[p]: put(app(p), 'AXManualAccessibility', True) or put(app(p), 'AXEnhancedUserInterface', True)
+PAGES = {}  # a window of a program built on Chromium -> the title under which its page was there
+def page_in(e, deep=0):  # a dozen questions
+    r = get(e, 'AXRole'); return r == 'AXWebArea' or deep < 15 and r not in ('AXToolbar', 'AXTabGroup', 'AXButton', 'AXTextField', 'AXPopUpButton', 'AXMenuBar') and any(page_in(k, deep + 1) for k in get(e, 'AXChildren') or [])
 def tops(h, secs=2.0):  # the control that is this window, and the menu bar of its program behind it
     s = win(h)
     if not s: return []
@@ -989,7 +992,12 @@ def tops(h, secs=2.0):  # the control that is this window, and the menu bar of i
         if h not in HINTS:  # it is only drawn: then it is read as it is drawn
             from PIL import Image; w, t = s.w * FINER, s.t * FINER; HINTS[h] = ' '.join(x[0] for l in read(Image.frombuffer('RGB', (s.w, s.t), grab(*s.box), 'raw', 'BGRX', 0, 1).convert('L').resize((w, t))) for x in l)
         return [Said(HINTS[h], s.box)] if HINTS[h] else []
-    awake(s.pid); e = same_window(h, s.pid, s.box); bar = get(app(s.pid), 'AXMenuBar') if e and s.kind != 'tool' else None; return [x for x in (e, bar) if x]
+    awake(s.pid); e = same_window(h, s.pid, s.box)
+    if e and AWAKE.get(s.pid) and s.kind == 'window' and PAGES.get(h) != s.title:  # another tab has come to the front: it has its title already, but still shows the page before it and tells of none
+        end = time.monotonic() + min(secs, 1)
+        while not page_in(e) and time.monotonic() < end: time.sleep(.03)
+        len(PAGES) > 300 and PAGES.clear(); PAGES[h] = s.title
+    bar = get(app(s.pid), 'AXMenuBar') if e and s.kind != 'tool' else None; return [x for x in (e, bar) if x]
 HINTS = {}; KNOWN.append(HINTS)
 def menu_there(p, b):  # the menu that lies there. It is a part of the thing it came out of: that has the cursor, or lies beside it or under it
     def of(e):
