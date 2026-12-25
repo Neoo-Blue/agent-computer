@@ -1,0 +1,1 @@
+sw_vers -productVersion; perl -e 'alarm shift; exec @ARGV' 150 python -u barprobe.py 2>&1 | cut -c1-900
