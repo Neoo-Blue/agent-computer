@@ -81,7 +81,7 @@ def sheet(pics, said='', bad=False, before='', space=SHARP, whole=None):
         if whole:
             with open(whole, 'w', encoding='utf-8') as f: f.write('\n'.join([*old, *short(said)]))
         gone = len(lines) - most + 1; keep = max(most - 1, 0); lines = [*lines[:keep // 2], (f'... {gone} more lines ...' + (f' all of it: {whole}' if whole else ''), 1), *lines[len(lines) - (keep - keep // 2):]]
-    if note: lines.insert(0, (f'(this picture of the page is {z:.0%} of its size: a place on it times {1 / z:.3f} is the place for click(x, y) and drag)', 1))
+    if note: lines.insert(0, (f'(this picture is {z:.0%} of its size: a place on it times {1 / z:.3f} is the place to click at, or to drag from)' if one else '(these pictures are smaller than they should be: for a place to click at, show one of them alone)', 1))
     foot = len(lines) * step + 14 if lines else 0; out = Image.new('RGB', (width, height + foot), (24, 26, 32)); d = ImageDraw.Draw(out); small = letters(14, ' '.join(n or '' for _, n, _ in pics))
     for (im, name, _), p in zip(pics, places):
         size = p[2] - p[0], p[3] - p[1]; im = im.convert('RGB'); out.paste(im if im.size == size else im.resize(size, Image.LANCZOS if z < 1 else Image.BICUBIC), p[:2])

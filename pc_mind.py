@@ -1143,7 +1143,7 @@ class Game:
         how, w = what; was = s.small(); size = s.t.size()
         if how == 'menu': w()
         elif how == 'key': s.t.tap(w)
-        else: s.t.click(*(w or (size[0] // 2, size[1] // 2)))
+        else: s.t.click(*(w or (s.t.mid() if hasattr(s.t, 'mid') else (size[0] // 2, size[1] // 2))))
         new = s.comes(was, .6); s.trace.append((round(s.t.now() - s.t0, 1), how, 'menu' if how == 'menu' else w, '', round(new, 3))); new > least and (s.say(f'{"the menu" if how == "menu" else w or "a click"} changes something'), how != 'menu' and not s.mind and s.way.append([how, w if how == 'key' else [int(v) for v in w or (size[0] // 2, size[1] // 2)], '', round(new, 3)])); return new
     def leaf(s, way, far):  # it has turned over a page: as long as there is always another one, and none that says how the game begins, the same once more
         for i in range(6):
@@ -1155,14 +1155,22 @@ class Game:
     def help(s, how, what):
         """Somebody who sees the picture says what is to be done here: 'key' and which one, or 'click' and a place in the picture shown last."""
         j, x, y = s.scale; s.helped.append((how, what if how == 'key' else (int(what[0] * j + x), int(what[1] * j + y))))
+    taught = ()  # what somebody has said, each with the picture that stood there then
+    def as_told(s):  # the same picture stands there once more: so the same is to be done, and nobody has to say it a second time
+        now = s.small()
+        for was, h, w in reversed(s.taught):
+            if s.other(was, now) < .02:
+                s.t.tap(w) if h == 'key' else s.t.click(*w); new = s.comes(now, 1.2, .004); s.trace.append((round(s.t.now() - s.t0, 1), h, w, 'as told before', round(new, 3)))
+                if new >= .004: s.say(f'{"pressed " + w if h == "key" else "clicked"} as told before'); s.settle(1.0); return True
+        return False
     def led(s):  # that is done, and kept for the next time
         while s.helped:
-            h, w = s.helped.popleft(); was = s.small(); s.t.tap(w) if h == 'key' else s.t.click(*w); new = s.comes(was, 1.2, .004); s.trace.append((round(s.t.now() - s.t0, 1), h, w, 'as told', round(new, 3))); s.way.append([h, w if h == 'key' else list(w), '', round(new, 3)]); s.say((f'pressed {w}' if h == 'key' else f'clicked {w[0]},{w[1]}') + ' as told' + ('' if new >= .004 else ', and nothing has changed'))
+            h, w = s.helped.popleft(); was = s.small(); s.t.tap(w) if h == 'key' else s.t.click(*w); new = s.comes(was, 1.2, .004); s.trace.append((round(s.t.now() - s.t0, 1), h, w, 'as told', round(new, 3))); new >= .004 and setattr(s, 'taught', (*s.taught[-9:], (was, h, w))); s.way.append([h, w if h == 'key' else list(w), '', round(new, 3)]); s.say((f'pressed {w}' if h == 'key' else f'clicked {w[0]},{w[1]}') + ' as told' + ('' if new >= .004 else ', and nothing has changed'))
         s.settle(1.5); s.begin(8)
     def play(s):
         """Into the game, and then it plays. As often as somebody says what is to be done, it begins to learn anew from there."""
         import pc_past as P
-        if s.helped: s.first = s.t.which() if hasattr(s.t, 'which') else None; tries = [*(q := s.t.menus()), *(x for x in P.BLIND if x not in q)]
+        if s.helped: s.first = s.t.which() if hasattr(s.t, 'which') else None; tries = [*(q := s.t.menus()), *(x for x in getattr(s.t, 'blind', P.BLIND) if x not in q)]
         else: tries = s.enter()
         while s.goes(tries): s.over = 0
     TRIES = 45  # so many seconds it looks for the way by itself
@@ -1170,7 +1178,7 @@ class Game:
         import pc_past as P
         has = lambda n: hasattr(s.t, n); mark = lambda x: s.trace.append((round(s.t.now() - s.t0, 1), x, '', '', 0)); has('large') and s.t.large(); mark('large'); calm = s.settle(); mark('settled'); quick = s.old and s.as_before(); n = len(s.way) if quick else s.begin(); mark('begun'); menus = s.t.menus()
         if not n and not menus and calm and (bar_ := s.in_the_bar()) and s.stands() and s.blind(bar_[0], .004) > .004: n = s.begin(8, True)
-        mark('menus'); tries = [*menus, *(q := [('key', k) for k in s.keys.partition('|')[2].split()][:2]), *(x for x in P.BLIND if x not in menus and x not in q)]; s.here = s.first = s.t.which() if has('which') else None
+        mark('menus'); tries = [*menus, *(q := [('key', k) for k in s.keys.partition('|')[2].split()][:2]), *(x for x in getattr(s.t, 'blind', P.BLIND) if x not in menus and x not in q)]; s.here = s.first = s.t.which() if has('which') else None
         runs = not n and calm and tries and not menus and not s.stands(); runs and mark('it moves already')
         if runs:  # a title in which something moves, or the game itself, and there these two do no harm
             a = s.small(); s.t.wait(.3); far = max(.12, 3 * s.other(a, s.small()))
@@ -1189,6 +1197,7 @@ class Game:
             nonlocal idle, tried_
             if s.helped: return
             if s.t.now() - begun > s.TRIES: s.stage = 'waits for you'; return True
+            if s.taught and s.as_told(): s.anew(); return
             if s.a_board(): return True  # before anything else is pressed: beside a board that lies there ready stands "Start over"
             if drills == 1 and m.asked and not m.first: return  # first the keys that the manual names
             idle += s.waits()
@@ -1213,7 +1222,7 @@ class Game:
             if s.stage != 'plays':
                 if m.cells and not m.player and s.waits() and s.a_board(): return  # tiles that move with the keys and stand still otherwise: there one has to think, not to be quick
                 if checks < 2 and not m.player and ((new := s.other(s.words_at, s.small()) > .01) or s.a_mark()):  # another picture than the one whose words were read
-                    checks += 1; m.press(); lines = s.t.read() if new else s.lines; s.words_at = s.small()
+                    checks += 1; m.press(); lines = getattr(s.t, 'read_in', s.t.read)() if new else s.lines; s.words_at = s.small()
                     if any(x[0] >= 7 for x in P.begins(lines, s.t.size(), (), False)): m.known.mine = False; m.known = None; m.stage = 0; m.lined = 0; m.zig = False; s.say('only a menu in which something moves'); s.begin(); s.anew(); continue
                 if m.body.way == 'pointer' and len(m.body.axes) > 1 and s.waits(): s.stage = 'waits for you'; s.say('it draws a pointer of its own, and nothing else moves'); return True
                 s.stage = 'plays'; s.since = t; s.say('plays'); s.pressed.clear()
@@ -1225,7 +1234,7 @@ class Game:
                 else: s.vain += 1; s.again, read = (s.again, t - 2.6) if s.vain % 3 else (None, -9.0)  # it may not listen yet
                 continue
             if (lost and t - lost > 1.6 or still and t - still > 1.5) and t - read > 3:
-                read = t; m.press(); s.over += 1; n_ = len(s.trace); s.pressed.clear(); tried = s.begin(8); s.again = s.trace[-1][2] if tried == 1 and s.trace[-1][1] == 'key' and len(s.trace) == n_ + 1 else None
+                read = t; m.press(); s.over += 1; n_ = len(s.trace); s.pressed.clear(); tried = int(s.as_told()) or s.begin(8); s.again = s.trace[-1][2] if tried == 1 and s.trace[-1][1] == 'key' and len(s.trace) == n_ + 1 else None
                 if not tried: [s.blind(('key', k)) for k in (('space', 'enter')[s.over % 2],)]
                 s.anew(); still = lost = None
     def in_the_bar(s):  # "Game" at the top of a window that tells nothing about its menus
@@ -1277,7 +1286,7 @@ class Game:
     def shown(s):
         """The newest picture, with everything in it that it has made out: yellow the figure, green good, red bad, white not known yet, blue a wall, each with the number of its kind."""
         from PIL import Image, ImageDraw
-        m = s.mind; p = np.asarray(m.all_ if m and hasattr(m, 'all_') else s.t.look())[..., :3]; j = max(1, round(max(p.shape[:2]) / 700)); o_ = getattr(s.t, 'p', None); s.scale = j, getattr(o_, 'x', 0), getattr(o_, 'y', 0); im = Image.fromarray(np.ascontiguousarray(p[::j, ::j])); d = ImageDraw.Draw(im)
+        m = s.mind; p = np.asarray(m.all_ if m and hasattr(m, 'all_') else s.t.look())[..., :3]; j = max(1, -(-max(p.shape[:2]) // 1560)); o_ = getattr(s.t, 'p', None); s.scale = j, getattr(o_, 'x', 0), getattr(o_, 'y', 0); im = Image.fromarray(np.ascontiguousarray(p[::j, ::j])); d = ImageDraw.Draw(im)
         if not m or not m.known: return im
         if m.player: b = m.player; l, r = b.walls or (b.x0, b.x1); q = m.k / j; d.rectangle([m.sides[1] / j + l * q - 2, 0, m.sides[1] / j + r * q + 2, (b.floor or m.H) * q + 2], outline=(255, 225, 0), width=2); return im
         q = m.k / j; o_ = m.sides[1] / j; box = lambda x, y, w, h, c, n='': (d.rectangle((o_ + (x - w / 2) * q - 2, (y - h / 2) * q - 2, o_ + (x + w / 2) * q + 2, (y + h / 2) * q + 2), outline=c, width=2), n and d.text((o_ + (x + w / 2) * q + 4, (y - h / 2) * q - 4), n, fill=c)); of = {k.n: what for k, _, what in s.seen_()}; told = collections.Counter()
@@ -1287,6 +1296,6 @@ class Game:
     def stands_there(s):
         """What was read there last, with its place in the picture that was shown: [(words, x, y)], what may lead on first."""
         import pc_past as P
-        j, x, y = s.scale; good = {w.strip(): n for n, _, _, w in reversed(P.begins(s.lines, s.t.size()))}; return [(w, round(((b[0] + b[2]) / 2 - x) / j), round(((b[1] + b[3]) / 2 - y) / j)) for w, b in sorted(s.lines, key=lambda l: -good.get(l[0].strip(), 0))]
+        j, x, y = s.scale; good = {w.strip(): n for n, _, _, w in reversed(P.begins(s.lines, s.t.size()))}; return [(w, X, Y) for w, b in sorted(s.lines, key=lambda l: -good.get(l[0].strip(), 0)) if (X := round(((b[0] + b[2]) / 2 - x) / j)) >= 0 and (Y := round(((b[1] + b[3]) / 2 - y) / j)) >= 0]  # not what stands above the page, on the bar of the browser
     def told(s): return '; '.join(x for _, x in s.log[-6:] if x != 'plays') + f' | {s.state()}' + (f'\n{s.board}' if s.board else f'\n{s.knows()}' if s.stage == 'plays' else '')
     def state(s): m = s.mind; return f'{s.stage}' + (f', {m.deaths} times dead' if m and m.deaths else '')

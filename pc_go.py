@@ -16,7 +16,7 @@ def out_file():  # which file the output goes into
     return os.readlink('/proc/self/fd/1')
 def eyes(a, text):  # Claude Code takes a command whose whole output is a picture for a picture. Only when it goes into the file of Claude Code itself: any other file belongs to somebody who wants the words. What commands before this one have printed in the same call would stand before it: it goes into the picture instead
     os.environ['PC_SEES'] = os.environ['PC_BEFORE'] = ''
-    if not (a[:1] in (['look'], ['do']) or a[:1] in (['py'], ['web']) and any(w in (text or b'look(') for w in (b'look(', b'show('))): return
+    if not (a[:1] in (['look'], ['do'], ['play'], ['tour']) or a[:1] in (['py'], ['web']) and any(w in (text or b'look(') for w in (b'look(', b'show('))): return
     if os.environ.get('PC_PICTURES'): os.environ['PC_SEES'] = '1'; return  # pc mcp hands a picture on as a picture
     if not os.environ.get('CLAUDECODE'): return
     try:

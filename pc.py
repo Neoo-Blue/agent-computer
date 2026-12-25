@@ -435,6 +435,53 @@ def matching(app, ws):  # the APP's windows, the one in front first; dialogs are
         m = []  # its own window may be gone, or be called otherwise by now
     return [*theirs_, *[w for w in m if w not in theirs_]]
 GOES_BY = TMP / 'goes-by.json'  # {a window: [the name under which it was opened, its process]}, where nothing on it says so: cmd is a window of the Windows Terminal
+OF_BROWSER = re.compile(r'(ctrl|control|alt|cmd|meta|win)\+|f(1|3|5|6|7|10|11|12)$', re.I)  # keys that mean the browser, and not the page in it
+def host_of(name):  # example.com, www.example.com/page, https://example.com -> example.com. '' for what is no address
+    h = urllib.parse.urlsplit(name if '://' in name else 'https://' + name).hostname or ''; return h.lower().removeprefix('www.') if HOST.fullmatch(h.lower()) and not re.search(r'\.(exe|app|txt|md|py|docx?|xlsx?|pptx?|pdf|png|jpe?g|csv|json|html?)$', h, re.I) else ''
+def pages_in(w):  # the pages that are to be seen in this window of a browser, the largest first: the one it shows, and those that lie in it as a part. An advertisement is one of these: [(address, left, top, right, bottom)], in points of the window
+    try: d = [n for n in E.find(w['hwnd'], 'RootWebArea', most=40, by='AutomationId') if 'offscreen' not in n['states'] and n.get('value') and n.get('bounds')]
+    except Fail: return []
+    o = w['bounds']; return sorted(((n['value'], (b := n['bounds'])['x'] - o['x'], b['y'] - o['y'], b['x'] - o['x'] + b['width'], b['y'] - o['y'] + b['height']) for n in d), key=lambda q: (q[1] - q[3]) * (q[4] - q[2]))
+PAGE_IN = {}  # {window: (when, its title without its numbers, the address)}. On a page full of advertisements it takes four seconds to look, and a game asks for its window at every step
+def own_tab(w):  # the page that lies in front in a window of pc's own browser, as the browser itself tells it, in a few milliseconds
+    if w.get('pid') != browser_pid(): return None
+    try: tabs = [t for t in json.loads(net(f'http://127.0.0.1:{PORT}/json', secs=.5).read()) if t.get('type') == 'page']
+    except (OSError, ValueError): return None
+    return next((t for t in tabs if t.get('title') and w['title'].startswith(t['title'][:60])), None) or next((t for t in tabs if not t.get('title') and w['title'].startswith(re.sub(r'^\w+://(www\.)?', '', t['url'])[:30])), None)
+def page_in(w):  # the address of the page that lies in front there
+    q = re.sub(r'\d+', '', w['title']); was = PAGE_IN.get(w['id']); now = time.time()
+    if was and was[1] == q and now - was[0] < (30 if was[3] else 1.5): return was[2]
+    t = own_tab(w); u = t['url'] if t else next((p[0] for p in pages_in(w)), ''); [PAGE_IN.pop(k) for k in list(PAGE_IN)[:-20]]; PAGE_IN[w['id']] = time.time(), q, u, not t; return u
+OF_OTHERS = '''(()=>{const k=devicePixelRatio,o=[],A=innerWidth*innerHeight,of=h=>h.split('.').slice(-2).join('.');for(const e of document.querySelectorAll('iframe,ins,[id^=google_ads],[id^=div-gpt-ad]')){const r=e.getBoundingClientRect();if(r.width<20||r.height<20||e.tagName!='IFRAME'&&e.querySelector('iframe')||getComputedStyle(e).visibility=='hidden')continue;let h='';try{h=e.src?new URL(e.src).hostname:''}catch(x){}const ad=/doubleclick|googlesyndication|googleads|adservice|adnxs|amazon-adsystem|taboola|outbrain|criteo|2mdn|adform|pubmatic|rubicon/.test(h)||/google_ads|aswift/.test(e.id);if(!ad&&(r.width*r.height>.3*A||e.tagName=='IFRAME'&&h&&of(h)==of(location.hostname)))continue;o.push([r.left*k,r.top*k,r.right*k,r.bottom*k])}return o})()'''
+SHUTS = re.compile(r'\W*(close( ad)?|skip( ads?)?|dismiss|no,? thanks|continue to (the )?(site|page|game)|\u5173\u95ed|\u8df3\u8fc7|schlie\xdfen|fermer|cerrar)\W*', re.I)  # the one thing to press in an advertisement that lies over everything
+FIELD = '''(lock=>{const k=devicePixelRatio,W=innerWidth,H=innerHeight,AD=/doubleclick|googlesyndication|googleads|adservice|adnxs|amazon-adsystem|taboola|outbrain|criteo|2mdn|adform|pubmatic|rubicon/,c=[];
+const seen=e=>{for(let p=e;p&&p.nodeType==1;p=p.parentElement){const s=getComputedStyle(p);if(s.visibility=='hidden'||s.display=='none'||+s.opacity<.05)return false}return !(+getComputedStyle(e).zIndex<0)};
+const look=(d,dx,dy,up)=>{for(const e of d.querySelectorAll('canvas,iframe,frame,embed,object')){const q=e.getBoundingClientRect(),r={left:q.left+dx,top:q.top+dy,right:q.right+dx,bottom:q.bottom+dy,width:q.width,height:q.height};if(r.width<150||r.height<60||r.width*r.height<.02*W*H||!seen(e))continue;
+if(/FRAME/.test(e.tagName)){let h='',i=null;try{h=new URL(e.src,location.href).hostname}catch(x){}if(AD.test(h)||/google_ads|aswift/.test(e.id)||r.width*r.height<.1*W*H)continue;try{i=e.contentDocument}catch(x){}if(i&&i.body){const n=c.length;look(i,r.left+e.clientLeft,r.top+e.clientTop,up||e);if(c.length>n)continue}}c.push([up||e,r,r.width*r.height])}};
+const box=e=>{const q=e.getBoundingClientRect();return[e,{left:q.left,top:q.top,right:q.right,bottom:q.bottom,width:q.width,height:q.height},q.width*q.height]},fits=x=>x[1].width>=150&&x[1].height>=60&&x[2]>.02*W*H&&x[2]<.92*W*H&&seen(x[0]);
+const other=()=>{for(const e of document.querySelectorAll('canvas')){for(let p=e.parentElement;p&&p!==document.body;p=p.parentElement)if(fits(box(p))){if((p.innerText||'').length<600)c.push(box(p));break}}
+if(!c.length)for(const e of document.querySelectorAll('[id],[class]'))if([e.id,...String(e.getAttribute('class')||'').split(/\\s+/)].some(n=>/^(the|main|js)?[-_]?(game|board|field|stage|arena|play(field|ground|area)?)[-_]?(area|container|board|field|canvas|wrapper|window|screen|box|frame|grid)?$/i.test(n))){const x=box(e);if(fits(x)&&(e.innerText||'').length<600)c.push(x)}};  // the drawing is put there only when the game begins; or the game is made of plain boxes, and what holds them is called after it
+look(document,0,0,null);if(!c.length)other();if(!c.length)return{page:[W*k,H*k]};c.sort((a,b)=>b[2]-a[2]);let r=c[0][1];
+if(lock){const s=document.scrollingElement||document.documentElement;if(s.style.overflow!='hidden')s.style.overflow='hidden';if(r.top<-2||r.left<-2||r.bottom>H+2||r.right>W+2){const y=scrollY;c[0][0].scrollIntoView({block:r.height>H?'start':'center',inline:'center',behavior:'instant'});if(scrollY!=y){c.length=0;look(document,0,0,null);if(!c.length)other();c.sort((a,b)=>b[2]-a[2]);r=c[0][1]}}}
+let l=r.left,t=r.top,R=r.right,B=r.bottom;for(const x of c.slice(1)){const q=x[1],w=Math.min(R,q.right)-Math.max(l,q.left),h=Math.min(B,q.bottom)-Math.max(t,q.top);if(w>0&&h>0&&w*h>.5*q.width*q.height){l=Math.min(l,q.left);t=Math.min(t,q.top);R=Math.max(R,q.right);B=Math.max(B,q.bottom)}}
+l=Math.max(0,l);t=Math.max(0,t);R=Math.min(W,R);B=Math.min(H,B);return R-l>100&&B-t>50?{box:[l*k,t*k,R*k,B*k],page:[W*k,H*k]}:{page:[W*k,H*k]}})'''  # where a page draws by itself: the game is there, and all around it stand its rules, lists and advertisements. LOCK: the page is held, for the same keys that move a figure would push it away
+BUTTONS = '''(()=>{const k=devicePixelRatio,o=[];for(const e of document.querySelectorAll('button,[role=button],input[type=button],input[type=submit],a,[onclick],summary')){const r=e.getBoundingClientRect();if(r.width<8||r.height<8||r.bottom<0||r.top>innerHeight)continue;const s=getComputedStyle(e);if(s.visibility=='hidden'||+s.opacity<.05||e.disabled)continue;
+if(e.tagName=='A'&&e.href&&!/^(#|javascript:)/i.test(e.getAttribute('href')||'')&&e.href.split('#')[0]!=location.href.split('#')[0])continue;const n=(e.innerText||e.value||e.getAttribute('aria-label')||e.title||'').trim().replace(/\\s+/g,' ');if(n&&n.length<41)o.push([n,r.left*k,r.top*k,r.right*k,r.bottom*k])}return{b:o.slice(0,60),h:innerHeight*k}})()'''  # what can be pressed on a page and leads nowhere else
+def own_field(w):  # that place in points of the window: (left, top, width, height). The whole page where it draws nothing. None: it is no page of pc's own browser
+    if not (t := own_tab(w)) or not (g := asked_page(t, FIELD + '(true)')): return None
+    h = w['hwnd']; f = H.frame(h); r = H.W.RECT(); o = H.W.POINT(); H.U.GetClientRect(H.H(h), H.C.byref(r)); H.U.ClientToScreen(H.H(h), H.C.byref(o)); W_, T_ = g['page']; x, y = o.x - f[0], o.y - f[1] + r.bottom - round(T_); a, b, c, d = g.get('box') or (0, 0, W_, T_); return round(x + a), round(y + b), round(c - a), round(d - b)
+def own_adverts(t): return asked_page(t, OF_OTHERS) or []  # as adverts(), for a page of pc's own browser: counted from the corner of the page
+def asked_page(t, code):  # one question to a page of pc's own browser, beside whoever is at work in it
+    import pc_web as W
+    try:
+        q = W.Wire(PORT, '/' + t['webSocketDebuggerUrl'].split('/', 3)[3], 2); q.send(json.dumps({'id': 1, 'method': 'Runtime.evaluate', 'params': {'expression': code, 'returnByValue': True}})); end = W.now() + 1.5
+        try:
+            while W.now() < end:
+                if (r := q.read(end)) and (d := json.loads(r)).get('id') == 1: return d['result']['result'].get('value')
+        finally: q.shut()
+    except (OSError, ValueError, KeyError): pass
+def adverts(w):  # where something of others lies in the page: small, and from another website
+    p = pages_in(w); area = lambda q: (q[3] - q[1]) * (q[4] - q[2]); return [q[1:] for q in p[1:] if site(urllib.parse.urlsplit(q[0]).hostname or 'x') != site(urllib.parse.urlsplit(p[0][0]).hostname or 'y') and area(q) < .3 * area(p[0])]
 def matched(app, ws):
     if NAT and (k_ := load(GOES_BY, {})) and (m := [w for w in ws if k_.get(w['id']) == [clean(app).removesuffix('.exe'), w['pid']]]): return m
     q = clean(app).removesuffix('.exe'); other = load(NAMES, {}).get(q) or KNOWN.get(q); whole = lambda t: re.search(r'(?<!\w)' + re.escape(q) + r'(?!\w)', t); last = lambda t: re.split(r' [-|\u2013\u2014] ', t)[-1]; m = []; by = 'title'
@@ -443,6 +490,7 @@ def matched(app, ws):
     if not m and not is_program(q) and not runs(q):  # a window that only speaks of a program is not that program: the terminal of the agent may be called "Write a letter in Word"
         for fits_ in (lambda w: whole(clean(w['title'])), lambda w: len(q) > 3 and re.search(r'(?<!\w)' + re.escape(q), clean(w['title']))):
             if m := [w for w in ws if fits_(w)]: break
+    if not m and NAT and (h_ := host_of(str(app))): m = [w for w in ws if short(w) in BROWSERS and host_of(page_in(w)) == h_]; by = 'site' if m else by  # playsnake.org: the window in which that website lies in front
     if by == 'title' and m and NAT:  # "untitled" was the window of an editor a moment ago; now that one has another title, and only a drawing program shows an "Untitled"
         was, seen = MEANT.get(q, (None, ())); same_ = [w for w in m if w['pid'] == was]
         if same_: m = same_
@@ -1154,9 +1202,7 @@ def key_of(w):  # what is learned belongs to a program, or to a website when the
         for t in tabs:
             if t.get('type') == 'page' and t.get('title') and w['title'].startswith(t['title'][:60]) and HOST.fullmatch(h := urllib.parse.urlsplit(t['url']).hostname or ''): return 'web_' + site(h)
         if NAT and w.get('hwnd') and w.get('pid') != browser_pid():
-            try: d = [n for n in E.find(w['hwnd'], 'RootWebArea', by='AutomationId') if 'offscreen' not in n['states'] and n.get('value')]
-            except Fail: d = []
-            if len(d) == 1 and HOST.fullmatch(h := urllib.parse.urlsplit(d[0]['value']).hostname or ''): return 'web_' + site(h)
+            if HOST.fullmatch(h := urllib.parse.urlsplit(page_in(w)).hostname or ''): return 'web_' + site(h)
     return 'web_' + site(n) if HOST.fullmatch(n) and not re.search(r'\.(exe|bin)$', w['app_name'], re.I) else re.sub(r'\W+', '-', n).strip('-')
 def tips_for(app):  # what comes with this tool
     try: from pc_tips import LINUX, SAME, TIPS
@@ -4824,6 +4870,16 @@ def opened_(a):
         try: return 'already open: ' + window(p.stem)['title']
         except Fail: pass
     return 'started, but no window yet: pc see'
+def here_too(name):  # a game on a website is opened in pc's own browser: there it can be told where on the page the game is, and no tab of the person's is touched. (what to tell, the website it has come to)
+    import urllib.request; browser(); url = name if '://' in name else 'https://' + name; r = own_page(name)
+    if r: return r, host_of(name)
+    q = urllib.request.Request(f'http://127.0.0.1:{PORT}/json/new?' + urllib.parse.quote(url, safe=':/?&=#%+,;@!*'), method='PUT'); t = json.loads(urllib.request.urlopen(q, timeout=8).read()); store(MADE_, {**dict(list(load(MADE_, {}).items())[-300:]), t['id']: round(time.time())}); end = time.time() + 15; since = None
+    while time.time() < end:
+        wanted(); v = next((x for x in json.loads(net(f'http://127.0.0.1:{PORT}/json', secs=1).read()) if x['id'] == t['id']), None)
+        if v and v['url'].startswith('http') and (asked_page(v, 'document.readyState') == 'complete'): since = since or time.time()
+        if since and time.time() - since > .6: break
+        nap(.1, True)
+    v = v or t; NOPOP.exists() or asked_page(v, NO_WEB); PAGE_IN.clear(); r = own_page(v['url']); return r or f'open: {v["url"][:80]}', host_of(v['url']) or host_of(name)
 def own_page(name):  # a website that is open in the browser of pc already: brought to the front, and the next pc web goes on in it. Any other one opens where the person opens theirs
     url = urllib.parse.urlsplit(name if '://' in name else 'https://' + name); host = lambda h: (h or '').lower().removeprefix('www.')
     try: tabs = json.loads(net(f'http://127.0.0.1:{PORT}/json', secs=.5).read()) if browser_pid() else []
@@ -5554,7 +5610,8 @@ def py(code):  # a small program with the same words, for what has to look and a
         told_.add(h)
         n = E.focused(); b = n and n.get('bounds'); r = H.W.RECT(); o = H.W.POINT(); H.U.GetClientRect(H.H(h), H.C.byref(r)); H.U.ClientToScreen(H.H(h), H.C.byref(o)); box = (o.x - f[0], o.y - f[1], r.right, r.bottom)  # everything inside the frame, or the page of a browser
         if n and n['role'] == 'document' and b and b['width'] * b['height'] > .3 * r.right * r.bottom: box = tuple(int(b[k] - d) for k, d in (('x', f[0]), ('y', f[1]), ('width', 0), ('height', 0)))
-        if short(w) in BROWSERS:  # what a page draws itself is a picture on it, often smaller than the page
+        if short(w) in BROWSERS and (g_ := own_field(w)): box = g_
+        elif short(w) in BROWSERS:  # what a page draws itself is a picture on it, often smaller than the page
             d_ = [c for c in E.tree(h, view='all') if c['bounds']['width'] > 240 and c['bounds']['height'] > 150 and c['bounds']['x'] < f[0] + f[2] and c['bounds']['y'] < f[1] + f[3]]; page_ = max((c for c in d_ if c['role'] == 'document'), key=lambda c: (len(c['name'] or '') > 0, c['bounds']['width'] * c['bounds']['height']), default=None); q_ = page_ and page_['bounds']
             if q_: box = int(q_['x'] - f[0]), int(q_['y'] - f[1]), int(q_['width']), int(q_['height'])
             cut = lambda c: (max(c['bounds']['x'], q_['x']), max(c['bounds']['y'], q_['y']), min(c['bounds']['x'] + c['bounds']['width'], q_['x'] + q_['width']), min(c['bounds']['y'] + c['bounds']['height'], q_['y'] + q_['height'])); pic = max(((z[2] - z[0]) * (z[3] - z[1]), z) for z in [cut(c) for c in d_ if c['role'] in ('image', 'canvas')] if z[2] > z[0] and z[3] > z[1]) if q_ and any(c['role'] in ('image', 'canvas') for c in d_) else None
@@ -5627,7 +5684,7 @@ def py(code):  # a small program with the same words, for what has to look and a
         """Learns a game in a quarter of a minute and plays it from then on, by itself: opens it, gets past its title, finds out which figure goes where the keys or the pointer say, what is good and what is bad; meanwhile it looks up on the web which keys there are. A board is handed over as rows of letters, and whatever it does not understand as a picture. The second time it begins at once.
         WANT: 'stop', or what somebody who sees the picture knows better: click=320,240 or key=enter (how it begins: a place in the picture), good=3,#ffcc00 bad=5 (numbers from the picture, or colours), keys="x ctrl", and in words what is to be looked up."""
         import pc_learn as N
-        t0 = time.perf_counter(); hint, rest = {}, []
+        t0 = time.perf_counter(); hint, rest = {}, []; whole, app = app, NAT and host_of(app) or app  # playsnake.org/play: it goes by its website from now on
         for x in shlex.split(want): k, _, v = x.partition('='); (hint.update({k: v}) if v and k in ('good', 'bad', 'keys', 'click', 'key') else rest.append(x))
         want = ' '.join(rest); those = lambda v: [tuple(int(x[i:i + 2], 16) for i in (0, 2, 4)) if len(x) == 6 else int(x) for x in re.findall(r'#?([0-9a-fA-F]{6}|\d+)\b', v or '')]; good, bad = those(hint.get('good')), those(hint.get('bad'))
         lead_ = [('click', tuple(int(v) for v in re.findall(r'\d+', hint['click'])[:2]))] if len(re.findall(r'\d+', hint.get('click', ''))) > 1 else []; lead_ += [('key', hint['key'].lower())] if hint.get('key') else []
@@ -5646,12 +5703,17 @@ def py(code):  # a small program with the same words, for what has to look and a
             if good or bad: g.name(good, bad); rest_(1)
             for x in lead_: g.help(*x)
             if lead_: g.stage = 'learns'
-            answer(on, g, t0 + 11, 2.5 if lead_ else 0); g.stage == 'plays' and keep_game(app, g); show(g.shown(), app); return
+            answer(on, g, t0 + 11, 2.5 if lead_ else 0); g.stage == 'plays' and keep_game(app, g); show(g.shown(), app, points=True); return
         try: w = mine(app)
         except Fail:
-            print(opened([app])); w = OPENED.get(app) or mine(app)
-            try: answers(w); w = main_of(gone_past(w))
-            except Fail as e: print(f'({e})')
+            if NAT and host_of(app):
+                say_, at_ = here_too(whole); print(say_)
+                if at_ != host_of(app): print(f'(it goes by {at_}: pc play {at_})'); app = at_
+                w = mine(app)
+            else:
+                print(opened([app])); w = OPENED.get(app) or mine(app)
+                try: answers(w); w = main_of(gone_past(w))
+                except Fail as e: print(f'({e})')
         if NAT and H.U.IsIconic(w['hwnd']): H.front(w['hwnd']); near_.pop(app, None); w = mine(app)  # one that fills the screen puts itself away as soon as anything else has the cursor for a moment
         f = E.focused() if NAT else None
         if f and f.get('hwnd', w['hwnd']) == w['hwnd'] and (f['role'] in ('textfield', 'textarea', 'spinbutton', 'incrementor', 'combobox') or f['role'] == 'document' and 'SetValue' in (f.get('available_actions') or [])): raise Fail('the cursor is in a field for text: this is for games')
@@ -5660,8 +5722,9 @@ def py(code):  # a small program with the same words, for what has to look and a
         else: r.update(old.get('web') or {})
         told_keys = []; said = []; pages = []; reader = threading.Thread(target=lambda: pages.extend(N.book(short(w), H.file_of(w['pid']) if NAT else '')), daemon=True); short(w) not in BROWSERS and not knows_ and reader.start()  # its manual on this computer
         try:
-            said = [str(c['name']) for c in (() if knows_ else controls(w)) if c.get('name') and re.search(r'\b(arrow|key|space|shift|mouse|click|wasd|enter|press)', str(c['name']), re.I)][:12]
-            for x in said: told_keys += N.pairs(x)
+            t_ = own_tab(w) if NAT and short(w) in BROWSERS else None; lines_ = (asked_page(t_, 'document.body.innerText') or '').split('\n') if t_ and not knows_ else [str(c['name']) for c in (() if knows_ else controls(w)) if c.get('name')]
+            said = [x.strip() for x in lines_ if len(x) < 400 and re.search(r'\b(arrows?|keys?|space(bar)?|shift|mouse|click|wasd|enter|press)\b', x, re.I)][:12]
+            for x in said: told_keys += [(a, b) for a, b in [*N.rules(x), *N.pairs(x)] if not re.search(r'pause|menu|quit|exit|mute|sound|music|restart|reset|full ?screen|help|back', a, re.I)]
         except Fail: pass
         single = lambda q: [k for _, k in q if re.fullmatch(r'[a-z0-9]|space|shift|ctrl|up|down|left|right|tab', k)]
         def by_web(): return [k for k in r.get('keys', []) if N.combo(k[1])]
@@ -5681,7 +5744,7 @@ def py(code):  # a small program with the same words, for what has to look and a
         if r.get('how'): print(f'how it is done, says {r["how"][0]}: {r["how"][1]}'[:700])
         elif g.stage != 'plays':
             for u, t_ in r.get('read', [])[:2]: print(f'{u}\n  {t_[:420]}')
-        show(g.shown(), app)
+        show(g.shown(), app, points=True)
     def keep_game(app, g, r=None):  # what was learned is there the next time
         try: key_ = key_of(mine(app)); d = g.kept()
         except Fail: return
@@ -5880,20 +5943,43 @@ def py(code):  # a small program with the same words, for what has to look and a
         """Plays a game that nobody has explained, by itself, from now on: gets past its title and its menu, finds out which figure follows the keys, what is good and what is bad, where the walls are, and begins anew when it is over. KEYS: what else it should try, 'w a s d space'. GOOD, BAD: colours (red, green, blue) that somebody has recognised already. What comes back: g.log, g.mind, show(g.shown()); .stop() ends it."""
         import pc_mind as M
         class Tools:
+            others = -99.0, (); tabs = None; quick = True; field = -9.0
+            def still_there(s):  # a menu goes, and the field of the game comes; or the page is laid out anew
+                if not s.quick or time.perf_counter() - s.field < 1: return
+                s.field = time.perf_counter(); w = s.win(); g = own_field(w) if short(w) in BROWSERS else None
+                if g and (v := ROUND.get(w['hwnd'])) and max(abs(a - b) for a, b in zip(g, v.box)) > 6: ROUND.pop(w['hwnd'], None); near_.pop(app, None)
+            def mid(s): b = view_(app, ask=False).box; return b[0] + b[2] // 2, b[1] + b[3] // 2
+            def win(s):  # the window of the game. A click that was meant for it may have opened a page of others over it: that one goes away again, and the game comes back
+                try: return mine(app)
+                except Fail as e:
+                    if e.code != 'NOT_THERE' or not host_of(app): raise
+                    if not own_page(app): raise
+                    now_ = s.pages_(); [net(f'http://127.0.0.1:{PORT}/json/close/{i}', secs=1).read() for i, u in now_.items() if s.tabs is not None and i not in s.tabs and host_of(u) != host_of(app)]; near_.pop(app, None); rest_(.35); return mine(app)
+            def pages_(s):
+                try: return {t['id']: t['url'] for t in json.loads(net(f'http://127.0.0.1:{PORT}/json', secs=.5).read()) if t.get('type') == 'page'} if browser_pid() else {}
+                except (OSError, ValueError): return {}
+            def beside(s):  # what lies in the page and is not of it: nobody who wants to play reads that, or clicks there
+                w = s.win()
+                if short(w) not in BROWSERS: return ()
+                if s.tabs is None: s.tabs = set(s.pages_())
+                if time.perf_counter() - s.others[0] > (2.5 if s.quick else 20):
+                    t = own_tab(w); s.quick = bool(t); x0, y0 = view_(app, ask=False).box[:2]; q = [(x0 + a, y0 + b, x0 + c, y0 + d) for a, b, c, d in own_adverts(t)] if t else adverts(w); s.others = time.perf_counter(), q
+                return s.others[1]
             def look(s):
                 for i in range(12):
+                    s.still_there()
                     try: s.p = p = seen_now(app, view_(app, ask=False).box, None, 0); film_.saw(p, p.at); return p
                     except Fail as e:  # a dialog of its own is just coming up over it, or it has put itself away: a moment later there is something to be seen again
-                        if i > 10 or e.code not in ('ACTION_FAILED', 'NOT_IN_FRONT', 'MINIMIZED', 'STALE_REF'): raise
-                        near_.pop(app, None); rest_(.08); e.code == 'MINIMIZED' and H.front(mine(app)['hwnd'])
+                        if i > 10 or e.code not in ('ACTION_FAILED', 'NOT_IN_FRONT', 'MINIMIZED', 'STALE_REF', 'NOT_THERE'): raise
+                        near_.pop(app, None); rest_(.08); s.win(); e.code == 'MINIMIZED' and H.front(mine(app)['hwnd'])
             def goes(s, f, *a, **k):
                 try: return f(*a, **k)
                 except Fail as e:  # a window of the game's own has come up: that is dealt with, and it goes on
                     near_.pop(app, None)
                     if e.code != 'NOT_IN_FRONT' or not H.is_front(mine(app)['hwnd']): raise
             def hold(s, keys): s.goes(hold_, app, keys, only=True)
-            def which(s): return mine(app)['hwnd']
-            def title(s): return mine(app)['title'] or ''
+            def which(s): return s.win()['hwnd']
+            def title(s): return s.win()['title'] or ''
             def point(s, x, y): s.goes(point_, app, s.p.x + x, s.p.y + y)
             def wait(s, secs): s.goes(wait_, secs)
             def large(s):  # a maze 60 points wide has little to tell
@@ -5903,13 +5989,28 @@ def py(code):  # a small program with the same words, for what has to look and a
                 if not (was := H.grow(w['hwnd'])): return
                 near_.pop(app, None); rest_(.35); q = __import__('numpy').asarray(s.look())[..., :3].astype(int); new = [x[::5, ::5].reshape(-1, 3) for x in (q[:, old[1] + 6:], q[old[0] + 6:]) if x.size > 9000]
                 if new and all((abs(x - __import__('numpy').median(x, 0)).max(1) < 14).mean() > .97 for x in new): H.back(w['hwnd'], was); near_.pop(app, None); rest_(.2)  # it goes on drawing in the corner as small as before, and what is new stays bare
-            def read(s): return [(x['name'], tuple(map(int, x['box']))) for x in reads(mine(app))]
-            def size(s): b = mine(app)['bounds']; return int(b['width']), int(b['height'])
+            def read_in(s): return s.read(inside=True)  # in the field itself: a "Play" beside it is a button of the page, and not a menu of the game
+            def read(s, again=2, inside=False):  # the words of a page, and not those that the browser has around it: its tabs, its address
+                w = s.win(); q = [(x['name'], tuple(map(int, x['box']))) for x in reads(w)]
+                if short(w) not in BROWSERS: return q
+                x0, y0, W_, T_ = view_(app, ask=False).box; o = s.beside(); over = next((v for v in o if (min(v[2], x0 + W_) - max(v[0], x0)) * (min(v[3], y0 + T_) - max(v[1], y0)) > .5 * W_ * T_), None)
+                if over and again and (b := next((b for n, b in q if SHUTS.fullmatch(n) and over[0] <= b[0] and b[2] <= over[2] and over[1] <= b[1] and b[3] <= over[3]), None)): L.word(spot)(w, (b[0] + b[2]) // 2, (b[1] + b[3]) // 2); rest_(.6); s.others = -99.0, (); return s.read(again - 1, inside)
+                import pc_past as P
+                into = lambda b: x0 - 4 <= (b[0] + b[2]) / 2 <= x0 + W_ + 4 and y0 - 4 <= (b[1] + b[3]) / 2 <= y0 + T_ + 4; free = lambda b: not any(l <= (b[0] + b[2]) / 2 <= r and t <= (b[1] + b[3]) / 2 <= u for l, t, r, u in o); out = [(n, b) for n, b in q if into(b) and free(b)]
+                if inside or not (t_ := own_tab(w)) or not (g := asked_page(t_, BUTTONS)): return out
+                h = w['hwnd']; f = H.frame(h); r_ = H.W.RECT(); at_ = H.W.POINT(); H.U.GetClientRect(H.H(h), H.C.byref(r_)); H.U.ClientToScreen(H.H(h), H.C.byref(at_)); X, Y = at_.x - f[0], at_.y - f[1] + r_.bottom - round(g['h'])
+                return out + [(n, b) for n, *z in g['b'] if not into(b := (round(X + z[0]), round(Y + z[1]), round(X + z[2]), round(Y + z[3]))) and free(b) and not (P.TERMS.search(n) or P.OFFER.search(n))]  # around the field: the real buttons of the page, Start and Play again. Not the words of what is written there
+            def size(s): b = s.win()['bounds']; return int(b['width']), int(b['height'])
             def click(s, x, y):
-                try: L.word(spot)(mine(app), x, y)
+                if any(l <= x <= r and t <= y <= u for l, t, r, u in s.beside()): return
+                try: L.word(spot)(s.win(), x, y)
                 except Fail as e:  # it has gone, or something has just come up over it: then the picture tells how it goes on
                     if e.code not in ('NOT_IN_FRONT', 'STALE_REF', 'COVERED', 'WINDOW_NOT_FOUND'): raise
-            def tap(s, key): s.goes(hold_, app, key, .05)
+            def tap(s, key):
+                if short(mine(app)) in BROWSERS and OF_BROWSER.match(key): return  # ctrl+n is a new game in many a program, and one more window here
+                s.goes(hold_, app, key, .05)
+            @property
+            def blind(s): import pc_past as P; return [x for x in P.BLIND if not (x[0] == 'key' and short(mine(app)) in BROWSERS and OF_BROWSER.match(x[1]))]
             def menus(s): k = map_of(key_of(mine(app))).get('items') or {}; q = next((e for e in k.values() if e[1] == 'menuitem' and re.fullmatch(r'new( game)?|start( new)?( game)?|play|restart( game)?', clean(e[0]))), None); return [('key', q[3].lower()) if len(q) > 3 and q[3] else ('menu', lambda: L.word(press)('click', app, q[0]))] if q else []
             def board(s):
                 import pc_board as B
@@ -5971,7 +6072,7 @@ def py(code):  # a small program with the same words, for what has to look and a
             if j: j.rounds += 1
             yield now
             n = max(n + 1, int((time.perf_counter() - t0) * fps)); L.word(rest_)(max(0, t0 + n / fps - time.perf_counter()))
-    def show(what=None, *more, name='', grid=None):
+    def show(what=None, *more, name='', grid=None, points=False):  # POINTS: places will be read off it, so it is not made larger
         """The answer of the program is a picture: of a window by its name, or one that the program has made (an array, or a picture of PIL). GRID: (columns, rows) drawn over it, to see whether a field was measured rightly."""
         from PIL import Image
         if what is None or isinstance(what, str): return looked([what] if what else [])
@@ -5985,7 +6086,7 @@ def py(code):  # a small program with the same words, for what has to look and a
             for i in range(r + 1): d.line((0, i * im.height / r, im.width, i * im.height / r), fill=(255, 0, 255))
             for i in range(c): d.text((i * im.width / c + 3, 1), str(i), fill=(255, 255, 0))
             for i in range(1, r): d.text((3, i * im.height / r + 1), str(i), fill=(255, 255, 0))
-        if p is not None: p.append((im, name, 4, []))
+        if p is not None: p.append((im, name, 1 if points else 4, []))
     def read_(app, box=None):
         """The words on the picture of a window, each with its place: [{'name', 'box', 'at'}]. BOX (x, y, width, height): only what stands there, as one text, such as a number of a game: words(app, (20, 900, 200, 60))."""
         if box is None: return reads(window(app))
