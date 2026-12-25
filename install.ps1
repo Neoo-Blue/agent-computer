@@ -52,7 +52,7 @@ try {
   foreach ($f in 'pc.cmd', 'pc', 'pc.py') { if (Test-Path "$bin\$f") { Remove-Item "$bin\$f" } }  # from earlier versions
   $guide = if (Test-Path "$from/skill/SKILL.md") { "$from/skill/SKILL.md" } else { "$from/SKILL.md" }
   Fetch $guide $want['SKILL.md'] "$app\SKILL.md"
-  $said = & "$bin\pc.exe" agents 2>&1  # puts it where each agent on this computer looks for guides
+  $said = & { $ErrorActionPreference = 'Continue'; & "$bin\pc.exe" agents 2>&1 | ForEach-Object { "$_" } }  # puts it where each agent on this computer looks for guides. A folder that cannot be written is told on stderr, and that alone must not end the installation
   if ($LASTEXITCODE) { throw "The guide could not be put in its place: $said" }
   if (-not $same) {
     Write-Host '3/4 browser control'
