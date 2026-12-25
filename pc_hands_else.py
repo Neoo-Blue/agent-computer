@@ -360,6 +360,7 @@ def child(x, y): return under(x, y)
 def holds(h): return None
 def many_lines(h): return False
 def chars(h, text): signs(h, text); return True
+def corrects(): return getattr(S, 'corrects', bool)()  # does the system correct what is typed where the cursor is? Then it is pasted
 def signs(h, text, gap=0):  # typed as signs, not as keys: the same on every keyboard and with every input method
     text = text.replace('\r\n', '\n')
     def look(n):
@@ -500,6 +501,7 @@ def bar(h):  # [(element, node)] of the words in the menu bar, looked for from t
         level = [k for n, ks in r if n and n['role'] not in ('document', 'table', 'outline', 'list', 'toolbar', 'textfield') for k in ks][:300]
     return []
 def menus(h, deep=3):  # what is in the menus of a program, without opening them: [(text, [what is below])]. Behind a tab its shortcut, as Windows writes it
+    if hasattr(S, 'menus'): return S.menus(h)
     try:
         top = bar(h); out = [(n['name'], []) for _, n in top]; level = [(e, o[1]) for (e, _), o in zip(top, out)]
         for _ in range(deep):

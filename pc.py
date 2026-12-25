@@ -377,7 +377,7 @@ def matching(app, ws):  # the APP's windows, the one in front first; dialogs are
 def window(app):
     try: return matching(app, windows())[0]
     except Fail as e:
-        q = clean(app).removesuffix('.exe'); p = next((a for a, _, n in H.processes() if n.lower() == q + EXE and time.time() - H.born(a) < 40), None) if NAT and e.code == 'NOT_THERE' and runs(q) else None
+        q = clean(app).removesuffix('.exe'); p = next((a for a, _, n in H.processes() if n.lower() == q + EXE and time.time() - H.born(a) < 40 and not (MAC and a in OF)), None) if NAT and e.code == 'NOT_THERE' and runs(q) else None  # on a Mac a program goes on when its last window is closed
         if not p: raise
         end = time.time() + 20  # it has just been started, and its window is still on its way
         while time.time() < end and H.alive(p):
@@ -2388,7 +2388,7 @@ def put_text(w, text, again=False, over=False):  # Windows: puts text where the 
     try: was_ = look(w) if old is None and len(same_words(text)) > 2 else None  # it tells nothing of its text: then what can be seen has to do
     except Fail: was_ = None
     word = c.startswith('_wwg'); many = '\n' in text.strip(); its_ = known(key_of(w)).get('types') if old is None and not word else None  # how a program that takes no signs wants its text
-    if (many or len(text) > (50 if word else 300)) and H.paste(w['hwnd'], text, there if old is not None else None, same=lambda: len(old) < 199000 and E.text_of(n['ref_id']) == old, refused=lambda had={v['id'] for v in windows()}: sorry(w, had)): how = 'ok (pasted; the clipboard is as it was)'  # Word takes a sign in 5 thousandths of a second, and any text at once. And a line break typed into a message would send it
+    if (many or len(text) > (50 if word else 300) or getattr(H, 'corrects', bool)()) and H.paste(w['hwnd'], text, there if old is not None else None, same=lambda: len(old) < 199000 and E.text_of(n['ref_id']) == old, refused=lambda had={v['id'] for v in windows()}: sorry(w, had)): how = 'ok (pasted; the clipboard is as it was)'  # Word takes a sign in 5 thousandths of a second, and any text at once. And a line break typed into a message would send it
     elif many and not word: raise Fail('the clipboard cannot be used right now, so nothing was typed: a line break typed here could send the text line by line. Try again, or type the lines one by one')
     elif word: H.chars(g, text); how = 'ok'
     elif its_ == 'keys' and H.struck(w['hwnd'], text): how = 'ok (as keys)'
@@ -3245,7 +3245,7 @@ BACK_ = {'cancel', 'abbrechen', 'annuler', 'cancelar', 'annulla', 'annuleren', '
 def painted_not(v):  # the same button where a program draws its question itself (Blender): only beside one that says Cancel, or below a line that asks
     seen = [x for x in [*reads(v), *again_read(v, "Don't Save")] if not x.get('part')]; no = {same_words(x) for x in KEEP_NOT if len(x) > 3 or re.search(f'[{EAST}]', x)}; u = unit(v)
     return next((x for x in seen if same_words(x['name']) in no and any(abs(y['at'][0] - x['at'][0]) < 320 * u and (clean(y['name']) in BACK_ and abs(y['at'][1] - x['at'][1]) < 60 * u or str(y['name']).strip()[-1:] in '?？' and 0 < x['at'][1] - y['at'][1] < 160 * u) for y in seen)), None)
-def keeps_not(v): return next((n for n in tree(v) if n['role'] == 'button' and n.get('ref_id') and clean(n['name']) in KEEP_NOT), None)  # the button that throws away what was not saved
+def keeps_not(v): return next((n for n in tree(v) if n['role'] == 'button' and n.get('ref_id') and (clean(n['name']) in KEEP_NOT or n.get('aid') == 'DontSaveButton')), None)  # the button that throws away what was not saved
 def closed(app, discard=False):  # a window that came up during the work. What is not saved in it is only thrown away when that was said
     if not NAT: raise Fail('pc close works only where pc has eyes and hands of its own: not under Wayland, and not in a terminal that has no right to it. Use the keys of the program, for example cmd+w on a Mac')
     w = window(app); q = None

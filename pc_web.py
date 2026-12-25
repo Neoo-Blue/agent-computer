@@ -119,7 +119,11 @@ class Browser:
     def here(s):  # the session of the current tab: the one used last, else any of ours, else a new one
         if s.tab in s.sessions: return s.sessions[s.tab]
         t = s.tabs(); last = s.file.read_text().strip() if s.file and s.file.exists() else None; away = s.theirs()
-        pick = next((x for x in t if x['targetId'] == last), None) or next((x for x in t if s.own and not away and not x['url'].startswith('chrome')), None) or next((x for x in t if s.own and x['url'] in BLANK and x['targetId'] not in away), None); return s.attach(pick['targetId'] if pick else s.make())
+        pick = next((x for x in t if x['targetId'] == last), None) or next((x for x in t if s.own and not away and not x['url'].startswith('chrome')), None) or next((x for x in t if s.own and x['url'] in BLANK and x['targetId'] not in away), None)
+        try: return s.attach(pick['targetId'] if pick else s.make())
+        except Fail:
+            if not pick: raise
+            s.going.add(pick['targetId']); return s.here()  # that one was just closing
     def make(s): t = s.call('Target.createTarget', url='about:blank')['targetId']; s.mine.add(t); MADE[0](t); return t
     def tidy(s, old, most=12):  # closes pages that agents have opened long ago (OLD: their numbers) and that nobody is at work in, when there are many. Never one that somebody has in front
         t = s.tabs(); away = s.theirs() | set(s.sessions); n = 0

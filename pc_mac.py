@@ -10,11 +10,18 @@ pc_hands_else.py and pc_eyes_else.py stand on it, and on pc_linux.py, which has 
 
 A person has to allow it once, for the program that pc is started from (System Settings, Privacy & Security): Accessibility, and Screen & System Audio Recording. missing() says which one is lacking.
 Whoever adds to this file: the calls for keyboard layouts (TIS) end the process when they come from any but its first thread."""
-import ctypes as C, functools, glob, json, os, re, struct, subprocess, sys, tempfile, threading, time
+import ctypes as C, functools, glob, json, os, re, select, shlex, struct, subprocess, sys, tempfile, threading, time
 NAME = 'mac'; MOD = 'cmd'; DPI = 96  # controls are as many points large here as they are on a screen of 96 points to the inch
 PTR, INT, UINT, LONG, ULONG, REAL, BOOL = C.c_void_p, C.c_int, C.c_uint32, C.c_long, C.c_ulong, C.c_double, C.c_bool; byref = C.byref
 def lib(n, private=False): return C.CDLL(f'/System/Library/{"Private" * private}Frameworks/{n}.framework/{n}')
 CF, AX, CG, HI, SL, OBJ, SYS = lib('CoreFoundation'), lib('ApplicationServices'), lib('CoreGraphics'), lib('Carbon'), lib('SkyLight', True), C.CDLL('/usr/lib/libobjc.A.dylib'), C.CDLL('/usr/lib/libSystem.B.dylib')
+def sleep(secs, was=time.sleep):  # macOS wakes many sleepers at once: 12 ms become 18, and up to 60 in what the system itself has started. It keeps to the time only with a timer that is called strict
+    if not 1e-6 < secs < 2: return was(secs)
+    try: k = select.kqueue()
+    except OSError: return was(secs)
+    try: k.control([select.kevent(1, select.KQ_FILTER_TIMER, select.KQ_EV_ADD | select.KQ_EV_ONESHOT, 0x22, round(secs * 1e6))], 0); k.control(None, 1)  # NOTE_CRITICAL | NOTE_USECONDS
+    finally: k.close()
+time.sleep = sleep  # for all of pc
 class Point(C.Structure): _fields_ = [('x', REAL), ('y', REAL)]
 class Size(C.Structure): _fields_ = [('w', REAL), ('h', REAL)]
 class Rect(C.Structure): _fields_ = [('x', REAL), ('y', REAL), ('w', REAL), ('h', REAL)]
@@ -38,14 +45,14 @@ def cs(s): b = s.encode('utf-16-le'); return CF.CFStringCreateWithCharacters(Non
 def const(l, n): return PTR.in_dll(l, n).value
 def string(p): n = CF.CFStringGetLength(p); b = (C.c_uint16 * n)(); CF.CFStringGetCharacters(p, Span(0, n), b); return bytes(b).decode('utf-16-le', 'replace')
 def number_of(p):
-    if CF.CFNumberIsFloatType(p): d = REAL(); CF.CFNumberGetValue(p, 13, byref(d)); return d.value
+    if CF.CFNumberIsFloatType(p): d = REAL(); CF.CFNumberGetValue(p, 13, byref(d)); return d.value if abs(d.value) < float('inf') else None  # Firefox says "not a number" where nothing is known
     i = C.c_int64(); CF.CFNumberGetValue(p, 4, byref(i)); return i.value
 def items(p): n = CF.CFArrayGetCount(p); b = (PTR * n)(); n and CF.CFArrayGetValues(p, Span(0, n), b); return b[:]
 def pairs(p): n = CF.CFDictionaryGetCount(p); a, b = (PTR * n)(), (PTR * n)(); n and CF.CFDictionaryGetKeysAndValues(p, a, b); return zip(a[:], b[:])
 def shaped(p):  # a place, a size, a stretch of text
     k = AX.AXValueGetType(p); t = {1: Point, 2: Size, 3: Rect, 4: Span}.get(k)
     if not t: return None  # 5: a mistake, in the place of an answer
-    v = t(); AX.AXValueGetValue(p, k, byref(v)); return tuple(getattr(v, n) for n, _ in t._fields_)
+    v = t(); AX.AXValueGetValue(p, k, byref(v)); v = tuple(getattr(v, n) for n, _ in t._fields_); return v if all(n - n == 0 for n in v) else None  # the settings of macOS 26 say of something that it lies at infinity
 class El:  # one control. Two of them are the same when the system says so
     __slots__ = ('p', 'n')
     def __init__(s, p): s.p = CF.CFRetain(p); s.n = CF.CFHash(p)
@@ -62,6 +69,8 @@ def take(p):  # and what was handed over is given back
     try: return py(p)
     finally: p and CF.CFRelease(p)
 KEEPS = C.addressof(C.c_char.in_dll(CF, 'kCFTypeArrayCallBacks')); YES, NO = const(CF, 'kCFBooleanTrue'), const(CF, 'kCFBooleanFalse')
+sig(CF.CFBundleGetMainBundle, PTR); sig(CF.CFBundleGetInfoDictionary, PTR, PTR); sig(CF.CFDictionarySetValue, None, PTR, PTR, PTR)
+CF.CFDictionarySetValue(CF.CFBundleGetInfoDictionary(CF.CFBundleGetMainBundle()), cs('LSUIElement'), YES)  # before the first question about windows: the system would take this process for a program and let the rocket of Python jump in the Dock
 def cf(v):  # the other way. Whoever asks lets go of it
     if isinstance(v, bool): return CF.CFRetain(YES if v else NO)
     if isinstance(v, El): return CF.CFRetain(v)
@@ -84,7 +93,7 @@ class pool:  # what Objective-C makes in passing is let go of at the end
     def __enter__(s): s.p = OBJ.objc_autoreleasePoolPush()
     def __exit__(s, *_): OBJ.objc_autoreleasePoolPop(s.p)
 @functools.lru_cache(None)
-def kit(n='AppKit'): return lib(n)
+def needs(n='AppKit'): return lib(n)
 
 # ---- controls: how they are asked
 ALL = AX.AXUIElementCreateSystemWide(); WAIT = [0.0]; GONE, SLOW_ = -25202, -25204
@@ -96,6 +105,9 @@ def in_time(r, t):
     if r == SLOW_ and time.monotonic() - t > .8 * WAIT[0]: raise TimeoutError
     return not r
 def get(e, name): v = PTR(); t = time.monotonic(); r = AX.AXUIElementCopyAttributeValue(e, cs(name), byref(v)); return take(v.value) if in_time(r, t) and v.value else None
+def got(e, name):  # the same for what is done with windows: whoever does not answer in time says nothing
+    try: return get(e, name)
+    except TimeoutError: return None
 LISTS = {}
 def several(e, names):  # many properties in one question
     if names not in LISTS: LISTS[names] = CF.CFArrayCreate(None, (PTR * len(names))(*map(cs, names)), len(names), KEEPS)
@@ -154,15 +166,23 @@ def lasting(h, p, layer, b, name, seen=True, name_=''):
     if kind == 'window':
         e = same_window(h, p, b if seen else None) if AGAIN.get(h, (0, 0))[1] < time.monotonic() else None
         if e:
-            try: role, sub, modal = several(e, ('AXRole', 'AXSubrole', 'AXModal')) or (None,) * 3; sheet = role == 'AXSheet'; kind = 'dialog' if sheet or sub in ('AXDialog', 'AXSystemDialog') or modal is True else 'tool' if sub in ('AXFloatingWindow', 'AXSystemFloatingWindow') or role == 'AXPopover' else 'menu' if role == 'AXMenu' else 'hint' if role == 'AXHelpTag' else 'window' if sub == 'AXStandardWindow' or layer < 9 and name_like(e) and (sub != 'AXUnknown' or get(e, 'AXMain') is True or get(e, 'AXCloseButton') is not None) else 'tool'; fixed = not can_put(e, 'AXSize'); kind == 'dialog' and not name_ and HEADS.update({h: heading(e)})
+            try:
+                role, sub, modal = several(e, ('AXRole', 'AXSubrole', 'AXModal')) or (None,) * 3; sheet = role == 'AXSheet'; kind = 'dialog' if sheet or sub in ('AXDialog', 'AXSystemDialog') or modal is True else 'tool' if sub in ('AXFloatingWindow', 'AXSystemFloatingWindow') or role == 'AXPopover' else 'menu' if role == 'AXMenu' else 'hint' if role == 'AXHelpTag' else 'window' if sub == 'AXStandardWindow' or layer < 9 and name_like(e) and (sub != 'AXUnknown' or get(e, 'AXMain') is True or get(e, 'AXCloseButton') is not None) else 'tool'; fixed = not can_put(e, 'AXSize')
+                if kind in ('dialog', 'window') and not (sheet or modal or name_ or get(e, 'AXTitle') or get(e, 'AXCloseButton') or buttons(e)) and keyed(p) not in (0, -1, h): kind = 'tool'; n = AGAIN.get(h, (0, 0))[0]; AGAIN[h] = n + 1, 0; sure = n > 30  # nothing to answer in it, and the keys go elsewhere: words to choose from, which Safari hangs under a field
+                kind == 'dialog' and not name_ and HEADS.update({h: heading(e)})
             except TimeoutError: sure = False
-        else:  # it says nothing of itself: not yet, or never, as many a game
-            kind = 'window' if name_ or b[2] > 200 and b[3] > 150 else 'tool'; n, at_ = AGAIN.get(h, (0, 0)); sure = n > 6
-            if at_ < time.monotonic(): AGAIN[h] = n + 1, time.monotonic() + .1 * 2 ** n
+        else:  # it says nothing of itself: not yet, or never, as many a game. When its program does tell of others, it is only a list of words that hangs under a field, whatever its title
+            n, at_, *was = AGAIN.get(h, (0, 0)); sure = n > 6
+            if at_ < time.monotonic(): was = ['window' if (name_ or b[2] > 200 and b[3] > 150) and not tells(p) else 'tool']; AGAIN[h] = n + 1, time.monotonic() + .1 * 2 ** n, *was
+            kind = was[0]
     if len(STAYS) > 800: STAYS.clear()
     k = p, q, name, kind, fixed, modal is True, sheet
     if sure: STAYS[h] = k
     return k
+def tells(p):  # of any window at all?
+    try: return bool(told_of(p, .25))
+    except TimeoutError: return False
+def buttons(e, deep=2): return [n for k in get(e, 'AXChildren') or [] for n in ([get(k, 'AXTitle')] if get(k, 'AXRole') == 'AXButton' else buttons(k, deep - 1) if deep else []) if n]  # what they are called
 def heading(e, deep=3):
     for k in (get(e, 'AXChildren') or [])[:20]:
         role = get(k, 'AXRole'); t = get(k, 'AXValue') if role == 'AXStaticText' else heading(k, deep - 1) if deep and role in ('AXGroup', 'AXScrollArea') else ''
@@ -192,7 +212,7 @@ def look_around(order):
         if h not in place_:
             if layer == 0 and w >= 100 and t >= 60: hidden.setdefault(p, []).append(r)
             continue
-        if layer > 499 or layer < WALL or w < 4 or t < 4 or not clear_ or x + w <= 0 or y + t <= 0 or x >= W or y >= H and len(screens()) < 2: continue  # what lies over a locked screen, what is being carried by the mouse (500), the picture behind everything, what is kept out of sight
+        if layer > 499 and name != 'SecurityAgent' or layer < WALL or w < 4 or t < 4 or not clear_ or x + w <= 0 or y + t <= 0 or x >= W or y >= H and len(screens()) < 2: continue  # what lies over a locked screen, what is being carried by the mouse (500), the picture behind everything, what is kept out of sight. But the question for a password (1000) is told: a person has to answer it
         if layer == 24: bar = r; continue
         if layer == 25 and y + t < 46 or name == 'Window Server': continue  # the symbols beside the clock: part of the menu bar
         out.append((place_[h], r))
@@ -233,8 +253,20 @@ def small(h): return any(s.h == h and s.small for s in stack())
 def big(h): s = win(h); return bool(s and s.big and not s.small)
 def title(h): r = one(h) if h else None; return r[4] or HEADS.get(h, '') if r and r[2] != 24 else ''
 def front_process(): n, p = (UINT * 2)(), INT(); return p.value if not SL._SLPSGetFrontProcess(n) and not AX.GetProcessPID(n, byref(p)) else 0
-def front():  # the topmost window of the program in front
-    p = front_process(); mine = [s for s in stack() if s.pid == p and not s.small]; return next((s.h for s in mine if s.kind in ('window', 'dialog')), 0) or next((s.h for s in mine if s.kind == 'tool' and s.title), 0) or next((s.h for s in mine if s.kind == 'desktop'), 0)
+KEYED = [None, 0.0, 0]; DEAF = set()  # programs that never say that they are in front
+def keyed(p):  # the window of this program that takes the keys, as it says itself. 0: it does not say. -1: it has not noticed that it is in front. Its windows are gray then, and what is typed goes into the one it had before
+    k, now, was = (p, LIST[0]), time.monotonic(), WAIT[0]
+    if k == KEYED[0] and now < KEYED[1]: return KEYED[2]
+    patience(.1)
+    try: e, on = several(app(p), ('AXFocusedWindow', 'AXFrontmost')) or (None, None); KEYED[:] = k, now + .02, -1 if on is False and p not in DEAF else number_on(e) if isinstance(e, El) else 0
+    except TimeoutError: KEYED[:] = k, now + .5, 0
+    finally: patience(was)
+    return KEYED[2]
+def front():  # the window that takes the keys: mostly the topmost one of the program in front. 0: none does
+    p = front_process(); mine = [s for s in stack() if s.pid == p and not s.small]; up = [s for s in mine if s.kind in ('window', 'dialog')]; n = keyed(p) if up else 0
+    if n < 0: return 0
+    if n and n not in (up[0].h, up[0].owner) and any(s.h == n for s in up): return n
+    return up[0].h if up else next((s.h for s in mine if s.kind == 'tool' and s.title), 0) or next((s.h for s in mine if s.kind == 'desktop'), 0)
 def owner(h): return next((s.owner for s in stack() if s.h == h), 0)
 def pid(h): k = STAYS.get(h); return k[0] if k else (r[1] if h and (r := one(h)) else 0)
 FIND = getattr(SL, 'SLSFindWindowAndOwner', None)
@@ -251,8 +283,8 @@ def process_of(e): n = INT(); return n.value if not AX.AXUIElementGetPid(e, byre
 def hit(e, x, y): v = PTR(); return take(v.value) if not AX.AXUIElementCopyElementAtPosition(e, x, y, byref(v)) and v.value else None
 def bring(h, hard=False):  # this window and no other one of its program. HARD: past a program that would rather not
     p = pid(h); e = same_window(h, p); patience(.6); n = (UINT * 2)()
-    if e: get(e, 'AXMinimized') and put(e, 'AXMinimized', False); put(e, 'AXMain', True)
-    get(app(p), 'AXHidden') is True and put(app(p), 'AXHidden', False)
+    if e: got(e, 'AXMinimized') and put(e, 'AXMinimized', False); put(e, 'AXMain', True)
+    got(app(p), 'AXHidden') is True and put(app(p), 'AXHidden', False)
     if front_process() != p or hard:
         AX.GetProcessForPID(p, n) or SL._SLPSSetFrontProcessWithOptions(n, h, 0x200); end = time.monotonic() + .25
         while front_process() != p and time.monotonic() < end: time.sleep(.005)
@@ -262,8 +294,15 @@ def bring(h, hard=False):  # this window and no other one of its program. HARD: 
         LIST[0] = None
         if next((s.h for s in stack() if s.kind in ('window', 'dialog') and not s.small), h) == h: break
         time.sleep(.005)
+    def gray(): KEYED[0] = None; return front_process() == p and front() != h
+    if (s := win(h)) and s.kind in ('window', 'dialog') and gray():  # it lies on top, but the keys go elsewhere: the program is told as the system tells it of a click, one that hits nothing
+        AX.GetProcessForPID(p, n); b = bytearray(248); b[4], b[58], b[32:48], b[60:64] = 248, 16, b'\xff' * 16, struct.pack('<I', h)
+        for b[8] in (1, 2): SL.SLPSPostEventRecordTo(n, bytes(b))
+        end = time.monotonic() + .3
+        while gray() and time.monotonic() < end: time.sleep(.01)
+        keyed(p) < 0 and DEAF.add(p)
 def shut(h):
-    e = same_window(h, pid(h)); b = e and (get(e, 'AXCloseButton') or get(e, 'AXCancelButton')); return bool(b) and do(b, 'AXPress')
+    e = same_window(h, pid(h)); b = e and (got(e, 'AXCloseButton') or got(e, 'AXCancelButton')); return bool(b) and do(b, 'AXPress')
 def bare(on=True): AX.CoreDockSendNotification(PTR(cs('com.apple.showdesktop.awake')), 0)  # everything out of the way of the desktop, or back again
 SIZES = os.path.join(tempfile.gettempdir(), f'pc-sizes-{os.getuid()}.json')  # how large a window was before it became as large as the screen. The next call of pc is another process
 def sizes(new=None):
@@ -277,13 +316,13 @@ def show(h, how):  # big, small, back
     if how == 'small': put(e, 'AXMinimized', True); return
     if s.small: put(app(s.pid), 'AXHidden', False); return bring(h)
     if how == 'big' and not s.big: sizes({f'{s.pid}-{h}': s.box}); place(h, *room(h))
-    elif how == 'back' and (s.big or get(e, 'AXFullScreen') is True):
-        if get(e, 'AXFullScreen') is True: put(e, 'AXFullScreen', False); time.sleep(.8); return
+    elif how == 'back' and (s.big or got(e, 'AXFullScreen') is True):
+        if got(e, 'AXFullScreen') is True: put(e, 'AXFullScreen', False); time.sleep(.8); return
         x, y, w, t = room(h); place(h, *(sizes().get(f'{s.pid}-{h}') or (x + w // 8, y + t // 8, w * 3 // 4, t * 3 // 4)))
 def place(h, x, y, w, t):  # what can be seen of it comes there
     s = win(h); e = s and same_window(h, s.pid)
     if not e: return
-    if lively := get(app(s.pid), 'AXEnhancedUserInterface') is True: put(app(s.pid), 'AXEnhancedUserInterface', False)  # with it on a window slides to its place, and the next step comes too early
+    if lively := got(app(s.pid), 'AXEnhancedUserInterface') is True: put(app(s.pid), 'AXEnhancedUserInterface', False)  # with it on a window slides to its place, and the next step comes too early
     for _ in range(3):
         put(e, 'AXSize', Size(w, t)); put(e, 'AXPosition', Point(x, y)); put(e, 'AXSize', Size(w, t)); end = time.monotonic() + .25
         while time.monotonic() < end and (r := one(h)) and sum(abs(a - b) for a, b in zip(r[3], (x, y, w, t))) > 2: time.sleep(.01)
@@ -294,7 +333,7 @@ def screen(): a = screens(); x, y = min(s[0] for s in a), min(s[1] for s in a); 
 SIZE = [0, 0]; ROOMS = [0.0, []]
 def rooms():  # of each screen the part between the menu bar and the Dock
     if time.monotonic() - ROOMS[0] > 1:
-        kit(); H = screens()[0][3]; out = []
+        needs(); H = screens()[0][3]; out = []
         with pool():
             a = msg('NSScreen', 'screens'); all_ = [msg(a, 'objectAtIndex:', i, t=(ULONG,)) for i in range(msg(a, 'count', r=ULONG) or 0)]
             for s in all_: v = msg(s, 'visibleFrame', r=Rect); f = msg(s, 'frame', r=Rect); out.append(((int(f.x), int(H - f.y - f.h), int(f.w), int(f.h)), (int(v.x), int(H - v.y - v.h), int(v.w), int(v.h))))
@@ -394,7 +433,7 @@ def send(events):
 FN = {122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90, 114, 115, 116, 117, 119, 121}  # these come with the sign of the fn key, the arrows and the block of numbers with another one. Not to be read from the event: it remembers the key before, and Cmd+C with fn is no Cmd+C
 MEDIA = {1000: 0, 1001: 1, 1002: 7, 1003: 16, 1004: 17, 1005: 18}  # keys that are none: louder, quieter, mute, play, next, back
 def media(k, down):  # they go to the system as an event of their own
-    kit()
+    needs()
     with pool():
         e = msg('NSEvent', 'otherEventWithType:location:modifierFlags:timestamp:windowNumber:context:subtype:data1:data2:', 14, Point(0, 0), 0xa00 if down else 0xb00, 0.0, 0, None, 8, k << 16 | (0xa00 if down else 0xb00), -1, t=(ULONG, Point, ULONG, REAL, LONG, PTR, C.c_short, LONG, LONG)); q = e and msg(e, 'CGEvent'); q and CG.CGEventPost(0, q)
 CODES = {'return': 36, 'enter': 36, 'tab': 48, 'escape': 53, 'esc': 53, 'space': 49, 'backspace': 51, 'delete': 117, 'del': 117, 'forwarddelete': 117, 'insert': 114, 'help': 114, 'home': 115, 'end': 119, 'pageup': 116, 'pagedown': 121, 'left': 123, 'right': 124, 'down': 125, 'up': 126, 'apps': 110, 'menu': 110, 'capslock': 57, 'printscreen': 105, 'scrolllock': 107, 'pause': 113, 'numlock': 71, 'fn': 63, 'ctrl': 59, 'control': 59, 'shift': 56, 'alt': 58, 'option': 58, 'altgr': 58, 'cmd': 55, 'command': 55, 'win': 55, 'windows': 55, 'super': 55,
@@ -427,6 +466,9 @@ def layout(ch, plain=False):  # (the key a sign lies on, shift, alt). PLAIN: as 
     learn(); return KEYS.get(ch) or ((LATIN[ch.lower()], 0, 0) if ch.lower() in LATIN and (plain or not KEYS) else None)
 def held(): return {i for i in range(128) if CG.CGEventSourceKeyState(1, i)} - {57}
 def capsed(): return bool(CG.CGEventSourceFlagsState(1) & 0x10000)
+def corrects():  # is the cursor in a text of macOS itself? What is typed there the system corrects: a capital at the beginning, the quotes, whole words. What is pasted stays as it is. Put in from outside it would stay too, but then macOS 26 freezes the program at the next Cmd+S
+    try: e = focused()[0]; role, sub = e and several(e, ('AXRole', 'AXSubrole')) or (None, None); return role in ('AXTextArea', 'AXTextField', 'AXComboBox') and sub != 'AXSecureTextField' and can_put(e, 'AXSelectedText') and not truly_has(e, 'AXDOMIdentifier')
+    except TimeoutError: return False
 def write(text, gap, look, taken):  # signs, as they are. LOOK(n): before every tenth, whether to go on
     row = []
     for n, ch in enumerate(text):
@@ -480,7 +522,7 @@ def picture(h):  # (width, height, BGRX) of a window, also when something lies o
 # ---- the clipboard
 CONCEALED = 'org.nspasteboard.ConcealedType'; SECRETLY = {CONCEALED: b'', 'org.nspasteboard.TransientType': b''}  # what only passes through stays out of the history that some programs keep
 PLAIN, FILE = 'public.utf8-plain-text', 'public.file-url'; WORDS = 'UTF8_STRING'  # under this name the other files look for the text
-def desk(): kit(); return msg('NSPasteboard', 'generalPasteboard')
+def desk(): needs(); return msg('NSPasteboard', 'generalPasteboard')
 def number():  # goes up whenever something is copied
     with pool(): return msg(desk(), 'changeCount', r=LONG)
 def listed(p): return [msg(p, 'objectAtIndex:', i, t=(ULONG,)) for i in range(msg(p, 'count', r=ULONG) or 0)] if p else []
@@ -587,7 +629,7 @@ def last_crash(name, secs):  # (when, in which file, which mistake)
 # ---- programs that can be started
 FOLDERS = ['/Applications', '~/Applications', '/System/Applications', '/System/Library/CoreServices']
 def apps():  # [(name, its folder)], each under the name of its file and the one a person sees
-    out, seen = [], set(); kit(); boss = msg('NSFileManager', 'defaultManager')
+    out, seen = [], set(); needs(); boss = msg('NSFileManager', 'defaultManager')
     def add(p):
         n = os.path.basename(p)[:-4]
         if n in seen: return
@@ -623,14 +665,37 @@ def unproven(p):  # does the system still ask before it lets this program start?
     try: return n > 0 and not int(b.value.split(b';')[0], 16) & 0x40
     except ValueError: return False
 def asked_first():  # its question, and what can be answered. Before that it shows a bar for as long as it looks through the program, with nothing but a button to stop it
-    names = lambda e, deep=2: [n for k in get(e, 'AXChildren') or [] for n in ([get(k, 'AXTitle')] if get(k, 'AXRole') == 'AXButton' else names(k, deep - 1) if deep else []) if n]
     for s in stack():
-        if s.app == 'coreservicesuiagent' and s.kind in ('dialog', 'window') and (e := same_window(s.h, s.pid, s.box)) and len(b := names(e)) > 1: return s.title, b
+        try:
+            if s.app == 'coreservicesuiagent' and s.kind in ('dialog', 'window') and (e := same_window(s.h, s.pid, s.box)) and len(b := buttons(e)) > 1: return s.title, b
+        except TimeoutError: pass  # it is only just coming up
 def thing(x):  # an address, or what lies on the disk. None: an option, or a word
     if re.match(r'\w[\w+.-]+:', x): return x
     f = os.path.abspath(os.path.expanduser(x)); return f if os.path.exists(f) else None
-def start(what, args=()):  # a program, a file, a folder or an address
+SAID = {}  # a program that was started here by its file -> (the file with its words, itself)
+def run(a):  # its number. The first of what it says is kept, to tell why it has ended. Not through a line to pc itself: that would break when pc goes to sleep, and take the program along
+    f = os.path.join(tempfile.gettempdir(), f'pc-said-{time.time_ns()}'); ear = subprocess.Popen(['sh', '-c', 'umask 77; head -c 20000 >"$0"; exec cat >/dev/null', f], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    try: p = subprocess.Popen(a, stdin=subprocess.DEVNULL, stdout=ear.stdin, stderr=ear.stdin, start_new_session=True, close_fds=True)
+    finally: ear.stdin.close()
+    SAID[p.pid] = f, p; return p.pid
+def last_words(p):
+    try: f, _ = SAID.pop(p); l = [x.strip() for x in open(f, errors='replace') if x.strip()]; os.unlink(f); return ' | '.join(l[-4:])[-500:]
+    except (OSError, KeyError): return ''
+def held_up(p):  # why a program that was started here shows nothing. 'password': the system asks the person for the one of an administrator. (how it ended, its last words) when it runs no more. None: nothing is wrong yet
+    q = SAID.get(p, ('', None))[1]
+    if q and q.poll() is not None: return q.poll(), last_words(p)
+    return 'password' if q and q.args[0] == 'osascript' and any(s.app == 'securityagent' for s in stack()) else None
+def free_rights(): return os.getuid() == 0 or subprocess.run(['sudo', '-n', 'true'], stdin=subprocess.DEVNULL, capture_output=True).returncode == 0  # may this person do what an administrator does without being asked for the password?
+def as_root(a):  # the same, with the rights of an administrator and with his own folder for what it keeps. Without free rights the system asks the person
+    return a if os.getuid() == 0 else ['sudo', '-n', '-H', *a] if free_rights() else ['osascript', '-e', f'do shell script {json.dumps(shlex.join(a), ensure_ascii=False)} with prompt "An agent works on this computer through pc and needs the rights of an administrator." with administrator privileges']
+def admin(on):  # from now on sudo asks nobody for a password. The system itself asks for it once more to allow that. What it said when it did not work. The windows of the system (its settings, an installer) go on asking the person
+    import pwd; me = pwd.getpwuid(os.getuid()).pw_name; f = '/etc/sudoers.d/pc-' + re.sub(r'\W', '_', me)
+    if not re.fullmatch(r'[A-Za-z_][\w.-]*', me): return f'the name {me!r} cannot be written into the rules'
+    do_ = f"""set -e; t=$(mktemp); trap 'rm -f "$t"' EXIT; echo '{me} ALL=(ALL:ALL) NOPASSWD: ALL' >"$t"; /usr/sbin/visudo -cqf "$t"; install -m 440 -o root -g wheel "$t" {f}""" if on else f'rm -f {f}'
+    r = subprocess.run(as_root(['sh', '-c', do_]), stdin=subprocess.DEVNULL, capture_output=True, text=True); return '' if not r.returncode else (r.stderr or r.stdout).strip()[-300:] or f'it ended with {r.returncode}'
+def start(what, args=(), root=False):  # a program, a file, a folder or an address. ROOT: with the rights of an administrator
     args = [*args]; what = os.path.expanduser(what) if what.startswith('~') else what
+    if root: return run(as_root([inside_of(what) if what.endswith('.app') else what, *args]))  # not through the system's own way of starting, which knows only this person
     if what.endswith('.app') and os.path.isdir(what):
         f = os.path.realpath(inside_of(what)); mine = lambda: [p for p in everybody() if file(p) == f]; was = mine()
         things = [thing(x) for x in args]; more = args if None in things else []  # files and addresses are told to the program, also to one that is running. Options only count when it starts
@@ -642,7 +707,7 @@ def start(what, args=()):  # a program, a file, a folder or an address
             if c: raise OSError(r.stderr.read().strip()[:200] or 'the system refused')
             if new_ and (q := asked_first()): raise OSError(f'the system asks first: "{q[0]}" Answer it if that is what is wanted, and it goes on by itself: pc click coreservicesuiagent {" | ".join(q[1])}')
             if (n := [p for p in mine() if p not in was]) and (not new_ or any(s.pid in n for s in stack())): return n[0]
-            if c == 0 and was: return was[-1]
+            if c == 0 and was: return 0  # it was running already: nobody waits for a new process
             if c == 0 and time.monotonic() - t > (55 if new_ else 3): return 0
             time.sleep(.03)
         raise OSError(NOT_YET)
@@ -650,7 +715,7 @@ def start(what, args=()):  # a program, a file, a folder or an address
         try: r = subprocess.run(['open', what, *(['--args', *args] if args else [])], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=20)
         except subprocess.TimeoutExpired: raise OSError(NOT_YET) from None
         r.returncode and refuse(r.stderr); return 0
-    return subprocess.Popen([what, *args], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True).pid
+    return run([what, *args])
 def refuse(t): raise (FileNotFoundError if 'does not exist' in t or 'nable to find' in t else OSError)(t.strip()[:200])
 def made_of_chromium(p): return any(glob.glob(os.path.join(p, 'Contents/Frameworks', n)) for n in ('Electron Framework.framework', '*Chrome Framework.framework', '*Chromium Framework.framework', 'Microsoft Edge Framework.framework', 'Brave Browser Framework.framework', 'Vivaldi Framework.framework'))
 def script(t):
@@ -671,7 +736,7 @@ def missing():  # what pc check says about the parts of this system that it stan
     who = answerable(); at_ = lambda page: f'switch on "{who}" in System Settings, Privacy & Security, {page}, then start {who} again'; out = []; say = lambda what, ok, else_: out.append(f'{what}: ok' if ok else f'{what}: NOT working, {else_}')
     a = bool(AX.AXIsProcessTrusted()); p = bool(CG.CGPreflightScreenCaptureAccess() & 1)
     if not a:
-        with pool(): kit(); AX.AXIsProcessTrustedWithOptions(msg('NSDictionary', 'dictionaryWithObject:forKey:', YES, cs('AXTrustedCheckOptionPrompt')))
+        with pool(): needs(); AX.AXIsProcessTrustedWithOptions(msg('NSDictionary', 'dictionaryWithObject:forKey:', YES, cs('AXTrustedCheckOptionPrompt')))
     elif not p: CG.CGRequestScreenCaptureAccess()  # one question at a time
     say('controls of programs, mouse and keys', a, at_('Accessibility')); say('pictures of the screen', p, at_('Screen & System Audio Recording')); return out
 
@@ -681,7 +746,7 @@ def eastern():  # which of the scripts of the East the person reads: the reader 
     a = [str(x) for x in pref('AppleLanguages', 'NSGlobalDomain') or pref('AppleLanguages', '.GlobalPreferences') or []]; return next(({'zh': 'zh-Hant' if re.search('Hant|TW|HK', x) else 'zh-Hans', 'ja': 'ja-JP', 'ko': 'ko-KR'}[x[:2]] for x in a if x[:2] in ('zh', 'ja', 'ko')), None)
 def read(g):  # the lines of text in a gray picture, each as [(word, x, y, width, height)]
     if min(g.size) < 4 or (e := g.getextrema())[1] - e[0] < 12: return []  # nothing at all is written there
-    kit('Vision'); W, H = g.size; b = C.create_string_buffer(g.tobytes(), W * H); s = CG.CGColorSpaceCreateDeviceGray(); c = CG.CGBitmapContextCreate(b, W, H, 8, W, s, 0); im = CG.CGBitmapContextCreateImage(c); east = eastern()
+    needs('Vision'); W, H = g.size; b = C.create_string_buffer(g.tobytes(), W * H); s = CG.CGColorSpaceCreateDeviceGray(); c = CG.CGBitmapContextCreate(b, W, H, 8, W, s, 0); im = CG.CGBitmapContextCreateImage(c); east = eastern()
     try:
         with ONE_READER, pool():
             got = seen_in(im, W, H, ['en-US'])
@@ -755,13 +820,21 @@ def stands_in(kids, deep=4):  # what is written in a cell or a row, with its pla
         if deep and below: a, b = stands_in(below, deep - 1); out += a; fold = b if fold is None else fold
     return out, fold
 def number_as(v): return None if v is None or isinstance(v, (str, bool, El, tuple, list)) else str(v) if isinstance(v, Day) else str(int(v)) if v == int(v) else repr(round(v, 6))
-def dated(e):  # the date that this is a part of
+def dated(e):  # the date in Safari or Firefox that this is a part of
     for _ in range(4):
         e = get(e, 'AXParent')
         if not isinstance(e, El): return None
-        if get(e, 'AXRole') == 'AXDateTimeArea': return e
+        if (r := get(e, 'AXRole')) == 'AXDateTimeArea' or r == 'AXGroup' and sum(get(k, 'AXRole') == 'AXIncrementor' for k in get(e, 'AXChildren') or ()) > 1: return e
 def date_parts(e, deep=3): return [q for k in get(e, 'AXChildren') or [] for q in ([k] if get(k, 'AXRole') == 'AXIncrementor' else date_parts(k, deep - 1) if deep else [])]
-SOME = 300; PARTS = {'month': 12, 'day': 31, 'year': 275760, 'hour': 23, 'minutes': 59, 'seconds': 59}
+PARTS = {'month': 12, 'day': 31, 'year': 275760, 'hour': 23, 'hours': 23, 'minutes': 59, 'seconds': 59}
+@functools.cache
+def date_words():  # what Safari calls these parts, for each language: {its word: how far that part goes}
+    import plistlib; out = []
+    for f in glob.glob('/System/Library/Frameworks/WebKit.framework/Versions/A/Frameworks/WebCore.framework/Versions/A/Resources/*.lproj/Localizable.strings'):
+        try: t = plistlib.load(open(f, 'rb')); out.append({t[k].lower(): n for k, n in PARTS.items() if k in t})
+        except (OSError, ValueError, AttributeError, plistlib.InvalidFileException): pass
+    return out
+SOME = 300
 def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
     """What these elements are: [(node or None, [what lies in it])]. A node has the words of pc; what has no size is left out, but for MENUS."""
     end = time.monotonic() + secs; patience(min(secs, 1.5)); out = []
@@ -786,25 +859,28 @@ def tell(e, full, menus):
     if role == 'AXImage' and chosen is not None and f.role in ('list', 'group', 'listbox', 'outline'): k = 'option'  # a file in a window of the Finder
     if role == 'AXRow' and sub != 'AXOutlineRow': k = 'option' if sum(1 for q in kids if (z := raw(q, True)) and z[0] == 'AXCell') == 1 else 'row'
     if role == 'AXCell' and f.role in ('option', 'treeitem'): k = 'group'
+    date_ = role == 'AXGroup' and dom is not None and len(kids) > 1 and (z := raw(kids[0], True)) and z[0] == 'AXIncrementor' and (z := several(kids[0], ('AXMaxValue', 'AXValueDescription'))) and z[0] is None and isinstance(z[1], str)
+    if date_: k = 'textfield'  # to Firefox a date is a group, and no part of it says how far it goes
     if k in ('treeitem', 'cell', 'option', 'row') and not name:
         got, fold = stands_in(kids); parts = [p for p, _ in got]; name = ' '.join(parts[:1] if k in ('treeitem', 'option') else parts)[:2048] if k != 'row' else ''
         if k == 'treeitem' and got and got[0][1][2] > 0: box_ = tuple(map(int, got[0][1]))
     if k == 'statictext': name = tidy(value) if isinstance(value, str) and value else name or tidy(says)
     if not name and k != 'statictext': name = NAMES.get(sub) or tidy(says)
-    if not name and isinstance(label, El) and k not in ('window', 'dialog', 'group', 'document'):
+    if not name and isinstance(label, El) and k not in ('window', 'dialog', 'group', 'document', 'menu'):  # a menu would be called like the word it hangs from
         z = several(label, ('AXValue', 'AXTitle', 'AXDescription')) or (); name = next((tidy(q) for q in z if tidy(q)), '').rstrip(':')
     secret = sub == 'AXSecureTextField'
-    if k == 'textfield': text_ = '' if secret else str(value).removeprefix('1970-01-01 ') if isinstance(value, Day) else value if isinstance(value, str) else ''; name = name or tidy(hint) or tidy(help_)
+    if k == 'textfield': text_ = '' if secret else str(value).removeprefix('1970-01-01 ') if isinstance(value, Day) else value if isinstance(value, str) else ''; name = name or tidy(hint) or tidy(help_) or ('Search' if sub == 'AXSearchField' else '')
     elif k == 'combobox': text_ = value if isinstance(value, str) else ''
     elif k in ('slider', 'incrementor', 'progressbar', 'scrollbar'): text_ = number_as(value) or ''
     elif k == 'document': text_ = get(e, 'AXURL') or ''
     if k in ('button', 'menubutton', 'checkbox', 'switch', 'radiobutton', 'image') and not name: name = tidy(help_) if k != 'image' else ''
     if f.text and k in ('statictext', 'group') and (k == 'group' and not name or name in f.text): name = ''  # only a piece of the text of the field it lies in
-    if k == 'incrementor' or k == 'slider' and full: z = several(e, ('AXMaxValue', 'AXValueDescription')) or (None, None); more['most'] = z[0] if isinstance(z[0], (int, float)) and abs(z[0]) < 1e15 else None; k == 'incrementor' and isinstance(z[1], str) and z[1] and not z[1].isdigit() and (text_ := z[1] if text_ != '0' else '')
-    if k == 'incrementor' and more['most'] is None and (up := dated(e)):  # WebKit says of no part of a date how far it goes
-        more['most'] = PARTS.get((name or '').lower(), 2 if not name else None)
-        if more['most'] == 23 and any(not get(q, 'AXDescription') for q in date_parts(up)): more['most'] = 12  # before noon and after it is a part of its own
-    parts = date_parts(e) if role == 'AXDateTimeArea' and dom is not None else []
+    if k == 'incrementor' or k == 'slider' and full: z = several(e, ('AXMaxValue', 'AXValueDescription')) or (None, None); more['most'] = z[0] if isinstance(z[0], (int, float)) and abs(z[0]) < 1e15 else None; k == 'incrementor' and isinstance(z[1], str) and z[1] and (not text_ or not z[1].isdigit()) and (text_ := z[1] if text_ != '0' else '')
+    if k == 'incrementor' and more['most'] is None and (up := dated(e)):  # WebKit and Firefox say of no part of a date how far it goes
+        half = lambda t: '' if '/' in t else t.lower(); names = {half(tidy(get(q, 'AXDescription'))) for q in date_parts(up)}; more['most'] = next((w[name.lower()] for some in (lambda: (PARTS,), date_words) for w in some() if names - {''} <= w.keys()), None) if half(name) else 2  # the half of the day has no name in Safari, and is AM/PM in Firefox
+        if not name: text_ = tidy(z[1])
+        if more['most'] == 23 and '' in names: more['most'] = 12  # before noon and after it is a part of its own
+    parts = date_parts(e) if dom is not None and (role == 'AXDateTimeArea' or date_) else []
     if parts and any(get(q, 'AXValue') in (0, None) for q in parts[:3]): text_ = ''  # it says today when nothing is in it
     edit = k == 'textfield' and (secret or bool(parts) or can_put(e, 'AXValue')); num = value if isinstance(value, (int, float)) and not isinstance(value, Day) else None
     if role == 'AXDisclosureTriangle': fold = bool(num)
@@ -827,25 +903,44 @@ def tell(e, full, menus):
     if role == 'AXScrollArea' or k == 'scrollbar': add('Scroll')
     if k not in ('window', 'dialog', 'menubar'): add('ScrollTo')
     if k in ('textfield', 'button', 'checkbox', 'radiobutton', 'combobox', 'slider', 'incrementor', 'link', 'switch', 'menubutton', 'table', 'outline', 'listbox', 'list'): add('SetFocus')
-    node = {'role': k, 'name': name[:2048] or None, 'value': text_[:2048] or None, 'states': states, 'bounds': dict(zip(('x', 'y', 'width', 'height'), box_)) if not nowhere else {'x': 0, 'y': 0, 'width': 0, 'height': 0}, 'available_actions': can, 'aid': 'RootWebArea' if role == 'AXWebArea' else tidy(dom) or tidy(aid) or None, 'cls': '49' if role == 'AXScrollArea' else cls_, 'ifs': (), 'n': len(kids), **more}
+    hollow = not (kids or name or text_) and (role == 'AXWebArea' or role == 'AXScrollArea' and dom is None and w > 200 and t > 200) and AWAKE.get(process_of(e))  # where the page of a browser will be: for some ten ms after another tab has come to the front there is nothing in it
+    if hollow: k = 'document'; add('Click')
+    node = {'role': k, 'name': name[:2048] or None, 'value': text_[:2048] or None, 'states': states, 'bounds': dict(zip(('x', 'y', 'width', 'height'), box_)) if not nowhere else {'x': 0, 'y': 0, 'width': 0, 'height': 0}, 'available_actions': can, 'aid': 'RootWebArea' if role == 'AXWebArea' or hollow else tidy(dom) or tidy(aid) or None, 'cls': '49' if role == 'AXScrollArea' else '12' if parts else cls_, 'ifs': (), 'n': len(kids), **more}
     if k in ('statictext', 'slider', 'progressbar', 'scrollbar', 'separator') and role != 'AXHeading' or k == 'button' and len(kids) > 8 or k == 'combobox' and not menus or k == 'textfield' and role == 'AXTextField' and dom is not None and not any((raw(q, True) or [''])[0] in ('AXIncrementor', 'AXButton', 'AXDateField') for q in kids[:3]): kids = []
     if len(kids) > SOME: node['long'] = True
     inner = both(f.clip, box_ if role in CLIPS[:2] else open_side(box_)) if role in CLIPS and not nowhere else f.clip; piece = text_ if k == 'textfield' else f.text; len(CAME) > 60000 and CAME.clear()
     for q in kids[:SOME]: CAME[q] = From(k, inner, k in ('row', 'option', 'treeitem') and chosen is True, piece)
     return node, kids
 def shortcut(sign, mods, virtual, glyph):  # as it is pressed: Cmd+Shift+S
-    names = {51: 'Backspace', 117: 'Delete', 36: 'Return', 48: 'Tab', 53: 'Escape', 49: 'Space', 123: 'Left', 124: 'Right', 125: 'Down', 126: 'Up', 115: 'Home', 119: 'End', 116: 'PageUp', 121: 'PageDown', **{CODES[f'f{i}']: f'F{i}' for i in range(1, 21)}}; k = tidy(sign).upper() if isinstance(sign, str) and tidy(sign) else names.get(virtual, '') if isinstance(virtual, int) else ''
-    if not k: return ''
-    m = mods if isinstance(mods, int) else 0; return '+'.join([*(n for n, on in (('Control', m & 4), ('Alt', m & 2), ('Shift', m & 1), ('Cmd', not m & 8)) if on), k])
+    names = {51: 'Backspace', 117: 'Delete', 36: 'Return', 48: 'Tab', 53: 'Escape', 49: 'Space', 123: 'Left', 124: 'Right', 125: 'Down', 126: 'Up', 115: 'Home', 119: 'End', 116: 'PageUp', 121: 'PageDown', **{CODES[f'f{i}']: f'F{i}' for i in range(1, 21)}}; k = names.get(virtual) or ('Space' if sign == ' ' else tidy(sign).upper()); m = mods if isinstance(mods, int) else 0
+    if not k or not k.isprintable() or glyph == 28 or m & 24 == 24: return ''  # a key that few keyboards have, or one with fn: that one goes by its name
+    return '+'.join([*(n for n, on in (('Control', m & 4), ('Alt', m & 2), ('Shift', m & 1), ('Cmd', not m & 8)) if on), k])
+MENU_ = tuple('AX' + n for n in 'Title Children MenuItemCmdChar MenuItemCmdModifiers MenuItemCmdVirtualKey MenuItemCmdGlyph'.split())
+def menus(h, secs=8):  # all that is in the menus of a program, without opening them: [(word, [what is below])]. Behind a tab its keys. One question for each entry: one that has only just started takes long for every answer
+    end = time.monotonic() + secs; patience(2)
+    def sure(f, *a):
+        while True:
+            try: return f(*a)
+            except TimeoutError:
+                if time.monotonic() > end: raise
+    def below(ms, deep):  # MS: the menu itself, which has no name
+        out = []
+        for k in [k for m in ms for k in sure(get, m, 'AXChildren') or []]:
+            if time.monotonic() > end: break
+            t, more, *z = sure(several, k, MENU_) or [None] * 6
+            if t := tidy(t): keys = shortcut(*z); out.append((t + (f'\t{keys}' if keys else ''), below(more, deep - 1) if more and deep else []))
+        return out
+    try: top = [sure(several, e, MENU_[:2]) for e in sure(get, sure(get, app(pid(h)), 'AXMenuBar'), 'AXChildren') or []]; return [(tidy(v[0]), below(v[1] or [], 4)) for v in top if v and tidy(v[0])]
+    except TimeoutError: return []
 class Said:  # a control that is none: the little explanation, which tells nothing of itself. Its words belong to the thing under the pointer
     def __init__(s, text, b): s.text, s.b = text, b
     def node(s): return {'role': 'tooltip', 'name': s.text, 'value': None, 'states': [], 'bounds': dict(zip(('x', 'y', 'width', 'height'), s.b)), 'available_actions': [], 'aid': None, 'cls': 'AXHelpTag', 'ifs': (), 'n': 0}, []
 def listening(): return True  # programs tell of their controls whenever they are asked. Only what is built on Chromium wants to be told that somebody will (awake)
-AWAKE = {}
+AWAKE = {}  # a program that was asked -> is it built on Chromium?
 def awake(p):
-    if AWAKE.get(p): return
-    len(AWAKE) > 300 and AWAKE.clear(); AWAKE[p] = True; f = file(p); m = re.match(r'.*?\.app(?=/)', f)
-    if m and made_of_chromium(m[0]): put(app(p), 'AXManualAccessibility', True) or put(app(p), 'AXEnhancedUserInterface', True)
+    if p in AWAKE: return
+    len(AWAKE) > 300 and AWAKE.clear(); m = re.match(r'.*?\.app(?=/)', file(p)); AWAKE[p] = bool(m and made_of_chromium(m[0]))
+    if AWAKE[p]: put(app(p), 'AXManualAccessibility', True) or put(app(p), 'AXEnhancedUserInterface', True)
 def tops(h, secs=2.0):  # the control that is this window, and the menu bar of its program behind it
     s = win(h)
     if not s: return []
@@ -899,6 +994,13 @@ def in_sight(e, off, secs):  # of a list with very many entries those that can b
     f = whence(e); k = kind_(*(several(e, ('AXRole', 'AXSubrole')) or (None, None))[:2]); b = box(e); inner = both(f.clip, b) if b else f.clip
     for q in kids: CAME[q] = From(k, inner, False, '')
     return kids
+def all_in(e, secs=1.0): return [k for k in get(e, 'AXChildren') or [] if isinstance(k, El)]  # also of a long one, of which look() shows only what is in sight
+def named_in(e, secs=1.5, most=6000):  # [(element, its name)]: all that lies in a long list, seen or not
+    end = time.monotonic() + secs; out = []
+    for k in (get(e, 'AXRows') or all_in(e))[:most]:
+        if time.monotonic() > end: break
+        if n := ' '.join(t for t, _ in stands_in([k])[0]): out.append((k, n))
+    return out
 def focused():  # (the control with the cursor, its window)
     h = front(); p = pid(h) if h else front_process()
     if not p: return None, h
@@ -922,7 +1024,7 @@ def text(e, most=200000):  # all the text in it. None: it has none, or keeps it 
             elif q and d < 12: level += [(x, d + 1) for x in reversed(q[11] or [])]
         return '\n'.join(x for x in out if x)[:most] if out else None
     if isinstance(value, str): return value[:most]
-    return number_as(value) if role in ('AXSlider', 'AXIncrementor', 'AXDateTimeArea', 'AXProgressIndicator') else '' if role in ('AXTextField', 'AXTextArea', 'AXComboBox') else None
+    return number_as(value) or role == 'AXIncrementor' and get(e, 'AXValueDescription') or None if role in ('AXSlider', 'AXIncrementor', 'AXDateTimeArea', 'AXProgressIndicator') else '' if role in ('AXTextField', 'AXTextArea', 'AXComboBox') else None
 def get_raw(e, n): v = PTR(); return v.value if not AX.AXUIElementCopyAttributeValue(e, cs(n), byref(v)) else None
 def when(t):  # '2027-03-14 09:30' as a moment
     m = re.match(r'(\d{4})-(\d\d?)-(\d\d?)(?:[T ](\d\d?):(\d\d))?', t); return Day(time.mktime((*map(int, m.groups()[:3]), int(m[4] or 0), int(m[5] or 0), 0, 0, 0, -1))) if m else None
@@ -930,7 +1032,10 @@ def act(e, what, value=None):  # False: that control cannot do this
     if not isinstance(e, El): return False
     patience(.6); v = several(e, ('AXRole', 'AXSubrole', 'AXValue', 'AXExpanded')) or [None] * 4; role = v[0]; row = role == 'AXRow'
     if what == 'focus': return put(e, 'AXFocused', True)
-    if what == 'show': return 'AXScrollToVisible' in actions(e) and do(e, 'AXScrollToVisible') or reveal(e)
+    if what == 'show':
+        end = time.monotonic() + .6
+        while role == 'AXMenuItem' and not (box(e) or (0, 0, 0))[2] and time.monotonic() < end: time.sleep(.01)  # the menu it lies in is only just opening
+        return 'AXScrollToVisible' in actions(e) and do(e, 'AXScrollToVisible') or reveal(e)
     if what == 'set':
         if isinstance(v[2], Day): d = when(value); return bool(d) and can_put(e, 'AXValue') and put(e, 'AXValue', d)
         if isinstance(v[2], (int, float)) and not isinstance(v[2], bool):
@@ -942,6 +1047,9 @@ def act(e, what, value=None):  # False: that control cannot do this
                     if isinstance(q := get(e, 'AXValue'), (int, float)) and abs(q - n) < 1e-6: return True
                     time.sleep(.01)
             return get(e, 'AXValue') != v[2] or stepped(e, n)  # it only stops at certain places, or takes nothing but steps
+        if role in ('AXTextArea', 'AXTextField', 'AXComboBox') and not truly_has(e, 'AXDOMIdentifier'):  # of macOS itself
+            if role == 'AXTextArea': return False  # see corrects(): there it is typed or pasted
+            put(e, 'AXFocused', True)  # and a field to search in hears of it only when the cursor is in it
         return put(e, 'AXValue', value)
     if what == 'back': return False  # a list that has slid sideways: only the wheel brings it back
     if what == 'select':
@@ -955,7 +1063,7 @@ def act(e, what, value=None):  # False: that control cannot do this
         if isinstance(v[3], bool): return v[3] == on or put(e, 'AXExpanded', on) or do(e, 'AXPress')
         return do(e, 'AXShowMenu') or do(e, 'AXPress') if on else do(e, 'AXCancel')
     if what == 'press':
-        can = actions(e); n = next((n for n in ('AXPress', 'AXPick', 'AXConfirm') if n in can), None); return do(e, n) if n else chosen_(e)  # what can only be opened (a file) is chosen, as with the mouse
+        can = actions(e); n = next((n for n in ('AXPress', 'AXPick', 'AXConfirm') if n in can), None); return do(e, n) if n and not (role == 'AXStaticText' and (up_ := parent(e)) and get(up_, 'AXRole') == 'AXList') else chosen_(e)  # what can only be opened (a file) is chosen, as with the mouse
     return False
 def stepped(e, n):  # to a number in steps: Chromium's sliders say yes to a value and stay where they are
     a, low, high = (several(e, ('AXValue', 'AXMinValue', 'AXMaxValue')) or [None] * 3)[:3]; way = 'AXIncrement' if isinstance(a, (int, float)) and n > a else 'AXDecrement'
@@ -973,7 +1081,11 @@ def stepped(e, n):  # to a number in steps: Chromium's sliders say yes to a valu
     while not near() and time.monotonic() < end: time.sleep(.01)
     return near()
 def chosen_(e):  # this one and no other. A slow program says too late that it has done it: then it is looked at
-    up_ = parent(e); names = ('AXSelectedRows', 'AXSelectedChildren'); was = [x for n in names for x in get(up_, n) or [] if x != e] if up_ else []
+    up_ = parent(e); names = ('AXSelectedRows', 'AXSelectedChildren')
+    if up_ and 'AXPress' in actions(e) and get(up_, 'AXRole') == 'AXList' and not can_put(e, 'AXSelected'):  # a list on a page in Chromium: each press turns one entry on or off
+        for x in (get(up_, 'AXChildren') or [])[:SOME]: x != e and get(x, 'AXSelected') is True and do(x, 'AXPress')
+        return get(e, 'AXSelected') is True or do(e, 'AXPress')
+    was = [x for n in names for x in get(up_, n) or [] if x != e] if up_ else []
     done = bool(up_) and any(put(up_, n, [e]) for n in names) or put(e, 'AXSelected', True) or get(e, 'AXSelected') is True
     if done: [put(x, 'AXSelected', False) for x in was if get(x, 'AXSelected') is True]
     return done
@@ -982,8 +1094,8 @@ def one_of_several(h, x, y):  # in the Finder: is something chosen already at th
     e = at(x, y, h)
     for _ in range(4):
         if not isinstance(e, El): return False
-        if get(e, 'AXSelected') is True: return True
-        e = get(e, 'AXParent')
+        if got(e, 'AXSelected') is True: return True
+        e = got(e, 'AXParent')
     return False
 def reveal(e):  # what lies outside of the part that can be seen: the bars of all that it lies in are moved until it can. How far it goes with the bar shows only when it is moved
     done = False; u = e
@@ -1003,7 +1115,7 @@ def reveal(e):  # what lies outside of the part that can be seen: the bars of al
                 far = c[i] + c[2 + i] / 2 - at_[i] - size[i] / 2; done = put(bar, 'AXValue', float(min(1, max(0, t + far * (t - v) / (b[i] - c[i])))))
         if role in ('AXWindow', 'AXSheet'): break
     return done
-def insert(e, words): return can_put(e, 'AXSelectedText') and put(e, 'AXSelectedText', words)
+def insert(e, words): return False  # see corrects(): what is put in from outside freezes the program at the next Cmd+S
 def marks(e, a, z): t = get(e, 'AXValue'); return isinstance(t, str) and (put(e, 'AXFocused', True) or True) and put(e, 'AXSelectedTextRange', Span(u16(t, a), u16(t[a:], z - a)))
 def cell(e, where=None, down=0, right=0):  # (row, column) of a cell, or what another one of its table holds
     v = several(e, ('AXRowIndexRange', 'AXColumnIndexRange')) or (None, None); t = e
