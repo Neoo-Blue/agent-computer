@@ -68,7 +68,7 @@ class Browser:
     def __init__(s, port=9222, path=None, secs=5, own=True, tabfile=None, dress=None):
         """PATH: of the browser itself, when it does not tell (a Chrome the person uses). OWN: every tab is ours; otherwise only those we have opened."""
         if not path: path = '/' + json.loads(web_get(f'http://127.0.0.1:{port}/json/version', secs=3))['webSocketDebuggerUrl'].split('/', 3)[3]
-        s.w = Wire(port, path, secs); s.n = 0; s.got, s.sessions, s.open, s.fresh, s.notes = {}, {}, {}, [], []; s.own, s.file, s.dress, s.tab, s.mine = own, tabfile, dress, None, set(); s.used = False; s.going = set(); s.blank, s.broken, s.falls, s.deaf = set(), {}, {}, set(); s.at, s.pulled = {}, None; s.loads, s.answer = {}, None; ALL.add(s); s.call('Target.setDiscoverTargets', discover=True)
+        s.w = Wire(port, path, secs); s.n = 0; s.got, s.sessions, s.open, s.fresh, s.notes = {}, {}, {}, [], []; s.own, s.file, s.dress, s.tab, s.mine = own, tabfile, dress, None, set(); s.used = False; s.going = set(); s.blank, s.broken, s.falls, s.deaf = set(), {}, {}, set(); s.at, s.pulled = {}, None; s.loads, s.answer, s.saved = {}, None, {}; ALL.add(s); s.call('Target.setDiscoverTargets', discover=True)
     def theirs(s): return {t for b in list(ALL) if b is not s for t in (*b.sessions, *b.mine)}  # the tabs of the others
     def call(s, method, session=None, secs=30, **params):
         STOP[0](); i = s.post(method, session, **params); begun = now(); end = begun + secs; looked = secs < 3
@@ -156,7 +156,7 @@ def web_get(url, headers=None, secs=20.0):
     with urlopen(Request(url, headers={'User-Agent': 'Mozilla/5.0', 'Accept-Encoding': 'identity', **(headers or {})}), timeout=secs) as r: return r.read().decode(r.headers.get_content_charset() or 'utf-8', 'replace')
 
 # ---- inside the page. What can be used on it, what it is called, and where it is; also in open shadow roots and in frames of the same site
-LIB = r'''(()=>{if(window.__pc&&window.__pc.v==18)return;const P=window.__pc={v:18,list:[]};
+LIB = r'''(()=>{if(window.__pc&&window.__pc.v==19)return;const P=window.__pc={v:19,list:[]};
 const norm=s=>(s||'').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\s+/g,' ').trim();P.norm=norm;
 P.ADS='ins.adsbygoogle,[data-google-query-id],[data-ad-client],[data-ad-slot],[id^=google_ads],[id^=div-gpt-ad],[id^=taboola-],[class*=ezoic-ad],#carbonads,iframe[src*="doubleclick.net"],iframe[src*="googlesyndication.com"],iframe[title="Advertisement" i],[aria-label="Advertisement" i]';
 P.all=function*(sel,root,dx,dy){root=root||document;dx=dx||0;dy=dy||0;const ads=[...root.querySelectorAll(P.ADS)];for(const e of root.querySelectorAll('*')){if(ads.length&&ads.some(a=>a.contains(e)))continue;if(e.matches(sel))yield[e,dx,dy];if(e.shadowRoot)yield*P.all(sel,e.shadowRoot,dx,dy);if(e.tagName=='IFRAME'||e.tagName=='FRAME'){let d=null;try{d=e.contentDocument}catch(x){}if(d){const r=e.getBoundingClientRect();yield*P.all(sel,d,dx+r.left+e.clientLeft,dy+r.top+e.clientTop)}}}};
@@ -213,7 +213,7 @@ for(let p=e.parentElement,k=0;p&&p!==document.body&&k<7&&!d;p=p.parentElement,k+
 P.offers=rx=>{const D=P.dialog(),o=[],flat=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]/gu,''),here=(location.host+location.pathname).split(/[./]/).map(flat).filter(x=>x.length>3),f=new Map(P.news().map(x=>[x.e,x.n])),add=(e,r,n)=>{let a=false;if(e.tagName=='A'&&e.href&&!e.hasAttribute('download'))a=!/^(#|javascript:|blob:|data:|$)/i.test(e.getAttribute('href')||'')&&e.href.split('#')[0]!==location.href.split('#')[0];
 P.list.push(e);o.push({i:P.list.length,role:r,name:n.slice(0,110),value:P.value(e),off:!!e.disabled||e.getAttribute('aria-disabled')=='true',self:here.includes(flat(n.replace(/^\s*(download|install|get)\s/i,''))),new:f.has(e),in:!!(D&&D.contains(e)),opts:e.tagName=='SELECT'?[...e.options].map(x=>norm(x.text)).slice(0,80):[],away:a})};P.list=[];
 for(const[e,t,u]of said()){if(u||f.has(e)||t.length>60||e.closest(P.USE)||getComputedStyle(e).cursor!='pointer')continue;add(e,'entry',t);f.delete(e)}
-for(const[e]of P.all(P.ANY))if(P.shown(e)&&P.can(e)){add(e,P.role(e),P.name(e));f.delete(e)}for(const[e,n]of f)if(!e.closest(P.USE))add(e,'entry',n);if(rx)for(const[e,n,d]of P.behind(rx)){const k=P.list.indexOf(d)+1;if(k)o.push({i:k,role:P.role(e),name:n.slice(0,110),value:'',off:false,self:false,new:false,in:!!(D&&D.contains(e)),opts:[],away:false,door:o[k-1].name,shut:o[k-1].away||o[k-1].off})}return{rows:o,open:!!D&&P.shuts(D),says:norm((D||{}).innerText||'').slice(0,600)+' '+[...P.news()].slice(0,30).map(x=>x.n).join(' ')}};
+for(const[e]of P.all(P.ANY))if(P.shown(e)&&P.can(e)){add(e,P.role(e),P.name(e));f.delete(e)}for(const[e,n]of f)if(!e.closest(P.USE))add(e,'entry',n);if(rx)for(const[e,n,d]of P.behind(rx)){const k=P.list.indexOf(d)+1;if(k)o.push({i:k,role:P.role(e),name:n.slice(0,110),value:'',off:false,self:false,new:false,in:!!(D&&D.contains(e)),opts:[],away:false,door:o[k-1].name,shut:o[k-1].away||o[k-1].off})}return{rows:o,open:!!D&&P.shuts(D),turns:[...P.all('progress,[role=progressbar],[aria-busy=true],[class*=spinner i],[class*=loader i]')].filter(([e])=>P.shown(e)&&e.getBoundingClientRect().width<innerWidth*.9).length,says:norm((D||{}).innerText||'').slice(0,600)+' '+[...P.news()].slice(0,30).map(x=>x.n).join(' ')}};
 P.state=()=>[location.href,document.title,(document.body||{}).innerText?document.body.innerText.length:0,document.querySelectorAll('*').length,!!document.querySelector('dialog[open],[role=dialog],[aria-modal=true]')];})()'''
 
 KEYS = {'enter': ('Enter', 13, '\r'), 'return': ('Enter', 13, '\r'), 'tab': ('Tab', 9, ''), 'escape': ('Escape', 27, ''), 'esc': ('Escape', 27, ''), 'backspace': ('Backspace', 8, ''), 'delete': ('Delete', 46, ''), 'space': (' ', 32, ' '), ' ': (' ', 32, ' '), 'arrowleft': ('ArrowLeft', 37, ''), 'arrowup': ('ArrowUp', 38, ''), 'arrowright': ('ArrowRight', 39, ''),
@@ -491,7 +491,7 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
         return v
     def save(path, *way, secs=60, over=False):  # what was made on this page goes into this file, in the kind that its ending says. Where that is done (Export, Download, a menu, a window with kinds) it finds by itself. WAY: names to go along first
         import pc_save as V
-        p, e = V.place(path, folder, over, Fail); stem = os.path.splitext(p)[0]; end = now() + secs; seen_ = set(); wrong = []; home = b.tab; away = b.theirs()  # what the page of another agent gives is not ours
+        p, e = V.place(path, folder, over or b.saved.get(os.path.normcase(in_folder(path)), 0) == (os.path.exists(in_folder(path)) and os.stat(in_folder(path)).st_mtime_ns), Fail); stem = os.path.splitext(p)[0]; end = now() + secs; seen_ = set(); wrong = []; home = b.tab; away = b.theirs()  # what the page of another agent gives is not ours
         def came(most):
             until = now() + most
             while True:
@@ -516,9 +516,9 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
             if b.tab != home and home in b.sessions: close_tab(); b.attach(home)
             elif b.tab == home: raw('history.back()'); wait_for_load(5)
         def right(f): k = os.path.splitext(f)[1][1:].lower(); return not e or not k or V.same_kind(k, e) or k == 'txt' and e in V.PLAIN or wrong.append(f)
-        last = [{}]
-        def offers(): last[0] = r = page(f'__pc.offers({json.dumps(V.FETCH.pattern)})'); return r['rows'], r['open']
-        def busy(): return bool(V.WORKS.search(last[0].get('says') or '')) and not any(r['in'] and not r['off'] and r['role'] != 'entry' and not V.OUT.fullmatch(V.bare(r['name'])) for r in last[0]['rows'])  # and does not ask for something at the same time
+        last = [{}, None]
+        def offers(): last[0] = r = page(f'__pc.offers({json.dumps(V.FETCH.pattern)})'); last[1] = r['turns'] if last[1] is None else min(last[1], r['turns']); return r['rows'], r['open']
+        def busy(): return (bool(V.WORKS.search(last[0].get('says') or '')) or last[0]['turns'] > last[1]) and not any(r['in'] and not r['off'] and r['role'] != 'entry' and r['name'] and not V.OUT.fullmatch(V.bare(r['name']).strip('()')) and not V.AWAY.search(r['name']) for r in last[0]['rows'])  # it says so, or something turns that did not before, and it does not ask for anything at the same time. An invitation to sign up beside it is no question
         def do(step):
             if step[0] == 'choose': fill(step[1]['i'], step[2])
             elif step[0] == 'fill': fill(step[1]['i'], os.path.basename(stem))
@@ -532,11 +532,11 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
         finally:
             b.answer = None; b.loads.clear(); b.post('Browser.setDownloadBehavior', behavior='default', eventsEnabled=False)
         by = f', by {" > ".join(steps)}' if steps else ''
-        if f: [os.path.exists(x) and os.remove(x) for x in wrong]; return V.told_of(V.put(f, p if e else p + os.path.splitext(f)[1])) + by
+        if f: [os.path.exists(x) and os.remove(x) for x in wrong]; f = V.put(f, p if e else p + os.path.splitext(f)[1]); b.saved[os.path.normcase(f)] = os.stat(f).st_mtime_ns; return V.told_of(f) + by  # what this agent has saved there itself, and nobody has touched since, it may save once more
         if wrong: f = V.put(wrong[-1], stem + os.path.splitext(wrong[-1])[1]); [os.path.exists(x) and os.remove(x) for x in wrong]; raise Fail(f'no .{e} came out of this page, only {V.told_of(f)}{by}')
         if e == 'pdf' and not steps:
             with io.open(p, 'wb') as h: h.write(base64.b64decode(b.do('Page.printToPDF', 60, printBackground=True)['data']))
-            return V.told_of(p) + ', the page itself as it would be printed: it has no export of its own'
+            b.saved[os.path.normcase(p)] = os.stat(p).st_mtime_ns; return V.told_of(p) + ', the page itself as it would be printed: it has no export of its own'
         raise Fail(f'no file came out of this page{by}. ' + ('"Save" here may keep it with the website, for others to see too: save(path, "Save") presses it. ' if any(re.fullmatch('save( \\w+)?', V.bare(r['name'])) and not r['off'] for r in last[0].get('rows') or []) else '') + 'Go to where it is done yourself, then save(path) again, or save(path, "NAME", "NAME") along the names')
     def read_all(urls, about='', limit=3500, secs=20):  # several pages at the same time, each in a tab of its own that nobody sees and that goes away again. For each its title, address and text; with ABOUT only what stands around these words
         urls = [urls] if isinstance(urls, str) else list(urls); was = b.tab; tabs = []; done = {}; seen_ = {}; out = []
