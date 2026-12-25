@@ -172,11 +172,11 @@ NAMED = re.compile(r'(?<![a-z0-9])(' + '|'.join(sorted({*SORT, *KINDS, *MADE, 'j
 def offer(r, e, new, led=False):
     """How good this thing on the page is for getting a file that ends in E. 0: not at all. R: {'role', 'name', 'away': it leads to another page}. NEW: it has come up by what was pressed last, or lies in the window that is open. LED: Export or something like it was pressed before"""
     if 'door' in r: return 0 if r['shut'] or AWAY.search(bare(r['door'])) and not BOTH.search(bare(r['door'])) else max(offer({k: v for k, v in r.items() if k != 'door'}, e, new, led) - 12, 0)  # it is behind that one, and not to be seen yet
-    s = bare(apart(r['name'])); role = r['role']; both = bool(BOTH.search(s))
+    s = bare(apart(r['name'])).strip('()'); role = r['role']; both = bool(BOTH.search(s))
     if not s or len(s) > 90 or r.get('off') or WORKS.match(s) or AWAY.search(s) and not both or role in ('heading', 'field', 'textbox', 'searchbox', 'slider', 'range', 'file', 'video', 'audio'): return 0
     f = fits(r['name'], e) if e else 0; f *= f > 5 or not NAMED.search(s); v = bool(FETCH.search(s)); short = len(s) < 45; sort = bool(SORT.get(e) and re.search(CALLED.get(SORT[e], '(?!)'), s)); other = not f and bool(e) and bool(NAMED.search(s) or OWN.search(str(r['name']))) and not (sort and not short); long = 0 if short else 8 if FETCH.match(s) else 25; disk = bool(DISK.search(s))
     if r.get('self') or r.get('away') and not (v and f): return 0  # Download CyberChef: that is the program, and not what was made with it. Download, in the head of a page, leads to where one gets the program: what was drawn here would be gone
-    if role in ('checkbox', 'switch') and not f: return 0
+    if role in ('checkbox', 'switch', 'radio', 'menuitemradio', 'menuitemcheckbox') and not f: return 0
     if v and f: return (110 if new else 90) + f - min(long, 8)
     if new and f: return 100 + f - min(long, 12)
     if new and other: return 92 if role in ('combobox', 'list', 'button', 'menubutton') and NAMED.fullmatch(s) else 0  # "PNG" on a button of its own, and ours is nowhere: the list of kinds, folded up
@@ -197,7 +197,7 @@ def next_step(rows, e, tried, open_=False):
     for r in rows:  # a list in which ours is not chosen yet
         if r['opts'] and e and any(fits(x, e) for x in r['opts']) and CHOICE(r) not in tried and (x := kind_for(r['opts'], r['value'], e)): return 'choose', r, x
     done = {k[1] for k in tried}
-    best = [(offer(r, e, r['new'] or r['in'], led) - (r['role'] == 'entry') * (6 if len(bare(r['name']).split()) < 4 else 30), -n, r) for n, r in enumerate(rows) if not (r['role'] == 'entry' and bare(r['name']) in done) and (KEY(r) not in tried or (FETCH.search(r['name']) or ON.fullmatch(bare(r['name']))) and tried[KEY(r)] < last)]; best = [b for b in best if b[0] > 0 and (b[2]['in'] or not open_)]  # nothing behind an open window can be pressed
+    best = [(offer(r, e, r['new'] or r['in'], led) - (r['role'] == 'entry') * (6 if len(bare(r['name']).split()) < 4 else 30) - 15 * (KEY(r) in tried), -n, r) for n, r in enumerate(rows) if not (r['role'] == 'entry' and bare(r['name']) in done) and (KEY(r) not in tried or (FETCH.search(r['name']) or ON.fullmatch(bare(r['name']))) and tried[KEY(r)] < last)]; best = [b for b in best if b[0] > 0 and (b[2]['in'] or not open_)]  # nothing behind an open window can be pressed
     if best:
         g, _, r = max(best, key=lambda b: b[:2]); f = here and g >= 60 and next((x for x in rows if x['in'] and x['role'] in ('field', 'textbox') and not x['value'] and not x['off'] and NAME.search(bare(x['name'])) and ('name', bare(x['name'])) not in tried), None)
         return ('fill', f) if f else ('press', r, g)  # it wants a name first
@@ -228,3 +228,6 @@ def hunt(e, end, offers, do, came, busy, right, way=(), clock=None):
             left += 1; tried[('left', str(left))] = n
             if left > 3: return None, steps
         due = due or step[0] in ('press', 'choose'); do(step); d = came(.15)
+        if step[0] == 'press' and not d and 'door' not in step[1] and (step[2] >= 90 and FETCH.search(step[1]['name']) or ON.fullmatch(bare(step[1]['name'])) or re.fullmatch(SAVES, bare(step[1]['name']))):  # that should have been it: a moment for the file, unless it asks for more
+            was = {KEY(r) for r in rows}; t = now()
+            while not (d := came(.15)) and now() - t < 1.2 and not {KEY(r) for r in offers()[0]} - was: pass
