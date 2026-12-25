@@ -304,7 +304,7 @@ def bring(h, hard=False):  # this window and no other one of its program. HARD: 
     p = pid(h); e = same_window(h, p); patience(.6); n = (UINT * 2)()
     if e: got(e, 'AXMinimized') and put(e, 'AXMinimized', False); put(e, 'AXMain', True)
     got(app(p), 'AXHidden') is True and put(app(p), 'AXHidden', False)
-    if front_process() != p or hard:
+    if new := front_process() != p or hard:
         AX.GetProcessForPID(p, n) or SL._SLPSSetFrontProcessWithOptions(n, h, 0x200); end = time.monotonic() + .25
         while front_process() != p and time.monotonic() < end: time.sleep(.005)
         if front_process() != p: put(app(p), 'AXFrontmost', True)  # this brings all its windows along
@@ -314,7 +314,7 @@ def bring(h, hard=False):  # this window and no other one of its program. HARD: 
         if next((s.h for s in stack() if s.kind in ('window', 'dialog') and not s.small), h) == h: break
         time.sleep(.005)
     def gray(): KEYED[0] = None; return front_process() == p and front() != h
-    if (s := win(h)) and s.kind in ('window', 'dialog') and gray():  # it lies on top, but the keys go elsewhere: the program is told as the system tells it of a click, one that hits nothing
+    if (s := win(h)) and s.kind in ('window', 'dialog') and (new or gray()):  # it lies on top, but the keys go elsewhere: the program is told as the system tells it of a click, one that hits nothing. After a dialog of the system everything says that it has them, and its shortcuts are still lost
         AX.GetProcessForPID(p, n); b = bytearray(248); b[4], b[58], b[32:48], b[60:64] = 248, 16, b'\xff' * 16, struct.pack('<I', h)
         for b[8] in (1, 2): SL.SLPSPostEventRecordTo(n, bytes(b))
         end = time.monotonic() + .3
