@@ -1541,7 +1541,7 @@ def studied(name, want=''):  # one call, and it is known: opened, all its menus 
             try: print(f'(the one that is open runs as administrator and can only be looked at. A second one is started, with ordinary rights)\n{opened([name])}'); w = OPENED.get(name) or w; came_up(w) and UNTOUCHED.update({w['id']: (time.time(), w['pid'], name)})
             except Fail as e: print(f'(it could not be opened: {e})')
         else: print('IT RUNS AS ADMINISTRATOR: it can be looked at from here, but not used. The person can change that once, with: pc admin on')
-    k = map_of(app); knew = bool(k.get('items')); q = public_name(app, w); q = next((m_['name'] for m_ in start_apps() if clean(m_['name']) == clean(name)), q) if NAT and w and host_of(w) else q; on_web = app.startswith('web_') and not w; exe = H.file_of(w['pid']) if NAT and w else ''
+    k = map_of(app); knew = bool(k.get('items')); q = public_name(app, w); q = next((m_['name'] for m_ in start_apps() if clean(m_['name']) == clean(name) and (host_of(w) or not set(clean(q).split()) & set(clean(name).split()))), q) if NAT and w else q; on_web = app.startswith('web_') and not w; exe = H.file_of(w['pid']) if NAT and w else ''
     like = knew and bool(want) and any(sum(w_ in j['title'].lower() for w_ in I.words(want)) >= .5 * max(1, len(I.words(want))) for j in load(DONE / f'{app}.json', []))  # a job like that was done here before: nobody has to be asked
     def out(): r.update({} if like else look_into(app, q, want))
     line = threading.Thread(target=out, daemon=True); line.start(); LOOKING[app] = line
@@ -2268,6 +2268,22 @@ def same_number(a, b):  # 10 became "10.00 cm": the same number, with what the p
     num = lambda t: (m := re.fullmatch(r'\s*([-+]?[\d.,]*\d)\s*(\D*)', plain(t))) and (m[1].replace(',', '.'), m[2]); x, y = num(a), num(b)
     try: return bool(x and y and not y[1].strip() and float(x[0]) == float(y[0]))
     except ValueError: return False
+def by_notches(w, n, want):  # a slider that takes no number from outside: with the keys, as a person does it. From one end, and one step tells how large all are
+    def at(was=None):  # where it stands, once it has moved
+        end = time.time() + .4
+        while True:
+            m = re.match(r'\s*([-+]?\d+([.,]\d+)?)', str(E.text_of(n['ref_id']) or '')); v = float(m[1].replace(',', '.')) if m else None
+            if v != was or time.time() > end: return v
+            time.sleep(.01)
+    H.front(w['hwnd']); E.act(n['ref_id'], 'focus'); H.settle(.02, .3); v = at(); H.press(w['hwnd'], 'home'); low = at(v); H.press(w['hwnd'], 'right'); one = at(low)
+    if low is None or one is None or one == low: raise Fail(f'"{n.get("name")}" is a slider that takes no number and does not move with the keys: drag it with pc drag', sent=True)
+    k = round((want - one) / (one - low))
+    if not -1 <= k <= 1000: raise Fail(f'"{n.get("name")}" begins at {low:g} and moves in steps of {one - low:g}: it does not go to {want:g}', sent=True)
+    for _ in range(abs(k)): H.press(w['hwnd'], 'right' if k > 0 else 'left')
+    end = time.time() + 1.5
+    while (v := at()) is not None and abs(v - want) > abs(one - low) * .51 and time.time() < end: time.sleep(.02)
+    if v is None or abs(v - want) > abs(one - low) * .51: raise Fail(f'"{n.get("name")}" stands at {v} now, not at {want:g}', sent=True)
+    return 'ok' if v == want else f'ok, it stands at {v:g}: it moves in steps of {one - low:g}'
 def fill(w, n, text):  # a field, whatever its kind: at once if it takes that, else by hand over what it holds. It is read back in any case
     if n['role'] not in FIELDS and 'SetValue' not in (n.get('available_actions') or []): have = list(dict.fromkeys(str(c['name'])[:40] for c in tree(w) if c['role'] in FIELDS and c.get('name'))); raise Fail(f'"{n.get("name")}" is a {n["role"]}, not a field; nothing was typed. ' + (f'Fields here: {" | ".join(have[:20])}' if have else 'To type where the cursor is, leave the name away'))
     if n['role'] == 'cell': own_press('click', w, n, {}); H.settle(.03, .4); return put_text(w, text)  # typed, not set: see there
@@ -2283,6 +2299,7 @@ def fill(w, n, text):  # a field, whatever its kind: at once if it takes that, e
     except Fail as e:
         if e.sent and e.code == 'TIMEOUT': raise
     UNSET.add(kind_); len(UNSET) > 300 and UNSET.clear()
+    if n['role'] == 'slider' and re.fullmatch(r'[-+]?\d+([.,]\d+)?', text): return by_notches(w, n, float(text.replace(',', '.')))
     own_press('click', w, n, {}); H.settle(.03, .4); b = n.get('bounds') or {}; end = time.time() + .6
     def elsewhere(g): a = (g or {}).get('bounds') or {}; return bool(g and (g.get('role') in ('button', 'menuitem', 'link') or a.get('width') and b.get('width') and not (a['x'] >= b['x'] - 12 and a['y'] >= b['y'] - 12 and a['x'] + a['width'] <= b['x'] + b['width'] + 12 and a['y'] + a['height'] <= b['y'] + b['height'] + 12)))
     while ((g := E.focused()) is None or elsewhere(g)) and time.time() < end: time.sleep(.03)

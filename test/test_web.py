@@ -44,6 +44,13 @@ go(tries('Allow', 'Turn on microphone', 'Row 1', 'Page 2', '发送', 'Install', 
 go('print(fill("Search", "lamps"))', 'says which field it was', r'the field is called "Search mail".*lamps'); go('raise SystemExit("not signed in")', 'why a program gave up', 'not signed in')
 go(code('talk.html', 'click("Other tab")\nprint(page_info()["title"])\nclose_tab()\nprint(page_info()["title"])'), 'back to the tab before it', 'Form\\s+T')
 def say_(name, ok, more=''): ok or bad.append(name); print('ok  ' if ok else 'BAD ', name, '' if ok else more)
+# what has piled up while an agent was thinking, sixteen thousand messages of a page with advertisements: read at once
+import json, socket, struct
+a_, c_ = socket.socketpair(); w_ = W.Wire.__new__(W.Wire); w_.s, w_.rest, w_.i = c_, bytearray(), 0; pile = b''
+for i in range(16000): d_ = json.dumps({'method': ('Network.requestWillBeSent', 'Network.responseReceived', 'Network.dataReceived', 'Network.loadingFinished')[i % 4], 'params': {'requestId': str(i // 4), 'type': 'Fetch', 'request': 'x' * 1100}, 'sessionId': 'S'}, separators=(',', ':')).encode(); pile += struct.pack('>BBH', 129, 126, len(d_)) + d_
+d_ = b'{"id":7,"result":{}}'; pile += struct.pack('>BB', 129, len(d_)) + d_; threading.Thread(target=lambda: a_.sendall(pile), daemon=True).start(); q_ = W.Browser.__new__(W.Browser); q_.w, q_.got, q_.sessions, q_.open, q_.tab = w_, {}, {}, {}, None; t_ = time.perf_counter()
+while 7 not in q_.got and time.perf_counter() - t_ < 9: q_.pump(W.now() + 1)
+t_ = time.perf_counter() - t_; say_(f'sixteen thousand messages that have piled up are read at once ({t_:.2f} s)', t_ < 1 and q_.open['S'] == {}); a_.close(); c_.close()
 # two agents at the same time: each has a page of its own. A name without a folder means the folder of the agent, and a program ends when nobody waits for it any more
 first = b; b = W.Browser(int(port), path); b.attach(b.make()); go(code('react.html', 'fill("City","Rome")\nprint(js("o.textContent"), page_info()["title"])'), 'another agent works in a page of its own', 'state Rome R'); second, b = b, first; go('print(page_info()["title"])', 'and the first one finds its page as it left it', '^T$')
 (T / 'agent').mkdir(); (T / 'agent' / 'note.txt').write_text('hers'); W.run('open("out.txt", "w").write(open("note.txt").read()); capture_screenshot("page.png")', b, pictures=str(T), folder=str(T / 'agent')); say_('files go into the folder of the agent', (T / 'agent' / 'out.txt').exists() and (T / 'agent' / 'page.png').exists() and not pathlib.Path('out.txt').exists(), repr(([p.name for p in (T / 'agent').iterdir()], pathlib.Path('out.txt').exists())))

@@ -941,6 +941,13 @@ z = Window('7zFM.exe', 'pack', Control('button', 'Add', 60)); d_ = Window('7zG.e
 step('click', '7zfm', 'Add'); H.LAST[0] = time.time(); r = step('type', 'Add to Archive', 'new.zip', 'Archive:', secs=4); check('the window that a click brings up is waited for', (r, d_.c[0].value), ('ok', 'new.zip')); H.processes = procs
 reset(z); H.LAST[0] = time.time() - 60; t0 = time.time(); r = step('type', 'No such window', 'x', 'Name', secs=4); check('one that nothing brings up is told at once', (r[:9], time.time() - t0 < 1), ('STOP no o', True)); H.LAST[0] = 0
 
+# a slider that takes no number from outside is moved with the keys, step by step
+CAN['slider'] = ['SetFocus', 'SetValue', 'TypeText']; sl = Control('slider', 'Volume', 10, '10', takes=False); w = Window('tune.exe', 'Tune', sl); press_ = H.press
+def notch(h, c, mine=False): v = int(sl.value); sl.value = str({'home': 0, 'end': 50, 'right': min(50, v + 2), 'left': max(0, v - 2)}.get(c, v)); return True
+H.press = staticmethod(notch)
+for to_, want in (('26', ('ok', '26')), ('0', ('ok', '0')), ('50', ('ok', '50')), ('25', ('ok, it stands at 26: it moves in steps of 2', '26'))): reset(w); r = step('type', 'tune', to_, 'Volume', secs=1); check(f'a slider with the keys: {to_}', (r, sl.value), want)
+reset(w); r = step('type', 'tune', '90', 'Volume', secs=1); check('and not further than it goes', r[:4], 'STOP'); H.press = press_
+
 # the tools of Windows go by their own names, and are no websites
 if pc.WIN:
     for n, f in (('certmgr', 'certmgr.msc'), ('certmgr.msc', 'certmgr.msc'), ('mmsys.cpl', 'mmsys.cpl')): check(f'{n} is a tool of Windows', (str(pc.on_disk(n)).lower().endswith('system32\\' + f), pc.on_disk('..\\' + n)), (True, None))

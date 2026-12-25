@@ -48,7 +48,7 @@ jobs:
         timeout-minutes: 8
         shell: bash
         env: { PC_PICS: "${{ runner.temp }}/pics" }
-        run: ~/.pc/py/Scripts/python.exe test/basics.py controls mouse keys drops files windows pages reading system
+        run: ~/.pc/py/Scripts/python.exe test/basics.py controls mouse keys drops files windows starts pages reading system
       - name: how the screen looked where something went wrong
         if: failure()
         uses: actions/upload-artifact@v4
