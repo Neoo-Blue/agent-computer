@@ -4177,6 +4177,13 @@ def on_disk(name):  # a program by its file name: the ones Windows knows by name
         try: return winreg.QueryValue(r, rf'Software\Microsoft\Windows\CurrentVersion\App Paths\{name}.exe').strip('"') or None
         except OSError: pass
     d = os.path.join(os.environ.get('SystemRoot', r'C:\Windows'), 'System32'); return shutil.which(name + '.exe') or (None if re.search(r'[\\/]', name) else next((f for e in ('', '.msc', '.cpl') if (name + e).endswith(('.msc', '.cpl')) and os.path.isfile(f := os.path.join(d, name + e))), None))  # the tools of Windows that are no programs of their own: certmgr.msc, devmgmt.msc, mmsys.cpl. The Start menu does not name them
+def leads_to(f):  # a program of Windows that does nothing but open one of its consoles: dcomcnfg is comexp.msc. That one is meant, for it can be opened with ordinary rights, and what a program with more rights has opened can only be looked at
+    d = os.path.join(os.environ.get('SystemRoot', r'C:\Windows'), 'System32')
+    try:
+        if not WIN or os.path.dirname(f).lower() != d.lower() or os.path.getsize(f) > 300_000: return None
+        n = {m.decode('utf-16-le').split('\\')[-1].lower() for m in re.findall(rb'(?:[\w\\%.-]\x00){2,60}\.\x00m\x00s\x00c\x00', pathlib.Path(f).read_bytes())}
+    except OSError: return None
+    return os.path.join(d, *n) if len(n) == 1 and os.path.isfile(os.path.join(d, *n)) else None
 def is_file_of_program(p):  # is this file itself a program?
     if WIN: return p.suffix.lower() == '.exe'
     if MAC and p.suffix == '.app': return True
@@ -4196,6 +4203,7 @@ def target(name, args=()):  # Windows: (what to start, how to tell its window)
     if p.is_file() or MAC and p.suffix == '.app' and p.is_dir(): return str(p.resolve()), exe(p.stem if WIN or MAC else p.name)
     for fresh in (False, True):
         menu = start_apps(fresh); hit = next((m for m in menu if clean(m['name']) == q), None); disk = None if hit else on_disk(q)
+        if disk and not args: disk = leads_to(disk) or disk
         if disk: real_ = os.path.basename(os.path.realpath(disk)); return disk, (lambda w: {pathlib.Path(disk).stem.lower(), pathlib.Path(real_).stem.lower(), real_.lower()} & {short(w), also_called(w)})
         if not hit and not WIN and (m := H.meant(q)): hit = {'name': m[0], 'id': m[1]}; print(f'({m[0]} is the {q} here)')
         if hit := hit or pick(menu, name): break

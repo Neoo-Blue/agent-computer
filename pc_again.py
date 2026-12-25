@@ -2,7 +2,7 @@
 
   blanks(parts)          parts: [['py' or 'do', text]]. ({name: how it was written}, the parts with the names in place of what was written)
   filled(names, parts, new)   the parts again, with NEW (lines of name = value) in place of what was there"""
-import ast, keyword, re
+import ast, io, keyword, re, tokenize
 DOES = re.compile(r'\b(Add\w*|Create\w*|Insert\w*|Execute\w*|Open\w*|New\w*|Save\w*|Set\w*|Append|Update|Delete|Rename|Run\w*|Close\w*|Quit|Copy\w*|Paste\w*|Apply\w*|Merge\w*|Import\w*|Export\w*|Transfer\w*|click|double|right|type|key|table|drag|draw|place|write|write_text|write_bytes)\s*\(')
 STAYS = {'Dispatch', 'DispatchEx', 'GetActiveObject', 'EnsureDispatch', 'getattr', 'setattr', 'hasattr', 'strftime', 'strptime', '__import__', 'print', 'show', 'look', 'key', 'wait'}
 LOOKS = {'print', 'show', 'look', 'tour', 'see', 'names', 'words', 'wait', 'sleep', 'len', 'str', 'repr'}
@@ -154,8 +154,14 @@ def blanks(parts):
             except (SyntaxError, ValueError): return {}, parts
         else: out.append([k, in_steps(t, names, given, taken)])
     order = sorted(names, key=lambda n: min((m.start() + 10 ** 6 * i for i, (k, t) in enumerate(out) if (m := re.search((r'\{' if k == 'do' else r'\b') + n + r'\b', t))), default=0)); return {n: names[n] for n in order}, out
+def as_written(new):  # 'C:\Users\me' as everybody writes it: for Python that is no text at all, or another one (\n, \t). A place on the disk is taken as it stands
+    rows = [f'{m[1]}{m[3]!r}' if (m := re.fullmatch(r"""(\s*\w+\s*=\s*)(['"])([A-Za-z]:\\(?!\\)[^'"]*)\2\s*""", l)) else l for l in new.split('\n')]; new = '\n'.join(rows)
+    try: found = [t for t in tokenize.generate_tokens(io.StringIO(new).readline) if t.type == tokenize.STRING and re.match(r"""(['"])[A-Za-z]:\\(?!\\)""", t.string) and t.start[0] == t.end[0]]
+    except (tokenize.TokenError, IndentationError, SyntaxError): return new
+    for t in reversed(found): i = t.start[0] - 1; rows[i] = rows[i][:t.start[1]] + repr(t.string[1:-1]) + rows[i][t.end[1]:]
+    return '\n'.join(rows)
 def filled(names, parts, new):
-    given = {}; change = {}
+    given = {}; change = {}; new = as_written(new)
     if new.strip():
         for n in ast.parse(new).body:
             if not isinstance(n, ast.Assign) or len(n.targets) != 1 or not isinstance(n.targets[0], ast.Name): raise ValueError(f'line {n.lineno}: only lines like name = value')

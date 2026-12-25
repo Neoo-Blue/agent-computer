@@ -40,6 +40,11 @@ check('a text of several lines stays one', 'line one\nline two\nEND' in new)
 names, form = A.blanks([['do', 'open photos "C:\\a\\lamp.png"\nwait photos still\nclick photos "Save as copy"\nwait photos "Save As"\ntype photos "C:\\a\\turned.png"\nkey photos return\nwait file "C:\\a\\turned.png" 20'], ['do', '[vlc]\nwait "Open Media"\nclick "Add..."\nwait "Select files"\ntype "C:\\a\\in.wav"\nopen "C:\\a\\out"\nclick OK\nwait "lamp.png"\ntype "D:\\b\\y.txt"\n[end]\ntype "Export As" "C:\\a\\x.csv"']])
 check('what is opened, what is saved, and by which window', names == {'open_file': repr('C:\\a\\lamp.png'), 'save_as': repr('C:\\a\\turned.png'), 'select_files': repr('C:\\a\\in.wav'), 'open_folder': repr('C:\\a\\out'), 'file': repr('D:\\b\\y.txt'), 'export_as': repr('C:\\a\\x.csv')} and list(names)[0] == 'open_file', str(names))
 check('and the name of a file that is waited for goes along', 'wait file {save_as} 20' in form[0][1], form[0][1])
+# a place on the disk may be written as everybody writes it, without a thought for what Python makes of it
+names, form = A.blanks([['do', 'open photos "C:\\a\\lamp.png"\nclick photos Turn\ntype photos "C:\\a\\b.png" "Save as"\ntype photos "one" "Rows"']]); put = lambda new: [ast.literal_eval(x) for x in (A.filled(names, form, new)[0][1].split('"')[1::2])]
+for how in ("open_file = 'C:\\Users\\new\\t.png'\nsave_as = \"D:\\x\\\"", "open_file = r'C:\\Users\\new\\t.png'\nsave_as = 'D:\\\\x\\\\'", "open_file = 'C:/Users/new/t.png'"):
+    t = A.filled(names, form, how)[0][1]; check('as it is written it is meant: ' + how[:44].replace('\n', ' '), '"C:\\Users\\new\\t.png"' in t and '"D:\\x\\"' in t or '"C:/Users/new/t.png"' in t, t)
+check('also in the rows of a table', A.as_written("rows = [('C:\\new', 1), ('a\\tb', 2)]") == "rows = [('C:\\\\new', 1), ('a\\tb', 2)]", A.as_written("rows = [('C:\\new', 1), ('a\\tb', 2)]"))
 # ---- found by reviewers
 def form_of(*parts): return A.blanks([[k, A.without_secrets(k, t)] for k, t in parts])
 def refused(names, form, new, why):

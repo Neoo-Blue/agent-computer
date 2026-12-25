@@ -558,7 +558,7 @@ def _long(h, many=300):  # lists with so many entries that reading them all woul
     def child(c, _):
         if (m := _counts(_class(c))) and user32.IsWindowVisible(c):
             n = c_size_t()
-            if user32.SendMessageTimeoutW(c, m, 0, None, 2, 150, byref(n)) and n.value > many: out.append((c, _box(_rect(c))))
+            if user32.SendMessageTimeoutW(c, m, 0, None, 2, 150, byref(n)) and (n.value > many or many == 300 and _rows(c)): out.append((c, _box(_rect(c))))  # one that can be asked by message is never read in the usual way: the program would still be at work on that question long after nobody waits for it any more
         return True
     child(h, None); user32.EnumChildWindows(h, EACH(child), None); return out  # H itself may be the list
 # ---- the lists of Windows itself (SysListView32, in whatever dress), asked by message: they tell the name of any row in microseconds, whether it can be seen or not. Asked through the interface
@@ -765,7 +765,7 @@ def _again_slow(cost, k): c, now = cost.get(_bare_class(k)), time.time(); cost[_
 def _by_pieces(h, limit, secs, view, full):
     kind = _program(_pid(h)).lower(), _bare_class(h); fresh = kind not in PIECED; cost = PIECED.setdefault(kind, {}); end = time.monotonic() + secs; out = Nodes(); size = lambda k: (r := _rect(k)) and (r.right - r.left) * (r.bottom - r.top)
     if fresh: OWES[h] = time.monotonic()
-    for k in sorted(_pieces(h), key=lambda k: (cost.get(_bare_class(k), (.1, 0))[0], size(k))):  # the small ones first: bars with menus and buttons
+    for k in sorted(_pieces(h), key=lambda k: (cost.get(_bare_class(k), (.1, 0))[0] if not _rows(k) else 0, size(k))):  # the small ones first: bars with menus and buttons
         if _too_slow(cost.get(_bare_class(k))): out.cut = 'time'; continue  # what stands there is read from the picture
         if not _paid(h, k, min(4, max(.1, end - time.monotonic()))): out.cut = 'time'; break  # it still works on the question before, and none after it would be answered
         left = end - time.monotonic(); t = time.monotonic()
