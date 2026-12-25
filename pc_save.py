@@ -169,31 +169,33 @@ def same_kind(a, b): a, b = a.lower().lstrip('.'), b.lower().lstrip('.'); return
 NAMED = re.compile(r'(?<![a-z0-9])(' + '|'.join(sorted({*SORT, *KINDS, *MADE, 'json', 'xml', 'svg', 'yaml', 'zip', 'midi', 'sql', 'gltf', '3mf', 'step'} - {'ps', 'ai', 'obj', 'step', 'doc'}, key=len, reverse=True)) + r')(?![a-z0-9])', re.I)
 def offer(r, e, new, led=False):
     """How good this thing on the page is for getting a file that ends in E. 0: not at all. R: {'role', 'name', 'away': it leads to another page}. NEW: it has come up by what was pressed last, or lies in the window that is open. LED: Export or something like it was pressed before"""
+    if 'door' in r: return 0 if r['shut'] or AWAY.search(bare(r['door'])) and not BOTH.search(bare(r['door'])) else max(offer({k: v for k, v in r.items() if k != 'door'}, e, new, led) - 12, 0)  # it is behind that one, and not to be seen yet
     s = bare(r['name']); role = r['role']; both = bool(BOTH.search(s))
     if not s or len(s) > 90 or r.get('off') or WORKS.match(s) or AWAY.search(s) and not both or role in ('heading', 'field', 'textbox', 'searchbox', 'slider', 'range', 'file', 'video', 'audio'): return 0
-    f = fits(r['name'], e) if e else 0; v = bool(FETCH.search(s)); other = not f and bool(e) and bool(NAMED.search(s)); short = len(s) < 45; disk = bool(DISK.search(s))
-    if r.get('away') and not (v and f): return 0  # Download, in the head of a page, leads to where one gets the program: what was drawn here would be gone
+    f = fits(r['name'], e) if e else 0; f *= f > 5 or not NAMED.search(s); v = bool(FETCH.search(s)); other = not f and bool(e) and bool(NAMED.search(s)); short = len(s) < 45; disk = bool(DISK.search(s))
+    if r.get('self') or r.get('away') and not (v and f): return 0  # Download CyberChef: that is the program, and not what was made with it. Download, in the head of a page, leads to where one gets the program: what was drawn here would be gone
     if role in ('checkbox', 'switch') and not f: return 0
     if v and f: return (110 if new else 90) + f - (0 if short else 8)
     if new and f: return 100 + f - (0 if short else 12)
     if new and other: return 92 if role in ('combobox', 'list', 'button', 'menubutton') and NAMED.fullmatch(s) else 0  # "PNG" on a button of its own, and ours is nowhere: the list of kinds, folded up
     if re.fullmatch(r'(save|speichern|sichern|enregistrer|guardar|salvar?|\u4fdd\u5b58|\u5132\u5b58|\u4fdd\u5b58\u3059\u308b|\uc800\uc7a5|\u0441\u043e\u0445\u0440\u0430\u043d\u0438\u0442\u044c)( \w+)?', s) and not disk or ON.fullmatch(s): return 80 if new and led else 0  # Save alone: many a website keeps it with itself then, or shows it to everybody. Only in what Export has opened it means a file
     if new and v: return 80 + 4 * bool(re.match(SAVES + r'|export|download', s)) + 3 * disk + 2 * (e in MADE and 'export' in s) - (0 if short else 20)
-    if f and role != 'link': return 47 if short else 0
+    if f > 5 and role != 'link': return 47 if short else 0
     if other and not v: return 0
     if v:
         made = e in MADE or e == 'svg'; g = 78 if disk else 74 if re.search(r'save.{0,12} as\b|\u53e6\u5b58', s) else 72 if re.search(r'export|\u5bfc\u51fa', s) else 70 if re.search(r'download|\u4e0b\u8f7d', s) else 50
         g += 6 * (made and 'export' in s) + 4 * (made and 'download' in s) + 5 * bool(SORT.get(e) and re.search(CALLED.get(SORT[e], '(?!)'), s)) - 12 * both - 40 * other - (0 if short else 25); return max(g, 1)
     return next((n for n, x in DOORS if x.fullmatch(s)), 0)
-KEY = lambda r: (r['role'], bare(r['name']))
+KEY = lambda r: ('behind' if 'door' in r else r['role'], bare(r['name']))
 CHOICE = lambda r: ('kind', bare(r['name']) + '|'.join(r['opts'][:5]))
 def next_step(rows, e, tried, open_=False):
     """What to do next on a page so that a file with the ending E comes out of it. ROWS: [{'i', 'role', 'name', 'value', 'new', 'in', 'opts', 'off', 'away'}], as they stand there. TRIED: {what was done: when}. OPEN_: a window lies over the page.
     ('choose', row, entry) | ('fill', row) | ('press', row, how good) | ('leave', the button that closes it or None): nothing in that window helps | None: nothing here looks like it"""
-    last = max((n for k, n in tried.items() if k[0] == 'kind'), default=-1); led = any(k[0] == 'kind' or FETCH.search(k[1]) for k in tried); here = any(r['new'] or r['in'] for r in rows)
+    open_now = {bare(r['name']) for r in rows if 'door' not in r}; rows = [r for r in rows if 'door' not in r or bare(r['name']) not in open_now]; last = max((n for k, n in tried.items() if k[0] == 'kind'), default=-1); led = any(k[0] == 'kind' or k[0] != 'behind' and FETCH.search(k[1]) for k in tried); here = any(r['new'] or r['in'] for r in rows)
     for r in rows:  # a list in which ours is not chosen yet
         if r['opts'] and e and any(fits(x, e) for x in r['opts']) and CHOICE(r) not in tried and (x := kind_for(r['opts'], r['value'], e)): return 'choose', r, x
-    best = [(offer(r, e, r['new'] or r['in'], led), -n, r) for n, r in enumerate(rows) if KEY(r) not in tried or (FETCH.search(r['name']) or ON.fullmatch(bare(r['name']))) and tried[KEY(r)] < last]; best = [b for b in best if b[0] > 0 and (b[2]['in'] or not open_)]  # nothing behind an open window can be pressed
+    done = {k[1] for k in tried}
+    best = [(offer(r, e, r['new'] or r['in'], led) - 6 * (r['role'] == 'entry'), -n, r) for n, r in enumerate(rows) if not (r['role'] == 'entry' and bare(r['name']) in done) and (KEY(r) not in tried or (FETCH.search(r['name']) or ON.fullmatch(bare(r['name']))) and tried[KEY(r)] < last)]; best = [b for b in best if b[0] > 0 and (b[2]['in'] or not open_)]  # nothing behind an open window can be pressed
     if best:
         g, _, r = max(best, key=lambda b: b[:2]); f = here and g >= 60 and next((x for x in rows if x['in'] and x['role'] in ('field', 'textbox') and not x['value'] and not x['off'] and NAME.search(bare(x['name'])) and ('name', bare(x['name'])) not in tried), None)
         return ('fill', f) if f else ('press', r, g)  # it wants a name first
@@ -207,7 +209,7 @@ def hunt(e, end, offers, do, came, busy, right, way=(), clock=None):
         rows, open_ = offers(); step = next_step(rows, e, tried, open_); on = lambda x: bool(x and x[0] != 'leave' and (x[1]['new'] or x[1]['in']))
         if due and not on(step):  # nothing more to press in what has come up: then the file is on its way, or nothing comes of it
             t = now(); d = None; again = due = False
-            while not d and not again and now() < end and (now() - t < (.5 if step and step[0] == 'leave' else 2) or busy()): d = came(.2); rows, open_ = offers(); step = next_step(rows, e, tried, open_); again = on(step)
+            while not d and not again and now() < end and (now() - t < (.5 if step and step[0] == 'leave' else 2) or busy() and (t := now())): d = came(.2); rows, open_ = offers(); step = next_step(rows, e, tried, open_); again = on(step)
             if d: continue
         d = None
         if not step: return None, steps
@@ -215,8 +217,8 @@ def hunt(e, end, offers, do, came, busy, right, way=(), clock=None):
         if step[0] == 'choose': tried[CHOICE(step[1])] = n; steps.append(step[2])
         elif step[0] == 'fill': tried[('name', bare(step[1]['name']))] = n
         elif step[0] == 'press':
-            tried[KEY(step[1])] = n; steps.append(re.sub(r'\s+', ' ', step[1]['name'])[:50])
-            if e and fits(step[1]['name'], e) and not FETCH.search(step[1]['name']): tried[('kind', bare(step[1]['name']))] = n
+            tried[KEY(step[1])] = n; steps.append(re.sub(r'\s+', ' ', step[1].get('door', step[1]['name'])).strip()[:50] or 'a button without a name')
+            if e and 'door' not in step[1] and fits(step[1]['name'], e) and not FETCH.search(step[1]['name']): tried[('kind', bare(step[1]['name']))] = n
         else:
             left += 1; tried[('left', str(left))] = n
             if left > 3: return None, steps
