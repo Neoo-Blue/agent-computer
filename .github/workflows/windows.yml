@@ -53,6 +53,18 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with: { name: "basics-${{ matrix.os }}", path: "${{ runner.temp }}/pics" }
+  admin:  # programs that run as administrator, from a pc that has ordinary rights itself
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - name: install from this copy
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1
+      - name: the exam
+        timeout-minutes: 7
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe test/test_admin.py
   over-an-old-one:  # somebody has the first version, and its files are in use
     runs-on: windows-2025
     timeout-minutes: 8
