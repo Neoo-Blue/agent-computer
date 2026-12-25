@@ -123,7 +123,7 @@ STEPS
 
 ![A program is learned for the first time, then a whole job is done in it](docs/learn.gif)
 
-*In real time. A program for the 3D printer is known after 10 seconds; a whole job in it, done once before, takes 18. A website: 5 seconds, then 6. This is the tool alone, with steps that were written beforehand.*
+*In real time. A program for the 3D printer is known after 10 seconds; a whole job in it, done once before, takes 18. A website: 5 seconds, then 6. This is the tool alone, with steps that were written beforehand. The line about ctrl+i is not learned here: it is a note on PrusaSlicer that `pc` brings along.*
 
 `pc study` starts a program, reads its menus, looks into its files and asks the web how the job is done, all at once. The agent gets one page: the commands with their keys, and the steps.
 

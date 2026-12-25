@@ -15,8 +15,8 @@ SCENES.json is a list, one after the other:
   {"gif": GIF, "says": "..", "clock_text": ".."}      one that is there already gets the same frame
 
 What is filmed is a fresh agent that got one sentence, or one call in real time. A film that runs faster, or in which something is left out, says so in the strip or in the text beside it.
-What tells who the person is gets painted over by itself: their initials in Office, and their places and files in the windows for opening and saving, also while such a window comes, goes or moves. Everything else is not:
-the titles of terminals, the folders in them, a town on a web page, names in a mail. So look through every single picture before anybody else does (film.py sheet with n= as many as it has), where a window comes or goes above all."""
+What tells who the person is gets painted over by itself: their initials in Office and in Paint, and their places and files in the windows for opening and saving, also while such a window comes, goes or moves. Everything else is not:
+the titles of terminals, the folders in them, a town on a web page, names in a mail, a round badge with initials in another program, which may be there for a single picture while it starts. So look through every single picture before anybody else does (film.py sheet with n= as many as it has), where a window comes or goes above all."""
 import io, json, pathlib, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFile, ImageFilter, ImageFont
@@ -58,7 +58,11 @@ def font(size, bold=True):
         try: return ImageFont.truetype(name, size)
         except OSError: pass
     return ImageFont.load_default(size)
-OFFICE = ('OpusApp', 'XLMAIN', 'PPTFrameClass', 'OMain'); FILES = '#32770'
+OFFICE = ('OpusApp', 'XLMAIN', 'PPTFrameClass', 'OMain'); FILES = '#32770'; PAINT = 'MSPaintApp'
+def badge(im, x, y, r=15):  # the ground beside it over a round badge
+    if not (r <= x < im.width - r and r + 1 <= y < im.height - r): return
+    ground = im.getpixel((x, y - r - 1)); ring = np.array([im.getpixel((round(x + 9.5 * np.cos(q)), round(y + 9.5 * np.sin(q)))) for q in np.arange(0, 6.28, .4)], int)
+    if ring.std(axis=0).max() < 8 and np.abs(ring - ground).max(axis=1).min() > 6: ImageDraw.Draw(im).ellipse((x - r, y - r, x + r, y + r), fill=ground)  # only where there is one
 def still(d, f, t):  # the windows for files that are on the picture of this moment although the list of windows does not name them: they fade in and out. What is seen of one is told by how it looks open and how the place looks without it
     T = np.array(f['times']); V = f['windows']; out = []; pic = lambda q: np.asarray(Image.open(d / f'{max(0, int(np.searchsorted(T, q, "right")) - 1):06d}.jpg').convert('RGB'))
     if 'files' not in f:  # each of them once: from when to when it is in the list, its place, its parts
@@ -77,6 +81,8 @@ def cover(im, windows, hide=(), more=(), near=()):  # MORE: windows for files th
         for cls, title, (x, y, w, h), *_ in ws:
             l, t = x + w - 342, y + 9
             if cls in OFFICE and w > 500 and l >= 0 and y > -4 and not any(q[0] == cls and q[2] == [x, y, w, h] for q in windows): im.paste(im.crop((l, y + 6, l + 192, y + 7)).resize((192, 31)), (l, t))
+        for cls, title, (x, y, w, h), *_ in ws:
+            if cls == PAINT and w > 500 and not any(q[0] == cls and q[2] == [x, y, w, h] for q in windows): badge(im, x + w - 53, y + 51)
     d = ImageDraw.Draw(im)
     for w in more:
         for name, l, t, ww, hh in w[3]:
@@ -86,6 +92,7 @@ def cover(im, windows, hide=(), more=(), near=()):  # MORE: windows for files th
         if cls in OFFICE and w > 500:
             l, t, r, b = x + w - 342, y + 9, x + w - 150, y + 40
             if l >= 0 and y > -4 and not hidden(k, l, t, r, b): im.paste(im.crop((l, y + 6, r, y + 7)).resize((r - l, b - t)), (l, t))  # the line above it, drawn down: the ground of the title bar changes from left to right
+        if cls == PAINT and w > 500 and not hidden(k, x + w - 69, y + 36, x + w - 37, y + 66): badge(im, x + w - 53, y + 51)
         for name, l, t, ww, hh in parts[0] if parts else ():
             if ww > 4 and hh > 4 and not hidden(k, l, t, l + ww, t + hh): d.rectangle((l, t, l + ww, t + hh), fill=at(l + 2, t + hh - 3))
     for x, y, w, h in hide: im.paste(im.crop((x, y, x + w, y + h)).filter(ImageFilter.GaussianBlur(9)), (x, y))
