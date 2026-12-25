@@ -553,6 +553,13 @@ def menus(h, deep=7):  # what is in the menus of a program, without opening them
                 into.append((n['name'] + (f'\t{n["keys"]}' if n.get('keys') else ''), [])); ks and level.append((k, into[-1][1]))
         return out
     except (OSError, EOFError, TimeoutError): return []
+def told_in(h):  # how many entries the menus tell at the moment: with a document open they are more (Kate begins with a page of welcome)
+    if hasattr(S, 'menus'): return 0  # a Mac shows all of them all the time, some of them grey
+    try:
+        level = [e for e, _ in bar(h)]; n = 0
+        for _ in range(2): kids = [ks for _, ks in S.look(level, True, 1, (0, 0), True)] if level else []; n += sum(map(len, kids)); level = [ks[0] for ks in kids if len(ks) == 1]  # Qt lays one without a name in between
+        return n
+    except (OSError, EOFError, TimeoutError): return 0
 def menu_spots(h):  # where the words of the menu bar are on the screen: [(word, (x, y))]
     try: return [(n['name'], (n['bounds']['x'] + n['bounds']['width'] // 2, n['bounds']['y'] + n['bounds']['height'] // 2)) for _, n in bar(h) if n['bounds']['width']]
     except (OSError, EOFError, TimeoutError): return []

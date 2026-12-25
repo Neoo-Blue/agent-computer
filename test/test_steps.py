@@ -36,6 +36,7 @@ def write(t):
     if not c: PC.did.append(f'lost {t}'); return
     c.value = t if PC.marked else (c.value or '') + t; PC.marked = False
     if c.form: c.value = c.form(c.value)
+class Nodes(list): cut = False  # all of it could be read
 class E:
     FREEZES = {}; PARTED = {}; PIECED = {}
     def _built(h): return '', ('made up',)
@@ -51,7 +52,7 @@ class E:
     def tree(h, limit=4000, secs=4.0, view='useful', full=False):
         w = win(h)
         if not w: raise Fail('that window is closed', 'WINDOW_NOT_FOUND')
-        return [c.node() for c in w.c if not c.gone]
+        return Nodes(c.node() for c in w.c if not c.gone)
     def find(h, name, secs=2.0, most=12): return [n for n in E.tree(h) if (n['name'] or '').lower() == name.lower()]
     def far(h, secs=2.0): return []
     def entries(ref, *a): return []
@@ -92,6 +93,7 @@ class H:
     def hear(needed): pass
     def tap_at(h, x, y, which='left', count=1, secs=.02): PC.did.append(f'tap {x},{y}')
     def menus(h, deep=3): return []
+    def told_in(h): return 0
     def to_desktop(c): return False
     def among(c, those): return c.lower() in those
     def chord(c): PC.did.append(f'chord {c}')
@@ -1104,5 +1106,46 @@ s_ = told_(lambda: pc.main(['click']), 'click'); check('a word is missing', ('mi
 def breaks_(*a): return [][3]
 was_ = pc.drawn; pc.drawn = breaks_; reset(); s_ = told_(lambda: pc.main(['draw', 'paint'], '<svg/>'), 'draw'); check('our own mistake', ('itself failed: IndexError' in s_, bool(re.search(r'\w\.py:\d', s_)), 'pc library' in s_), (True, True, False))
 s_ = told_(lambda: pc.play([['draw', 'paint', pc.Block('<svg/>')]]), 'do'); check('and the step it happened in', ('step 1 of 1 (draw) stopped' in s_, 'itself failed: IndexError' in s_, 'pc library' in s_), (True, True, False)); pc.drawn = was_
+
+# what holds on Linux and Mac only
+if not pc.WIN:
+    import contextlib, threading; soon_ = lambda secs, f: threading.Timer(secs, f).start()
+    shell_ = lambda title, app='gnome-shell': {'title': title, 'app_name': app, 'hwnd': 1}
+    check('what ends the work of everybody here is asked for in the windows of the desktop, and nowhere else', [bool(pc.risk(shell_('GNOME Shell'), n)) for n in ('Restart...', 'Log Out', 'Power Off', '\u5173\u673a', 'Power Off Menu', 'Lockdown', 'Screenshot')] + [bool(pc.risk(shell_('Song', 'player'), 'Restart'))], [True] * 4 + [False] * 4)
+    pc.store(pc.PAST, [['type', 'xterm', 'sleep 3; echo ready now', '']]); check('the command that was typed is no answer of the terminal', [pc.shell_says(x, 'ready now', 'xterm') for x in ('$ sleep 3; echo ready now', '$ sleep 3; echo ready now\nready now\n$', 'ready now')], [False, True, True]); pc.store(pc.PAST, [])
+    kept_ = H.processes, H.__dict__.get('born'), os.environ.get('PC_UP'); os.environ['PC_UP'] = '50'; up_ = [(1, 0, 'init'), (40, 1, 'terminal'), (50, 40, 'sh'), (60, 50, 'grep')]; H.processes = staticmethod(lambda: up_); H.born = staticmethod(lambda p: {60: 200.0, 70: 210.0, 50: 150.0}.get(p, 5.0)); r = [pc.started_since(100)]; up_.append((70, 1, 'gimp')); r.append(pc.started_since(100))
+    H.processes, H.born = staticmethod(kept_[0]), staticmethod(kept_[1].__func__ if isinstance(kept_[1], staticmethod) else kept_[1]); os.environ.pop('PC_UP') if kept_[2] is None else os.environ.__setitem__('PC_UP', kept_[2]); check('what the caller has started beside pc is no new program', r, [False, True])
+
+    w_ = Window('gimp', 'Untitled - GIMP', Control('button', 'New', 10)); hi_ = Window('gimp', 'Welcome to GIMP', Control('button', 'Close', 60), pid=w_.pid, b=B(200, 100, 400, 300), cls='#32770'); hi_.open = False; hi_.c[0].on = lambda: H.closing(hi_); reset(w_, hi_, seen=0); w_.open = True; kept_ = H.born, pc.ours, H.U.GetWindowLongW; H.U.GetWindowLongW = lambda h, i: 0xC00000 * (i == -16); H.born = staticmethod(lambda p: time.time() - 3); pc.ours = lambda p: True; pc.windows(); r = [pc.late('gimp')]; hi_.open = True; PC.front = hi_; OWNER[hi_.h] = w_.h; pc.store(pc.FIRST, {'at': time.time(), 'ids': {f'w-{x.h}': time.time() for x in (w_, hi_)}}); pc.windows(); PC.alive[w_.pid] = 1; r += [pc.late('gimp'), hi_.open]; OWNER.clear(); H.born, pc.ours, H.U.GetWindowLongW = staticmethod(kept_[0]), *kept_[1:]; check('a word of welcome that comes late is closed as well', r, [False, True, False])
+
+    gone_ = []; menus_ = [Window('app', '', pid=77, cls='menu') for _ in range(2)]; w_ = Window('app', 'Drawing', Control('button', 'File', 10), pid=77); reset(w_, *menus_); kept_ = H.press; H.press = staticmethod(lambda h, c: (gone_.append(c), soon_(.12, lambda: setattr(next(m for m in reversed(menus_) if m.open), 'open', False)))); pc.all_shut(w_.row()); H.press = staticmethod(kept_); check('one escape for each open menu, though they go late', (gone_, [m.open for m in menus_]), (['escape'] * 2, [False] * 2))
+
+    f_ = Control('textfield', None, 60, 'Click to add Title'); g_ = Control('textfield', 'Notes', 160, 'Click to add Title too'); w_ = Window('soffice', 'Untitled 1', f_, g_); reset(w_); step('click', 'soffice', 'Click to add Title'); check('a field without a name goes by what stands in it', PC.cursor is f_, True)
+
+    b_ = Control('button', 'Discard', 60); w_ = Window('soffice', 'Save Document?', b_); reset(w_); full_ = dict(w_.b); w_.b = B(0, 0, 0, 0); node_ = b_.node(); node_['bounds'] = B(0, 0, 0, 0); soon_(.15, lambda: w_.b.update(full_)); pc.own_press('click', w_.row(), node_, {}); check('a window that has no size yet is waited for', presses(), ['Discard'])
+
+    w_ = Window('gimp', 'GIMP', Control('button', 'New', 10)); hi_ = Window('gimp', 'Tip', Control('button', 'Close', 60), pid=w_.pid, b=B(200, 100, 400, 300), cls='#32770'); reset(hi_, w_, seen=0); pc.store(pc.FIRST, {'at': time.time(), 'ids': {f'w-{x.h}': time.time() for x in (w_, hi_)}}); OWNER[hi_.h] = w_.h; H.closing_ = H.closing; r = pc.closed('gimp', True); OWNER.clear(); check('the program is closed, and not the tip in front of it', (r, w_.open), ('ok', False))
+    w_ = Window('app', 'Garden', Control('button', 'Water', 10)); reset(w_); kept_ = E.__dict__.get('over'); E.over = staticmethod(lambda h: ('d', 'Add plant')); r = pc.in_the_way(w_.row()); E.over = staticmethod(lambda h: None); r2 = pc.in_the_way(w_.row()); (setattr(E, 'over', kept_) if kept_ else delattr(E, 'over')); check('a dialog that is drawn inside the window is named', (r, r2), ('. The dialog "Add plant" lies over the rest of that window: answer or close it first', ''))
+
+    # Kate begins with a page of welcome, and its menus hold more once a document is open
+    w_ = Window('kate', 'Welcome', Control('button', 'New', 10)); reset(w_); pc.store(pc.MAPS / 'kate.json', {'lang': pc.tongue_(), 'told': 9, 'items': {'quit': ['Quit', 'menuitem', [['File', 'menuitem']], '', '']}}); kept_ = H.__dict__.get('menus'), H.__dict__.get('told_in'); many_ = [9]
+    H.menus = staticmethod(lambda h: [('File', [('Save As...\tCtrl+Shift+S', []), ('Quit', [])]), ('Edit', [('Find', [('Next', [])])])]); H.told_in = staticmethod(lambda h: many_[0]); row_ = w_.row(); pc.CLAIMED[row_['id']] = pc.L.me(); asked_ = []
+    for title_, n_ in (('Welcome', 9), ('a.txt', 12), ('b.txt', 30), ('b.txt', 60)):
+        many_[0] = n_; row_['title'] = title_; pc.AFTER_CALL.clear(); out_ = io.StringIO()
+        with contextlib.redirect_stdout(out_): pc.new_face(row_)
+        asked_.append((len(pc.AFTER_CALL), 'hold 21 entries more' in out_.getvalue()))
+    check('menus that have grown with a document are learned again, once', asked_, [(0, False), (0, False), (1, True), (0, False)]); pc.AFTER_CALL.clear()
+    check('a name that nobody has learned is found in the menus of the bar as they are now, and its way is noted', (pc.behind_button(row_, 'save as...'), pc.known('kate')['paths']['save as...']['way'], pc.behind_button(row_, 'next'), pc.known('kate')['paths']['next']['way'], pc.behind_button(row_, 'find'), pc.behind_button(row_, 'nowhere')), (True, [['File', 'menuitem']], True, [['Edit', 'menuitem'], ['Find', 'menuitem']], False, False))
+    [setattr(H, n, f) if f else delattr(H, n) for n, f in zip(('menus', 'told_in'), kept_)]; pc.CLAIMED.pop(row_['id']); [pc.LATE.pop(x / 'kate.json', None) for x in (pc.MAPS, pc.KNOW)]
+
+# File > Export is no button "Export" of the dialog that lies in front: pressing that wrote a file under another name in another folder
+entry_ = Control('menuitem', 'Export...', 40); drop_ = Window('photo', '', entry_, pid=88, cls='menu', b=B(0, 40, 200, 100)); drop_.open = False; CAN['menuitem'] = ['Click', 'Expand']; main_ = Window('photo', 'Untitled - Photo', Control('menuitem', 'File', 0), pid=88); main_.c[0].on = lambda: (setattr(drop_, 'open', True), PC.windows.insert(0, drop_)); ask_ = Window('photo', 'Export Image', Control('textfield', 'Name', 10, 'Untitled.png'), Control('button', 'Export', 60), pid=88, b=B(200, 100, 400, 300), cls='#32770')
+known_ = lambda: (pc.MAPS.mkdir(exist_ok=True), pc.store(pc.MAPS / 'photo.json', {'lang': pc.tongue_(), 'items': {pc.clean('Export...'): ['Export...', 'menuitem', [['File', 'menuitem']], '', '']}}))
+reset(ask_, main_); known_(); OWNER[ask_.h] = main_.h; PC.off.add(main_.h); r = step('click', 'photo', 'File > Export...', secs=2); check('while the dialog has to be answered nothing is pressed, and that is said', (r[:4], 'lies in front' in r, presses()), ('STOP', True, []))
+PC.off.clear(); reset(ask_, main_); known_(); step('click', 'photo', 'File > Export...', secs=2); check('and one that blocks nothing is left alone: the menu is opened', presses(), ['File']); OWNER.clear(); pc.LATE.pop(pc.MAPS / 'photo.json', None); CAN.pop('menuitem')
+
+# two of the same browser: the one of the person and the one of pc
+theirs_, own_ = Window('chrome', 'Mail'), Window('chrome', 'about:blank'); reset(theirs_, own_); kept_ = pc.browser_pid; pc.browser_pid = lambda: own_.pid; which_ = lambda: pc.matching('chrome', pc.windows())[0]['title']; pc.LATE.pop(pc.STARTED, None); first_ = which_()
+pc.store(pc.STARTED, {theirs_.row()['id']: time.time()}); check('the browser of pc is meant, but when pc has opened a file in the other one: that window', (first_, which_()), ('about:blank', 'Mail')); pc.browser_pid = kept_; pc.LATE.pop(pc.STARTED, None)
 
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))

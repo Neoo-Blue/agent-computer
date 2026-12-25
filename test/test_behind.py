@@ -17,7 +17,7 @@ FOUR = tree((0, 'window', 'Text Editor'), (1, 'button', 'Open'), (2, 'button', '
 THREE = tree((0, 'window', 'gedit'), (1, 'switch', 'Menu'), (1, 'group', ''), (2, 'button', 'New Window'), (2, 'button', 'View'), (1, 'button', 'New tab (Ctrl+T)'))
 S = types.ModuleType('stand_in'); S.T = FOUR; S.FOLDS = {3: 5}
 S.there = lambda h: True; S.shift = lambda h: (0, 0); S.folds = lambda h, es: {e: m for e, m in S.FOLDS.items() if e in es}
-S.look = lambda es, *a: [({'role': S.T[e][0], 'name': S.T[e][1], 'states': [], 'bounds': {'x': 0, 'y': 9 * e, 'width': 90, 'height': 9}, 'available_actions': [], 'value': None}, S.T[e][2]) for e in es]
+S.look = lambda es, *a, **k: [({'role': S.T[e][0], 'name': S.T[e][1], 'states': [], 'bounds': {'x': 0, 'y': 9 * e, 'width': 90, 'height': 9}, 'available_actions': [], 'value': None, 'cls': '0'}, S.T[e][2]) for e in es]; S.gtk4 = lambda e: False; S.kit = lambda h: 'GTK'
 sys.modules['pc_mac'] = sys.modules['pc_linux'] = S; import pc_eyes_else as E
 def buttons(t): return [E._finish({'role': r, 'name': n or 'View', 'states': [], 'bounds': {'x': 0, 'y': 0, 'width': 30, 'height': 30}, 'ref_id': E._ref(e, 1)}, True) for e, (r, n, _) in t.items() if r in ('button', 'switch')]
 got = E.behind(1, buttons(FOUR)); rows = [(n['name'], n['keys'], up) for n, up in got[0][1]] if got else []
@@ -25,7 +25,11 @@ check('what lies behind a button of GTK 4, with its keys and with the page behin
 S.T, S.FOLDS = THREE, {1: 2}; bs = buttons(THREE); got = E.behind(1, bs); rows = [n['name'] for n, _ in got[0][1]] if got else []
 check('and behind one of GTK 3', got and got[0][0]['name'] == 'Menu' and rows == ['New Window', 'View'], str(rows))
 check('keys that stand in the name of a button', [(b['name'], b['keys']) for b in bs if b['name'].startswith('New tab')] == [('New tab', 'Ctrl+T')], str(bs))
-n = {'role': 'button', 'name': '', 'available_actions': []}; E._whole(3, n, {4: {'role': 'button', 'name': 'View', 'available_actions': ['Click']}}, {3: [4]}); check('a button in a button is one that unfolds something', (n['role'], n['name'], n['available_actions'], n['own']) == ('menubutton', 'View', ['Click'], 4), str(n))
+def one(r, n, *states, **more): return {'role': r, 'name': n, 'value': None, 'states': [*states], 'available_actions': [], **more}
+n = one('button', ''); E._whole(3, n, {4: one('button', 'View', available_actions=['Click'])}, {3: [4]}); check('a button in a button is one that unfolds something', (n['role'], n['name'], n['available_actions'], n['own']) == ('menubutton', 'View', ['Click'], 4), str(n))
+n = one('button', 'Main Menu'); E._whole(3, n, {4: one('switch', 'Main Menu', 'haspopup', 'checked')}, {3: [4]}); check('.. and in a newer GTK 4 it is a switch that is in there', (n['role'], n['states'], n['own']) == ('menubutton', ['haspopup', 'expanded'], 4), str(n))
+S.gtk4 = lambda e: True; n = one('option', None); E._whole(3, n, {4: one('group', None), 5: one('statictext', '5 minutes'), 6: one('statictext', 'short')}, {3: [4, 6], 4: [5]}); check('an entry of a list goes by the words in it', n['name'] == '5 minutes, short', str(n))
+S.T, S.FOLDS = tree((0, 'window', 'Settings'), (1, 'switch', 'Blank'), (2, 'group', ''), (3, 'switch', 'Blank'), (1, 'switch', 'Delay'), (2, 'switch', 'Other')), {}; r = [n['name'] for n in E._walk([0], 1, 99, E.time.monotonic() + 9) if n['role'] == 'switch']; check('a switch in a line that is a switch of that name counts once', r == ['Blank', 'Delay', 'Other'], str(r))
 
 s = importlib.util.spec_from_file_location('pc', str(root / 'pc.py')); pc = importlib.util.module_from_spec(s); s.loader.exec_module(pc)
 def line(draw, w=220, h=30, back=250, ink=60):  # the last piece of a line of a menu, as the screen gives it

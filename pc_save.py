@@ -38,11 +38,11 @@ EDITOR = re.compile(r'^go ?to line|^(show )?line numbers|syntax highlight|^highl
 ENDS = {*SORT, *KINDS, *MADE, 'midi', 'labels', 'selected'}
 def ways(rows, e):
     """The commands that may write a file with this ending, the best first. ROWS: [(name, [the menus above it])] as they stand in the map of the program"""
-    heads = {bare(p) for _, up in rows for p in up}; editor = e in PLAIN and any(EDITOR.search(bare(n)) for n, _ in rows); dots = any('...' in n or '\u2026' in n for n, _ in rows if re.match('save|export', bare(n))); out = []
+    heads = {tuple(map(bare, up[:i + 1])) for _, up in rows for i in range(len(up))}; editor = e in PLAIN and any(EDITOR.search(bare(n)) for n, _ in rows); dots = any('...' in n or '\u2026' in n for n, _ in rows if re.match('save|export', bare(n))); out = []
     for i, (name, up) in enumerate(rows):
         s = bare(name); f = fits(name, e); p = 0; m = None; under = bool(up) and bool(re.fullmatch(f'{EXPORT}|{SAVE_AS}|convert( to)?', bare(up[-1])))  # Export > Plain Text...
-        if s in heads or not under and not BEGINS.match(s): continue
-        if re.search(OTHER, s): continue
+        if (*map(bare, up), s) in heads or not under and not BEGINS.match(s): continue  # the title of one more menu. Inkscape has File > Export... and Extensions > Export > ..
+        if re.search(OTHER, s) or e in MADE and re.match(r'save .*\bproject\b', s): continue  # a project is no sound
         if f: p = 90 + f if not editor else 70
         elif re.fullmatch(SAVE_AS, s): p = 80 if re.search(r'^save as$|^(?!save)', s) else 60
         elif m := re.fullmatch(EXPORT, s):
@@ -62,6 +62,9 @@ def field_for(items):
         s, v = bare(c.get('name')), str(c.get('value') or ''); has = bool(re.search(r'\w\.\w{2,5}$|^untitled', v, re.I)); n = 2 * bool(NAME.search(s)) + has + ('focused' in st) - 3 * bool(re.search(r'search|look in|folder|filter|type|format', s)) - (c['role'] == 'combobox')
         if n > best[1]: best = c, n
     return best[0]
+FOLDER = re.compile(r'\b(folder|directory|location|path|save in|ordner|verzeichnis|dossier|carpeta|cartella|pasta|map)\b|\u6587\u4ef6\u5939|\u76ee\u5f55|\u4f4d\u7f6e|\u8cc7\u6599\u593e|\u30d5\u30a9\u30eb\u30c0', re.I)
+def folder_for(items, field):  # a field of its own for the folder, with a whole path in it: then the name alone goes into the other one. Audacity 3
+    return next((c for c in items if c is not field and c['role'] in ('textfield', 'combobox') and not {'disabled', 'readonly'} & set(c.get('states') or []) and FOLDER.search(bare(c.get('name'))) and re.match(r'(/|~|[a-z]:[\\/]|\\\\)', str(c.get('value') or ''), re.I)), None)
 def only_writes(items, field):  # no list of kinds, and a name of the program's own kind stands there, Diagram1.dia: whatever ending is typed, that is what it writes. A text is a text under every name, and what is exported goes by the ending
     m = re.search(r'\w\.(\w{2,9})$', str(field.get('value') or '')); x = m[1].lower() if m else ''
     return '' if x in MADE | PLAIN or any(list_of_kinds(c) and not only_sifts(c) for c in items) else x

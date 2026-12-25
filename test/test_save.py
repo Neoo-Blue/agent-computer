@@ -83,4 +83,10 @@ check('a file that holds another kind than its ending says', [V.is_it(d / x) for
 check('what is in it, for whoever would look again', (V.told(d / 'c.txt'), V.told(d / 'e.wav'), V.told(d / 'd.abc')) == ('2 lines', '1.5 s of sound', ''), str((V.told(d / 'c.txt'), V.told(d / 'e.wav'), V.told(d / 'd.abc'))))
 c_ = lambda r, n, v='': V.list_of_kinds({'role': r, 'name': n, 'value': v, 'states': []})
 check('in the windows of Windows: neither the heading of the column "Type" nor the names used last', [c_('menubutton', 'Type'), c_('menubutton', '\u7c7b\u578b'), c_('combobox', 'File name:', 'letter.docx'), c_('combobox', 'Save as type:', 'Word Document (*.docx)'), c_('menubutton', 'All Files', 'All Files')] == [False, False, False, True, True])
+f_ = lambda r, n, v='', *s: {'role': r, 'name': n, 'value': v, 'states': list(s)}
+name_ = f_('textfield', 'File Name:', 'untitled.wav'); folder_ = f_('textfield', 'Folder:', '/home/ann/Music')
+check('a field of its own for the folder: only one that can be written in, and holds a whole path', [V.folder_for(x, name_) is folder_ for x in ([name_, folder_], [name_, f_('textfield', 'Folder:', '/home/ann', 'readonly')], [name_, f_('combobox', 'Folder:', 'Music')], [name_, f_('textfield', 'Comment', '/home/ann')])] == [True, False, False, False])
+rows = [(x.split(' > ')[-1], x.split(' > ')[:-1]) for x in 'File > Save Project > Save Project|File > Save Project > Save Project As...|File > Save Project > Backup Project...|File > Export Audio...|File > Export Other > Export Labels...|File > Export Other > Export MIDI...'.split('|')]
+check('a sound is not saved as a project', [V.ways(rows, e)[0][-1] for e in ('wav', 'mp3', 'ogg')] == ['Export Audio...'] * 3 and not any('Project' in w[-1] for e in ('wav', 'mp3') for w in V.ways(rows, e)), str([V.ways(rows, e) for e in ('wav', 'mp3')]))
+
 print('all right' if not bad else f'{len(bad)} wrong: {bad}'); sys.exit(bool(bad))

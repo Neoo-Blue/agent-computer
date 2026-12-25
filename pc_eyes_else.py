@@ -33,7 +33,7 @@ def windows():
         out.append({'id': f'w-{s.h}', 'app_name': s.app, 'title': s.title, 'pid': s.pid, 'bounds': _box(s.box), 'is_focused': s.h == front, 'visible': True, 'minimized': s.small, 'accessible': True, 'hwnd': s.h, 'cls': H.cls(s.h)})
     return sorted(out, key=lambda w: not w['is_focused'])
 def drawn_in(h): return [list(_walk([e], h, 60, time.monotonic() + .6)) for e in getattr(S, 'inner', lambda h: [])(h)]  # what stands in the dialogs that are drawn into this window
-def popups(pid): return [s.h for s in S.stack() if s.kind == 'menu' and s.pid == pid]  # open menus and drop-down lists of a process, the topmost first
+def popups(pid): return [s.h for s in S.stack() if s.kind == 'menu' and s.pid == pid and not (hasattr(S, 'mute') and S.mute(s.h))]  # open menus and drop-down lists of a process, the topmost first
 def hints(pid): return [s.h for s in S.stack() if s.kind == 'hint' and s.pid == pid]  # the little explanations that come up under the pointer
 def _belongs(k, h):  # was the window K called up by the window H?
     for _ in range(5):
@@ -81,7 +81,7 @@ def _finish(n, full):  # what only this side knows: which shortcut stands in the
 def _useful(n): return n['role'] in INTERACTIVE or bool(set(n['available_actions']) - {'ScrollTo', 'SetFocus', 'Scroll'})
 def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=lambda n: True):
     """All that lies below these elements, asked level by level and written down in reading order"""
-    off = S.shift(h); got = {}; under = {}; panes = set(); level = list(tops); out = Nodes(); seen = set(level)
+    off = S.shift(h); got = {}; under = {}; panes = set(); level = list(tops); out = Nodes(); seen = set(level); drops = set()  # DROPS: on Wayland Firefox paints an open list into its own window
     while level:
         left = end - time.monotonic()
         if left <= .02 or len(got) >= limit: out.cut = 'time' if left <= .02 else 'limit'; break
@@ -94,13 +94,15 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
             if not n or n['cls'] == '28' and 'offscreen' in n['states'] and n['bounds'] in open_: continue  # a tab of Firefox behind the one that is open: it lies in the same place
             lists = isinstance(menus, list) and n['role'] in ('document', 'table', 'list', 'listbox', 'tree', 'canvas', 'textfield', 'combobox', 'dialog') and e not in tops  # no menu bar in there
             if n.pop('long', False): out.long += e,; kids = [] if lists or 'offscreen' in n['states'] else S.in_sight(e, off, min(.8, max(.1, end - time.monotonic())))  # of thousands only those that can be seen. GIMP needs a second to tell the 2127 of a list that nobody sees
-            if n['role'] in ('menu', 'menuitem') and e not in tops and (not menus or isinstance(menus, list) and not {'selected', 'expanded', 'focused'} & {*n['states']} and not any(_opened_by(n['bounds'], b) for b in menus)): kids = []
+            if n['role'] == 'combobox' and hasattr(S, 'SHELL') and S.kit(h) == 'Gecko': drops.update(kids)
+            if n['role'] in ('menu', 'menuitem') and e not in tops and e not in drops and (not menus or isinstance(menus, list) and not {'selected', 'expanded', 'focused'} & {*n['states']} and not any(_opened_by(n['bounds'], b) for b in menus)): kids = []
             if lists: kids = []  # what is in a closed menu nobody sees, though some say it can be seen. An open one is a window of its own
             got[e] = n; under[e] = kids = [k for k in kids if k not in seen]; seen.update(kids); deeper += kids
             if n['cls'] == '49' and 'offscreen' not in n['states'] or e in panes and n['role'] not in ('tab', 'tablist'): panes.update(kids)
         level = deeper[:limit]
     bars = [e for e, n in got.items() if n['role'] == 'menubar']; hidden = [e for e in bars if 'offscreen' in got[e]['states']]  # LibreOffice tells of its menu bar twice: as GTK shows it, and as it would paint it itself, which nobody sees
     if len(hidden) < len(bars): got = {e: n for e, n in got.items() if e not in hidden}
+    if hasattr(S, 'cut_off') and not menus: S.cut_off(got, under)
     _flow(got, under, off, max(.05, min(1, end - time.monotonic())))
     for e, n in got.items():
         _whole(e, n, got, under)
@@ -117,15 +119,22 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
     while stack:
         e, depth, up = stack.pop(); n = got.get(e)
         if not n: continue
-        use = _useful(n)
-        if (use or everything or n['value'] or n['name'] or n['role'] == 'window') and keep(n):
+        use = _useful(n); p = up if n['role'] in ('switch', 'button', 'checkbox') and n['name'] else None
+        while p is not None and (out[p]['role'], out[p]['name']) != (n['role'], n['name']): p = out[p]['up']
+        if (use or everything or n['value'] or n['name'] or n['role'] == 'window') and p is None and keep(n):  # the switch in a line of that name, which is a switch itself: one thing
             n.pop('ifs', None); n.pop('n', None); n.update(ref_id=_ref(n.pop('own', e), h) if use else None, depth=depth, up=up); out.append(_finish(n, full)); up, depth = len(out) - 1, depth + 1
         stack += [(k, depth, up) for k in reversed(under.get(e, ()))]
     return out
 KEYS = re.compile(r'((Ctrl|Strg|Alt|Shift|Umschalt|Super|Meta)\+)+\S.{0,9}|F\d\d?|Del(ete)?|Ins(ert)?|Backspace|Menu')
 def _whole(e, n, got, under):  # what GTK 4 tells in pieces: a button that unfolds something has the true one in it, and an entry of a menu a label with its keys
     ks = [k for k in under.get(e, ()) if k in got]
-    if n['role'] == 'button' and ks and got[ks[0]]['role'] == 'button': n['role'] = 'menubutton'; n['name'] = n['name'] or got[ks[0]]['name']; n['available_actions'] = [*dict.fromkeys(n['available_actions'] + got[ks[0]]['available_actions'])]; n['own'] = ks[0]; under[e] = [*under.get(ks[0], ()), *ks[1:]]
+    if n['role'] == 'button' and ks and ((i := got[ks[0]])['role'] == 'button' or i['role'] == 'switch' and 'haspopup' in i['states']): n['role'] = 'menubutton'; n['name'] = n['name'] or i['name']; n['states'] = [*dict.fromkeys(n['states'] + ['expanded' if x == 'checked' else x for x in i['states']])]; n['available_actions'] = [*dict.fromkeys(n['available_actions'] + got[ks[0]]['available_actions'])]; n['own'] = ks[0]; under[e] = [*under.get(ks[0], ()), *ks[1:]]
+    if n['role'] in ('option', 'treeitem') and not n['name'] and not n['value'] and ks and hasattr(S, 'gtk4') and S.gtk4(e):  # an entry of a list goes by the words in it
+        row, says = list(ks), []
+        while row and len(says) < 3:
+            q = got.get(k := row.pop(0)); row = [*under.get(k, ()), *row]
+            if q and q['role'] == 'statictext' and q['name']: says.append(q['name'])
+        n['name'] = ', '.join(says) or None
     if n['role'] == 'menuitem' and (k := next((k for k in ks if got[k]['role'] == 'statictext' and KEYS.fullmatch(got[k]['name'] or '')), None)): n['keys'] = got[k]['name']; under[e] = [x for x in ks if x != k]
 def untold(ref_id):  # does nobody tell whether this box is ticked? GTK 3 keeps it to itself for every line of a menu behind a button
     e, h = _find(ref_id)
@@ -207,7 +216,7 @@ def tree(hwnd, limit=4000, secs=4.0, view='useful', full=False):
         if s.kind in ('menu', 'hint'): return _menu(h, s, limit, end, full)
         pause = .04
         while True:
-            tops = S.tops(h, max(.1, end - time.monotonic())); r = _walk(tops, h, limit, end, full, view == 'all')
+            tops = S.tops(h, max(.1, end - time.monotonic())); o = hasattr(S, 'over') and S.over(h); r = _walk([o[0]] if o else tops, h, limit, end, full, view == 'all', keep=lambda n: n['role'] != 'group' or h != getattr(S, 'SHELL', 0))  # what such a dialog covers can neither be read nor pressed
             if not _hollow(r) or time.monotonic() + pause > min(end - .3, start + 2): return r
             time.sleep(pause); pause *= 1.5
     r = asked(work)
@@ -215,6 +224,9 @@ def tree(hwnd, limit=4000, secs=4.0, view='useful', full=False):
     if r and r[0]['role'] in ('window', 'dialog') and r[0]['depth'] == 0: r[0]['bounds'] = _box(s.box)  # without the shadow that some count in
     r.took = time.monotonic() - start; len(LONG) > 200 and LONG.clear(); LONG[h] = r.long; return r
 
+def over(hwnd):  # the dialog that a program shows inside its window, over everything else there: (which one, its name), or None
+    try: return hasattr(S, 'over') and asked(S.over, _handle(hwnd)) or None
+    except Eyes: return None
 # ---- one control
 def _node(e, h, full=False, secs=1.0):
     r = S.look([e], full, secs, S.shift(h), True)
@@ -244,6 +256,7 @@ def act(ref_id, what, value=None, secs=2.0):
         if not n: raise Eyes('STALE_REF', SAYS['STALE_REF'])
         if what in ('expand', 'collapse') and (what == 'expand' and 'expanded' or 'collapsed') in n['states']: return True
         if what in ('press', 'expand', 'collapse', 'select') and s and s.app.startswith(NO_PRESS): return False
+        if what in ('press', 'expand') and getattr(S, 'BY_HAND', False) and (n['role'] in ('menubutton', 'combobox') or 'haspopup' in n['states'] or n['role'] == 'switch' and S.folds(h, [e]).get(e)): return False
         if what in ('press', 'set', 'select') and 'disabled' in n['states']: raise Eyes('ACTION_FAILED', 'that control is switched off right now')
         if what == 'select' and value is not None and n['name'] != value:
             for k in _walk([e], h, 800, time.monotonic() + secs, menus=True):
@@ -374,5 +387,7 @@ def hits(ref_id, x, y, secs=1.0):
         a, b = S.box(f), S.box(e)
         if not a or not b: return None
         both = max(min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]), 0) * max(min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]), 0); return b[2] * b[3] > 0 and both > .6 * b[2] * b[3] and a[2] * a[3] < 2.5 * b[2] * b[3]
-    try: return asked(work)
+    try:
+        while (r := asked(work)) is False and hasattr(S, 'SHELL') and time.monotonic() - S.SENT[0] < .4: time.sleep(.02)  # GNOME tells of a menu some hundredths of a second after the program that has opened it
+        return r
     except Eyes: return None

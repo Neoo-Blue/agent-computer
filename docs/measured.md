@@ -1,6 +1,6 @@
 # How it was measured, and how far it is tested
 
-All times come from **one laptop** with an Intel Core i7, 14 GB of memory and English Windows 11. Only those for administrator programs come from GitHub's servers. The times in the tables are of 24 December 2026, those of the [two models](#does-a-smaller-model-make-it-quicker) of the day after. Back to the [front page](../README.md).
+All times come from **one laptop** with an Intel Core i7, 14 GB of memory and English Windows 11. Only those for administrator programs come from GitHub's servers, and those for [Linux and Mac](#linux-and-mac) from the computers named there. The times in the tables are of 24 December 2026, those of the [two models](#does-a-smaller-model-make-it-quicker) of the day after. Back to the [front page](../README.md).
 
 A lot else was running on that laptop, and it was often short of memory. The same job can take two to three times as long there from one day to the next. A time is a single run, not an average, unless something else is said.
 
@@ -14,6 +14,7 @@ A lot else was running on that laptop, and it was often short of memory. The sam
 - [Whole jobs and single skills](#whole-jobs-and-single-skills)
 - [How long a step takes](#how-long-a-step-takes)
 - [Programs that run as administrator](#programs-that-run-as-administrator)
+- [Linux and Mac](#linux-and-mac)
 - [On GitHub, with every change](#on-github-with-every-change)
 - [The films](#the-films)
 - [What the numbers do not show](#what-the-numbers-do-not-show)
@@ -181,6 +182,81 @@ There is no script for these in `test/`: take them as an order of magnitude.
 
 This runs on GitHub's Windows Server with every change. On a laptop with Windows 11 it was tried once: Windows asked its question, and Character Map was then opened as administrator, written into, read and closed.
 
+## Linux and Mac
+
+These numbers come from other computers than the rest of this page, and nobody sat at any of them. **On a Linux computer or a Mac that is used every day nothing was tried yet.** The times are of 24 and 25 December 2026, single runs unless something else is said.
+
+| Name in the tables | What it was |
+|---|---|
+| X11 | Ubuntu 22.04 with the desktop Xfce, on a rented virtual computer with 4 cores, 8 GB and no graphics card |
+| GNOME | Ubuntu 26.04 with GNOME 50 on Wayland, in a container on such a computer |
+| Mac | GitHub's computers: macOS 15 and 26 with an Apple chip, macOS 15 with an Intel processor |
+
+**How far it reaches**
+
+| | X11 | GNOME | Mac |
+|---|---|---|---|
+| The exam of basic skills, without what only Windows has ([test/basics.py](../test/basics.py)) | 55 of 56, in 41 s | 54 of 54, in 40 s | 56 of 56 on macOS 15, with both chips. On macOS 26 once 53, then twice 56 |
+| Files saved in kinds that a person would ask for ([test/saves.py](../test/saves.py)) | 52 of 52 in 20 programs, 2.7 s each | 35 of 35 in 13 programs, 2.9 s each | not tried |
+| Work that needs an administrator ([test/admin.py](../test/admin.py)): a disk formatted, a package, a new person, the time zone, a process ended, a file of the system, a printer | 7 of 7, 6.3 s each | not tried | a process ended in Activity Monitor: 8 of 10 |
+
+- **X11, the one that is wrong:** the taskbar of Xfce tells nothing about its buttons there. `pc` reads it from the picture.
+- **macOS 26, the time with 53:** a file dragged with ctrl held was moved instead of copied, and `pc` said it was right. That happened once in about 35 tries. The cause is not found.
+
+**A program it has never seen.** As in the [table for Windows](#a-program-it-has-never-seen), by the tool alone: what `pc` knew of the menus was thrown away, and every program showed what it shows somebody who starts it for the first time. Then came a whole job, from the start of the program to the finished file ([test/jobs.py](../test/jobs.py)). The proof is what stands in the file.
+
+| Program | The job | X11: known after | Commands | Job done after | GNOME: known after | Commands | Job done after |
+|---|---|---:|---:|---:|---:|---:|---:|
+| GIMP | a picture made, filled and exported | 6.2 s | 544 | 5.3 s | 9.6 s | 566 | 13.1 s |
+| Inkscape | a rectangle drawn with the mouse | 3.5 s | 704 | 6.3 s | 7.5 s | 714 | 9.9 s |
+| Audacity | a tone made and saved as WAV | 6.4 s | 244 | 11.7 s | 3.1 s | 246 | 6.6 s |
+| Gnumeric | a table with a sum | 1.6 s | 212 | 2.7 s | 0.8 s | 215 | 3.2 s |
+| Kate | two lines written and saved | 2.0 s | 265 | 2.1 s | 1.0 s | 360 | 1.8 s |
+| Geany | a word replaced in three lines | 1.9 s | 313 | 4.6 s | | | |
+| DB Browser for SQLite | a line added to a database | 1.2 s | 83 | 1.1 s | | | |
+| Meld | two files made equal | 2.0 s | 34 | 1.8 s | | | |
+| LibreOffice Calc ¹ | a table with a sum and a pie chart, also as PDF | | | 11.4 s | 7 s | 652 | 11.8 s |
+| LibreOffice Impress ¹ | three slides, one with a list | | | 6.6 s | 5 s | 599 | 7.2 s |
+
+¹ This job began with the program open already.
+
+The programs of the two systems are not of the same age: GIMP is 2.10 on X11 and 3.2 on GNOME. GNOME's own programs hide their commands behind a button. Settings, Text Editor, Files, Calculator and System Monitor were known after 1.8 to 6.2 s.
+
+| Program on the Mac | Known after: macOS 26, 15, 15 with Intel | Commands | The job | Job done after |
+|---|---|---:|---|---|
+| TextEdit | 3.5, 3.1, 9.0 s | 174 | a word replaced in three lines, saved | 7.9, 6.5, 10.9 s |
+| Preview | 5.7, 5.7, 8.4 s | 158 | a picture turned and saved as another kind | 7.8, 8.2, 14.0 s |
+| Calculator | 4.5, 3.6, 6.6 s | 81 | two numbers multiplied, the result copied | 3.5, 3.4, 8.3 s |
+| Finder | 3.6, 2.4, 3.0 s | 152 | a folder made, a file dragged into it, another one packed | 9.0, 5.7, 10.0 s |
+| System Settings | 8.1, 6.2, 12.4 s | 102 | the dark look, and a Dock that hides itself | 16.9, 7.7, 20.6 s |
+| Disk Utility | 3.1, 2.8, 6.1 s | 101 | a disk image made | 21.6, 6.5, 12.1 s |
+| Activity Monitor | 2.6, 2.4, 5.1 s | 122 | a process found and ended | 5.9, 5.6, 10.9 s |
+
+These jobs stand in [test/jobs_mac.py](../test/jobs_mac.py). Of all other programs that come with a Mac, 32 were opened for the first time on macOS 15 and on macOS 26 and 21 with Intel. All but one were learned, half of them within 4 to 9 s, the slowest after 22 s.
+
+**An agent, its thinking included.** A fresh agent (Claude Code) got one sentence on X11, in a home as on the first day. Later ones got other sentences of the same kind, while `pc` was being improved. The time runs from its start to its answer, and every result was looked at.
+
+| Program | Job | First time | Later runs, in their order |
+|---|---|---:|---|
+| LibreOffice Writer | a notice with a table | 221 s | 93, 79 s |
+| GIMP | a banner with words, as PNG | 174 s | 114, 98, 49 ¹, 47 s |
+| LibreOffice Calc | what was spent in a week, with a chart, also as PDF | 142 s | 104 s |
+| Gnumeric | sales of four months with a sum and a chart | 141 s | 88 s |
+| LibreOffice Impress | a few slides | 122 s | 58 s |
+
+¹ This agent read a note that was too close to its own job. It was made general before the last run.
+
+So the goal, a program mastered within 30 to 60 seconds, is met by the tool. A whole job by an agent that thinks is still slower than that with most of these programs.
+
+**Games.** On X11 [`pc play`](commands.md) was let loose on 72 games that come with Ubuntu, 45 seconds each. It played 20 of them by itself, 7 to 29 s after the start, and read the board of 10 more. With the other 42 it asked for help, mistook something else for the game, or gave up. "Played" means that it steers with sense, not that it wins.
+
+**Not tried:**
+
+- GNOME anywhere but in that container, and other versions of it.
+- KDE Plasma, Cinnamon, MATE and other desktops on X11. Single programs of KDE were.
+- macOS 13 and 14, macOS 26 with an Intel processor.
+- Several screens, enlarged displays, and languages other than English.
+
 ## On GitHub, with every change
 
 [windows.yml](../.github/workflows/windows.yml) has twelve jobs, ten on Windows Server 2025 and two on Windows Server 2022. They run for every pull request and for every change that reaches `main`. Each installs `pc` first, from the copy that is tested.
@@ -212,7 +288,7 @@ The first five are 960 x 576: the screen, and below it a strip with what is bein
 
 ## What the numbers do not show
 
-- **How it is on your computer.** Everything but the administrator programs was timed on one laptop. GitHub's servers repeat only what needs no Office and no other installed program.
+- **How it is on your computer.** Everything for Windows but the administrator programs was timed on one laptop. GitHub's servers repeat only what needs no Office and no other installed program.
 - **How long an agent takes,** except where it says so. The tests know their steps beforehand, an agent has to think of them, and it can go wrong.
 - **How it does with jobs of your choice.** These were chosen by the makers of `pc`.
 - **Other agents than Claude Code.** [Many others](agents.md) get the same command and guide, but nothing was measured with them. That Codex finds the guide was checked on one computer, without a model.
@@ -223,7 +299,7 @@ The first five are 960 x 576: the screen, and below it a strip with what is bein
 How far Windows 10, ARM, Mac and Linux are stands [on the front page](../README.md#where-it-runs).
 
 - **There is only one mouse.** `pc` works with the real mouse and keyboard, so you and it get in each other's way when both work at the same time. Pages in its own browser are the exception. What the agent has sent ahead with `pc then` stops as soon as you touch mouse or keyboard.
-- **A locked screen** cannot be controlled, nor the question Windows itself asks before a program gets administrator rights. Neither can a Linux desktop on Wayland.
+- **A locked screen** cannot be controlled, nor the question Windows itself asks before a program gets administrator rights. Neither can a Linux desktop on Wayland, except GNOME.
 - **Games are not mastered.** The players that are built in find their way, but they do not know what a door, a key or an exit is. The model has to tell them.
 - **Other agents than Claude Code** get the report and the path of a picture, not the picture itself, unless they use `pc mcp`.
 - **`pc admin on`** has never been tried on a computer that somebody uses every day.
@@ -237,7 +313,7 @@ How far Windows 10, ARM, Mac and Linux are stands [on the front page](../README.
 
 ## Run it yourself
 
-Tests that open windows use the real mouse and keyboard, so leave both alone meanwhile. They close only what they have opened themselves. They are written for English Windows.
+Tests that open windows use the real mouse and keyboard, so leave both alone meanwhile. They close only what they have opened themselves. They are written for English Windows. For Linux there are `basics.py`, `jobs.py`, `saves.py` and `admin.py`, for a Mac `basics.py` and `jobs_mac.py`: on both the Python to run them with is `~/.pc/py/bin/python`.
 
 ```powershell
 git clone https://github.com/Neoo-Blue/agent-computer; cd agent-computer

@@ -75,7 +75,7 @@ for s in ('stdout', 'stderr', 'stdin'):  # the one that runs as administrator is
 import pc_lanes as L
 class Fail(Exception):  # sent: whether anything had already reached the program
     def __init__(s, text, code='', sent=False): super().__init__(text); s.code, s.sent = code, sent
-NAT = False  # eyes and hands of its own, inside this process: a look or a press takes milliseconds. The control tool stays for where they cannot be loaded, and for what they cannot do
+NAT, WHY = False, ''  # eyes and hands of its own, inside this process: a look or a press takes milliseconds. The control tool stays for where they cannot be loaded, and for what they cannot do
 if os.environ.get('PC_NATIVE') != 'off':
     try:
         if WIN: import pc_eyes as E, pc_hands as H
@@ -83,7 +83,9 @@ if os.environ.get('PC_NATIVE') != 'off':
         class Seen(Fail):
             def __init__(s, code, text, sent=False): super().__init__(text, code, sent)
         E.Eyes = Seen; H.Fail = Fail; NAT = True
-    except (ImportError, OSError, AttributeError) as e: print(f'(slower than it could be: {e!r})', file=sys.stderr)
+    except (ImportError, OSError, AttributeError) as e: WHY = str(e) or repr(e); os.path.exists(AD) and print(f'(slower than it could be: {e!r})', file=sys.stderr)
+def by_own(what, else_=''):
+    if not NAT: raise Fail(f'{what} works only where pc has eyes and hands of its own, and here it has none: {WHY or "PC_NATIVE is off"}' + (else_ and f'. {else_}'))
 def net(u, data=None, secs=5, **more): import urllib.request as r; return r.urlopen(r.Request(u, data, **more), timeout=secs)
 STILL_ = ROOT / 'pointer-off'  # the person does not want to see the drawn pointer
 FILMED = ROOT / 'pointer-film'  # the screen is being recorded, and the pointer is to be seen in it: otherwise it is left out of every picture of the screen
@@ -248,6 +250,7 @@ def session():  # one session, so the person sees the agent's own pointer glide;
 LINES = {}  # the control tool kept open while pc runs, once for the background and once for the real mouse and keyboard
 def line(headed):
     if headed not in LINES:
+        if WHY and not os.path.exists(AD): raise Fail(WHY)
         s = session(); p = subprocess.Popen([AD, *(['--headed'] if headed else []), *(['--session', s] if s else []), 'mcp'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding='utf-8', errors='replace', **QUIET)
         LINES[headed] = p; p.n = 0; atexit.register(p.kill)
         rpc(p, 'initialize', {'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 'pc', 'version': '1'}}); p.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n'); p.stdin.flush()
@@ -401,12 +404,13 @@ MEANT = {}  # which program a title has meant in this call: titles change while 
 def bare_title(w): return clean(re.sub(r'^[*\u25cf\u2022\s]+|[*\u25cf\u2022\s]+$', '', w['title']))  # without the mark of what is not saved yet
 OF_WINDOWS = {'taskbar': ('Shell_TrayWnd',), 'desktop': ('Progman', 'WorkerW'), 'tray': ('TopLevelWindowForOverflowXamlIsland', 'NotifyIconOverflowWindow')}
 def of_windows(q):  # the taskbar, the desktop and the hidden symbols beside the clock are windows as well, though they stand in no list
-    F = H.U.FindWindowExW; F.restype = H.H; F.argtypes = [H.H, H.H, H.C.c_wchar_p, H.C.c_wchar_p]
+    F = H.U.FindWindowExW; F.restype = H.H; F.argtypes = [H.H, H.H, H.C.c_wchar_p, H.C.c_wchar_p]; as_ = lambda h, c: {'id': f'w-{h}', 'app_name': q, 'title': q.capitalize(), 'pid': H.pid(h)[0], 'bounds': E.box(h), 'is_focused': h == H.root(H.U.GetForegroundWindow()), 'visible': True, 'minimized': False, 'accessible': True, 'hwnd': h, 'cls': c}
+    if q == 'taskbar' and not WIN and (h := getattr(H.S, 'SHELL', 0)): return as_(h, 'Shell_TrayWnd')  # GNOME: its bar, and what unfolds from it
     for c in OF_WINDOWS.get(q, ()):
         h = None
         while h := F(None, h, c, None):
             if q == 'desktop' and not F(h, None, 'SHELLDLL_DefView', None) or q == 'tray' and not H.U.IsWindowVisible(h): continue
-            return {'id': f'w-{h}', 'app_name': q, 'title': q.capitalize(), 'pid': H.pid(h)[0], 'bounds': E.box(h), 'is_focused': h == H.root(H.U.GetForegroundWindow()), 'visible': True, 'minimized': False, 'accessible': True, 'hwnd': h, 'cls': c}
+            return as_(h, c)
     if q == 'tray': raise Fail('the hidden symbols are not open: pc click taskbar "Show Hidden Icons" first')
 HELPERS = {}  # {process: the one it was started by, when both are files of one folder}
 def helper_of(p):  # some programs let another one of theirs ask or do something. Its window is one of theirs
@@ -455,7 +459,7 @@ def matched(app, ws):
     if NAT and by != 'id' and len(m) > 1: m = [w for w in m if w['title'].strip() or H.U.GetWindow(w['hwnd'], 4) or not any(v['pid'] == w['pid'] and v['title'].strip() for v in m)] or m  # the picture that a program shows while it starts lies over its window for a moment more, and is gone when it is pressed
     if NAT and by != 'id' and len({w['pid'] for w in m}) > 1: m = [w for w in m if not H.above(w['hwnd'])] or m  # one that runs as administrator can only be looked at: the other one is meant
     if not m: raise Fail(f'no open window matches "{app}". Open: ' + (', '.join(sorted({f"{w['app_name']} ({w['title'][:40]})" for w in ws})) or 'none'), 'NOT_THERE')
-    if by == 'name' and short(m[0]) in BROWSERS and len({w.get('pid') for w in m}) > 1 and (own := [w for w in m if (w.get('pid') == browser_pid()) != WHOSE.exists()]): m = own  # the browser of pc, not the one the person is using; the other way round after "pc browser mine"
+    if by == 'name' and short(m[0]) in BROWSERS and len({w.get('pid') for w in m}) > 1 and not {w['id'] for w in m} & set(load(STARTED, {})) and (own := [w for w in m if (w.get('pid') == browser_pid()) != WHOSE.exists()]): m = own  # the browser of pc, not the one the person is using; the other way round after "pc browser mine". But for a window that pc itself has opened there: open chrome FILE
     if by == 'title' and len({short(w) for w in m}) > 1 and not any(clean(w['title']) == q for w in m): raise Fail(f'"{app}" stands in the title of several programs: ' + ', '.join(f"{w['id']} is {short(w)} ({w['title'][:40]})" for w in m[:6]) + '. Name the program, or use the id')
     had_ = USED.get(q, (None, (), 0, ()))[1]
     def over(w):  # a small window lying on another one of the same program is a question it is asking: that comes before what is behind it. Not one that only stays there, such as a list of styles: the work may go on behind it
@@ -1025,7 +1029,9 @@ def beside(w, x, y):  # pressed by position: what is written there may be a send
         if abs(c['at'][0] + l - x) < 90 * z and abs(c['at'][1] + t - y) < 22 * z and len(c['name']) < 60: permit(w, c['name'])
 def risk(w, name):  # without the (Y) at the end, and without the gaps the text reader leaves between Chinese, Japanese and Korean signs
     n = re.sub(r'(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7a3])\s+(?=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7a3])', '', re.sub(r'\s*[(（]\w[)）]\s*$', '', name or ''))
-    return RISKY.search(w['title'] if clean(n) in PLAIN else n)
+    return RISKY.search(w['title'] if clean(n) in PLAIN else n) or not WIN and (short(w) in DESKS or w.get('app_name') == 'taskbar') and LEAVES.search(n)
+DESKS = {'gnome-shell', 'plasmashell', 'ksmserver-logout-greeter', 'xfce4-panel', 'xfce4-session-logout', 'mate-panel', 'mate-session', 'cinnamon', 'lxqt-panel', 'lxqt-leave', 'finder'}  # what belongs to the desktop itself
+LEAVES = re.compile(r'^(lock|suspend|sleep|hibernate|log ?out|sign out|shut ?down|power off(?! menu)|restart|reboot|switch user|sperren|bereitschaft|abmelden|herunterfahren|ausschalten|neu ?starten|verrouiller|mettre en veille|se déconnecter|éteindre|redémarrer|bloquear|suspender|cerrar (la )?sesión|apagar|reiniciar|锁定|挂起|注销|关机|重新?启动|重启)\b', re.I)  # there this ends the work of everybody here, or needs the person's password to go on
 ONCE = set()  # what "Just once" was said to, until the step is over
 SENT = [False]  # something was sent, paid or deleted in this job: it must not be done a second time
 def ask(q, *yes):  # our own question window; no answer means no
@@ -1254,12 +1260,13 @@ def plain_name(w, n):  # a name that everybody sees who uses this program: no do
     s = re.sub(r'\s+', ' ', str(n.get('name') or '')).strip()
     if of_person(s): return ''
     t = re.sub(r'(?<=[^\W\d_]) ?/ ?(?=[^\W\d_])', ' ', s) if n['role'] != 'option' and s.count('/') < 3 and re.fullmatch(r"[^\W\d_][\w ',&().\u2026-]*( ?/ ?[^\W\d_][\w ',&().\u2026-]*)+", s) else s  # Convert / Save, Play/Pause: that is no path
+    t = re.sub(r'\((\*?\.\w{2,5}[, ]*)+\)', '', t)  # Attach Disk Image (.iso, .img): kinds of files, and no file
     if not s or len(s) > 48 or PERSONAL.search(t) or n['role'] not in SHARED | {'tab'} or n['role'] == 'tab' and not fixed_tab(w, n): return ''
     return '' if titled(s) else s
 def titled(s):  # is it what a window is called, or does the name of a document, a person or a page stand in it? The name of the program itself may
-    q = clean(s); edge = lambda c, e: '' if re.match(f'[{EAST}]', c) else e; whole = lambda t: len(t) > 2 - (not t.isascii()) and re.search(edge(t[0], r'(?<!\w)') + re.escape(t) + edge(t[-1], r'(?!\w)'), q)  # Chinese, Japanese and Korean have no gaps between words
+    names_ = load(NAMES, {}); q = clean(s); edge = lambda c, e: '' if re.match(f'[{EAST}]', c) else e; whole = lambda t: len(t) > 2 - (not t.isascii()) and re.search(edge(t[0], r'(?<!\w)') + re.escape(t) + edge(t[-1], r'(?!\w)'), q)  # Chinese, Japanese and Korean have no gaps between words
     for v in EVERY:
-        t = [x for p in re.split(r' [-|\u2013\u2014:] ', clean(v['title'])) if (x := re.sub(r'\s*[\[(][^\])]*[\])]|\.[a-z]\w{1,4}$|[*\u25cf\u2022]', '', p).strip())]; own = {short(v), *(k for k, x in KNOWN.items() if x == short(v)), *(t[-1:] if len(t) > 1 or a_dialog(v) else [])}
+        t = [x for p in re.split(r' [-|\u2013\u2014:] ', clean(v['title'])) if (x := re.sub(r'\s*[\[(][^\])]*[\])]|\.[a-z]\w{1,4}$|[*\u25cf\u2022]', '', p).strip())]; own = {short(v), *(k for k, x in KNOWN.items() if x == short(v)), *(k for k, x in names_.items() if x == short(v)), *(t[-1:] if len(t) > 1 or a_dialog(v) else [])}
         if any(x not in own and (whole(x) or x == q) for x in t): return True
     return False
 def fixed_tab(w, n): return n.get('cls') == 'NetUIRibbonTab' or w.get('cls') in ('#32770', 'NUIDialog') or 'ribbon' in clean(n.get('inside'))  # a tab of the program. In a browser or an editor it is a page or a document
@@ -1287,9 +1294,10 @@ def tongue_(): SPEAKS or SPEAKS.append(tongue()); return SPEAKS[0]
 LED = ['', '', None, None]  # which way was taken for the step that is being done now, what stands in it that nobody but the agent may press, the button of GNOME's kind whose menu was unfolded for it, and what had the cursor before
 def all_shut(w):  # every menu that this program has open, one level after the other
     for _ in range(6):
-        if not E.popups(w['pid']): break
+        if not (was := E.popups(w['pid'])): break
         H.press(w['hwnd'], 'escape'); nap(.06, True); end = time.time() + .5
-        while MAC and E.popups(w['pid']) and time.time() < end: nap(.02)  # it fades away, and a second escape would empty the field to search in below it
+        while not WIN and (left := E.popups(w['pid'])) and (MAC or left == was) and time.time() < end: nap(.02)  # it fades away, or the desktop tells of it later than the program. A second escape would close what lies below it
+        if not WIN and left == was: break
 DOTS = re.compile(r'(\.\.\.|\u2026)\s*$')
 def belongs(v, w, had): return v['id'] == w['id'] or w['id'] in owners(v) or v['id'] not in had and not foreign(v)  # the window W itself, one of its own, or one that has come up since. Never another document of the same program, which the person may have in front of them
 GENERIC = {'down', 'up', 'open', 'close', 'drop down', 'dropdown', 'drop-down', 'drop down button', 'combo box', 'combobox', 'edit', 'edit box', 'list', 'list box', 'listbox', 'button', 'text', 'text box', 'textbox', 'text field', 'textfield', 'value', 'spin box', 'spinbox', 'spinner', 'input'}  # what a part of a field is called by a program that has not named it
@@ -1478,6 +1486,13 @@ def next_pages(w, c, note):  # GTK 3 tells of a menu behind a button only the pa
             if not page_after(new[0][0]): break  # its first line leads back
     except Fail: pass
     fold_back(w)
+def opened_once(w, c):  # since 4.2 GTK 4 tells what is in a menu behind a button only while it is open: [(entry, the entries that lead to it)]
+    got = []; end = time.time() + .8
+    try:
+        LED[2:] = c['ref_id'], (E.focused() or {}).get('ref_id'); own_press('click', w, c, {})
+        while time.time() < end and not got: nap(.02, True); got = next((r for _, r in E.behind(w['hwnd'], [c])), [])
+    except Fail: pass
+    fold_back(w); return got
 def walked(w, secs=16):  # goes once through all tabs and menus and notes what is there, with its keys. It only unfolds; nothing is pressed that does something by itself
     app = key_of(w); h = w['hwnd']; end = time.time() + secs; out = {}; tabs_ = menus_ = 0; import pc_learn as N
     def keep(name, role, way, k='', l='', twice=set()):
@@ -1498,15 +1513,15 @@ def walked(w, secs=16):  # goes once through all tabs and menus and notes what i
             if not s or not plain_name(w, n) or way and OTHERS_.search(way[-1][0]): continue
             if below: classic(below, way + [[s, 'menuitem']], l)
             else: keep(s, 'menuitem', way, N.combo(k) or '', l)
-    old = H.menus(h)
+    read_ = set(); old = H.menus(h)
     if old and not WIN and not MAC and not any(b for _, b in old) and not blocks_(w): old = H.filled_menus(h) or old
     if old: classic(old, [], ''); menus_ = len(old)
     if old and not any(b for _, b in old) and not blocks_(w): menus_ = drawn_menus(w, keep, end, [(re.sub(r'&(.)', r'\1', a), p) for a, p in H.menu_spots(h) if a]) or menus_  # the row is one of Windows, what is in it the program draws itself
-    def kept_(**more):  # what was learned in another of its windows stays: an editor has other menus than the shell it belongs to
-        def add(k): exe_ = '' if host_of(w) else H.file_of(w['pid']) or ''; k.update({'exe': exe_} if exe_ and 'windowsapps' not in exe_.lower() else {}); old_ = k.get('items', {}) if k.get('lang') == tongue_() else {}; k.update(items={**old_, **out}, lang=tongue_(), at=round(time.time()), **{**more, 'tabs': max(more['tabs'], k.get('tabs', 0) if old_ else 0), 'menus': max(more['menus'], k.get('menus', 0) if old_ else 0)}); STARTS.get(app) and k.setdefault('start', STARTS[app])
+    def kept_(cut=True, **more):  # what was learned in another of its windows stays: an editor has other menus than the shell it belongs to. CUT: it was not looked through to the end, new_face goes on with it
+        def add(k): exe_ = '' if host_of(w) else H.file_of(w['pid']) or ''; k.update({'exe': exe_} if exe_ and 'windowsapps' not in exe_.lower() else {}); old_ = k.get('items', {}) if k.get('lang') == tongue_() else {}; k.update(items={**old_, **out}, lang=tongue_(), at=round(time.time()), cut=cut and k.get('cut', 0) + 1, buttons=sorted({*k.get('buttons', []), *read_}), **({} if WIN else {'told': max(k.get('told', 0), H.told_in(h))}), **{**more, 'tabs': max(more['tabs'], k.get('tabs', 0) if old_ else 0), 'menus': max(more['menus'], k.get('menus', 0) if old_ else 0)}); STARTS.get(app) and k.setdefault('start', STARTS[app])
         return mapped(app, add)
     if blocks_(w): return kept_(tabs=0, menus=menus_) if out else map_of(app)  # a question of the program lies over it: its tabs cannot be used now
-    if w['id'] not in GROWN and (was := H.grow(h)): GROWN[w['id']] = (h, was); time.sleep(.2); H.settle(.05, 1)  # a small window folds things up
+    if w['id'] not in GROWN and (was := H.grow(h)): GROWN[w['id']] = (h, was); time.sleep(.2); H.settle(.05, 1); w = next((v for v in windows() if v['id'] == w['id']), w)  # a small window folds things up. From now on it is as large as this one
     try: H.front(h)
     except Fail:
         if not out: raise
@@ -1522,8 +1537,10 @@ def walked(w, secs=16):  # goes once through all tabs and menus and notes what i
         return kept_(tabs=0, menus=menus_)  # it is busy with a long list. Its menus are known all the same
     many = collections.Counter(c.get('up') for c in t if c['role'] == 'option'); lists = {c.get('up') for c in t if c['role'] == 'column'} | {None}
     [note(c, []) for c in t if c['role'] != 'option' or many[c.get('up')] < 13 and not getattr(t, 'cut', None) and c.get('up') not in lists and not (c.get('up') is not None and any(x['role'] == 'column' for x in t))]  # what a list holds is somebody's files or mail, and no command
-    base = {(c['role'], c['name']) for c in t}; b = w['bounds']; top = E.box(h)['y'] + .3 * E.box(h)['height']; read_ = set()
+    base = {(c['role'], c['name']) for c in t}; b = w['bounds']; top = E.box(h)['y'] + .3 * E.box(h)['height']
     for c, rows in E.behind(h, t) if hasattr(E, 'behind') else []:  # GNOME: a button, and the menu behind it is told without opening it
+        if not rows and in_a_hurry(): break
+        rows = rows or (opened_once(w, c) if time.time() < end else [])
         for n, up in rows: note(n, [[c['name'], c['role']], *([s, n['role']] for s in up)])
         read_.add(c['name']); menus_ += bool(rows)
         if c['role'] == 'switch' and sum(n['role'] == 'button' for n, _ in rows) > 3 and time.time() < end and not in_a_hurry(): next_pages(w, c, note)
@@ -1594,7 +1611,7 @@ def walked(w, secs=16):  # goes once through all tabs and menus and notes what i
                 if stuck > 1 and not got: break
     told_ = not WIN and getattr(H.S, 'kit', lambda h: '')(w['hwnd']) in ('GAIL', 'gtk', 'GTK', 'Qt') and not bare(t)  # GTK and Qt tell what menus there are
     if not (old or ribbon or menus_ or told_) and short(w) not in BROWSERS and sum(c['role'] in ('button', 'menuitem', 'tab', 'listitem', 'option') and bool(c.get('name')) for c in t) < 12: menus_ = drawn_menus(w, keep, end)  # nothing in it has a name: its menus may be to be seen all the same
-    return kept_(tabs=tabs_, menus=menus_, secs=round(secs - end + time.time(), 1))
+    return kept_(in_a_hurry(), tabs=tabs_, menus=menus_, secs=round(secs - end + time.time(), 1))
 WEB_FACE = r'''(() => {const USE='button,[role],a[href],input,select,textarea,[contenteditable=true],summary,[aria-keyshortcuts],[data-tooltip]',seen=new Set(),out=[],keys=/(?:ctrl|cmd|⌘|alt|⌥|shift|⇧|meta)[^\s,;)]*(?:\s?\+\s?[^\s,;)]+)*|^F\d+$|^[A-Z0-9?]$/i;
 const say=e=>{let s=(e.getAttribute('aria-label')||e.getAttribute('data-tooltip')||e.getAttribute('data-title')||e.title||'').trim();if(!s){const c=e.cloneNode(true);c.querySelectorAll('kbd,svg,style,script,[aria-hidden=true]').forEach(x=>x.remove());s=(c.innerText||c.textContent||e.value||e.placeholder||e.name||'')}return s.replace(/\s+/g,' ').trim()};
 const roots=[document];for(let i=0;i<roots.length;i++)roots[i].querySelectorAll('*').forEach(e=>{if(e.shadowRoot)roots.push(e.shadowRoot)});
@@ -1657,20 +1674,23 @@ def web_face(app, name, want=''):  # a page as a program: everything that can be
 FACES = {}  # how each window was built when its menus were looked at last
 def new_face(w):  # a known program shows something of itself that it has not shown before: the ribbon behind its first page, the menus of another of its windows. Learned at once, and told
     if not NAT or not w or w.get('cls') == '#32770' or short(w) in BROWSERS or w['bounds']['width'] < 400 or os.environ.get('PC_ALONE') or not came_up(w) or w['id'] not in CLAIMED or foreign(w) or blocks_(w): return  # not one that the person has opened meanwhile and is writing in
-    built = E._built(w['hwnd'])[1]
-    if FACES.get(w['id']) == built: return
+    built = E._built(w['hwnd'])[1] if WIN else w['title']  # a document that is opened or closed changes the title
     app = key_of(w); k = map_of(app); items = k.get('items', {}) if k.get('lang') == tongue_() else {}
+    if 0 < k.get('cut', 0) < 4 and not WIN: (w['id'], app) in [x[:2] for x in AFTER_CALL] or AFTER_CALL.append((w['id'], app, L.me().agent, set(items))); return  # somebody was in a hurry when it was learned: on with it
+    if FACES.get(w['id']) == built: return
+    more = 0 if WIN else H.told_in(w['hwnd']) - k.get('told', 10 ** 6)  # with a document open its menus may hold more than when they were learned (Kate begins with a page of welcome)
+    if not WIN and w['id'] in FACES and more < 5: FACES[w['id']] = built; return
     if not items and WIN: return  # nothing is known of it at all: pc study or pc open learn it whole. Elsewhere it is learned now: a choice of templates may have stood before it when it was opened
-    has = {clean(e[2][0][0]) for e in items.values() if e[2]} | set(items); row = [re.sub(r'&(.)', r'\1', a).strip() for a, _ in H.menus(w['hwnd'])]
-    end = time.time() + .5; hid = [c['name'] for c, r in E.behind(w['hwnd'], tree(w)) if len(r) > 3] if not row and hasattr(E, 'behind') else []; row = row or hid  # GNOME: menus behind a button
+    has = {clean(e[2][0][0]) for e in items.values() if e[2]} | set(items) | {clean(x) for x in k.get('buttons', [])}; row = [re.sub(r'&(.)', r'\1', a).strip() for a, _ in H.menus(w['hwnd'])]
+    end = time.time() + .5; hid = [c['name'] for c, r in E.behind(w['hwnd'], tree(w)) if len(r) > 3 or not r and clean(c['name']) not in {clean(x) for x in k.get('buttons', [])}] if not row and hasattr(E, 'behind') else []; row = row or hid  # GNOME: menus behind a button
     while not row:  # a ribbon may still be on its way
         t = tree(w); row = [c['name'] for c in t if c['role'] == 'tab' and c.get('name') and fixed_tab(w, c)] or [c['name'] for c in t if c['role'] in ('menuitem', 'menubutton') and c.get('name') and 'haspopup' in (c.get('states') or [])]
         if row or time.time() > end or not any(H.cls(x).startswith(('NetUI', 'MsoCommandBar')) for x in E._parts(w['hwnd'])): break
         nap(.1, True)
     if len(row) > 1 or hid: FACES[w['id']] = built
     fresh_ = [x for x in dict.fromkeys(row) if clean(x) not in has]
-    if len(fresh_) < (1 if hid else 2): return
-    if (w['id'], app) not in [x[:2] for x in AFTER_CALL]: AFTER_CALL.append((w['id'], app, L.me().agent, set(items))); print('(it shows menus that it has not shown before: ' + ', '.join(fresh_[:9]) + '. They are being learned now, the next answer tells them)')
+    if len(fresh_) < (1 if hid else 2) and more < 5: return
+    if (w['id'], app) not in [x[:2] for x in AFTER_CALL]: AFTER_CALL.append((w['id'], app, L.me().agent, set(items))); print(f'(its menus hold {more} entries more than before. They are being learned now, the next answer tells them)' if more > 4 else '(it shows menus that it has not shown before: ' + ', '.join(fresh_[:9]) + '. They are being learned now, the next answer tells them)')
 AFTER_CALL = []  # what is to be learned as soon as the answer has gone out: [(window, program, whose, what was known)]. No window: the program is to be opened
 MEANWHILE = {}  # programs that are being opened while their agent is thinking: {name: event}
 def arrives(app):  # the next call may be quicker than the program
@@ -1889,15 +1909,27 @@ def known_as(w, name):  # a command called by its whole way, as the page of the 
 def twins_in(app, name):
     try: return twins(window(app), name)
     except Fail: return []
-def behind_button(w, q):  # GNOME keeps menus behind buttons, and tells what is in them before anybody opens one. Is Q in there? The way is noted then, also in a program that nobody has learned
-    if getattr(H.S, 'kit', lambda h: '')(w['hwnd']) not in ('gtk', 'GTK') or q in GENERIC: return False
+NOT_NOTED = {}  # ways to what is called like a document or a person: (program, name) -> the way. Needed now, but never written down
+def behind_button(w, q):  # is Q in the menus as they are now? In a bar they may hold more than when they were learned, and GNOME keeps them behind buttons. The way is noted then, also in a program that nobody has learned
+    if q in GENERIC: return False
+    bare_ = lambda x: clean(x).rstrip('.\u2026'); q_ = q.rstrip('.\u2026')
+    def there(name, role, way):
+        app = key_of(w); e = {'name': name, 'role': role, 'way': way, 'lang': tongue_()}
+        if not all(plain_name(w, {'name': x, 'role': r}) for x, r in [(name, role), *way]): NOT_NOTED[app, q] = e; return True
+        k = known(app); k.setdefault('paths', {})[q] = e; store(KNOW / f'{app}.json', k); return True
+    def bar_(rows, way):
+        for text, below in rows:
+            t = re.sub(r'&(.)', r'\1', text.partition('\t')[0]).strip()
+            if not below and bare_(t) == q_: return t, 'menuitem', way
+            if below and (got := bar_(below, [*way, [t, 'menuitem']])): return got
+    if got := bar_(H.menus(w['hwnd']), []): return there(*got)
+    if getattr(H.S, 'kit', lambda h: '')(w['hwnd']) not in ('gtk', 'GTK'): return False
     for c, rows in E.behind(w['hwnd'], tree(w)):
         for n, up in rows:
-            if q.rstrip('.\u2026') in (clean(n['name']).rstrip('.\u2026'), clean(' > '.join([c['name'], *up, n['name']])).rstrip('.\u2026')) and (s := plain_name(w, n)):
-                app = key_of(w); k = known(app); k.setdefault('paths', {})[q] = {'name': s, 'role': n['role'], 'way': [[c['name'], c['role']], *([x, n['role']] for x in up)], 'lang': tongue_()}; store(KNOW / f'{app}.json', k); return True
+            if q_ in (bare_(n['name']), bare_(' > '.join([c['name'], *up, n['name']]))): return there(n['name'], n['role'], [[c['name'], c['role']], *([x, n['role']] for x in up)])
     return False
 def by_map(w, name, role=None):  # somebody has been there before: straight to it, before anything that is only called much like it is taken
-    name = known_as(w, name); q = clean(name); app = key_of(w); m = map_of(app); e = known(app).get('paths', {}).get(q); e = None if e and in_circle(name, e['way']) else e; x = m.get('items', {}).get(q) if m.get('lang') == tongue_() else None
+    name = known_as(w, name); q = clean(name); app = key_of(w); m = map_of(app); e = known(app).get('paths', {}).get(q) or NOT_NOTED.get((app, q)); e = None if e and in_circle(name, e['way']) else e; x = m.get('items', {}).get(q) if m.get('lang') == tongue_() else None
     if not e and not x or role is not None and not fits(role, {'role': (e or {'role': x[1]})['role'] if e else x[1]}): return None
     had = {v['id'] for v in windows()}; way = e['way'] if e else x[2]
     if way and all(r in ('menuitem', 'menu', 'menubutton') for _, r in way) and hasattr(E, 'entry') and (n := E.entry(w['hwnd'], [*(s for s, _ in way), str(e['name'] if e else x[0])])): return w, n  # in a menu that need not be opened for it
@@ -2015,8 +2047,10 @@ def reach(w, name, role=None):  # looks where small windows put what does not fi
             if WIN or not H.is_front(w['hwnd']): return False
             try: own_press('click', w, c, {})  # LibreOffice takes no press from outside: with the mouse, as a person looks through the pages of a dialog
             except Fail: return False
-        H.settle(.06, 1); return True
-    had = {v['id'] for v in windows()}
+        H.settle(.06, 1); t0 = time.time()
+        while clean(c.get('name')) in lids and not E.popups(w['pid']) and time.time() - t0 < .5: nap(.03, True)
+        return True
+    had = {v['id'] for v in windows()}; lids = []  # LIDS: buttons with a menu of which nothing is known yet
     if lead(w, name, role):
         for h in E.popups(w['pid']):
             try: got = pick([c for c in labelled(E.find(h, name), 'menu') if c.get('ref_id') and fits(role, c)], name)
@@ -2024,6 +2058,7 @@ def reach(w, name, role=None):  # looks where small windows put what does not fi
             if got: return w, got
         if (v := next((v for v in windows() if v['is_focused'] and v['pid'] == w['pid'] and belongs(v, w, had)), w)) and (got := exact(v, name, role)) or (got := there()): return got if isinstance(got, tuple) else (v, got)
     end = time.time() + 3; t = tree(w); folds = [c for c in t if can(c) and c['role'] in ('button', 'menubutton', 'switch', 'menuitem', 'combobox') and (c.get('aid') in FOLD_IDS or FOLDS.search(clean(c.get('name'))) or MAC and role and clean(c.get('name')) == q and H.S.in_tools(c['ref_id'].element))]  # on a Mac a field to search in may be folded up into a button of its name
+    if folds and hasattr(E, 'behind'): lids_ = E.behind(w['hwnd'], t); lids[:] = [clean(c['name']) for c, rows in lids_ if not rows]; told = {clean(c['name']) for c, rows in lids_ if rows}; folds = [c for c in folds if clean(c.get('name')) not in told]  # what is in there is known without opening it
     folds.sort(key=lambda c: not ways.get(q) or ways[q] not in (clean(c.get('name')), c.get('aid')))  # where it was the last time
     for c in folds[:4]:
         if time.time() > end: break
@@ -2053,10 +2088,13 @@ def reach(w, name, role=None):  # looks where small windows put what does not fi
     return larger(w, name, role)
 def larger(w, name, role=None, least=1.2):  # in a window as large as the screen for the moment: what is folded up in a small one lies open there
     if w['id'] in GROWN or not (was := H.grow(w['hwnd'])): return None
-    GROWN[w['id']] = (w['hwnd'], was); q = clean(name); end = time.time() + 1.2; n = None
+    GROWN[w['id']] = (w['hwnd'], was); q = clean(name); end = time.time() + 1.2; n = None; old, last = w['bounds'], None
     while time.time() < end and not n:  # everything is laid out anew
         time.sleep(.12); w = next((v for v in windows() if v['id'] == w['id']), w)
-        try: n, sc = best([c for c in tree(w) + pages(w) if c.get('ref_id') and fits(role, c) and not {'offscreen'} & set(c.get('states') or [])], name)
+        try:
+            t = tree(w) + pages(w); now_ = [(c['name'], str(c['bounds'])) for c in t]
+            if now_ == last and w['bounds'] != old: break  # it lies still, and shows no more than this
+            last = now_; n, sc = best([c for c in t if c.get('ref_id') and fits(role, c) and not {'offscreen'} & set(c.get('states') or [])], name)
         except Fail: continue
         n = n if n and sc >= least else None
     if not n: smaller(); return None
@@ -2070,7 +2108,8 @@ def small_ribbon(w):
     try: return folded_up(tree(w))
     except Fail: return False  # it does not tell: keys are all there is then
 def folded_up(t):  # are there groups that hold nothing but a button of their own name? That is how a ribbon looks in a small window
-    have = {clean(c.get('name')) for c in t if c['role'] == 'group' and c.get('name')}; return any(c['role'] in ('menuitem', 'menubutton', 'button') and clean(c.get('name')) in have for c in t)
+    have = {clean(c.get('name')): c['bounds'] for c in t if c['role'] == 'group' and c.get('name')}; size = lambda b: b['width'] * b['height']
+    return any(c['role'] in ('menuitem', 'menubutton', 'button') and (g := have.get(clean(c.get('name')))) and (WIN or size(g) < 3 * size(c['bounds'])) for c in t)  # a page of files is called like the folder's button in the line above it
 def smaller():  # as large as the person had it, and what was folded away for the desktop is back
     if NAT and H.BARE[0] and H.cls(H.root(H.U.GetForegroundWindow()) or 0) in ('Progman', 'WorkerW') and not H.popup_open():
         H.BARE[0] = False
@@ -2079,9 +2118,15 @@ def smaller():  # as large as the person had it, and what was folded away for th
     elif NAT and H.BARE[0] and not H.popup_open(): H.BARE[0] = False
     for i, (h, was) in list(GROWN.items()): GROWN.pop(i); H.back(h, was)
 LOOKED_AT = []  # the controls as last read, for the message when a name is not there
+SHELLS = re.compile(r'term|konsole|console|ptyxis|tilix|guake|tilda|yakuake|kgx')  # programs with a shell in them, on Linux and Mac
+def shell_says(said, word, app):  # does a terminal show WORD? The command that was typed into it last stands there as well, and is no answer
+    q = lambda s: re.sub(r'\s+', '', str(s).lower()); s = q(said); t = next((x[2] for x in load(PAST, [])[:-9:-1] if x[0] == 'type' and len(x) > 3 and clean(x[1]) == clean(app)), '')
+    for l in str(t).split('\n')[::-1]:
+        if len(l := q(l)) > 2 and (i := s.rfind(l)) >= 0: s = s[:i] + '\n' + s[i + len(l):]
+    return q(word) in s
 def in_terminal(w, most=200):  # what stands in a terminal, sign for sign: its last lines. None for every other window
-    if not WIN or not NAT or short(w) != 'windowsterminal' and w.get('cls') != 'ConsoleWindowClass': return None
-    try: n = next((c for c in tree(w) if c.get('ref_id') and (str(c.get('cls')).startswith('TermControl') or c['role'] == 'document')), None); t = E.text_of(n['ref_id']) if n else None
+    if not NAT or not (short(w) == 'windowsterminal' or w.get('cls') == 'ConsoleWindowClass' if WIN else SHELLS.search(short(w))): return None
+    try: n = next((c for c in tree(w) if c.get('ref_id') and 'offscreen' not in (c.get('states') or []) and (str(c.get('cls')).startswith('TermControl') or c['role'] == 'document' if WIN else c['role'] in ('textfield', 'textarea') and (c.get('bounds') or {}).get('height', 0) > 90)), None); t = E.text_of(n['ref_id']) if n else None
     except Fail: return None
     if t is None: return None
     ls = [l.rstrip() for l in t.split('\n')]
@@ -2115,7 +2160,7 @@ def button_drawn(w, n, name):  # a menu and a button of the same name, and the b
     low = b['y'] + b['height'] - w['bounds']['y']; hits = [x for x in reads(w) if same_words(x['name']) == same_words(name) and not x.get('part') and x['at'][1] > low + 6]; return hits[0] if len(hits) == 1 else None
 def locate(app, name, secs, role=None, menus=True):  # the control called NAME in the APP's windows, dialogs and open menus; None if there is none
     end = time.time() + secs; k = 0; was = one = None; calm = since = t0 = time.time(); unfolded = os.environ.get('PC_HANDS') == 'off'; short_ = lambda x: re.sub(r'\d+', '', str(x))  # numbers that count are no change
-    q = clean(name); way = [None]; draws = only = False; pace = Pace(); meant_ = lambda n: not only or clean(n.get('name')).rstrip('.\u2026') == q.split(' > ')[-1].rstrip('.\u2026')
+    q = clean(name); way = [None]; draws = only = False; in_menu = ''; pace = Pace(); meant_ = lambda n: not only or clean(n.get('name')).rstrip('.\u2026') == q.split(' > ')[-1].rstrip('.\u2026')
     def on_picture(w, strict=True):  # read what is written there. Where that is the only place a name can be found, it is looked for there first the next time. STRICT: only a line that says just this, as long as it may still be in a folded menu
         try:
             f = MAC and E.focused() or {}; f, o = f.get('role') in ('textfield', 'searchfield', 'combobox') and q in clean(f.get('value')) and f['bounds'], w['bounds']; but = lambda r: [x for x in r if not f or not (0 <= o['x'] + x['at'][0] - f['x'] < f['width'] and 0 <= o['y'] + x['at'][1] - f['y'] < f['height'])]  # what was just typed into the field to search in is not what is searched for
@@ -2142,8 +2187,16 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
             if way[0] == 'larger window' and not E.popups(ws[0]['pid']) and not exact(ws[0], name, role):  # there it was the last time
                 if not WIN and (n := further(ws[0], name, role)): return ws[0], n
                 if got := larger(ws[0], name, role): return got
+                key = key_of(ws[0]); k_ = known(key); k_.get('ways', {}).pop(q, None); store(KNOW / f'{key}.json', k_)  # that was no way to it
             begun = time.time()
-        if NAT and k == 0 and ws and ' > ' in name and (whole_ := known_as(ws[0], name)) != name: name = whole_; q = clean(name)  # by its whole way, as the page of the program shows it
+        if NAT and k == 0 and ws and ' > ' in name:
+            name = known_as(ws[0], name); q = clean(name)  # by its whole way, as the page of the program shows it
+            if (x := map_of(key_of(ws[0])).get('items', {}).get(q)) and x[2] and all(r in ('menuitem', 'menu', 'menubutton') for _, r in x[2]): in_menu = x[2][0][0]
+        if in_menu and ws and a_dialog(ws[0]) and (own := main_of(ws[0]))['id'] != ws[0]['id'] and not E.popups(ws[0]['pid']) and not exact(ws[0], in_menu):  # File > Export: that is no button "Export" of the dialog in front, which would write the file as it is
+            if H.U.IsWindowEnabled(own['hwnd']): ws = [own, *[v for v in ws[1:] if v['id'] != own['id']]]
+            elif not secs: return ws[0], None
+            elif time.time() - max(t0, H.LAST[0]) < 1: nap(.05, True); continue  # it may just be closing
+            else: raise Fail(f'"{name}" is in a menu, and "{ws[0]["title"][:60]}" lies in front and has to be answered or closed first', 'NOT_THERE')
         if NAT and k == 0 and ws and menus and secs and ' > ' in name and not E.popups(ws[0]['pid']) and not any(q in x for x in (map_of(key_of(ws[0])).get('items', {}), known(key_of(ws[0])).get('paths', {}))) and not exact(ws[0], name, role) and (got := by_words(ws[0], name, role)): return got
         for h in pops(ws[0]['pid']) if NAT and ws and menus else []:  # an open menu comes first, as for a person. It is small, so this takes no time
             try: got = labelled(E.find(h, name), 'menu')
@@ -2168,9 +2221,11 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
             [c.__setitem__('win', v['id']) for c in t]; LOOKED_AT.extend(t); drawn_ |= v is ws[0] and bare(t); n, sc = best([c for c in t if c.get('ref_id') and fits(role, c)], name)
             if sc >= 3: return v, n
             if sc > top and meant_(n): found, top, at = n, sc, v
+        if secs and k < 3 and ws and not found and not WIN and short(ws[0]) in BROWSERS and not any(c['role'] in ('document', 'tab') for c in LOOKED_AT) and not_now(ws[0]): k += 1; continue
         if menus and ws and top < 3:
             p = [c for c in pages(ws[0], MAC and k > 0) if c.get('ref_id')]; LOOKED_AT.extend(p); n, sc = best(p, name)
             if sc > top and meant_(n): found, top, at = n, sc, ws[0]
+        if NAT and not WIN and ws and not found and role is None and len(says := [c for c in LOOKED_AT if c.get('ref_id') and c.get('win') and c['role'] in ('textfield', 'document') and not c.get('name') and clean(c.get('value')) == q and 'offscreen' not in (c.get('states') or [])]) == 1: return next(v for v in ws if v['id'] == says[0]['win']), {**says[0], 'name': name}  # a line that says just this, as LibreOffice has a control for each: nobody has to read it from the picture
         if not WIN and k == 0 and ws and secs and top < 2 and (n := further(ws[0], name, role)): return ws[0], n
         t = time.time(); pace.took(t - begun); drew = False; now = [v['id'] for v in ws], [short_(v['title']) for v in ws], hash(tuple((c['role'], short_(c.get('name'))) for c in LOOKED_AT if c['role'] in PARTS))
         if now != was: was, calm = now, t
@@ -2207,7 +2262,9 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
 def missing(app, name):  # what there is instead, so that nobody has to look again
     import difflib; have = list(dict.fromkeys(str(c['name'])[:50] for c in LOOKED_AT if c.get('name') and c.get('ref_id') and clean(c['name']) not in FRAME)); q = clean(name)
     says = ' '.join(dict.fromkeys(str(c['name'])[:200] for c in LOOKED_AT if c['role'] == 'statictext' and c.get('name') and len(str(c['name'])) > 8)) if len(LOOKED_AT) < 40 else ''  # a question that is in the way
-    close = [h for h in have if any(w in clean(h) for w in q.split() if len(w) > 2)] + difflib.get_close_matches(name, have, 5, .5); return f'nothing called "{name}" in {app}' + (f'. There it says: "{says[:400]}"' if says else '') + LED[1] + (f'. It stands in several menus, say in which: {" | ".join(x for _, x in several_[:6])}' if (several_ := twins_in(app, name)) else '') + (f'. Near it: {" | ".join(dict.fromkeys(close[:8]))}' if close else '') + (f'. It has: {" | ".join(have[:40])}' if have else f'. Look with: pc see {app}') + ('. That window is so big or so slow that only a part of it could be read: it may be there all the same. Scroll to it, or look and click the place' if any(w['id'] in PARTLY for w in SEEN if w['id'] in {c.get('win') for c in LOOKED_AT}) else '')
+    try: way = in_the_way(window(app))
+    except Fail: way = ''
+    close = [h for h in have if any(w in clean(h) for w in q.split() if len(w) > 2)] + difflib.get_close_matches(name, have, 5, .5); return f'nothing called "{name}" in {app}' + way + (f'. There it says: "{says[:400]}"' if says else '') + LED[1] + (f'. It stands in several menus, say in which: {" | ".join(x for _, x in several_[:6])}' if (several_ := twins_in(app, name)) else '') + (f'. Near it: {" | ".join(dict.fromkeys(close[:8]))}' if close else '') + (f'. It has: {" | ".join(have[:40])}' if have else f'. Look with: pc see {app}') + ('. That window is so big or so slow that only a part of it could be read: it may be there all the same. Scroll to it, or look and click the place' if any(w['id'] in PARTLY for w in SEEN if w['id'] in {c.get('win') for c in LOOKED_AT}) else '')
 SILENT = {}  # popups that have been asked what is in them: do they tell nothing? Then they draw themselves
 def in_popup(w, h, name):  # where NAME stands in such a list. A hint that lies over it goes away as soon as the pointer moves into it
     if h not in SILENT:
@@ -2373,7 +2430,7 @@ def stirred(w, was, most=.35):  # after a click at a place: did anything happen 
         try:
             if not H.U.IsWindow(w['hwnd']) or H.U.GetForegroundWindow() not in (w['hwnd'], H.root(w['hwnd'])) or E.popups(w['pid']) or seen_change(was, look(w)): return ''
         except Fail: return ''
-    return ', but nothing has changed in the window'
+    return ', but nothing has changed in the window' + in_the_way(w)
 TWICE = [False]
 def this_row(w, n, rows, again):  # on a Mac, after a click on a row: is the one of that name chosen now? Its list may have been sifted in that very moment
     name = clean(n['name'])
@@ -2389,7 +2446,7 @@ def press(verb, app, name, secs=3, held=''):  # HELD: ctrl, shift or both, as ct
     before_ = H.LAST[0] if NAT else 0  # when the step before this one was done
     HINT[:] = [('treeitem', 'listitem', 'option', 'row', 'cell'), .5] if verb == 'double' else [('treeitem',), .15]
     UNFOLDED[0] = False; more = {**{'double': {'count': 2}, 'right': {'button': 'right'}}.get(verb, {}), **({'hold': [q for q in held.lower().split('+') if q in ('ctrl', 'shift', 'alt')], **({'button': 'middle'} if 'middle' in held.lower() else {}), **({'count': 3} if 'triple' in held.lower() else {})} if held else {})}; cmd = {'click': 'click', 'double': 'double_click', 'right': 'right_click'}[verb]
-    if held and not NAT: raise Fail('a click with ctrl or shift held works only where pc has eyes and hands of its own: not under Wayland, and not in a terminal that has no right to it')
+    held and by_own('a click with ctrl or shift held')
     def at(w, x, y): return spot(w, x, y, **more)
     if re.fullmatch(POINT, name) and not (NAT and exact(window(app), name)): w = pictured(app); x, y = point_in(w, name); beside(w, x, y); was_ = still_picture(w); return at(w, x, y) + (s_ := stirred(w, was_)) + (f' (pressed at {x},{y} of its {int(w["bounds"]["width"])}x{int(w["bounds"]["height"])} points)' if s_ and f'{x},{y}' != name else ''), 'point'
     if re.fullmatch(r'#\d+', name):
@@ -2588,6 +2645,10 @@ def own_press(verb, w, n, more):  # Windows
         for c in E.inside(n['ref_id'], most=12):
             q = c.get('bounds') or {}
             if c['role'] in ('button', 'switch', 'splitbutton') and q.get('width') and (right := b['x'] + b['width'] - q['x'] - q['width']) >= 0 and (below := b['y'] + b['height'] - q['y'] - q['height']) >= 0 and max(right, below) > 7: b = {**b, 'x': q['x'] + q['width'], 'width': right} if right >= below else {**b, 'y': q['y'] + q['height'], 'height': below}; n = {**n, 'bounds': b}; break
+    if hands and not WIN and not (o['width'] and o['height']):  # Wayland tells of a window before it has been drawn. Nobody can press anything in it until then
+        end = time.time() + 2.5
+        while time.time() < end and not (w := window(w['id']))['bounds']['width']: nap(.01)
+        n = next((c for c in tree(w) if c.get('ref_id') and (c['role'], c.get('name')) == (n['role'], n.get('name'))), n); o = w['bounds']; b = n.get('bounds') or {}
     if hands:
         p = spot_(b)
         if p and not WIN and H.beyond(*p) and H.into_sight(w['hwnd']):  # its window is higher than the screen
@@ -2601,6 +2662,7 @@ def own_press(verb, w, n, more):  # Windows
             except Fail: b = {}
             p = spot_(b)
         if inside(p):
+            if not WIN and getattr(H.S, 'kit', lambda h: '')(w['hwnd']) in ('gtk', 'GTK') and (open_ := [H.frame(h) for h in E.popups(w['pid'])]) and not any(x <= p[0] < x + c and y <= p[1] < y + t for x, y, c, t in open_): all_shut(w)  # there a click elsewhere does no more than close the open menu
             try: H.front(w['hwnd'])
             except Fail:
                 if verb != 'click' or not can: raise
@@ -2965,7 +3027,7 @@ def by_sight(app, text, field, nth=0):
     was = look(w); spot(w, *at_)
     if not beam:
         if got := drawn_list(w, was, text, .5): return f'ok, "{got}" was picked in the list that has unfolded (read on the picture)'
-        raise Fail(f'beside "{field}" nothing is to be seen that takes a text or unfolds a list. Click the place itself, then type without the name', sent=True)
+        raise Fail(f'beside "{field}" nothing is to be seen that takes a text or unfolds a list. Click the place itself, then type without the name' + in_the_way(w), sent=True)
     H.settle(.05, .4); g = E.focused(); was = look(w); whole = f'beside "{field}" lies a whole text, and this would replace all of it. Click the place itself, then type without the name'
     if g and g['role'] == 'textfield' and g.get('name') and clean(g['name']) == clean(field) and not g.get('value'): return typed(app, text) + ' (found by the words on the picture)'  # a sign that unfolds into a field to search in
     if g and (g['role'] == 'document' or '\n' in str(g.get('value') or '').strip()): raise Fail(whole, sent=True)
@@ -3205,6 +3267,11 @@ def wait(app, word, secs=None):  # what comes at once is waited for here; whatev
     FREE[0] = time.time() + .06
     try: return waited(app, word, secs)
     finally: FREE[0] = 0
+def started_since(t):  # has a program been started since then? What the shell of the caller has started beside pc does not count: grep, sleep, pc itself
+    up = {p: q for p, q, _ in H.processes()}; shell = int(os.environ.get('PC_UP') or os.getppid())
+    while shell in up and H.born(shell) > t: shell = up[shell]
+    def of_shell(p, n=0): return p == shell or n < 20 and p in up and of_shell(up[p], n + 1)
+    return any(H.born(p) > t and not of_shell(p) for p in up)
 def a_dialog(v): return not NAT or v.get('cls') == '#32770' or bool(H.U.GetWindow(v['hwnd'], 4))  # its title is a name that the program has given it. That of a second document is not
 def at_rest(app, secs=30.0, calm=.7):  # until nothing moves in it any more: a flight over a map, a page that builds up, a picture that is being worked out
     w = window(app); calm = min(calm, .35) if (DOING.get(L.me().agent) or {}).get('again') else calm  # a job that went well before: each step after this one names what it needs, and waits for it
@@ -3324,8 +3391,10 @@ def waited(app, word, secs=None):
             if NAT and not title and deaf(w): raise Fail(f'{app} does not answer right now', 'APP_UNRESPONSIVE')  # a question about its controls would wait for seconds
             if title: return 'ok', 'text'
             if (said_ := in_terminal(w)) is not None:  # there everything is text
-                if clean(word) in clean(said_.replace('\t', ' ')) or word.lower() in said_.lower(): return 'ok', 'text'
-                if time.time() < end: nap(.08, True); continue
+                if shell_says(said_, word, app): return 'ok', 'text'
+                calm = time.time() if said_ != was else calm; was = said_; idle_ = toil.over(w['pid']) if firm and secs >= 15 else 0
+                if time.time() < end and not (idle_ > 4 and time.time() - calm > 3): nap(.08, True); continue
+                raise Fail(f'"{word}" did not show in {app} within {time.time() - t0:.0f} s' + (f'. After {toil.work:.0f} s of work it has had nothing to do for {idle_:.0f} s: it is done, or waits for something' if time.time() < end else '') + '. Its text ends with: ' + ' / '.join(l.strip() for l in said_.split('\n') if l.strip())[-400:], 'NOT_THERE')
             if not early and NAT and time.time() - peek > .09 and (time.time() - max(CALLED[0], LAST_KEY[0]) < 3) and (not pace.cost or pace.cost > .05) and work.still(w) < .3 and E.clear(w['hwnd']):
                 peek = time.time(); q = same_words(word)
                 try:
@@ -3364,7 +3433,7 @@ def waited(app, word, secs=None):
                     except Fail: pass
                 pressed = None
         still = time.time() - calm; stop = False
-        if NAT and ws and cs and new and still > .5 and (q := question(ws[0], cs)) and still > (1.6 if q[1] else .5) and work.still(ws[0]) > .2: raise Fail(f'"{word}" cannot show in {app} now: {q[0]}', 'NOT_THERE')  # also when somebody has given a time: nothing comes before that is answered
+        if NAT and ws and cs and new and still > .5 and (q := question(ws[0], cs)) and still > (1.6 if q[1] else .5) and work.still(ws[0]) > .2 and not late(app): raise Fail(f'"{word}" cannot show in {app} now: {q[0]}', 'NOT_THERE')  # also when somebody has given a time: nothing comes before that is answered
         if NAT and not firm and still > min(2.5, secs):  # nothing has moved for a while: it will not come. Sooner when a question of its own lies in front, for nothing else can come before that is answered; later while the program is busy
             stop = still > min(5, secs) or any(not H.U.IsWindowEnabled(v['hwnd']) for v in ws); stop = stop and (not ws or idle(ws[0]) or still > min(10, secs))
         if NAT and firm and secs >= 15 and ws and (idle_ := toil.over(ws[0]['pid'])) > 4 and still > 3: stop = True  # what it was given to do is done, or it waits for something: either way whoever asked has to know now
@@ -3382,11 +3451,11 @@ RESTLESS = {}  # programs that never come to rest, a film or a game: how often t
 def rested(w, most=.6):  # has the program finished what the last step has set off? One that has just been started gets more time
     young = time.time() - H.born(w['pid']) < 8  # the program, not only this window of it
     if time.time() - H.LAST[0] > 1.5 or H.still(): return
-    t0 = time.time(); most = .1 if RESTLESS.get(w['pid'], 0) else .8 if young else most
+    t0 = begun = time.time(); most = .1 if RESTLESS.get(w['pid'], 0) else .8 if young else most
     while not WORK.still(w):
-        if time.time() - t0 > most: RESTLESS[w['pid']] = RESTLESS.get(w['pid'], 0) + 1; return
+        if time.time() - t0 > most or time.time() - begun > 6: RESTLESS[w['pid']] = RESTLESS.get(w['pid'], 0) + 1; return
         wanted(); t = time.time(); lend(H.nap, .013)
-        if time.time() - t > .05: t0 += time.time() - t  # that was not this program: somebody else has worked meanwhile
+        if time.time() - t > .05: t0 += time.time() - t  # that was not this program: somebody else has worked meanwhile. On a busy computer that is so every time, hence the end above
 ASKING = {}  # windows that lie over their program and do want something: they need not be read again
 def under_way(app, target=None, secs=90):  # a window that only tells how far something is ("Loading ..") lies over the program: a key that is pressed now goes in there and is lost. A person waits until it has gone. TARGET: what is about to be pressed, it may be the Cancel in there
     t0 = time.time()
@@ -3409,6 +3478,7 @@ def step(t, secs=3, redo=None):  # one step, with popups out of the way; returns
     NAT and H.listen()  # what the last input has moved can only be told by a bell that was there before it
     if c not in STEPS: return take(c, a, secs)
     if NAT or time.time() - SEEN_AT > 1.5: windows()
+    if a and c != 'open' and late(a[0]): windows()
     if MEANWHILE and a and c != 'open':
         try: matching(a[0], windows())
         except Fail: [arrives(n) for n in list(MEANWHILE)]
@@ -3438,7 +3508,7 @@ def step(t, secs=3, redo=None):  # one step, with popups out of the way; returns
                     at_ = H.LAST[0]; end = time.time() + (6 if r_ else max(3, secs)); last_ = end + 6
                     while time.time() < end and (not r_ or H.alive(r_.pid)):
                         wanted(); nap(.05, True)
-                        if end - time.time() < .1 and end < last_ and any(H.born(p) > at_ - .3 for p, _, _ in H.processes()): end += 1  # a program has been started since then, and has no window yet
+                        if end - time.time() < .1 and end < last_ and started_since(at_ - .3): end += 1  # a program has been started since then, and has no window yet
                         try: matching(a[0], windows()); break
                         except Fail: pass
                     else: raise
@@ -3471,7 +3541,7 @@ def step(t, secs=3, redo=None):  # one step, with popups out of the way; returns
         if NAT and e.code == 'COVERED' and 'TrayWnd' in str(e) and w_ and H.LAST[0] <= last_in and H.into_sight(w_['hwnd']): H.settle(.05, .6); windows(); return done(go())  # that place lay behind the taskbar
         if NAT and e.code in ('APP_UNRESPONSIVE', 'ACTION_FAILED') and (c == 'wait' and e.code != 'ACTION_FAILED' or not begun or H.LAST[0] <= last_in): return done(go())  # it has come back in the last moment, and nothing was done in it yet
         windows(); [LEFT.pop(k) for k in list(LEFT)]
-        if popups(a[0], target, blocked=True): return done(go())
+        if popups(a[0], target, blocked=True) or late(a[0]): return done(go())
         if names := [f'"{v}"' for v in LEFT.values() if v]: raise Fail(f"{e}\nOpen in front of it, maybe in the way (pc see shows what it says): " + ', '.join(names), e.code)
         raise
 SHOT = [None, None]  # the window and its picture before the last shortcut
@@ -3522,7 +3592,7 @@ FILED = set()  # the windows of Paint that were opened with a white picture: wha
 def drawn(app, svg, o):  # a drawing, with the mouse, in Paint. Says how much of it came out as planned
     # When size and place are known, a white picture is put there first and Paint is opened with it: then neither the window for the size nor the one for saving has to come up
     import pc_draw as D
-    if not NAT: raise Fail('pc draw works only where pc has eyes and hands of its own: not under Wayland, and not in a terminal that has no right to it')
+    by_own('pc draw')
     m = re.match(r'(\d+)[x*](\d+)', o.get('size', '')); m = m and (int(m[1]), int(m[2])); g = blank = None; plans = {}; own = D.own_colours(svg)
     if o.get('save'):  # looked at before anything is drawn
         g = pathlib.Path(o['save']).expanduser(); g = g if g.is_absolute() else pathlib.Path.cwd() / g
@@ -3734,7 +3804,7 @@ def by_keys(app, w, grid):  # the tables of all other programs, as a person fill
     if {v['id'] for v in windows()} - mine and not H.is_front(h): stopped(len(grid) - 1, len(grid[-1]) - 1)
     return f'ok, {len(grid)} rows (cell by cell)' + (f', {sum(ticked)} boxes ticked' if ticked else '') + ('. A box to tick did not change: look at them' if ticked and not all(ticked) else '') + not_seen(w, grid, .12 if blind else .5)
 def scrolled(app, way='down', much=None, over=None):  # where the pointer is of no use the middle of the window is taken, or OVER: a point, or something by its name
-    if not NAT: raise Fail('pc scroll works only where pc has eyes and hands of its own: not under Wayland, and not in a terminal that has no right to it. Use keys: pagedown, or cmd+down on a Mac')
+    by_own('pc scroll', 'Use keys: pagedown, or cmd+down on a Mac')
     ways = {'up': 1, 'down': -1, 'left': -1, 'right': 1, 'in': 1, 'out': -1, 'top': 200, 'bottom': -200}; far = way in ('top', 'bottom'); much = str(much or (1 if way in ('in', 'out') else 5))
     if way not in ways or not re.fullmatch(r'\d+', much): raise Fail('pc scroll APP up|down|left|right|top|bottom [5], or in|out [1] for larger and smaller')
     w = window(app); b = w['bounds']; x, y = int(b['x'] + b['width'] / 2), int(b['y'] + b['height'] / 2)
@@ -3770,8 +3840,9 @@ def lets_go(v):  # the button that goes on with closing, whatever has not been d
     t = tree(v); b = {clean(n['name']): n for n in t if n['role'] == 'button' and n.get('ref_id') and n.get('name')}; says = clean(f'{v["title"]} ' + ' '.join(str(n.get('name') or '') for n in t if n['role'] in ('statictext', 'textarea', 'dialog')))
     return next((b[x] for x in ('quit anyway', 'close anyway', 'exit anyway', 'quit', 'exit', 'leave', *(('yes', 'ok') if re.search(r'\b(quit|exit|leave|close|abandon|discard|lose|lost)\b', says) and not re.search(r'\bsav(e|ing)\b', says) else ())) if x in b), None) if len(b) > 1 else None
 def closed(app, discard=False):  # a window that came up during the work. What is not saved in it is only thrown away when that was said
-    if not NAT: raise Fail('pc close works only where pc has eyes and hands of its own: not under Wayland, and not in a terminal that has no right to it. Use the keys of the program, for example cmd+w on a Mac')
+    by_own('pc close', 'Use the keys of the program, for example cmd+w on a Mac')
     w = window(app); q = None
+    if discard and w.get('cls') == '#32770' and not WIN and short(w) == clean(app) and H.U.IsWindowEnabled(main_of(w)['hwnd']): w = main_of(w)  # the program, and not the word of welcome that lies in front of it
     if (own := next((v for v in windows() if v['id'] in owners(w)), None)) and blocks(w) and keeps_not(w):  # a question about saving is open. The one from the last time, or has the person just closed something of their own?
         k = clean(app).removesuffix('.exe'); was = USED.get(k, (None,))[0]
         if was in (own['id'], w['id']) or k in re.split(r' [-|\u2013\u2014] ', bare_title(own))[0] or not USED and own['id'] in load(STARTED, {}): q, w = w, own  # nothing is remembered yet right after the very first call: then it counts that pc has opened this very window itself. That it has started the program says nothing: the person may have opened a letter of their own in it
@@ -3801,7 +3872,7 @@ def closed(app, discard=False):  # a window that came up during the work. What i
     return 'ok'
 PLACES = {'full': (0, 0, 1, 1), 'left': (0, 0, .5, 1), 'right': (.5, 0, .5, 1), 'top': (0, 0, 1, .5), 'bottom': (0, .5, 1, .5), 'top-left': (0, 0, .5, .5), 'top-right': (.5, 0, .5, .5), 'bottom-left': (0, .5, .5, .5), 'bottom-right': (.5, .5, .5, .5), 'middle': (.15, .1, .7, .8)}
 def placed(app, where='full'):  # puts the window there: a word, or left,top,width,height in hundredths of the screen
-    if not NAT: raise Fail('pc place works only where pc has eyes and hands of its own: not under Wayland, and not in a terminal that has no right to it')
+    by_own('pc place')
     if (how := {'max': 3, 'maximized': 3, 'maximize': 3, 'min': 6, 'minimized': 6, 'minimize': 6, 'restore': 9, 'back': 9, 'front': 0}.get(where.lower())) is not None:
         w = window(app); h = H.root(w['hwnd']); H.U.ShowWindowAsync(h, how) if how else None; end = time.time() + 1.2; there_ = lambda: H.U.IsZoomed(h) if how == 3 else H.U.IsIconic(h) if how == 6 else not H.U.IsIconic(h)
         while not there_() and time.time() < end: time.sleep(.01)
@@ -3883,7 +3954,7 @@ def carried_over(app, a, other, b, held=''):  # drag and drop: something by its 
             if left >= right: H.lay(g['hwnd'], x + c - b_, y, b_, h_); H.lay(w['hwnd'], x, y, max(min(left, c // 2), 200), t)
             else: H.lay(g['hwnd'], x, y, b_, h_); H.lay(w['hwnd'], x + far_ + 60, y, max(right, 200), t)
             H.front(g['hwnd']); H.front(w['hwnd']); H.settle(.05, .8); w, p, n = place_of(app, a); g, q, m = goal(); H.front(w['hwnd'])
-    beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y'])); H.carry(w['hwnd'], p, g['hwnd'], q, 'right' if 'right' in held else 'left', hold); return 'ok (with the real mouse)' + aside_
+    n and n.get('ref_id') or beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y'])); H.carry(w['hwnd'], p, g['hwnd'], q, 'right' if 'right' in held else 'left', hold); return 'ok (with the real mouse)' + aside_  # a control is known by its name, only a place has to be read
 def dragged(app, points):  # drag APP X,Y X,Y ..  drag APP FROM TO [ctrl]  drag APP FROM to APP2 [TO] [ctrl]
     a = [q if isinstance(q, str) else str(q) for q in points]; held = a.pop().lower() if len(a) > 2 and re.fullmatch(r'(ctrl|shift|alt|right)(\+(ctrl|shift|alt|right))*', a[-1].lower()) else ''
     g = window(a[a.index('to', 1) + 1] if 'to' in a[1:-1] else app) if NAT and a else {}
@@ -3893,7 +3964,7 @@ def dragged(app, points):  # drag APP X,Y X,Y ..  drag APP FROM TO [ctrl]  drag 
         what = next(iter(lies(window(app), a[0])[-1:]), '') if point(a[0]) else a[0]  # nothing there: then it is a frame that is drawn, and nothing is taken along
         if what and ('to' in a[1:-1] and its(g['title']) or (any(map(its, lies(g, a[-1]))) if point(a[-1]) else its(a[-1]) and not THROWN.search(a[-1]))): permit(g, f'Delete {what}')
     if 'to' in a[1:-1] or len(a) == 2 and not all(re.fullmatch(POINT, q) for q in a) or held and len(a) == 2:
-        if not NAT: raise Fail('dragging by name works only where pc has eyes and hands of its own: not under Wayland, and not in a terminal that has no right to it')
+        by_own('dragging by name')
         i = a.index('to', 1) if 'to' in a[1:-1] else 0; other = a[i + 1] if i else ''; src, dst = (a[:i], a[i + 2:]) if i else (a[:1], a[1:])
         if len(src) != 1 or len(dst) > 1: raise Fail('pc drag APP FROM TO, or pc drag APP FROM to APP2 [TO]: names, or points X,Y; ctrl, shift, alt or right at the end')
         return carried_over(app, src[0], other, dst[0] if dst else '', held)
@@ -3905,7 +3976,7 @@ def dragged(app, points):  # drag APP X,Y X,Y ..  drag APP FROM TO [ctrl]  drag 
     for q, r in zip(p, p[1:]): ad('focus_window', headed=True, window_id=w['id']); ad('drag', headed=True, from_xy=f"{int(b['x']) + q[0]},{int(b['y']) + q[1]}", to_xy=f"{int(b['x']) + r[0]},{int(b['y']) + r[1]}")
     return 'ok (with the real mouse)'
 def hovered(app, name, secs='1.2'):  # rests with the pointer on something, as for its explanation or a menu that opens by itself. What came up
-    if not NAT: raise Fail('pc hover works only where pc has eyes and hands of its own: not under Wayland, and not in a terminal that has no right to it')
+    by_own('pc hover')
     w, q, _ = place_of(app, name); H.front(w['hwnd']); had = {h for h in E._handles() if H.U.IsWindowVisible(h)}; r = (max(q[0] - 200, 0), max(q[1] - 100, 0), 400, 260); p_ = H.C.wintypes.POINT(); H.U.GetCursorPos(H.C.byref(p_))
     if abs(p_.x - q[0]) < 90 and abs(p_.y - q[1]) < 60: b = w['bounds']; H.glide(int(b['x'] + b['width'] / 2 + (220 if q[0] < b['x'] + b['width'] / 2 else -220)), int(b['y'] + 12), .1); time.sleep(.12); had |= {h for h in E._handles() if H.U.IsWindowVisible(h)}  # it was there already: only what is come upon explains itself
     was = H.region(*r); H.glide(*q); H.here(w['hwnd'], *q); end = time.time() + float(secs); says = ''
@@ -3922,7 +3993,7 @@ def hovered(app, name, secs='1.2'):  # rests with the pointer on something, as f
         if (c := N.combo(k[1])) and (x := e['items'].get(clean(name))) and not x[3]: mapped(key_of(w), lambda e: e['items'].get(clean(name), x).__setitem__(3, c))
     return f'ok, it says: "{says[:400]}"' if says else 'ok' + (', something there looks different now: pc look' if H.region(*r) != was else ', nothing came up')
 def marked_words(app, first, *more):  # mark APP "words" [N]   mark APP "from words" to "until words"
-    if not NAT: raise Fail('pc mark works only where pc has eyes and hands of its own: not under Wayland, and not in a terminal that has no right to it')
+    by_own('pc mark')
     last, nth = (more[1], 1) if len(more) > 1 and more[0] == 'to' else ('', int(more[0]) if more and more[0].isdigit() else 1); w = window(app); H.front(w['hwnd']); f = E.focused(); big = lambda n: -(n['bounds']['width'] * n['bounds']['height']); had = None
     t = [n for n in tree(w) if n.get('ref_id') and n['role'] in ('document', 'textfield', 'textarea') and n['bounds']['width'] and 'offscreen' not in n['states']]; seen_ = []
     for n in ([f] if f and f.get('ref_id') and f.get('pid') == w['pid'] and f['role'] in ('document', 'textfield', 'textarea') else []) + sorted(t, key=big):
@@ -3937,7 +4008,7 @@ def marked_words(app, first, *more):  # mark APP "words" [N]   mark APP "from wo
         if r is not None: had = max(had or 0, r)
     raise Fail(f'"{first}" stands there only {had} times' if had else f'"{last}" does not come after "{first}"' if last and had == 0 else f'"{first}" does not stand in the text of {app}' if had == 0 else f'{app} has no text that can be marked by its words. With the keys: ctrl+f, the words, escape; or shift and the arrows', 'NOT_THERE')
 def clip(a):  # what is on the clipboard, or something onto it
-    if not NAT: raise Fail('pc clip works only where pc has eyes and hands of its own: not under Wayland, and not in a terminal that has no right to it')
+    by_own('pc clip')
     if not a:
         k, v = H.on_board() or ('held', '')
         if k == 'held': raise Fail('somebody else holds the clipboard at the moment: once more')
@@ -3954,7 +4025,7 @@ def clip(a):  # what is on the clipboard, or something onto it
     if not ok: raise Fail('somebody else holds the clipboard')
     return 'ok'
 def loudness(a):  # volume [0-100 | mute | unmute]
-    if not NAT: raise Fail('pc volume works only where pc has eyes and hands of its own: not under Wayland, and not in a terminal that has no right to it')
+    by_own('pc volume')
     x = a[0].lower() if a else ''; n = re.sub(r'%$', '', x)
     if x and not n.isdigit() and x not in ('mute', 'unmute', 'on', 'off'): raise Fail('pc volume [0-100|mute|unmute]')
     v, m = H.shell(H.volume)(int(n) if n.isdigit() else None, {'mute': True, 'off': True, 'unmute': False, 'on': False}.get(x)); return f'volume {v}' + (', muted' if m else '')
@@ -3987,8 +4058,9 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
                 if not V.ANY.search(k): raise  # LibreOffice jumps back from "All Formats" to its own kind, and goes by the ending all the same
             H.settle(.05, .6)
         if (x := V.only_writes(cs, c)) and x != e: return f'it writes only .{x}'
+        if d := V.folder_for(cs, c): typing(v['id'], str(f.parent), d['name']); H.settle(.03, .3)
         for _ in range(3):  # until it stands there: the window of KDE puts its own proposal back into the field once it has read the folder
-            typing(v['id'], str(f), c.get('name') or None); H.settle(.03, .3); nap(.06)
+            typing(v['id'], f.name if d else str(f), c.get('name') or None); H.settle(.03, .3); nap(.06)
             now = V.field_for(controls(v)) or {}
             if clean(str(now.get('value') or f)).endswith((clean(f.name), clean(f.stem))): return ''
         raise Fail(f'the name does not stay in the field "{c.get("name")}" of "{v["title"]}": "{str(now.get("value"))[:80]}" stands there again. Nothing was saved', sent=True)
@@ -4002,6 +4074,8 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
             wanted()
             try: v = top()
             except Fail: nap(.1, True); continue
+            if late(app): t1 = time.time(); continue  # a word of welcome that comes up only now lies over the window for the name
+            if way and v['id'] in had: v = next((x for x in windows() if x['pid'] == v['pid'] and x['id'] not in had and a_dialog(x)), v)  # what the command has opened, also when something else lies in front of it
             d = a_dialog(v) and (v['id'] not in had or not way)
             if begun and not d and new(): return ''
             if begun and not d and (x := next((x for x in f.parent.iterdir() if x.name.startswith(f.name + '.') and x.stat().st_mtime > t1 - 2), None)): return f'it has written {x.name}: its own kind, and with that ending'
@@ -4016,19 +4090,21 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
             if not begun and q[0] == 'wait' and time.time() - t1 > (8 if way else 1.5): return 'its window asks for no name'
             if q[0] == 'wait' or q[0] == 'press' and not begun and time.time() - was_[v['id']][1] < .7: nap(.05, True); continue  # a button before there is a name: only when it is certain that no field comes up
             if q[0] == 'says' or n > 2:
-                if not way and not begun: return 'no window for a file is open'  # another question lies there
+                if not way and not begun:  # another question lies there
+                    if not H.U.IsWindowEnabled(main_of(v)['hwnd']) and (x := question(v, cs)): raise Fail(f'{app} cannot save anything now: {x[0]}. Answer it first', 'NOT_THERE')
+                    return 'no window for a file is open'
                 if n and time.time() < end - 1 and q[0] == 'says' and not V.WRONG.search(q[1]): nap(.1, True); continue  # its button is off: it writes
                 raise Fail(f'{app} asks: {q[1][:500] if q[0] == "says" else v["title"]}. Its buttons: ' + ' | '.join(str(c['name']) for c in cs if c['role'] == 'button' and c.get('name'))[:200] + f'. Answer it, then pc wait file "{f}"', sent=True)
             if q[0] == 'name':
                 try: why = named(v, cs, q[1])
                 except Fail as x: why = str(x)
-                if why:  # the window that was opened for this goes again. The first escape may only fold up its list
+                if why:  # the window goes again, also one that was open before: it would lie in the way of the next command. The first escape may only fold up its list
                     for _ in range(3):
-                        if v['id'] in had or not any(u['id'] == v['id'] for u in windows()): break
-                        H.press(v['hwnd'], 'escape'); H.settle(.05, .6)
+                        if WIN and v['id'] in had or not any(u['id'] == v['id'] for u in windows()): break
+                        all_shut(v); H.press(v['hwnd'], 'escape'); H.settle(.05, .6)
                     return why
                 begun = True
-                if page: v = top(); own_press('click', v, V.asks(v['title'], controls(v), True)[1], {})
+                if page or V.folder_for(cs, q[1]): v = top(); own_press('click', v, V.asks(v['title'], controls(v), True)[1], {})
                 else: take('key', [v['id'], 'return'], 3)
             elif q[0] == 'over' and not was and not own.get(str(f)): raise Fail(f'{app} asks: {v["title"]}: another file would be written over. Look at it', sent=True)
             else:
@@ -4040,9 +4116,9 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
     def ways():
         v = window(app); k = map_of(key_of(v))
         if NAT and not WIN and not k.get('items') and not a_dialog(v) and short(v) not in BROWSERS: walked(v, 8); k = map_of(key_of(v))  # nobody has learned it yet
-        out = [('click', ' > '.join(x)) for x in V.ways(commands_of(k), e)[:4]]
-        if WIN or any(re.fullmatch(V.SAVE_AS, V.bare(x.split(' > ')[-1])) for _, x in out): out = [x for x in out if not re.fullmatch(V.SAVES + '|save (project|document|file|image|picture)', V.bare(x[1].split(' > ')[-1]))]  # what has a name already is written over by the plain Save, without a question
-        if not any(re.fullmatch(V.SAVE_AS, V.bare(x.split(' > ')[-1])) for _, x in out): out.insert(sum(V.fits(x.split(' > ')[-1], e) > 0 for _, x in out), ('key', 'cmd+shift+s' if MAC else 'f12' if short(v) in ('winword', 'excel', 'powerpnt', 'mspaint') else 'ctrl+shift+s'))
+        rows_ = commands_of(k); as_ = any(re.fullmatch(V.SAVE_AS, V.bare(n)) and not re.search(V.OTHER, V.bare(n)) for n, _ in rows_); out = [('click', ' > '.join(x)) for x in V.ways(rows_, e)[:4]]
+        if WIN or as_: out = [x for x in out if not re.fullmatch(V.SAVES + '|save (project|document|file|image|picture)', V.bare(x[1].split(' > ')[-1]))]  # what has a name already is written over by the plain Save, without a question
+        if not as_: out.insert(sum(V.fits(x.split(' > ')[-1], e) > 0 for _, x in out), ('key', 'cmd+shift+s' if MAC else 'f12' if short(v) in ('winword', 'excel', 'powerpnt', 'mspaint') else 'ctrl+shift+s'))  # it tells of no such command: then the usual keys
         return out
     todo = [None]; no = []; tries = 1; last = False
     for i, way in enumerate(todo):  # first of all: is its window open already? At the end once more where the list did not name this kind
@@ -4298,6 +4374,11 @@ def on_its_face(w, most=600):  # what a window says that tells nothing of its co
     try: return ' / '.join(x['name'] for x in reads(w) if not x.get('part') and len(same_words(x['name'])) > 1 and same_words(x['name']) != same_words(w['title']))[:most]
     except Fail: return ''
 def only_frame(lines): return not any(re.sub(r'^[a-z]+: *', '', l) and not all(clean(re.sub(r'\(\w+\)$', '', x)) in (*FRAME, '') for x in re.sub(r'^[a-z]+: *', '', l).split(' | ')) for l in lines if not re.match(r'(group|handle|window|titlebar|scrollbar):', l))
+INSIDE = {}  # window: the dialog in it that has been told of
+def laid_over(w): return getattr(E, 'over', lambda h: None)(w['hwnd'])  # a dialog that the program shows inside its window: (which one, its name)
+def in_the_way(w):
+    o = laid_over(w) if NAT else None; n = o[1] if o else None if a_dialog(w) else next((c['name'] for c in LOOKED_AT if c['role'] == 'dialog' and c.get('name') and c.get('win') == w['id'] and (c.get('bounds') or w['bounds'])['width'] < w['bounds']['width']), None)
+    return '' if n is None else f'. The dialog "{n[:60]}" lies over the rest of that window: answer or close it first'
 def news(before, app=None):  # what the last steps have changed: new windows with what they say, and where the cursor is
     if not NAT or getattr(L.me(), 'hushed', False): return  # between the parts of a job that is done again nobody reads it, and the next step waits for what it needs
     H.settle(.04, .5); p = getattr(RUNS.get(app), 'pid', 0) or next((w['pid'] for w in windows() if app and app.lower().removesuffix('.exe') in short(w)), 0); since = time.time(); end = since + 1.5; n, t = H.worked(p) if p else 0, time.perf_counter(); old = n, t; long = .13 if since - H.LAST[0] < .6 and (H.modern(H.U.GetForegroundWindow()) or H.stirred(p)) else .06  # when the last step has moved something, what it brings may take longer
@@ -4317,14 +4398,23 @@ def news(before, app=None):  # what the last steps have changed: new windows wit
             if (asks or bare(tree(w))) and only_frame(says) and (x := on_its_face(w)): says = ['on its picture stands: ' + x]
             print(f'new window: {short(w)} "{w["title"][:70]}"' + ''.join('\n   ' + l[:640 if len(says) == 1 else 260] for l in says))
         except Fail: pass
-    f = next((w for w in ws if w['is_focused']), None)
+    if not WIN and not own and (r := RUNS.get(app)) and not H.alive(r.pid): print(f'{app} is not open any more' + (': it has crashed' if r.crashed() else ''))
+    f = next((w for w in ws if w['is_focused']), None); o = laid_over(f) if f else None
+    if o and INSIDE.get(f['id']) != o[0]:
+        INSIDE[f['id']] = o[0]
+        try: print(f'new dialog inside {short(f)} "{f["title"][:70]}": {o[1][:70]}' + ''.join('\n   ' + l[:260] for l in listed(tree(f), 24)))
+        except Fail: pass
+    elif f and not o: INSIDE.pop(f['id'], None)
+    if f and not WIN:  # a menu or a list that has opened: what is in it, so that nobody has to look
+        try: [print('open in it: ' + l[:260]) for l in listed([c for c in pages(f) if c['role'] not in ('menu', 'window', 'group', 'separator', 'list', 'listbox')], 24)]
+        except Fail: pass
     if f and H.stuck(f['hwnd'], 200): return print(f'in front now: {short(f)} "{f["title"][:70]}". It is at work and answers nobody at the moment: pc wait {short(f)} idle 300 waits until it is done')  # nothing in it can be read now, and nobody has to wait for that
     try: n = E.focused() if f else None
     except Fail: n = None
     if f and ws:
         try: new_face(f)
         except Fail: pass
-    if f: print(f'in front now: {short(f)} "{f["title"][:70]}"' + (f', cursor in {n["role"]} "{(n.get("name") or "")[:40]}"' + (f' = {str(n["value"])[:60]!r}' if n.get('value') else '') if n and n.get('role') in ('textfield', 'searchfield', 'document', 'cell', 'combobox') else ''))
+    if f: print(f'in front now: {short(f)} "{f["title"][:70]}"' + (f', in it the dialog "{o[1][:70]}"' if o else '') + (f', cursor in {n["role"]} "{(n.get("name") or "")[:40]}"' + (f' = {str(n["value"])[:60]!r}' if n.get('value') else '') if n and n.get('role') in ('textfield', 'searchfield', 'document', 'cell', 'combobox') else ''))
 # ---- steps in a row: typing and plain keys at one and the same program. What takes time (which window, which control, what is in it) is asked once at the beginning and once at the end.
 # In between only what Windows itself knows at once: is that window still in front, and does that control still have the cursor? Whatever is not certain is left to the old way, step by step
 LOOKS = {'ctrl+b', 'ctrl+i', 'ctrl+u'}  # in Word: how the next signs look. Taking a text back may forget these
@@ -4859,7 +4949,10 @@ def leaving(go):  # waits until the last one of this program has really gone, wh
         while H.alive(p) and time.time() < end: wanted(); nap(.03)
 OPENED = {}  # the window of what was opened last, so that nobody has to look for it by name
 def framed(w):  # with a title bar like the window of a program. A welcome picture has none, or is a little tool window of its own
-    style = H.U.GetWindowLongW(w['hwnd'], -16); return bool(style & 0xC00000 == 0xC00000 or style & 0xF0000) and not H.U.GetWindowLongW(w['hwnd'], -20) & 0x80 and 'splash' not in w['cls'].lower()
+    style = H.U.GetWindowLongW(w['hwnd'], -16); ok = bool(style & 0xC00000 == 0xC00000 or style & 0xF0000) and not H.U.GetWindowLongW(w['hwnd'], -20) & 0x80 and 'splash' not in w['cls'].lower()
+    if not ok or WIN or not getattr(H.S, 'BY_HAND', False) or not (s := H.S.win(w['hwnd'])) or not s.fixed or s.owner: return ok
+    try: return any(c.get('ref_id') and c['role'] in ('button', 'menuitem', 'menubutton', 'tab', 'switch', 'link', 'listitem', 'option', *FIELDS) and clean(c.get('name')) not in FRAME for c in tree(w))  # Wayland is not told that a window is only the picture shown while a program starts. It has one size, and nothing to press
+    except Fail: return False
 def started(a, before):
     if re.match(r'https?://', a[0]) and len(a) == 1: a = [('chrome' if on_disk('chrome') else 'msedge') if WIN else (H.meant('browser') or ('chrome',))[0], a[0]]  # a page: in the browser of this computer
     if clean(a[0]).removesuffix('.exe') in ('chrome', 'google chrome', 'edge', 'msedge', 'microsoft edge', 'chromium', 'brave') and not MAC: a = [a[0], '--hide-crash-restore-bubble', *a[1:]]  # no question about the pages of the last time over what is shown now
@@ -4975,7 +5068,7 @@ STARTED = TMP / 'started.json'  # the processes that pc itself has started, with
 AS_IS = {}  # which windows were left as they are, and when that was said
 def gone_past(w, secs=9):  # what stands before a program that was started here (a word of welcome, a choice of colours, a tip) is gone past by the rules of pc_past, which go on and never agree. -> the window to work in
     import pc_past as G
-    if not NAT or not came_up(w) or foreign(w) or not (w.get('cls') == '#32770' and not WIN or blocks_(w)): return w  # on Windows many a program is such a window itself: dxdiag has a Next Page, the sound settings an OK that closes them, IExpress a Next that begins the job
+    if not NAT or not came_up(w) or foreign(w) or not (w.get('cls') == '#32770' and not WIN or blocks_(w)): not_now(w); return w  # on Windows many a program is such a window itself: dxdiag has a Next Page, the sound settings an OK that closes them, IExpress a Next that begins the job
     t0 = time.time(); did = []; was = None; since = t0; calm = 0
     while time.time() - t0 < secs and len(did) < 9:
         wanted(); mine = [v for v in windows() if v['pid'] == w['pid'] and came_up(v) and not v.get('minimized') and v['bounds']['width'] > 90]; q = next((v for v in mine if v.get('cls') == '#32770'), None); own = next((v for v in mine if v is not q and framed(v) and v.get('cls') != '#32770'), None)
@@ -4987,6 +5080,7 @@ def gone_past(w, secs=9):  # what stands before a program that was started here 
         calm = 0
         try: c = E.tree(q['hwnd'], full=True)
         except Fail: nap(.1); continue
+        if did and not H.U.IsWindow(q['hwnd']): continue  # the program was busy with what comes next, and this one has gone while it was asked
         here = q['id'], tuple((x['name'], x['role'], 'offscreen' in (x.get('states') or [])) for x in c)
         if here == was:  # it was pressed, and shows the same as before
             if time.time() - since > 1.6: break
@@ -4999,6 +5093,23 @@ def gone_past(w, secs=9):  # what stands before a program that was started here 
         was, since = here, time.time(); did.append(f'"{q["title"][:50] or short(q)}": {go["name"]}' + (f' (without: {", ".join(x["name"][:50] for x in off)})' if off else '')); H.settle(.05, .5)
     if did: print('(went past what stood before it: ' + ', then '.join(x + (f' ({n} times)' if n > 1 else '') for x, n in collections.Counter(did).items()) + ')')
     return main_of(own) if did and own else next((v for v in windows() if v['id'] == w['id']), None) or own or w
+def not_now(w):  # Firefox asks over its page whether it may be the default browser. Past that with the button that says no; what asks for a yes stays for the person
+    import pc_past as G; did = False
+    for _ in range(2 if NAT and not WIN and short(w) in BROWSERS and came_up(w) and not foreign(w) else 0):
+        c = E.tree(w['hwnd']); go = None if c.cut or any(x['role'] in ('document', 'tab') for x in c) else G.leads_on(w['title'], c)[0]
+        if not go or G.bare(go['name']) not in G.LATER: break
+        try: own_press('click', w, go, {})
+        except Fail: break
+        print(f'(went past what stood before it: {go["name"]})'); H.settle(.05, .6); did = True
+    return did
+def late(app):  # a word of welcome or a tip that comes up only when `open` has long answered: GIMP 3 shows its own .15 s after its window, LibreOffice its tip after a second
+    if WIN or not NAT: return False
+    try: w = matching(app, EVERY)[0]
+    except Fail: return False
+    if time.time() - H.born(w['pid']) > 25 or not ours(w['pid']): return False
+    from pc_past import WELCOME
+    q = next((v for v in EVERY if v['pid'] == w['pid'] and v.get('cls') == '#32770' and came_up(v) and WELCOME.search(v['title'])), None)
+    return bool(q) and not any(WELCOME.search(str(x)) for t in load(PAST, [])[-3:] for x in t) and gone_past(q)['id'] != q['id']  # not one that was just asked for
 def came_up(w): return bool(load(FIRST, {}).get('ids', {}).get(w['id']))  # during the work. All others are the person's, also in a program that pc has started: they may have opened something of their own in it
 def ours(p): return abs(load(STARTED, {}).get(str(p), 0) - H.born(p)) < .01 and H.born(p) > 0
 def is_ours(p, t0, w=''):  # W: the window that came up with it
@@ -5488,7 +5599,7 @@ def py(code):  # a small program with the same words, for what has to look and a
             L.program(time.sleep, min(left, .05))  # only whoever is of its kin may come in between
     file_ = opens(); near_ = {}  # the window of a name, for a loop that asks for it thirty times in a second
     def mine(app):
-        if not NAT: raise Fail('games, their pictures and keys that stay down work only where pc has eyes and hands of its own: not under Wayland, and not in a terminal that has no right to it')
+        by_own('a game')
         wanted(); k = near_.get(app)
         if not k or time.time() - k[0] > .5 or not H.U.IsWindow(k[1]['hwnd']): k = near_[app] = [time.time(), window(app)]
         return k[1]
@@ -5498,7 +5609,7 @@ def py(code):  # a small program with the same words, for what has to look and a
         if key not in told_: told_.add(key); print(f'({text})', file=sys.stderr)
     def seen_now(app, box, after, secs, scale=1):
         import numpy as np
-        if not NAT: raise Fail('games, their pictures and keys that stay down work only where pc has eyes and hands of its own: not under Wayland, and not in a terminal that has no right to it')
+        by_own('a game')
         w = mine(app) if app else None; f = H.frame(w['hwnd'] if w else H.U.GetDesktopWindow()); x, y, b, h = map(int, box or (0, 0, f[2], f[3])); level = {1: 0, 2: 1, 4: 2, 8: 3}.get(scale)
         if level is None: raise Fail('scale is 1, 2, 4 or 8')
         if level: b, h = b // scale * scale, h // scale * scale
@@ -6181,7 +6292,7 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
     if a[1:] in (['-h'], ['--help']): return helped(a[0])
     c, a = a[0], a[1:]; c, a = ('see', []) if c in ('windows', 'list', 'ls') and not a else (c, a)
     if c == 'see' and not a:
-        for w in windows(): print(f"{w['app_name']}: {w['title']}{'  (in front)' if w.get('is_focused') else ''}" + ('  (runs as administrator: can only be looked at)' if NAT and not RAISED and H.above(w['hwnd']) else ''))
+        for w in windows(): print(f"{w['app_name']}: {w['title']}{'  (in front)' if w.get('is_focused') else '  (put away)' if w.get('minimized') else ''}" + ('  (runs as administrator: can only be looked at)' if NAT and not RAISED and H.above(w['hwnd']) else ''))
     elif c in ('see', 'text') and needs_admin(a[0]): print(by_admin([c, *a]))
     elif c == 'see':
         w = window(a[0])
@@ -6200,13 +6311,15 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
     elif c == 'text':
         w = window(a[0])
         if len(a) < 2 and (said_ := in_terminal(w)) is not None: return print(said_)
+        cs = tree(w) if len(a) > 1 and NAT else []; q = clean(a[1]) if len(a) > 1 else ''
+        if (t_ := next((x['name'] for x in cs if x['role'] == 'statictext' and q in clean(x.get('name'))), None)) and not any(x.get('ref_id') and near(q, clean(x.get('name'))) for x in cs): return print(t_)  # words of the page, no field
         n = locate(a[0], a[1], 3)[1] if len(a) > 1 else E.focused() if NAT and w.get('is_focused') else None
         if n and len(a) < 2 and (n.get('pid') != w['pid'] or n['role'] not in FIELDS): n = None
         if not n and len(a) < 2: n = next((c for c in sorted(tree(w), key=lambda c: -((c.get('bounds') or {}).get('width', 0) * (c.get('bounds') or {}).get('height', 0))) if c['role'] in ('textfield', 'document') and c.get('ref_id')), None)
         if not n: raise Fail('no such field: pc see ' + a[0])
-        v = E.text_of(n['ref_id']) if NAT else n.get('value'); print(v if v else '(empty)')
+        v = E.text_of(n['ref_id']) if NAT and n.get('ref_id') else n.get('value') or n.get('line') or n['name']; print(v if v else '(empty)')
     elif c == 'restart':
-        if not NAT: raise Fail('pc restart works only where pc has eyes and hands of its own: not under Wayland, and not in a terminal that has no right to it')
+        by_own('pc restart')
         w = window(a[0]); h = H.behind(w['hwnd']); print(revive(a[0], w['pid'] if h == w['hwnd'] else H.pid(h)[0], h, 0) or 'it answers')
     elif c in STEPS | {'open'} and not (c == 'save' and (len(a) > 3 or len(a) > 2 and a[2] != 'over')):
         before = {w['id'] for w in windows()} if NAT and c != 'open' else None; print(step([c, *a])[0])
@@ -6346,7 +6459,7 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
         f = admin_there(); print('programs that run as administrator: ' + ('within reach' if f else 'out of reach. pc admin on sets that up')); f and f.close()
     elif c == 'browser':
         if a[:1] == ['own']: WHOSE.unlink(missing_ok=True)
-        elif a[:1] == ['mine'] and not NAT: raise Fail('the Chrome of the person can be used only where pc has eyes and hands of its own: not under Wayland, and not in a terminal that has no right to it')
+        elif a[:1] == ['mine'] and not NAT: by_own('the Chrome of the person')
         elif a[:1] == ['mine'] and not WHOSE.exists():
             if not YOLO.exists() and ask('Let agents use your own Chrome?\n\nThey can then do things on every website where you are signed in, as you. Paying, sending and deleting still ask first.', 'Allow') != 'Allow': raise Fail('the person did not allow it')
             WHOSE.touch()
