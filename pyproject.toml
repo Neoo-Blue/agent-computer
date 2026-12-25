@@ -10,6 +10,8 @@ requires-python = ">=3.12"
 dependencies = [
   "pillow",
   "numpy",
+  "rapidocr; sys_platform == 'linux'",
+  "onnxruntime; sys_platform == 'linux'",
   "pywin32; sys_platform == 'win32'",
   "winrt-runtime; sys_platform == 'win32'",
   "winrt-Windows.Media.Ocr; sys_platform == 'win32'",

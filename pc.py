@@ -5012,6 +5012,13 @@ def web_done(code, r):  # a piece of a job on a website is kept like one in a pr
     if (prog := next((k for k in reversed(SOURCE) if SOURCE[k] == code.splitlines()), None)): done = A.not_in_vain(done, {n: k for (f, n), k in b.slept.items() if f == prog})
     if not opens_page(done) and not any(k == 'web' for k, _ in d.get('parts', ())): done = f'new_tab({here!r}); wait_for_load()\n' + done  # it lay open already
     got_done('web', done, list(dict.fromkeys('web_' + site(h) for h in sites))[:3], not r)
+def browser_use():  # a few helpers are only there. On Windows the installer has brought it along
+    import shutil; find = lambda: shutil.which('browser-use', path=str(BIN) + os.pathsep + os.environ.get('PATH', '')); uv = BIN / 'uv'
+    if not find() and uv.exists():
+        print('(getting browser-use, which this needs: only this once)', file=sys.stderr); at_ = lambda x: str(ROOT / x)
+        r = L.aside(subprocess.run, [str(uv), 'tool', 'install', '--python', '3.12', 'browser-use'], env={**os.environ, 'UV_PYTHON_INSTALL_DIR': at_('python'), 'UV_TOOL_DIR': at_('tools'), 'UV_TOOL_BIN_DIR': str(BIN), 'UV_CACHE_DIR': at_('cache'), 'UV_PYTHON_PREFERENCE': 'only-managed', 'UV_NO_CONFIG': '1'}, stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8', errors='replace', timeout=300); shutil.rmtree(ROOT / 'cache', ignore_errors=True)
+        if r.returncode: raise Fail('browser-use, which this helper needs, could not be installed: ' + r.stderr.strip()[-300:])
+    return find() or 'browser-use'
 def web(code):
     surfing()
     if (r := surf(code)) is not None: return r
@@ -5022,7 +5029,7 @@ def web(code):
         ua, plat, name, ver, arch = WEB_AS[me]; maj = v.split('.')[0]; br = [{'brand': 'Google Chrome', 'version': maj}, {'brand': 'Chromium', 'version': maj}, {'brand': 'Not_A Brand', 'version': '24'}]
         o = {'userAgent': f'Mozilla/5.0 ({ua}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{maj}.0.0.0 Safari/537.36', 'platform': plat, 'userAgentMetadata': {'brands': br, 'platform': name, 'platformVersion': ver, 'architecture': arch, 'bitness': '64', 'model': '', 'mobile': False}}
         code = f'_open_tab = new_tab\ndef new_tab(url="about:blank", *a, **k):\n    t = _open_tab("about:blank", *a, **k); cdp("Emulation.setUserAgentOverride", **{o!r}); cdp("Page.navigate", url=url); wait_for_load(); return t\n' + code
-    import shutil; exe = shutil.which('browser-use', path=str(BIN) + os.pathsep + os.environ.get('PATH', '')) or 'browser-use'
+    exe = browser_use()
     r = L.aside(subprocess.run, [exe], input=code, cwd=L.me().cwd or os.getcwd(), capture_output=True, encoding='utf-8', errors='replace', env={**os.environ, 'BU_CDP_URL': f'http://127.0.0.1:{PORT}', 'ANONYMIZED_TELEMETRY': 'false', 'PYTHONIOENCODING': 'utf-8'}, **QUIET); print(r.stdout, end=''); print(r.stderr, end='', file=sys.stderr); return r.returncode
 
 SPACES = {}  # what the programs of one agent have defined, as in a notebook: {who: [when, names]}
@@ -5782,12 +5789,13 @@ NEWS = 'https://github.com/Neoo-Blue/agent-computer/releases/latest'; LOOKED = R
 def update():  # the newest release, by its own installer, which checks every file. Returns its number when it is newer than this one
     new = net(NEWS, secs=4, method='HEAD', headers={'User-Agent': 'pc'}).url.rsplit('/v', 1)[-1]; n = lambda v: [int(x) for x in v.split('.')]
     if n(new) <= n(VERSION): return None
-    if not WIN: raise Fail(f'version {new} is out. Here: git pull')
-    r = subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', f"$ErrorActionPreference = 'Stop'; irm {NEWS}/download/install.ps1 | iex"], env={**os.environ, 'PC_UPDATE': '1'}, stdin=subprocess.DEVNULL, capture_output=True, encoding='utf-8', errors='replace', timeout=400, **QUIET)
+    if not WIN and ROOT not in pathlib.Path(__file__).parents: raise Fail(f'version {new} is out. This one is a copy of the repository: git pull')
+    how, text_ = (['powershell', '-NoProfile', '-NonInteractive', '-Command', f"$ErrorActionPreference = 'Stop'; irm {NEWS}/download/install.ps1 | iex"], None) if WIN else (['sh'], net(f'{NEWS}/download/install.sh', secs=20, headers={'User-Agent': 'pc'}).read().decode())
+    r = subprocess.run(how, env={**os.environ, 'PC_UPDATE': '1'}, **({'stdin': subprocess.DEVNULL} if WIN else {'input': text_}), capture_output=True, encoding='utf-8', errors='replace', timeout=400, **QUIET)
     if r.returncode: raise Fail('the update did not work, the version before it stays: ' + (r.stderr or r.stdout).strip()[-600:])
     return new
 def daily():  # at the start of a call, never in the middle of one
-    if not WIN or NOUP.exists() or ROOT not in pathlib.Path(__file__).parents or LOOKED.exists() and time.time() - LOOKED.stat().st_mtime < 86400: return
+    if NOUP.exists() or ROOT not in pathlib.Path(__file__).parents or LOOKED.exists() and time.time() - LOOKED.stat().st_mtime < 86400: return
     LOOKED.touch()
     try:
         if new := update(): print(f'(pc is now version {new})', file=sys.stderr)

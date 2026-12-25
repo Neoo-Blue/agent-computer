@@ -38,6 +38,10 @@ b = B.Board(Eye(chess, rows)); check('a chessboard: light and dark are both empt
 rows = [['.'] * 6 for _ in range(6)]; e = Eye(lambda s: tiles(s, 50, C, gap=1, ground=(90, 90, 90)), rows)
 def press(x, y, button): r, c = int((y - 60) // 50), int((x - 40) // 50); q = [list(w) for w in e.state]; q[r][c] = 'R' if button == 'left' else '3'; return q
 e.press = press; b = B.Board(e); d = b.click(2, 4); check('a click tells what has changed', [x[:3] for x in d] == [(2, 4, '.')] and d[0][3] not in '.0123456789', d); d = b.click(5, 0, 'right'); check('and so does the next one', d == [(5, 0, '.', '3')], d); check('the plain cells keep their name', sum(v == '.' for w in b.rows for v in w) == 34); check('where', b.where('3') == [(5, 0)])
+check('it lies still', not b.alive(e.wait)); still = e.wait
+def blinks(secs): e.t += secs; e.state = [['RG'[int(e.t / .4) % 2] if (r, c) == (0, 0) else v for c, v in enumerate(w)] for r, w in enumerate(e.state)]
+def about(secs): e.t += secs; e.state = [['R' if c == int(e.t / .4) % 6 else '.' for c in range(6)] for _ in range(6)]
+kept = e.state; check('one cell that blinks does no harm', not b.alive(blinks)); check('where things go from cell to cell by themselves nobody thinks turn by turn', b.alive(about)); e.state = kept; b.look()
 t = time.time(); b.look(); check('a second look takes a few thousandths of a second', time.time() - t < .15, f'{1000 * (time.time() - t):.0f} ms')
 q = np.zeros((400, 560, 3), np.uint8); q[:] = np.linspace(40, 200, 560)[None, :, None]; im = Image.fromarray(q); d = ImageDraw.Draw(im); [d.ellipse((x, y, x + w, y + w), fill=tuple(random.randrange(256) for _ in range(3))) for x, y, w in ((random.randrange(500), random.randrange(350), random.randrange(8, 60)) for _ in range(14))]; check('a landscape is no board', B.grid(np.asarray(im)) is None)
 im = Image.new('RGB', (560, 400), (255, 255, 255)); d = ImageDraw.Draw(im); [d.text((30, 20 + 90 * i), t, fill=(0, 0, 0), font=ImageFont.load_default(20 + 6 * i)) for i, t in enumerate(('A letter of a few words', 'and one more line of it', 'that ends somewhere', 'here'))]; check('a few lines of text are no board', B.grid(np.asarray(im)) is None)

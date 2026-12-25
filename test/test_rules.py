@@ -122,7 +122,7 @@ for f_ in sorted(_p.Path(__file__).resolve().parent.parent.glob('pc*.py')):
 # a part that no installer brings is missing on every computer but this one
 import re
 parts_ = sorted(f_.stem for f_ in _p.Path(__file__).resolve().parent.parent.glob('pc*.py'))
-for f_, n_ in (('install.ps1', 1), ('build.sh', 2), ('pyproject.toml', 1)):
+for f_, n_ in (('install.ps1', 1), ('pyproject.toml', 1)):  # build.sh and install.sh take them from pyproject.toml
     text_ = (_p.Path(__file__).resolve().parent.parent / f_).read_text('utf-8'); check(f'{f_} names every part', [p for p in parts_ if len(re.findall(rf'(?<![\w-]){p}(?!\w)', text_)) < n_], [])
 # a pc that goes to sleep in the very moment somebody knocks: nothing is done yet, so the call goes on by itself. One that had taken the work and then ended is told
 import pc_go

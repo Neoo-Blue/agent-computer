@@ -117,6 +117,10 @@ class Board:
         if not s.known:
             while len(set(looks(z, [], s.near))) > .4 * n and s.near < .7: s.near += .1  # a ground with a pattern of its own
         s.rows = []; s.read(p); return s
+    def alive(s, wait):  # things go from cell to cell in it while nobody does anything: then it is no game in which one thinks turn by turn
+        p = np.asarray(s.eye.look())[..., :3].astype(np.int16); wait(.4); q = np.asarray(s.eye.look())[..., :3]
+        if q.shape != p.shape: return True
+        d = np.abs(p - q).max(2) > 30; return sum(d[int(y0):int(y1), int(x0):int(x1)].mean() > .02 for y0, y1 in zip(s.ys, s.ys[1:]) for x0, x1 in zip(s.xs, s.xs[1:])) > 1
     def number(s, p, r, c):  # what is written in this cell, when it is a number
         import pc_play as Y
         from PIL import Image

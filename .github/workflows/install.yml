@@ -1,0 +1,26 @@
+name: install
+# the installer for Linux and macOS as somebody new runs it, and a first job with what it has set up. Windows has windows.yml
+on: { push: { branches: ["linux-try**", "mac-try**"] }, workflow_dispatch: {} }
+jobs:
+  linux:
+    strategy: { fail-fast: false, matrix: { image: ["ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04", "debian:13", "fedora:latest", "archlinux:latest", "opensuse/tumbleweed:latest"] } }
+    runs-on: ubuntu-latest
+    container: "${{ matrix.image }}"
+    timeout-minutes: 12
+    env: { LANG: C.UTF-8 }
+    steps:
+      - name: a small desktop  # without the packages that pc itself wants to have: the installer has to see to them
+        run: |
+          if command -v apt-get; then export DEBIAN_FRONTEND=noninteractive; apt-get update -q; apt-get install -y -q --no-install-recommends xvfb xfwm4 mousepad dbus dbus-x11 curl ca-certificates git
+          elif command -v dnf; then dnf install -y -q xorg-x11-server-Xvfb xfwm4 mousepad dbus-daemon curl git which tar gzip findutils
+          elif command -v pacman; then pacman -Syu --noconfirm --needed xorg-server-xvfb xfwm4 mousepad dbus curl git which tar
+          else zypper -n install xorg-x11-server-Xvfb xfwm4 mousepad dbus-1-daemon curl git which tar gzip findutils; fi
+      - uses: actions/checkout@v5
+      - run: bash test/test_install.sh
+  mac:
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, macos-15-intel] } }
+    runs-on: "${{ matrix.os }}"
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash test/test_install.sh
