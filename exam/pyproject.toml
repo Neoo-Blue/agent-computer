@@ -1,0 +1,11 @@
+[project]
+name = "standin"
+version = "1"
+requires-python = ">=3.10"
+[project.scripts]
+claude = "standin:main"
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+[tool.setuptools]
+py-modules = ["standin"]
