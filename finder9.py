@@ -11,19 +11,20 @@ def quiet(*a):
     return f.getvalue().replace('\n', ' / ')[:260]
 T0 = [time.time()]; TALK = [False]
 def say(*a):
-    if TALK[0]: print(f'      {time.time() - T0[0]:5.2f}', *a, flush=True)
+    if TALK[0]: print(f'      {time.time() - T0[0]:5.2f}', *a, file=sys.__stdout__, flush=True)
 def named(ref):
     e = getattr(ref, 'element', None)
     if e is None: return None
     try: return S.get(e, 'AXFilename') or S.get(e, 'AXTitle') or S.get(e, 'AXValue') or S.get(e, 'AXDescription') or S.get(e, 'AXRole')
     except Exception as x: return type(x).__name__
-def bx(b): return b and tuple(int(b[k]) for k in ('x', 'y', 'width', 'height'))
+def bx(b): return tuple(int(b[k]) for k in ('x', 'y', 'width', 'height')) if isinstance(b, dict) and 'x' in b else None
+def brief(r): return (r.get('name'), bx(r.get('bounds')), r.get('states')) if isinstance(r, dict) and 'bounds' in r else bx(r) or (tuple(brief(x) for x in r) if isinstance(r, tuple) else r if isinstance(r, (int, float, str, bool, type(None))) else type(r).__name__)
 def told(name, f, show):
     def g(*a, **k):
         t = time.time()
         try: r = f(*a, **k)
         except BaseException as x: say(name, show(a, k), '->', type(x).__name__, str(x)[:90], f'{time.time() - t:.2f} s'); raise
-        say(name, show(a, k), '->', r if not isinstance(r, dict) else bx(r) or bx(r.get('bounds')) if 'x' in r or 'bounds' in r else '..', f'{time.time() - t:.2f} s'); return r
+        say(name, show(a, k), '->', str(brief(r))[:200], f'{time.time() - t:.2f} s'); return r
     return g
 whole_ = pc.whole
 def whole(w, n, bar=None):
