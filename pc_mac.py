@@ -521,13 +521,16 @@ def method():  # an input method that would turn letters into signs: it is put a
     end = time.monotonic() + .4
     while time.monotonic() < end and any(isinstance(x, dict) and x.get('Input Mode') == was for x in pref('AppleSelectedInputSources', 'com.apple.HIToolbox') or []): time.sleep(.01)
     return lambda: first('choose', was)
-def cursor():  # what the pointer looks like: 'text', 'none', 'wait' or ''. It is told as a picture only: thin in the middle is the upright bar
+def shape():  # the picture of the pointer: (bytes, bytes in a row, place and size, the spot that points). None: it is not told
     me = SL.SLSMainConnectionID(); n = INT()
-    if not getattr(CG, 'CGCursorIsVisible', lambda: 1)(): return 'none'
-    if SL.SLSGetGlobalCursorDataSize(me, byref(n)) or not 0 < n.value < 4_000_000: return ''
+    if SL.SLSGetGlobalCursorDataSize(me, byref(n)) or not 0 < n.value < 4_000_000: return None
     b = (C.c_ubyte * n.value)(); row, depth, parts, bits = INT(), INT(), INT(), INT(); r, hot = Rect(), Point()
-    if SL.CGSGetGlobalCursorData(me, b, byref(n), byref(row), byref(r), byref(hot), byref(depth), byref(parts), byref(bits)) or depth.value != 32 or not row.value: return ''
-    raw_ = bytes(b); h = n.value // row.value; w = row.value // 4; solid = [[raw_[y * row.value + 4 * x + 3] > 100 for x in range(w)] for y in range(h)]; there_ = [i for i, l in enumerate(solid) if any(l)]
+    if SL.CGSGetGlobalCursorData(me, b, byref(n), byref(row), byref(r), byref(hot), byref(depth), byref(parts), byref(bits)) or depth.value != 32 or not row.value: return None
+    return bytes(b), row.value, r, hot
+def cursor():  # what the pointer looks like: 'text', 'none', 'wait' or ''. It is told as a picture only: thin in the middle is the upright bar
+    if not getattr(CG, 'CGCursorIsVisible', lambda: 1)(): return 'none'
+    if not (p := shape()): return ''
+    raw_, row, r, hot = p; h = len(raw_) // row; w = row // 4; solid = [[raw_[y * row + 4 * x + 3] > 100 for x in range(w)] for y in range(h)]; there_ = [i for i, l in enumerate(solid) if any(l)]
     if not there_: return 'none'
     a, z = there_[0], there_[-1]; mid = [sum(l) for l in solid[a + (z - a) * 2 // 5:a + (z - a) * 3 // 5 + 1]]; wide = max(map(sum, solid)); return 'text' if z - a > 8 and max(mid) * 3 <= z - a and wide * 2 < (z - a) * 1.6 and abs(hot.y - r.h / 2) < r.h / 4 else 'wait' if (u := next((s for s in stack() if s.x <= AT[1] < s.x + s.w and s.y <= AT[2] < s.y + s.t), None)) and hangs_(u.pid) else ''
 

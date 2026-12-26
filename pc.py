@@ -2230,7 +2230,7 @@ def slid(w, there, name, along=None):  # a view that tells only of what it shows
         def held_in(t):  # what lies in that list, and not in a pane beside it
             j = next((i for i, c in enumerate(t) if its(c) == its(l)), len(t)); return [c for c in t[j + 1:next((i for i in range(j + 1, len(t)) if t[i]['depth'] <= l['depth']), len(t))] if c['role'] in (*ROWS, 'cell') and c.get('name')]
         all_ = l and held_in(t); ones = [c for c in all_ or [] if c.get('ref_id')]; on = E.shelf(ones[0]['ref_id'], next(c['ref_id'] for c in reversed(ones) if c['depth'] == ones[0]['depth'])) if ones else None  # to read only the list is quicker than the whole window each time
-        shown = lambda: {c['name']: c['bounds']['x'] for c in E.inside(on, 1.5, 900) or held_in(tree(w)) if c['role'] in (*ROWS, 'cell') and c.get('name') and x0 <= mid(c)[0] < x1 and y0 <= mid(c)[1] < y1}
+        shown = lambda: {c['name']: (c['bounds']['x'], c['role']) for c in E.inside(on, 1.5, 900) or held_in(tree(w)) if c['role'] in (*ROWS, 'cell') and c.get('name') and x0 <= mid(c)[0] < x1 and y0 <= mid(c)[1] < y1}
         r = sorted((c['bounds']['y'], c['bounds']['y'] + c['bounds']['height']) for c in all_ or []) or [(0, 0)]; hole, last = 0, r[0][1]
         for p, z in r: hole, last = max(hole, p - last), max(last, z)
         if not on or len(now := shown()) < 4 or hole < 2.5 * (r[0][1] - r[0][0]) and last - r[0][0] > .8 * max(l['bounds']['height'], 0 if MAC else bar.get('most') or 0): continue  # it tells everything that is in it, without a hole, so there is nothing to look for
@@ -2240,15 +2240,16 @@ def slid(w, there, name, along=None):  # a view that tells only of what it shows
             while (now != last or now == was and time.time() - t0 < .4) and time.time() - t0 < 1.2: nap(.02); last, now = now, shown()
             return now
         def to(v, was):
+            nonlocal high
             try: E.act(bar['ref_id'], 'set', repr(v if MAC else float(round(v))))
-            except Fail: pass
+            except Fail: high = min(high, float((E.now(bar['ref_id']) or bar).get('value') or high))  # it ends before what it says: in GTK 4.14 by the height of the list
             return after(was)
         def found(now, sure=False): return (got[0], whole(got[0], got[1], bar)) if (sure or any(clean(name) in clean(x) for x in now)) and (got := there()) else None
         for _ in range(14):
-            if not tidy_ or time.time() > end: break
-            v = (low + high) / 2 if along is None else along * high; along = None; was, now = now, to(v, now)
+            if not tidy_ or time.time() > end or high - low < (.0002 if MAC else 1): break
+            v = (low + high) / 2 if along is None else along * high; along = None; was, now = now, to(v, now); v = min(v, high)
             if got := found(now): return got
-            for k in ([in_order(x) for x in now], [in_order(x) for x in now if now[x] == min(now.values())]):  # in a table only what stands in the first column is in order
+            for k in ([in_order(x) for x in now], [in_order(x) for x in now if now[x] == min(now.values())]):  # in a table only what stands in the first column is in order. GNOME calls the whole row "a.txt. File" and the cell in it "a.txt"
                 up = sorted(k) == k; tidy_ = len(k) > 3 and (up or sorted(k, reverse=True) == k)
                 if tidy_: break
             still = still + 1 if now == was else 0
@@ -2339,7 +2340,7 @@ def button_drawn(w, n, name):  # a menu and a button of the same name, and the b
     if not b.get('width') or not draws_itself(w): return None
     low = b['y'] + b['height'] - w['bounds']['y']; hits = [x for x in reads(w) if same_words(x['name']) == same_words(name) and not x.get('part') and x['at'][1] > low + 6]; return hits[0] if len(hits) == 1 else None
 def locate(app, name, secs, role=None, menus=True):  # the control called NAME in the APP's windows, dialogs and open menus; None if there is none
-    end = time.time() + secs; k = 0; was = one = None; calm = since = t0 = time.time(); unfolded = os.environ.get('PC_HANDS') == 'off'; short_ = lambda x: re.sub(r'\d+', '', str(x))  # numbers that count are no change
+    end = time.time() + secs; k = 0; was = one = None; calm = since = t0 = asked_at = time.time(); unfolded = os.environ.get('PC_HANDS') == 'off'; short_ = lambda x: re.sub(r'\d+', '', str(x))  # numbers that count are no change
     q = clean(name); way = [None]; came_ = [False, 0]; had = None if WIN else {}; draws = only = False; in_menu = ''; pace = Pace(); meant_ = lambda n: not only or clean(n.get('name')).rstrip('.\u2026') == q.split(' > ')[-1].rstrip('.\u2026')
     def on_picture(w, strict=True):  # read what is written there. Where that is the only place a name can be found, it is looked for there first the next time. STRICT: only a line that says just this, as long as it may still be in a folded menu
         try:
@@ -2413,8 +2414,9 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
             if sc > top and meant_(n): found, top, at = n, sc, ws[0]
         if NAT and not WIN and ws and not found and role is None and len(says := [c for c in LOOKED_AT if c.get('ref_id') and c.get('win') and c['role'] in ('textfield', 'document') and not c.get('name') and clean(c.get('value')) == q and 'offscreen' not in (c.get('states') or [])]) == 1: return next(v for v in ws if v['id'] == says[0]['win']), {**says[0], 'name': name}  # a line that says just this, as LibreOffice has a control for each: nobody has to read it from the picture
         if not WIN and k == 0 and ws and secs and top < 2 and (n := further(ws[0], name, role)): return ws[0], n
-        t = time.time(); pace.took(t - begun); drew = False; now = [v['id'] for v in ws], [short_(v['title']) for v in ws], hash(tuple((c['role'], short_(c.get('name'))) for c in LOOKED_AT if c['role'] in PARTS))
+        t = time.time(); asked_at = asked_at if k else t; pace.took(t - begun); drew = False; now = [v['id'] for v in ws], [short_(v['title']) for v in ws], hash(tuple((c['role'], short_(c.get('name'))) for c in LOOKED_AT if c['role'] in PARTS))
         if now != was: was, calm = now, t
+        if not WIN and secs >= 1 and t < t0 + secs + 10 and any(c.get('cls') == '3' and c['role'] == 'image' and 'offscreen' not in (c.get('states') or []) and 0 < c['bounds']['width'] < 90 for c in LOOKED_AT): calm, end = t, max(end, t + 1)  # a small wheel that turns: what is looked for may still be on its way
         if one != (one := found and (at['id'], found['role'], found.get('name'))): since = t
         if found and (top >= 3 or (t - max(calm, H.LAST[0]) > .4 or t - max(since, H.LAST[0]) > .9 if NAT else k)):  # a name that is only close gets a second look first: the right window may still be opening
             if NAT and not WIN and not only and ws and menus and clean(found.get('name')) != q and map_of(key_of(ws[0])).get('items', {}).get(q, [0, 0, 0])[2]: only = True; found = None; k = 0; continue  # the very one lies in a menu, and that was just closing when it was looked for
@@ -2428,6 +2430,9 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
         if PICKED and not found and ws and ws[0]['id'] == PICKED[0]['id'] and t - max(PICKED[2], t0) > .4 and t - PICKED[2] < 9 and H.LAST[0] <= PICKED[2]:
             v, m, _ = PICKED; PICKED.clear(); now_ = E.now(m['ref_id'])
             if now_ and not {'selected', 'checked'} & set(now_['states']): own_press('click', v, {**m, 'bounds': now_.get('bounds') or m['bounds']}, {}); H.settle(.03, .6); was = None; continue  # the program was busy, and has gone back to the page it had before
+        if NAT and not WIN and secs >= 1 and top < 2 and ws and calm > asked_at and t - max(calm, H.LAST[0]) > .25:  # at the last look that folder was still being read
+            asked_at = t
+            if n := further(ws[0], name, role): return ws[0], n
         if NAT and secs >= 1 and (not found or top < 1.2) and ws and not unfolded and t - max(calm, H.LAST[0]) > .25:
             unfolded = True
             if got := reach(ws[0], name, role): return got
@@ -2621,6 +2626,12 @@ def stirred(w, was, most=.35):  # after a click at a place: did anything happen 
         except Fail: return ''
     return ', but nothing has changed in the window' + in_the_way(w)
 TWICE = [False]
+def chose_other(w, n):  # on Linux, after a click on a file: which other one is chosen now, and not this one? '' too where nothing tells what is chosen
+    end = time.time() + .4; its = lambda c: c.get('name') == n['name'] and 'selected' in (c.get('states') or [])
+    while not its(E.now(n['ref_id']) or {}):
+        if time.time() > end: t = [c for c in E.tree(w['hwnd'], full=True) if c['role'] in (*ROWS, 'cell') and c.get('name') and 'selected' in (c.get('states') or [])]; return '' if any(map(its, t)) or not t else t[0]['name']
+        time.sleep(.02)
+    return ''
 def this_row(w, n, rows, again):  # on a Mac, after a click on a row: is the one of that name chosen now? Its list may have been sifted in that very moment
     name = clean(n['name'])
     for i in range(3):
@@ -2765,6 +2776,9 @@ def press(verb, app, name, secs=3, held=''):  # HELD: ctrl, shift or both, as ct
                 if WORK.still(w) > .15 < time.time() - H.LAST[0] and there_are(COMING[1]) <= COMING[1]: E.act(n['ref_id'], 'press') if WIN else own_press(verb, w, n, more); r += ' (done once more: the program had only just come up)'; break  # elsewhere with the mouse again: some never tell what is chosen, and a file that is pressed is opened
                 nap(.02)
             PICKED[:] = w, n, time.time()
+        if r and not (WIN or MAC or menu or more) and verb == 'click' and n['role'] in (*ROWS, 'cell') and a_file(w, str(n.get('name') or '')) and chose_other(w, n):  # its list has moved under the click: once more, there where it is now
+            w, n = once_more(); own_press(verb, w, n, more)
+            if x := chose_other(w, n): raise Fail(f'"{n["name"]}" was clicked, but "{x}" is what is chosen now', sent=True)
         if r:
             for tries in range(4) if young_ and verb == 'click' else ():  # an entry of a menu that has only just come up. The menu goes away, or shows another one. What is read while it does so is not there any more. A panel that stays open is no menu: whoever presses there twice has done it twice
                 t1 = time.time(); end = t1 + (.7 if tries else .4); idle = 0
@@ -2797,9 +2811,9 @@ def press(verb, app, name, secs=3, held=''):  # HELD: ctrl, shift or both, as ct
                 trod(w, n, bool(menu), came)
             if verb == 'click' and LED[2]: fold_back(w, n['role'] in ('checkbox', 'radiobutton'))
             elif verb == 'click' and not menu and n['role'] in ('checkbox', 'switch', 'togglebutton') and not IN_PY[0] and not untold(n):  # one click switches it on, the next one off: it is told how it stands now
-                before_, end = {'checked', 'pressed', 'selected'} & set(n.get('states') or []), time.time() + .25
-                while (now_ := E.now(n['ref_id'])) and {'checked', 'pressed', 'selected'} & set(now_['states']) == before_ and time.time() < end: nap(.02, True)
-                if now_: r += f", it is {'on' if {'checked', 'pressed', 'selected'} & set(now_['states']) else 'off'} now"
+                before_, t1 = {'checked', 'pressed', 'selected'} & set(n.get('states') or []), time.time()
+                while (now_ := E.now(n['ref_id'])) and {'checked', 'pressed', 'selected'} & set(now_['states']) == before_ and (time.time() < t1 + .25 or not WIN and time.time() < t1 + 1.5 and there_are(COMING[1]) <= COMING[1]): nap(.02, True)  # a busy program says it late: told too early, a switch that has just been switched on was said to be off
+                if now_: on_ = {'checked', 'pressed', 'selected'} & set(now_['states']); r += f", it is {'on' if on_ else 'off'} now" if on_ != before_ else f", it is still {'on' if on_ else 'off'}"
             return r + says, 'button' if n['role'] == 'tab' and fixed_tab(w, n) else n['role']
     try: return act(cmd, ref_id=n['ref_id'], timeout_ms=2000 if n['role'] == 'link' else None) + says, n['role']  # a link that opens a new page is waited for as long as this
     except Fail as e:
@@ -4236,7 +4250,15 @@ def carried_over(app, a, other, b, held=''):  # drag and drop: something by its 
             if left >= right: H.lay(g['hwnd'], x + c - b_, y, b_, h_); H.lay(w['hwnd'], x, y, max(min(left, c // 2), 200), t)
             else: H.lay(g['hwnd'], x, y, b_, h_); H.lay(w['hwnd'], x + far_ + 60, y, max(right, 200), t)
             H.front(g['hwnd']); H.front(w['hwnd']); H.settle(.05, .8); w, p, n = place_of(app, a); g, q, m = goal(); H.front(w['hwnd'])
-    n and n.get('ref_id') or beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y'])); H.carry(w['hwnd'], p, g['hwnd'], q, 'right' if 'right' in held else 'left', hold); return 'ok (with the real mouse)' + aside_  # a control is known by its name, only a place has to be read
+    n and n.get('ref_id') or beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y'])); which = 'right' if 'right' in held else 'left'  # a control is known by its name, only a place has to be read
+    if WIN: H.carry(w['hwnd'], p, g['hwnd'], q, which, hold); return 'ok (with the real mouse)' + aside_
+    def along(): c = m and m.get('ref_id') and not m.get('hwnd') and E.now(m['ref_id']); r = c and c.get('name') == m.get('name') and 'offscreen' not in (c.get('states') or []) and c['bounds']; return (q[0] + int(r['x'] - m['bounds']['x']), q[1] + int(r['y'] - m['bounds']['y'])) if r and r['width'] else None
+    stood_ = stands(n) if n and n.get('ref_id') else None; had = {v['id'] for v in windows()}; H.carry(w['hwnd'], p, g['hwnd'], q, which, hold, along=along); end = time.time() + 2
+    if not stood_ or not m or 'ctrl' in hold or not {short(w), short(g)} <= set(getattr(H, 'FILES', ())) or not a_file(w, n['name']): return 'ok (with the real mouse)' + aside_
+    while not left_(n, stands(n), stood_) and there_are(had) <= had:  # what was moved is gone from its place when that is done
+        if time.time() > end: return f'ok (with the real mouse){aside_}, but "{n["name"]}" still stands where it was: look whether it has arrived'
+        time.sleep(.03)
+    return 'ok (with the real mouse)' + aside_
 def dragged(app, points):  # drag APP X,Y X,Y ..  drag APP FROM TO [ctrl]  drag APP FROM to APP2 [TO] [ctrl]
     a = [q if isinstance(q, str) else str(q) for q in points]; held = a.pop().lower() if len(a) > 2 and re.fullmatch(r'(ctrl|shift|alt|right)(\+(ctrl|shift|alt|right))*', a[-1].lower()) else ''
     g = window(a[a.index('to', 1) + 1] if 'to' in a[1:-1] else app) if NAT and a else {}
