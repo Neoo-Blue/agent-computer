@@ -4,7 +4,7 @@ on: { push: { branches: ["osworld-try**"] } }
 permissions: { contents: read }
 jobs:
   linux:
-    strategy: { fail-fast: false, matrix: { n: [11] } }
+    strategy: { fail-fast: false, matrix: { n: [21, 22, 23] } }
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
