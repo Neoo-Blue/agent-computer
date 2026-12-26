@@ -428,7 +428,10 @@ class World(Asks):
     def open(s, what):
         if os.path.isfile(os.path.expandvars(os.path.expanduser(what))): s.may_run(what)
         was = s.P.PLAYING[0]; s.P.PLAYING[0] = True   # the window is enough: what the next order needs is waited for there
-        try: s.P.opened([what]); s.used.add((s.P.OPENED.get(what) or {}).get('id'))   # also one that was there before: now it is meant
+        try:
+            if re.match(r'https?://[^/]', what, re.I): s.P.within(what); s.P.started([what], {w['id'] for w in s.P.windows()})   # an address always opens anew: that a page of the same site lies open somewhere, as pc looks for it otherwise, does not make it the one that is meant
+            else: s.P.opened([what])
+            s.used.add((s.P.OPENED.get(what) or {}).get('id'))   # also one that was there before: now it is meant
         finally: s.P.PLAYING[0] = was
     def let_go(s, end=True):
         s.due.clear(); s.play = {}

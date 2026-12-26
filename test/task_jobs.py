@@ -209,7 +209,7 @@ def windows(): return {w['id']: w for w in json.loads(subprocess.run([PY, '-c', 
 def shut(had):   # only what has come up since: closed as a person closes it, what is not saved is thrown away
     if OLD:   # and our own pages in the browser of pc
         import urllib.request
-        try: [urllib.request.urlopen(f'http://127.0.0.1:9222/json/close/{t["id"]}', timeout=3).read() for t in json.loads(urllib.request.urlopen('http://127.0.0.1:9222/json', timeout=2).read()) if t['type'] == 'page' and re.match(r'http://127\.0\.0\.1:\d+/(board|people|shop|catch|jump|hit)?$', t['url'])]
+        try: [urllib.request.urlopen(f'http://127.0.0.1:9222/json/close/{t["id"]}', timeout=3).read() for t in json.loads(urllib.request.urlopen('http://127.0.0.1:9222/json', timeout=2).read()) if t['type'] == 'page' and re.match(r'http://127\.0\.0\.1:\d+/(board|people|shop|catch|jump|hit|report)?$', t['url'])]
         except (OSError, ValueError): pass
     for i, w in windows().items():
         if i not in had:
