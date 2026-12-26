@@ -206,4 +206,7 @@ c.t = 0.0; out, m, r = job(c, lambda n, t: 'react known\ndone "ok" => window "Ga
 for ends in ('" => "Lamp"', '"'):
     c = made.Computer(); w = c.window('Shop'); w.add('text', 'Lamp'); out, m, r = job(c, lambda n, t: 'done "The cheapest ones:\n1. Lamp, 9 euros\n2. Light, 12 euros' + ends if n == 1 else 'done "again" => "Lamp"', 'which are the cheapest?'); check(f'an answer of several lines, ending with {ends}', out.done and ('2. Light' in out.said and len(m.heard) == 1 if '=>' in ends else 'needs =>' in m.heard[1]), str((out.said, m.heard[1:])))
 
+# ---- a question with something to choose from
+c = made.Computer(); w = c.window('Shop'); w.add('text', 'Lamp'); c.answers = {'Which lamp?': 'the red one'}; out, m, r = job(c, lambda n, t: 'ask "Which lamp?" "the red one" "the blue one"' if n == 1 else 'done "the red one" => "Lamp"', 'buy a lamp'); check('the person can choose', out.done and list(c.choices) == ['the red one', 'the blue one'] and 'The person says: the red one' in m.heard[1], str((out.said, m.heard[1:])))
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

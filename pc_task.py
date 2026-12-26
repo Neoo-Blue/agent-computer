@@ -571,7 +571,7 @@ class Task:
                 if o.do == 'look' and not o.on: s.hold(); s.see_it = True; s.talk('Here it is.'); continue
                 if o.do == 'stop': raise Stop(o.text)
                 if o.do == 'ask':
-                    said = s.w.ask(o.text); s.hold()
+                    said = s.w.ask(o.text, o.keys); s.hold()
                     if said is None: raise Stop(f'It needs an answer that nobody has given: {o.text}')
                     s.talk(f'The person says: {said}'); continue
                 try:

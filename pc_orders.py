@@ -212,6 +212,7 @@ def read(line):
     elif do in ('ask', 'done', 'stop'):
         o.text = (r.take('text') or r.rest()).replace('\\"', '"'); r.i = len(r.t)   # \" out of habit
         if not o.text: raise Unclear(f'{do} what?')
+        if do == 'ask' and len(q := re.split(r'"\s+"', o.text)) > 1: o.text, o.keys = q[0], q[1:4]   # what there is to choose from
     elif do in ('look', 'read'):
         if do == 'read' and r.take('word', 'more'): o.text = 'more'
         elif r.peek(): o.on = target(r)
@@ -244,7 +245,7 @@ drag 100,200 -> 300,250  also from "name" -> "name", and through more points: a 
 wait                     until what stands behind => is there. wait 60 when it may take a minute without a sign
 look                     you get a picture of the window. look "name" or look 300,200: that place enlarged
 read                     you get the whole text of the document or page, also what is out of sight. read "field": of that field. read more: the next part
-ask "question"           only when the person has to decide something the job leaves open
+ask "question"           only when the person has to decide something the job leaves open. They answer yes or no, or one of these: ask "question" "the red one" "the blue one"
 done "answer"            the job is finished. The answer is for the person, in the language of the job
 stop "answer"            it cannot be finished, or the person has said no or not answered: what is ready, and what is missing. Never ask twice
 

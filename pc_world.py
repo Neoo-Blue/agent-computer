@@ -4,7 +4,7 @@ What it sees comes from the eyes (P.E) and the camera, what it does goes through
 Everything in here holds for every program: none is known by name. Where a program tells nothing of itself, its picture has to do."""
 import collections, os, re, time
 from pc_asks import Asks, PRESSED
-from pc_task import Thing, Window, Wrong, Stop, plain
+from pc_task import Thing, Window, Wrong, plain
 from pc_ways import form
 import pc_lanes as L
 
