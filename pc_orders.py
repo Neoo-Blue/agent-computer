@@ -168,9 +168,12 @@ def musts(toks):
 
 AROUND = re.compile(r'^(?:[-*\u2022]|\d{1,3}[.)])\s+(?=[a-z])', re.I); REMARK = re.compile(r'\s+(?:#|//)\s[^"]*$')   # a number or a dash in front of an order, and a remark behind it
 NOTHING = re.compile(r'\s*(?:```\w*|(?:#|//)\s.*)\s*$')   # a line in which there is nothing to do: the marks around a piece of code, a remark
+def bare(line):
+    """A line without what may stand around it: a number, a dash, marks for code, a remark at its end."""
+    line = AROUND.sub('', line.strip().strip('`').strip()); m = REMARK.search(line); return line[:m.start()].rstrip() if m and line[:m.start()].count('"') % 2 == 0 else line
 def read(line):
     """The Order in a line of the model."""
-    line = AROUND.sub('', line.strip().strip('`').strip()); m = REMARK.search(line); line = line[:m.start()] if m and line[:m.start()].count('"') % 2 == 0 else line; toks = tokens(line)
+    line = bare(line); toks = tokens(line)
     if not toks: raise Unclear('an empty line')
     cut = next((i for i, (k, v) in enumerate(toks) if (k, v) == ('arrow', '=>')), None); left = toks if cut is None else toks[:cut]; o = Order('', line, must=[] if cut is None else musts(toks[cut + 1:])); r = Row(left)
     do = (r.take('word') or '').lower().rstrip(':'); o.do = do = {'doubleclick': 'double', 'double-click': 'double', 'rightclick': 'right', 'right-click': 'right'}.get(do, do)
@@ -217,8 +220,9 @@ def read(line):
     elif do == 'scroll':
         w = r.take('word', *WAYS); o.text = (w or '').lower()
         if r.peek('word') and re.fullmatch(r'\d+', r.t[r.i][1]) and w: o.amount = float(r.take('word'))
-        r.take('word', 'in', 'on', 'to', 'at')
+        to = r.take('word', 'in', 'on', 'to', 'at')
         if r.peek(): o.on = target(r)
+        if to == 'to' and o.on and not o.on.at: o.text, o.amount = '', 0   # down to "Version": until that is to be seen
         if not o.text and not o.on: raise Unclear('scroll where?')
     elif do == 'drag':
         r.take('word', 'from')

@@ -5,7 +5,7 @@ Everything in here holds for every program: none is known by name. Where a progr
 import collections, os, re, time
 from pc_asks import Asks, PRESSED
 from pc_task import Thing, Window, Wrong, plain
-from pc_ways import form
+from pc_ways import SECRET, form
 import pc_lanes as L
 
 ROLES = {'button': 'button', 'menubutton': 'button', 'splitbutton': 'button', 'switch': 'box', 'checkbox': 'box', 'radiobutton': 'choice', 'combobox': 'list', 'textfield': 'field', 'searchfield': 'field', 'textarea': 'field', 'incrementor': 'field', 'spinbutton': 'field',
@@ -406,7 +406,7 @@ class World(Asks):
     @failed
     def fill(s, x, text):
         r = s.raw[s.home]
-        if x.secret: s.may_sign_in(s.home_())
+        if x.secret or x.role == 'text' and SECRET.search(x.name): s.may_sign_in(s.home_())   # what lies beside a word is not known before it is clicked
         if s.P.a_terminal(r): s.typed_ += text   # what is filled in there is a command as well (sure)
         if x.role == 'text': return s.beside(x, text)
         if x.ref is None: s.click(x, 'click'); s.H.settle(.03, .4); s.H.press(r['hwnd'], 'ctrl+a'); return s.signs(r['hwnd'], text)
@@ -517,7 +517,8 @@ class World(Asks):
         import numpy as np
         s.person(); s.H.listen(); now = time.perf_counter()
         for k, t in list(s.due.items()):
-            if now >= t: del s.due[k]; s.H.let_go(k, of=L.me())
+            if now >= t: s.H.let_go(k, of=L.me())
+            if now >= t + .03: del s.due[k]   # until then it stays up: a game that looks at the keys only once in a picture has to see that
         r = s.raw[w.id]; n = s.level(w); k = 1 << n; cam = s.H.camera()
         if not s.H.U.IsWindowEnabled(r['hwnd']): raise Wrong('a window of its own that wants an answer has come up over it')
         try: s.H.steady() if s.H.DOWN else s.H.is_front(r['hwnd']) or s.H.front(r['hwnd'])
@@ -552,7 +553,9 @@ class World(Asks):
                         calm[k] = now
                 s.H.hold_down(h, k); s.reel and s.reel.did(k)
             def free(*ks): s.H.let_go(*[s.key(k) for k in ks], of=me) if ks else s.H.let_go(of=me)
-            def press(k, secs=.045): hold(k); s.due[s.key(k)] = time.perf_counter() + min(secs, 5)
+            def press(k, secs=.045):   # pressed once more while it is still down from the last time it would never go up: a game that counts each press would see one
+                s.hits += 1
+                if s.key(k) not in s.due: hold(k); s.due[s.key(k)] = time.perf_counter() + min(secs, 5)
             def steer(off, minus, plus, near=8):
                 go, other = (plus, minus) if off > 0 else (minus, plus)
                 if s.key(other) in s.H.DOWN: free(other)

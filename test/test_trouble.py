@@ -431,4 +431,56 @@ for late9, want in ((None, 5.5), (4.4, 99)):
 c = made.Computer(); w = c.window('Page'); w.add('button', 'Go', click=lambda: setattr(w, 'paint', 1)); all8 = []; real0 = c.things; c.things = lambda p, words=False, told=None, *a: (told is None and (all8.append(round(c.t, 1)), c.pass_(2)), setattr(c, 'cost', {w.id: 2.0}), real0(p, words, told, *a))[2]
 out, m, r = job(c, lambda n, t: (all8.clear(), 'click "Go" => "8848"')[1] if n == 1 else 'done "x" => "Go"', 'go'); check('a long page in which nothing has changed is read once', len(m.heard) == 2 and len([x for x in all8 if x < out.acts[0].ended + 2]) <= 1, str((all8, [(a.moved, a.ended) for a in out.acts])))
 
+# A list of goods, one below the other, each with its name, its price and then its button: the button of the one above stands nearer to a name than its own, and was pressed without a word. The same in a form: under each question a Yes and a No
+c = made.Computer(); w = c.window('Shop'); table(w, c, *[(60 + 100 * i + 28 * j, (40, cell)) for i, goods8 in enumerate((('Red mug', '14.00'), ('Blue mug', '15.00'), ('Green mug', '16.00'))) for j, cell in enumerate((('link', goods8[0]), ('text', goods8[1]), ('button', 'Add')))])
+out, m, r = job(c, lambda n, t: 'click "Add" beside "Blue mug" => ?' if n == 1 else 'done "x" => "Red mug"', 'put the blue mug into the cart'); check('beside a name, with a button above it and one below it: the column tells which is its own', 'Add 40,116' not in c.did and 'Add 40,216' in c.did, str((c.did, m.heard[1:])))
+for ys9, want in (((60, 160, 260), 'Add 40,160'), ((60, 170, 230), '')):   # each button above its name, and a column in which nothing is even
+    c = made.Computer(); w = c.window('Shop'); names9 = [y + 56 for y in ys9] if want else [100, 200, 300]; table(w, c, *sorted([(y, (40, ('button', 'Add'))) for y in ys9] + [(y, (40, ('link', n))) for y, n in zip(names9, ('Red mug', 'Blue mug', 'Green mug'))], key=lambda x: x[0]))
+    out, m, r = job(c, lambda n, t: 'click "Add" beside "Blue mug" => ?' if n == 1 else 'done "x" => "Red mug"', 'the blue one'); check(f'{"the same for buttons above their names" if want else "and where nothing is even nobody guesses"}', ([d for d in c.did if isinstance(d, str)] == [want]) if want else ('2 things are called' in m.heard[1] and not [d for d in c.did if isinstance(d, str)]), str((c.did, m.heard[1:])))
+c = made.Computer(); w = c.window('Form'); table(w, c, *[(y, (40, cell)) for y, cell in ((40, ('text', 'Newsletter')), (70, ('choice', 'Yes')), (100, ('choice', 'No')), (140, ('text', 'Contact by phone')), (170, ('choice', 'Yes')), (200, ('choice', 'No')))])
+out, m, r = job(c, lambda n, t: 'pick "Contact by phone" = "No"\ndone "x" => "Newsletter"', 'no calls'); check('of a question in a form the answer below it is chosen, and not the one of the question above', 'No 40,200' in c.did and 'No 40,100' not in c.did and len(m.heard) == 1, str((c.did, m.heard[1:])))
+# And when such a click was swallowed nobody noticed, though the model is told that pick is checked by itself: the form was sent with the other one
+c = made.Computer(); w = c.window('Order'); w.add('text', 'Payment'); card8, bill8 = w.add('choice', 'Card', on=True), w.add('choice', 'Invoice', on=False); bill8.click = lambda: setattr(card8, 'on', False); w.lose = 'Invoice'; w.add('button', 'Send', click=lambda: c.did.append(('SENT WITH', 'Card' if card8.on else 'Invoice')))
+out, m, r = job(c, lambda n, t: 'pick "Payment" = "Invoice"\nclick "Send" => ?' if n == 1 else 'click "Invoice" => "Invoice" on\ngo on' if 'WRONG' in t else 'done "x" => "Payment"', 'pay by invoice'); check('whether one of a group has been chosen is looked at', ('SENT WITH', 'Invoice') in c.did and ('SENT WITH', 'Card') not in c.did, str((c.did, m.heard[1:])))
+
+# A box without a name was ticked by its number, the page needed two seconds for it and then sorted its rows anew. Meanwhile the model thought about it: that the number may be another box by now ended the whole job with an exception
+c = made.Computer(); w = c.window('To do', 'browser'); rows8 = [(w.add('text', n), w.add('box', '', on=False)) for n in ('Tea', 'Milk', 'Bread')]
+def sorted_anew(): rows8.append(rows8.pop(0)); rows8[-1][1].on = True; w.things[:] = [x for row in rows8 for x in row]; [setattr(x, 'box', (40, 40 + 30 * i, 120, 20)) for i, x in enumerate(w.things)]
+c.click = lambda x, how: (c.did.append((how, x.box[:2])), c.pass_(.05), len(c.did) == 1 and c.after(2, sorted_anew))
+try: out, m, r = job(c, lambda n, t: 'set 2 on\ndone "Tea is ticked." => "Tea"' if n == 1 else 'done "Tea is ticked." => "Tea"', 'tick the tea', mind=dict(first=2.0)); ok = out.done; more8 = str((out.said, m.heard[1:]))
+except T.Wrong as e: ok, more8 = False, f'the job died: Wrong: {e}'
+check('a list that is sorted anew while the model thinks about a number in it does not bring the whole job down', ok, more8)
+# The very first order asks for something that is not there, or is there twice: read and look are no movement, so there was nothing yet that could have been slow
+for first in ('read "Letter"', 'look "Chart"', 'read "Edit"'):
+    c = made.Computer(); w = c.window('Page'); w.add('text', 'Tea'); w.add('field', 'Edit', value='a'); w.add('field', 'Edit', value='b')
+    try: out, m, r = job(c, lambda n, t: first if n == 1 else 'done "x" => "Tea"', 'what does it say?'); ok = out.done and len(m.heard) == 2; more7 = str((out.said, m.heard[1:]))
+    except IndexError as e: ok, more7 = False, f'the job died: IndexError: {e}'
+    check(f'a first order that cannot be carried out does not bring the whole job down: {first}', ok, more7)
+
+# What is on hold. Orders that the model has put aside, for it has written another one in their place and no go on, were carried out all the same as soon as that one came true two seconds late
+c = made.Computer(); w = c.window('Files'); w.add('button', 'Show more', click=lambda: c.after(2, lambda: w.add('item', 'report.txt'))); w.add('field', 'Search', value='', cursor=True)
+out, m, r = job(c, lambda n, t: 'click "Rename" => "New name"\ntype "old.txt" enter\ndone "x" => "old.txt"' if n == 1 else 'click "Show more" => "report.txt"' if n == 2 else 'done "There it is." => "report.txt"', 'rename the report')
+check('what the model has put aside is not carried out when the order in its place comes true late', out.said == 'There it is.' and ('type', 'old.txt') not in c.did, str((out.said, m.heard[2:], c.did)))
+# And an order that could not be read, behind one that went wrong, was gone without a word: go on saved the form without it
+c = made.Computer(); w = c.window('Members')
+def empty8(): a, b = w.add('field', 'Name', value=''), w.add('field', 'City', value=''); w.add('button', 'Save', click=lambda: (c.did.append(('SAVED', a.value, b.value)), w.add('text', 'Saved')))
+w.add('button', 'Add', click=empty8); out, m, r = job(c, lambda n, t: 'click "New" => "Name"\nfill "Name" = "Anna"\nfill "City" "Berlin"\nclick "Save" => "Saved"\ndone "x" => "Saved"' if n == 1 else 'click "Add" => "Name"\ngo on' if n == 2 else 'fill "City" = "Berlin"\ngo on', 'add Anna from Berlin')
+check('an order that cannot be read does not vanish when one before it goes wrong', ('SAVED', 'Anna', 'Berlin') in c.did and ('SAVED', 'Anna', '') not in c.did, str((c.did, m.heard[1:])))
+
+# Behind a better program stood what was to be done after it. Behind the first one such orders wait until it has ended: here they ended it after a few pictures, and the game was over before it had begun
+c = seen(made.Computer()); out, m, r = job(c, lambda n, t: 'react\npress("space")\nend' if n == 1 else 'react\npress("up")\nif now > 20: stop("a while")\nend\nclick "Again" => change\ndone "x" => "Again"' if n == 2 else 'go on', 'play for a while')
+check('orders behind a better program wait until that has ended, as they do behind the first one', out.done and c.did.count('press up') > 500 and ('click', 'Again') in c.did, str((c.did.count('press up'), out.said, out.played, m.heard[1:])))
+# An order ends the program and leads to another window: before the model had written the next line it was told that the screen has changed, and what it was just writing was thrown away
+c = seen(made.Computer()); c.panes[0].add('button', 'Quit', click=lambda: c.window('Menu', 'field').add('button', 'Level 2', click=lambda: c.did.append('LEVEL 2')))
+out, m, r = job(c, lambda n, t: 'react\npress("space")\nend' if n == 1 else 'click "Quit" => window "Menu"\nclick "Level 2" => ?\ndone "x" => window "Menu"' if n == 2 else 'done "again" => window "Menu"', 'play'); check('who ends a program with an order is heard to the end', out.said == 'x' and 'LEVEL 2' in c.did and len(m.heard) == 2, str((out.said, m.heard[2:], c.did[-3:])))
+# What a program has said before it ended itself was told nobody
+c, m, out = play(['react\nsay(f"speed {215}")\nif now > 1: stop("measured")\nend', 'done "x" => "Again"']); check('what a program has said is told, also when it has ended itself', out.done and 'speed 215' in m.heard[1], str(m.heard[1:]))
+# A better program that went wrong gives its place back. Of the one that goes on, and has pressed all the time, was said that it has pressed nothing, and that there was nothing of a colour for which only the other one had looked, in a single picture
+c, m, out = play(['react\npress("space")\nend', 'react\nif blobs((9, 9, 200)): press("up")\nx = nothing\nend', 'click "Again" => change\ndone "x" => "Again"']); check('nothing wrong is said about the one that goes on', out.done and 'the one before it goes on' in m.heard[2] and 'pressed nothing' not in m.heard[2] and '(9, 9, 200)' not in m.heard[2], str(m.heard[2:]))
+
+# scroll down to "X" looked for X as the place to scroll in; wait 5 => ? came back at once; go on with a remark behind it ended the program that was running
+o = T.O.read('scroll down to "Version"'); check('to scroll down to something is to scroll until it is to be seen', (o.on.name, o.text) == ('Version', ''), (o.on, o.text)); o = T.O.read('scroll down 5 in "Members"'); check('and in something is where the wheel turns', (o.on.name, o.text, o.amount) == ('Members', 'down', 5), (o.on, o.text, o.amount))
+c = made.Computer(); w = c.window('Page'); w.add('button', 'Go', click=lambda: c.after(4, lambda: w.add('text', 'Ready'))); out, m, r = job(c, lambda n, t: 'click "Go" => ?\nwait 6 => ?' if n == 1 else 'done "x" => "Ready"', 'go'); check('to wait for anything is to wait until something is different', out.done and len(m.heard) == 2 and 'Ready' in m.heard[1], str((c.t, m.heard[1:])))
+c, m, out = play(['react\npress("space")\nend', 'go on   # it plays well', 'react   # quicker\npress("up")\nif now > 30: stop("over")\nend', 'go on']); check('a remark behind go on and react says nothing', len(out.played) == 1 and 'press up' in c.did, str((out.played, m.heard[1:4])))
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

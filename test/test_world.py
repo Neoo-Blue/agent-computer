@@ -219,4 +219,16 @@ check('and the files', [T.FILES.findall(x) for x in (r'存为 C:\Temp\清单.txt
 w = world(P=N(Fail=Fail, same_number=lambda a, b: False, told_by=lambda *a: False, reads=lambda *a: []), H=N(is_front=lambda h: True), E=N(focused=lambda *a: dict(pid=9, ref_id=1, role='textfield', name='Address'), text_of=lambda *a: 'zh.example/%E7%8F%A0'), nap=lambda s: time.sleep(.004), changed=lambda *a: True, things=lambda w: [], went_on='enter'); w.put = ('textfield', 'Address')
 check('an address that the line shows in another way has arrived, a word that is not there has not', w.typed(page, ['https://zh.example/珠'], None) == '' and w.typed(page, ['tea'], None) != '')
 
+# "if it is too low: press" is true in many pictures in a row. The key went down in the first of them and never up again: of a whole row of flaps, steps or shots the game saw one
+down7 = []; H = N(U=N(IsWindowEnabled=lambda h: True), front=lambda h: None, listen=lambda: None, camera=lambda: None, is_front=lambda h: True, steady=lambda *a: None, DOWN={}, EYE=[None, 9, 0, False])
+H.hold_down = lambda h, *ks: [(H.DOWN.__setitem__(k, 1), down7.append(k)) for k in ks if k not in H.DOWN]; H.let_go = lambda *ks, of=None: [H.DOWN.pop(k, None) for k in ks or list(H.DOWN)]
+w = world(P=N(Fail=Fail), H=H, E=N(Eyes=Fail), person=lambda: None, due={}, play={}, reel=N(saw=lambda *a: None, did=lambda k: None), shot=lambda w, n: np.zeros((300, 400, 3), np.uint8)); eyes7 = N(blobs=None, moving=None, at=None); end7 = time.perf_counter() + .6; up7 = 0
+while time.perf_counter() < end7: w.frame(page, None); w.words(page, eyes7, print)['press']('up'); up7 += not H.DOWN; time.sleep(.012)
+check('a key that a small program presses in every picture goes up in between, and is pressed again', len(down7) >= 4 and up7 >= 4, f'{len(down7)} times down in .6 s, in {up7} pictures up')
+
+# A field for a password that tells no name, with the word beside it: what goes in there by that word was typed on any website, and nobody was asked
+for name8, field8 in (('a field of that name', T.Thing('field', 'Password', '', secret=True, ref=dict(role='textfield', name='Password', ref_id='u1'))), ('the word beside a field without a name', T.Thing('text', 'Password:', box=(100, 40, 60, 20)))):
+    did.clear(); w = world(P=N(Fail=Fail, by_sight=lambda app, text, field, at=None: did.append('typed'), fill_=lambda *a: did.append('typed'), a_terminal=lambda r: False), E=N(Eyes=Fail), pages={'w-1': 'tolls.example'}, job='Sign in on tools.example as anna'); w.want = lambda q, yes, no, *a: did.append('asked')
+    w.fill(field8, 'blue-7'); check(f'a password on a website that the job does not name is asked about: {name8}', did == ['asked', 'typed'], did)
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

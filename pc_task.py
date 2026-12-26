@@ -100,7 +100,7 @@ class Task:
     def __init__(s, job, world, mind, say=print, ways=None, limit=900):
         s.job, s.w, s.mind, s.say, s.ways, s.limit = job, world, mind, say, ways, limit
         s.queue, s.held, s.acts, s.went, s.things, s.windows = collections.deque(), [], [], [], [], []; s.told, s.numbers, s.like, s.last = {}, {}, {}, 0; s.wrong, s.idle, s.same, s.well = 0, 0, collections.Counter(), set()
-        s.front = s.home = s.before = None; s.had = {}; s.stood = {}; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = False; s.wrote = s.block = s.asked = s.asked_at = None; s.told_at = 0; s.late_one = None; s.shows = {}; s.reading = '', 0; s.part = None; s.good, s.places, s.opened = [], [], {}; s.secret = W.secrets(job); s.unsure = ''; s.slow = None; s.out = Outcome(False, '', s.acts)
+        s.front = s.home = s.before = None; s.had = {}; s.stood = {}; s.follows = True; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = False; s.wrote = s.block = s.asked = s.asked_at = None; s.told_at = 0; s.late_one = None; s.shows = {}; s.reading = '', 0; s.part = None; s.good, s.places, s.opened = [], [], {}; s.secret = W.secrets(job); s.unsure = ''; s.slow = None; s.out = Outcome(False, '', s.acts)
 
     @contextlib.contextmanager
     def spend(s, what):
@@ -180,7 +180,15 @@ class Task:
         mid = lambda x: (x.box[0] + x.box[2] / 2, x.box[1] + x.box[3] / 2); down = lambda x, n: abs(mid(x)[1] - mid(n)[1]); far = lambda x, n: down(x, n) * 3 + abs(mid(x)[0] - mid(n)[0]) * .2
         row = lambda a, b: 2 * down(a, b) < max(a.box[3], b.box[3]) + 8; its = lambda x, n: row(x, n) or not any(y is not n and y is not x and y.role == n.role and abs(y.box[0] - n.box[0]) < 9 and row(x, y) for y in things)   # what stands in the row of another one like it is that one's: Anna, who has no button, does not get Berta's
         rank = lambda f, x, n: (0, -f, x.role == 'text', far(x, n)) if row(x, n) else (1, far(x, n) - 100 * f, 0, 0)   # in the same row the name counts first, elsewhere a better name makes up for one row more
-        return list({id(x): x for n in near[:9] for _, x in [min((g for g in good if its(g[1], n)), key=lambda g: rank(*g, n), default=(0, None))] if x}.values())   # two of them when what it stands beside is there twice: nobody guesses
+        def own(n):
+            """The one that belongs to N: in its row, else the nearest. With one above it and one below it about as near, the whole column tells: where the first of them has such a name above it like all the others, a name stands before what belongs to it; where the last one has one below it, behind it."""
+            mine = sorted((g for g in good if its(g[1], n)), key=lambda g: rank(*g, n)); y = lambda x: mid(x)[1]
+            if not mine or row(mine[0][1], n): return [x for _, x in mine[:1]]
+            like = [x for f, x in mine if f == mine[0][0] and not row(x, n)]; up, low = (next((x for x in like if (y(x) < y(n)) is above), None) for above in (True, False))
+            if not up or not low or max(down(up, n), down(low, n)) > 2.5 * min(down(up, n), down(low, n)): return [mine[0][1]]
+            heads = [y(h) for h in things if h.role == n.role and abs(h.box[0] - n.box[0]) < 9]; all_ = sorted({y(x) for f, x in good if f == mine[0][0] and abs(x.box[0] - low.box[0]) < 9}); even = lambda v, i: all(abs(g - v[i]) < 9 for g in v)
+            before, behind = even([a - max((h for h in heads if h < a), default=-9999) for a in all_], 0), even([min((h for h in heads if h > a), default=9999) - a for a in all_], -1); return [low] if before and not behind else [up] if behind and not before else [up, low]
+        return list({id(x): x for n in near[:9] for x in own(n)}.values())   # two of them when what it stands beside is there twice, or when it stands between two and nothing tells whose they are: nobody guesses
     def one(s, t, may=(), things=None):
         """The one thing that is meant, None when it is not there. MAY: what kinds this order can be meant for, the best one first. Two that fit equally well are never guessed between."""
         if t.at: return Thing('place', box=(*t.at, 1, 1))
@@ -379,7 +387,12 @@ class Task:
     def step(s, o, a):
         do = o.do; s.w.nap(0)   # has the person taken the mouse, or gone away? In a row that goes well nothing else waits
         if do == 'wait':
-            s.glance(); s.before = s.was(o); secs = max(o.amount, 2.5 * LEAST); still = min(secs, 30 if any(id is None and s.w.now() - at < 30 for id, at in s.opened.values()) else STILL)   # a program that was started and has not come up yet shows nothing for longer
+            s.glance(); s.before = s.was(o); secs = max(o.amount, 2.5 * LEAST)
+            if o.open and not s.musts(o):   # wait 5 => ?: until anything is different
+                end = s.w.now() + min(secs, STILL)
+                while s.w.now() < end and [w.id for w in s.windows] == s.before['windows'] and not s.w.changed(s.front, s.before['look']): s.w.nap(.05); s.surprises(); s.glance()
+                s.w.settle(s.front, .6); return s.moved_on(o, s.before)
+            still = min(secs, 30 if any(id is None and s.w.now() - at < 30 for id, at in s.opened.values()) else STILL)   # a program that was started and has not come up yet shows nothing for longer
             try: s.see(o, s.before, still, o.amount)
             except Wrong as e:
                 if still < secs and 'still at work' not in str(e): e = Wrong(f'{e} (nothing has moved for {still:.0f} s. If it may need longer, wait again)'); e.early = True
@@ -399,7 +412,7 @@ class Task:
         if spot is not None and not spot.enabled: raise Wrong(f'{o.on} is there, but switched off')
         if do == 'set' and spot.on is (o.text == 'on'): s.before = s.was(o); return s.see(o, s.before)   # nothing to press, but what was announced has to be there all the same
         if do == 'pick' and spot.role == 'text' and o.on.name and alike(o.text, spot.name) < 2:   # the name of a whole group: what is meant is one of those that stand below it or beside it
-            s.again(); its = s.one(O.Target(o.text, 0, o.on.name), ('choice', 'item', 'tab')); spot = its if its and its.role in ('choice', 'item', 'tab') else spot
+            s.again(); its = s.one(O.Target(o.text, 0, o.on.name), ('choice', 'item', 'tab'), [x for x in s.things if x.box[1] + x.box[3] / 2 > spot.box[1]]); spot = its if its and its.role in ('choice', 'item', 'tab') else spot; o.to = O.Target(o.text, 0, o.on.name) if spot is its and spot.on is not None else None   # what stands above the name belongs to the one before. TO: that one has to be on afterwards (musts)
         if do == 'pick' and spot.role not in ('list', 'field', 'button', 'text') and alike(o.text, spot.name) < 2: raise Wrong(f'{o.on} is no list but a {spot.role}: press what you want in it by its own name')
         asked = s.w.waited(); no = s.w.refused(o, spot, spots, s.front, lambda: (s.look(), s.things)[1])   # what pays, deletes, sends or grants rights is asked of the person, and only of them
         if no: raise Wrong(no)
@@ -467,7 +480,7 @@ class Task:
     @staticmethod
     def musts(o):
         """What has to be there after an order: what was announced, and a box that was to be ticked or not has to be so."""
-        return [m for m in o.must if m.kind != 'open'] + ([O.Must(o.text, on=o.on)] if o.do == 'set' else [])
+        return [m for m in o.must if m.kind != 'open'] + ([O.Must(o.text, on=o.on)] if o.do == 'set' else [O.Must('on', on=o.to)] if o.to else [])
     def see(s, o, was, least=LEAST, most=0):
         """Until everything is there that was announced, or it is clear that it does not come. LEAST: so long nothing at all may happen. MOST: so long it may take at least while its program is at work."""
         t0 = s.w.now(); must = left = s.musts(o); quiet = s.quiet(); told = read = peek = back = -9; called = set(); most = max(MOST, least + 5, most)   # TOLD, READ: when the window was asked last, and when its picture was read. BACK: the same of the one behind it
@@ -513,7 +526,7 @@ class Task:
     # ---- what goes quicker than the model can think
     def quick(s, first):
         """Runs a small program of the model on every new picture, tells it now and then what came of it, and puts the better one in its place without a pause. What it has written behind the program waits until that has ended."""
-        a = Act('react', s.w.now()); s.acts.append(a); s.there(); s.w.to_front(s.front); w = s.home = s.front; eyes = R.Eyes(s.w.grain(w)); said, heard = [], []; block = old = last = None; told = False; bad = ''; beats = 0; t0 = came = born = s.w.now(); due = t0 + ROUND; lame = None, 0; calm = 1; hits = s.w.hits   # LAME: a program that goes wrong in every picture, and since when. CALM: as long as all goes well it is asked more and more seldom
+        a = Act('react', s.w.now()); s.acts.append(a); s.there(); s.w.to_front(s.front); w = s.home = s.front; eyes = R.Eyes(s.w.grain(w)); said, heard = [], []; block = old = last = None; told = then = False; bad = ''; beats = 0; t0 = came = born = s.w.now(); due = t0 + ROUND; lame = None, 0; calm = 1; hits = s.w.hits   # LAME: a program that goes wrong in every picture, and since when. CALM: as long as all goes well it is asked more and more seldom
         make = lambda text: R.Program(text, s.w.words(w, eyes, said.append))
         try:
             p = make(first); a.moved = born = s.w.now()
@@ -529,31 +542,33 @@ class Task:
                         lame = lame if lame[0] is p else (p, now)
                         if isinstance(e, R.Missing) and now - lame[1] < LEAST: bad = f'WRONG in some pictures, they were left out: {e}\n'   # between two balls there is no ball: for that no game is broken off
                         elif old is None: raise
-                        else: p, old, bad, due = old, None, f'WRONG: the new program went wrong, the one before it goes on. {e}\n', 0
+                        else: p, old, bad, due, hits = old, None, f'WRONG: the new program went wrong, the one before it goes on. {e}\n', 0, -1; eyes.looked.clear()   # of the one that goes on nothing is known since then
                 busy = s.mind.busy   # asked before its lines are taken: when it has ended by then all of them are here. Else the last ones would be thrown away with the next question
                 while not heard and (x := s.mind.next(0)) is not None:
-                    kind, what = x
+                    kind, what = x; s.asked = None   # it has begun to write (wait)
                     if kind == 'stop': raise Stop(what)
                     if not told: s.take(what) if kind == 'line' else s.block is not None and s.take('end')   # written in one go with this program: it waits until that has ended
                     elif block is not None and (kind == 'end' or what.strip() == 'end' or what.rstrip() == 'go on'):   # the last line may have been forgotten
                         try: old, p = p, make('\n'.join(block)); p.after(old); said.clear(); eyes.looked.clear(); born, hits = now, s.w.hits
                         except R.Unclear as e: bad, due = f'WRONG: the new program cannot be used, the one before it goes on. {e}\n', 0
-                        block = None
+                        block = None; then = True
                     elif kind == 'end': pass
-                    elif what.strip(' `:') == 'react': block = []; calm = 1
+                    elif (word := O.bare(what).strip(' `:.').casefold()) == 'react': block = []; calm = 1
                     elif block is not None: block.append(what)
-                    elif what.strip() == 'react known' and s.ways and s.ways.program: old, p = p, make(s.ways.program); said.clear(); eyes.looked.clear(); born, hits = now, s.w.hits; calm = 1
-                    elif what.strip(' `.').casefold() == 'go on': calm = min(calm * 1.5, 4)
-                    elif (what.strip(' `').split() or [''])[0].rstrip(':').lower() in O.VERBS: heard.append(what)   # another order: that ends it
+                    elif word == 'react known' and s.ways and s.ways.program: old, p = p, make(s.ways.program); said.clear(); eyes.looked.clear(); born, hits = now, s.w.hits; calm = 1; then = True
+                    elif word == 'go on': calm = min(calm * 1.5, 4)
+                    elif (word.split() or [''])[0].rstrip(':') in O.VERBS:
+                        if then: told = False; s.queue.clear(); s.take(what)   # it stands behind a better program: that comes first
+                        else: heard.append(what)   # another order: that ends it
                     else: bad = f'WRONG: "{what[:80]}" is no order. The program goes on.\n'   # a remark, the marks around its lines
                     if kind == 'end' and not bad: due = now + ROUND * calm
                 if not busy and not heard and beats and (now > due or not told and first == (s.ways and s.ways.program) and now - born > 1.5 and s.w.hits == hits and not s.w.down()):   # a remembered program that presses nothing was made for another moment, or for other colours
                     none = [str(c) for c, had in eyes.looked.items() if not had]; eyes.looked.clear()
-                    s.tell(bad + f'It has run for {now - t0:.0f} s, {beats / max(now - t0, .1):.0f} pictures a second.' + ('' if s.w.hits > hits or s.w.down() else ' It has pressed nothing.') + (f' Of {", ".join(none[:6])} there was nothing to be found.' if none else '') + (' It said: ' + ' | '.join(map(str, said[-12:])) if said else '') + '\nHere is how it looks now. A better program, go on, or another order (that ends it).' + ('\nWaiting until it has ended: ' + ' / '.join(o.line for o in s.queue) if s.queue else ''), s.w.film(w)); told = True; said.clear(); bad = ''; due = now + ROUND; hits = s.w.hits
+                    s.tell(bad + f'It has run for {now - t0:.0f} s, {beats / max(now - t0, .1):.0f} pictures a second.' + ('' if s.w.hits > hits or s.w.down() else ' It has pressed nothing.') + (f' Of {", ".join(none[:6])} there was nothing to be found.' if none else '') + (' It said: ' + ' | '.join(map(str, said[-12:])) if said else '') + '\nHere is how it looks now. A better program, go on, or another order (that ends it).' + ('\nWaiting until it has ended: ' + ' / '.join(o.line for o in s.queue) if s.queue else ''), s.w.film(w)); told, then = True, False; said.clear(); bad = ''; due = now + ROUND; hits = s.w.hits
                 if now - s.t0 > s.limit: raise Stop(f'not done after {s.limit:.0f} s')
         except R.Unclear as e: a.ok = False; a.why = f'the program: {e}'; raise Wrong(a.why)
         finally:
-            s.w.let_go(False); s.out.beats += beats; a.ended = s.w.now(); a.ok = a.ok is None
+            s.w.let_go(False); s.out.beats += beats; a.ended = s.w.now(); a.ok = a.ok is None; said and s.went.append('(It said: ' + ' | '.join(map(str, said[-12:])) + ')')
             if beats: s.out.played.append((t0, a.ended))   # one that could not be read has moved nothing
             if a.ended - born > 8: s.places.append(s.w.place_of(w)); s.good.append(s.hush(f'react\n{p.text}\nend'))   # the last one that went well for a while: the next time it can begin with that
         if heard: s.queue.clear()
@@ -640,7 +655,10 @@ class Task:
         """The model is still thinking about a screen that is another one by now: another window has come, or most of what is in it (a page that has loaded). Then it is told at once, three times at most."""
         t, times, f, nums = s.asked; s.asked = s.w.now(), times, f, nums
         if times >= 3 or not s.mind.busy: return
-        s.glance(); has = lambda kinds: s.miss and all(m.kind in kinds and not (m.no and m.kind == 'words') and s.holds(m, s.miss[1]) for m in s.musts(s.miss[0]))
+        def has(kinds):
+            try: return s.miss and all(m.kind in kinds and not (m.no and m.kind == 'words') and s.holds(m, s.miss[1]) for m in s.musts(s.miss[0]))
+            except Wrong: return False   # what was meant by its number may be another thing by now: that is told like all the rest, and is no reason to end the job
+        s.glance()
         if has(('window', 'file')): return s.after_all()
         s.loose = s.late_one
         try: s.at_home()   # one that has pushed itself in front is no news
@@ -654,17 +672,18 @@ class Task:
         miss = s.miss; s.talk('The screen has changed since.'); s.miss = miss; s.asked = s.w.now(), times + 1, s.front and s.front.id, {t.number for t in s.things}
     def after_all(s):
         """What was announced has come, while the model still thinks about why it was not there: a page that needs two seconds, a file that is long. Then nothing has to be put right, and what was on hold goes on."""
-        (o, was), a = s.miss, s.acts[-1]; s.mind.cut(); s.miss = s.asked = None; a.ok, a.why = True, ''; s.moved_on(o, was); s.good[-1:] = [g for g in s.good[-1:] if g.split(' =>')[0] != s.shown(o).split(' =>')[0]]; s.learned(o); s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}   (it has come after all)'); s.went.append(f'({s.shown(o)}: that has come after all, only later. What was on hold was carried out.)')
+        (o, was), a = s.miss, s.acts[-1]; s.mind.cut(); s.miss = s.asked = None; a.ok, a.why = True, ''; s.moved_on(o, was); s.good[-1:] = [g for g in s.good[-1:] if g.split(' =>')[0] != s.shown(o).split(' =>')[0]]; s.learned(o); s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}   (it has come after all)'); s.went.append(f'({s.shown(o)}: that has come after all, only later.{" What was on hold was carried out." if s.follows else ""})')
         while (x := s.mind.next(0)) is not None:
             if x[0] == 'stop': raise Stop(x[1])
-        s.queue.extend(s.held); s.held = []
+        if s.follows: s.queue.extend(s.held); s.held = []
     def hold(s):
         """Something is different: what the model has written so far waits. What waited before waits on, until the model has written something else in its place."""
         s.mind.cut(); rest = list(s.queue); s.queue.clear()
         while (x := s.mind.next(0)) is not None:
             if x[0] == 'stop': raise Stop(x[1])
             if x[0] == 'line': s.take(x[1]); rest += s.queue; s.queue.clear()   # go on brings along what waited before
-        s.block = s.part = None; s.held = [r for r in rest if r.do != 'unclear'] or s.held
+        rest = [r for r in rest if r.do != 'unclear' or (O.AROUND.sub('', r.line).split() or [''])[0].rstrip(':').lower() in O.VERBS]   # an order that cannot be read is told when its turn comes, and not left out without a word
+        s.block = s.part = None; s.follows = bool(rest); s.held = rest or s.held   # FOLLOWS: they stand behind the order that went wrong. Else they have waited longer, and the model has written another one in their place, without go on
     def run(s):
         s.t0 = s.w.now(); s.out.began = s.asked_at or s.t0
         try:
@@ -696,7 +715,7 @@ class Task:
                     early = getattr(e, 'early', False)   # who only looks up from waiting has done nothing wrong
                     k = s.shown(o), s.hush(str(e))[:80]; s.wrong += not early; s.same[k] += not early; s.say(f'{s.w.now() - s.t0:6.1f}  {k[0]}   <- {s.hush(str(e))[:200]}'); s.failed(o, str(e))
                     if s.wrong > STUCK or s.same[k] > 2: raise Stop(f'{k[0]} went wrong again and again: {e}')
-                    s.hold(); s.talk(f'WRONG: {o.line}\nInstead: {flat(str(e))}'); s.miss = (o, s.before) if s.acts[-1].moved and s.before and str(e).startswith('not there: ') and all(m.kind not in ('change', 'stir', 'open') for m in o.must) else None   # it may only be slow
+                    s.hold(); s.talk(f'WRONG: {o.line}\nInstead: {flat(str(e))}'); s.miss = (o, s.before) if s.acts and s.acts[-1].moved and s.before and str(e).startswith('not there: ') and all(m.kind not in ('change', 'stir', 'open') for m in o.must) else None   # it may only be slow
         except Stop as e: s.out.said = str(e)
         finally: s.w.let_go(); s.out.ended = s.w.now(); s.out.person = s.w.waited(); s.out.said = s.hush(s.out.said)
         if s.ways:

@@ -90,6 +90,7 @@ class Computer:
         if t.pane.lose == t.name: t.pane.lose = 0; return
         if t.role in ('field', 'document', 'cell'): t.pane.point(t)
         if t.role == 'box': t.on = not t.on
+        if t.role == 'choice': t.on = True
         if t.click: t.click()
     def fill(s, x, text): s.did.append(('fill', x.name, text)); s.pass_(.08); x.ref.pane.point(x.ref); x.ref.value = text; s.secrets = (*s.secrets, text) if x.ref.secret else s.secrets
     def pick(s, x, text):
