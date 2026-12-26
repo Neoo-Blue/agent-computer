@@ -232,7 +232,13 @@ def send(events):
         DOWN[0] = time.monotonic()
     if any(e[0] in ('button', 'key') and e[2] for e in its): PRESSED[0] = time.time()
     S.SENT[0] = time.monotonic()
-    if its: SEEN[2] = None; ask('Send', 's', json.dumps(its))
+    if not its: return
+    SEEN[2] = None
+    try: ask('Send', 's', json.dumps(its))
+    except OSError:  # it does that all the same, only later, and then nobody lets go of what this has pressed
+        try: (up := [(k, a, 0) for i, (k, a, b) in enumerate(its) if b and k in ('key', 'button') and (k, a, 0) not in its[i:]][::-1]) and ask('Send', 's', json.dumps(up))
+        except OSError: pass
+        raise
 XKB = S.lib('libxkbcommon.so.0'); NAMES = 'rules', 'model', 'layout', 'variant', 'options'
 class Names(C.Structure): _fields_ = [(n, C.c_char_p) for n in NAMES]
 def learn(again=False):  # which sign lies on which key, from the name of the keyboard that is in use
@@ -257,7 +263,8 @@ def write(text, gap, look, taken):  # signs that are on no key are handed over a
         part = ''.join(part); look(n)
         if known: BY_KEYS(part, gap, lambda i, n=n: look(n + i), taken)
         elif taken() or not ask('Text', 's', part):
-            was = S.kept(); S.lay({**S.as_text(part), **S.SECRETLY}); c, v = S.code('ctrl'), S.layout('v', True)[0]; send([('key', c, 1), ('key', v, 1), ('key', v, 0), ('key', c, 0)]); taken(); time.sleep(.15); S.lay(was) if was else S.clear()
+            if (was := S.kept()) is None: raise OSError(f'{n} signs were typed, the next ones lie on no key. They could only be pasted, and what the person has on the clipboard cannot be kept meanwhile')
+            S.lay({**S.as_text(part), **S.SECRETLY}); c, v = S.code('ctrl'), S.layout('v', True)[0]; send([('key', c, 1), ('key', v, 1), ('key', v, 0), ('key', c, 0)]); taken(); time.sleep(.15); S.lay(was) if was else S.clear()
         n += len(part)
 def method():  # an input method that would turn letters into signs: the first plain keyboard in the person's list takes its place
     r = now(); used = r['used']; plain = next((k for k in r['keys'] if k[0] == 'xkb'), None)

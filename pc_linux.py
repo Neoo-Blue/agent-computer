@@ -1151,6 +1151,10 @@ def page_of(e):  # what holds this paragraph and its neighbours, each of which i
 def paged(e, x, y, off):  # a notebook of GTK 3 looks for what lies at a place among its tabs only, never in the page that is shown
     pages = [tuple(k) for r in ask([(*t, ACC, 'GetChildren', '', ()) for t in all_in(e)]) for k in (r or [[]])[0] if k[1] != NONE]; r = ask([q for p in pages for q in (lies(p), (*p, ACC, 'GetState', '', ()))]); x, y = x - off[0], y - off[1]
     return next((p for p, b, st in zip(pages, r[::2], r[1::2]) if b and st and bits(st[0]) >> SHOWING & 1 and 0 <= x - b[0][0] < b[0][2] and 0 <= y - b[0][1] < b[0][3]), None)
+def ghost(e):  # GTK 4 also names an entry that a list has put aside for later, and that lies unseen over the one that is shown. Its parent does not count it among its children
+    p, i = ask([get(e, ACC, 'Parent'), (*e, ACC, 'GetIndexInParent', '', ())])
+    if not p or not i: return False
+    k = ask([(*p[0], ACC, 'GetChildAtIndex', 'i', (i[0],))])[0]; return not k or tuple(k[0]) != e
 def at(x, y, h):  # the innermost control at a point of this window
     e = next(iter(tops(h)), None); seen = set(); last = None
     if e and kit(h) == 'gtk' and len(k := all_in(e)[::-1]) > 1: r = ask([q for x_ in k for q in (lies(x_), (*x_, ACC, 'GetState', '', ()))]); e = next((x_ for x_, b, st in zip(k, r[::2], r[1::2]) if b and st and bits(st[0]) >> SHOWING & 1 and 0 <= x - b[0][0] < b[0][2] and 0 <= y - b[0][1] < b[0][3]), e)  # a menu that GTK 3 unfolds inside the window comes last and lies above all the rest, which the window itself does not say
@@ -1160,7 +1164,7 @@ def at(x, y, h):  # the innermost control at a point of this window
         if last and role and role[0] in (32, 56) and of_qt(e) and (b := box(e, shift(h))) and not (b[0] <= x < b[0] + b[2] and b[1] <= y < b[1] + b[3]): return None  # Dolphin forgets where its list begins, and names another file than the one that lies there
         k = tuple(r[0]) if r and r[0][1] != NONE else None
         if not k or k == e or k in seen: k = paged(e, x, y, o) if role and role[0] == 38 else None
-        if not k or k in seen: return None if gtk4(e) and (not last or role and role[0] in (39, 99)) else e  # GTK 4 has no name for many a part of it, a picture on a button, and since 4.2 it names no more than the group around everything: nobody can tell then
+        if not k or k in seen: return None if gtk4(e) and (not last or role and role[0] in (39, 99) or ghost(e)) else e  # GTK 4 has no name for many a part of it, a picture on a button, and since 4.2 it names no more than the group around everything: nobody can tell then
         seen.add(k); heirs(e, [k]); last, e = e, k
 def in_table(e, b, off, secs):  # the cells of a big table between the first and the last one that can be seen
     _, _, W, H = screen(); l, t, r, u = max(b[0], 0), max(b[1], 0), min(b[0] + b[2], W), min(b[1] + b[3], H); put = lambda x, y: lying(e, x - off[0], y - off[1]); ok = lambda v: tuple(v[0]) if v and v[0][1] != NONE else None
