@@ -38,6 +38,15 @@ if(n-begun>next){{items.push({{x:W,h:28+rnd()*30,w:20+rnd()*20}});next=n-begun+1
 items=items.filter(i=>{{if(i.x<154&&i.x+i.w>120&&y<i.h){{bad++;return false}}if(i.x+i.w<100){{good++;return false}}return true}});
 for(const i of items)box(i.x,H-90-i.h,i.w,i.h,'{it}');box(120,H-140-y,34,50,'{me}');say('Score '+good+'   Hits '+bad,20,36);requestAnimationFrame(step)}}requestAnimationFrame(step)</script>'''
 
+def hit(seed):
+    """Things come up somewhere and are gone again after a moment. They have to be clicked, but not the ones of the other colour."""
+    r = random.Random(seed); a, b = r.sample(['#ffcc22', '#33ddaa', '#ff5566', '#66aaff', '#dd77ff'], 2)
+    return GAME % ('Meadow', '#1d2b20', seed + 7, 'true') + f'''let items=[],next=0;const LIFE={r.randint(1300, 1700)};
+c.onpointerdown=e=>{{const q=c.getBoundingClientRect(),x=e.clientX-q.left,y=e.clientY-q.top;const i=items.findIndex(i=>Math.hypot(i.x-x,i.y-y)<i.r+3);if(i>=0){{items[i].ok?good++:bad++;items.splice(i,1)}}}};
+function step(n){{if(n>next){{items.push({{x:60+rnd()*(W-120),y:90+rnd()*(H-150),r:18+rnd()*12,ok:rnd()<.7,end:n+LIFE}});next=n+650+rnd()*500}}
+items=items.filter(i=>{{if(n>i.end){{if(i.ok)bad++;return false}}return true}});g.clearRect(0,0,W,H);for(const i of items){{g.fillStyle=i.ok?'{a}':'{b}';g.beginPath();g.arc(i.x,i.y,i.r,0,7);g.fill()}}
+say('Score '+(good*10-bad*5),20,36);requestAnimationFrame(step)}}requestAnimationFrame(step)</script>'''
+
 def serve(pages):
     """{name: html} on a port of its own: http://127.0.0.1:PORT/name. What is sent from a page stands in SENT."""
     class Site(http.server.BaseHTTPRequestHandler):

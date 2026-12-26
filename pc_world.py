@@ -337,7 +337,7 @@ class World(Asks):
             g = s.E.focused(.4)
             if g and g['pid'] == r['pid'] and g['role'] in ('button', 'checkbox', 'radiobutton', 'switch', 'menubutton', 'link', 'menuitem'): raise Wrong(f'nothing was typed: the cursor is on the {ROLES[g["role"]]} "{(g.get("name") or "")[:50]}", where letters press things')
             if g: s.P.hides(g, v)
-            s.typed_ = v
+            s.typed_ += v
             slow = s.H.cls(s.H.focus().focus or h).lower().startswith(s.H.SLOW)   # some look a sign up only when the next one may already lie in its place: they get them one by one
             if len(v) > (120 if slow else 300):
                 ref = g and g.get('ref_id'); bare = lambda t: re.sub(r'\s+', '', t or '')

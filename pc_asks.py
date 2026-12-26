@@ -16,15 +16,14 @@ AGREES = re.compile(r'(i )?(accept|agree|run|enable|turn on)\b|akzeptieren|zusti
 THROWS = re.compile(r'delet|remov|eras|uninstall|empty|lösch|entfern|deinstall|supprim|effac|désinstall|elimin|borrar|quitar|desinstal|exclu|apag|rimuov|cancell|disinstall|удал|очист|删除|刪除|移除|清空|卸载|削除|삭제|제거', re.I)   # what takes something away
 SEEKS = re.compile(r'search|find|filter|such|recherch|busc|cerca|поиск|搜|查找|検索|검색', re.I)
 RUNS = re.compile(r'\.(exe|com|scr|msi|msix|appx|bat|cmd|vbs|vbe|js|jse|wsf|hta|jar|pyw?)$', re.I)
-SHELL = re.compile(r'\b(terminal|[ck]onsole|shell|command|prompt|befehl\w*|commande|comando|consola)\b|命令|终端|終端|控制台|ターミナル|コマンド', re.I)
+COMMAND = re.compile(r'(?<![\w.-])(rm|del|erase|rd|rmdir|unlink|shred|format|mkfs\S*|dd|shutdown|clear-\w+|remove-\w+|uninstall-\w+|send-\w+|stop-\w+|iex|invoke-expression|runas|sudo|push|publish|install|uninstall)(?![\w.-])|/quiet\b|\|\s*(ba|z)?sh\b', re.I)   # what deletes, sends or installs when it is a command
 
 class Asks:
     """A part of the World (pc_world), which has the windows, the eyes, the hands and pc."""
     asked = 0.0        # so many seconds the person was asked
     yes = None         # (what they said yes to, when): it holds until that was really pressed, for our question may have closed the menu in which it stood
     boxes = {}         # {window: [(where, name)]}: the questions that are drawn into it, as pages do it
-    job = typed_ = ''  # what the person has ordered, and what was typed last
-    commands = False   # they have said yes to commands in a terminal
+    job = typed_ = ''  # what the person has ordered, and what was typed since the last return key
 
     def question(s, w, name, things):
         """What is asked where this button stands, '' when it answers no question. The question may have a window of its own, or be drawn into a page."""
@@ -129,7 +128,9 @@ class Asks:
     def sure(s, k, w, things):
         """Before a key goes down: raises Wrong when the person does not want what it presses."""
         if k == 'win+r': raise Wrong('programs, files and addresses are started with open')
-        if k == 'enter' and s.P.a_terminal(s.raw[w.id]): return s.may_command(w)
+        if k == 'enter':
+            said, s.typed_ = s.typed_, ''
+            if s.P.a_terminal(s.raw[w.id]): return s.may_command(w, said)
         for name, role in s.by_key(k, w, things):
             if k == 'enter' and role in ('item', 'row', 'cell'): s.may_run(name)
             if no := s.allowed(w, name, things, role): raise Wrong(no)
@@ -143,7 +144,6 @@ class Asks:
         """A program or a script that is not installed here and that the job does not name is started only with a yes: many a file from a folder for downloads installs something without another word."""
         f = os.path.abspath(os.path.expandvars(os.path.expanduser(what or ''))); own = [os.environ.get(k) for k in ('ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432', 'SystemRoot')]
         if RUNS.search(what or '') and os.path.basename(f).casefold() not in s.job.casefold() and not any(d and f.casefold().startswith(d.casefold() + os.sep) for d in own): s.want(f'The AI wants to start this program:\n\n{what[:300]}', 'Just once', f'"{what}" was not started')
-    def may_command(s, w):
-        """What a command does nobody can tell from its words. So the first one is asked about, once for the whole job, unless the job itself speaks of a terminal or of commands."""
-        if not s.commands and not SHELL.search(s.job): s.want(f'The AI wants to give commands in "{s.raw[w.id]["title"][:80]}". A command can do everything, without another question. The first one:\n\n{s.typed_[:300]}', 'For this job', 'no command was given')
-        s.commands = True
+    def may_command(s, w, said):
+        """A command that deletes, sends or installs is asked about like a button that does."""
+        if COMMAND.search(said): s.P.SENT[0] = True; s.want(f'The AI wants to give this command in "{s.raw[w.id]["title"][:80]}":\n\n{said[:300]}', 'Just once', 'the command was not given')

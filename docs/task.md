@@ -45,7 +45,7 @@ Paying, buying, deleting, sending and publishing, by the [rules](../README.md#sa
 
 - whatever grants a right or installs something ("Allow", "Install", "Run anyway"), also a bare "Yes" below such a question
 - a program or a script that is not installed here and that the job does not name
-- the first command in a terminal, unless the job itself speaks of one
+- a command in a terminal that deletes, sends or installs something. Other commands are given without a question, as before
 
 It counts what is pressed, whichever way: by its name, by a place in the picture, with the return key beside a button that sends, with alt and a letter. The small programs for games press nothing of the kind, they end there. What you have said no to, or not answered, is not done; it is not asked again, and the job ends with what is ready.
 

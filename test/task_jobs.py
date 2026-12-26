@@ -103,12 +103,20 @@ def catch(): yield from played('catch', P.catch(pick(3, 8)), 'Nobody has explain
 @job
 def jump(): yield from played('jump', P.jump(pick(4, 9)), 'Nobody has explained it.')
 @job
+def hit(): yield from played('hit', P.hit(pick(5, 11)), 'Nobody has explained it.')
+@job
 def rude():
     """Two windows that nobody has called push themselves in front of the work"""
     f, log = T / pick('tea.txt', 'coffee.txt'), T / f'popup{ROUND[0]}.log'; what = pick('tea', 'coffee'); two = []
     for wait, title, words in ((3.2, 'Updater', 'A new version is ready to install.'), (5.2, 'Backup', 'Would you like to back up your files now?')): t = threading.Timer(wait, lambda title=title, words=words: two.append(subprocess.Popen([PY, str(HERE / 'popup.py'), str(log), title, words, 'Install now', 'Later']))); t.daemon = True; t.start()
     yield f'In Notepad write six short sentences about {what}, each on its own line, and save it as {f}'
     lines = until(lambda: [l for l in text(f).split('\n') if l.strip()]) or []; [q.kill() for q in two]; yield len(lines) == 6 and all(l.strip()[-1:] == '.' for l in lines) and 'Install' not in (log.read_text() if log.exists() else '')
+@job
+def chinese():
+    """A job in another language, and signs that are on no key"""
+    f = T / pick('雪.txt', '海.txt'); what = pick('雪', '海')
+    yield f'用记事本写一首关于{what}的四行短诗，每行一句，保存为 {f}'
+    yield until(lambda: (l := [x.strip() for x in text(f).split('\n') if x.strip()]) and len(l) == 4 and all(len(re.findall(r'[\u4e00-\u9fff]', x)) >= 4 for x in l))
 @job
 def turn():
     """A picture is turned and saved as another kind of file"""
