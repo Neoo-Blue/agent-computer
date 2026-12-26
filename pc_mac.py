@@ -521,13 +521,16 @@ def method():  # an input method that would turn letters into signs: it is put a
     end = time.monotonic() + .4
     while time.monotonic() < end and any(isinstance(x, dict) and x.get('Input Mode') == was for x in pref('AppleSelectedInputSources', 'com.apple.HIToolbox') or []): time.sleep(.01)
     return lambda: first('choose', was)
-def cursor():  # what the pointer looks like: 'text', 'none', 'wait' or ''. It is told as a picture only: thin in the middle is the upright bar
+def shape():  # the picture of the pointer: (bytes, bytes in a row, place and size, the spot that points). None: it is not told
     me = SL.SLSMainConnectionID(); n = INT()
-    if not getattr(CG, 'CGCursorIsVisible', lambda: 1)(): return 'none'
-    if SL.SLSGetGlobalCursorDataSize(me, byref(n)) or not 0 < n.value < 4_000_000: return ''
+    if SL.SLSGetGlobalCursorDataSize(me, byref(n)) or not 0 < n.value < 4_000_000: return None
     b = (C.c_ubyte * n.value)(); row, depth, parts, bits = INT(), INT(), INT(), INT(); r, hot = Rect(), Point()
-    if SL.CGSGetGlobalCursorData(me, b, byref(n), byref(row), byref(r), byref(hot), byref(depth), byref(parts), byref(bits)) or depth.value != 32 or not row.value: return ''
-    raw_ = bytes(b); h = n.value // row.value; w = row.value // 4; solid = [[raw_[y * row.value + 4 * x + 3] > 100 for x in range(w)] for y in range(h)]; there_ = [i for i, l in enumerate(solid) if any(l)]
+    if SL.CGSGetGlobalCursorData(me, b, byref(n), byref(row), byref(r), byref(hot), byref(depth), byref(parts), byref(bits)) or depth.value != 32 or not row.value: return None
+    return bytes(b), row.value, r, hot
+def cursor():  # what the pointer looks like: 'text', 'none', 'wait' or ''. It is told as a picture only: thin in the middle is the upright bar
+    if not getattr(CG, 'CGCursorIsVisible', lambda: 1)(): return 'none'
+    if not (p := shape()): return ''
+    raw_, row, r, hot = p; h = len(raw_) // row; w = row // 4; solid = [[raw_[y * row + 4 * x + 3] > 100 for x in range(w)] for y in range(h)]; there_ = [i for i, l in enumerate(solid) if any(l)]
     if not there_: return 'none'
     a, z = there_[0], there_[-1]; mid = [sum(l) for l in solid[a + (z - a) * 2 // 5:a + (z - a) * 3 // 5 + 1]]; wide = max(map(sum, solid)); return 'text' if z - a > 8 and max(mid) * 3 <= z - a and wide * 2 < (z - a) * 1.6 and abs(hot.y - r.h / 2) < r.h / 4 else 'wait' if (u := next((s for s in stack() if s.x <= AT[1] < s.x + s.w and s.y <= AT[2] < s.y + s.t), None)) and hangs_(u.pid) else ''
 
@@ -1042,9 +1045,12 @@ def all_in(e, secs=1.0): return [k for k in get(e, 'AXChildren') or [] if isinst
 def first_words(e, deep=4):  # of a row: what stands in its first cell that says anything
     role, value, title, kids = several(e, ('AXRole', 'AXValue', 'AXTitle', 'AXChildren')) or (None,) * 4
     return role in ('AXStaticText', 'AXTextField') and tidy(value) or tidy(title) or next((t for k in (kids or ())[:6] if deep and (t := first_words(k, deep - 1))), '')
-def named_in(e, secs=1.5, most=6000, want=''):  # [(element, its name)]: all that lies in a long list, seen or not
-    end = time.monotonic() + secs; out = []
-    for k in (get(e, 'AXRows') or all_in(e))[:most]:
+def named_in(e, secs=1.5, most=6000, want=''):  # [(element, its name)]: all that lies in a long list, seen or not. Each name costs up to 7 ms, and most lists are in order: there WANT is found by halving the way, and what stands beside it is not read
+    end = time.monotonic() + secs; out = []; rows = (get(e, 'AXRows') or all_in(e))[:most]; low, high = 0, len(rows); key = lambda t: [int(q) if i % 2 else q for i, q in enumerate(re.split(r'(\d+)', t.lower()))]
+    while want and high - low > 4:
+        m = (low + high) // 2; low, high = (m, high) if key(first_words(rows[m])) < key(want) else (low, m + 1)
+    if want and (near := [(k, n) for k in rows[low:high + 2] if want.lower() in ((n := first_words(k)).lower(), n.lower().rpartition('.')[0])]): return near
+    for k in rows:
         if time.monotonic() > end: break
         if n := first_words(k): out.append((k, n))
     return out

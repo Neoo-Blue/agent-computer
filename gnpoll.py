@@ -18,4 +18,4 @@ while time.time() < end:
     except BaseException as x:
         if type(x).__name__ not in seen: seen.add(type(x).__name__); say(type(x).__name__, str(x)[:120])
         f = None
-    time.sleep(.008)
+    time.sleep(.002)
