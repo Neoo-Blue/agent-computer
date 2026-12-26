@@ -4,19 +4,14 @@ on: { push: { branches: ["exam-win**"] } }
 permissions: { contents: read }
 jobs:
   windows:
-    strategy: { fail-fast: false, matrix: { n: ${{ fromJSON(github.ref_name == 'exam-win-2' && '[1,2]' || '[1]') }} } }
+    strategy: { fail-fast: false, matrix: { n: "${{ fromJSON(github.ref_name == 'exam-win-2' && '[1,2]' || '[1]') }}" } }
     runs-on: windows-2025
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v5
         with: { path: exam }
       - uses: actions/checkout@v5
-        with: { ref: e1b26ff7e, path: core, fetch-depth: 0 }
-        continue-on-error: true
-        id: core
-      - if: steps.core.outcome == 'failure'
-        shell: bash
-        run: git clone -q https://github.com/Neoo-Blue/agent-computer core && git -C core checkout -q e1b26ff
+        with: { ref: e1b26ff7e64d4b6e16b473d15c9ad159f3e2a11f, path: core }
       - name: the released pc, with its own installer
         shell: powershell
         run: irm https://github.com/Neoo-Blue/agent-computer/releases/download/v0.3.0/install.ps1 | iex
