@@ -1473,6 +1473,11 @@ if not pc.WIN:
         def moves_(e, n, v): at_[0] = round(v * 5681); return True
         M_.several, M_.get, M_.put = lambda e, names: [fact(e, n) for n in names], fact, moves_; hid_ = lambda *es: ['offscreen' in M_.look([e])[0][0]['states'] for e in es]; M_.CAME.clear(); alone = hid_(row_, name_); M_.CAME.clear(); M_.look([list_]); r = alone, hid_(row_, name_), M_.act(row_, 'show'), at_[0], hid_(row_, name_)
         M_.several, M_.get, M_.put = had; M_.CAME.clear(); check('what has moved under the titles of the columns cannot be seen, though the list tells its place, and is brought out from under them; the titles themselves can', r, ([True, False], [True, False], True, 0, [False, False]))
+        had = M_.several, M_.get; rows_ = [M_.El(M_.cs(f'row {i}')) for i in range(200)]
+        def is_long(n, columns):
+            M_.several, M_.get = lambda e, names: [{'AXRole': 'AXOutline', 'AXPosition': (0, 0), 'AXSize': (900, 500), 'AXChildren': rows_[:n]}.get(x) for x in names], lambda e, x: rows_[:columns] if x == 'AXColumns' else None
+            M_.CAME.clear(); return M_.look([list_])[0][0].get('long', False)
+        r = is_long(200, 9), is_long(200, 1), is_long(30, 4); M_.several, M_.get = had; M_.CAME.clear(); check('a list on a Mac counts by its cells: of 200 rows with nine columns only those in sight are told, of 200 with one and of 30 with four all', r, (True, False, False))
         had = {k: getattr(M_, k) for k in ('win', 'same_window', 'hit', 'app', 'pointer', 'grab', 'read')}; drawn_ = ['Show sidebar']; reads_ = []; M_.win = lambda h: types.SimpleNamespace(h=h, kind='hint', pid=7, x=0, y=0, w=40, t=10, box=(0, 0, 40, 10)); M_.same_window = lambda *a: None; M_.hit = lambda *a: None; M_.app = lambda p: None; M_.pointer = lambda: (0, 0)
         M_.grab = lambda *b: drawn_[0].encode().ljust(1600, b' '); M_.read = lambda im, lang='all': reads_.append(1) or [[(drawn_[0], 0, 0, 9, 9)]]; r = []
         for drawn_[0] in ('Show sidebar', 'Show sidebar', 'New tab'): r += [x.text for x in M_.tops(987654)]

@@ -235,6 +235,10 @@ class World(Asks):
         if p is None: return k['n'] if k else 0
         if not k or k['pic'].shape != p.shape: s.pics[w.id] = dict(pic=p, heat=np.zeros((p.shape[0] // 8, p.shape[1] // 8), np.float32), n=(k or dict(n=0))['n'] + 1); return s.pics[w.id]['n']
         c = s.squares(k['pic'], p, 2); k['pic'] = p; hot = k['heat'] > 2.2; k['heat'] *= .85; new = c & ~(k['heat'] > 2.2); k['heat'][c] += 1; k['n'] += bool(new.any() or (hot & ~(k['heat'] > 2.2)).any()); return k['n']   # what has moved all the time and stands still now is news as well: a counter that has come to its end
+    def sight(s, w): k = s.pics.get(w.id) if w else None; return k and k['pic']   # how it looked when it was last marked
+    def another(s, w, was):
+        """Is most of what is to be seen another picture than WAS, another page or another screen of a game? What never stands still does not count."""
+        k = s.pics.get(w.id); c = s.squares(was, k['pic'], 2) if k else False; return c is None or c is not False and float((c & ~(k['heat'] > 2.2)).mean()) > .5   # None: it has another size now
     def settled(s, w):
         r = s.raw.get(w.id) if w else None
         return not r or not s.H.hung(r['hwnd']) and not s.H.please_wait() and (s.load.get(r['id'], 0) < .35 or time.perf_counter() - s.work.get(r['id'], 1e9) > 6)   # one that never rests, a film or a game, is not waited for
@@ -494,7 +498,8 @@ class World(Asks):
             s.put = g and (g['role'], g.get('name'))
             s.typed_ += v
             slow = s.H.cls(s.H.focus().focus or h).lower().startswith(s.H.SLOW)   # some look a sign up only when the next one may already lie in its place: they get them one by one
-            if len(v) > (120 if slow else 300):
+            if len(v) > (120 if slow else 300) or getattr(s.H, 'corrects', bool)():   # a Mac makes A new one of a new one, but only where it is typed
+                if os.name != 'nt' and s.H.insert(s.H.front(h), v): continue   # a whole path in a window for files goes to its folder first. Pasted, the folder stays the old one, and the file lies where nobody looks for it
                 ref = g and g.get('ref_id'); bare = lambda t: re.sub(r'\s+', '', t or '')
                 if s.H.paste(h, v, (lambda: bare(v)[-80:] in bare(s.E.text_of(ref))) if ref and s.E.text_of(ref) is not None else None): continue
             s.signs(h, v)
