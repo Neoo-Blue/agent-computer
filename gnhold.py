@@ -20,15 +20,15 @@ def shot(name):
     try: im = Image.frombytes('RGB', (1280, 800), bytes(H.region(0, 0, 1280, 800)), 'raw', 'BGRX'); im.save(PICS / f'{name}.png')
     except BaseException as x: out('   no picture', type(x).__name__, str(x)[:200])
 def carry(h, a, g, b, *k, **kk):
-    al = kk.get('along'); n = [0]
+    al = kk.get('along'); n = [0]; said = []
+    out('   carry', a, '->', b); low(h, 600)
+    for x in (380, 400, 425, 500, 560, 613, 700, 800): out('      at', x, b[1], (lambda q: q and (q['role'], q['name'], b4(q)))(E.at(x, b[1])))
+    shot(now_[0] + '-before')
     def along():
-        n[0] += 1
-        if n[0] == 4:
-            shot(now_[0] + '-held'); out('   held over', b, 'along says', al and al())
-            low(h, 600)
-            for x in (380, 400, 425, 500, 560, 613, 700, 800): out('      at', x, b[1], (lambda q: q and (q['role'], q['name'], b4(q)))(E.at(x, b[1])))
-        return al and al()
-    kk['along'] = along; out('   carry', a, '->', b); hits_.clear(); shot(now_[0] + '-before'); r = carry_(h, a, g, b, *k, **kk); shot(now_[0] + '-after'); return r
+        n[0] += 1; r = al and al(); said.append((round(time.time() - T[0], 2), r))
+        if n[0] == 6: shot(now_[0] + '-held'); said.append((round(time.time() - T[0], 2), 'photo'))
+        return r
+    kk['along'] = along; T = [time.time()]; r = carry_(h, a, g, b, *k, **kk); out('   carried', round(time.time() - T[0], 2), said); shot(now_[0] + '-after'); return r
 H.carry = carry; hits_ = []; HITS = E.hits
 def hits(ref, x, y): v = HITS(ref, x, y); hits_.append((x, y, v)); (v is False) and out('   hits says no at', x, y, (lambda q: q and (q['role'], q['name'], b4(q), q['cls']))(E.at(x, y)), 'pointer', S.pointer()); return v
 E.hits = hits
