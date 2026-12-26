@@ -195,19 +195,29 @@ def _flow(got, under, off=(0, 0), secs=1.0):
     for e, ks in more.items(): old = under[e]; under[e] = [x for i in range(len(old) + 1) for x in (ks.get(i), old[i] if i < len(old) else None) if x]
 def _hollow(nodes):  # browsers build the tree of a page only once somebody asks, and answer meanwhile with a page that has no name, no address and nothing in it
     pages = [i for i, n in enumerate(nodes) if n['aid'] == 'RootWebArea']; return bool(pages) and not any(nodes[i]['name'] or nodes[i]['value'] or any(n['up'] == i for n in nodes) for i in pages)
-def _opened_by(b, m):  # does the open menu M hang on this word or entry? A word in a GTK 2 bar says that it is open only until something opens beyond its menu
+def _opened_by(b, m):  # does the open menu M hang on this word or entry, or is it that menu itself? A word in a GTK 2 bar says that it is open only until something opens beyond its menu
     x, y, r, u = b['x'], b['y'], b['x'] + b['width'], b['y'] + b['height']; l, t, w, k = m
-    return b['width'] > 0 and (abs(t - u) < 8 and (abs(l - x) < 4 or l < x and l + w > sum(S.screen()[::2]) - 8) or min(abs(l - r), abs(l + w - x)) < 12 and t - 12 < y < t + k)
+    return b['width'] > 0 and (max(abs(x - l), abs(y - t), abs(b['width'] - w), abs(b['height'] - k)) < 4 or abs(t - u) < 8 and (abs(l - x) < 4 or l < x and l + w > sum(S.screen()[::2]) - 8) or min(abs(l - r), abs(l + w - x)) < 12 and t - 12 < y < t + k)
 def _menu(h, s, limit, end, full):  # a menu tells its entries as part of the window it belongs to: those that lie where it lies
     tops = S.tops(h)
     if tops: four = hasattr(S, 'gtk4') and S.gtk4(tops[0]); return _walk(tops, h, limit, end, full, menus=True, keep=lambda n: n['role'] != 'window' and not (four and 'offscreen' in n['states']))  # GTK 4 tells of all its pages
     out = Nodes(); l, t, r, u = s.x - 2, s.y - 2, s.x + s.w + 2, s.y + s.t + 2; lies = lambda n: (b := n['bounds'])['width'] > 0 and l <= b['x'] and t <= b['y'] and b['x'] + b['width'] <= r and b['y'] + b['height'] <= u
     own = S.owner(h); all_ = [v for v in S.stack() if v.pid == s.pid and v.kind in ('window', 'dialog', 'tool')]; all_ = [v for v in all_ if v.h == own] or all_
     boxes = [v.box for v in S.stack() if v.pid == s.pid and v.kind == 'menu']
+    def its(ns):  # what the menu merely covers does not hang on it: the words of the bar when it has opened upwards, the buttons at the foot of the window
+        def hangs(n):
+            while n['up'] is not None:
+                n = ns[n['up']]
+                if n['role'] in ('menu', 'menuitem') or lies(n) and n['bounds']['width'] * n['bounds']['height'] > .5 * s.w * s.t: return True
+        a = [i for i, n in enumerate(ns) if n['role'] in roles and lies(n) and (n['role'] == 'menu' or hangs(n))]; new = {i: j for j, i in enumerate(a)}; r = Nodes(ns[i] for i in a); r.cut, r.long = ns.cut, ns.long
+        for n in r:
+            while n['up'] is not None and n['up'] not in new: n['up'] = ns[n['up']]['up']
+            n['up'] = new.get(n['up']); n['depth'] = 0 if n['up'] is None else r[n['up']]['depth'] + 1
+        return r
     for roles in (('menu', 'menuitem', 'separator'), ('menu', 'menuitem', 'option', 'treeitem', 'cell', 'separator', 'button', 'textfield')):  # GTK keeps the entries of an open menu below the word that opened it. Only without any the rest counts, for a toolbar may lie under the menu
         for v in all_:
             if not (tops := S.tops(v.h)): continue
-            some = _walk(tops, v.h, limit, end, full, menus=boxes if len(roles) == 3 else False, keep=lambda n: n['role'] in roles and lies(n))
+            some = its(_walk(tops, v.h, limit, end, full, True, menus=boxes if len(roles) == 3 else False))
             if len(some) > len(out): out = some
         if any(n['role'] != 'separator' for n in out): break
     return out

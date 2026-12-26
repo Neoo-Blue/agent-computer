@@ -309,7 +309,7 @@ def fills(p):  # the shift of what stands in an open menu of this process, by it
     return how
 def heirs(e, kids, role=''):  # GTK 3 counts the entries of an open menu from a corner that nobody else knows
     p = S.PROGRAMS.get(e[0]); up = lambda: [(s.w, s.t) for s in stack() if s.kind == 'menu' and s.pid == p]; end = PRESSED[0] + .4
-    if role != 'menu' or not kids or S.gtk4(e) or not up() and (time.time() > end or not any(b and b[0][2] > 0 and b[0][0] > -20000 for b in S.ask([*map(S.lies, {kids[0], kids[len(kids) // 2], kids[-1]})]))): return HEIRS_(e, kids)
+    if role != 'menu' or not kids or S.gtk4(e) or S.of_qt(e) or not up() and (time.time() > end or not any(b and b[0][2] > 0 and b[0][0] > -20000 for b in S.ask([*map(S.lies, {kids[0], kids[len(kids) // 2], kids[-1]})]))): return HEIRS_(e, kids)
     while True:  # the program has it open and the desktop shows it a few hundredths of a second later, or the other way round
         me, *r = S.ask([*map(S.lies, (e, *kids))]); its = [(k, b[0]) for k, b in zip(kids, r) if b and b[0][2] > 0 and b[0][0] > -20000]
         if not its: return HEIRS_(e, kids)

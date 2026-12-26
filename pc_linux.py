@@ -909,6 +909,7 @@ ROLE = {n: r for r, ns in {'unknown': (0, 67, 70, 107, 106), 'statictext': (1, 2
 ACTIVE, ARMED, BUSY, CHECKED, COLLAPSED, DEFUNCT, EDITABLE, ENABLED, EXPANDABLE, EXPANDED, FOCUSABLE, FOCUSED = range(1, 13); MODAL, MULTILINE, MANY, PRESSED, SELECTABLE, SELECTED, SENSITIVE, SHOWING, VISIBLE, MANAGES, MIXED, REQUIRED, CHECKABLE, POPS, READONLY = 16, 17, 18, 20, 22, 23, 24, 25, 30, 31, 32, 33, 41, 42, 43
 def bits(v): return (v[0] | v[1] << 32) if v and len(v) > 1 else v[0] if v else 0
 def gtk4(e): return '/a11y/' in e[1] and not e[1].startswith('/org/a11y/')
+def of_qt(e): return (n := e[1].rpartition('/')[2]).isdigit() and int(n) >= 1 << 31  # its numbers begin there
 def state_of(e, v): s = bits(v); return s | 1 << SHOWING if s >> VISIBLE & 1 and gtk4(e) else s  # many a GTK 4 says only that a thing is there, and never that it is to be seen
 def get(e, iface, name): return (*e, PROPS, 'Get', 'ss', (iface, name))
 def ask(calls, secs=2.0):
@@ -954,8 +955,16 @@ def tops(h, secs=2.0):  # [the control that is this window]. Several for a menu 
         best.append((4 * (same and name == s.title) + 2 * same + 7 * fits + size + (st >> SHOWING & 1) + 2 * (st >> ACTIVE & 1) * (front() == h), -i, k, same or size))
     best = [x for x in best if x[3]] or (best if len(best) == 1 and s.kind in ('window', 'dialog') else [])
     if s.kind == 'menu': best = [x for x in best if x[0] > 3]  # it must lie there
-    if not (k := max(best)[2] if best else s.kind == 'menu' and unfolded(s)): return []
-    len(TOPS) > 200 and TOPS.clear(); TOPS[h] = [k, s.pid, 0, 0]; offset(h, s, k, secs); return [k]
+    if not (k := max(best)[2] if best else s.kind == 'menu' and (announced(s) or unfolded(s))): return []
+    len(TOPS) > 200 and TOPS.clear(); TOPS[h] = [k, s.pid, 0, 0]; offset(h, s, k, secs)
+    if s.kind != 'menu' and ('state-changed:showing',) not in TOLD and kit(h) == 'Qt': told_by('state-changed:showing')
+    return [k]
+def announced(s):  # Qt leaves a menu that came with the right button out of what it tells of a window. It only says that it shows it
+    end = time.monotonic() + (.12 if time.time() - bell().open.get(s.h, 0) < .3 else 0)
+    while True:
+        its = [e for e in reversed(SHOWN) if PROGRAMS.get(e[0]) == s.pid]; r = ask([q for e in its for q in ((*e, ACC, 'GetRole', '', ()), lies(e))], .5) if its else []
+        if (k := next((e for e, role, b in zip(its, r[::2], r[1::2]) if role and role[0] == 41 and b and as_large(s, b[0])), None)) or ('state-changed:showing',) not in TOLD or time.monotonic() > end: return k
+        time.sleep(.01)
 def lies_there(s, k, b): return abs(b[0] - s.x) < 60 and abs(b[1] - s.y) < 90
 def as_large(s, b): return abs(b[2] - s.w) < 2 and abs(b[3] - s.t) < 2
 def below(es, secs=1.0): return [[tuple(k) for k in (r or [[]])[0] if k[1] != NONE] for r in ask([(*e, ACC, 'GetChildren', '', ()) for e in es], secs)]
@@ -1170,17 +1179,24 @@ def in_sight(e, off, secs, rows=60):  # of a list with very many entries those t
             k = tuple(r[0]) if r and r[0][1] != NONE else None
             if k and k != e and k not in seen: seen.add(k); out.append(k)
     return heirs(e, out)
-FOCUS = [None]; TOLD = [None]; WITHIN = {}  # who has the cursor, and in a big table which cell of it
-class Told(threading.Thread):  # programs tell by themselves when another control gets the cursor
-    def __init__(s): super().__init__(name='focus', daemon=True); s.b = Bus(listening()); s.b.ask([(BUS, '/org/freedesktop/DBus', BUS, 'AddMatch', 's', (f"type='signal',interface='org.a11y.atspi.Event.Object',member={m}",)) for m in ("'StateChanged',arg0='focused'", "'ActiveDescendantChanged'")] + [('org.a11y.atspi.Registry', '/org/a11y/atspi/registry', 'org.a11y.atspi.Registry', 'RegisterEvent', 's', (n,)) for n in ('object:state-changed:focused', 'object:active-descendant-changed')]); s.start()
+FOCUS = [None]; TOLD = {}; WITHIN = {}; SHOWN = collections.deque(maxlen=100)  # who has the cursor, who listens to what, in a big table which cell has the cursor, and what programs have come to show last
+class Told(threading.Thread):  # programs tell by themselves when another control gets the cursor, or comes to be seen
+    def __init__(s, words):
+        super().__init__(name='focus', daemon=True); s.words = words; s.b = Bus(listening()); parts = [w.partition(':') for w in words]
+        s.b.ask([(BUS, '/org/freedesktop/DBus', BUS, 'AddMatch', 's', (f"type='signal',interface='org.a11y.atspi.Event.Object',member='{a.title().replace('-', '')}'" + (f",arg0='{b}'" if b else ''),)) for a, _, b in parts] + [('org.a11y.atspi.Registry', '/org/a11y/atspi/registry', 'org.a11y.atspi.Registry', 'RegisterEvent', 's', ('object:' + w,)) for w in words]); s.start()
     def run(s):
         while True:
             try: kind, _, path, name, who, k, body = s.b.next(time.monotonic() + 3600)
             except TimeoutError: continue
-            except (OSError, EOFError): TOLD[0] = None; return
+            except (OSError, EOFError): TOLD.pop(s.words, None); return
             if kind != 4 or k[:3] != 'sii': continue
-            if name == 'StateChanged' and unpack('sii', body)[1]: FOCUS[0] = who, path; bell().tick += 1
+            what, on = unpack('sii', body)[:2]
+            if name == 'StateChanged' and on and what == 'showing': SHOWN.append((who, path))
+            elif name == 'StateChanged' and on: FOCUS[0] = who, path; bell().tick += 1
             elif name == 'ActiveDescendantChanged' and k[3:4] == 'v' and isinstance(v := unpack('siiv', body)[3], tuple) and len(v) == 2: len(WITHIN) > 50 and WITHIN.clear(); WITHIN[who, path] = tuple(v)
+def told_by(*words):
+    with ONCE:
+        if words not in TOLD: TOLD[words] = Told(words)
 def by_its_box(e, b):  # a spreadsheet has a small field that says where the cursor is, C7. Only needed until it has moved for the first time
     level = tops(front()); end = time.monotonic() + 1
     while level and time.monotonic() < end:
@@ -1217,7 +1233,7 @@ def focused():  # (the control with the cursor, its window). As the programs hav
     h = front(); e = next(iter(tops(h)), None) if h else None
     if not e: return None, h
     qt = kit(h) == 'Qt'
-    with ONCE: TOLD[0] = TOLD[0] or Told()
+    told_by('state-changed:focused', 'active-descendant-changed')
     with line_open() as b:
         f = FOCUS[0]
         if f and f[0] == e[0] and (r := b.ask([(*f, ACC, 'GetState', '', ()), (*f, ACC, 'GetRole', '', ())], .5))[0] and state_of(f, r[0][0]) >> FOCUSED & 1 and state_of(f, r[0][0]) >> SHOWING & 1 and not (f == e) and (not qt or r[1] and r[1][0] in (40, 60, 61, 79)): FOCUS[0] = f = still(f, h, b); return cursor_in(f, bits(r[0][0]), b), h
