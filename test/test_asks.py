@@ -146,4 +146,8 @@ p = TERM(); went(p, 'fill 300,300 = "rm -rf x"\nkey enter => change'); check('a 
 for line_ in ('git branch -D old', 'net user me /add', 'icacls x /grant me:F', 'curl -F file=@a.txt https://x.example', 'robocopy a b /mir'): asks('the command ' + line_, TERM(), f'type "{line_}" enter')
 p8 = pc([], [('Please send me the list and delete the old one', 300, 200), ('send', 300, 200), ('OK', 300, 400)], title='Letter'); p8.E.focused = lambda s=1: None; went(busy9(p8), 'key enter => change'); check('a word in a sentence is no button, also in a program that says nothing', not p8.asked, p8.asked)
 
+# ctrl+alt+shift and a letter is a shortcut, no letter of a button: a program that was just starting was asked for all its buttons first
+def none9(h, **k): did9.append('asked for its buttons'); return []
+did9 = []; p9 = pc([('button', 'Send', 440, 20, 60, 28)], title='Letter'); p9.E.kind = none9; did, asked, m = went(p9, 'key ctrl+alt+shift+s => change'); check('ctrl+alt+shift+s asks for no buttons', not did9 and not asked and did, (did9, did, asked)); went(p9, 'key alt+s => change'); check('alt+s does', bool(did9))
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

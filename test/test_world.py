@@ -323,4 +323,13 @@ d9, e9 = hands9(9); check('and is not typed when it stays there', not d9 and 'st
 d9, e9 = hands9(9, ''); check('a line for messages is empty by then: the next one goes in at once', len(d9) == 1 and d9[0][0] < .3, (d9, e9))
 d9, e9 = hands9(9, name='Size:'); check('and so does the next cell of a table', len(d9) == 1 and d9[0][0] < .3, (d9, e9))
 
+# A program showed a title only a second and a half after it was typed: it was called missing, and typed a second time
+for late9, want in ((1.6, True), (9, False)):
+    t9 = time.perf_counter(); w = world(P=N(Fail=Fail, same_number=lambda a, b: False, told_by=lambda seen, t: t in [x['name'] for x in seen], reads=lambda r, t: [dict(name='Why Bees Matter')] if time.perf_counter() - t9 > late9 else []), H=N(is_front=lambda h: True), E=N(focused=lambda *a: None, text_of=lambda *a: None), nap=time.sleep, changed=lambda *a: True, things=lambda w: [], legible={'w-1'}, went_on=False)
+    g9 = w.typed(page, ['Why Bees Matter'], None); check(f'a text that is shown {"late has arrived" if want else "never has not"}', (g9 == '') == want and time.perf_counter() - t9 < 4, (g9, time.perf_counter() - t9))
+
+# A large document that was just laid out anew showed a sentence late, and meanwhile it was asked again and again for all that is in it, three seconds each time
+t9 = time.perf_counter(); all7 = []; w = world(P=N(Fail=Fail, same_number=lambda a, b: False, told_by=lambda seen, t: t in [x['name'] for x in seen], reads=lambda r, t: [dict(name='Join us in the garden.')] if time.perf_counter() - t9 > 1.9 else []), H=N(is_front=lambda h: True), E=N(focused=lambda *a: None, text_of=lambda *a: None), nap=time.sleep, changed=lambda *a: True, things=lambda w: (all7.append(1), time.sleep(.2), [])[2], legible={'w-1'}, went_on='enter', cost={'w-1': 2.0})
+g9 = w.typed(page, ['Join us in the garden.'], None); check('a slow window is asked for everything once at most when a text is looked for', g9 == '' and len(all7) <= 1, (g9, len(all7), time.perf_counter() - t9))
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

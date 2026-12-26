@@ -329,7 +329,7 @@ class World(Asks):
     def hidden(s): return {x for x in s.P.HIDDEN.get(L.me().agent, ()) if len(x) > 2}   # what has gone into fields for passwords
     def typed(s, w, texts, was):
         """'' when what was typed can be read again, or what is the matter. The one field with the cursor is asked first, the whole window only when the cursor has gone on, to the next cell for example."""
-        r = s.raw[w.id]; bare = lambda t: re.sub(r'\s+', '', plain(t)); want = {t: bare(t) for t in texts if not re.match(r'[=+@-]', t.strip())}; end = time.perf_counter() + 1.2; seen = []; n = 0; left = want   # what begins with = is worked out: there its result stands
+        r = s.raw[w.id]; bare = lambda t: re.sub(r'\s+', '', plain(t)); want = {t: bare(t) for t in texts if not re.match(r'[=+@-]', t.strip())}; end = time.perf_counter() + 1.2; seen = []; n = 0; left = want; whole = False   # what begins with = is worked out: there its result stands
         blind = w.id not in s.legible or any(len(WORD.findall(CHAIN.sub(' ', t))) < 3 for t in texts if CHAIN.search(t))   # nothing that was typed here could be read in the picture so far, or it cannot be: a path, an address
         same = lambda t, x: t in x or s.P.same_number(x, t) or len(x) > 20 and x.endswith('..') and t.startswith(x[:-2])   # 1.50 is 1.5
         def astray():   # nobody tells what stands here. Does it stand in the window before this one, which had the cursor a moment ago?
@@ -343,12 +343,12 @@ class World(Asks):
             if s.went_on == 'enter' and all(re.match(r'(https?://|www\.)\S+$', t.strip(), re.I) for t in left) and s.changed(w, was): return ''   # an address: the line shows it in another way as soon as return is pressed
             slow = s.cost.get(w.id, 0) > .3
             if (has is None or slow) and s.changed(w, was) and s.painted(r, left): s.legible.add(w.id); return ''   # nobody tells what stands there, and no answer will come, however long one waits: but it can be read
-            if n % 3 == (2 if s.went_on else 0) and (not slow or time.perf_counter() > end - .3): seen = [bare(x) for t in s.things(w) for x in (t.name, t.value) if x]
+            if n % 3 == (2 if s.went_on else 0) and (not slow or not whole and time.perf_counter() > end - .3): whole = True; seen = [bare(x) for t in s.things(w) for x in (t.name, t.value) if x]
             left = {t: b for t, b in left.items() if not any(same(b, x) for x in seen)}
             if not left: return ''
             if slow and has is None and n > 1 and blind and s.changed(w, was): return astray()   # nor is it worth a second or more to ask for everything in the window
             if s.went_on == 'enter' and (has is None or g['role'] != 'cell' and (g['role'], g.get('name')) != s.put) and blind and s.changed(w, was) and time.perf_counter() > end - .9: return astray()   # the return key has taken it away, to where nobody can read it: an address, a message, a line for commands that has closed. Then the cursor is somewhere else, and what stands there says nothing about it. Only a table keeps what was written into the cell before
-            if time.perf_counter() > end or n > 4 and has is None and not seen: break
+            if time.perf_counter() > end + 1.5 * (not blind and has is None) or n > 4 and has is None and not seen and blind: break   # where all that was typed so far could be read in the picture a program may only be slow to show it: a text that is typed twice for that is worse than a second
             s.nap(.02 if n < 3 else .05)
         if s.painted(r, left): return ''   # only what no field has told
         if (no := astray() if want else ''): return no

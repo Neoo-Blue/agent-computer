@@ -139,9 +139,9 @@ class Asks:
         """[(name, kind)] of what this key presses at this moment. On something that can be pressed enter and space press that. In a line to write in, enter presses the button that takes what was written: the one that a dialog
         names itself, any that a question has, else one that sends and stands behind the line or close below it. In a field as high as a letter it makes a new line. With ctrl it sends from everywhere. Alt and a letter: the
         buttons that begin with it. Delete throws away the file, message or entry that is chosen. No other key throws anything away, unless the question is about that."""
-        *held, last = k.split('+'); alt = 'alt' in held and len(last) == 1; letter = not held and len(last) == 1 and w.kind == 'dialog'
+        *held, last = k.split('+'); alt = 'alt' in held and 'ctrl' not in held and len(last) == 1; letter = not held and len(last) == 1 and w.kind == 'dialog'
         if last not in ('enter', 'space', 'delete') and not alt and not letter: return []
-        r = s.raw[w.id]; g = s.E.focused(.4) or (s.E.focused(secs) if secs else None); c = s.told(g, w)   # who is at work answers a little later. SECS 0: a small program has no time for that
+        r = s.raw[w.id]; g = None if alt else s.E.focused(.4) or (s.E.focused(secs) if secs else None); c = s.told(g, w)   # who is at work answers a little later. SECS 0: a small program has no time for that
         if letter: return [] if c and c.role not in PRESSED else [(t.name, 'button') for t in s.buttons(w) if t.name[:1].lower() == last]   # in a box in which nothing is written a letter alone presses the button that begins with it: Yes, No
         if last == 'delete':
             if c and c.role not in ('item', 'row', 'box', 'choice', 'link', 'list'): return []
