@@ -12,10 +12,10 @@ def one(how, T, way, value, wiggle=False, after=.6):
     if way == 'set': E.act(bar['ref_id'], 'set', repr(value))
     elif way == 'wheel': H.wheel(h, *mid, value)
     t0 = time.time(); time.sleep(T)
-    if wiggle: S.send(('move', mid[0] - 30, mid[1]), ('move', mid[0] - 28, mid[1] + 2)); time.sleep(.05)
+    if wiggle: S.send([('move', mid[0] - 30, mid[1]), ('move', mid[0] - 28, mid[1] + 2)]); time.sleep(.05)
     f = files(tree()); n = min(f, key=lambda n: abs(n['bounds']['x'] - mid[0]) + abs(n['bounds']['y'] - mid[1])); b = n['bounds']; x, y = b['x'] + 32, b['y'] + 32; hit = E.hits(n['ref_id'], x, y); at = E.at(x, y); t1 = time.time() - t0
     if how == 'click': H.click(h, x, y)
-    elif how == 'slow click': S.send(('move', x, y)); time.sleep(.05); S.send(('button', 'left', True)); time.sleep(.05); S.send(('button', 'left', False))
+    elif how == 'slow click': S.send([('move', x, y)]); time.sleep(.05); S.send([('button', 'left', True)]); time.sleep(.05); S.send([('button', 'left', False)])
     elif how == 'select': 
         try: E.act(n['ref_id'], 'select')
         except Exception as q: print('   select refused:', str(q)[:100])
