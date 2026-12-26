@@ -13,6 +13,7 @@ ink*) timeout 900 $PY /src/gnink.py 7 2>&1 | cut -c1-900;;
 hold*) timeout 300 $PY /src/gnhold.py 2>&1 | cut -c1-420;;
 drag5) timeout 200 $PY /src/gnnote.py 2>&1 | cut -c1-700;;
 drag6*) timeout 500 $PY /src/gndrag6.py 2>&1 | cut -c1-700;;
+drag7) timeout 500 $PY /src/gndrag6.py icons 2>&1 | cut -c1-700;;
 drag4*) timeout 500 $PY /src/gndrag42.py 2>&1 | cut -c1-900;;
 portal) timeout 300 $PY /src/gnportal.py gnome-text-editor 2>&1 | cut -c1-420;;
 portal3|slow) timeout 200 $PY -u /src/gnslow.py 2>&1 | cut -c1-420;;

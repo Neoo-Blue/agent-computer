@@ -7,7 +7,7 @@ jobs:
       fail-fast: false
       matrix:
         system: ["26.04", "24.04"]
-        part: [drag4, drag5, drag6]
+        part: [drag4, drag6, drag7]
     name: "${{ matrix.system }} ${{ matrix.part }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 30

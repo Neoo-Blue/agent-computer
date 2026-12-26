@@ -4213,11 +4213,18 @@ def in_reach(w, n, p, still=False):  # something is taken where it can be seen: 
     if not NAT or not ref or ok(*p) is not False: return p
     try: b = E.where(ref)
     except Fail: return p
+    new = not WIN and getattr(H.S, 'kit', lambda h: '')(w['hwnd']) == 'GTK'; r = new and n.get('role') == 'cell' and short(w) in H.FILES and E.shelf(ref)
+    if r and (q := E.now(r)) and q['role'] == 'row':  # in the list of a file manager the whole row is the file
+        ref, b = r, q['bounds']
+        if ok(*p) is not False: return p
     o = w['bounds']; a, z = max(b['x'], o['x']) + 3, min(b['x'] + b['width'], o['x'] + o['width']) - 3; xs = [int(a + (z - a) * k / 24) for k in range(25)] if z > a else []
-    if not WIN and getattr(H.S, 'kit', lambda h: '')(w['hwnd']) == 'GTK':  # GTK 4 tells what lies over an entry, and of the entry itself only its words and pictures: the middle of the widest part that is free
-        for u in (p[1], *(int(b['y'] + b['height'] * k) for k in (.2, .8, .06, .94))):
-            if m := max(re.finditer('-+', ''.join('x-'[ok(x, u) is not False] for x in xs)), key=lambda m: len(m[0]), default=None): return xs[(m.start() + m.end() - 1) // 2], u
-        return p
+    if new:  # GTK 4 tells what lies over an entry, and of the entry itself only its words and pictures: the middle of the widest part that is free. Since 4.2 it tells an entry up to 24 points too far to the left and too high
+        best = 0, p
+        for u in (p[1], *(int(b['y'] + b['height'] * k) for k in (.8, .94, .2, .06))):
+            for m in re.finditer('-+', ''.join('x-'[ok(x, u) is not False] for x in xs)):
+                l, e = xs[m.start()], xs[m.end() - 1]; best = max(best, (len(m[0]), (max((l + e) // 2, min(l + 24, e)), u)), key=lambda k: k[0])
+            if best[0] > 4: break
+        return best[1]
     v = next((x for x in xs if ok(x, p[1])), None)
     if v is None:  # a bar lies over the upper or the lower half of it
         x, y, c, t = seen_of(b, o); return p if WIN or c <= 0 or t <= 0 else next(((h, u) for k in (.2, .8, .06, .94) for u in [int(y + t * k)] for h in (p[0], int(x + c * .2), int(x + c * .8)) if ok(h, u)), p)

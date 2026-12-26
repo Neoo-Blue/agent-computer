@@ -33,10 +33,10 @@ def send(*ev, **k):
 H.send = send; carry_ = H.carry
 def carry(h, a, g, b, *k, **kk):
     told('carry', a, '->', b); r = carry_(h, a, g, b, *k, **kk); told('carried', r); return r
-H.carry = carry; good = all_ = 0; way = sys.argv[1:] or ['zz', 'box']
+H.carry = carry; good = all_ = 0; ICONS = 'icons' in sys.argv; way = ['zz', 'box']
 for i in range(3):
     shutil.rmtree(f, True); (f / 'box').mkdir(parents=True); (f / 'zz').mkdir(); [(f / n).write_text(n) for n in (*(f'f{i:03}.txt' for i in range(300)), 'f777.txt.bak', LONG)]; quiet('open', str(f)); time.sleep(.6)
-    if not i: quiet('key', W, 'ctrl+1'); time.sleep(1.2)
+    if not i: quiet('key', W, 'ctrl+2' if ICONS else 'ctrl+1'); time.sleep(1.2)
     out('##### window', i); inside = lambda: sorted(x.name for d in ('box', 'zz') for x in (f / d).iterdir())
     for to in way:
         for j, n in enumerate(['f299.txt', 'f298.txt', 'f297.txt', 'f296.txt', 'f295.txt', 'f294.txt'] if to == 'zz' else ['f000.txt', 'f001.txt', 'f002.txt', 'f003.txt', 'f004.txt', 'f005.txt']):
