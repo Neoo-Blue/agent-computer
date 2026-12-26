@@ -192,7 +192,8 @@ class Task:
     def holds(s, m, was):
         if m.kind == 'open': return True
         if m.kind == 'window':   # a dialog has to have gone, of any other window it is enough that it is not in front any more
-            here = [w for w in s.windows if alike(m.text, w.title) and w.kind != 'note']; return not any(w.kind == 'dialog' or w is s.front for w in here) if m.no else bool(here) and s.front in here
+            here = [w for w in s.windows if alike(m.text, w.title) and w.kind != 'note']
+            return not any(w.kind == 'dialog' or w is s.front for w in here) if m.no else bool(here) and s.front in here
         if m.kind == 'file': f = s.w.file(m.text); return f is None if m.no else f is not None and f != was['files'].get(m.text)
         if m.kind in ('change', 'stir'): return s.w.changed(s.front, was['look']) != m.no
         if m.kind == 'words': return (any(alike(m.text, x.name) or alike(m.text, x.value, x.role in ('field', 'document', 'cell')) for x in s.things) or bool(s.front and alike(m.text, s.front.title))) != m.no
@@ -397,6 +398,7 @@ class Task:
             words = ' '.join(sought) if sought and now - read > .4 and read < since + .15 and (still > .15 and gone > .3 or still > .1 and told > 0 and s.drawn() or now - max(read, t0) > 1) else ''   # what the program does not tell is read off its picture: when it has come to rest, at once when it tells hardly anything, once a second where nothing ever rests
             full = words or now - told > .25 and told < since + .3 and (still > .12 or gone > .8)   # and while something is just coming up its window is not asked either
             left = s.missing(must, was, full, words); told = s.w.now() if full else told; read = told if words else read
+            if still > LEAST: left = [m for m in left if not (m.kind == 'window' and not m.no and s.front and any(id == s.front.id and alike(m.text, what) for what, (id, _) in s.opened.items()))]   # what was opened under this name is there, and called otherwise: by the folder it shows, by its document
             if not left or still > .35 * least and all(m.kind == 'stir' for m in left): break   # nothing was announced and nothing came of it: a cursor that was at the beginning already. What needs it will tell
             s.surprises(must)
             if still > .3 and (hid := next((n for m in left if not m.no and m.kind not in s.CHEAP and (n := m.text if m.kind == 'words' else m.on.name) and n not in called), None)):   # it may be there, only out of sight: further down, or above when one has scrolled

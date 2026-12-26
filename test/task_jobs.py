@@ -186,7 +186,7 @@ def letter():
     yield f'In Word write a page with the title "{head}" in the style Title, a sentence below it, and a bulleted list with {", ".join(items)}. Save it as {f}'
     def right():
         import zipfile
-        x = zipfile.ZipFile(f).read('word/document.xml').decode(); ps = re.findall(r'<w:p[ >].*?</w:p>', x, re.S); say = lambda p: ''.join(re.findall(r'<w:t[^>]*>([^<]*)', p)); return any('w:val="Title"' in p and say(p) == head for p in ps) and [say(p) for p in ps if '<w:numPr>' in p or 'ListParagraph' in p or 'ListBullet' in p] == list(items)
+        x = zipfile.ZipFile(f).read('word/document.xml').decode(); ps = re.findall(r'<w:p[ >].*?</w:p>', x, re.S); say = lambda p: ''.join(re.findall(r'<w:t[^>]*>([^<]*)', p)); return any('w:val="Title"' in p and say(p) == head for p in ps) and [say(p).casefold() for p in ps if '<w:numPr>' in p or 'ListParagraph' in p or 'ListBullet' in p] == [i.casefold() for i in items]   # Word makes the first letter of a line a capital by itself
     yield until(right)
 @job
 def slides():
