@@ -15,7 +15,7 @@ def until(f, secs=4):
 def check(name, ok, more=''):
     bad.append(name) if not ok else None; print('ok  ' if ok else 'BAD ', name, '' if ok else str(more)[-600:], flush=True)
     if not ok and os.environ.get('PC_PICS'):  # on a computer that nobody can look at: how the screen looked, what was open, and whether something has crashed
-        p = pathlib.Path(os.environ['PC_PICS']); p.mkdir(parents=True, exist_ok=True); s = pc('shot').splitlines()[:1]; s and os.path.exists(s[0]) and shutil.copy(s[0], p / f'{len(bad):02d}-{"-".join(name.split())[:50]}.png')
+        p = pathlib.Path(os.environ['PC_PICS']); p.mkdir(parents=True, exist_ok=True); s = pc('shot').splitlines()[:1]; s and os.path.exists(s[0]) and shutil.copy(s[0], p / f'{len(bad):02d}-{re.sub(r"\W+", "-", name)[:50]}.png')
         w = '' if not WIN else subprocess.run(['wevtutil', 'qe', 'Application', "/q:*[System[Provider[@Name='Application Error'] and TimeCreated[timediff(@SystemTime) <= 120000]]]", '/c:3', '/rd:true', '/f:text'], capture_output=True, encoding='utf-8', errors='replace').stdout
         print('     open:', ' | '.join(l[:70] for l in pc('see').splitlines()), '\n     crashed:', ' '.join(l.strip() for l in w.splitlines() if 'ault' in l)[:400] or 'nothing', flush=True)
     return ok
