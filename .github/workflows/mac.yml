@@ -2,7 +2,7 @@ name: mac
 on: { push: { branches: ["mac-try**"] }, workflow_dispatch: {} }
 jobs:
   try:
-    strategy: { fail-fast: false, matrix: { os: [macos-26], part: [list, list2] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15], part: [list] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     env: { PC: "${{ github.workspace }}/pc", PC_PICS: "${{ github.workspace }}/pics", PYTHONIOENCODING: utf-8, PART: "${{ matrix.part }}" }

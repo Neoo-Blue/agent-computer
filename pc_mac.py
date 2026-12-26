@@ -815,7 +815,7 @@ SUB = {'AXSwitch': 'switch', 'AXToggle': 'switch', 'AXTabButton': 'tab', 'AXOutl
 FOLDS = 'button link menubutton combobox treeitem row option cell column tab checkbox switch'.split()
 NAMES = {'AXCloseButton': 'Close', 'AXMinimizeButton': 'Minimize', 'AXZoomButton': 'Maximize', 'AXFullScreenButton': 'Maximize', 'AXIncrementArrow': 'More', 'AXDecrementArrow': 'Less'}  # what says nothing of itself
 BASE_ = tuple('AX' + n for n in 'Role Subrole Title Description Value Position Size Enabled Focused Selected Expanded Children Identifier PlaceholderValue TitleUIElement Help DOMIdentifier Required ElementBusy'.split())
-PEEKED = {}  # what was already asked on the way, for a moment
+PEEKED = {}  # what was already asked on the way down, for the levels below in the same reading. Whoever asks anew (tops, or a look at one thing alone) gets nothing from it: the list may have moved in between, and a drag took the file that had come to that place
 def raw(e, keep=False):
     if v := PEEKED.pop(e, None):
         if time.monotonic() - v[0] < 1.5:
@@ -874,7 +874,7 @@ def date_words():  # what Safari calls these parts, for each language: {its word
 SOME = 300
 def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
     """What these elements are: [(node or None, [what lies in it])]. A node has the words of pc; what has no size is left out, but for MENUS."""
-    end = time.monotonic() + secs; patience(min(secs, 1.5)); out = []
+    end = time.monotonic() + secs; patience(min(secs, 1.5)); out = []; len(es) == 1 and PEEKED.clear()
     for e in es:
         if time.monotonic() > end: out.append((None, [])); continue
         try: out.append(tell(e, full, menus))
@@ -983,7 +983,7 @@ PAGES = {}  # a window of a program built on Chromium -> the title under which i
 def page_in(e, deep=0):  # a dozen questions
     r = get(e, 'AXRole'); return r == 'AXWebArea' or deep < 15 and r not in ('AXToolbar', 'AXTabGroup', 'AXButton', 'AXTextField', 'AXPopUpButton', 'AXMenuBar') and any(page_in(k, deep + 1) for k in get(e, 'AXChildren') or [])
 def tops(h, secs=2.0):  # the control that is this window, and the menu bar of its program behind it
-    s = win(h)
+    s = win(h); PEEKED.clear()
     if not s: return []
     patience(min(secs, 1.0))
     if h >= BARE: m = get(app(s.pid), 'AXMenuBar'); return [m] if m else []
