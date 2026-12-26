@@ -2230,7 +2230,7 @@ def slid(w, there, name, along=None):  # a view that tells only of what it shows
         def held_in(t):  # what lies in that list, and not in a pane beside it
             j = next((i for i, c in enumerate(t) if its(c) == its(l)), len(t)); return [c for c in t[j + 1:next((i for i in range(j + 1, len(t)) if t[i]['depth'] <= l['depth']), len(t))] if c['role'] in (*ROWS, 'cell') and c.get('name')]
         all_ = l and held_in(t); ones = [c for c in all_ or [] if c.get('ref_id')]; on = E.shelf(ones[0]['ref_id'], next(c['ref_id'] for c in reversed(ones) if c['depth'] == ones[0]['depth'])) if ones else None  # to read only the list is quicker than the whole window each time
-        shown = lambda: {c['name']: c['bounds']['x'] for c in E.inside(on, 1.5, 900) or held_in(tree(w)) if c['role'] in (*ROWS, 'cell') and c.get('name') and x0 <= mid(c)[0] < x1 and y0 <= mid(c)[1] < y1}
+        shown = lambda: {c['name']: (c['bounds']['x'], c['role']) for c in E.inside(on, 1.5, 900) or held_in(tree(w)) if c['role'] in (*ROWS, 'cell') and c.get('name') and x0 <= mid(c)[0] < x1 and y0 <= mid(c)[1] < y1}
         r = sorted((c['bounds']['y'], c['bounds']['y'] + c['bounds']['height']) for c in all_ or []) or [(0, 0)]; hole, last = 0, r[0][1]
         for p, z in r: hole, last = max(hole, p - last), max(last, z)
         if not on or len(now := shown()) < 4 or hole < 2.5 * (r[0][1] - r[0][0]) and last - r[0][0] > .8 * max(l['bounds']['height'], 0 if MAC else bar.get('most') or 0): continue  # it tells everything that is in it, without a hole, so there is nothing to look for
@@ -2248,7 +2248,7 @@ def slid(w, there, name, along=None):  # a view that tells only of what it shows
             if not tidy_ or time.time() > end: break
             v = (low + high) / 2 if along is None else along * high; along = None; was, now = now, to(v, now)
             if got := found(now): return got
-            for k in ([in_order(x) for x in now], [in_order(x) for x in now if now[x] == min(now.values())]):  # in a table only what stands in the first column is in order
+            for k in ([in_order(x) for x in now], [in_order(x) for x in now if now[x] == min(now.values())]):  # in a table only what stands in the first column is in order. GNOME calls the whole row "a.txt. File" and the cell in it "a.txt"
                 up = sorted(k) == k; tidy_ = len(k) > 3 and (up or sorted(k, reverse=True) == k)
                 if tidy_: break
             still = still + 1 if now == was else 0
@@ -2339,7 +2339,7 @@ def button_drawn(w, n, name):  # a menu and a button of the same name, and the b
     if not b.get('width') or not draws_itself(w): return None
     low = b['y'] + b['height'] - w['bounds']['y']; hits = [x for x in reads(w) if same_words(x['name']) == same_words(name) and not x.get('part') and x['at'][1] > low + 6]; return hits[0] if len(hits) == 1 else None
 def locate(app, name, secs, role=None, menus=True):  # the control called NAME in the APP's windows, dialogs and open menus; None if there is none
-    end = time.time() + secs; k = 0; was = one = None; calm = since = t0 = time.time(); unfolded = os.environ.get('PC_HANDS') == 'off'; short_ = lambda x: re.sub(r'\d+', '', str(x))  # numbers that count are no change
+    end = time.time() + secs; k = 0; was = one = None; calm = since = t0 = asked_at = time.time(); unfolded = os.environ.get('PC_HANDS') == 'off'; short_ = lambda x: re.sub(r'\d+', '', str(x))  # numbers that count are no change
     q = clean(name); way = [None]; came_ = [False, 0]; had = None if WIN else {}; draws = only = False; in_menu = ''; pace = Pace(); meant_ = lambda n: not only or clean(n.get('name')).rstrip('.\u2026') == q.split(' > ')[-1].rstrip('.\u2026')
     def on_picture(w, strict=True):  # read what is written there. Where that is the only place a name can be found, it is looked for there first the next time. STRICT: only a line that says just this, as long as it may still be in a folded menu
         try:
@@ -2413,7 +2413,7 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
             if sc > top and meant_(n): found, top, at = n, sc, ws[0]
         if NAT and not WIN and ws and not found and role is None and len(says := [c for c in LOOKED_AT if c.get('ref_id') and c.get('win') and c['role'] in ('textfield', 'document') and not c.get('name') and clean(c.get('value')) == q and 'offscreen' not in (c.get('states') or [])]) == 1: return next(v for v in ws if v['id'] == says[0]['win']), {**says[0], 'name': name}  # a line that says just this, as LibreOffice has a control for each: nobody has to read it from the picture
         if not WIN and k == 0 and ws and secs and top < 2 and (n := further(ws[0], name, role)): return ws[0], n
-        t = time.time(); pace.took(t - begun); drew = False; now = [v['id'] for v in ws], [short_(v['title']) for v in ws], hash(tuple((c['role'], short_(c.get('name'))) for c in LOOKED_AT if c['role'] in PARTS))
+        t = time.time(); asked_at = asked_at if k else t; pace.took(t - begun); drew = False; now = [v['id'] for v in ws], [short_(v['title']) for v in ws], hash(tuple((c['role'], short_(c.get('name'))) for c in LOOKED_AT if c['role'] in PARTS))
         if now != was: was, calm = now, t
         if one != (one := found and (at['id'], found['role'], found.get('name'))): since = t
         if found and (top >= 3 or (t - max(calm, H.LAST[0]) > .4 or t - max(since, H.LAST[0]) > .9 if NAT else k)):  # a name that is only close gets a second look first: the right window may still be opening
@@ -2428,6 +2428,9 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
         if PICKED and not found and ws and ws[0]['id'] == PICKED[0]['id'] and t - max(PICKED[2], t0) > .4 and t - PICKED[2] < 9 and H.LAST[0] <= PICKED[2]:
             v, m, _ = PICKED; PICKED.clear(); now_ = E.now(m['ref_id'])
             if now_ and not {'selected', 'checked'} & set(now_['states']): own_press('click', v, {**m, 'bounds': now_.get('bounds') or m['bounds']}, {}); H.settle(.03, .6); was = None; continue  # the program was busy, and has gone back to the page it had before
+        if NAT and not WIN and secs >= 1 and top < 2 and ws and calm > asked_at and t - max(calm, H.LAST[0]) > .25:  # at the last look that folder was still being read
+            asked_at = t
+            if n := further(ws[0], name, role): return ws[0], n
         if NAT and secs >= 1 and (not found or top < 1.2) and ws and not unfolded and t - max(calm, H.LAST[0]) > .25:
             unfolded = True
             if got := reach(ws[0], name, role): return got

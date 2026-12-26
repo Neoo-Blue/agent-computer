@@ -1280,11 +1280,17 @@ class Older(Cells):  # GNOME's older Files with no more than 300 of them: all ar
 class Many(Older):  # the same with more of them: only those in sight are told, and all of them by name
     def nodes(s): return [c for c in super().nodes() if not c['states']]
     def far(s, h, secs=2.0, want=''): return [{**c, 'role': 'cell', 'cls': '', 'states': ['offscreen'], 'bounds': B(0, 0, 0, 0)} for c in s.rows()]
+class Lines(Folder):  # the list view of GNOME's Files: a row for each file, named with its kind, and its cells in it. Over them the titles of the columns, a row of its own
+    def rows(s): return [dict(ref_id=None, role='row', name='Name Size Modified', value=None, states=[], depth=2, aid=None, available_actions=[], bounds=B(0, 70, 880, 30)), *(x for c in super().rows() for x in ({**c, 'role': 'row', 'name': c['name'] + '. File', 'ref_id': 'r' + c['ref_id']}, {**c, 'bounds': {**c['bounds'], 'width': 500}}, {**c, 'name': '8 bytes', 'ref_id': 's' + c['ref_id'], 'bounds': {**c['bounds'], 'x': 500, 'width': 90}}))]
 class Shifts(Folder):  # the Finder: after every move each of its elements stands for another file
     def rows(s): return [{**c, 'ref_id': f"c{(int(c['ref_id'][1:]) + s.moves) % 20}"} for c in super().rows()]
 class Goes(Cells):  # the same, but all are told, and one out of sight comes into sight on request
     def rows(s): return [{**c, 'ref_id': f"c{(int(c['ref_id'][1:]) + s.moves) % len(s.names)}"} for c in super().rows()]
     def act(s, ref, what, value=None, secs=2.0): y = next((c['bounds']['y'] for c in s.rows() if c['ref_id'] == ref), 0); super().act(ref, what, value); what == 'show' and s.to(s.at + y - 300)
+class Reads(Goes):  # one that is still being read when it is looked at first, as after a change of the view
+    def nodes(s): base = dict(value=None, states=[], aid=None, available_actions=[], depth=1); return [c for c in super().nodes() if not c['states']] if s.there() else [{**base, 'ref_id': 'view', 'role': 'table', 'name': None, 'bounds': B(0, 100, 880, 500)}, {**base, 'ref_id': 'stop', 'role': 'button', 'name': 'Stop', 'bounds': B(800, 560, 60, 30)}]
+    def there(s): s.t0 = getattr(s, 't0', None) or time.time(); return time.time() - s.t0 > .5
+    def far(s, h, secs=2.0, want=''): return [{**c, 'role': 'cell', 'cls': '', 'states': ['offscreen'], 'bounds': B(0, 0, 0, 0)} for c in s.rows()] if s.there() else []
 class Sheet(Cells):  # Calc: only the cells in sight are told. Whichever is asked for by name is there and lies nowhere, and to show it only moves the cursor there. A key makes the sheet follow
     def __init__(s): super().__init__([f'A{i + 1}' for i in range(300)]); s.app, s.cursor = 'libreoffice-calc', 0
     def rows(s): return [{**c, 'bounds': B(0, 0, 0, 0)} if c['states'] else c for c in super().rows()]
@@ -1336,6 +1342,8 @@ if not pc.WIN:
     f = folder(mixed_[:120]); check('where the names are in no order it goes on page by page', finds(f, mixed_[100]), (mixed_[100], True)); f = folder(files_); f.to(900); r = finds(f, 'g777.txt'); check('what is not there is not found, and the view stands where it stood', (r[0], f.at), (None, 900.0)); check('.. and that is seen soon', f.moves < 17, True)
     f = folder(files_); f.to(f.most / 2); r = finds(f, 'f299.txt'), finds(f, 'f000.txt'); f.to(f.most / 2); r += finds(f, 'f290.txt'), finds(f, 'f298.txt'); check('the last file and the first, also when the bar stands in the middle already', r, (('f299.txt', True), ('f000.txt', True), ('f290.txt', True), ('f298.txt', True)))
     f = folder([*(f'z{i:02}' for i in range(40)), *files_]); r = finds(f, 'z31'), finds(f, 'f222.txt'); check('folders stand before the files, in an order of their own, and may go on beyond the first page', r, (('z31', True), ('f222.txt', True)))
+    f = folder(files_, Lines(files_)); r = finds(f, 'f199.txt'), finds(f, 'f011.txt'); check('the list view of the same, where a row is called "f199.txt. File" and has cells of its own: by halves too', (r, f.moves < 13), ((("f199.txt", True), ("f011.txt", True)), True))
+    if not pc.MAC: f = folder(files_, Reads(files_)); check('a folder that is still being read at the first look is asked once more when it is there', finds(f, 'f199.txt'), ('f199.txt', True))
     for kind_ in (Shifts, Goes): f = folder(files_, kind_(files_)); r = [step(*x)[:2] for x in (('click', 'crowd', 'f299.txt'), ('click', 'crowd', 'f003.txt'), ('click', 'crowd', 'f150.txt'), ('drag', 'crowd', 'f299.txt', 'f290.txt'))]; check('a list that uses its elements again for other files whenever it moves: the name counts, not the reference', (r, [x for x in f.did if isinstance(x, tuple) or 'click' in x]), (['ok'] * 4, ['click f299.txt', 'click f003.txt', 'click f150.txt', ('f299.txt', 'f290.txt')]))
     f = folder(['box', *files_]); r = step('drag', 'crowd', 'f250.txt', 'box'); check('two that are never in sight together: nothing is carried, and that is said', (r[:4], 'never in sight together' in r, [x for x in f.did if isinstance(x, tuple)]), ('STOP', True, []))
     r = step('drag', 'crowd', 'f003.txt', 'box'); check('two that are: the right one goes to the right place', (r[:2], [x for x in f.did if isinstance(x, tuple)]), ('ok', [('f003.txt', 'box')]))
