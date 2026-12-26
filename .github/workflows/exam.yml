@@ -15,20 +15,15 @@ jobs:
       - name: the released pc, with its own installer
         shell: powershell
         run: irm https://github.com/Neoo-Blue/agent-computer/releases/download/v0.3.0/install.ps1 | iex
-      - name: a door for the computer where somebody is signed in
+      - name: a line to the computer where somebody is signed in
         shell: powershell
+        env: { EXAM_DOOR: "${{ secrets.EXAM_DOOR }}-${{ matrix.n }}" }
         run: |
           New-Item -ItemType Directory -Force C:\exam\bin | Out-Null; Copy-Item exam\exam C:\exam\src -Recurse; Copy-Item core C:\exam\core -Recurse
           $uv = "$HOME\.pc\bin\uv.exe"; & $uv venv -q --python 3.12 C:\exam\py; & $uv pip install -q --python C:\exam\py\Scripts\python.exe websockets pillow numpy openpyxl python-docx python-pptx pypdf odfpy C:\exam\src
-          Copy-Item C:\exam\py\Scripts\claude.exe C:\exam\bin\claude.exe
-          Invoke-WebRequest -UseBasicParsing https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe -OutFile C:\exam\bin\cloudflared.exe
-          $env:Path = "C:\exam\bin;$HOME\.pc\bin;" + $env:Path; $env:FAR_PORT = '8766'
-          Start-Process -WindowStyle Hidden C:\exam\py\Scripts\python.exe -ArgumentList '-u','C:\exam\src\far.py','8765','14b4bf473dabaf6d84d784e034dc39f1a07abe6903d3c3d6d782094c8f8947ed' -RedirectStandardOutput C:\exam\far.log -RedirectStandardError C:\exam\far.err
-          Start-Process -WindowStyle Hidden C:\exam\bin\cloudflared.exe -ArgumentList 'tunnel','--no-autoupdate','--url','http://127.0.0.1:8765' -RedirectStandardOutput C:\exam\tunnel.out -RedirectStandardError C:\exam\tunnel.log
-          foreach ($i in 1..60) { $m = Select-String -Path C:\exam\tunnel.log -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' -ErrorAction SilentlyContinue; if ($m) { break }; Start-Sleep 1 }
-          $m[0].Matches[0].Value | Set-Content C:\exam\door.txt; git -C core rev-parse HEAD
-      - uses: actions/upload-artifact@v4
-        with: { name: "door-${{ matrix.n }}", path: C:\exam\door.txt }
+          Copy-Item C:\exam\py\Scripts\claude.exe C:\exam\bin\claude.exe; $env:Path = "C:\exam\bin;$HOME\.pc\bin;" + $env:Path; $env:FAR_PORT = '8766'
+          Start-Process -WindowStyle Hidden C:\exam\py\Scripts\python.exe -ArgumentList '-u','C:\exam\src\far.py','8766','14b4bf473dabaf6d84d784e034dc39f1a07abe6903d3c3d6d782094c8f8947ed' -RedirectStandardOutput C:\exam\far.log -RedirectStandardError C:\exam\far.err
+          Start-Sleep 5; git -C core rev-parse HEAD; (Get-Content C:\exam\far.log).Count
       - name: open until the exam is over
         shell: powershell
-        run: foreach ($i in 1..2000) { if (Test-Path C:\exam\done) { break }; Start-Sleep 10 }; Get-Content C:\exam\far.err -Tail 5 -ErrorAction SilentlyContinue
+        run: foreach ($i in 1..2000) { if (Test-Path C:\exam\done) { break }; Start-Sleep 10 }

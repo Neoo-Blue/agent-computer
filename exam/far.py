@@ -1,5 +1,5 @@
-"""The end on the computer of the exam. One door for the computer where somebody is signed in: a WebSocket behind a tunnel. Who does not know the word whose SHA-256 stands in DOOR is sent away.
-far.py PORT DOOR    Nothing here knows a sign-in: Claude Code is asked for on the other end (standin.py)."""
+"""The end on the computer of the exam: connects outwards to a meeting point (EXAM_DOOR, its address), and does what the computer says where somebody is signed in. Who does not know the word whose SHA-256 is DOOR is not listened to.
+far.py PORT DOOR    PORT: where the stand-ins of Claude Code (standin.py) report. Nothing here knows a sign-in."""
 import asyncio, base64, hashlib, hmac, itertools, json, os, pathlib, socket, subprocess, sys, threading, time
 import websockets
 from link import Link
@@ -44,15 +44,16 @@ def standin(c):  # what a stand-in says goes to the other end, and what comes fr
     except (OSError, ValueError): pass
     L.send({'id': i, 'gone': 1}); note(i, 'has gone'); C.pop(i, None); c.close()
 def door():
-    s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(('127.0.0.1', PORT + 1)); s.listen(20)
+    s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(('127.0.0.1', PORT)); s.listen(20)
     while True: threading.Thread(target=standin, args=(s.accept()[0],), daemon=True).start()
-async def came(ws):
-    try: word = json.loads(await asyncio.wait_for(ws.recv(), 10)).get('word', '')
-    except Exception: return
-    if not hmac.compare_digest(hashlib.sha256(word.encode()).hexdigest(), DOOR): note('somebody without the word'); await ws.close(); return
-    if L.ws: await L.ws.close()
-    note('the other end is here'); await L.serve(ws); note('the other end has gone')
 async def main():
-    L.loop = asyncio.get_running_loop(); L.wake = asyncio.Event(); threading.Thread(target=door, daemon=True).start()
-    async with websockets.serve(came, '127.0.0.1', PORT, max_size=2 ** 25, compression=None, ping_interval=15, ping_timeout=40): note('stands'); await asyncio.Future()
+    L.loop = asyncio.get_running_loop(); L.wake = asyncio.Event(); threading.Thread(target=door, daemon=True).start(); note('stands')
+    while True:
+        try:
+            async with websockets.connect(os.environ['EXAM_DOOR'], max_size=2 ** 25, compression=None, ping_interval=15, ping_timeout=40, open_timeout=20) as ws:
+                word = json.loads(await ws.recv()).get('word', '')
+                if hmac.compare_digest(hashlib.sha256(word.encode()).hexdigest(), DOOR): note('the other end is here'); await L.serve(ws)
+                else: note('somebody without the word'); await asyncio.sleep(5)
+        except Exception as x: note('the line is gone:', type(x).__name__)
+        await asyncio.sleep(1)
 asyncio.run(main())
