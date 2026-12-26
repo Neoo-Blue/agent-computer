@@ -17,7 +17,7 @@ FOUR = tree((0, 'window', 'Text Editor'), (1, 'button', 'Open'), (2, 'button', '
 THREE = tree((0, 'window', 'gedit'), (1, 'switch', 'Menu'), (1, 'group', ''), (2, 'button', 'New Window'), (2, 'button', 'View'), (1, 'button', 'New tab (Ctrl+T)'))
 S = types.ModuleType('stand_in'); S.T = FOUR; S.FOLDS = {3: 5}
 S.there = lambda h: True; S.shift = lambda h: (0, 0); S.folds = lambda h, es: {e: m for e, m in S.FOLDS.items() if e in es}
-S.look = lambda es, *a, **k: [({'role': S.T[e][0], 'name': S.T[e][1], 'states': [], 'bounds': {'x': 0, 'y': 9 * e, 'width': 90, 'height': 9}, 'available_actions': [], 'value': None, 'cls': '0'}, S.T[e][2]) for e in es]; S.gtk4 = lambda e: False; S.kit = lambda h: 'GTK'; S.in_bar = lambda e: e == 7
+S.look = lambda es, *a, **k: [({'role': S.T[e][0], 'name': S.T[e][1], 'states': [], 'bounds': {'x': 0, 'y': 9 * e, 'width': 90, 'height': 9}, 'available_actions': [], 'value': None, 'cls': '0', 'n': len(S.T[e][2])}, S.T[e][2]) for e in es]; S.gtk4 = lambda e: False; S.kit = lambda h: 'GTK'; S.in_bar = lambda e: e == 7
 sys.modules['pc_mac'] = sys.modules['pc_linux'] = S; import pc_eyes_else as E
 def buttons(t): return [E._finish({'role': r, 'name': n or 'View', 'states': [], 'bounds': {'x': 0, 'y': 0, 'width': 30, 'height': 30}, 'ref_id': E._ref(e, 1)}, True) for e, (r, n, _) in t.items() if r in ('button', 'switch')]
 got = E.behind(1, buttons(FOUR)); rows = [(n['name'], n['keys'], up) for n, up in got[0][1]] if got else []
@@ -32,6 +32,13 @@ S.gtk4 = lambda e: True; n = one('option', None); E._whole(3, n, {4: one('group'
 S.T, S.FOLDS = tree((0, 'window', 'Settings'), (1, 'switch', 'Blank'), (2, 'group', ''), (3, 'switch', 'Blank'), (1, 'switch', 'Delay'), (2, 'switch', 'Other')), {}; r = [n['name'] for n in E._walk([0], 1, 99, E.time.monotonic() + 9) if n['role'] == 'switch']; check('a switch in a line that is a switch of that name counts once', r == ['Blank', 'Delay', 'Other'], str(r))
 S.T = tree((0, 'window', 'Files'), (1, 'table', 'List View'), (2, 'cell', ''), (3, 'cell', ''), (3, 'cell', 'box'), (2, 'cell', '7 items')); r = [n['name'] for n in E._walk([0], 1, 99, E.time.monotonic() + 9) if n['role'] == 'cell'], E.now(E._ref(2, 1))['name']; check('a cell of a picture and a word goes by the word, also when it is asked alone: else nobody would know it again while its list slides', r == (['box', '7 items'], 'box'), str(r))
 S.T = tree((0, 'window', 'Firefox'), (1, 'combobox', ''), (2, 'menu', 'Choose'), (3, 'menuitem', 'Climbing'), (1, 'list', ''), (2, 'menu', 'Far'), (3, 'menuitem', 'Away')); r = [n['name'] for n in E._walk([0], 1, 99, E.time.monotonic() + 9, menus=[(0, 18, 90, 9)]) if n['role'] == 'menuitem']; check('the open list of a page in Firefox hangs below a combobox of the browser', r == ['Climbing'], str(r))
+S.T = tree((0, 'window', 'GIMP'), (1, 'group', ''), (2, 'group', ''), (3, 'switch', ''), (1, 'group', ''), (2, 'switch', ''), (2, 'switch', ''), (1, 'group', ''), (2, 'switch', 'Clone Stamp'), (1, 'button', '')); S.headed = lambda t: t.partition('\n')[::2]
+told = {1: 'Paths Tool: Create and edit paths', 4: 'Undo the last action', 7: 'Clone Stamp\nShortcut key: L\n\nCtrl-left click to set origin, left click to paint.'}; S.remarks = lambda es: [told.get(e, '') for e in es]
+r = [[(n['name'], n.get('keys'), n.get('says')) for n in E._walk([0], 1, 99, E.time.monotonic() + 9, full) if n['role'] in ('switch', 'button')] for full in (True, False)], E.now(E._ref(3, 1))['name']; del S.remarks
+check('a tool goes by what explains it on the thing around its button, with its keys and its use: GIMP, Gnumeric, Pinta', r == ([[('Paths Tool', None, 'Create and edit paths'), ('Undo the last action', None, None), ('Undo the last action, more', None, None), ('Clone Stamp', 'L', 'Ctrl-left click to set origin, left click to paint'), ('', None, None)],
+    [('Paths Tool', None, None), ('Undo the last action', None, None), ('Undo the last action, more', None, None), ('Clone Stamp', None, None), ('', None, None)]], 'Paths Tool'), str(r))
+r = [m and (m[1] or m[2]) for m in map(E.KEY_TOLD.search, ('Create circles, ellipses, and arcs (E)', 'Zoom in or out (F3, Z)', 'Toggle snapping on/off (%)', 'Create a new document (Ctrl+N)', 'Rotate selection 90° (Ctrl+[)', 'Raise selection one step (Page Up)', 'Insert a formula (fx) here', 'Height (px)', 'Change the item grouping (hold down Option)'))]
+check('.. and which keys an explanation names', r == ['E', 'F3', '%', 'Ctrl+N', 'Ctrl+[', 'Page Up', None, None, None], str(r))
 at = lambda r, n, x, y, w, h, **more: one(r, n, bounds={'x': x, 'y': y, 'width': w, 'height': h}, **more); got = {1: at('statictext', 'Waveform:', 60, 50, 60, 20), 2: at('combobox', 'Waveform:', 130, 48, 90, 24, by=1), 3: at('statictext', 'Frequency (Hz):', 20, 90, 100, 20), 4: at('textfield', 'Waveform:', 130, 88, 90, 24, by=1), 5: at('textfield', 'Waveform:', 60, 120, 60, 24, by=1), 6: at('textfield', 'Waveform:', 330, 160, 60, 24, by=1)}
 [E._called(n, got) for n in got.values() if 'by' in n]; r = [got[i]['name'] for i in (2, 4, 5, 6)]; check('a field that is said to belong to the words of another row goes by those right before it, one below its words or without any keeps its name', r == ['Waveform:', 'Frequency (Hz):', 'Waveform:', 'Waveform:'], str(r))
 r = [E.in_bar(E._ref(7, 1)), E.in_bar(E._ref(8, 1))]; S.kit = lambda h: 'Gecko'; r.append(E.in_bar(E._ref(7, 1))); check('a field in a bar with tools, but not the one for the address of a browser', r == [True, False, False], str(r))
@@ -48,10 +55,12 @@ W = lambda h, kind, *box: types.SimpleNamespace(h=h, kind=kind, pid=7, box=box, 
 S.stack = lambda: [W(5, 'menu', 40, 100, 200, 90), W(6, 'menu', 60, 300, 90, 20), W(1, 'window', 0, 0, 600, 200), W(8, 'hint', 0, 0, 9, 9)]; S.tops = lambda h, *a: [0] if h == 1 else []; S.owner = lambda h: 1; S.mute = lambda h: h == 6
 rows = [at('window', 'Kate', 0, 0, 600, 200, up=None), at('group', None, 0, 0, 600, 200, up=0), at('menuitem', 'File', 45, 102, 40, 20, up=1), at('menu', None, 40, 100, 200, 90, up=2), at('menuitem', 'New', 42, 104, 190, 24, up=3), at('menuitem', 'Quit', 42, 130, 190, 24, up=3, states=['offscreen']), at('button', 'Output', 50, 160, 60, 20, up=1)]
 E._walk = lambda *a, **k: E.Nodes(dict(n) for n in rows); got = E._menu(5, S.stack()[0], 99, E.time.monotonic() + 9, False); E._walk = real[0]; check('of what lies under an open menu nothing counts as its own, and its own is in sight, also where GTK 2 calls it hidden', [(n['name'], n['states']) for n in got] == [(None, []), ('New', []), ('Quit', [])], str([(n['role'], n['name'], n['states']) for n in got]))
-check('a hint that the desktop takes for a menu is a hint', (E.popups(7), E.hints(7)) == ([5], [6, 8]), str((E.popups(7), E.hints(7)))); del S.mute
+check('a hint that the desktop takes for a menu is a hint', (E.popups(7), E.hints(7)) == ([5], [6, 8]), str((E.popups(7), E.hints(7))))
+S.win = lambda h: next(s for s in S.stack() if s.h == h); S.mute = lambda h: not E._menu(h, S.win(h), 99, E.time.monotonic() + 9, False); got = [len(E.tree(h)) for h in (6, 8)]; check('whoever looks for entries to find out whether it is only an explanation gets an answer, and does not ask himself again and again', got == [0, 0], str(got)); del S.mute, S.win
 
 S.NAME, S.SENT, S.KNOWN, S.code, S.leave = 'mac', [0], [], lambda n: None, lambda: None
 import pc_hands_else as HE, time  # a whole path in the window for saving of a Mac
+pressed = HE.press
 S.opening = lambda h, name='': None; HE.MAC, HE.S, keys, at, text = True, S, [], ['name', 1], {'name': 'photo', 'folder': '/old'}; HE.stuck = lambda h: False; HE.time = types.SimpleNamespace(monotonic=lambda: time.monotonic() * 60, sleep=lambda s: time.sleep(s / 60), time=time.time)
 S.win = lambda h: types.SimpleNamespace(kind=h); told = []; S.write = lambda t, *a: told.append(t); HE.is_front = lambda h: True; HE.locked = lambda: False; HE.shut = lambda *a: None; HE.loose = lambda: []; HE.send = lambda *a: None
 def in_line(): told.append('?'); r = said.pop(0); return r
@@ -66,7 +75,7 @@ def ripe(h):
     told.append(h); r = said.pop(0)
     if r: raise r
     return r is not False
-S.ripe = ripe; S.SENT[0] = HE.time.monotonic(); said = [False, TimeoutError('busy'), False, None, False]; HE.ripen('dialog'); n = len(told); HE.ripen('window'); m = len(told); S.SENT[0] -= 9; HE.ripen('dialog')
+S.ripe = ripe; S.SENT[0] = HE.time.monotonic() + 5; said = [False, TimeoutError('busy'), False, None, False]; HE.ripen('dialog'); n = len(told); HE.ripen('window'); m = len(told); S.SENT[0] -= 9; HE.ripen('dialog')
 check('return waits behind a name until the button it presses is switched on. Not elsewhere than in a dialog, and not when nothing was typed just now', (n, m, len(told)) == (4, 4, 4), str((n, m, len(told)))); del S.ripe
 def press(h, k):
     keys.append(k)
@@ -97,6 +106,13 @@ def none(path):
 def saves(path): F.keys.clear(); r = HE.insert(1, path); return r, F.folder, F.name, F.at, F.keys[:]
 got = saves(d + '/new.txt'), saves(d + '/other.txt'), saves('milk'), none('/no/such/x.txt'); F.at = 'list'; got += saves(d + '/x.txt'),
 check('a whole path typed into the window through which programs save since GNOME 47: the name, then the folder, and the cursor is back at the name', got[:3] == ((True, d, 'new.txt', 'name', ['ctrl+l', 'ctrl+l', 'return']), (True, d, 'other.txt', 'name', ['ctrl+l', 'ctrl+l']), (None, d, 'other.txt', 'name', [])) and got[3] == 'no folder' and got[4][0] is None, str(got))
+had = HE.combo, HE.front, HE.paints, HE.ripen, HE.send, S.win, HE.key; HE.combo, HE.front, HE.paints, HE.ripen, HE.key = lambda c: ([], c), lambda h, *a: h, lambda h: False, lambda h: None, lambda v, up: up or v; S.win = lambda h: types.SimpleNamespace(kind='dialog', app='nautilus')
+def chooses(path, name):  # GNOME's Files as the window for opening: return goes to the file and marks it, and only a second one takes it. A folder is only opened
+    has = [{'role': 'textfield', 'value': str(path), 'hwnd': 1}]; sys.modules['pc_eyes_else'] = types.SimpleNamespace(focused=lambda: has[0]); sent = []
+    def send(*its): sent.extend(x for x in its if x == 'return'); has[0] = {'role': 'cell', 'name': name, 'hwnd': 1}
+    HE.send = send; pressed(1, 'return'); return len(sent)
+f_.write_text('x'); got = chooses(f_, f_.name + '. File'), chooses(f_, 'another.txt'), chooses(d, 'x'), chooses('milk', 'milk'); f_.unlink(); check('a path typed into the window in which GNOME asks for a file: one return takes that file, never another one, and a folder is only opened', got == (2, 1, 1, 1), str(got))
+HE.combo, HE.front, HE.paints, HE.ripen, HE.send, S.win, HE.key = had
 del sys.modules['pc_eyes_else'], S.for_name, S.in_line; HE.MAC = True
 
 s = importlib.util.spec_from_file_location('pc', str(root / 'pc.py')); pc = importlib.util.module_from_spec(s); s.loader.exec_module(pc)
