@@ -3886,9 +3886,6 @@ def lost_key(w):  # has the last shortcut done nothing at all, though there was 
     except Fail: return False
 def latin_off():  # the input method that was shut for the keys is open again. A program of this agent that goes on by itself may still need it shut
     on = next((j.lane for j in going() if j.alive and j.lane is not L.me()), None) if GOING else None; H.opened(of=L.me(), to=on)
-def only_shown(w):  # since GNOME 47 the window in which a program asks for a file is that of GNOME's Files. A path typed there and the return key only go to that file and mark it. Its name, when such a path stands in the field
-    if WIN or MAC or short(w) != 'nautilus' or not a_dialog(w): return ''
-    n = E.focused() or {}; f = str(n.get('value') or ''); return os.path.basename(f) if n.get('role') == 'textfield' and f[:1] == '/' and os.path.isfile(f) else ''
 def one_key(w, k, again=False):
     kept = not WIN and not again and H.to_desktop(k)  # then the command that these keys stand for is pressed by its name
     if kept and not a_dialog(w) and (n := next((x for x in map_of(key_of(w)).get('items', {}).values() if x[3] and H.among(k, [x[3]])), None)): return re.sub(r' \((it says|found by) [^)]*\)', '', press('click', w['id'], ' > '.join([*(s for s, _ in n[2]), n[0]]), 3)[0]) + f' (by its name, "{n[0]}": the desktop keeps {k} for itself)'
@@ -3898,7 +3895,7 @@ def one_key(w, k, again=False):
     if ONCE_MORE(k.lower()) and not again and in_view(w):
         try: SHOT[:] = w['id'], look(w)  # what it looked like before: whether a shortcut has done anything can be seen from that
         except Fail: pass
-    LAST_KEY[:] = time.time(), k.lower(), was_; marked_ = k.lower() in ('return', 'enter') and only_shown(w)
+    LAST_KEY[:] = time.time(), k.lower(), was_
     if k.lower() in ('escape', 'esc'):  # what it closes takes a moment to go, and only then gives the cursor back. Whoever types on at once types into the thing that is closing
         spot_ = lambda: (H.U.GetForegroundWindow(), H.focus().focus, H.focus().flags & 28); was = spot_(); calm_ = H.cls(g).lower().startswith(('_wwg', 'excel7', 'mdiclass', 'paneclassdc')) and not E.popups(w['pid']); H.press(w['hwnd'], 'escape'); end = time.time() + (.05 if calm_ else .35)  # with the cursor in the document itself, and no menu or list hanging out of it, nothing can close and hand it back
         calm = H.Calm()
@@ -3913,10 +3910,6 @@ def one_key(w, k, again=False):
         end = time.time() + .5
         while (now := H.mark(g)) == was_ and H.focus().focus == g and time.time() < end: time.sleep(.004)
         if now == was_ and H.focus().focus == g and not again and (k.lower() != 'backspace' or was_[1]): one_key(w, k, True)
-    end = time.time() + 2.5
-    while marked_ and time.time() < end:  # and once more, as soon as it is marked
-        if (n := E.focused() or {}).get('name') == marked_ and n.get('role') != 'textfield': H.press(w['hwnd'], 'return'); break
-        nap(.03, True)
     return f'ok, but the desktop keeps {k} for itself, and {short(w)} has not seen it' if kept else None
 POPS = {}  # menus and other small windows on top of a program, and when each was first seen
 def pops(pid):
@@ -4468,7 +4461,6 @@ def ready_for(w):  # a window for saving looks first whether there is such a fol
         if not b or any('disabled' not in c['states'] for c in b): return
         nap(.03)
 WRITTEN = TMP / 'written.json'  # the files that pc save has written, and when: over these it may write again
-NO_PATH = set()  # programs whose window for saving takes no path in the field for the name
 def saved(app, path, over=''):  # the document goes into this file: the command for it, the entry in the list of kinds, the name, and what is asked after that. pc_save.py knows what each window wants
     import pc_save as V
     f = pathlib.Path(path).expanduser(); f = f if f.is_absolute() else pathlib.Path.cwd() / f; e = f.suffix[1:].lower(); own = load(WRITTEN, {}); was = f.stat() if f.exists() else None; lost = []; part = []; aside = []
@@ -4481,20 +4473,6 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
         if not WIN: return [x['name'] for x in E.entries(c['ref_id'])]
         try: chosen(v, c, '\u2400', '')
         except Fail as x: return str(x).partition('It has: ')[2].split(' | ') if 'It has: ' in str(x) else []
-    def led(v, c):  # GNOME Files, whose window for saving all programs get since GNOME 47, takes no path in the field for the name: a person goes to the folder first, by ctrl+l. The name goes in before that, for its field is shut as soon as the cursor leaves it. It is there when the bar with that second field shows something else than before: another folder, and a way back
-        typing(v['id'], f.name, c.get('name') or None); to = os.path.normpath(f.parent); first = controls(v); end = time.time() + 9; keyed = put_ = went = low = 0
-        bar = lambda cs: [(x['role'], x.get('name'), 'disabled' in (x.get('states') or [])) for x in cs if x['role'] in ('button', 'textfield') and x['bounds']['y'] < low]
-        while time.time() < end:
-            n = E.focused() or {}; there = n.get('role') == 'textfield' and n.get('name') != c.get('name')
-            if went and not there and (now := bar(controls(v))) != bar(first) and not any(x[0] == 'textfield' for x in now): return ''
-            if there and not went:
-                low = n['bounds']['y'] + n['bounds']['height']
-                if n.get('value') != to: E.act(n['ref_id'], 'set', to); put_ = 1
-                elif put_: H.press(v['hwnd'], 'return'); went = 1
-                else: return ''  # it shows that folder already
-            elif not went and time.time() - keyed > 1: H.press(v['hwnd'], 'ctrl+l'); keyed = time.time()
-            nap(.03, True)
-        raise Fail(f'"{v["title"]}" takes only a name, and did not go to the folder {to}. Nothing was saved', sent=True)
     def named(v, cs, c):  # the kind first: many a list puts its own ending behind the name. What stands in the way of it, or ''
         for x in cs:
             if not V.list_of_kinds(x) or V.fits(x.get('value') or x.get('name'), e): continue
@@ -4507,7 +4485,6 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
             H.settle(.05, .6)
         if (x := V.only_writes(cs, c)) and x != e: return f'it writes only .{x}'
         d = V.folder_for(cs, c)
-        if short(v) in NO_PATH: return led(v, c)
         for _ in range(3):  # until it stands there: the window of KDE puts its own proposal back into the field once it has read the folder
             if d: typing(v['id'], str(f.parent), d['name']); H.settle(.03, .3)
             typing(v['id'], f.name if d else str(f), c.get('name') or None); H.settle(.03, .3); nap(.06)
@@ -4517,7 +4494,8 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
                 while no_ := not d and gtk4(v) and V.refused(its):  # its button comes on a moment after the name
                     if time.time() - t > .5: break
                     nap(.04); its = controls(v)
-                no_ and NO_PATH.add(short(v)); return led(v, c) if no_ else ''
+                if no_: raise Fail(f'"{v["title"]}" does not take the name "{now.get("value")}": its button stays off. Nothing was saved', sent=True)
+                return ''
         raise Fail(f'the name does not stay in the field "{c.get("name")}" of "{v["title"]}": "{str(now.get("value"))[:80]}" stands there again. Nothing was saved', sent=True)
     def through(had, way, still=0):  # STILL: no window is on its way, 2: the command has changed nothing at all. from the window for the name to the file. '' when it is written, else why this command was not the right one
         given = {}; page = None; t1 = time.time(); end = t1 + 25; begun = False; was_ = {}; seen_ = set(); there_ = lambda cs: any(V.THERE.search(str(c.get('name') or '')) for c in cs)
