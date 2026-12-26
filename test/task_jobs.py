@@ -191,6 +191,10 @@ def shut(had):   # only what has come up since: closed as a person closes it, wh
             r = subprocess.run([*PC, 'close', i, 'discard'], capture_output=True, encoding='utf-8', errors='replace', timeout=40)
             if i in windows(): print(f'     still open: {i} {w["title"]!r}: {(r.stdout + r.stderr).strip()[:200]}', flush=True)
 def do(sentence):
+    """(seconds, what it said, what a watch saw from the outside)"""
+    from task_watch import Watch
+    w = Watch(); secs, said = done(sentence); return secs, said, w.stop()
+def done(sentence):
     t = time.perf_counter()
     if OLD: r = subprocess.run(['claude', '-p', sentence, '--model', 'opus', '--effort', 'low', '--allowedTools', 'Bash(pc *)', 'Skill', '--permission-prompts', 'none', '--no-session-persistence'], capture_output=True, encoding='utf-8', errors='replace', timeout=420, env={k: v for k, v in os.environ.items() if not k.startswith(('CLAUDE', 'ANTHROPIC'))}, stdin=subprocess.DEVNULL)
     else:
@@ -206,8 +210,8 @@ if __name__ == '__main__':
         if ARGS and name not in ARGS: continue
         for ROUND[0] in range(2 if TWICE else 1):
             had = windows(); g = f(); s = next(g)
-            try: secs, said = do(s); right = bool(next(g)); next(g, None)
-            except subprocess.TimeoutExpired: secs, said, right = 420, 'time is up', False
+            try: secs, said, seen = do(s); right = bool(next(g)); next(g, None)
+            except subprocess.TimeoutExpired: secs, said, seen, right = 420, 'time is up', {}, False
             bad += not right; rows.append((name, ROUND[0] + 1, right, secs)); print(f'{"PASS" if right else "FAIL"} {name} {"again " if ROUND[0] else ""}{secs:.1f} s', flush=True); tail = [l for l in said.strip().split('\n') if l.strip()]
-            print('     ' + '\n     '.join(l[:230] for l in (tail[-2:] if right or '--show' in sys.argv else tail[-40:])), flush=True); shut(had)
+            print('     ' + '\n     '.join(l[:230] for l in (tail[-2:] if right or '--show' in sys.argv else tail[-40:])), flush=True); seen and print('     from the outside: the first movement after {first} s, the longest standstill {longest} s (at {at}), nothing moved in {still:.0%} of the time'.format(**seen), flush=True); shut(had)
     print(f'{len(rows) - bad} of {len(rows)} right, {sum(r[3] for r in rows):.0f} s'); sys.exit(bool(bad))
