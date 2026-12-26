@@ -8,6 +8,6 @@ e0555563803ede22127e0bd041c3e4e6f1b5cf7b9f5653dbbe7fd7bf83e34999  BRIEF.md
 f16861295002736bd20c61b1e73b59fdb04fc9596b72c727bb301b83fa90f9ce  near.py
 3e3249b15f158f6cba16baa41c61a93bd331ab1bff44a71bf9158fd888a1a04f  standin.py
 
-Change 1, 2026-12-26 23:52 UTC, after the first 12 of 120 runs: exam.py is now
+Change 1, 2026-12-26 23:44 UTC, after the first 12 of 120 runs: exam.py is now
 eebd8f6b97ea562c5844bc0c067096054d15423392726d7aac8eaf973a5adf0c  exam.py
 The exam had stopped by itself between run 12 and run 13: the folders could not be emptied, because the background program of the released version still held a document of the run before. Both ways' backgrounds are now ended before the folders are emptied (until now only after it), and a file that is still held is tried again for up to 30 seconds. Nothing else is changed: not the jobs, not the checks, not the limits, not the order. The 12 results from before stay as they are, and the exam goes on with run 13.
