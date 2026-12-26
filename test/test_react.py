@@ -1,0 +1,90 @@
+"""The small programs of the model: they see and press, and can do nothing else. Nothing is opened, nothing is pressed."""
+import pathlib, sys, time; sys.stdout.reconfigure(encoding='utf-8')
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent)); import numpy as np, pc_react as R
+bad = []
+def check(what, ok, more=''): (ok or bad.append(what)); print('ok   ' if ok else 'WRONG', what, '' if ok else more)
+WORDS = ('blobs', 'moving', 'at', 'now', 'hold', 'free', 'press', 'say', 'stop', 'steer', 'to', 'click', 'number')
+def refused(code, why):
+    try: R.Program(code, WORDS); check('refused: ' + code[:60], False, 'taken')
+    except R.Unclear as e: check('refused: ' + code[:60], why in str(e), str(e))
+for code, why in (('import os', 'import'), ('open("x")', 'no open()'), ('blobs.__class__', '.__class__'), ('x = ().__class__', '.__class__'), ('def f(): pass', 'functiondef'), ('eval("1")', 'no eval()'), ('__import__("os")', 'there is no __import__()'), ('_x = 1', 'no names with _'),
+                  ('class A: pass', 'classdef'), ('x = blobs\nx(1)', 'no x()'), ('for b in blobs((1,2,3)): b.x = 4', 'things have no'), ('(lambda: 1)()', 'there is no'), ('x = "{0.__class__}".format(1)', '.format()'), ('x = [].__init__()', '__init__'), ('x = blobs.append', 'things have no .append'), ('with 1: pass', 'with'), ('try:\n  x=1\nexcept: pass', 'try'), ('', 'empty'), ('if x', 'line 1')): refused(code, why)
+p = R.Program('once: n = 0\nonce:\n    seen = []\n    big = 5\nn = n + 1\nif n > 2 and big == 5:\n    say(f"round {n:.0f}")', WORDS); said = []
+for _ in range(4): p.step(dict(say=said.append))
+check('names keep their value from one picture to the next', said == ['round 3', 'round 4'], str(said))
+p = R.Program('say((3 * 3 + 16) ** .5)', WORDS); said = []; p.step(dict(say=said.append)); check('a root and a square are allowed', said == [5.0], str(said)); p = R.Program('n = 3\nn **= 2\nsay(.5 ** n + 2 ** (n - 8))', WORDS); said = []; p.step(dict(say=said.append)); check('and any power that stays small', said == [2.001953125], str(said))
+p = R.Program('once: q = [(0, 0)]\nseen = {(0, 0)}\nn = 0\nway = [(0, 0)]\nwhile way:\n    x, y = way.pop(0)\n    n = n + 1\n    if n > 40: break\n    for a, b in ((1, 0), (0, 1)):\n        c = (x + a, y + b)\n        if c not in seen and c[0] < 5 and c[1] < 5:\n            seen.add(c)\n            way.append(c)\nsay(len(seen))', WORDS); said = []; p.step(dict(say=said.append)); check('a way can be searched for', said == [25], str(said))
+t = time.perf_counter()
+try: R.Program('while True: pass', WORDS).step({}); check('a loop without an end is ended', False)
+except R.Halt as e: check('a loop without an end is ended', time.perf_counter() - t < .5, str(e))
+p = R.Program('low = 3\nfar = max(range(5), key=lambda i: -abs(i - low))\nsay(far + len([i for i in range(9) if i > low]))', WORDS); said = []; p.step(dict(say=said.append)); check('a key and a list may use its own names', said == [8], str(said))
+try: R.Program('a = 1\nb = a / 0', WORDS).step({}); check('a mistake is told with its line', False)
+except R.Unclear as e: check('a mistake is told with its line', 'line 2' in str(e) and 'ZeroDivision' in str(e), str(e))
+def frame(ball, bar, W=960, H=600): f = np.zeros((H, W, 3), np.uint8); f[:] = (12, 16, 40); x, y = ball; f[int(y) - 8:int(y) + 8, int(x) - 8:int(x) + 8] = 255; f[560:574, int(bar) - 60:int(bar) + 60] = (0, 224, 224); return f
+e = R.Eyes()
+for k in range(12): e.take(frame((300 + 4 * k, 200 + 5 * k), 480), k / 50); b = e.blobs((255, 255, 255)); m = e.moving()
+check('a thing of a colour is found with its place, size and speed', len(b) == 1 and abs(b[0].x - 344) < 1 and abs(b[0].y - 255) < 1 and abs(b[0].vx - 200) < 8 and abs(b[0].vy - 250) < 8 and b[0].w == 16, str(b))
+check('what moves is seen without knowing its colour', len(m) >= 1 and abs(m[0].x - 342) < 14 and abs(m[0].y - 252) < 14, str(m))
+f = frame((300, 200), 480); e.take(f, 1); t = time.perf_counter()
+for _ in range(20): e.take(f, 1); e.blobs((255, 255, 255)); e.blobs((0, 224, 224), (0, 545, 960, 590)); e.moving()
+ms = (time.perf_counter() - t) / 20 * 1000; check(f'three questions to a picture of 960 x 600 take {ms:.1f} ms', ms < 80)
+h = R.Eyes(2.0); h.take(f[::2, ::2], 1); b = h.blobs((0, 224, 224)); check('in a picture half as large the places are the same', len(b) == 1 and abs(b[0].x - 480) < 3 and abs(b[0].y - 567) < 3 and abs(b[0].w - 120) < 4, str(b))
+# a whole game: something bounces, a bar has to be below it. The program knows only colours, and how quick things are
+def play(code, secs=40, seed=1):
+    import random; r = random.Random(seed); x, y, vx, vy, bar, t, hits, lost = 480., 300., r.choice((-1, 1)) * r.uniform(150, 420), 260., 480., 0., 0, 0; e = R.Eyes(); held = set(); dt = 1 / 50
+    def steer(off, minus, plus, slack=8): held.clear(); held.update({plus} if off > slack else {minus} if off < -slack else ())
+    p = R.Program(code, WORDS)
+    while t < secs:
+        t += dt; x += vx * dt; y += vy * dt; bar = min(900, max(60, bar + 600 * dt * (('right' in held) - ('left' in held))))
+        if x < 8 or x > 952: vx = -vx; x = min(952, max(8, x))
+        if y < 40: vy = abs(vy)
+        if y > 552 and vy > 0:
+            if abs(x - bar) < 68: vy = -vy; vx += (x - bar) * 3; hits += 1
+            else: lost += 1; x, y, vx = 480., 200., r.choice((-1, 1)) * r.uniform(150, 420)
+        e.take(frame((x, max(10, y)), bar), t); p.step(dict(blobs=e.blobs, moving=e.moving, at=e.at, now=t, steer=steer, hold=held.add, free=held.discard, say=lambda *a: None))
+    return hits, lost
+t = time.perf_counter(); hits, lost = play('''balls = blobs((255, 255, 255), (0, 0, 960, 556))
+bars = blobs((0, 224, 224), (0, 545, 960, 590))
+if balls and bars:
+    b = balls[0]
+    goal = b.x
+    if b.vy > 20:
+        q = (b.x + b.vx * (552 - b.y) / b.vy - 8) % 1888
+        goal = (q if q < 944 else 1888 - q) + 8
+    steer(goal - bars[0].x, "left", "right", 10)''', 12); check('nine lines play a game nobody has named here', hits >= 3 and not lost, f'{hits} hit, {lost} lost, {time.perf_counter() - t:.1f} s')
+p = R.Program('if not blobs((1, 2, 3)): continue\nsay("x")', WORDS); said = []; p.step(dict(blobs=lambda c: [], say=said.append)); p.step(dict(blobs=lambda c: [1], say=said.append)); check('continue means: that is all for this picture', said == ['x'], str(said))
+p = R.Program('once: K = {a: a * 2 for a in range(3)}\nn = {a % 2 for a in K}\nm = 3\nm *= 2\nl = [1, 2]\nl[0] *= 5\nsay(len(n) + m + l[0])', WORDS); said = []; p.step(dict(say=said.append)); check('sets and tables can be worked out in one line', said == [13], str(said))
+for code, why in (('x = sorted([1], key=lambda a, a: a)', 'duplicate argument'), ('x = ' + '-' * 5000 + '1', 'too deeply nested'), ('x = max([1], key=lambda abs: sorted([abs], key=abs))', 'stands right there'), ('x = [1]\ny = sorted(x, key=x)', 'stands right there'), ('f = lambda x: list(map(f, [x]))', 'stands right there'), ('x = f"{1:1000000000d}"', 'no such formats'), ('x = _rounds()', 'no names with _')): refused(code, why)
+p = R.Program('at = blobs((1, 2, 3))\nmin = 3\nrisk = {5: 2, 7: 1}\nbest = min(risk, key=risk.get)\nfar = 10 ** 9\nfirst = next((b for b in at if b > 1), None)\nsay(best + min + (first or 0) + len(list(map(lambda abs: abs(abs), at))), at(1, 2))', WORDS); said = []; p.step(dict(blobs=lambda c: [1, 2], at=lambda x, y: 'there', say=lambda *a: said.append(a))); check('a name of its own may be a word of the language as well, a table may tell which is the smallest', said == [(14, 'there')], str(said))
+p = R.Program('once: say(len(balls))\nballs = blobs((1, 2, 3))\nn = len(balls)', WORDS); said = []; p.step(dict(blobs=lambda c: [1, 2], say=said.append)); p.step(dict(blobs=lambda c: [1], say=said.append)); check('what is done once may speak of what the rest finds', said == [2], str(said))
+def ended(what, code, why):
+    t = time.perf_counter()
+    try: R.Program(code, WORDS).step(dict(at=lambda x, y: (0, 0, 0))); check(what, False, 'it went through')
+    except (R.Halt, R.Unclear) as e: check(what, why in str(e) and time.perf_counter() - t < 1, f'{e}, after {time.perf_counter() - t:.1f} s')
+ended('loops in loops come to an end', 'for a in range(300):\n    for b in range(300):\n        if at(a, b) == (1, 2, 3): c = 1', 'rounds'); ended('a list that grows while it is gone through does as well', 'l = [1]\nfor a in l:\n    if a: l.append(a)', 'rounds'); ended('no number grows without measure', 'n = 7\nfor i in range(12): n = n * n', 'beyond all measure')
+ended('no power without measure', 'n = 9\nn **= 99999999', 'beyond all measure'); ended('nor one of a large number', 'n = 10 ** 60\nn = n ** 60', 'beyond all measure'); ended('no list is made that fills the memory', 'x = [0] * 1000000000', 'beyond all measure'); ended('nor a text', 'x = "%1000000000d" % 5', 'only for numbers'); ended('nor a range', 'x = list(range(1000000000))', 'rounds in one picture'); ended('nor one that doubles', 'l = [1]\nwhile 1: l = l + l', 'beyond all measure')
+p = R.Program('once: l = [1]\nl = l + l\nx = [][0]', WORDS); how = []
+for _ in range(20):
+    try: p.step({})
+    except (R.Halt, R.Unclear) as e: how.append(type(e).__name__)
+check('what goes wrong in every picture may not grow meanwhile', how[0] == 'Missing' and 'Halt' in how, str(how))
+
+def says(code, times=1):
+    said = []; p = R.Program(code, WORDS); [p.step(dict(say=lambda *a: said.append(a), at=lambda x, y: (1, 2, 3), blobs=lambda c: [3, 7], now=0)) for _ in range(times)]; return said
+def told(what, code, want, times=1):
+    try: got = says(code, times)
+    except (R.Unclear, R.Halt) as e: got = str(e)
+    check(what, got == want, got)
+told('a helper is a lambda with a name, and may use another one', 'once: far = lambda a, b: hypot(a - b, 3)\nnear = lambda a, b: far(a, b) < 5\nl = [5, 40, 8]\nsay(len([a for a in l if near(a, 4)]), max(l, key=lambda a: far(a, 8)))', [(1, 40), (1, 40)], 2); told('and may be what sorts', 'off = lambda b: abs(b - 7)\nsay(min(blobs((1, 2, 3)), key=off))', [(7,)])
+for code in ('f = lambda x: f(x)\nf(1)', 'f = lambda x: g(x)\ng = lambda x: f(x)\nf(1)', 'a = lambda x: x\nb = lambda a: a(a)\nb(b)', 'f = lambda x: x\nf = blobs\nf(1)'): refused(code, 'there is no')
+refused('f = lambda x: max([x], key=f)\nsay(max([1], key=f))', 'stands right there'); ended('helpers that call each other twice come to an end', '\n'.join(['f0 = lambda x: x'] + [f'f{i} = lambda x: f{i - 1}(x) + f{i - 1}(x)' for i in range(1, 40)] + ['x = f39(1)']), 'rounds'); ended('and so does what sorts by what sorts', 'x = max(range(9000), key=lambda i: max(range(9000), key=lambda j: j))', 'rounds')
+for what, code, want in (('a name that nobody needs', 'for _ in range(2): r, _, b = at(1, 1)\nsay(r + b)', (4,)), (':= in a question', 'if (l := blobs((1, 2, 3))): say(len(l))', (2,)), ('return: that is all for this picture', 'for b in blobs((1, 2, 3)):\n    if b > 2:\n        say(b)\n        return\nsay("no")', (3,)), ('a star', 'a, *l = [*blobs((1, 2, 3)), 9]\nsay(max(*l))', (9,)), ('del, and sets put together', 'l = [1, 2, 3]\ndel l[0]\nk = {5} | set(l)\nsay(len(k & {2, 5}))', (2,)),
+                         ('all of it a little to the right', '    once: n = 4\n    if n:\n        say(n)', (4,)), ('marks around it', '```python\nn = 4\nsay(n)\n```', (4,)), ('a remark behind once', 'once:  # at the start\n    n = 4\nsay(n)', (4,))):
+    said = []
+    try: R.Program(code, WORDS).step(dict(say=lambda *a: said.append(a), at=lambda x, y: (1, 2, 3), blobs=lambda c: [3, 7]))
+    except R.Unclear as e: said = [str(e)]
+    check(f'plain Python: {what}', said == [want], said)
+p = R.Program('once: round_ = 0\nround_ += 1\nsay(round_)', WORDS); said = []; [p.step(dict(say=said.append)) for _ in range(3)]; check('a name of its own is never written over', said == [1, 2, 3], str(said))
+ended('what returns at once may not grow either', 'l = [1] * 50000\nl = l + l\nreturn', 'beyond all measure')
+
+print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))
