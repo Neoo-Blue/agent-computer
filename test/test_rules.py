@@ -164,8 +164,10 @@ import ast, collections, pathlib as _p
 for f_ in sorted(_p.Path(__file__).resolve().parent.parent.glob('pc*.py')):
     body_ = ast.parse(f_.read_text('utf-8')).body; names_ = [n.name for n in body_ if isinstance(n, (ast.FunctionDef, ast.ClassDef))] + [x.id for n in body_ if isinstance(n, ast.Assign) for y in n.targets for x in (y.elts if isinstance(y, ast.Tuple) else [y]) if isinstance(x, ast.Name)]
     twice_ = [k for k, v in collections.Counter(names_).items() if v > 1]; check(f'every name in {f_.name} stands for one thing', twice_, [])
-# a part that no installer brings is missing on every computer but this one
 import re
+takes_ = {k: {n.name: len(n.args.args) for n in ast.parse(pathlib.Path(m.__file__).with_name(k + '.py').read_text('utf-8')).body if isinstance(n, ast.FunctionDef)} for k in ('pc_linux', 'pc_gnome', 'pc_kde')}; words_ = lambda k: re.search(r"^WORDS = '([^']+)'", pathlib.Path(m.__file__).with_name(k + '.py').read_text('utf-8'), re.M)[1].split()
+check('what GNOME and KDE put in the place of a function takes as much as that function', [(k, w) for k in ('pc_gnome', 'pc_kde') for w in words_(k) if takes_['pc_linux'].get(w, takes_[k].get(w)) != takes_[k].get(w, takes_['pc_linux'].get(w))], [])
+# a part that no installer brings is missing on every computer but this one
 parts_ = sorted(f_.stem for f_ in _p.Path(__file__).resolve().parent.parent.glob('pc*.py'))
 for f_, n_ in (('install.ps1', 1), ('pyproject.toml', 1)):  # build.sh and install.sh take them from pyproject.toml
     text_ = (_p.Path(__file__).resolve().parent.parent / f_).read_text('utf-8'); check(f'{f_} names every part', [p for p in parts_ if len(re.findall(rf'(?<![\w-]){p}(?!\w)', text_)) < n_], [])
