@@ -2240,13 +2240,14 @@ def slid(w, there, name, along=None):  # a view that tells only of what it shows
             while (now != last or now == was and time.time() - t0 < .4) and time.time() - t0 < 1.2: nap(.02); last, now = now, shown()
             return now
         def to(v, was):
+            nonlocal high
             try: E.act(bar['ref_id'], 'set', repr(v if MAC else float(round(v))))
-            except Fail: pass
+            except Fail: high = min(high, float((E.now(bar['ref_id']) or bar).get('value') or high))  # it ends before what it says: in GTK 4.14 by the height of the list
             return after(was)
         def found(now, sure=False): return (got[0], whole(got[0], got[1], bar)) if (sure or any(clean(name) in clean(x) for x in now)) and (got := there()) else None
         for _ in range(14):
-            if not tidy_ or time.time() > end: break
-            v = (low + high) / 2 if along is None else along * high; along = None; was, now = now, to(v, now)
+            if not tidy_ or time.time() > end or high - low < (.0002 if MAC else 1): break
+            v = (low + high) / 2 if along is None else along * high; along = None; was, now = now, to(v, now); v = min(v, high)
             if got := found(now): return got
             for k in ([in_order(x) for x in now], [in_order(x) for x in now if now[x] == min(now.values())]):  # in a table only what stands in the first column is in order. GNOME calls the whole row "a.txt. File" and the cell in it "a.txt"
                 up = sorted(k) == k; tidy_ = len(k) > 3 and (up or sorted(k, reverse=True) == k)
@@ -2415,6 +2416,7 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
         if not WIN and k == 0 and ws and secs and top < 2 and (n := further(ws[0], name, role)): return ws[0], n
         t = time.time(); asked_at = asked_at if k else t; pace.took(t - begun); drew = False; now = [v['id'] for v in ws], [short_(v['title']) for v in ws], hash(tuple((c['role'], short_(c.get('name'))) for c in LOOKED_AT if c['role'] in PARTS))
         if now != was: was, calm = now, t
+        if not WIN and secs >= 1 and t < t0 + secs + 10 and any(c.get('cls') == '3' and c['role'] == 'image' and 'offscreen' not in (c.get('states') or []) and 0 < c['bounds']['width'] < 90 for c in LOOKED_AT): calm, end = t, max(end, t + 1)  # a small wheel that turns: what is looked for may still be on its way
         if one != (one := found and (at['id'], found['role'], found.get('name'))): since = t
         if found and (top >= 3 or (t - max(calm, H.LAST[0]) > .4 or t - max(since, H.LAST[0]) > .9 if NAT else k)):  # a name that is only close gets a second look first: the right window may still be opening
             if NAT and not WIN and not only and ws and menus and clean(found.get('name')) != q and map_of(key_of(ws[0])).get('items', {}).get(q, [0, 0, 0])[2]: only = True; found = None; k = 0; continue  # the very one lies in a menu, and that was just closing when it was looked for

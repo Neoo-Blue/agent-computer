@@ -5,6 +5,7 @@ jobs) timeout 900 $PY /src/test/jobs.py kate gnumeric inkscape audacity gimp 2>&
 far) timeout 300 $PY /src/gnfar.py 2>&1 | cut -c1-420;;
 list) timeout 300 $PY /src/gnlist.py 2>&1 | cut -c1-520;;
 list2) timeout 300 $PY /src/gnlist2.py 2>&1 | cut -c1-900;;
+false) python3 /src/gnlog.py; pc sleep; for i in 1 2 3; do rm -f /tmp/pclog.txt; timeout 200 $PY /src/test/basics.py crowd 2>&1 | cut -c1-1200; echo "--- log"; tail -90 /tmp/pclog.txt | cut -c1-420; done;;
 saves) timeout 900 $PY /src/test/saves.py kate gnumeric inkscape audacity gimp mousepad editor 2>&1 | cut -c1-400;;
 esac
 pc shot | head -1 | xargs -I{} cp {} /tmp/pics/end.png; tail -3 /tmp/shell.txt
