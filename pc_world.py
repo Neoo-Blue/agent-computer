@@ -3,7 +3,7 @@
 What it sees comes from the eyes (P.E) and the camera, what it does goes through the hands (P.H), and what pays, deletes, sends or grants rights is asked of the person first (pc_asks).
 Everything in here holds for every program: none is known by name. Where a program tells nothing of itself, its picture has to do."""
 import collections, os, re, time
-from pc_asks import Asks, PRESSED
+from pc_asks import Asks, COMMAND, PRESSED, UNIX
 from pc_task import Thing, Window, Wrong, plain
 from pc_ways import SECRET, form
 import pc_lanes as L
@@ -236,9 +236,14 @@ class World(Asks):
         if not k or k['pic'].shape != p.shape: s.pics[w.id] = dict(pic=p, heat=np.zeros((p.shape[0] // 8, p.shape[1] // 8), np.float32), life=0, n=(k or dict(n=0))['n'] + 1); return s.pics[w.id]['n']
         c = s.squares(k['pic'], p, 2); k['pic'] = p; k['life'] = k['life'] * .9 + bool(c.any()); hot = k['heat'] > 2.2; k['heat'] *= .85; new = c & ~(k['heat'] > 2.2); k['heat'][c] += 1; k['n'] += bool(new.any() or (hot & ~(k['heat'] > 2.2)).any()); return k['n']   # what has moved all the time and stands still now is news as well: a counter that has come to its end
     def sight(s, w): k = s.pics.get(w.id) if w else None; return k and k['pic']   # how it looked when it was last marked
-    def another(s, w, was):
-        """Is most of what is to be seen another picture than WAS, another page or another screen of a game? What never stands still does not count."""
-        k = s.pics.get(w.id); c = s.squares(was, k['pic'], 2) if k else False; return c is None or c is not False and float((c & ~(k['heat'] > 2.2)).mean()) > .5   # None: it has another size now
+    def another(s, w, was, drawn=False):
+        """Is most of the window another picture than WAS, another page or another screen of a game? What never stands still does not count. DRAWN: or most of what is drawn in it. On a black page that is a line of text and nothing else."""
+        k = s.pics.get(w.id); c = s.squares(was, k['pic'], 2) if k else False
+        if c is None or c is False: return c is None   # None: it has another size now
+        calm = ~(k['heat'] > 2.2); c = c & calm; n, m = c.shape
+        if not drawn or c.mean() > .5: return bool(c.mean() > .5)
+        now, had = (calm & ((q := p[:n * 8, :m * 8].reshape(n, 8, m, 8, -1)).max((1, 3)) - q.min((1, 3)) > 40).any(-1) for p in (k['pic'], was)); c, now, had = (x[1:-1, 1:-1] for x in (c, now, had))   # without its frame, which is always the same
+        return bool(now.sum() > 3 and c.sum() > .5 * (c | now | had).sum())   # nothing at all is no other screen: the next one is on its way
     def moves(s, w):
         """Is there life in it: something that never stands still, or something that wanders, now here, now there? Also a moment after it has come to rest: many a game stops when a life is lost. A clock is none."""
         k = s.pics.get(w.id) if w else None; return bool(k) and k['life'] > 4
@@ -363,6 +368,7 @@ class World(Asks):
             if not left: return ''
             if slow and has is None and n > 1 and blind and s.changed(w, was): return astray()   # nor is it worth a second or more to ask for everything in the window
             if s.went_on == 'enter' and (has is None or g['role'] != 'cell' and (g['role'], g.get('name')) != s.put) and blind and s.changed(w, was) and time.perf_counter() > end - .9: return astray()   # the return key has taken it away, to where nobody can read it: an address, a message, a line for commands that has closed. Then the cursor is somewhere else, and what stands there says nothing about it. Only a table keeps what was written into the cell before
+            if s.went_on == 'enter' and n > 1 and s.P.a_terminal(r) and s.changed(w, was): return astray()   # a command is gone as soon as it is carried out, when it clears the screen or tells more than fits on it
             if time.perf_counter() > end + 1.5 * (not blind and has is None) or n > 4 and has is None and not seen and blind: break   # where all that was typed so far could be read in the picture a program may only be slow to show it: a text that is typed twice for that is worse than a second
             s.nap(.02 if n < 3 else .05)
         if s.painted(r, left): return ''   # only what no field has told
@@ -558,7 +564,8 @@ class World(Asks):
     def open(s, what):
         there = lambda f: os.path.exists(os.path.expandvars(os.path.expanduser(f))); m = None if there(what) else re.fullmatch(r"""([^/\\:"']+?)\s+(["']?)((?:~?/|[A-Za-z]:[\\/]).+?)\2""", what); a = [m[1], m[3]] if m else [what]   # "painter /home/me/cat.png": a program and its file in one
         if re.match(r'~?/|[A-Za-z]:[\\/]', what) and not there(what): raise Wrong(f'there is no file or folder {what}')   # else it was looked for among the programs
-        if os.path.isfile(os.path.expandvars(os.path.expanduser(a[-1]))): s.may_run(a[-1])
+        if os.path.isfile(f := os.path.expandvars(os.path.expanduser(a[-1]))) or f.endswith('.app') and os.path.isdir(f): s.may_run(a[-1])
+        if re.fullmatch(r'[\w-]+(\.exe)?', a[0]) and (m or re.match(r'shutdown|reboot|poweroff|halt', a[0], re.I)) and (COMMAND.search(a[0]) or UNIX.search(a[0])): s.may_command(None, ' '.join(a))   # rm /home/me/cat.png is a program and its file as well
         was = s.P.PLAYING[0]; s.P.PLAYING[0] = True   # the window is enough: what the next order needs is waited for there
         try:
             if re.match(r'https?://[^/]', what, re.I): s.P.within(what); s.P.started([s.go, what] if s.go else [what], {w['id'] for w in s.P.windows()})   # an address always opens anew: that a page of the same site lies open somewhere, as pc looks for it otherwise, does not make it the one that is meant
@@ -577,6 +584,16 @@ class World(Asks):
     # for the small programs of the model (pc_react): every new picture, and hands that lose no time
     hits = 0           # how often one of them has moved a hand
     def down(s): return bool(s.H.DOWN)
+    @failed
+    def fit(s, w, size):
+        """Gives the window this size, or makes it as large as the screen when it was that. True: it had another one. What has only one size keeps it."""
+        h = s.raw[w.id]['hwnd']; x, y, *now = s.H.frame(h); X, Y, B, T = s.H.room(h); b, t = size; near = lambda p: abs(p[0] - b) < 9 and abs(p[1] - t) < 9
+        if near(now) or not s.H.U.GetWindowLongW(h, -16) & 0x50000: return False
+        if b > B - 9 and t > T - 9: s.H.U.ShowWindowAsync(h, 3); b, t = B, T
+        else: s.H.lay(h, max(X, min(x, X + B - b)), max(Y, min(y, Y + T - t)), b, t)
+        end = time.perf_counter() + 1
+        while not near(s.H.frame(h)[2:]) and time.perf_counter() < end: time.sleep(.02)
+        return True
     def level(s, w): return 0 if w.box[2] <= 700 else 1 if w.box[2] <= 1500 else 2
     def grain(s, w): return (1 << s.level(w)) / s.scale(w)
     @failed
@@ -616,7 +633,7 @@ class World(Asks):
                     if k.startswith('mouse'): raise R.Halt('click(x, y) is there for the mouse')
                     if no := s.leaves([*s.H.DOWN, k]): no in calm or say(f'{k} was left out: {no}'); calm[no] = 1; return   # no game is lost over one key
                     now = time.perf_counter(); named = {'return': 'enter'}.get(k, k)
-                    if named.split('+')[-1] in ('enter', 'space', 'delete') and now - calm.get(k, -9) > 2:   # where the cursor is changes slowly
+                    if ('+' in named or named in ('enter', 'space', 'delete', 'backspace')) and now - calm.get(k, -9) > 2:   # where the cursor is changes slowly
                         if no := s.alone(w, s.by_key(named, w, lambda: s.things(w), 0)): raise R.Halt(f'{named} would press "{no[:60]}"{SAYS}')
                         calm[k] = now
                 s.H.hold_down(h, k); s.reel and s.reel.did(k)

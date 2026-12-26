@@ -3,12 +3,12 @@ permit, ask). In here stands what an order is about to press, whichever way: by 
 moment when it is pressed.
 
 A small program (pc_react) asks nobody: where such a thing stands it ends, and says that this needs an order."""
-import os, re, time
+import os, pathlib, re, sys, time
 import pc_lanes as L
 from pc_task import Thing, Wrong, plain
 
 PRESSED = ('button', 'link', 'entry', 'tab', 'box', 'choice', 'item')
-GRANTS = re.compile(r'\b(allow|grant|authori[sz]e|permit|give (access|control|permission)|trust|install|run anyway|run as administrator|run this (file|program|app|software|script)|enable (content|macros)|zulassen|erlauben|gewähren|installieren|vertrauen|autoriser|accorder|installer|permitir|autorizar|conceder|instalar|consenti|autorizza|installa)\b'
+GRANTS = re.compile(r'\b(allow|grant|authori[sz]e|permit|give (access|control|permission)|trust|install|(run|open|launch) anyway|run in terminal|(mark|make) (as )?(secure|trusted|executable)|run as administrator|run this (file|program|app|software|script)|enable (content|macros)|zulassen|erlauben|gewähren|installieren|vertrauen|autoriser|accorder|installer|permitir|autorizar|conceder|instalar|consenti|autorizza|installa)\b'
                     r'|разрешить|установить|доверять|允许|授权|授予|信任|安装|允許|授權|安裝|許可|インストール|信頼|허용|설치|신뢰', re.I)
 REFUSES = re.compile(r'\b(don.?t|do not|not|never|no|without|cancel|nicht|nie|kein\w*|ne|pas|non|nunca|não|mai|не|нет)\b|不|别|勿|取消|拒|禁', re.I)
 AFTER = re.compile(r'\s*(しない|しません|하지|안| cent(er|re)\b)', re.I)                         # where the no stands behind the word. And a Trust Center is a place
@@ -25,9 +25,12 @@ STARTS = re.compile(r'\W*(yes|ok|confirm|continue|proceed|click|tap|press|select
 ONLY = re.compile(r'[\W_]*(all|now|it|this|them|everything|forever|permanently|jetzt|alles?|tout|todo|tutto)?[\W_]*', re.I)   # what is left of a bare order without its word: Pay now
 LAST = re.compile(r'(する|します|하기|합니다)?\W*')   # many a language has the word of an order at its end: Alle Nachrichten löschen
 SEEKS = re.compile(r'search|find|filter|such|recherch|busc|cerca|поиск|搜|查找|検索|검색', re.I)
-ENDS = 'exe com scr msi msix appx bat cmd vbs vbe js jse wsf hta jar py pyw'.split(); RUNS = re.compile(rf'\.({"|".join(ENDS)})$', re.I)
+ENDS = 'exe com scr msi msix appx bat cmd vbs vbe js jse wsf hta jar py pyw'.split() + ([] if os.name == 'nt' else 'desktop appimage run command app pkg workflow deb rpm flatpakref'.split()); RUNS = re.compile(rf'\.({"|".join(ENDS)})$', re.I)
 SHELL = re.compile(r'\b(terminal|console|shell|command line|eingabeaufforderung)\b|终端|控制台|命令行|ターミナル|터미널', re.I)   # a terminal inside another program, an editor for example, is a field that is called so
 COMMAND = re.compile(r'(?<![\w.\\-])(rm|ri|scp|destroy|truncate|drop\s+(?:table|database|schema|view|index|user)|restart-computer|del|delete|remove|purge|prune|upgrade|msiexec|add-appx\w*|erase|rd|rmdir|unlink|shred|format|mkfs\S*|dd|shutdown|clear-(?!host\b)\w+|remove-\w+|uninstall-\w+|send-\w+|stop-\w+|iex|invoke-expression|runas|sudo|push|publish|install|uninstall)(?![\w.-])|/quiet\b|(?<!\S)--?delete\b|\bgit\s+(clean|reset\s+--hard|branch\s+-D|stash\s+drop)\b|(?<!\S)--unregister\b|\bnet\s+user\s.*/add\b|\bicacls\s.*/grant\b|\bset-executionpolicy\b|(?<!\S)/(mir|purge)\b|\bcurl\s.*(?<!\S)(-F|-T|--upload-file|--form)\b|\bp?npm\s+i\b|\|\s*(ba|z)?sh\b', re.I)   # what deletes, sends or installs when it is a command
+UNIX = re.compile(r'(?:^|[;&|(`]|\b(?:then|do|else|exec|xargs|nohup|env|time)\s)\s*(?:reboot|poweroff|halt|pkill|killall|trash(-\w+)?|mailx?|mutt|sendmail|s?ftp|doas|pkexec|su|ssh-copy-id|crontab\s+-r|gio\s+trash)(?![\w.=/-])|\bsystemctl\s(.*\s)?(stop|disable|mask|poweroff|reboot|halt)\b|\blaunchctl\s+(remove|unload|bootout|disable)\b|\bdiskutil\s(.*\s)?(erase|partition|reformat|zero|secure)'
+                  r'|\bsoftwareupdate\s(.*\s)?(-\w*i\w*|--install)\b|\brsync\s.*\w:|\bcurl\s.*(?<!\S)(-d|--data|--json|-X\s*(POST|PUT|PATCH|DELETE)|--request)|\bwget\s.*--(post|body)|\b((ba|z|da|k)?sh|eval|source)\b.*(<\(|\$\(|`)\s*(curl|wget)\b|\bchmod\s.*(\b[0-7]{2}[2367]\b|\b[ugo]*[oa][ugo]*\+\w*w)|\bauthorized_keys\b', re.I)   # the same on Linux and on a Mac. The first ones count only where a command begins: "man reboot" reads about it
+KNOWN_KEYS = re.compile(r'(ctrl|cmd)\+([acfinopstvwxyz\d]|shift\+[nstvz])$|((ctrl|cmd|alt|shift)\+)+(home|end|left|right|up|down|pageup|pagedown|tab|plus|minus|space|f\d+)$|shift\+\S+$')   # what these do is the same nearly everywhere, and none of it sends or throws anything away
 
 class Asks:
     """A part of the World (pc_world), which has the windows, the eyes, the hands and pc."""
@@ -83,7 +86,7 @@ class Asks:
         if bare and not asks and not risk and s.pages.get(w.id) and (asks := s.whole(once())): r = {**r, 'title': asks}
         this = P.short(r), plain(name), asks
         if this in s.denied: return s.denied[this]   # a click on it was refused: then a double click does not get through either
-        if not risk and not s.grants(name, asks, role): return ''
+        if not risk and not s.grants(name, asks, role) and not (P.short(r) == 'coreservicesuiagent' and plain(name) == 'open'): return ''   # a Mac asks about what came from the internet: are you sure you want to open it?
         P.SENT[0] = True; t = time.perf_counter()   # from here on nothing is done a second time by itself
         if P.YOLO.exists() or s.yes and s.yes[0] == this and t - s.yes[1] < 60: return ''
         print(f'        (you are asked about "{name[:80]}")', flush=True)
@@ -167,7 +170,9 @@ class Asks:
         """[(name, kind)] of what this key presses at this moment. On something that can be pressed enter and space press that. In a line to write in, enter presses the button that takes what was written: the one that a dialog
         names itself, any that a question has, else one that sends and stands behind the line or close below it. In a field as high as a letter it makes a new line. With ctrl it sends from everywhere. Alt and a letter: the
         buttons that begin with it. Delete throws away the file, message or entry that is chosen. No other key throws anything away, unless the question is about that."""
-        *held, last = k.split('+'); alt = 'alt' in held and 'ctrl' not in held and len(last) == 1; letter = not held and len(last) == 1 and w.kind == 'dialog'
+        *held, last = k.split('+'); last = 'delete' if last == 'backspace' and sys.platform == 'darwin' else last   # there this is the key that throws away
+        if held and os.name != 'nt' and not KNOWN_KEYS.match(k) and (name := s.P.command_of(s.raw[w.id], k)) and s.risk(s.raw[w.id], name, 'entry') and not (THROWS.search(name) and (c := s.told(s.E.focused(.4), w)) and c.role in ('field', 'document')): return [(name, 'entry')]   # in a text it deletes a word or a line
+        alt = 'alt' in held and 'ctrl' not in held and len(last) == 1; letter = not held and len(last) == 1 and w.kind == 'dialog'
         if last not in ('enter', 'space', 'delete') and not alt and not letter: return []
         r = s.raw[w.id]; g = None if alt else s.E.focused(.4) or (s.E.focused(secs) if secs else None); c = s.told(g, w)   # who is at work answers a little later. SECS 0: a small program has no time for that
         if letter: return [] if c and c.role not in PRESSED else [(t.name, 'button') for t in s.buttons(w) if t.name[:1].lower() == last]   # in a box in which nothing is written a letter alone presses the button that begins with it: Yes, No
@@ -177,6 +182,7 @@ class Asks:
             return [('Delete ' + (all_[0].name if len(all_) < 2 else f'{len(all_)} at once, "{all_[0].name}" is one of them'), 'button')] if all_ else []   # who says yes to one has not said yes to forty
         if c and c.role in (*PRESSED, 'text', 'picture') and not held: return [] if c.role == 'box' and c.on else [(c.name, s.sort(c))]
         if last == 'space' or held == ['shift']: return []
+        if not held and sys.platform == 'darwin' and s.P.short(r) == 'messages' and c and c.role == 'field' and not SEEKS.search(c.name): return [('Send', 'button')]   # it has no button for that
         z = s.P.unit(r)
         if not held and w.kind != 'dialog' and (g or not secs) and (not c or c.role == 'cell' or c.box[3] > 130 * z and c.role in ('field', 'document') or SEEKS.search(f'{c.name} {c.value}')): return []   # there it only makes a new line, goes on to the next cell, or looks for something
         all_ = [t for t in s.buttons(w) if (not alt or t.name[:1].lower() == last) and (s.risk(r, t.name) or 'ctrl' not in held and s.grants(t.name))]   # ctrl and return send, they never install or allow anything
@@ -193,10 +199,12 @@ class Asks:
     def sure(s, k, w, things):
         """Before a key goes down: raises Wrong when the person does not want what it presses."""
         if k == 'win+r': raise Wrong('programs, files and addresses are started with open')
-        if k in ('ctrl+v', 'ctrl+shift+v', 'shift+insert') and s.P.a_terminal(s.raw[w.id]) and (q := s.H.on_board()) and q[0] == 'text': return s.may_command(w, q[1])   # a command that was copied somewhere, from a page for example
+        if k in ('ctrl+v', 'ctrl+shift+v', 'shift+insert', 'cmd+v') and s.P.a_terminal(s.raw[w.id]) and (q := s.H.on_board()) and q[0] == 'text': return s.may_command(w, q[1])   # a command that was copied somewhere, from a page for example
         if k == 'enter':
             said, s.typed_ = s.typed_, ''
-            if s.P.a_terminal(s.raw[w.id]) or (c := s.told(s.E.focused(.4), w)) and SHELL.search(c.name): return s.may_command(w, said)
+            if s.P.a_terminal(s.raw[w.id]) or (c := s.told(s.E.focused(.4), w)) and SHELL.search(c.name):
+                s.may_command(w, said)
+                if not s.P.RUN_LINE.search(s.P.short(s.raw[w.id])): return   # the desktop has a line for commands, and buttons as well: Power Off
         for name, role in s.by_key(k, w, things):
             if k == 'enter' and role in THINGS: s.may_open(w, things, name)
             if no := s.allowed(w, name, things, role): raise Wrong(no)
@@ -222,8 +230,8 @@ class Asks:
                 if RUNS.search(t.name) or end and t.name.casefold() not in s.job.casefold(): return s.may_run(t.name + ('.' + end) * bool(end))   # who does not see the endings names it without
     def may_run(s, what):
         """A program or a script that is not installed here and that the job does not name is started only with a yes: many a file from a folder for downloads installs something without another word."""
-        f = os.path.abspath(os.path.expandvars(os.path.expanduser(what or ''))); own = [os.environ.get(k) for k in ('ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432', 'SystemRoot')]
-        if RUNS.search(what or '') and os.path.basename(f).casefold() not in s.job.casefold() and not any(d and f.casefold().startswith(d.casefold() + os.sep) for d in own): s.want(f'The AI wants to start this program:\n\n{what[:300]}', 'Just once', f'"{what}" was not started')
+        f = os.path.abspath(os.path.expandvars(os.path.expanduser(what or ''))); own = [os.environ.get(k) for k in ('ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432', 'SystemRoot')] if os.name == 'nt' else ['/usr', '/bin', '/sbin', '/opt', '/snap', '/nix', '/var/lib/flatpak', '/System', '/Applications']
+        if (RUNS.search(what or '') or os.name != 'nt' and s.P.is_file_of_program(pathlib.Path(f))) and os.path.basename(f).casefold() not in s.job.casefold() and not any(d and f.casefold().startswith(d.casefold() + os.sep) for d in own): s.want(f'The AI wants to start this program:\n\n{what[:300]}', 'Just once', f'"{what}" was not started')
     def may_command(s, w, said):
         """A command that deletes, sends or installs is asked about like a button that does."""
-        if COMMAND.search(said): s.P.SENT[0] = True; s.want(f'The AI wants to give this command in "{s.raw[w.id]["title"][:80]}":\n\n{said[:300]}', 'Just once', 'the command was not given')
+        if COMMAND.search(said) or UNIX.search(said): s.P.SENT[0] = True; s.want('The AI wants to give this command' + (f' in "{s.raw[w.id]["title"][:80]}"' if w else '') + f':\n\n{said[:300]}', 'Just once', 'the command was not given')

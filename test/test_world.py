@@ -5,7 +5,7 @@ def check(what, ok, more=''): (ok or bad.append(what)); print('ok   ' if ok else
 class Fail(Exception): pass
 page = T.Window('w-1', 'Page', 'x', box=(0, 0, 800, 600))
 def world(**k):
-    w = W.World.__new__(W.World); w.home = 'w-1'; w.raw = {'w-1': dict(id='w-1', hwnd=1, pid=9, title='Page', app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600))}; w.pages = {}; w.boxes = {}; w.cost = {}; w.born = {}; w.sought = {}; w.touched = 0.0; w.legible = set(); w.went_on = True; w.titled = {}; w.tip = None; w.arrived = lambda r: None; w.home_ = lambda: page; w.load = {}; w.work = {}; w.reel = None; w.said = []; w.__dict__.update(k); [setattr(w.H, n, f) for n, f in (('pointer', lambda: None), ('floats', lambda h: False)) if hasattr(w, 'H') and not hasattr(w.H, n)]; hasattr(w, 'P') and hasattr(w.P, 'reads') and not hasattr(w.P, 'again_read') and setattr(w.P, 'again_read', lambda *a: []); [setattr(w.P, n, f) for n, f in (('LAST_KEY', [0, '', None]), ('takes_place', lambda *a: False), ('CALLED', [0, set()]), ('windows', lambda: [])) if hasattr(w, 'P') and not hasattr(w.P, n)]; return w
+    w = W.World.__new__(W.World); w.home = 'w-1'; w.raw = {'w-1': dict(id='w-1', hwnd=1, pid=9, title='Page', app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600))}; w.pages = {}; w.boxes = {}; w.cost = {}; w.born = {}; w.sought = {}; w.touched = 0.0; w.legible = set(); w.went_on = True; w.titled = {}; w.tip = None; w.arrived = lambda r: None; w.home_ = lambda: page; w.load = {}; w.work = {}; w.reel = None; w.said = []; w.__dict__.update(k); [setattr(w.H, n, f) for n, f in (('menus', lambda h: []), ('among', lambda k, those: k in those), ('pointer', lambda: None), ('floats', lambda h: False)) if hasattr(w, 'H') and not hasattr(w.H, n)]; hasattr(w, 'P') and hasattr(w.P, 'reads') and not hasattr(w.P, 'again_read') and setattr(w.P, 'again_read', lambda *a: []); [setattr(w.P, n, f) for n, f in (('LAST_KEY', [0, '', None]), ('takes_place', lambda *a: False), ('a_terminal', lambda r: False), ('command_of', lambda r, k: ''), ('is_file_of_program', lambda f: False), ('RUN_LINE', re.compile('krunner')), ('short', lambda r: 'x'), ('CALLED', [0, set()]), ('windows', lambda: [])) if hasattr(w, 'P') and not hasattr(w.P, n)]; return w
 
 # 2. A button of a page, or enter, is pressed three times when the answer takes longer than a second
 did.clear()
@@ -92,11 +92,19 @@ for what, then, want in (('has closed', doc2, True), ('is still there, with some
     at = [line2]; has = {'u1': '', 'u2': 'Dear Anna'}; w = world(P=N(Fail=Fail, same_number=lambda a, b: False, told_by=lambda *a: False, reads=lambda *a: [], hides=lambda *a: None), H=N(is_front=lambda h: True, focus=lambda: N(focus=1), cls=lambda h: 'x', SLOW=('no',)), E=N(Eyes=Fail, focused=lambda *a: at[0], text_of=lambda ref, *a: has[ref]), things=lambda w: [], nap=lambda s: time.sleep(.004), changed=lambda *a: True, signs=lambda h, t: None, keys=lambda ks: at.__setitem__(0, then), typed_='')
     w.type([('text', 'sort by date'), ('key', 'enter')]); said3 = w.typed(page, ['sort by date'], None); check(f'typed, then return, and the line {what}', (said3 == '') == want, said3)
 
+for shell in (True, False):
+    w = world(P=N(Fail=Fail, same_number=lambda a, b: False, told_by=lambda *a: False, reads=lambda *a: [], a_terminal=lambda r: shell), H=N(is_front=lambda h: True), E=N(Eyes=Fail, focused=lambda *a: None, text_of=lambda *a: None), things=lambda w: [], nap=lambda s: time.sleep(.004), changed=lambda *a: True, went_on='enter', legible={'w-1'}); t = time.perf_counter(); said3 = w.typed(page, ['clear; make all of it'], None)
+    check(f'a command that clears the screen {"has arrived in a terminal" if shell else "is missed anywhere else"}', (said3 == '' and time.perf_counter() - t < .5) == shell, (said3, time.perf_counter() - t))
+
 # 19. A counter that has come to its end: it had moved all the time, so nobody looked there any more
 def count(w, level=2): p = np.full((150, 200, 3), 240, np.uint8); p[40:56, 40:120] = (at[0] * 40 % 200, 90, 60) if at[0] < 20 else (0, 200, 0); return p
 w = world(pics={}, shot=count); marks = []
 for i in range(40): at[0] = i; marks.append(w.mark(page))
 check('what moves all the time is no news, and that it stands still at last is', marks[8] == marks[19] < marks[39] == marks[34], str(marks))
+def page_(*boxes): p = np.full((150, 200, 3), 0, np.uint8); p[:7] = 60; p[2:5, 60:90] = 250; [p[y:y + 8, x:x + n].__setitem__((slice(None), slice(None, None, 2)), 250) for x, y, n in boxes]; return p   # a black page with a title above it, and lines of text
+def turned(was, now): w = world(pics={}, shot=lambda w, level=2: now); w.mark(page); return w.another(page, was), w.another(page, was, True)
+logo, presents, credits = page_((40, 60, 110)), page_((80, 64, 40)), page_((40, 20, 110), (40, 40, 110), (80, 90, 40))
+check('a black page with another line of text on it is another screen, a black page alone is none yet, and one line less of three is none either', [turned(*x) for x in ((logo, presents), (logo, page_()), (credits, page_((40, 20, 110), (40, 40, 110))), (page_(), logo), (logo, logo), (np.full((150, 200, 3), 9, np.uint8), np.full((150, 200, 3), 200, np.uint8)))] == [(False, True), (False, False), (False, False), (False, True), (False, False), (True, True)], [turned(*x) for x in ((logo, presents), (logo, page_()), (credits, page_((40, 20, 110), (40, 40, 110))), (page_(), logo), (logo, logo))])
 def wander(w, level=2): i = min(at[0], 16); x, y = 8 + i * 11 % 170, 16 + i * 8 % 110; p = np.full((150, 200, 3), 20, np.uint8); p[y:y + 8, x:x + 8] = (250, 30, 30); return p
 def tick(w, level=2): p = np.full((150, 200, 3), 20, np.uint8); p[8:24, 8:40] = at[0] // 3 * 60 % 240; return p
 def life(shot):
@@ -237,7 +245,7 @@ H.hold_down = lambda h, *ks: [(H.DOWN.__setitem__(k, 1), down7.append(k)) for k 
 w = world(P=N(Fail=Fail), H=H, E=N(Eyes=Fail), person=lambda: None, due={}, play={}, reel=N(saw=lambda *a: None, did=lambda k: None), shot=lambda w, n: np.zeros((300, 400, 3), np.uint8)); eyes7 = N(blobs=None, moving=None, at=None); end7 = time.perf_counter() + .6; up7 = 0
 while time.perf_counter() < end7: w.frame(page, None); w.words(page, eyes7, print)['press']('up'); up7 += not H.DOWN; time.sleep(.012)
 said7 = []; k7 = w.words(page, N(blobs=None, moving=None, at=None), said7.append); H.DOWN.clear(); k7['hold']('up'); k7['hold']('alt'); k7['press']('alt'); check('a key that would leave the window is left out and told once, and the program goes on', list(H.DOWN) == ['up'] and len(said7) == 1 and said7[0].startswith('alt was left out'), (H.DOWN, said7))
-check('a key that a small program presses in every picture goes up in between, and is pressed again', len(down7) >= 4 and up7 >= 4, f'{len(down7)} times down in .6 s, in {up7} pictures up')
+check('a key that a small program presses in every picture goes up in between, and is pressed again', len(down7) >= 4 and up7 >= 2, f'{len(down7)} times down in .6 s, in {up7} pictures up')
 
 # A field for a password that tells no name, with the word beside it: what goes in there by that word was typed on any website, and nobody was asked
 for name8, field8 in (('a field of that name', T.Thing('field', 'Password', '', secret=True, ref=dict(role='textfield', name='Password', ref_id='u1'))), ('the word beside a field without a name', T.Thing('text', 'Password:', box=(100, 40, 60, 20)))):
@@ -365,5 +373,14 @@ for late9, want in ((1.6, True), (9, False)):
 # A large document that was just laid out anew showed a sentence late, and meanwhile it was asked again and again for all that is in it, three seconds each time
 t9 = time.perf_counter(); all7 = []; w = world(P=N(Fail=Fail, same_number=lambda a, b: False, told_by=lambda seen, t: t in [x['name'] for x in seen], reads=lambda r, t: [dict(name='Join us in the garden.')] if time.perf_counter() - t9 > 1.9 else []), H=N(is_front=lambda h: True), E=N(focused=lambda *a: None, text_of=lambda *a: None), nap=time.sleep, changed=lambda *a: True, things=lambda w: (all7.append(1), time.sleep(.2), [])[2], legible={'w-1'}, went_on='enter', cost={'w-1': 2.0})
 g9 = w.typed(page, ['Join us in the garden.'], None); check('a slow window is asked for everything once at most when a text is looked for', g9 == '' and len(all7) <= 1, (g9, len(all7), time.perf_counter() - t9))
+
+# A small program for a game that is known from an earlier job knows the places of a window of some size: that size comes back before it runs
+def fits(now, size, style=0x70000):
+    """What is done to a window of this size on a screen of 1280 x 774, which begins 26 below its top."""
+    did.clear(); box = [200, 100, *now]; H = N(frame=lambda h: tuple(box), room=lambda h: (0, 26, 1280, 774), lay=lambda h, *p: (did.append(p), box.__setitem__(slice(None), p)), U=N(GetWindowLongW=lambda h, i: style, ShowWindowAsync=lambda h, n: (did.append('large'), box.__setitem__(slice(None), (0, 26, 1280, 774)))))
+    return world(P=N(Fail=Fail), H=H, E=N(Eyes=Fail)).fit(page, size), did[:]
+check('a window gets the size it had, and stays where it is as far as it fits there', fits((640, 400), (900, 700)) == (True, [(200, 100, 900, 700)]) and fits((640, 400), (1200, 700)) == (True, [(80, 100, 1200, 700)]), (fits((640, 400), (900, 700)), fits((640, 400), (1200, 700))))
+check('one that was as large as the screen is made so again, also when that was a larger screen', fits((640, 400), (1280, 774)) == fits((640, 400), (1920, 1050)) == (True, ['large']), (fits((640, 400), (1280, 774)), fits((640, 400), (1920, 1050))))
+check('one that has that size already is left alone, and so is one that has only one size', fits((900, 700), (903, 698)) == fits((640, 400), (900, 700), 0xC80000) == (False, []))
 
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

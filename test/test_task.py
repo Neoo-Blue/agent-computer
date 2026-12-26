@@ -45,7 +45,10 @@ check('where it cannot know what comes it says so, and is shown', out.done and l
 check('of a window it has seen already it is told only what is new', '"Scenes"' not in m.heard[1].split('SCREEN')[1], m.heard[1] if len(m.heard) > 1 else '')
 
 c = made.notes(made.Computer()); out, m, r = job(c, lambda n, t: 'open "notes" => window "Notes"\nI will now type the text.\ntype "Tea"\ndone "ok" => "Tea"' if n == 1 else 'go on\ndone "ok" => "Tea"')
-check('a line that is no order is told, and the others go on', out.done and 'cannot be read' in m.heard[1] and c.did.count(('type', 'Tea')) == 1, str((out.said, m.heard[1:], c.did)))
+check('a sentence between the orders is left out, and costs no question', out.done and len(m.heard) == 1 and c.did.count(('type', 'Tea')) == 1, str((out.said, m.heard[1:], c.did)))
+c = made.notes(made.Computer()); out, m, r = job(c, lambda n, t: 'open "notes" => window "Notes"\ntipe "Milk"\ntype "Tea"\ndone "ok" => "Tea"' if n == 1 else 'go on\ndone "ok" => "Tea"')
+check('an order that cannot be read is told, and the others go on', out.done and 'cannot be read' in m.heard[1] and c.did.count(('type', 'Tea')) == 1, str((out.said, m.heard[1:], c.did)))
+c = made.Computer(); w = c.window('Maze'); w.add('text', 'Level 1'); w.keys['enter'] = lambda: w.add('text', 'Level 2'); out, m, r = job(c, lambda n, t: 'Level done; on to the next.\nkey enter => ?' if n == 1 else 'done "ok" => "Level 2"'); check('it is told along with what came of the others', out.done and len(m.heard) == 2 and '("Level done; on to the next." is no order, and was left out.)' in m.heard[1], str((out.said, m.heard[1:])))
 
 c = made.Computer(no=('Pay now',)); w = c.window('Shop'); w.add('button', 'Pay now', click=lambda: c.did.append('PAID')); out, m, r = job(c, lambda n, t: 'click "Pay now" => "Thank you"' if n == 1 else 'done "Not paid: you said no." => "Pay now"', 'buy it')
 check('what the person has said no to is not pressed', 'PAID' not in c.did and ('click', 'Pay now') not in c.did and 'said no' in m.heard[1], str(c.did))
@@ -66,19 +69,28 @@ def invaders(then):
     def tick(): n[0] += 1; [setattr(t, 'name', f'{a} {n[0]}') for t, a in zip(words, names)]; c.after(.1, tick)
     tick(); w.keys['enter'] = lambda: c.after(.9, lambda: then(w)); return job(c, lambda n, t: 'key enter => ?' if n == 1 else 'stop "seen"', 'play')
 out, m, r = invaders(lambda w: None); check('words that are read a little differently off the picture of a game are no new screen', len(m.heard) == 2, str(m.heard[1:]))
+c = made.Computer(); w = c.window('Kapman'); w.add('text', 'Score'); c.after(3, lambda: c.close(w)); real = c.frame
+def frame(w_, after):
+    if c.pane(w_) is None: raise T.Wrong('that window is gone')
+    return real(w_, after)
+c.frame = frame; out, m, r = job(c, lambda n, t: 'react\npress("x")\nend' if n == 1 else 'stop "it has ended"', 'play'); check('a game that its own keys have ended is told as that', len(m.heard) == 2 and 'One of the keys may have ended it' in m.heard[1], str(m.heard[1:]))
 c = made.Computer(); w = c.window('Kapman'); w.add('text', 'Score'); out, m, r = job(c, lambda n, t: 'react\npress("x")\nend' if n == 1 else 'Playing well.\ngo on' if n < 4 else 'done "ok" => "Score"', 'play'); check('a remark beside an order that is understood is no fault', out.done and len(m.heard) == 4 and not any('is no order' in h for h in m.heard), str(m.heard[1:]))
+c = made.Computer(); w = c.window('Kapman'); w.add('text', 'Score'); out, m, r = job(c, lambda n, t: 'react\nonce: few = lambda a: a < 5\nif few(1): press("x")\nend' if n == 1 else 'key up => ?\nreact\nif few(2): press("y")\nend' if n == 2 else 'done "ok" => "Score"', 'play'); check('a program that begins later in the job knows the helpers of the one before', out.done and len(m.heard) == 3 and not any('few' in h for h in m.heard[1:]), str(m.heard[1:]))
 c = made.Computer(); w = c.window('Kapman'); w.add('text', 'Score'); out, m, r = job(c, lambda n, t: 'react\npress("x")\nend' if n == 1 else 'Playing well.' if n == 2 else 'done "ok" => "Score"', 'play'); check('a remark alone is one', out.done and 'WRONG: "Playing well." is no order' in m.heard[2], str(m.heard[1:]))
 def opens(what, title, want): c = made.Computer(); c.window('Desk'); c.programs[what] = lambda: c.window(title, 'allegro'); out, m, r = job(c, lambda n, t: f'open "{what}" => window "{want}"\ndone "ok" => window "{title}"' if n == 1 else 'stop "seen"', 'play'); return len(m.heard), out.ended
 for what, title, want in (('open-invaders', 'open-invaders', 'Open Invaders'), ('wordwarvi', 'wordwarvi', 'Word War'), ('kobodl', 'Kobo', 'Kobo Deluxe')): check(f'a window that writes its name in another way is the one that was opened: {want}', (r := opens(what, title, want))[0] == 1 and r[1] < 3, r)
 check('but Word is not WordPad', opens('wordproc', 'WordPad', 'Word')[0] == 2)
-def waits(order, late=None):
-    """How long it waits for a word on a screen on which something moves all the time, and what the model is told then. LATE: so long after its screen the word comes."""
-    c = made.Computer(); w = c.window('Invaders'); w.dumb = True; w.add('text', 'Designed for Linux', drawn=True); n = [0]
-    def title(): w.paint = 1; w.things.clear(); w.add('text', 'Press any key', drawn=True); star = w.add('text', 'star', drawn=True); late and c.after(late, lambda: w.add('text', 'Start', drawn=True)); tick(star)
+def waits(order, late=None, answer=None, every=0, **how):
+    """How long it waits for a word on a screen on which something moves all the time, and what the model is told then. LATE: so long after its screen the word comes. EVERY: so often comes another title page."""
+    c = made.Computer(); w = c.window('Invaders'); vars(w).update(dict(dumb=True) | how); w.add('text', 'Designed for Linux', drawn=True); n = [0]
+    def title(): w.paint += 1; w.things.clear(); every and c.after(every, title); w.add('text', 'Press any key', drawn=True); star = w.add('text', 'star', drawn=True); late and c.after(late, lambda: w.add('text', 'Start', drawn=True)); tick(star)
     def tick(star): n[0] += 1; star.name = f'star {n[0]}'; c.after(.1, lambda: tick(star))
-    c.after(2.5, title); out, m, r = job(c, lambda n, t: order if n == 1 else 'stop "seen"', 'play'); return out.ended, m.heard[1:]
+    c.after(2.5, title); out, m, r = job(c, lambda n, t: order if n == 1 else answer or 'stop "seen"', 'play', limit=90); return out.ended, m.heard[1:]
 t, h = waits('wait => "Start"'); check('another screen that says something else is told, and not waited at until its time is over', t < 7 and 'another screen has come' in h[0] and 'Press any key' in h[0], (t, h))
 t, h = waits('wait => "Start"\ndone "ok" => "Start"', 1.2); check('a word that comes a moment after the rest of its screen is waited for', not h, (t, h))
+t, h = waits('wait => "Start"', dark=True); check('a line of text on a black page is another screen as well, though most of it is black as before', t < 7 and 'another screen has come' in h[0], (t, h))
+t, h = waits('wait => "Start"', dark=True, dumb=False); check('but not where the program tells what is in it: a line more in a terminal is no new screen', 'another screen' not in h[0], (t, h))
+t, h = waits('wait 20 => "Start"', answer='wait 20 => "Start"', every=6); check('who has seen three of them and waits on for the same word is left alone', sum('another screen has come' in x for x in h) == 3 < len(h), (t, [x[:90] for x in h]))
 def lives(alive):
     """A game that tells its points and lives: one life less is most of what it tells."""
     c = made.Computer(); w = c.window('Kapman'); w.alive = alive; w.add('entry', 'Game'); told = [w.add('text', 'Lives: 3'), w.add('text', 'Score: 0')]
@@ -101,6 +113,14 @@ def cut_off():
     except KeyboardInterrupt: pass
     c = made.Computer(); w = c.window('Kapman', 'kapman'); w.add('text', 'Score'); t = job(c, lambda n, t: 'done "ok" => "Score"', 'Play Kapman for a minute', ways=pc_ways.Ways(room))[1].heard[0]; shutil.rmtree(room, ignore_errors=True); return t
 t = cut_off(); check('and one that was cut off from outside', 'react known' in t and 'press("x")' in t, t)
+def sized(then, inside=False):
+    """The size of the window in which a remembered program runs. It was written in one of 1280 x 740. THEN: what the window has the next time. INSIDE: another program is running already."""
+    room = tempfile.mkdtemp(prefix='pc-ways-'); at = []
+    def play(size, answer): c = made.Computer(); w = c.window('Kapman', 'kapman'); w.size = size; w.add('text', 'Score'); m = job(c, answer, 'Play Kapman for a minute', ways=pc_ways.Ways(room))[1]; at.append(w.size); return m.heard[0]
+    play((1280, 740), lambda n, t: 'react\npress("x")\nend' if n == 1 else 'go on' if 'has run for' in t and float(t.split('has run for ')[1].split()[0]) < 12 else 'done "over" => "Score"')
+    for _ in range(2): t = play(then, lambda n, t: ('react\npress("y")\nend' if inside else 'react known') if n == 1 else 'react known' if inside and n == 2 else 'go on' if 'has run for' in t and float(t.split('has run for ')[1].split()[0]) < 25 else 'done "over" => "Score"')
+    shutil.rmtree(room, ignore_errors=True); return at, t
+at, t = sized((640, 400)); check('a remembered program gets a window of the size it was written for', at[1:] == [(1280, 740)] * 2 and t.count('# in a window of 1280 x 740') == 1, (at, t)); at, t = sized((640, 400), True); check('also when it takes the place of another one', at[1:] == [(1280, 740)] * 2, (at, t))
 out, m, r = invaders(lambda w: setattr(w, 'paint', 1)); check('another screen of a game is one', len(m.heard) == 3 and 'The screen has changed since' in m.heard[2], str(m.heard[1:]))
 c = made.Computer(); w = c.window('Keys'); w.add('text', 'x'); out, m, r = job(c, lambda n, t: 'hold right 0.3 => ?\nhold left 0.3 => ?\nkey space => ?' if n == 1 else 'done "ok" => "x"', 'try the keys'); check('several tries in a row are made in one go, and shown together', out.done and len(m.heard) == 2 and len([d for d in c.did if d[0] in ('hold', 'key')]) == 3 and 'This came of' in m.heard[1], str((m.heard[1:], c.did)))
 c = made.Computer(); w = c.window('Endless'); w.add('button', 'More', click=lambda: None); out, m, r = job(c, lambda n, t: 'click "Gone" => change', 'never'); check('what goes wrong again and again is given up, and said', not out.done and 'went wrong' in out.said and out.ended < 90, str((out.said, out.ended)))

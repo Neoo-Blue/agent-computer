@@ -7,7 +7,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import pc_task as T, pc_react as R
 
 class Pane:
-    def __init__(s, c, title, program, kind, id): s.c, s.title, s.program, s.kind, s.id = c, title, program, kind, id; s.things = []; s.busy = False; s.keys = {}; s.lose = 0; s.later = False; s.paint = 0; s.dumb = s.alive = False
+    def __init__(s, c, title, program, kind, id): s.c, s.title, s.program, s.kind, s.id = c, title, program, kind, id; s.things = []; s.busy = False; s.keys = {}; s.lose = 0; s.later = False; s.paint = 0; s.dumb = s.alive = s.dark = False; s.size = 800, 600
     def add(s, role, name='', value=None, on=None, click=None, enabled=True, cursor=False, drawn=False, typed=None, secret=False):
         t = T.Thing(role, name, value, on, enabled, cursor, (40, 40 + 30 * len(s.things), 120, 20), None, drawn, 0, secret); t.click = click; t.typed = typed; t.pane = s; s.things.append(t); return t
     def thing(s, name): return next(t for t in s.things if t.name == name)
@@ -30,7 +30,7 @@ class Computer:
     # what pc_world gives
     def now(s): return s.t
     def nap(s, secs): s.pass_(secs)
-    def windows(s): s.pass_(.001); return [T.Window(p.id, p.title, p.program, p.kind, (0, 0, 800, 600), None, p.busy) for p in s.panes]
+    def windows(s): s.pass_(.001); return [T.Window(p.id, p.title, p.program, p.kind, (0, 0, *p.size), None, p.busy) for p in s.panes]
     def pane(s, w): return next((p for p in s.panes if w is not None and p.id == w.id), None)
     def things(s, w, words=False, told=None, secs=None):
         s.pass_(.12 if words else .03); p = s.pane(w); out = []
@@ -45,7 +45,7 @@ class Computer:
     def changed(s, w, was, but=None): p = s.pane(w); return (p and p.state()) != was
     def mark(s, w): p = s.pane(w); return p and p.state()
     def sight(s, w): p = s.pane(w); return p and p.paint
-    def another(s, w, was): p = s.pane(w); return bool(p) and p.paint != was   # PAINT: which of its screens a game shows
+    def another(s, w, was, drawn=False): p = s.pane(w); return bool(p) and p.paint != was and (drawn or not p.dark)   # PAINT: which of its screens a game shows. DARK: most of the window is black, whatever stands in it
     def moves(s, w): p = s.pane(w); return bool(p) and p.alive
     def settled(s, w): p = s.pane(w); return p is None or not p.busy
     def labours(s, w): return 0 if s.settled(w) else 99
@@ -58,6 +58,7 @@ class Computer:
     def down(s): return False
     def hidden(s): return {x for x in s.secrets if len(x) > 2}
     def grain(s, w): return 1.0
+    def fit(s, w, size): p = s.pane(w); had, p.size = p.size, size; return had != size
     def frame(s, w, after): import numpy as np; s.pass_(.033); return np.zeros((40, 40, 3), np.uint8), s.t   # a game: thirty pictures a second
     def words(s, w, eyes, say):
         def stop(why): raise R.Halt(why)
