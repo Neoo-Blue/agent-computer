@@ -3808,6 +3808,9 @@ def lost_key(w):  # has the last shortcut done nothing at all, though there was 
     except Fail: return False
 def latin_off():  # the input method that was shut for the keys is open again. A program of this agent that goes on by itself may still need it shut
     on = next((j.lane for j in going() if j.alive and j.lane is not L.me()), None) if GOING else None; H.opened(of=L.me(), to=on)
+def only_shown(w):  # since GNOME 47 the window in which a program asks for a file is that of GNOME's Files. A path typed there and the return key only go to that file and mark it. Its name, when such a path stands in the field
+    if WIN or MAC or short(w) != 'nautilus' or not a_dialog(w): return ''
+    n = E.focused() or {}; f = str(n.get('value') or ''); return os.path.basename(f) if n.get('role') == 'textfield' and f[:1] == '/' and os.path.isfile(f) else ''
 def one_key(w, k, again=False):
     kept = not WIN and not again and H.to_desktop(k)  # then the command that these keys stand for is pressed by its name
     if kept and not a_dialog(w) and (n := next((x for x in map_of(key_of(w)).get('items', {}).values() if x[3] and H.among(k, [x[3]])), None)): return re.sub(r' \((it says|found by) [^)]*\)', '', press('click', w['id'], ' > '.join([*(s for s, _ in n[2]), n[0]]), 3)[0]) + f' (by its name, "{n[0]}": the desktop keeps {k} for itself)'
@@ -3817,7 +3820,7 @@ def one_key(w, k, again=False):
     if ONCE_MORE(k.lower()) and not again and in_view(w):
         try: SHOT[:] = w['id'], look(w)  # what it looked like before: whether a shortcut has done anything can be seen from that
         except Fail: pass
-    LAST_KEY[:] = time.time(), k.lower(), was_
+    LAST_KEY[:] = time.time(), k.lower(), was_; marked_ = k.lower() in ('return', 'enter') and only_shown(w)
     if k.lower() in ('escape', 'esc'):  # what it closes takes a moment to go, and only then gives the cursor back. Whoever types on at once types into the thing that is closing
         spot_ = lambda: (H.U.GetForegroundWindow(), H.focus().focus, H.focus().flags & 28); was = spot_(); calm_ = H.cls(g).lower().startswith(('_wwg', 'excel7', 'mdiclass', 'paneclassdc')) and not E.popups(w['pid']); H.press(w['hwnd'], 'escape'); end = time.time() + (.05 if calm_ else .35)  # with the cursor in the document itself, and no menu or list hanging out of it, nothing can close and hand it back
         calm = H.Calm()
@@ -3832,6 +3835,10 @@ def one_key(w, k, again=False):
         end = time.time() + .5
         while (now := H.mark(g)) == was_ and H.focus().focus == g and time.time() < end: time.sleep(.004)
         if now == was_ and H.focus().focus == g and not again and (k.lower() != 'backspace' or was_[1]): one_key(w, k, True)
+    end = time.time() + 2.5
+    while marked_ and time.time() < end:  # and once more, as soon as it is marked
+        if (n := E.focused() or {}).get('name') == marked_ and n.get('role') != 'textfield': H.press(w['hwnd'], 'return'); break
+        nap(.03, True)
     return f'ok, but the desktop keeps {k} for itself, and {short(w)} has not seen it' if kept else None
 POPS = {}  # menus and other small windows on top of a program, and when each was first seen
 def pops(pid):
@@ -4492,7 +4499,7 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
         if NAT and not WIN and not k.get('items') and not a_dialog(v) and short(v) not in BROWSERS: walked(v, 8); k = map_of(key_of(v))  # nobody has learned it yet
         rows_ = commands_of(k); as_ = any(re.fullmatch(V.SAVE_AS, V.bare(n)) and not re.search(V.OTHER, V.bare(n)) for n, _ in rows_); out = [('click', ' > '.join(x)) for x in V.ways(rows_, e)[:4]]
         if WIN or as_: out = [x for x in out if not re.fullmatch(V.SAVES + '|save (project|document|file|image|picture)', V.bare(x[1].split(' > ')[-1]))]  # what has a name already is written over by the plain Save, without a question
-        if not as_: out.insert(sum(V.fits(x.split(' > ')[-1], e) > 0 for _, x in out), ('key', 'cmd+shift+s' if MAC else 'f12' if short(v) in ('winword', 'excel', 'powerpnt', 'mspaint') else 'ctrl+shift+s'))  # it tells of no such command: then the usual keys
+        if not as_: out.insert(sum(V.fits(x.split(' > ')[-1], e) > 0 for _, x in out), ('key', ('cmd+s' if MAC else 'ctrl+s') if short(v) in BROWSERS else 'cmd+shift+s' if MAC else 'f12' if short(v) in ('winword', 'excel', 'powerpnt', 'mspaint') else 'ctrl+shift+s'))  # it tells of no such command: then the usual keys. A browser always asks for a name
         return out
     todo = [None]; no = {}; tries = 1; last = False
     for i, way in enumerate(todo):  # first of all: is its window open already? At the end once more where the list did not name this kind
