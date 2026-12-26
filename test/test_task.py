@@ -1,6 +1,6 @@
 """Whole jobs in a made-up computer with a made-up model: what is done, in which order, what is asked, and how long nothing moves. No screen, no model, no waiting."""
 import pathlib, sys; sys.stdout.reconfigure(encoding='utf-8')
-sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent), str(pathlib.Path(__file__).resolve().parent)]; import pc_task as T, made
+sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent), str(pathlib.Path(__file__).resolve().parent)]; import pc_task as T, pc_ways, made, tempfile, shutil
 bad = []; loud = '-v' in sys.argv
 def check(what, ok, more=''): (ok or bad.append(what)); print('ok   ' if ok else 'WRONG', what, '' if ok and not loud else more[:900])
 def job(c, answer, text='Write a note about tea and save it', **more):
@@ -60,6 +60,20 @@ c = made.Computer(); w = c.window('Boxes'); b = w.add('box', 'Wi-Fi', on=False);
 c = made.Computer(); w = c.window('Shop'); w.add('link', 'Lamps', click=lambda: c.after(1.3, lambda: [w.add('button', f'Lamp {i}') for i in range(9)])); out, m, r = job(c, lambda n, t: 'click "Lamps" => ?' if n == 1 else 'click "Lamp 3" => "Lamp 3"\ndone "ok" => "Lamp 3"' if 'Lamp 3' in t else 'done "nothing there" => "Lamps"', 'look for lamps')
 check('the page came while the model was still thinking: it is told at once', out.done and ('click', 'Lamp 3') in c.did and any('The screen has changed since' in h for h in m.heard) and len(m.heard) == 3, str((out.said, m.heard[1:], c.did)))
 c = made.Computer(); w = c.window('Clock'); w.add('text', 'x'); tick = lambda: (setattr(w, 'paint', w.paint + 1), c.after(.1, tick)); tick(); w.add('button', 'Go', click=lambda: None); out, m, r = job(c, lambda n, t: 'click "Go" => ?' if n == 1 else 'done "ok" => "x"', 'go'); check('what only ticks is no new screen', out.done and m.cuts == 0, str(m.heard[1:]))
+def invaders(then):
+    """A game tells nothing of itself: the words off its picture are read a little differently each time."""
+    c = made.Computer(); w = c.window('Invaders'); w.dumb = True; words = [w.add('text', n, drawn=True) for n in ('SCORE', 'LIVES', 'LEVEL', 'START', 'OPTIONS')]; n = [0]; names = [t.name for t in words]
+    def tick(): n[0] += 1; [setattr(t, 'name', f'{a} {n[0]}') for t, a in zip(words, names)]; c.after(.1, tick)
+    tick(); w.keys['enter'] = lambda: c.after(.9, lambda: then(w)); return job(c, lambda n, t: 'key enter => ?' if n == 1 else 'stop "seen"', 'play')
+out, m, r = invaders(lambda w: None); check('words that are read a little differently off the picture of a game are no new screen', len(m.heard) == 2, str(m.heard[1:]))
+def learned(better, limit=900):
+    """What the model is told of a game the second time. BETTER: the program that takes the place of the first one, after more than ten seconds."""
+    room = tempfile.mkdtemp(prefix='pc-ways-'); play = lambda answer, **k: (c := made.Computer(), w := c.window('Kapman', 'kapman'), w.add('text', 'Score'), job(c, answer, 'Play Kapman for a minute', ways=pc_ways.Ways(room), **k))[-1]
+    def first(n, t): return 'react\nonce: k = "first"\npress(k)\nend' if n == 1 else f'react\n{better}\nend' if better and 'has run for' in t and float(t.split('has run for ')[1].split()[0]) > 10 else 'go on' if 'has run for' in t else 'done "over" => "Score"'
+    one, two = play(first, limit=limit), play(lambda n, t: 'done "ok" => "Score"'); shutil.rmtree(room, ignore_errors=True); return one[0], two[1].heard[0]
+out, t = learned('press("second")\nstop("lost")'); check('a game was lost as soon as a better program had begun: the one before it is known the next time', out.done and 'react known' in t and 'press(k)' in t and 'second' not in t, t)
+out, t = learned('', 30); check('and so is one that was still playing when the time was over', not out.done and 'react known' in t and 'press(k)' in t, out.said + t)
+out, m, r = invaders(lambda w: setattr(w, 'paint', 1)); check('another screen of a game is one', len(m.heard) == 3 and 'The screen has changed since' in m.heard[2], str(m.heard[1:]))
 c = made.Computer(); w = c.window('Keys'); w.add('text', 'x'); out, m, r = job(c, lambda n, t: 'hold right 0.3 => ?\nhold left 0.3 => ?\nkey space => ?' if n == 1 else 'done "ok" => "x"', 'try the keys'); check('several tries in a row are made in one go, and shown together', out.done and len(m.heard) == 2 and len([d for d in c.did if d[0] in ('hold', 'key')]) == 3 and 'This came of' in m.heard[1], str((m.heard[1:], c.did)))
 c = made.Computer(); w = c.window('Endless'); w.add('button', 'More', click=lambda: None); out, m, r = job(c, lambda n, t: 'click "Gone" => change', 'never'); check('what goes wrong again and again is given up, and said', not out.done and 'went wrong' in out.said and out.ended < 90, str((out.said, out.ended)))
 c = made.Computer(); w = c.window('Ask'); w.add('button', 'A'); c.answers['Which one?'] = 'the first'; out, m, r = job(c, lambda n, t: 'ask "Which one?"' if n == 1 else 'done "ok" => "A"', 'ask'); check('a question goes to the person, and the answer to the model', out.done and 'The person says: the first' in m.heard[1], str(m.heard[1:]))
@@ -71,7 +85,7 @@ c.after(1.75, pushy); out, m, r = job(c, lambda n, t: SAVE); chat = next(p for p
 check('another program pushes itself in front: it goes behind again, and nothing is typed into it', out.done and chat.things[0].value == '' and c.doc.value == 'Tea\nIt is made of leaves.' and len(m.heard) == 1, str((out.said, m.heard[1:], c.did, chat.things[0].value)))
 c = made.Computer(); w = c.window('Mail', 'mail'); w.add('link', 'Open the page', click=lambda: c.after(.6, lambda: c.window('The page', 'browser').add('button', 'Buy')))
 out, m, r = job(c, lambda n, t: 'click "Open the page" => window "The page"\nclick "Buy" => "Buy"\ndone "x" => window "The page"', 'open it'); check('a window of another program that was announced is worked in', out.done and ('click', 'Buy') in c.did, str((out.said, m.heard[1:], c.did)))
-import pc_ways, tempfile, shutil; room = tempfile.mkdtemp(prefix='pc-task-')
+room = tempfile.mkdtemp(prefix='pc-task-')
 c = made.notes(made.Computer(), save='Save a copy'); out, m, r = job(c, fix, 'Write a note about tea in Notes and save it as C:\\tea.txt', ways=pc_ways.Ways(room)); c = made.notes(made.Computer(), save='Save a copy'); m2 = made.Writer(c, lambda n, t: ''); T.Task('Write a note about coffee in Notes and save it as D:\\coffee.txt', c, m2, say=lambda *a: None, ways=pc_ways.Ways(room), limit=2).run(); shutil.rmtree(room, ignore_errors=True)
 check('the next time it is told how it went, and what did not lead there', 'KNOWN: a job like this went so' in m2.heard[0] and 'wait => window "Save a copy"' in m2.heard[0] and 'NOT key ctrl+shift+s for window "Save as"' in m2.heard[0], m2.heard[0])
 for a, b, w in (('Document', 'Document1 - Word', 1), ('Doc', 'Document1', 0), ('10', '100', 0), ('Save', "Don't save", 0), ('.csv', 'a.csv', 1), ('.csv', 'a.csvx', 0), ('Total:', 'Total: 10', 1), ('Book', 'Bookmark', 0), ('A1', 'A12', 0), ('30%', '30% of', 1), ('(3)', 'New (3) items', 1), ('5 \u20ac', '25 \u20ac', 0), ('\u4fdd\u5b58', '\u53e6\u5b58\u4e3a \u4fdd\u5b58\u6587\u4ef6', 1), ('\u00c4rzte', '\u00c4rzte im Dienst', 1)): check(f'{a!r} {"stands" if w else "does not stand"} in {b!r}', (T.alike(a, b) > 0) == bool(w), str(T.alike(a, b)))
