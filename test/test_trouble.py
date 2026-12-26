@@ -561,4 +561,8 @@ for page in (False, True):
 c = made.Computer(); w = c.window('Mail'); w.add('field', 'Letter', value='', cursor=True); took = [0]; c.waited = lambda: took[0]; keys9 = c.keys; c.keys = lambda ks: (c.pass_(40), took.__setitem__(0, 40), keys9(ks), w.add('text', 'Sent'))[0]
 out, m, r = job(c, lambda n, t: 'key ctrl+enter => "Sent"\ndone "x" => "Sent"', 'send it'); check('forty seconds until the person has answered are the longest standstill', 40 <= r['still'] < 43, str(r))
 
+# A window that lies open behind another one is called by its whole title. It was looked for among the programs, not found, and what lay in front of it was made small: that was the window of somebody else
+c = made.Computer(); c.window('Mail').add('text', 'Dear Anna'); c.window('Chess - board 3', at=1).add('button', 'New game')
+out, m, r = job(c, lambda n, t: 'open "Chess - board 3" => window "Chess"\nclick "New game" => ?\ndone "x" => ?', 'play'); check('open with the title of an open window goes to that window, and starts nothing', c.panes[0].title == 'Chess - board 3' and not [d for d in c.did if d[0] == 'open'], (c.did, m.heard[1:2]))
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

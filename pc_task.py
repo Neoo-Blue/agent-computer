@@ -451,8 +451,8 @@ class Task:
                 if again or not s.lost(o, was): raise
                 a.again += 1   # nothing at all has come of it: it got lost on its way, and is done once more
     def open(s, o, a):
-        """A program, a file, an address. What was opened in this job already is fetched to the front, unless it shows something else by now."""
-        s.glance(); s.before = s.was(o); here, at = s.opened.get(plain(o.text), (None, -99)); a.moved = s.w.now(); fresh = False; w = here and next((w for w in s.windows if w.id == here and not (re.search(r'[/\\]|\w\.\w', o.text) and all(m.kind == 'open' for m in o.must) and s.shows.get(plain(o.text), w.title) != w.title)), None)   # an address or a file whose window is called otherwise by now, and nothing was announced that would tell
+        """A program, a file, an address, or a window that lies open somewhere, by its whole title. What was opened in this job already is fetched to the front, unless it shows something else by now."""
+        s.glance(); s.before = s.was(o); here, at = s.opened.get(plain(o.text), (None, -99)); a.moved = s.w.now(); fresh = False; w = next((w for w in s.windows if plain(w.title) == plain(o.text)), None) or here and next((w for w in s.windows if w.id == here and not (re.search(r'[/\\]|\w\.\w', o.text) and all(m.kind == 'open' for m in o.must) and s.shows.get(plain(o.text), w.title) != w.title)), None)   # an address or a file whose window is called otherwise by now, and nothing was announced that would tell
         if w: s.w.to_front(w)
         elif here or a.moved - at > 30: s.start(o.text); fresh = True
         try: s.see(o, s.before)
