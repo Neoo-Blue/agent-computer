@@ -247,7 +247,9 @@ def over(hwnd):  # the dialog that a program shows inside its window, over every
 def _node(e, h, full=False, secs=1.0):
     r = S.look([e], full, secs, S.shift(h), True)
     if not r or not r[0][0]: return None
-    n = r[0][0]; [n.pop(k, None) for k in ('ifs', 'n', 'long', 'by')]; n.update(ref_id=_ref(e, h), depth=0, up=None); return _finish(n, full)
+    n = r[0][0]; [n.pop(k, None) for k in ('ifs', 'n', 'long', 'by')]
+    if not n['name'] and n['role'] in ('cell', 'option', 'treeitem') and (t := _walk([e], h, 40, time.monotonic() + secs)): n.update(name=t[0]['name'], value=t[0]['value'])  # it goes by the words in it, as in tree(): a file in the list of GNOME 42
+    n.update(ref_id=_ref(e, h), depth=0, up=None); return _finish(n, full)
 def focused(secs=1.0):
     """The control that has the keyboard: a node as in tree(), always with a ref_id, and with pid and hwnd (the window in front). None when nothing has it."""
     def work():

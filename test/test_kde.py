@@ -109,8 +109,8 @@ G.ask, S.kept, S.learn, S.layout = lambda *a, **k: False, lambda: None, lambda: 
 try: G.write('\u20ac', 0, lambda n: None, lambda: False); r = 'nothing'
 except OSError as e: r = str(e)
 G.ask, S.kept, S.lay, S.learn, S.layout = had; had = G.ask, G.now; G.ask = lambda word, *a, **k: sent_.append(json.loads(a[1]))
-def from_(x, y): sent_.clear(); S.SENT[0] = 0.0; G.now = lambda fresh=False: {'pointer': [x, y], 'screens': [[0, 0, 1280, 800]]}; G.send([('move', 846, 173), ('button', 'left', True)] if x < 9 else [('move', 846, 173)]); return [tuple(e[1:]) for e in sent_[0] if e[0] == 'move']
-under_ = G.under; G.under = lambda x, y: 0; check("who leaves GNOME's hot corner at a slant opens the overview: sideways first, and straight from everywhere else", [from_(0, 0), from_(0, 20), from_(640, 0), from_(0, 400)], [[(846, 0), (846, 173)], [(846, 20), (846, 173)], [(846, 173)], [(846, 173)]]); G.under = under_; G.ask, G.now = had
+def from_(x, y): sent_.clear(); S.SENT[0] = 0.0; G.now = lambda fresh=False: {'pointer': [x, y], 'screens': [[0, 0, 1280, 800]]}; G.send([('move', 846, 173), ('button', 'left', True)] if x < 1 else [('move', 846, 173)]); return [tuple(e[1:]) for e in sent_[0] if e[0] == 'move']
+under_ = G.under; G.under = lambda x, y: 0; check("who leaves GNOME's hot corner at a slant opens the overview: sideways first, and straight from everywhere else", [from_(0, 0), from_(0, 20), from_(20, 0), from_(640, 0), from_(0, 400), from_(20, 80), from_(5, 5)], [[(846, 0), (846, 173)], [(846, 20), (846, 173)], [(846, 0), (846, 173)], *[[(846, 173)]] * 4]); G.under = under_; G.ask, G.now = had
 check('signs that can only be pasted, while what lies on the clipboard cannot be kept: they are not, and that is told', ('cannot be kept' in r, laid), (True, []))
 
 # ---- what does not come about leaves nothing behind: no thread, no line, no open file
