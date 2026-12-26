@@ -4209,7 +4209,7 @@ def in_reach(w, n, p, still=False):  # something is taken where it can be seen: 
     o = w['bounds']; a, z = max(b['x'], o['x']) + 3, min(b['x'] + b['width'], o['x'] + o['width']) - 3; v = next((x for x in (int(a + (z - a) * k / 24) for k in range(25)) if E.hits(ref, x, p[1])), None) if z > a else None
     if v is None:  # a bar lies over the upper or the lower half of it
         x, y, c, t = seen_of(b, o); return p if WIN or c <= 0 or t <= 0 else next(((h, u) for k in (.2, .8, .06, .94) for u in [int(y + t * k)] for h in (p[0], int(x + c * .2), int(x + c * .8)) if E.hits(ref, h, u)), p)
-    if b['width'] > 8 * b['height'] and not still:
+    if v > a + 9 and b['width'] > 8 * b['height'] and not still:  # its left end is in reach otherwise, and nothing was pushed aside
         for way in (lambda: E.act(ref, 'back'), lambda: H.wheel(w['hwnd'], v + 6, p[1], -12, True)):  # many a list knows nothing of a wheel that turns sideways
             try: way(); H.settle(.08, .8); b = E.where(ref)
             except Fail: continue
@@ -4267,7 +4267,10 @@ def carried_over(app, a, other, b, held=''):  # drag and drop: something by its 
     was_ = names(); had = {v['id'] for v in windows()}; H.carry(w['hwnd'], p, g['hwnd'], q, which, hold, along=along); end = time.time() + 2
     while stood_ and there_are(had) <= had:  # what was moved is gone from its place when that is done
         now_ = stands(n); gone = not now_ or now_[0] != stood_[0] and (n['name'] not in was_ or not (l_ := names()) or has_left(n['name'], was_, l_))
-        if gone: break
+        if gone:
+            t = next((v['title'] for v in windows() if v['id'] == g['id']), g['title']); s = m['name'].split('. ')[0]
+            if t != g['title'] and clean(s) in clean(t): return f'ok (with the real mouse){aside_}, but "{s}" opened while "{n["name"]}" was held over it, and that window shows it now: look whether it has arrived'
+            break
         if time.time() > end - 1.4 * (gone is None): return f'ok (with the real mouse){aside_}, but ' + (f'its list has moved on, and the place of "{n["name"]}" is out of sight' if gone is None else f'"{n["name"]}" still stands where it was') + ': look whether it has arrived'
         time.sleep(.03)
     return 'ok (with the real mouse)' + aside_

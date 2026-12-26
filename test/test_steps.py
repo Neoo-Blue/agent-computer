@@ -1325,13 +1325,14 @@ class Ends(Folder):  # GTK 4.14: its bar says that it goes further down than it 
 class Low(Folder):  # the list view of macOS 26: it goes on for nearly a row below the end of its bar
     def nodes(s): return [{**c, 'bounds': {**c['bounds'], 'height': 475}} if c['role'] == 'scrollbar' else c for c in super().nodes()]
 class Noted(Folder):  # GNOME's Files: a note about the last move lies over the lowest entries, with a button on it that is called after the folder. A file that is moved leaves the list, and its cell is taken again for the next one. LATE: the note comes up only while something is held
-    note = late = None
+    note = late = None; springs = False
     def lies(s, x, y): return bool(s.note) and s.note[0] <= x < s.note[0] + s.note[2] and s.note[1] <= y < s.note[1] + s.note[3]
     def nodes(s): return [*super().nodes(), *([dict(ref_id='open', role='button', name='Open box', value=None, states=[], depth=1, aid=None, available_actions=['Click'], bounds=B(*s.note))] if s.note else [])]
     def hits(s, ref, x, y, secs=1.0): return False if s.lies(x, y) else True if 0 <= x < 40 else None  # nobody can tell what lies in the empty part of a row
     def carry(s, h, a, g, b, *o, along=None):
         s.note = s.late or s.note; at = lambda y: next((c['name'] for c in s.rows() if c['bounds']['y'] <= y < c['bounds']['y'] + 30), None); one, (x, y) = at(a[1]), along and along() or b; to = 'the note' if s.lies(x, y) else at(y); s.did.append((one, to)); s.to(s.at + s.slides)
         if to == 'box': s.names.remove(one)
+        if s.springs: s.names, s.title = ['x.txt'], 'box'
 class Shifts(Folder):  # the Finder: after every move each of its elements stands for another file
     def rows(s): return [{**c, 'ref_id': f"c{(int(c['ref_id'][1:]) + s.moves) % 20}"} for c in super().rows()]
 class Goes(Cells):  # the same, but all are told, and one out of sight comes into sight on request
@@ -1425,6 +1426,7 @@ if not pc.WIN:
         check('a note lies over the folder and leaves only a strip of it free: it is let go there', noted(low_(), note=(8, 455, 700, 40)), good); check('.. also when the note comes up only while the file is held', noted(low_(), late=(8, 455, 872, 40)), good)
         check('the folder is out of sight, and on that note is a button "Open box": that is not the folder', noted(['box', *files_[:60]], at=120, known=False, note=(300, 560, 200, 30)), good)
         check('.. and when nothing of it is free, it is said that the file still stands where it was', noted(low_(), note=(0, 455, 880, 40)), ([('f005.txt', 'the note')], ('ok (with the real mouse)', '"f005.txt" still stands where it was: look whether it has arrived')))
+        check('the folder has opened under what was held over it: that is said', noted(low_(), springs=True), (good[0], ('ok (with the real mouse)', '"box" opened while "f005.txt" was held over it, and that window shows it now: look whether it has arrived')))
         check('the list has slid on, and the cell of the file is taken for another one: nobody can tell whether it has left, and that is said', noted(low_(), slides=600, note=(0, 455, 880, 40)), ([('f005.txt', 'the note')], ('ok (with the real mouse)', 'its list has moved on, and the place of "f005.txt" is out of sight: look whether it has arrived')))
     check('whether a file has left a list is told by its neighbours', [pc.has_left('c', list(was), list(now)) for was, now in (('abcde', 'abde'), ('abcde', 'abcde'), ('abcde', 'de'), ('abcde', 'ab'), ('abcde', 'abdce'), ('a8b8c8d8', 'a8b8d8'), ('abcde', 'ae'), ('abcde', 'xabxdex'))], [True, False, None, None, True, True, True, True])
     def slips(times):  # its list moves just as it is clicked, so many times
