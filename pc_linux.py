@@ -906,7 +906,7 @@ NONE = '/org/a11y/atspi/null'; REG = ('org.a11y.atspi.Registry', '/org/a11y/atsp
 ROLE = {n: r for r, ns in {'unknown': (0, 67, 70, 107, 106), 'statictext': (1, 29, 81, 83, 116, 73, 105, 119, 120, 121, 122, 123, 127, 128, 108, 109), 'dialog': (2, 9, 16, 19, 22), 'image': (3, 26, 27, 80, 100, 13), 'canvas': (6,), 'group': (4, 5, 14, 15, 17, 18, 20, 21, 24, 28, 30, 36, 39, 46, 49, 53, 68, 71, 72, 74, 78, 84, 85, 86, 87, 99, 102, 103, 104, 110, 111, 112, 113, 114, 115, 117, 118, 124, 125, 126, 25), 'checkbox': (7,), 'menuitem': (8, 35, 45, 59), 'column': (10,),
         'combobox': (11,), 'textfield': (12, 40, 76, 77, 79), 'window': (23, 69), 'list': (31,), 'option': (32,), 'menu': (33, 41), 'tab': (37,), 'tablist': (38,), 'progressbar': (42,), 'button': (43,), 'radiobutton': (44,), 'cell': (47, 56, 57, 58), 'scrollbar': (48,), 'separator': (50,), 'slider': (51,), 'incrementor': (52,), 'status': (54, 101), 'table': (55, 66), 'text': (60, 61), 'switch': (62, 130), 'toolbar': (63,), 'tooltip': (64,), 'outline': (65,),
         'application': (75,), 'document': (82, 92, 93, 94, 95, 96, 97), 'link': (88,), 'row': (90,), 'treeitem': (91,), 'listbox': (98,), 'menubutton': (129,), 'menubar': (34,)}.items() for n in ns}
-ACTIVE, ARMED, BUSY, CHECKED, COLLAPSED, DEFUNCT, EDITABLE, ENABLED, EXPANDABLE, EXPANDED, FOCUSABLE, FOCUSED = range(1, 13); MODAL, MULTILINE, MANY, PRESSED, SELECTABLE, SELECTED, SENSITIVE, SHOWING, VISIBLE, MANAGES, MIXED, REQUIRED, CHECKABLE, POPS, READONLY = 16, 17, 18, 20, 22, 23, 24, 25, 30, 31, 32, 33, 41, 42, 43
+ACTIVE, ARMED, BUSY, CHECKED, COLLAPSED, DEFUNCT, EDITABLE, ENABLED, EXPANDABLE, EXPANDED, FOCUSABLE, FOCUSED = range(1, 13); MODAL, MULTILINE, MANY, PRESSED, SELECTABLE, SELECTED, SENSITIVE, SHOWING, VISIBLE, MANAGES, MIXED, REQUIRED, DEFAULT, CHECKABLE, POPS, READONLY = 16, 17, 18, 20, 22, 23, 24, 25, 30, 31, 32, 33, 39, 41, 42, 43
 def bits(v): return (v[0] | v[1] << 32) if v and len(v) > 1 else v[0] if v else 0
 def gtk4(e): return '/a11y/' in e[1] and not e[1].startswith('/org/a11y/')
 def of_qt(e): return (n := e[1].rpartition('/')[2]).isdigit() and int(n) >= 1 << 31  # its numbers begin there
@@ -1067,7 +1067,7 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
         elif not secret and 'Text' in ifs and (k in ('textfield', 'combobox', 'incrementor') or k == 'cell' or not name and k in ('statictext', 'group', 'document', 'link')): want('text', TEXT, 'GetText', 'ii', (0, -1 if k == 'cell' or role in (60, 73) else 2048))
         if 'Value' in ifs and k in ('slider', 'incrementor', 'progressbar', 'scrollbar'): want('value', *get(e, VAL, 'CurrentValue')); full and want('most', *get(e, VAL, 'MaximumValue'))
         if 'Document' in ifs and role in (82, 95): [want('url', A + 'Document', 'GetAttributeValue', 's', (q,)) for q in ('DocURL', 'URI')]  # Firefox calls it so, Chrome the other way
-        if k == 'combobox' and n == 1 and 'Document' in ifs and 'Selection' not in ifs: want('list', ACC, 'GetChildAtIndex', 'i', (0,))  # Chrome: only the list below it tells what is chosen
+        if k == 'combobox' and n == 1 and {'Document', 'Hyperlink'} & ifs and 'Selection' not in ifs: want('list', ACC, 'GetChildAtIndex', 'i', (0,))  # Chrome, and Firefox up to 153: only the list below it tells what is chosen
         if k in ('combobox', 'listbox') and 'Selection' in ifs: want('chosen', SEL, 'GetSelectedChild', 'i', (0,))
         if used and (not name or k in ('textfield', 'combobox')) or full and used or k == 'incrementor' and 'Document' in ifs: want('attrs', ACC, 'GetAttributes', '', ())
         if k == 'combobox' and name and of_qt(e): node['value'] = name; want('labels', ACC, 'GetRelationSet', '', ())  # Qt gives what is chosen for the name. How it is called only the words beside it know
@@ -1317,6 +1317,21 @@ def in_bar(e):  # does this field stand in a bar with tools?
         if not (e := parent(e)): return False
         if (ask([(*e, ACC, 'GetRole', '', ())])[0] or [0])[0] == 63: return True
     return False
+def in_line():  # is the cursor in a field to write in, and is that drawn already? None when nobody tells where it is
+    f = focused(); r = ask([(*f[0], ACC, 'GetState', '', ())], .3)[0] if f and f[0] else None; s = state_of(f[0], r[0]) if r else 0; return bool(s >> EDITABLE & 1 and s >> SHOWING & 1) if s else None
+HOLDS = {2, 16, 19, 20, 22, 23, 39, 69}  # a dialog, a panel: what only holds other things
+def ripe(h):  # is the button switched on that the return key presses in this window? None where nobody tells of one, and where return begins a new line
+    if kit(h) not in ('gtk', 'Qt'): return None
+    f = focused(); lev = tops(h, .3)
+    if f and f[0] and (st := ask([(*f[0], ACC, 'GetState', '', ())], .3)[0]) and bits(st[0]) >> MULTILINE & 1: return None
+    for _ in range(6):
+        r = ask([c for e in lev for c in ((*e, ACC, 'GetRole', '', ()), (*e, ACC, 'GetState', '', ()))], .3); into = []
+        for e, role, st in zip(lev, r[::2], r[1::2]):
+            s = bits(st[0]) if st else 0
+            if role and role[0] == 43 and s >> DEFAULT & 1: return bool(s >> SENSITIVE & 1)
+            if role and role[0] in HOLDS: into.append(e)
+        lev = [tuple(k) for ks in ask([(*e, ACC, 'GetChildren', '', ()) for e in into], .3) if ks for k in ks[0]][:200]
+    return None
 def insert(e, words): n = ask([get(e, TEXT, 'CaretOffset')])[0]; return bool(n) and bool((ask([(*e, EDIT_, 'InsertText', 'isi', (n[0], words, len(words.encode())))])[0] or [False])[0])
 def caret(e, to=None):  # (how long the text is, where the cursor stands in it), or puts it to another place
     if to is not None: return ask([(*e, TEXT, 'SetCaretOffset', 'i', (to,))])[0]
