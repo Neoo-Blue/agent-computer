@@ -278,7 +278,9 @@ class World(Asks):
             if left and n % 3 == (1 if s.went_on else 0): seen = [bare(x) for t in s.things(w) for x in (t.name, t.value) if x]
             left = [t for t in left if not any(same(t, x) for x in seen)]
             if not left: return ''
-            if (has is None or s.cost.get(w.id, 0) > .3) and s.changed(w, was) and s.painted(r, texts): return ''   # nobody tells what stands there, and no answer will come, however long one waits: but it can be read
+            slow = s.cost.get(w.id, 0) > .3
+            if (has is None or slow) and s.changed(w, was) and s.painted(r, texts): return ''   # nobody tells what stands there, and no answer will come, however long one waits: but it can be read
+            if slow and has is None and n > 1 and s.changed(w, was): return ''   # nor is it worth a second or more to ask for everything in the window
             if s.went_on == 'enter' and has is None and s.changed(w, was) and time.perf_counter() > end - .9: return ''   # the return key has taken it away, to where nobody can read it: an address, a message
             if time.perf_counter() > end or n > 4 and has is None and not seen: break
             s.nap(.02 if n < 3 else .05)
@@ -286,7 +288,14 @@ class World(Asks):
         return '' if not want or s.changed(w, was) and has is None else 'typed, but it did not arrive as it was' + (f'. There stands now: "{has[-160:]}"' if has else '')
 
     def painted(s, r, texts):
-        try: return all(s.P.told_by(s.P.reads(r, t), t[:60]) for t in texts)
+        """Do these texts stand in the picture? In one line, or in several: then nearly all of their words."""
+        try:
+            for t in texts:
+                seen = s.P.reads(r, t)
+                if s.P.told_by(seen, t[:60]): continue
+                have = {w for q in seen for w in re.findall(r'\w+', plain(q['name']))}; ws = re.findall(r'\w+', plain(t))
+                if len(ws) < 3 or sum(w in have for w in ws) < .8 * len(ws): return False
+            return True
         except s.P.Fail: return False
     def ask(s, question, choices=()):
         """What only the person can decide. None: nobody has answered."""

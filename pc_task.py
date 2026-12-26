@@ -393,12 +393,15 @@ class Task:
         raise Wrong(f'there is no {o.on}, however far one scrolls')
     def see(s, o, was, least=LEAST):
         """Until everything is there that was announced, or it is clear that it does not come. LEAST: so long nothing at all may happen."""
-        t0 = s.w.now(); must = left = [m for m in o.must if m.kind != 'open'] + ([O.Must(o.text, on=o.on)] if o.do == 'set' else []); quiet = s.quiet(); told = read = -9; called = set(); most = max(MOST, least + 5)   # TOLD, READ: when the window was asked last, and when its picture was read
+        t0 = s.w.now(); must = left = [m for m in o.must if m.kind != 'open'] + ([O.Must(o.text, on=o.on)] if o.do == 'set' else []); quiet = s.quiet(); told = read = -9; peeked = False; called = set(); most = max(MOST, least + 5)   # TOLD, READ: when the window was asked last, and when its picture was read
         mine = lambda w, m: (not s.front or w.program != s.front.program) if o.do == 'done' else o.do in ('wait', 'open') or not alike(m.text, was['titles'].get(w.id)) or s.home and w.id in (s.home.id, s.home.owner)   # one that was called that before the order is the person's. And for done none of the same program, for what lies in front of it may be a question
         if o.open and not must: s.w.settle(s.front, .2 if o.do == 'hold' else .6); s.queue or s.mind.busy or s.mind.more or s.look()   # what a key does shows while it is down. And when it goes on at once nobody needs to read it all
         while must:
             still = quiet(); now = s.w.now(); gone, since = now - t0, now - still   # SINCE then nothing has happened: what was read later than that need not be read again
             sought = [f'{m.text} {m.on.name if m.on else ""}' for m in left if m.kind in ('words', 'value')]
+            if not peeked and still > .1 and s.front and s.w.cost.get(s.front.id, 0) > .3 and left and all(m.kind == 'words' and not m.no for m in left):   # it takes long to tell what is in it: its picture is read first
+                peeked = True; there = s.w.things(s.front, ' '.join(sought), []); left = [m for m in left if not any(alike(m.text, x.name) for x in there)]
+                if not left: break
             words = ' '.join(sought) if sought and now - read > .4 and read < since + .15 and (still > .15 and gone > .3 or still > .1 and told > 0 and s.drawn() or now - max(read, t0) > 1) else ''   # what the program does not tell is read off its picture: when it has come to rest, at once when it tells hardly anything, once a second where nothing ever rests
             full = words or now - told > .25 and told < since + .3 and (still > .12 or gone > .8)   # and while something is just coming up its window is not asked either
             left = s.missing(must, was, full, words); told = s.w.now() if full else told; read = told if words else read
