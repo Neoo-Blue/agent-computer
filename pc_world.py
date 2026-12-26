@@ -124,7 +124,7 @@ class World(Asks):
             if n['role'] not in ROLES or 'offscreen' in (n.get('states') or []): continue
             q = s.thing(n)
             if not q.name and q.value is None and (q.role in ('text', 'list', 'row', 'cell', 'column', 'item', 'document') and not q.cursor or n['role'] == 'menu' or not n.get('ref_id')): continue
-            if q.box[2] <= 0 or q.box[3] <= 0 or q.box[0] >= X + W_ or q.box[1] >= Y + H_ or q.box[0] + q.box[2] <= X or q.box[1] + q.box[3] <= Y: continue
+            if q.box[2] <= 0 or q.box[3] <= 0 or n['role'] != 'menu' and (q.box[0] >= X + W_ or q.box[1] >= Y + H_ or q.box[0] + q.box[2] <= X or q.box[1] + q.box[3] <= Y): continue   # the menus of a program on a Mac lie at the top of the screen, outside its window
             if q.role == 'text' and holds and plain(q.name) in plain(holds.name) and s.within(q.box, holds.box): continue   # the words on a button, told once more
             if q.role == 'text' and out and out[-1].role == 'text' and abs(q.box[1] - out[-1].box[1]) < 5 and abs(q.box[3] - out[-1].box[3]) < 5 and -2 <= (gap := q.box[0] - out[-1].box[0] - out[-1].box[2]) < 1.2 * q.box[3] and len(out[-1].name) < 160:   # one line in several pieces: "Thank you, " and "Mira" and "!"
                 a = out[-1]; now = n.get('name') or ''; a.bits = (a.bits or [(a.name, a.box)]) + [(q.name, q.box)]; a.name = (a.name + (' ' if gap > .2 * q.box[3] or raw[-1:].isspace() or now[:1].isspace() else '') + q.name)[:200]; a.box = (a.box[0], min(a.box[1], q.box[1]), q.box[0] + q.box[2] - a.box[0], max(a.box[3], q.box[3])); a.ref = None; raw = now; continue
@@ -147,7 +147,7 @@ class World(Asks):
         finally:
             now = time.perf_counter(); s.sought[w.id, name] = now, now - began
             if now - began > .3: s.cost[w.id] = max(s.cost.get(w.id, 0), now - began)   # so all that it is asked will take long, for as long as it is busy
-        return [t for t in out if t.box[2] > 0 and t.box[3] > 0 and t.box[0] < X + W_ and t.box[1] < Y + H_ and t.box[0] + t.box[2] > X and t.box[1] + t.box[3] > Y]
+        return [t for t in out if t.box[2] > 0 and t.box[3] > 0 and (t.ref['role'] == 'menu' or t.box[0] < X + W_ and t.box[1] < Y + H_ and t.box[0] + t.box[2] > X and t.box[1] + t.box[3] > Y)]
     def reveal(s, w, name):
         """Something of this name that lies out of sight, further down for example: its program brings it into sight itself. False when there is not just one, or when it cannot do that: then the wheel has to do."""
         try: far = [n for n in s.E.find(s.raw[w.id]['hwnd'], name, secs=.6) if n.get('ref_id') and 'offscreen' in (n.get('states') or [])]; return len(far) == 1 and s.E.act(far[0]['ref_id'], 'show') == 'ok'

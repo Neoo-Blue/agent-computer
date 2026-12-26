@@ -75,6 +75,26 @@ def press(h, k):
 HE.press = press; HE.paste = lambda *a: keys.append('pasted'); S.for_name = lambda: at[0] if at[0] == 'name' else None; S.focused = lambda: tuple(at); S.text = lambda e: text[e]; S.act = lambda e, what, v: text.update({e: v}) or True; S.there = lambda h: h == at[1]; S.saves_in = lambda e, folder: text['folder'] == folder
 d = tempfile.gettempdir(); r = HE.insert(1, d + '/new.png'); check('the way to a folder: a shortcut that got lost is pressed again, and the path is set, not pasted', (r, keys, text) == (True, ['cmd+shift+g', 'cmd+shift+g', 'return'], {'name': 'new.png', 'folder': d}), str((r, keys, text)))
 
+class Files:  # the window of GNOME's Files, as programs save through it: its field for the name takes no path, and is shut as soon as the cursor leaves it
+    at, folder, name, path, keys = 'name', '/old', 'proposed.txt', None, []
+    def tree(s, h): return [dict(role=r, name=n, states=[], ref_id=n, bounds=dict(y=y)) for r, n, y in ([('textfield', None, 10)] if s.path is not None else [('button', x, 10) for x in s.folder.split('/')[1:]]) + [('button', s.name, 500)] * (s.at != 'name') + [('button', 'Save', 500)]]
+    def act(s, ref, what, v=None):
+        if what == 'press' and ref == s.name: s.at, s.path = 'name', None
+        elif v and ref == s.at: setattr(s, s.at, v)
+        return 'ok'
+    def press(s, h, k):
+        s.keys.append(k)
+        if k == 'ctrl+l' and len(s.keys) > 1: s.at, s.path = 'path', s.folder  # the first one got lost
+        if k == 'return' and s.at == 'path': s.at, s.folder, s.path = 'list', s.path, None
+F = Files(); sys.modules['pc_eyes_else'] = F; HE.MAC, HE.press, S.act, S.focused, S.for_name = False, F.press, F.act, lambda: (F.at, 1), lambda: F.at if F.at == 'name' else None; S.text = lambda e: getattr(F, e); S.in_line = lambda: F.at != 'list'; S.box = lambda e, o: (0, 10, 100, 20); S.shift = lambda h: (0, 0)
+def none(path):
+    try: return saves(path)
+    except HE.Fail as e: return 'no folder' if 'there is no folder' in str(e) else str(e)
+def saves(path): F.keys.clear(); r = HE.insert(1, path); return r, F.folder, F.name, F.at, F.keys[:]
+got = saves(d + '/new.txt'), saves(d + '/other.txt'), saves('milk'), none('/no/such/x.txt'); F.at = 'list'; got += saves(d + '/x.txt'),
+check('a whole path typed into the window through which programs save since GNOME 47: the name, then the folder, and the cursor is back at the name', got[:3] == ((True, d, 'new.txt', 'name', ['ctrl+l', 'ctrl+l', 'return']), (True, d, 'other.txt', 'name', ['ctrl+l', 'ctrl+l']), (None, d, 'other.txt', 'name', [])) and got[3] == 'no folder' and got[4][0] is None, str(got))
+del sys.modules['pc_eyes_else'], S.for_name, S.in_line; HE.MAC = True
+
 s = importlib.util.spec_from_file_location('pc', str(root / 'pc.py')); pc = importlib.util.module_from_spec(s); s.loader.exec_module(pc)
 def line(draw, w=220, h=30, back=250, ink=60):  # the last piece of a line of a menu, as the screen gives it
     im = Image.new('RGB', (w, h), (back,) * 3); draw(ImageDraw.Draw(im), w, h, (ink,) * 3)
