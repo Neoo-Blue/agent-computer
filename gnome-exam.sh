@@ -9,6 +9,7 @@ false) python3 /src/gnlog.py; pc sleep; for i in 1 2 3; do rm -f /tmp/pclog.txt;
 crowd2) timeout 300 $PY /src/gncrowd.py 2>&1 | cut -c1-900;;
 editor2) ls -a /home/mo | tr "\n" " "; for i in 1 2 3 4 5 6 7 8 9 10; do echo "##### round $i"; timeout 40 $PY /src/gnpoll.py 22 2> /dev/null & timeout 60 $PY /src/test/saves.py editor 2>&1 | cut -c1-420; wait; done;;
 first*) for i in 1 2; do rm -f /tmp/acts.log; echo "##### round $i"; timeout 60 $PY /src/gnpoll.py 25 2> /dev/null > /tmp/poll.txt & timeout 60 $PY /src/test/saves.py editor 2>&1 | cut -c1-420; wait; cat /tmp/poll.txt | sed "s/^/POLL /"; grep -a "" /tmp/acts.log | cut -c1-400 | tail -60; done;;
+portal*) timeout 300 $PY /src/gnportal.py gnome-text-editor 2>&1 | cut -c1-420;;
 drag3) timeout 300 $PY /src/gndrag.py 2>&1 | cut -c1-420;;
 editor) timeout 400 $PY /src/gnsave.py 2>&1 | cut -c1-420;;
 saves) timeout 900 $PY /src/test/saves.py kate gnumeric inkscape audacity gimp mousepad editor 2>&1 | cut -c1-400;;

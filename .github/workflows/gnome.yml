@@ -6,8 +6,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: ["26.04"]
-        part: [first1, first2, first3]
+        system: ["26.04", "24.04"]
+        part: [portal]
     name: "${{ matrix.system }} ${{ matrix.part }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 30

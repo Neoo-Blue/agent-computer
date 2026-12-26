@@ -7,6 +7,6 @@ eval "$(dbus-launch --sh-syntax)"; export DBUS_SESSION_BUS_ADDRESS
 echo "export XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=GNOME LANG=C.UTF-8 HOME=/home/mo WAYLAND_DISPLAY=wayland-0 DBUS_SESSION_BUS_ADDRESS='$DBUS_SESSION_BUS_ADDRESS'" > /home/mo/env
 (pipewire > /tmp/pw.txt 2>&1 &); sleep .5; (wireplumber > /tmp/wp.txt 2>&1 &)
 setsid gnome-shell --headless --virtual-monitor 1280x800 > /tmp/shell.txt 2>&1 &
-sleep 9; ls /run/user/1000 | tr '\n' ' '; tail -4 /tmp/shell.txt; pgrep -a gnome-shell
+sleep 9; [ -x /usr/libexec/xdg-desktop-portal ] && WAYLAND_DISPLAY=wayland-0 DISPLAY=$(grep -o "public X11 display :[0-9]*" /tmp/shell.txt | grep -o ":.*") dbus-update-activation-environment --all; ls /run/user/1000 | tr '\n' ' '; tail -4 /tmp/shell.txt; pgrep -a gnome-shell
 X
 chown mo /home/mo/up.sh; su mo -c 'bash /home/mo/up.sh'
