@@ -24,6 +24,31 @@
    "people": 1,
    "worked": 0,
    "failed": 0
+  },
+  "to-computer": {
+   "id": "3d5a2a85812c5f56",
+   "about": "where to find Computer:: General",
+   "needs": [],
+   "steps": [
+    [
+     "click",
+     "*",
+     "General"
+    ],
+    [
+     "click",
+     "*",
+     "Computer:"
+    ]
+   ],
+   "roles": [
+    "button",
+    "combobox"
+   ],
+   "lang": "en",
+   "people": 1,
+   "worked": 0,
+   "failed": 0
   }
  },
  "controls": []

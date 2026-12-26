@@ -1,0 +1,39 @@
+{
+ "sequences": {
+  "archive": {
+   "id": "1ffb1d00d51015eb",
+   "about": "Archive, fills in 1",
+   "needs": [
+    "archive"
+   ],
+   "steps": [
+    [
+     "click",
+     "*",
+     "Archive"
+    ],
+    [
+     "key",
+     "*",
+     "ctrl+a"
+    ],
+    [
+     "type",
+     "*",
+     "{archive}",
+     "Archive"
+    ]
+   ],
+   "roles": [
+    "combobox",
+    "key",
+    "textfield"
+   ],
+   "lang": "en",
+   "people": 1,
+   "worked": 0,
+   "failed": 0
+  }
+ },
+ "controls": []
+}

@@ -7,6 +7,11 @@
 - `summary-row`: fill the first free row under a table with a label and two formulas  
   `key cmd+up; key cmd+down; key down; type '{label}'; key tab; type '{first}'; key tab; type '{second}'; key return`
 
+## [7zg](windows/7zg.json) (windows)
+
+- `archive`: Archive, fills in 1  
+  `click Archive; key ctrl+a; type '{archive}' Archive`
+
 ## [certmgr](windows/certmgr.json) (windows)
 
 - `to-all-tasks`: where to find All Tasks: Action  
@@ -14,8 +19,17 @@
 - `to-export-list`: where to find Export List...: All Tasks  
   `click 'All Tasks'; click 'Export List...'`
 
+## [mspaint](windows/mspaint.json) (windows)
+
+- `to-jpeg-picture`: where to find JPEG picture: File > Save as  
+  `click File; click 'Save as'; click 'JPEG picture'`
+- `to-png-picture`: where to find PNG picture: File > Save as  
+  `click File; click 'Save as'; click 'PNG picture'`
+
 ## [mstsc](windows/mstsc.json) (windows)
 
+- `to-computer`: where to find Computer:: General  
+  `click General; click Computer:`
 - `to-save-as`: where to find Save As...: General  
   `click General; click 'Save As...'`
 
@@ -41,6 +55,8 @@
 
 - `to-convert`: where to find Convert: File  
   `click File; click Convert`
+- `to-convert-binary-g-code-to-ascii`: where to find Convert binary G-code to ASCII…: File > Convert  
+  `click File; click Convert; click 'Convert binary G-code to ASCII…'`
 - `to-front`: where to find Front: View  
   `click View; click Front`
 
