@@ -2425,6 +2425,9 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
             if NAT and not WIN and not only and ws and menus and clean(found.get('name')) != q and map_of(key_of(ws[0])).get('items', {}).get(q, [0, 0, 0])[2]: only = True; found = None; k = 0; continue  # the very one lies in a menu, and that was just closing when it was looked for
             if NAT and top < 2.4 and not unfolded and short(ws[0]) not in BROWSERS and not E.popups(ws[0]['pid']) and folded_up(LOOKED_AT) and (got := larger(ws[0], name, role, 2.4)): return got  # and the right one may lie in a part of the window that is folded up
             return at, found
+        if NAT and not WIN and secs >= 1 and top < 2 and ws and calm > asked_at and (t > end or t - max(calm, H.LAST[0]) > .25):  # at the last look that folder was still being read. This costs less than the picture, which shows only what is in sight
+            asked_at = t
+            if n := further(ws[0], name, role): return ws[0], n
         if (drawn_ or (t - max(calm, H.LAST[0]) > .25 or not k and t - max(H.LAST[0], t0 - 1) > .5 if NAT else k)) and ws and menus and not found and (drawn_ or not coming(ws[0], end)):  # no such control, and nothing is on its way any more: read the words on the picture
             drew = True
             if n := on_picture(ws[0], NAT and not unfolded and not drawn_): return ws[0], n
@@ -2433,9 +2436,6 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
         if PICKED and not found and ws and ws[0]['id'] == PICKED[0]['id'] and t - max(PICKED[2], t0) > .4 and t - PICKED[2] < 9 and H.LAST[0] <= PICKED[2]:
             v, m, _ = PICKED; PICKED.clear(); now_ = E.now(m['ref_id'])
             if now_ and not {'selected', 'checked'} & set(now_['states']): own_press('click', v, {**m, 'bounds': now_.get('bounds') or m['bounds']}, {}); H.settle(.03, .6); was = None; continue  # the program was busy, and has gone back to the page it had before
-        if NAT and not WIN and secs >= 1 and top < 2 and ws and calm > asked_at and t - max(calm, H.LAST[0]) > .25:  # at the last look that folder was still being read
-            asked_at = t
-            if n := further(ws[0], name, role): return ws[0], n
         if NAT and secs >= 1 and (not found or top < 1.2) and ws and not unfolded and t - max(calm, H.LAST[0]) > .25:
             unfolded = True
             if got := reach(ws[0], name, role): return got
@@ -2907,9 +2907,17 @@ def own_press(verb, w, n, more):  # Windows
                 if on is False and (q := in_reach(w, n, p)) != p: p, on = q, True
             if p and on is not False:
                 if n['role'] in ROWS and verb == 'click' and not held_(more): H.apart(*p)  # the same row pressed twice in quick succession would be opened
-                try: H.click(w['hwnd'], *p, more.get('button', 'left'), more.get('count', 1), more.get('hold', ())); return 'ok'
+                had = not WIN and verb == 'click' and n['role'] == 'menu' and getattr(H.S, 'kit', lambda h: '')(w['hwnd']) != 'GTK' and set(E.popups(w['pid']))  # an entry of an open menu that unfolds more. GTK 4 shows that in the same little window
+                try: H.click(w['hwnd'], *p, more.get('button', 'left'), more.get('count', 1), more.get('hold', ()))
                 except Fail as e:
                     if e.sent or e.code != 'COVERED' or verb != 'click' or not can: raise
+                else:
+                    def shut(secs):
+                        end = time.time() + secs
+                        while (still := set(E.popups(w['pid'])) == had) and time.time() < end: nap(.015, True)
+                        return still
+                    if had and shut(.3): H.glide(p[0], p[1] + int(b['height']), .03); H.glide(*p, .03); shut(.6)  # Audacity shuts its first one again as soon as the button is let go. Every one opens under a pointer that has come and rests there
+                    return 'ok'
     if 'disabled' in (n.get('states') or []): raise Fail(f'"{n.get("name")}" is there but switched off', 'OFF')
     if verb == 'click' and 'SetFocus' in (n.get('available_actions') or []) and n['role'] in ('textfield', 'searchfield', 'textarea', 'document', 'combobox'): E.act(n['ref_id'], 'focus'); return 'ok (without the mouse)'
     if verb != 'click' or not can or held_(more): raise Fail(f'"{n.get("name")}" cannot be reached with the mouse: ' + ('something lies over it' if hands else 'the real mouse is off (PC_HANDS)'))

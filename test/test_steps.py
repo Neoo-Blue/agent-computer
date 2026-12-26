@@ -1248,6 +1248,12 @@ known_ = lambda: (pc.MAPS.mkdir(exist_ok=True), pc.store(pc.MAPS / 'photo.json',
 reset(ask_, main_); known_(); OWNER[ask_.h] = main_.h; PC.off.add(main_.h); r = step('click', 'photo', 'File > Export...', secs=2); check('while the dialog has to be answered nothing is pressed, and that is said', (r[:4], 'lies in front' in r, presses()), ('STOP', True, []))
 PC.off.clear(); reset(ask_, main_); known_(); step('click', 'photo', 'File > Export...', secs=2); check('and one that blocks nothing is left alone: the menu is opened', presses(), ['File']); OWNER.clear(); pc.LATE.pop(pc.MAPS / 'photo.json', None); CAN.pop('menuitem')
 
+# an entry that unfolds more, clicked, and nothing comes: Audacity shuts its first menu of that kind again at once
+if not pc.WIN:
+    more_ = Control('menu', 'Export', 40); drop_ = Window('sound', '', more_, pid=89, cls='menu', b=B(0, 40, 200, 100)); sub_ = Window('sound', '', Control('menuitem', 'Export as WAV', 10), pid=89, cls='menu', b=B(200, 40, 200, 100)); main_ = Window('sound', 'Sound', Control('button', 'Play', 300), pid=89); moves_ = []; CAN['menu'] = ['Click']; H.glide = staticmethod(lambda x, y, secs=0: PC.did.append(f'to {y}'))
+    for comes in (True, False): reset(drop_, main_); sub_.open = True; more_.on = (lambda: PC.windows.insert(0, sub_)) if comes else None; PC.did.clear(); pc.own_press('click', drop_.row(), more_.node(), {}); moves_.append(PC.did[:])
+    check('when a further menu stays shut after a click the pointer leaves the entry and comes back, and only then', moves_, [['press Export'], ['press Export', 'to 85', 'to 55']]); CAN.pop('menu'); del H.glide
+
 # two of the same browser: the one of the person and the one of pc
 theirs_, file_, own_ = Window('chrome', 'Mail', pid=71), Window('chrome', 'report.html', pid=71), Window('chrome', 'about:blank', pid=72); reset(theirs_, own_); kept_ = pc.browser_pid; pc.browser_pid = lambda: own_.pid; which_ = lambda: pc.matching('chrome', pc.windows())[0]['title']; pc.LATE.pop(pc.STARTED, None); first_ = which_()
 pc.store(pc.STARTED, {own_.row()['id']: time.time()}); second_ = which_(); reset(file_, theirs_, own_); pc.store(pc.STARTED, {file_.row()['id']: time.time()}); third_ = which_(); PC.windows[:] = [theirs_, file_, own_]
@@ -1349,6 +1355,10 @@ class Reads(Goes):  # one that is still being read when it is looked at first, a
     def nodes(s): base = dict(value=None, states=[], aid=None, available_actions=[], depth=1); return [c for c in super().nodes() if not c['states']] if s.there() else [{**base, 'ref_id': 'view', 'role': 'table', 'name': None, 'bounds': B(0, 100, 880, 500)}, {**base, 'ref_id': None, 'role': 'image', 'cls': '3', 'name': 'Spinner', 'bounds': B(800, 560, 16, 16)}]  # a wheel that turns, and nothing else changes
     def there(s): s.t0 = getattr(s, 't0', None) or time.time(); return time.time() - s.t0 > 1.6
     def far(s, h, secs=2.0, want=''): return [{**c, 'role': 'cell', 'cls': '', 'states': ['offscreen'], 'bounds': B(0, 0, 0, 0)} for c in s.rows()] if s.there() else []
+class Late(Reads):  # the same without a wheel, as in GNOME's older Files the first time it shows a list
+    after = .6
+    def nodes(s): return [c for c in super().nodes() if c['role'] != 'image']
+    def there(s): s.t0 = getattr(s, 't0', None) or time.time(); return time.time() - s.t0 > s.after
 class Sheet(Cells):  # Calc: only the cells in sight are told. Whichever is asked for by name is there and lies nowhere, and to show it only moves the cursor there. A key makes the sheet follow
     def __init__(s): super().__init__([f'A{i + 1}' for i in range(300)]); s.app, s.cursor = 'libreoffice-calc', 0
     def rows(s): return [{**c, 'bounds': B(0, 0, 0, 0)} if c['states'] else c for c in super().rows()]
@@ -1420,6 +1430,11 @@ if not pc.WIN:
         M_.several, M_.get, M_.put = had; M_.CAME.clear(); check('what has moved under the titles of the columns cannot be seen, though the list tells its place, and is brought out from under them; the titles themselves can', r, ([True, False], [True, False], True, 0, [False, False]))
     if not pc.MAC: f = folder(files_, Ends(files_)); r = finds(f, 'f299.txt'), f.noes, finds(f, 'g777.txt')[0], f.noes; check('a bar that ends before what it says is sent beyond its end once in a search, no more', (r[0], r[1] < 2, r[2], r[3] - r[1] < 2), (('f299.txt', True), True, None, True))
     if not pc.MAC: f = folder(files_, Reads(files_)); check('a folder that is still being read at the first look, with a wheel that turns, is waited for and asked once more', finds(f, 'f199.txt'), ('f199.txt', True))
+    if not pc.MAC:
+        def no_picture(w): seen_.append(w); raise Fail('nothing is drawn here')
+        kept_, seen_, r = pc.seen_as, [], []; pc.seen_as = no_picture
+        for Late.after in (.6, .97): f = folder(files_, Late(files_)); r.append(finds(f, 'f199.txt'))
+        pc.seen_as = kept_; check('without such a wheel too: the list is asked again before the picture is read a second time, and once more at the very end', (r, len(seen_)), ([('f199.txt', True)] * 2, 2))
     for kind_ in (Shifts, Goes): f = folder(files_, kind_(files_)); r = [step(*x)[:2] for x in (('click', 'crowd', 'f299.txt'), ('click', 'crowd', 'f003.txt'), ('click', 'crowd', 'f150.txt'), ('drag', 'crowd', 'f299.txt', 'f290.txt'))]; check('a list that uses its elements again for other files whenever it moves: the name counts, not the reference', (r, [x for x in f.did if isinstance(x, tuple) or 'click' in x]), (['ok'] * 4, ['click f299.txt', 'click f003.txt', 'click f150.txt', ('f299.txt', 'f290.txt')]))
     f = folder(['box', *files_]); r = step('drag', 'crowd', 'f250.txt', 'box'); check('two that are never in sight together: nothing is carried, and that is said', (r[:4], 'never in sight together' in r, [x for x in f.did if isinstance(x, tuple)]), ('STOP', True, []))
     r = step('drag', 'crowd', 'f003.txt', 'box'); check('two that are: the right one goes to the right place', (r[:2], [x for x in f.did if isinstance(x, tuple)]), ('ok', [('f003.txt', 'box')]))
