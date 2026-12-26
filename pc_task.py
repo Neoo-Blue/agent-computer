@@ -459,7 +459,7 @@ class Task:
         finally:
             s.w.let_go(False); s.out.beats += beats; a.ended = s.w.now(); a.ok = a.ok is None
             if beats: s.out.played.append((t0, a.ended))   # one that could not be read has moved nothing
-            if a.ended - born > 8: s.good.append(s.hush(f'react\n{p.text}\nend'))   # the last one that went well for a while: the next time it can begin with that
+            if a.ended - born > 8: s.places.append(s.w.place_of(w)); s.good.append(s.hush(f'react\n{p.text}\nend'))   # the last one that went well for a while: the next time it can begin with that
         if heard: s.queue.clear()
         for l in heard: s.take(l)
 
