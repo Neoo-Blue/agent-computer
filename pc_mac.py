@@ -1215,6 +1215,18 @@ def insert(e, words): return False  # see corrects(): what is put in from outsid
 def for_name():  # the field for the name in the system's own window for saving, when the cursor is in it
     try: e = focused()[0]; return e if e and get(e, 'AXIdentifier') == 'saveAsNameTextField' else None
     except TimeoutError: return None
+def opening(h, name=''):  # the system's own window in which something to open is chosen. None: H is no such window. Else: does NAME stand chosen in it, and can it be opened?
+    try:
+        w = next((t for t in tops(h, 1) if get(t, 'AXIdentifier') == 'open-panel'), None)
+        if not w or not name: return False if w else None
+        left, here, on = [w], [], False
+        for e in left:  # it grows while it is gone through
+            role, id_, rows, kids, all_, off = several(e, ('AXRole', 'AXIdentifier', 'AXSelectedRows', 'AXSelectedChildren', 'AXChildren', 'AXEnabled')) or (None,) * 6
+            on = on or id_ == 'OKButton' and off is True
+            if role in ('AXOutline', 'AXTable', 'AXList'): here += [first_words(k) for k in rows or kids or ()]
+            if role not in ('AXOutline', 'AXTable', 'AXRow', 'AXCell') and len(left) < 600: left += all_ or ()
+        return on and any(n in (name, os.path.splitext(name)[0]) for n in here)
+    except TimeoutError: return False
 def saves_in(e, folder):  # does the window that this field for a name stands in show that folder?
     needs(); f = cf(folder)
     with pool(): n = py(msg(msg('NSFileManager', 'defaultManager'), 'displayNameAtPath:', f))

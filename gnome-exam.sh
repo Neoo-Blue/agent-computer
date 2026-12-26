@@ -3,6 +3,7 @@ case $1 in
 basics) for p in controls mouse keys drops windows files crowd pages system; do echo "== $p"; timeout 240 $PY /src/test/basics.py $p 2>&1 | cut -c1-700; done;;
 core) export PC_TASK_LOG=1; timeout 600 $PY /src/test/task_play.py --show 2>&1 | cut -c1-420; $PY /src/first.py 1 | cut -c1-260 | head -150;;
 path) timeout 400 $PY /src/gnpath.py 2>&1 | cut -c1-700;;
+late) timeout 200 $PY /src/gnlate.py 2>&1 | cut -c1-1500;;
 jobs) timeout 900 $PY /src/test/jobs.py kate gnumeric inkscape audacity gimp 2>&1 | cut -c1-900;;
 again) timeout 400 $PY /src/gnagain.py 24 2>&1 | cut -c1-420;;
 againbusy) timeout 400 $PY /src/gnagain.py 24 busy 2>&1 | cut -c1-420;;

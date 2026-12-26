@@ -3197,6 +3197,10 @@ def put_text(w, text, again=False, over=False):  # Windows: puts text where the 
     elif its_ == 'keys' and H.struck(w['hwnd'], text): how = 'ok (as keys)'
     elif its_ == 'paste' and H.paste(w['hwnd'], text): how = 'ok (pasted; the clipboard is as it was)'
     else: H.signs(H.front(w['hwnd']), text, .012 if c.startswith(H.SLOW) else 0); how = 'ok (as keys)'
+    end = time.time() + 1.2 if not WIN and w.get('cls') == '#32770' and re.match('~?/.', text) and n.get('role') not in ('textfield', 'searchfield', 'combobox', 'textarea', 'document') else 0
+    while time.time() < end:  # typed into a list of files, whose window unfolds a field for the path: there it has to stand, and not in the entry that had the cursor
+        if (m := E.focused() or {}).get('ref_id') and m['role'] in ('textfield', 'searchfield', 'combobox') and plain(E.text_of(m['ref_id']) or '') == plain(text): TOOK.add(w['id']); return how
+        time.sleep(.03)
     if old is None and was_ is not None:
         end = time.time() + 1.5; moved = False; name, box, when = WORD; asked = bool(name and time.time() - when < 8 and PROMPT.search(name))  # the last click went on a prompt such as "Click to add title"
         while time.time() < end:
@@ -3444,7 +3448,7 @@ def typed(app, text, field=None, secs=3):
         except Fail as e:
             if e.sent: raise
     elif NAT and os.environ.get('PC_HANDS') != 'off':
-        come(); w_ = same(app); had_ = {v['id'] for v in windows()}
+        come(); w_ = same(app); w_ = same(app) if called_for(w_, text) else w_; had_ = {v['id'] for v in windows()}
         try: return put_text(w_, text)
         except Fail as e:
             v = next((v for v in windows() if v['is_focused']), None)
@@ -3921,6 +3925,12 @@ def come(most=3):  # whoever types at once would type into what lies behind it
     while time.time() < end and there_are(COMING[1]) <= COMING[1]: nap(.03, True)
     COMING[0] = 0
 CALLED = [0, set()]  # when a shortcut was pressed that may bring up a dialog, and which windows there were then
+def called_for(w, text):  # Linux and Mac: a whole path right behind a shortcut such as ctrl+shift+s is meant for a window that is not there yet. Where another program shows it (GNOME since 47) the first one takes a second and more, and the path stood in the middle of the letter. -> has a window come up?
+    if WIN or '\n' in text or not re.match('~?/.', text) or not re.search(r'(ctrl|cmd)\+(shift\+|alt\+)*[soei]$', LAST_KEY[1]) or w['id'] not in CALLED[1] or w.get('cls') == '#32770' or SHELLS.search(short(w)): return False
+    while time.time() - CALLED[0] < 3:
+        if (v := windows()) and v[0]['id'] not in CALLED[1] and not foreign(v[0]): return True  # it is there, and in front
+        nap(.03, True)
+    return False
 ANSWERS = {'save', 'open', 'ok', 'yes', 'no', 'replace', 'delete', 'cancel', 'close', 'print', 'insert', 'apply', "don't save", 'export', '保存', '打开', '确定', '是', '否', '取消', '替换', '删除'}
 FILED = set()  # the windows of Paint that were opened with a white picture: whatever is drawn there goes into that file with ctrl+s
 def drawn(app, svg, o):  # a drawing, with the mouse, in Paint. Says how much of it came out as planned

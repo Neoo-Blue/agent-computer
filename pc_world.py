@@ -124,7 +124,7 @@ class World(Asks):
             if n['role'] not in ROLES or 'offscreen' in (n.get('states') or []): continue
             q = s.thing(n)
             if not q.name and q.value is None and (q.role in ('text', 'list', 'row', 'cell', 'column', 'item', 'document') and not q.cursor or n['role'] == 'menu' or not n.get('ref_id')): continue
-            if q.box[2] <= 0 or q.box[3] <= 0 or n['role'] != 'menu' and (q.box[0] >= X + W_ or q.box[1] >= Y + H_ or q.box[0] + q.box[2] <= X or q.box[1] + q.box[3] <= Y): continue   # the menus of a program on a Mac lie at the top of the screen, outside its window
+            if q.box[2] <= 0 or q.box[3] <= 0 or n['role'] not in ('menu', 'menuitem') and (q.box[0] >= X + W_ or q.box[1] >= Y + H_ or q.box[0] + q.box[2] <= X or q.box[1] + q.box[3] <= Y): continue   # the menus of a program on a Mac lie at the top of the screen, outside its window
             if q.role == 'text' and holds and plain(q.name) in plain(holds.name) and s.within(q.box, holds.box): continue   # the words on a button, told once more
             if q.role == 'text' and out and out[-1].role == 'text' and abs(q.box[1] - out[-1].box[1]) < 5 and abs(q.box[3] - out[-1].box[3]) < 5 and -2 <= (gap := q.box[0] - out[-1].box[0] - out[-1].box[2]) < 1.2 * q.box[3] and len(out[-1].name) < 160:   # one line in several pieces: "Thank you, " and "Mira" and "!"
                 a = out[-1]; now = n.get('name') or ''; a.bits = (a.bits or [(a.name, a.box)]) + [(q.name, q.box)]; a.name = (a.name + (' ' if gap > .2 * q.box[3] or raw[-1:].isspace() or now[:1].isspace() else '') + q.name)[:200]; a.box = (a.box[0], min(a.box[1], q.box[1]), q.box[0] + q.box[2] - a.box[0], max(a.box[3], q.box[3])); a.ref = None; raw = now; continue
@@ -147,7 +147,7 @@ class World(Asks):
         finally:
             now = time.perf_counter(); s.sought[w.id, name] = now, now - began
             if now - began > .3: s.cost[w.id] = max(s.cost.get(w.id, 0), now - began)   # so all that it is asked will take long, for as long as it is busy
-        return [t for t in out if t.box[2] > 0 and t.box[3] > 0 and (t.ref['role'] == 'menu' or t.box[0] < X + W_ and t.box[1] < Y + H_ and t.box[0] + t.box[2] > X and t.box[1] + t.box[3] > Y)]
+        return [t for t in out if t.box[2] > 0 and t.box[3] > 0 and (t.ref['role'] in ('menu', 'menuitem') or t.box[0] < X + W_ and t.box[1] < Y + H_ and t.box[0] + t.box[2] > X and t.box[1] + t.box[3] > Y)]
     def reveal(s, w, name):
         """Something of this name that lies out of sight, further down for example: its program brings it into sight itself. False when there is not just one, or when it cannot do that: then the wheel has to do."""
         try: far = [n for n in s.E.find(s.raw[w.id]['hwnd'], name, secs=.6) if n.get('ref_id') and 'offscreen' in (n.get('states') or [])]; return len(far) == 1 and s.E.act(far[0]['ref_id'], 'show') == 'ok'
@@ -289,7 +289,9 @@ class World(Asks):
     # the beginning of a job, and what it is kept under
     def start(s, windows):
         """The window that the job begins with, and what is in it."""
-        f = windows[0] if windows else None; return f, s.things(f, secs=.8) if f else []   # the model is told in any case: what is missing it asks for
+        f = windows[0] if windows else None; below = next((w for w in windows[1:] if w.kind != 'note'), None)
+        if f and below and f.title == 'Overview' and s.raw[f.id]['hwnd'] == getattr(getattr(s.H, 'S', None), 'SHELL', 0): f = below; s.to_front(f)   # GNOME shows all windows small after signing in, and nobody works in there
+        return f, s.things(f, secs=.8) if f else []   # the model is told in any case: what is missing it asks for
     BEFORE = r'(?:\b(?:in|into|open|with|using|use|start|launch|run)\s+(?:the\s+)?(?:Windows\s+)?|(?:打开|启动|运行|使用|用|在)\s*)["\u201c]?'
     NOT = re.compile(r"\b(don.?t|do not|not|never|without|nicht|nie|ohne|ne|pas|sans|sin|non|não|senza|не|без)\b[^.;,:!?]{0,25}$|(不要?|别|勿)[^。，；]{0,4}$", re.I)   # in front of it: "do not open Mail"
     def meant(s, job, n, how='(?i:'):
@@ -456,6 +458,9 @@ class World(Asks):
             try: s.E.act(x.ref['ref_id'], 'collapse')
             except (s.E.Eyes, s.P.Fail): break
             time.sleep(.03)
+    def expects(s, w, text):
+        """Is this a whole path, right behind a shortcut such as ctrl+shift+s? Then it is meant for the window that this has called for, and that is waited for."""
+        return s.P.called_for(s.raw[w.id], text)
     @failed
     def type(s, keys):
         """Texts and keys in turn, as one goes. Signs are sent as signs, so that no input method makes something else of them; a long text goes in at once."""
@@ -497,6 +502,7 @@ class World(Asks):
             if s.person() and s.touched > then: raise Wrong('the person has used mouse or keyboard meanwhile, the cursor may be somewhere else')   # in the middle of a table that is being typed
             s.sure(k, w, lambda: s.things(w)); s.yes = None   # what it presses is asked about now, for the keys before it may have moved the cursor
             s.reel and s.reel.did(k); last = k.split('+')[-1]; name = k[:len(k) - len(last)] + {'enter': 'return', 'esc': 'escape'}.get(last, last); s.E.PRESSED[:] = [f'key {name}' if '+' in name or last == 'esc' or re.fullmatch(r'f\d+', last) else '']
+            if os.name != 'nt' and '+' in name: s.P.CALLED[:] = time.time(), {v['id'] for v in s.P.windows()}   # it may call for a window: these were there before (expects)
             if not s.H.press(h, name, name == 'alt+f4' and s.P.came_up(r)): raise Wrong(f'there is no key called {k}')
             s.P.LAST_KEY[:] = time.time(), name, None
             if (k == 'space' or len(k) == 1) and s.P.a_terminal(r): s.typed_ += ' ' if k == 'space' else k   # and so is what is written key by key
