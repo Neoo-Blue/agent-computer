@@ -15,15 +15,15 @@ jobs:
       - name: the released pc, with its own installer
         shell: powershell
         run: irm https://github.com/Neoo-Blue/agent-computer/releases/download/v0.3.0/install.ps1 | iex
-      - name: a line to the computer where somebody is signed in
+      - name: what the exam needs
         shell: powershell
-        env: { EXAM_DOOR: "${{ secrets.EXAM_DOOR }}-${{ matrix.n }}" }
         run: |
-          New-Item -ItemType Directory -Force C:\exam\bin | Out-Null; Copy-Item exam\exam C:\exam\src -Recurse; Copy-Item core C:\exam\core -Recurse
+          New-Item -ItemType Directory -Force C:\exam\bin | Out-Null; Copy-Item exam\exam C:\exam\src -Recurse; Copy-Item core C:\exam\core -Recurse; git -C core rev-parse HEAD
           $uv = "$HOME\.pc\bin\uv.exe"; & $uv venv -q --python 3.12 C:\exam\py; & $uv pip install -q --python C:\exam\py\Scripts\python.exe websockets pillow numpy openpyxl python-docx python-pptx pypdf odfpy C:\exam\src
-          Copy-Item C:\exam\py\Scripts\claude.exe C:\exam\bin\claude.exe; $env:Path = "C:\exam\bin;$HOME\.pc\bin;" + $env:Path; $env:FAR_PORT = '8766'
-          Start-Process -WindowStyle Hidden C:\exam\py\Scripts\python.exe -ArgumentList '-u','C:\exam\src\far.py','8766','14b4bf473dabaf6d84d784e034dc39f1a07abe6903d3c3d6d782094c8f8947ed' -RedirectStandardOutput C:\exam\far.log -RedirectStandardError C:\exam\far.err
-          Start-Sleep 5; git -C core rev-parse HEAD; (Get-Content C:\exam\far.log).Count
-      - name: open until the exam is over
+          Copy-Item C:\exam\py\Scripts\claude.exe C:\exam\bin\claude.exe
+      - name: a line to the computer where somebody is signed in, until the exam is over
         shell: powershell
-        run: foreach ($i in 1..2000) { if (Test-Path C:\exam\done) { break }; Start-Sleep 10 }
+        env: { EXAM_DOOR: "${{ secrets.EXAM_DOOR }}-${{ matrix.n }}", FAR_PORT: 8766 }
+        run: |
+          $env:Path = "C:\exam\bin;$HOME\.pc\bin;" + $env:Path
+          while (!(Test-Path C:\exam\done)) { Start-Process -Wait -WindowStyle Hidden C:\exam\py\Scripts\python.exe -ArgumentList '-u','C:\exam\src\far.py','8766','14b4bf473dabaf6d84d784e034dc39f1a07abe6903d3c3d6d782094c8f8947ed' -RedirectStandardOutput "C:\exam\far-$(Get-Date -Format HHmmss).log" -RedirectStandardError C:\exam\far.err; Start-Sleep 2 }

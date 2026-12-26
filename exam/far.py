@@ -48,7 +48,7 @@ def door():
     while True: threading.Thread(target=standin, args=(s.accept()[0],), daemon=True).start()
 async def main():
     L.loop = asyncio.get_running_loop(); L.wake = asyncio.Event(); threading.Thread(target=door, daemon=True).start(); note('stands')
-    while True:
+    while not os.path.exists(r'C:\exam\done'):
         try:
             async with websockets.connect(os.environ['EXAM_DOOR'], max_size=2 ** 25, compression=None, ping_interval=15, ping_timeout=40, open_timeout=20) as ws:
                 word = json.loads(await ws.recv()).get('word', '')
