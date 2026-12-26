@@ -105,7 +105,7 @@ class Task:
     def __init__(s, job, world, mind, say=print, ways=None, limit=900):
         s.job, s.w, s.mind, s.say, s.ways, s.limit = job, world, mind, say, ways, limit
         s.queue, s.held, s.acts, s.went, s.things, s.windows = collections.deque(), [], [], [], [], []; s.told, s.numbers, s.like, s.last = {}, {}, {}, 0; s.wrong, s.idle, s.same, s.well = 0, 0, collections.Counter(), set()
-        s.front = s.home = s.before = None; s.had = {}; s.stood = {}; s.follows = True; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = s.lively = False; s.wrote = s.block = s.asked = s.asked_at = s.sight = None; s.told_at = 0; s.late_one = None; s.shows = {}; s.reading = '', 0; s.part = None; s.good, s.places, s.opened = [], [], {}; s.secret = W.secrets(job); s.unsure = ''; s.slow = None; s.out = Outcome(False, '', s.acts)
+        s.front = s.home = s.before = s.ran = None; s.had = {}; s.stood = {}; s.follows = True; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = s.lively = False; s.wrote = s.block = s.asked = s.asked_at = s.sight = s.aside = None; s.told_at = 0; s.late_one = None; s.shows = {}; s.reading = '', 0; s.part = None; s.good, s.places, s.opened = [], [], {}; s.secret = W.secrets(job); s.unsure = ''; s.slow = None; s.looked = collections.Counter(); s.out = Outcome(False, '', s.acts)
 
     @contextlib.contextmanager
     def spend(s, what):
@@ -410,6 +410,7 @@ class Task:
             try: s.see(o, s.before, still, o.amount)
             except Wrong as e:
                 seen = str(e).endswith('another screen has come')
+                s.looked[o.line] += seen
                 if seen or still < secs and 'still at work' not in str(e): e = Wrong(f'{e}' if seen else f'{e} (nothing has moved for {still:.0f} s. If it may need longer, wait again)'); e.early = True
                 raise e
             return s.moved_on(o, s.before)
@@ -527,7 +528,7 @@ class Task:
             if still > .3 and now - back > 1:
                 back = now
                 if s.behind(left, was, ' '.join(sought)): break
-            new = (new or now) if first is not None and s.front and s.front.id == was['front'] and s.w.another(s.front, first) else 0; other = new and now - new > 2 * LEAST and read > new + .3 and all(m.kind == 'words' and not m.no for m in left)   # another screen has come, and says something else: the model knows better what to do with it than to wait on. The title page of a game stood there for six seconds with "press any key" while it was waited for the word "Start"
+            new = (new or now) if first is not None and s.front and s.front.id == was['front'] and s.w.another(s.front, first, True) else 0; other = new and now - new > 2 * LEAST and read > new + .3 and s.looked[o.line] < 3 and all(m.kind == 'words' and not m.no for m in left) and (s.w.blind(s.front, s.things) or s.w.another(s.front, first))   # another screen has come, and says something else: the model knows better what to do with it than to wait on. The title page of a game stood there for six seconds with "press any key" while it was waited for the word "Start". LOOKED: when it has seen three of them and waits on all the same, it is left alone
             if (still > least or gone > most or other) and told > 0:   # before it is called wrong everything is read once more: only what is truly missing is told
                 s.look(' '.join(sought)); left = [m for m in left if not s.holds(m, was)]   # its picture as well: when it was read last something else was still missing, or it was not there yet
                 if left and sought and s.front: s.things += s.w.written(s.front, s.things, ' '.join(sought), True); s.number(s.things, s.front); left = [m for m in left if not s.holds(m, was)]   # and once more, enlarged differently: a small word in a table
@@ -547,12 +548,16 @@ class Task:
         for said in s.w.surprises(expected): s.went.append(said)
 
     # ---- what goes quicker than the model can think
+    SIZE = re.compile(r'^# in a window of (\d+) x (\d+)\n', re.M)
+    def sized(s, text):
+        """The places in a program that is known from an earlier job belong to a window of the size it had then: it gets that again. True: it had another one."""
+        m = s.SIZE.match(text); return bool(m) and s.w.fit(s.front, (int(m[1]), int(m[2]))) and bool(s.glance())
     def quick(s, first):
         """Runs a small program of the model on every new picture, tells it now and then what came of it, and puts the better one in its place without a pause. What it has written behind the program waits until that has ended."""
-        a = Act('react', s.w.now()); s.acts.append(a); s.there(); s.w.to_front(s.front); w = s.home = s.front; eyes = R.Eyes(s.w.grain(w)); said, heard = [], []; block = old = last = None; told = then = fine = False; bad = odd = ''; beats = 0; t0 = came = born = s.w.now(); due = t0 + ROUND; lame = None, 0; calm = 1; hits = s.w.hits; lasted = None   # LASTED: the last program that played for a while. LAME: a program that goes wrong in every picture, and since when. CALM: as long as all goes well it is asked more and more seldom
+        a = Act('react', s.w.now()); s.acts.append(a); s.there(); s.w.to_front(s.front); s.sized(first); w = s.home = s.front; eyes = R.Eyes(s.w.grain(w)); said, heard = [], []; block = old = last = p = None; told = then = fine = False; bad = odd = ''; beats = 0; t0 = came = born = s.w.now(); due = t0 + ROUND; lame = None, 0; calm = 1; hits = s.w.hits; lasted = None   # LASTED: the last program that played for a while. LAME: a program that goes wrong in every picture, and since when. CALM: as long as all goes well it is asked more and more seldom
         make = lambda text, last=None: R.Program(text, s.w.words(w, eyes, said.append), last)
         try:
-            p = make(first); a.moved = born = s.w.now()
+            p = make(first, s.ran); a.moved = born = s.w.now()   # one that begins later in the job knows the helpers of the one before as well
             while not heard:
                 pic, t = s.w.frame(w, last); now = s.w.now()
                 if pic is not None: last, came = t, now; beats += 1
@@ -578,7 +583,9 @@ class Task:
                     elif kind == 'end': pass
                     elif (word := O.bare(what).strip(' `:.').casefold()) == 'react': block = []; calm = 1; fine = True
                     elif block is not None: block.append(what)
-                    elif word == 'react known' and s.ways and s.ways.program: old, p = p, make(s.ways.program); lasted = old if now - born > 8 else lasted; said.clear(); eyes.looked.clear(); born, hits = now, s.w.hits; calm = 1; then = fine = True
+                    elif word == 'react known' and s.ways and s.ways.program:
+                        if s.sized(s.ways.program): w = s.home = s.front; eyes = R.Eyes(s.w.grain(w)); last = None
+                        old, p = p, make(s.ways.program); lasted = old if now - born > 8 else lasted; said.clear(); eyes.looked.clear(); born, hits = now, s.w.hits; calm = 1; then = fine = True
                     elif word == 'go on': calm = min(calm * 1.5, 4); fine = True
                     elif (word.split() or [''])[0].rstrip(':') in O.VERBS:
                         if then: told = False; s.queue.clear(); s.take(what)   # it stands behind a better program: that comes first
@@ -591,17 +598,18 @@ class Task:
                     s.tell(bad + f'It has run for {now - t0:.0f} s, {beats / max(now - t0, .1):.0f} pictures a second.' + ('' if s.w.hits > hits or s.w.down() else ' It has pressed nothing.') + (f' Of {", ".join(none[:6])} there was nothing to be found.' if none else '') + (' It said: ' + ' | '.join(map(str, said[-12:])) if said else '') + '\nHere is how it looks now. A better program, go on, or another order (that ends it).' + ('\nWaiting until it has ended: ' + ' / '.join(o.line for o in s.queue) if s.queue else ''), s.w.film(w)); told, then = True, False; said.clear(); bad = ''; due = now + ROUND; hits = s.w.hits
                 if now - s.t0 > s.limit: raise Stop(f'not done after {s.limit:.0f} s')
         except R.Unclear as e: a.ok = False; a.why = f'the program: {e}'; raise Wrong(a.why)
+        except Wrong as e: raise Wrong(f'{e}. One of the keys may have ended it. Open it again and go on, unless the job is done') if 'window is gone' in str(e) else e
         finally:
-            s.w.let_go(False); s.out.beats += beats; a.ended = s.w.now(); a.ok = a.ok is None; said and s.went.append('(It said: ' + ' | '.join(map(str, said[-12:])) + ')')
+            s.ran = p or s.ran; s.w.let_go(False); s.out.beats += beats; a.ended = s.w.now(); a.ok = a.ok is None; said and s.went.append('(It said: ' + ' | '.join(map(str, said[-12:])) + ')')
             if beats: s.out.played.append((t0, a.ended))   # one that could not be read has moved nothing
             lasted = p if a.ended - born > 8 else lasted   # a better one that has only just begun when the game is lost has shown nothing yet
-            if lasted: s.places.append(s.w.place_of(w)); s.good.append(s.hush(f'react\n{lasted.whole}\nend'))   # the next time it can begin with that
+            if lasted: s.places.append(s.w.place_of(w)); s.good.append(s.hush('react\n# in a window of {:.0f} x {:.0f}\n'.format(*w.box[2:]) + s.SIZE.sub('', lasted.whole) + '\nend'))   # the next time it can begin with that
         if heard: s.queue.clear()
         for l in heard: s.take(l)
 
     # ---- the talk with the model
     def tell(s, text, picture=None):
-        s.out.turns += 1; s.miss = s.block = s.wrote = s.part = None; s.told_at = s.w.now(); s.mind.say(text, picture); s.asked = s.w.now(), 0, s.front and s.front.id, s.itself(); s.saw = s.w.mark(s.front); s.sight = s.w.sight(s.front)
+        s.out.turns += 1; s.miss = s.block = s.wrote = s.part = s.aside = None; s.told_at = s.w.now(); s.mind.say(text, picture); s.asked = s.w.now(), 0, s.front and s.front.id, s.itself(); s.saw = s.w.mark(s.front); s.sight = s.w.sight(s.front)
     def itself(s): return {t.number for t in s.things if not t.read}   # what the program tells. The words off its picture are not read each time, and never quite the same way
     def news(s, head):
         s.glance()
@@ -645,6 +653,7 @@ class Task:
         if s.part is not None: line, s.part = f'{s.part}\n{line}', None
         elif O.NOTHING.match(line): return
         try: o = O.read(line)
+        except O.Remark: s.aside = line.strip(); return   # what stands beside it is carried out: to ask again only costs time
         except O.Unclear as e:
             if 'without an end' in str(e) and re.match(r'(done|stop|ask)\b', line) and line.count('\n') < 60: s.part = line; return   # an answer of several lines goes on in the next one
             o = O.Order('unclear', line.strip(), text=str(e))
@@ -674,6 +683,8 @@ class Task:
             if kind == 'line': s.take(what); continue
             if s.block is not None: s.take('end')   # a program whose last line was forgotten is a whole one all the same
             if s.part is not None: part, s.part = s.part, None; s.take(part + '"'); s.part = None
+            if s.aside and not s.wrote: s.queue.append(O.Order('unclear', s.aside, text='no such order')); return True   # a sentence and nothing else
+            if s.aside: s.went.append(f'("{flat(s.aside)[:80]}" is no order, and was left out.)'); s.aside = None
             if not (s.wrote and (s.wrote.open or s.wrote.do in ('look', 'read', 'ask'))): s.held = []   # without go on it does not want them any more. With a ? at the end it wants to see first what comes
             if not s.queue: return False
         return True

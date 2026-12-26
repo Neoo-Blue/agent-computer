@@ -105,10 +105,11 @@ class Ways:
         top = max((f for f, _ in jobs.values()), default=0); best = [j for f, j in sorted(jobs.values(), key=lambda x: (-x[0], -x[1]['last']))[:2] if f > .75 * top]; out = []
         for j in best:
             out.append(f'KNOWN: a job like this went so, in {j["secs"]:.0f} s: {j["job"]}')
+            best_ = next((o for o in reversed(j['orders']) if o.startswith('react\n')), '')   # the last one of a job was written by somebody who knew the most
             for o in j['orders'][:LINES]:
                 if not o.startswith('react\n'): out.append('  ' + o)
-                elif not s.program: s.program = o[6:].removesuffix('\nend'); out += ['  react known'] + ['  | ' + l for l in s.program.split('\n')]   # it can be started as it is, without being written once more
-                else: out.append('  react (another program)')
+                elif not s.program: s.program = best_[6:].removesuffix('\nend'); out += ['  react known'] + ['  | ' + l for l in s.program.split('\n')]   # it can be started as it is, without being written once more
+                else: out.append('  react known' if o[6:].removesuffix('\nend') == s.program else '  react (another program)')
             if j.get('said'): out.append(f'  It came to this: {j["said"]}')   # a program that got nowhere is written anew, and the easy level is chosen: it cannot be seen from the program itself
         named = [b['place'] for b in books if len(b['place']) > 3 and re.search(rf'(?<!\w){re.escape(b["place"].removeprefix("web_"))}(?!\w)', sentence, re.I)]   # the job itself speaks of this program or website
         for p in dict.fromkeys([p for j in best for p in j.get('places', [])] + named + [p for p in places if p]):
