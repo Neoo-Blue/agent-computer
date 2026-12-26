@@ -1,7 +1,7 @@
 # GNOME Text Editor's save window: when does GTK put a name of its own into the field?
 import contextlib, io, os, pathlib, shutil, subprocess, sys, time
 sys.path.insert(0, '/src'); os.environ['PC_ALONE'] = '1'
-import pc; H = pc.H; E = pc.E; V = pc.V
+import pc, pc_save as V; H = pc.H; E = pc.E
 out = lambda *a, **k: print(*a, file=sys.__stdout__, flush=True, **k); say = lambda *a: out(f'{time.time() % 1000:8.3f}   pc:', *a)
 def quiet(*a):
     f = io.StringIO()

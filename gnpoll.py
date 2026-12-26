@@ -1,7 +1,7 @@
 # beside pc save: what stands in the field for the name, looked at a hundred times a second
 import os, sys, time
 sys.path.insert(0, '/src'); os.environ['PC_ALONE'] = '1'
-import pc; E = pc.E; V = pc.V; end = time.time() + float(sys.argv[1]); had = None; f = None; seen = set()
+import pc, pc_save as V; E = pc.E; end = time.time() + float(sys.argv[1]); had = None; f = None; seen = set()
 say = lambda *a: print(f'{time.time() % 1000:8.3f}', *a, flush=True)
 while time.time() < end:
     try:
