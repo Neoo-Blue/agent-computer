@@ -877,7 +877,7 @@ def date_words():  # what Safari calls these parts, for each language: {its word
         try: t = plistlib.load(open(f, 'rb')); out.append({t[k].lower(): n for k, n in PARTS.items() if k in t})
         except (OSError, ValueError, AttributeError, plistlib.InvalidFileException): pass
     return out
-SOME = 300
+SOME = 300  # what a long list costs are its cells: more of them are told only as far as they can be seen
 def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
     """What these elements are: [(node or None, [what lies in it])]. A node has the words of pc; what has no size is left out, but for MENUS."""
     end = time.monotonic() + secs; patience(min(secs, 1.5)); out = []; len(es) == 1 and PEEKED.clear()
@@ -952,7 +952,7 @@ def tell(e, full, menus):
     if full and name and help_: more['says'] = tidy(help_)
     node = {'role': k, 'name': name[:2048] or None, 'value': text_[:2048] or None, 'states': states, 'bounds': dict(zip(('x', 'y', 'width', 'height'), box_)) if not nowhere else {'x': 0, 'y': 0, 'width': 0, 'height': 0}, 'available_actions': can, 'aid': 'RootWebArea' if role == 'AXWebArea' or hollow else tidy(dom) or tidy(aid) or None, 'cls': '49' if role == 'AXScrollArea' else '12' if parts else cls_, 'ifs': (), 'n': len(kids), **more}
     if k in ('statictext', 'slider', 'progressbar', 'scrollbar', 'separator') and role != 'AXHeading' or k == 'button' and len(kids) > 8 or k == 'combobox' and not menus or k == 'textfield' and role == 'AXTextField' and dom is not None and not any((raw(q, True) or [''])[0] in ('AXIncrementor', 'AXButton', 'AXDateField') for q in kids[:3]): kids = []
-    if len(kids) > SOME: node['long'] = True
+    if len(kids) > SOME or role in COLUMNS and dom is None and len(kids) * len(get(e, 'AXColumns') or 'x') > SOME: node['long'] = True  # a row of nine columns costs twenty questions: Activity Monitor with the processes of everybody took more time than there was, and its search field was never told
     inner = both(f.clip, box_ if role in CLIPS[:2] else open_side(box_)) if role in CLIPS and not nowhere else f.clip; piece = text_ if k == 'textfield' else f.text; len(CAME) > 60000 and CAME.clear(); head = None
     if role in COLUMNS and dom is None: head, inner = titles(e, inner)
     for q in kids[:SOME]: CAME[q] = From(k, inner, k in ('row', 'option', 'treeitem') and chosen is True, piece)
