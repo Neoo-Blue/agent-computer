@@ -4,7 +4,7 @@
   Browser(port, path)  a connection, for one call or for as long as pc is awake
   run(code, browser)   runs the code with the helpers below as global names. Its exit code
 
-By what the page says:   see(words)  click("text" or number)  fill("label" or number, value)  text(selector)  wait_for("text", secs)
+By what the page says:   see(words)  click("text" or number)  fill("label" or number, value)  text(selector)  wait_for("text", secs)  save(path)
 As agents know them:     new_tab  goto_url  wait_for_load  wait_for_element  wait_for_network_idle  wait  page_info  js  click_at_xy  type_text  press_key  scroll
                          fill_input  list_tabs  current_tab  switch_tab  activate_tab  close_tab  ensure_real_tab  capture_screenshot  upload_file  dispatch_key  http_get  cdp"""
 import ast, base64, io, json, os, re, socket, struct, sys, time, weakref
@@ -62,12 +62,16 @@ class Wire:
 
 # ---- the browser
 IDLE = re.compile(rb'\{"method":"Network\.(?!requestWillBeSent"|loadingFinished"|loadingFailed"|requestServedFromCache")')  # what nobody here asks for, and what most of the messages of a busy page are: they are not even taken apart
+HERE = 'for(const n of["showSaveFilePicker","showOpenFilePicker","showDirectoryPicker"])delete window[n];try{Object.defineProperty(Navigator.prototype,"maxTouchPoints",{get:()=>0,configurable:true});for(const o of[window,Window.prototype,Document.prototype,HTMLElement.prototype])for(const n of["ontouchstart","ontouchend","ontouchmove","ontouchcancel"])delete o[n]}catch(e){}'  # what every page is told about this browser before it begins. No touching: on a laptop with a touch screen some take nothing but a finger, and here only the mouse and the keys are used. No windows for files, all of them: many ask for the one that opens to find out whether there is one that saves. a website that may choose a place on the disk asks in a window of Windows, where no program for a page gets to. Without it all of them give the file as a download, as they do in every other browser
+OF_ADS = re.compile(r'^https?://([\w-]+\.)*(doubleclick\.net|googlesyndication\.com|adnxs\.com|amazon-adsystem\.com|taboola\.com|outbrain\.com|criteo\.(com|net)|2mdn\.net|adform\.net|pubmatic\.com|rubiconproject\.com)/')
+OVER = "(()=>{for(const e of document.querySelectorAll('iframe')){const r=e.getBoundingClientRect(),s=getComputedStyle(e);if(r.width>.8*innerWidth&&r.height>.8*innerHeight&&s.visibility!='hidden'&&+s.opacity>.1&&/doubleclick|googlesyndication|google_ads|aswift|adnxs|taboola|outbrain/.test(e.src+' '+e.id+' '+e.name))return[r.left,r.top]}return null})()"  # does an advertisement lie over the whole page, and where does it begin?
+SHUTS = "(()=>{const R=/^\\s*(close( ad)?|skip( ads?)?|dismiss|\\u00d7|\\u2715|continue to (the )?(site|page|game)|schlie\\u00dfen|fermer|cerrar|\\u5173\\u95ed|\\u8df3\\u8fc7)\\s*$/i;const look=(d,x,y)=>{for(const e of d.querySelectorAll('[id^=dismiss-button],[id^=close-button],[aria-label],button,[role=button],div,span')){const r=e.getBoundingClientRect();if(r.width<6||r.height<6||r.width>260||getComputedStyle(e).visibility=='hidden')continue;const n=e.getAttribute('aria-label')||(e.childElementCount?'':e.textContent)||'';if(/^(dismiss|close)-button/.test(e.id)||R.test(n))return[x+r.left+r.width/2,y+r.top+r.height/2]}for(const f of d.querySelectorAll('iframe')){try{if(f.contentDocument){const r=f.getBoundingClientRect(),z=look(f.contentDocument,x+r.left,y+r.top);if(z)return z}}catch(e){}}return null};return look(document,0,0)})()"  # the one thing in it that is pressed: Close
 ALL = weakref.WeakSet()  # the connections there are. Each belongs to one agent, or to one part of a job, and has a current tab of its own
 class Browser:
     def __init__(s, port=9222, path=None, secs=5, own=True, tabfile=None, dress=None):
         """PATH: of the browser itself, when it does not tell (a Chrome the person uses). OWN: every tab is ours; otherwise only those we have opened."""
         if not path: path = '/' + json.loads(web_get(f'http://127.0.0.1:{port}/json/version', secs=3))['webSocketDebuggerUrl'].split('/', 3)[3]
-        s.w = Wire(port, path, secs); s.n = 0; s.got, s.sessions, s.open, s.fresh, s.notes = {}, {}, {}, [], []; s.own, s.file, s.dress, s.tab, s.mine = own, tabfile, dress, None, set(); s.used = False; s.going = set(); s.blank, s.broken, s.falls, s.deaf = set(), {}, {}, set(); s.at, s.pulled = {}, None; ALL.add(s); s.call('Target.setDiscoverTargets', discover=True)
+        s.w = Wire(port, path, secs); s.n = 0; s.got, s.sessions, s.open, s.fresh, s.notes = {}, {}, {}, [], []; s.own, s.file, s.dress, s.tab, s.mine = own, tabfile, dress, None, set(); s.used = False; s.going = set(); s.blank, s.broken, s.falls, s.deaf = set(), {}, {}, set(); s.at, s.pulled = {}, None; s.loads, s.answer, s.saved = {}, None, {}; ALL.add(s); s.call('Target.setDiscoverTargets', discover=True)
     def theirs(s): return {t for b in list(ALL) if b is not s for t in (*b.sessions, *b.mine)}  # the tabs of the others
     def call(s, method, session=None, secs=30, **params):
         STOP[0](); i = s.post(method, session, **params); begun = now(); end = begun + secs; looked = secs < 3
@@ -94,6 +98,8 @@ class Browser:
         o = s.open.setdefault(sid, {})
         if m == 'Network.requestWillBeSent' and p.get('type') not in ('EventSource', 'WebSocket', 'Ping', 'Media', 'Other', 'Manifest', 'Prefetch'): o[p['requestId']] = now()
         elif m in ('Network.loadingFinished', 'Network.loadingFailed', 'Network.requestServedFromCache'): o.pop(p.get('requestId'), None)
+        elif m in ('Browser.downloadProgress', 'Browser.downloadWillBegin'): s.loads.setdefault(p['guid'], {}).update(p)
+        elif m == 'Page.javascriptDialogOpening' and p.get('type') == 'prompt' and s.answer: s.post('Page.handleJavaScriptDialog', sid, accept=True, promptText=s.answer)  # what the file is to be called
         elif m == 'Page.javascriptDialogOpening':  # nobody is there to answer: a notice is closed, a question gets no, and leaving a page is allowed
             yes = p.get('type') in ('alert', 'beforeunload'); s.post('Page.handleJavaScriptDialog', sid, accept=yes); s.notes.append(f'(the page said: "{p.get("message", "")[:200]}"' + (')' if yes else ', answered with cancel)'))
         elif m == 'Target.attachedToTarget' and p['targetInfo'].get('url', '') in ('', *BLANK): s.blank.add(p['sessionId'])
@@ -115,6 +121,7 @@ class Browser:
             x = s.sessions[tid] = s.call('Target.attachToTarget', targetId=tid, flatten=True)['sessionId']; s.post('Page.enable', x); s.post('Network.enable', x)
             if x not in s.blank: s.post('Emulation.setFocusEmulationEnabled', x, enabled=True)  # it behaves as if it were in front, although others may be. An empty page gets that when something has come into it: Chrome 159 breaks down when it is told so just before
             if s.dress: s.post('Emulation.setUserAgentOverride', x, **s.dress)
+            if s.own: s.post('Page.addScriptToEvaluateOnNewDocument', x, source=HERE); s.post('Runtime.evaluate', x, expression=HERE)
         if (x := s.sessions[tid]) in s.deaf: s.deaf.discard(x); s.post('Network.enable', x)
         s.tab = tid; s.sessions[tid] = s.sessions.pop(tid)  # the one used last stands last
         if s.file:
@@ -152,19 +159,28 @@ def web_get(url, headers=None, secs=20.0):
     with urlopen(Request(url, headers={'User-Agent': 'Mozilla/5.0', 'Accept-Encoding': 'identity', **(headers or {})}), timeout=secs) as r: return r.read().decode(r.headers.get_content_charset() or 'utf-8', 'replace')
 
 # ---- inside the page. What can be used on it, what it is called, and where it is; also in open shadow roots and in frames of the same site
-LIB = r'''(()=>{if(window.__pc&&window.__pc.v==8)return;const P=window.__pc={v:8,list:[]};
+LIB = r'''(()=>{if(window.__pc&&window.__pc.v==19)return;const P=window.__pc={v:19,list:[]};
 const norm=s=>(s||'').replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/\s+/g,' ').trim();P.norm=norm;
-P.all=function*(sel,root,dx,dy){root=root||document;dx=dx||0;dy=dy||0;for(const e of root.querySelectorAll('*')){if(e.matches(sel))yield[e,dx,dy];if(e.shadowRoot)yield*P.all(sel,e.shadowRoot,dx,dy);if(e.tagName=='IFRAME'||e.tagName=='FRAME'){let d=null;try{d=e.contentDocument}catch(x){}if(d){const r=e.getBoundingClientRect();yield*P.all(sel,d,dx+r.left+e.clientLeft,dy+r.top+e.clientTop)}}}};
+P.ADS='ins.adsbygoogle,[data-google-query-id],[data-ad-client],[data-ad-slot],[id^=google_ads],[id^=div-gpt-ad],[id^=taboola-],[class*=ezoic-ad],#carbonads,iframe[src*="doubleclick.net"],iframe[src*="googlesyndication.com"],iframe[title="Advertisement" i],[aria-label="Advertisement" i]';
+P.all=function*(sel,root,dx,dy){root=root||document;dx=dx||0;dy=dy||0;const ads=[...root.querySelectorAll(P.ADS)];for(const e of root.querySelectorAll('*')){if(ads.length&&ads.some(a=>a.contains(e)))continue;if(e.matches(sel))yield[e,dx,dy];if(e.shadowRoot)yield*P.all(sel,e.shadowRoot,dx,dy);if(e.tagName=='IFRAME'||e.tagName=='FRAME'){let d=null;try{d=e.contentDocument}catch(x){}if(d){const r=e.getBoundingClientRect();yield*P.all(sel,d,dx+r.left+e.clientLeft,dy+r.top+e.clientTop)}}}};
 P.shown=e=>{const r=e.getBoundingClientRect();if(r.width<2||r.height<2)return e.type=='checkbox'||e.type=='radio'?P.label(e)!=null:false;const s=getComputedStyle(e);return s.visibility!='hidden'&&s.display!='none'&&+s.opacity>.02&&!e.closest('[aria-hidden=true],[inert]')};
 P.label=e=>{const l=e.labels&&e.labels[0]||e.closest('label');return l&&l!==e?l:null};
+const words=e=>{let s=(e.innerText||'').slice(0,200);if(!/[a-z]_[a-z]|^\s*[a-z]{3,20}\s*$/m.test(s))return s.trim()?s:'';for(const x of[e,...e.querySelectorAll('i,span,mat-icon')])if(!x.childElementCount&&/material|icon|symbol/i.test(getComputedStyle(x).fontFamily))s=s.replace((x.innerText||'').trim(),' ');return norm(s)};  // a letter font that draws a picture for a word: <i class="material-icons">file_download</i> is a picture, and nobody reads that word
+P.guess=e=>{if(!e.matches||!e.matches(P.USE))return'';const d=e.dataset,q=s=>e.querySelector(s),LIB=/(?:^|\s)(?:fa[srlb]?|icon|bi|mdi|ri|lucide|tabler-icon|glyphicon|codicon|ti|la|ico|svg-icon)[-_]+([a-z][a-z0-9_-]{2,30})/gi,DOES=/menu|close|save|download|export|open|search|setting|play|pause|stop|next|prev|back|add|plus|delete|remove|trash|edit|undo|redo|share|upload|file|print|zoom|full-?screen|help|more|copy|paste|cut|refresh|reload|filter|sort|expand|collapse|mute|volume|send/i;let s=d.testid||d.test||d.cy||d.action||d.command||d.tool||'';
+if(!s){const i=q('[data-icon]'),u=q('use'),g=q('img[src]');s=i&&i.dataset.icon||u&&(u.getAttribute('href')||u.getAttribute('xlink:href')||'').split('#')[1]||g&&!/^(data|blob):/.test(g.getAttribute('src'))&&(g.src.split(/[?#]/)[0].split('/').pop()||'').replace(/\.\w+$/,'')||''}
+if(!s)for(const x of[e,...[...e.querySelectorAll('i,span,svg')].slice(0,4)]){const c=[...String(x.getAttribute('class')||'').matchAll(LIB)].map(m=>m[1]).find(c=>!/^(lg|sm|xs|fw|spin|solid|regular|only|button|wrapper|container|small|large|\d*x)$/i.test(c));if(c){s=c;break}}
+if(!s&&/^[a-z][a-z_-]{3,40}$/i.test(e.id)&&DOES.test(e.id))s=e.id;if(!s)s=String(e.getAttribute('class')||'').split(/\s+/).find(c=>/^[a-z][a-z_-]{3,40}$/i.test(c)&&DOES.test(c))||'';
+s=s.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/[-_.:/]+/g,' ').toLowerCase().split(' ').filter(w=>w&&!/^(btn|button|icons?|ico|svg|img|trigger|toggle|wrapper|container|component|solid|regular|outline|outlined|fill|filled|item|el|js|css|ui|test|id)$|\d{3}/.test(w)).slice(0,5).join(' ');if(e.getAttribute('aria-haspopup')=='menu'&&!/menu/.test(s))s=(s+' menu').trim();
+return s.length>2&&s.length<44?'('+s+')':''};  // a button without a word on it: what those who wrote the page call it. In brackets, because it is a guess
 P.name=e=>{const by=(e.getAttribute('aria-labelledby')||'').split(/\s+/).map(i=>i&&(e.getRootNode().getElementById||(()=>null)).call(e.getRootNode(),i)).filter(Boolean).map(x=>x.innerText).join(' ');const field=/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName)&&!/^(button|submit|reset|image)$/.test(e.type);
 let l=P.label(e),lt='';if(l){const c=l.cloneNode(true);c.querySelectorAll('input,select,textarea,option,script,style').forEach(x=>x.remove());lt=c.textContent}
 let near='';if(field&&!lt&&!by&&!e.getAttribute('aria-label')&&!e.placeholder&&!e.title){let p=e.previousElementSibling||e.parentElement&&e.parentElement.previousElementSibling;near=p?(p.innerText||'').slice(0,60):''}
-return norm(e.getAttribute('aria-label')||by||lt||(field?'':(e.innerText||'').slice(0,200)||(e.type&&e.value)||'')||e.placeholder||e.title||e.alt||(e.querySelector&&(e.querySelector('img[alt],svg title')||{}).alt||'')||near||(field?e.name||e.id:'')||'')};
+const n=norm(e.getAttribute('aria-label')||by||lt||(field?'':words(e)||(e.type&&e.value)||'')||e.placeholder||P.hint(e).slice(0,110)||e.alt||(e.querySelector&&(e.querySelector('img[alt],svg title')||{}).alt||'')||near||(field?e.name||e.id:(e.innerText||'').slice(0,60).replace(/_/g,' '))||(P.sw&&P.sw.get(e))||(field?'':P.guess(e))||'');const h=field||/\s/.test(n)?'':P.hint(e);return n&&h.length>n.length&&h.length<=60&&h.toLowerCase().includes(n.toLowerCase())?h:n};  // "save", and its tip says "Save output to file": that says more
 P.role=e=>{const r=e.getAttribute('role');if(r)return r;const t=e.tagName;return t=='A'?'link':t=='SELECT'?'list':t=='TEXTAREA'||e.isContentEditable?'field':t=='INPUT'?(/^(button|submit|reset|image)$/.test(e.type)?'button':/^(checkbox|radio|file|range)$/.test(e.type)?e.type:'field'):/^H\d$/.test(t)?'heading':t=='VIDEO'||t=='AUDIO'?t.toLowerCase():'button'};
 P.value=e=>e.tagName=='SELECT'?norm((e.selectedOptions[0]||{}).text):/^(checkbox|radio)$/.test(e.type)?(e.checked?'on':'off'):e.type=='password'?(e.value?'(filled)':''):e.isContentEditable?norm(e.innerText).slice(0,120):'value'in e&&P.role(e)!='button'?String(e.value).slice(0,120):e.getAttribute('aria-checked')||e.getAttribute('aria-selected')||e.getAttribute('aria-pressed')||'';
-P.USE='a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=checkbox],[role=switch],[role=radio],[role=option],[role=combobox],[role=textbox],[role=searchbox],[role=slider],[onclick],[contenteditable=""],[contenteditable=true],video';P.ANY=P.USE+',[title]';
-P.tip=e=>{if(!e.title||/^(IFRAME|FRAME|ABBR|HTML|BODY|LINK|STYLE|SVG|OPTION|TD|TH|TR|TABLE|TIME)$/i.test(e.tagName)||(e.innerText||'').trim()||e.parentElement&&e.parentElement.closest(P.USE)||e.querySelector(P.USE))return false;const r=e.getBoundingClientRect();return r.width>7&&r.height>7&&r.width<=96&&r.height<=96};P.can=e=>e.matches(P.USE)||P.tip(e);  // a small picture that says what it is when the pointer rests on it is there to be pressed, whatever it is made of
+P.USE='a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=tab],[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox],[role=checkbox],[role=switch],[role=radio],[role=option],[role=combobox],[role=textbox],[role=searchbox],[role=slider],[onclick],[contenteditable=""],[contenteditable=true],video';P.ANY=P.USE+',[title],[data-tooltip],[data-original-title],[data-bs-original-title],[data-tippy-content],[data-title],[data-tip],[tooltip]';
+P.hint=e=>{let s=e.title;for(const a of ['data-tooltip','data-original-title','data-bs-original-title','data-tippy-content','data-title','data-tip','tooltip'])s=s||e.getAttribute(a);return s&&/</.test(s)?norm(new DOMParser().parseFromString(s.replace(/<\/?(div|p|br|li)[^>]*>/g,' '),'text/html').body.textContent):norm(s)};  // libraries for tips take the title away and keep it under a name of their own
+P.tip=e=>{if(!P.hint(e)||/^(IFRAME|FRAME|ABBR|HTML|BODY|LINK|STYLE|SVG|OPTION|TD|TH|TR|TABLE|TIME)$/i.test(e.tagName)||(e.innerText||'').trim()||e.parentElement&&e.parentElement.closest(P.USE)||e.querySelector(P.USE))return false;const r=e.getBoundingClientRect();return r.width>7&&r.height>7&&r.width<=96&&r.height<=96};P.can=e=>e.matches(P.USE)||P.tip(e);  // a small picture that says what it is when the pointer rests on it is there to be pressed, whatever it is made of
 const KEYS=/^(?:(?:ctrl|control|alt|option|shift|cmd|command|meta|strg|umschalt|[\u2318\u2325\u21e7\u2303])\s*\+?\s*)+(?:\S{1,9}|page ?up|page ?down)$|^F\d{1,2}$/i;
 const own=e=>{let s='';for(const c of e.childNodes)if(c.nodeType==3)s+=c.data;return norm(s)};const there=e=>e.getClientRects().length>0&&(e.checkVisibility?e.checkVisibility({opacityProperty:true,visibilityProperty:true}):P.shown(e));
 const whole=e=>{const s=norm(e.innerText);return s.length<=80&&[...e.children].every(c=>/^(U|B|I|EM|STRONG|SMALL|SUP|SUB|FONT|MARK|SPAN)$/.test(c.tagName)&&!P.can(c)&&!KEYS.test(norm(c.innerText)))?s:''};  // <u>B</u>asic colours: one word, of which one letter is marked
@@ -172,18 +188,35 @@ const said=function*(){const cov=new Set();for(const[e]of P.all('*')){if(/^(SCRI
 P.snap=()=>{P.was=new WeakMap();for(const[e,t]of said())P.was.set(e,t)};
 P.news=()=>{const o=[];if(!P.was)return o;const have=new Map();for(const[e,t,u]of said()){if(P.was.get(e)===t||!u&&e.parentElement&&e.parentElement.closest(P.USE))continue;const n=u?P.name(e).slice(0,110):t;if(!n)continue;const l=o[o.length-1];if(!u&&KEYS.test(n)){if(l&&!l.k&&l.e.parentElement&&l.e.parentElement.contains(e))l.k=n;continue}if(!u&&(n.length>60||!/[\p{L}\p{N}]/u.test(n)))continue;const x={e,n,u,k:''},h=have.get(n);if(h){if(u&&!h.u)Object.assign(h,x);continue}have.set(n,x);o.push(x)}return o};
 P.see=(words,most)=>{const q=norm(words).toLowerCase(),out=[],seen=new Set();P.list=[];let more=0,fresh=0;for(const x of P.news()){if(q&&!x.n.toLowerCase().includes(q)||fresh>=40)continue;P.list.push(x.e);seen.add(x.e);fresh=P.list.length;out.push([fresh,x.u?P.role(x.e):'entry',x.n,x.u?P.value(x.e):x.k,!!x.e.disabled||x.e.getAttribute('aria-disabled')=='true'])}
-for(const[e]of P.all(P.ANY+',h1,h2,h3')){if(seen.has(e)||!P.shown(e)||!P.can(e)&&!/^H[123]$/.test(e.tagName))continue;const n=P.name(e).slice(0,110),r=P.role(e),v=P.value(e);if(!n&&!v&&r!='field')continue;if(q&&!(n+' '+v+' '+r).toLowerCase().includes(q))continue;const k=r+'|'+n+'|'+v;if(r=='heading'||r=='link'){if(seen.has(k))continue;seen.add(k)}if(out.length>=most){more++;continue}P.list.push(e);out.push([P.list.length,r,n,v,e.disabled||e.getAttribute('aria-disabled')=='true'])}return{out,more,fresh}};
+for(const[e]of P.all(P.ANY+',h1,h2,h3')){if(seen.has(e)||!P.shown(e)||!P.can(e)&&!/^H[123]$/.test(e.tagName))continue;const n=P.name(e).slice(0,110),r=P.role(e),v=P.value(e);if(!n&&!v&&r!='field')continue;if(q&&!(n+' '+v+' '+r).toLowerCase().includes(q))continue;const k=r+'|'+n+'|'+v;if(r=='heading'||r=='link'){if(seen.has(k))continue;seen.add(k)}if(out.length>=most){more++;continue}P.list.push(e);out.push([P.list.length,r,n,v,e.disabled||e.getAttribute('aria-disabled')=='true'])}const boards=[];for(const[e,dx,dy]of P.all('canvas,svg')){const r=e.getBoundingClientRect();if(r.width>=180&&r.height>=120&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth&&there(e)&&!boards.some(b=>Math.abs(b[0]-r.left-dx)+Math.abs(b[1]-r.top-dy)+Math.abs(b[2]-r.width)+Math.abs(b[3]-r.height)<8))boards.push([r.left+dx,r.top+dy,r.width,r.height,e.width&&typeof e.width=='number'?e.width:0,e.height&&typeof e.height=='number'?e.height:0].map(Math.round))}
+return{out,more,fresh,boards:q?[]:boards.slice(0,4),paints:q||more>400?[]:[...new Set(P.paints().values())].slice(0,60)}};
 P.NOT=new Set("don't dont not no never without all everything everywhere others anyway force permanently forever alle alles tout tous toutes todo todos todas tutti tutto все off disable stop cancel deny block delete remove nicht kein keine ne pas non não не".split(' '));P.ANTI=/不|勿|禁|停|全部|所有|すべて|全て|모두|取消|删|刪|关闭|關閉|未|无|無|しない/;
 P.words=s=>s.match(/[\p{L}\p{N}_']+/gu)||[];
 P.fit=(q,n)=>{n=n.toLowerCase().replace(/[\u2018\u2019]/g,"'");q=q.replace(/[\u2018\u2019]/g,"'");if(!n)return 0;if(n==q)return 100;const a=P.words(q),b=P.words(n);if(b.length<9&&b.some(x=>P.NOT.has(x)&&!a.includes(x))||P.ANTI.test(n.split(q).join(' '))&&!P.ANTI.test(q))return 0;const esc=q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),w=/^[\x00-\x7f]*$/.test(q)?new RegExp('(^|[^\\w])'+esc+'($|[^\\w])'):new RegExp(esc);if(w.test(n))return(n.startsWith(q)?70:50)-Math.min(30,(n.length-q.length)/6);return a.length>1&&a.every(x=>b.includes(x))?25-Math.min(15,n.length/20):0};
-P.find=(what,fields)=>{if(typeof what=='number')return P.list[what-1]&&P.list[what-1].isConnected?{e:P.list[what-1],s:100,twins:1}:null;const q=norm(what).toLowerCase();let best=null,top=0,twins=0;const F=/^(field|list|checkbox|radio|file|range|combobox|textbox|searchbox|switch|slider)$/;
-for(const[e]of P.all(fields?P.USE:P.ANY+',label,[role=heading],img[alt],[tabindex],li,span,div,td')){if(!P.shown(e))continue;const use=P.can(e),r=P.role(e);if(fields&&!F.test(r))continue;let n=use?P.name(e):norm(e.innerText).length>120?'':norm(e.innerText||e.alt);let s=P.fit(q,n);if(!s&&use)s=Math.max(P.fit(q,norm(e.placeholder)),P.fit(q,norm(e.title)),P.fit(q,norm(e.name)),r=='button'||r=='link'?0:P.fit(q,norm(P.value(e))))*.9;if(!s)continue;const b=e.getBoundingClientRect(),y=b.top+b.height/2;s+=use?20:0;s+=y>=0&&y<=innerHeight?6:0;s-=e.disabled?30:0;if(!use)s-=Math.min(9,b.width*b.height/2e5);if(Math.abs(s-top)<.01)twins++;if(s>top+.01){top=s;best=e;twins=1}}
-return best?{e:best,s:top,twins}:null};
+P.lid=()=>{const w=innerWidth,h=innerHeight,big=e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect();return(s.position=='fixed'||s.position=='absolute')&&r.width>=w*.9&&r.height>=h*.9},up=(x,y)=>{for(let p=document.elementFromPoint(x,y);p&&p!==document.body&&p!==document.documentElement;p=p.parentElement)if(big(p))return p;return null};
+const c=[[9,9],[w-30,9],[9,h-9],[w-30,h-9]].map(q=>up(...q));if(!c[0]||c.some(x=>x!==c[0]))return null;let d=c[0],under=0;for(const[e]of P.all(P.USE)){if(d.contains(e)||!P.shown(e))continue;const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;if(x<0||y<0||x>w||y>h)continue;if(d.contains(document.elementFromPoint(x,y))&&++under>2)break}if(under<3)return null;
+if(![...d.querySelectorAll(P.USE)].some(P.shown)){let t=null;for(let p=document.elementFromPoint(w/2,h/2);p&&p!==document.body&&p!==document.documentElement;p=p.parentElement)if(!d.contains(p)&&/fixed|absolute/.test(getComputedStyle(p).position))t=p;d=t}return d};  // a window that nobody has marked as one: a layer over the whole page, with things under it that can no longer be pressed
+P.dialog=()=>{let d=null;for(const[e]of P.all('dialog[open],[role=dialog],[role=alertdialog],[aria-modal=true]'))if(there(e)&&e.getBoundingClientRect().width>60)d=e;return d||P.lid()};  // what lies open over the page: whoever names a button that is there twice means the one in it
+P.find=(what,fields)=>{if(typeof what=='number')return P.list[what-1]&&P.list[what-1].isConnected?{e:P.list[what-1],s:100,twins:1}:null;let q=norm(what).toLowerCase(),nth=0;const m=q.match(/^(.+)#(\d{1,2})$/);if(m){q=m[1].trim();nth=+m[2]}const all=[],D=P.dialog();let best=null,top=0,twins=0;const F=/^(field|list|checkbox|radio|file|range|combobox|textbox|searchbox|switch|slider)$/;
+for(const[e]of P.all(fields?P.USE:P.ANY+',label,[role=heading],img[alt],[tabindex],li,span,div,td')){if(!P.shown(e))continue;const use=P.can(e),r=P.role(e);if(fields&&!F.test(r))continue;let n=use?P.name(e):norm(e.innerText).length>120?'':norm(e.innerText||e.alt);let s=P.fit(q,n);if(use&&s<100&&norm(e.getAttribute('aria-label')).toLowerCase()==q)s=100;if(!s&&use)s=Math.max(P.fit(q,norm(e.placeholder)),P.fit(q,P.hint(e)),P.fit(q,norm(e.name)),r=='button'||r=='link'?0:P.fit(q,norm(P.value(e))))*.9;if(!s)continue;const b=e.getBoundingClientRect(),y=b.top+b.height/2;s+=use?20:0;s+=y>=0&&y<=innerHeight?6:0;s-=e.disabled?30:0;if(!use)s-=Math.min(9,b.width*b.height/2e5);if(D&&D!==e&&D.contains(e))s+=12;if(nth)all.push([s,e]);if(Math.abs(s-top)<.01)twins++;if(s>top+.01){top=s;best=e;twins=1}}
+if(nth){const l=all.filter(x=>x[0]>top-22&&P.fit(q,(P.can(x[1])?P.name(x[1]):norm(x[1].innerText)).toLowerCase())>=70&&!all.some(y=>y[1]!==x[1]&&x[1].contains(y[1])&&y[0]>=x[0]-1));return l[nth-1]?{e:l[nth-1][1],s:100,twins:1}:null}  // Add#2: the second one of that name, in the order of the page
+if(!best&&!fields&&typeof what=='string'){const c=P.colour(what);if(c)return{e:c,s:60,twins:1}}return best?{e:best,s:top,twins}:null};
 P.near=what=>{const q=norm(what).toLowerCase().split(' '),o=[];for(const[e]of P.all(P.ANY)){if(!P.shown(e)||!P.can(e))continue;const n=P.name(e).slice(0,60);if(n&&!o.includes(n))o.push(n)}o.sort((a,b)=>q.filter(x=>b.toLowerCase().includes(x)).length-q.filter(x=>a.toLowerCase().includes(x)).length);return o.slice(0,25)};
 P.spot=(e,still)=>{if(!still)e.scrollIntoView({block:'center',inline:'center',behavior:'instant'});let dx=0,dy=0,w=e.ownerDocument.defaultView;while(w&&w!==window&&w.frameElement){const r=w.frameElement.getBoundingClientRect();dx+=r.left+w.frameElement.clientLeft;dy+=r.top+w.frameElement.clientTop;w=w.parent}
 let b=e.getBoundingClientRect();if((b.width<2||b.height<2)&&P.label(e)){e=P.label(e);b=e.getBoundingClientRect()}const top=(x,y)=>{let h=e.ownerDocument.elementFromPoint(x,y);while(h&&h.shadowRoot){const i=h.shadowRoot.elementFromPoint(x,y);if(!i||i===h)break;h=i}return h},ok=h=>{for(let x=h;x;x=x.parentNode||x.host)if(x===e)return true;return h&&h.contains&&h.contains(e)&&false};
 for(const[fx,fy]of[[.5,.5],[.25,.5],[.75,.5],[.5,.25],[.5,.75],[.1,.5],[.9,.5]]){const x=b.left+b.width*fx,y=b.top+b.height*fy;if(ok(top(x,y)))return[x+dx,y+dy]}return null};
+P.hex=c=>{const x=P.cx||(P.cx=document.createElement('canvas').getContext('2d'));x.fillStyle='#010203';x.fillStyle=String(c||'');const h=x.fillStyle;return h=='#010203'||h[0]!='#'?'':h};
+P.paints=()=>{const g=new Map(),ids=new WeakMap();let n=0;const id=x=>x?ids.get(x)||(ids.set(x,++n),n):0;for(const[e]of P.all('*')){if(e.childElementCount>2||/^(SCRIPT|STYLE|OPTION|HTML|HEAD|BODY|INPUT|IMG|SVG)$/i.test(e.tagName))continue;const r=e.getBoundingClientRect();if(r.width<7||r.height<7||r.width>48||r.height>48||(e.textContent||'').trim()||!there(e))continue;const d=e.dataset||{};let c=P.hex(d.rgb||d.color||d.colour||d.hex||'');if(!c){const s=getComputedStyle(e).backgroundColor;c=/^rgba\(.*, ?0\)$/.test(s)?'':P.hex(s)}if(!c)continue;const k=Math.round(r.width)+'x'+Math.round(r.height)+'|'+id(e.parentElement&&e.parentElement.parentElement);(g.get(k)||g.set(k,[]).get(k)).push([e,c])}
+P.sw=new Map();for(const l of g.values())if(new Set(l.map(x=>x[1])).size>=5)for(const[e,c]of l)P.sw.set(e,c);return P.sw};  // many small boxes of one size without a word, each in another colour: there a colour is chosen
+P.colour=q=>{const h=P.hex(q.trim());if(!h)return null;const v=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)),a=v(h);let best=null,d=80;for(const[e,c]of P.paints()){const b=v(c),k=Math.hypot(...a.map((x,i)=>x-b[i]));if(k<d){d=k;best=e}}return best};
 P.set=(e,v)=>{e.focus();if(e.tagName=='SELECT'){const q=norm(v).toLowerCase(),o=[...e.options],f=o.find(x=>norm(x.text).toLowerCase()==q)||o.find(x=>x.value.toLowerCase()==q)||o.find(x=>norm(x.text).toLowerCase().includes(q));if(!f)return'no such entry. It has: '+o.map(x=>norm(x.text)).slice(0,40).join(' | ');e.value=f.value;f.selected=true}else{const p=e.tagName=='TEXTAREA'?HTMLTextAreaElement:HTMLInputElement;Object.getOwnPropertyDescriptor(p.prototype,'value').set.call(e,v)}e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return''};
+P.shuts=D=>{let n=0,free=0;for(const[e]of P.all(P.USE)){if(n>11)break;if(e.ownerDocument!==document||D.contains(e)||!P.shown(e))continue;const r=e.getBoundingClientRect(),t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);if(!t)continue;n++;if(e===t||e.contains(t)||t.contains(e))free++}return free<n/2||!n};  // is it over all the rest? Many a list of colours calls itself a dialog, and the menu around it can still be pressed
+P.behind=rx=>{const R=new RegExp(rx,'i'),seen=[...P.all(P.ANY)].map(x=>x[0]).filter(e=>P.shown(e)&&P.can(e)),o=[];for(const[e]of P.all(P.USE+',[title]')){if(o.length>30||P.shown(e))continue;const n=P.name(e);if(!n||n.length>90||!R.test(n.replace(/([a-z])([A-Z])/g,'$1 $2').replace(/_/g,' ')))continue;let d=null;
+for(let p=e.parentElement,k=0;p&&p!==document.body&&k<7&&!d;p=p.parentElement,k++){d=p.id&&seen.find(v=>[v.getAttribute('aria-controls'),v.dataset.bsTarget,v.dataset.target].some(x=>x&&x.replace('#','')==p.id))||null;if(!d){const l=seen.filter(v=>p.contains(v)&&v.compareDocumentPosition(e)&4);d=l[l.length-1]||null}}if(d)o.push([e,n,d])}return o};  // what is on the page and not to be seen tells what lies behind a button: the last one that stands before it opens it
+P.offers=rx=>{const D=P.dialog(),o=[],flat=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]/gu,''),here=(location.host+location.pathname).split(/[./]/).map(flat).filter(x=>x.length>3),f=new Map(P.news().map(x=>[x.e,x.n])),add=(e,r,n)=>{let a=false;if(e.tagName=='A'&&e.href&&!e.hasAttribute('download'))a=!/^(#|javascript:|blob:|data:|$)/i.test(e.getAttribute('href')||'')&&e.href.split('#')[0]!==location.href.split('#')[0];
+P.list.push(e);o.push({i:P.list.length,role:r,name:n.slice(0,110),value:P.value(e),off:!!e.disabled||e.getAttribute('aria-disabled')=='true',self:here.includes(flat(n.replace(/^\s*(download|install|get)\s/i,''))),new:f.has(e),in:!!(D&&D.contains(e)),opts:e.tagName=='SELECT'?[...e.options].map(x=>norm(x.text)).slice(0,80):[],away:a})};P.list=[];
+for(const[e,t,u]of said()){if(u||f.has(e)||t.length>60||e.closest(P.USE)||getComputedStyle(e).cursor!='pointer')continue;add(e,'entry',t);f.delete(e)}
+for(const[e]of P.all(P.ANY))if(P.shown(e)&&P.can(e)){add(e,P.role(e),P.name(e));f.delete(e)}for(const[e,n]of f)if(!e.closest(P.USE))add(e,'entry',n);if(rx)for(const[e,n,d]of P.behind(rx)){const k=P.list.indexOf(d)+1;if(k)o.push({i:k,role:P.role(e),name:n.slice(0,110),value:'',off:false,self:false,new:false,in:!!(D&&D.contains(e)),opts:[],away:false,door:o[k-1].name,shut:o[k-1].away||o[k-1].off})}return{rows:o,open:!!D&&P.shuts(D),turns:[...P.all('progress,[role=progressbar],[aria-busy=true],[class*=spinner i],[class*=loader i]')].filter(([e])=>P.shown(e)&&e.getBoundingClientRect().width<innerWidth*.9).length,says:norm((D||{}).innerText||'').slice(0,600)+' '+[...P.news()].slice(0,30).map(x=>x.n).join(' ')}};
 P.state=()=>[location.href,document.title,(document.body||{}).innerText?document.body.innerText.length:0,document.querySelectorAll('*').length,!!document.querySelector('dialog[open],[role=dialog],[aria-modal=true]')];})()'''
 
 KEYS = {'enter': ('Enter', 13, '\r'), 'return': ('Enter', 13, '\r'), 'tab': ('Tab', 9, ''), 'escape': ('Escape', 27, ''), 'esc': ('Escape', 27, ''), 'backspace': ('Backspace', 8, ''), 'delete': ('Delete', 46, ''), 'space': (' ', 32, ' '), ' ': (' ', 32, ' '), 'arrowleft': ('ArrowLeft', 37, ''), 'arrowup': ('ArrowUp', 38, ''), 'arrowright': ('ArrowRight', 39, ''),
@@ -196,7 +229,7 @@ def key_for(c):  # one sign as a keyboard sends it: (number of the key, its name
     if k in SIGNS: return *SIGNS[k], up
     if k == ' ': return 32, 'Space', False
     return (ord(k.upper()), ('Digit' if k.isdigit() else 'Key') + k.upper(), up) if k.isascii() and k.isalnum() else (0, '', up)
-SHOWS = [lambda im, title: None]  # who takes the pictures that a program wants to show
+SHOWS = [lambda im, title, points=False: None]  # who takes the pictures that a program wants to show. POINTS: they are those of the page, and should stay so
 WAYS = [lambda what, url: []]  # behind which menus something lies that is not in sight: known from when the page was learned
 def around(text, words, near=240, most=10):  # the places of a long text that speak of these words: several with | between them, each as it stands there; what does not stand there is taken for a pattern
     t = re.sub(r'[ \t\xa0]+', ' ', text); spots = []; found = []; more = 0; cut_ = False
@@ -274,8 +307,20 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
         if popups and done:
             try:
                 if n := raw(popups, 5): say(f'(closed popups on the page with: {n})')
+                if n := shut_advert(): say(n)
             except Fail: pass
         return bool(done)
+    def shut_advert():  # one that lies over the whole page is closed, and nothing else in it is touched
+        if not b.own or not (at := raw(OVER, 5)): return ''
+        for t in b.call('Target.getTargets')['targetInfos']:
+            if t['type'] != 'iframe' or not OF_ADS.match(t['url']): continue
+            try:
+                x = b.call('Target.attachToTarget', targetId=t['targetId'], flatten=True, secs=3)['sessionId']; big = (b.call('Runtime.evaluate', x, 3, expression='[innerWidth,innerHeight]', returnByValue=True).get('result') or {}).get('value') or [0, 0]; z = (b.call('Runtime.evaluate', x, 3, expression=SHUTS, returnByValue=True).get('result') or {}).get('value') if min(big) > 380 else None; b.post('Target.detachFromTarget', sessionId=x)
+            except Fail: continue
+            if z:
+                for k in ('mouseMoved', 'mousePressed', 'mouseReleased'): b.do('Input.dispatchMouseEvent', type=k, x=at[0] + z[0], y=at[1] + z[1], **({} if k == 'mouseMoved' else {'button': 'left', 'clickCount': 1}))
+                wait(.25); return '' if raw(OVER, 5) else '(closed an advertisement that lay over the whole page)'
+        return ''
     def page_info(): return raw('(()=>{const d=document.documentElement;return{url:location.href,title:document.title,w:innerWidth,h:innerHeight,sx:scrollX,sy:scrollY,pw:d.scrollWidth,ph:d.scrollHeight}})()')
     def click_at_xy(x, y, button='left', clicks=1):
         try: page('__pc.snap()')  # so that what comes up now can be told from what was there
@@ -350,9 +395,11 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
             from PIL import Image
             im = Image.open(path); im.thumbnail((max_dim, max_dim)); im.save(path)
         return path
-    def show(full=False):  # the answer is a picture of the page, whether or not its window can be seen
+    def show(full=False):  # the answer is a picture of the page, whether or not its window can be seen. Its points are those of the page, on every screen: what is read off it is right for click(x, y) and drag
         from PIL import Image
-        SHOWS[0](Image.open(capture_screenshot(full=full)).convert('RGB'), page_info()['title'])
+        im = Image.open(capture_screenshot(full=full)).convert('RGB'); i = page_info(); size = (i['w'], i['h'])
+        if not full and im.size != size and min(size) > 0: im = im.resize(size, Image.LANCZOS)  # a screen that is set to 150 %
+        SHOWS[0](im, i['title'], not full)
     def list_tabs(include_chrome=True): return [{'targetId': t['targetId'], 'target_id': t['targetId'], 'title': t['title'], 'url': t['url'], 'owner': 'you' if b.own or t['targetId'] in b.mine else None} for t in b.tabs() if include_chrome or not t['url'].startswith('chrome')]
     def tid(t): return t.get('targetId') or t.get('target_id') if isinstance(t, dict) else t
     def current_tab(): b.here(); return next((t for t in list_tabs() if t['targetId'] == b.tab), None)
@@ -380,6 +427,8 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
     def see(words=None, most=60):
         r = page(f'__pc.see({json.dumps(words or "")},{most})'); new = r.get('fresh') or 0; i = raw('[document.title,location.href,scrollY+innerHeight<document.documentElement.scrollHeight-40]'); out = [f'{i[0][:90]}  {i[1][:140]}'] + [f'{n} {role} "{name}"' + (f' = {v}' if v else '') + (' (off)' if off else '') for n, role, name, v, off in r['out']]
         if new: out.insert(1, 'came up at the last click:'); out[new + 2:new + 2] = ['besides that:'] if len(out) > new + 2 else []
+        for x, y, w, h, pw, ph in r.get('boards') or []: out.append(f'a drawing or board from {x},{y} to {x + w},{y + h}' + (f', {pw} x {ph} points of its own' if pw and (pw, ph) != (w, h) else ''))  # for click_at_xy and drag
+        if r.get('paints'): out.append('colours to choose, click("#ffff00") or click("yellow") takes the nearest: ' + ' '.join(r['paints']))
         return '\n'.join(out + ([f'... {r["more"]} more: see("word") filters'] if r['more'] else []))
     bare = lambda t: re.sub(r'[\s:*\u2026.]+$', '', re.sub(r'\s+', ' ', str(t)).replace('\u2019', "'")).strip().lower()
     def look_for(what, fields, secs):
@@ -403,12 +452,13 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
         except Fail: return False
     def after(was, secs=.6):  # what a step has changed: a new tab, a new address, more text
         end = now() + secs; q = None
-        while now() < end:
+        while now() < end and not b.loads:  # a file that comes is what was wanted
             b.pump(now() + .03)
             if b.fresh: t = b.fresh.pop(); b.attach(t); wait_for_load(10); return f' -> a new tab: {page_info()["url"][:150]}'
             try: s = page('__pc.state()')
             except Fail: s = None
             if not s or s[0] != was[0]:
+                if s and s[0].endswith('#google_vignette') and (n := shut_advert()): return f' {n}. What was pressed may have to be pressed once more'
                 if s and s[0].split('#')[0] == was[0].split('#')[0]: return f' -> now at {s[0][:150]}'
                 wait_for_load(12); i = page_info(); return f' -> now at {i["url"][:150]} ({i["title"][:80]})'
             if s != q: q, end = s, max(end, now() + .12) if s != was else end
@@ -422,6 +472,7 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
             row.append(x); n += len(x) + 3
         return ' -> ' + ('a dialog opened' if q[4] and not was[4] else 'the page has changed' if not row else 'came up') + (': ' + ' | '.join(row) + (f' .. and {len(new) - len(row)} more' if len(row) < len(new) else '') if row else '')
     def click(what, secs=6):
+        if type(what) in (int, float) and type(secs) in (int, float) and (type(what) is float or type(secs) is float or secs > 30): click_at_xy(what, secs); wait(.05); return f'clicked at {what:.0f},{secs:.0f}'  # click(300, 420) means the point, and not number 300 of the list within 420 seconds
         r = look_for(what, False, secs); ask_first and ask_first(r['name'], raw('document.title')); was = page('__pc.state()'); p = page('__pc.spot(__pcE)')
         if p: wait(.02); p = page('__pc.spot(__pcE)') or p; click_at_xy(*p)
         else: page('__pc.snap();__pcE.click()')  # something lies over all of it
@@ -454,6 +505,55 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
         if not same(v, value) and r['tag'] in ('INPUT', 'TEXTAREA'): page(f'__pc.set({e},{json.dumps(value)})'); v = raw(f'{e}.value') or ''
         if not same(v, value) and value.lower() not in v.lower(): raise Fail(f'"{r["name"]}" now holds "{v[:80]}", not "{value[:80]}"')
         return v
+    def save(path, *way, secs=60, over=False):  # what was made on this page goes into this file, in the kind that its ending says. Where that is done (Export, Download, a menu, a window with kinds) it finds by itself. WAY: names to go along first
+        import pc_save as V
+        p, e = V.place(path, folder, over or b.saved.get(os.path.normcase(in_folder(path)), 0) == (os.path.exists(in_folder(path)) and os.stat(in_folder(path)).st_mtime_ns), Fail); stem = os.path.splitext(p)[0]; end = now() + secs; seen_ = set(); wrong = []; home = b.tab; away = b.theirs()  # what the page of another agent gives is not ours
+        def came(most):
+            until = now() + most
+            while True:
+                for g, d in list(b.loads.items()):
+                    if g in seen_ or d.get('frameId') in away: continue
+                    if d.get('state') in (None, 'inProgress'):  # first it is only told that one will begin
+                        until = end
+                        if now() > end: raise Fail(f'the file is on its way, {d.get("receivedBytes", 0):,.0f} of {d.get("totalBytes") or 0:,.0f} bytes so far. It goes to the folder for downloads')
+                        break
+                    seen_.add(g)
+                    if d.get('state') == 'completed' and d.get('filePath'): return d['filePath']
+                if b.tab != home or not raw('/html/.test(document.contentType)'):  # the page shows it instead: a picture or a text in a tab of its own
+                    k = {'image/svg+xml': 'svg', 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif', 'application/pdf': 'pdf', 'application/json': 'json', 'text/plain': 'txt', 'text/csv': 'csv', 'text/xml': 'xml', 'application/xml': 'xml'}.get(raw('document.contentType'))
+                    if k and (not e or V.same_kind(k, e) or k == 'txt' and e in V.PLAIN):
+                        d = base64.b64decode(raw("fetch(location.href).then(r=>r.arrayBuffer()).then(a=>{let s='';const u=new Uint8Array(a);for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)})", 60)); f = os.path.join(pictures, f'page-{int(time.time() * 1000)}.{e or k}')
+                        with io.open(f, 'wb') as h: h.write(d)
+                        back(); return f
+                    back()
+                if now() > until: return None
+                b.pump(min(until, now() + .05))
+        def back():  # to the page where the work is
+            if b.tab != home and home in b.sessions: close_tab(); b.attach(home)
+            elif b.tab == home: raw('history.back()'); wait_for_load(5)
+        def right(f): k = os.path.splitext(f)[1][1:].lower(); return not e or not k or V.same_kind(k, e) or k == 'txt' and e in V.PLAIN or wrong.append(f)
+        last = [{}, None]
+        def offers(): last[0] = r = page(f'__pc.offers({json.dumps(V.FETCH.pattern)})'); last[1] = r['turns'] if last[1] is None else min(last[1], r['turns']); return r['rows'], r['open']
+        def busy(): return (bool(V.WORKS.search(last[0].get('says') or '')) or last[0]['turns'] > last[1]) and not any(r['in'] and not r['off'] and r['role'] != 'entry' and r['name'] and not V.OUT.fullmatch(V.bare(r['name']).strip('()')) and not V.AWAY.search(r['name']) for r in last[0]['rows'])  # it says so, or something turns that did not before, and it does not ask for anything at the same time. An invitation to sign up beside it is no question
+        def do(step):
+            if step[0] == 'choose': fill(step[1]['i'], step[2])
+            elif step[0] == 'fill': fill(step[1]['i'], os.path.basename(stem))
+            elif step[0] == 'press': click(step[1]['i'])
+            elif step[1]: click(step[1]['i'])
+            else: press_key('Escape')
+        try:
+            b.loads.clear(); b.answer = os.path.basename(p); b.call('Browser.setDownloadBehavior', behavior='default', eventsEnabled=True)
+            for n in way: click(n)
+            f, steps = V.hunt(e, end, offers, do, came, busy, right, way)
+        finally:
+            b.answer = None; b.loads.clear(); b.post('Browser.setDownloadBehavior', behavior='default', eventsEnabled=False)
+        by = f', by {" > ".join(steps)}' if steps else ''
+        if f: [os.path.exists(x) and os.remove(x) for x in wrong]; f = V.put(f, p if e else p + os.path.splitext(f)[1]); b.saved[os.path.normcase(f)] = os.stat(f).st_mtime_ns; return V.told_of(f) + by  # what this agent has saved there itself, and nobody has touched since, it may save once more
+        if wrong: f = V.put(wrong[-1], stem + os.path.splitext(wrong[-1])[1]); [os.path.exists(x) and os.remove(x) for x in wrong]; raise Fail(f'no .{e} came out of this page, only {V.told_of(f)}{by}')
+        if e == 'pdf' and not steps:
+            with io.open(p, 'wb') as h: h.write(base64.b64decode(b.do('Page.printToPDF', 60, printBackground=True)['data']))
+            b.saved[os.path.normcase(p)] = os.stat(p).st_mtime_ns; return V.told_of(p) + ', the page itself as it would be printed: it has no export of its own'
+        raise Fail(f'no file came out of this page{by}. ' + ('"Save" here may keep it with the website, for others to see too: save(path, "Save") presses it. ' if any(re.fullmatch('save( \\w+)?', V.bare(r['name'])) and not r['off'] for r in last[0].get('rows') or []) else '') + 'Go to where it is done yourself, then save(path) again, or save(path, "NAME", "NAME") along the names')
     def read_all(urls, about='', limit=3500, secs=20):  # several pages at the same time, each in a tab of its own that nobody sees and that goes away again. For each its title, address and text; with ABOUT only what stands around these words
         urls = [urls] if isinstance(urls, str) else list(urls); was = b.tab; tabs = []; done = {}; seen_ = {}; out = []
         def ask(s, code):
@@ -521,7 +621,7 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
             except Fail: pass
             if now() > end: raise Fail(f'"{what}" did not come up within {secs:g} s. The page is {page_info()["title"][:80]!r}')
             b.pump(now() + .06)
-    return {k: v for k, v in locals().items() if callable(v) and k not in ('say', 'ask_first', 'raw', 'page', 'tid', 'look_for', 'after', 'bare', 'in_folder', 'places', 'slept')} | {'json': json, 're': re, 'time': type('Time', (), {'__getattr__': lambda s, n: getattr(time, n), 'sleep': staticmethod(slept)})(), 'Fail': Fail}
+    return {k: v for k, v in locals().items() if callable(v) and k not in ('say', 'ask_first', 'raw', 'page', 'shut_advert', 'tid', 'look_for', 'after', 'bare', 'in_folder', 'places', 'slept')} | {'json': json, 're': re, 'time': type('Time', (), {'__getattr__': lambda s, n: getattr(time, n), 'sleep': staticmethod(slept)})(), 'Fail': Fail}
 
 def run(code, b, say=print, ask_first=None, popups=None, pictures='.', carry=None, folder='.'):
     b.numbers, b.slept = {}, {}; b.notes.clear(); b.fresh.clear(); b.tab in b.sessions and b.attach(b.tab)
