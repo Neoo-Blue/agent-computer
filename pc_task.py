@@ -119,6 +119,8 @@ class Task:
         """A thing in one line, whatever its name is: whoever could begin a new one could write what only we say."""
         out = f'{t.number} {t.role}' + (f' "{flat(t.name)}"' if t.name else ' without a name' if t.value is None else '')
         if t.secret: out += ' = (a password)'
+        elif t.role == 'link' and t.value is not None:   # where it leads is told only when that is another website
+            to, here = (re.sub(r'^https?://(www\.)?([^/:?#]+).*$', r'\2', v or '', flags=re.S) for v in (t.value, s.w.site(s.front))); out += f' -> {to[:60]}' if re.match(r'https?://', t.value) and here and to != here and not to.endswith('.' + here) and not here.endswith('.' + to) else ''
         elif t.value is not None and plain(t.value) != plain(t.name): v = ' / '.join(t.value.splitlines()); out += f' = "{v[:160]}' + ('..' if len(v) > 160 else '') + '"'
         if t.on is not None: out += ' on' if t.on else ' off'
         if t.read or not t.name and t.value is None or t.role == 'picture': x, y = s.w.spoken(s.front, t.box[0] + t.box[2] // 2, t.box[1] + t.box[3] // 2); out += f' at {x},{y}'
@@ -370,9 +372,9 @@ class Task:
             s.start(o.text); s.see(o, s.before)
         s.home = s.front; s.loose = None; s.opened[plain(o.text)] = s.front and s.front.id, s.w.now()
     def start(s, what):
-        had = {w.id for w in s.windows}; s.opened[plain(what)] = None, s.w.now()
+        had = {w.id: w.title for w in s.windows}; s.opened[plain(what)] = None, s.w.now()
         with s.spend('opening'): s.w.open(what)
-        s.glance(); s.opened[plain(what)] = s.front and s.front.id not in had and s.front.id or None, s.w.now()   # still on its way: nobody starts it twice
+        s.glance(); s.opened[plain(what)] = s.front and had.get(s.front.id) != s.front.title and s.front.id or None, s.w.now()   # a new window, or one that shows something new by now. None: still on its way, and nobody starts it twice
     def lost(s, o, was):
         """May it be done once more? Only what does no harm when it comes twice, scrolling and most shortcuts, and only when nothing at all has changed. Never a click or a text: a server that answers after two seconds shows nothing in the first one."""
         return (o.do == 'scroll' or o.do == 'key' and s.w.twice(o.pressed)) and s.front is not None and s.w.settled(s.front) and [w.id for w in s.windows] == was['windows'] and not s.w.changed(s.front, was['look'])

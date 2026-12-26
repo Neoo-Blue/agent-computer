@@ -38,6 +38,7 @@ class Screen:
     touched = 0; cost = {}
     def hidden(s): return set()
     def reveal(s, w, name): return False
+    def site(s, w): return ''
     def twice(s, keys): return False
     def waited(s): return 0
     def typed(s, *a): return ''

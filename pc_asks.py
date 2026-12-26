@@ -140,6 +140,11 @@ class Asks:
         """For a small program: the first of these that the person would have to be asked about, '' when there is none."""
         return '' if s.P.YOLO.exists() else next((n for n, role in names if s.P.risk(s.raw[w.id], n) or s.grants(n, '', role)), '')
 
+    def may_sign_in(s, w):
+        """A password goes to a website only when the job names that site, or when the person says so: a page can look like any other one."""
+        page = s.pages.get(w.id) or ''; own = '.'.join(page.removeprefix('www.').split('.')[-2:]); name = own.split('.')[0]
+        if page and own.casefold() not in s.job.casefold() and not (len(name) > 3 and re.search(rf'(?<!\w){re.escape(name)}(?!\w)', s.job, re.I)): s.want(f'The AI wants to type a password on the website {page}, which your job does not name.', 'Just once', 'the password was not typed')
+
     # ---- programs and commands
     def may_run(s, what):
         """A program or a script that is not installed here and that the job does not name is started only with a yes: many a file from a folder for downloads installs something without another word."""

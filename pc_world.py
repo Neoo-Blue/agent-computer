@@ -85,15 +85,18 @@ class World(Asks):
         except s.P.Fail as e: t = []; w.busy = e.code in ('TIMEOUT', 'APP_UNRESPONSIVE')
         s.cost[w.id] = time.perf_counter() - at
         X, Y, W_, H_ = w.box; page = max((n for n in t if n['role'] == 'document' and re.match(r'https?://', str(n.get('value') or ''))), key=lambda n: n['bounds']['width'] * n['bounds']['height'], default=None); s.pages[w.id] = re.sub(r'^https?://([^/:?#]+).*$', r'\1', page['value'], flags=re.S) if page else ''
+        holds = None; raw = ''   # the last thing that has words of its own, and the last text just as it was told
         s.boxes[w.id] = [((int(b['x']), int(b['y']), int(b['width']), int(b['height'])), n.get('name') or '') for n in t if n['role'] == 'dialog' and 'offscreen' not in (n.get('states') or []) and (b := n.get('bounds') or {}).get('width')]
         for n in t:
             if n['role'] not in ROLES or 'offscreen' in (n.get('states') or []): continue
             q = s.thing(n)
             if not q.name and q.value is None and (q.role in ('text', 'list', 'row', 'cell', 'column', 'item', 'document') and not q.cursor or not n.get('ref_id')): continue
             if q.box[2] <= 0 or q.box[3] <= 0 or q.box[0] >= X + W_ or q.box[1] >= Y + H_ or q.box[0] + q.box[2] <= X or q.box[1] + q.box[3] <= Y: continue
-            if q.role == 'text' and out and plain(out[-1].name) == plain(q.name) and s.within(q.box, out[-1].box): continue   # the words on a button, told once more
-            if not q.box and q.role == 'list' and not q.name: continue
-            out.append(q)
+            if q.role == 'text' and holds and plain(q.name) in plain(holds.name) and s.within(q.box, holds.box): continue   # the words on a button, told once more
+            if q.role == 'text' and out and out[-1].role == 'text' and abs(q.box[1] - out[-1].box[1]) < 5 and abs(q.box[3] - out[-1].box[3]) < 5 and -2 <= (gap := q.box[0] - out[-1].box[0] - out[-1].box[2]) < 1.2 * q.box[3] and len(out[-1].name) < 160:   # one line in several pieces: "Thank you, " and "Mira" and "!"
+                a = out[-1]; now = n.get('name') or ''; a.name = (a.name + (' ' if gap > .2 * q.box[3] or raw[-1:].isspace() or now[:1].isspace() else '') + q.name)[:200]; a.box = (a.box[0], min(a.box[1], q.box[1]), q.box[0] + q.box[2] - a.box[0], max(a.box[3], q.box[3])); a.ref = None; raw = now; continue
+            if q.role != 'text' and q.name and q.role != 'document': holds = q
+            raw = n.get('name') or ''; out.append(q)
         if words: out += s.written(w, out, words if isinstance(words, str) and w.kind != 'dialog' else None)
         return out
     def quick(s, w, name):
@@ -212,12 +215,12 @@ class World(Asks):
             try: return s.E.text_of(n['ref_id'], 3.0) if n and n.get('ref_id') else None
             except (s.E.Eyes, s.P.Fail): return None
         if t is not None: return of(t.ref) or t.value or t.name
-        end = time.perf_counter() + 5; page = s.H.cls(s.raw[w.id]['hwnd']).lower().startswith(('chrome_widgetwin', 'mozilla'))   # a page may still be on its way: until then only the address could be read
-        while True:
-            there = s.things(w)
-            for q in sorted((q for q in there if q.role == 'document' or q.role == 'field' and not page), key=lambda q: -q.box[2] * q.box[3]):
+        end = time.perf_counter() + 5; z = s.P.unit(s.raw[w.id])
+        while True:   # a field of one line is no document. As long as there is nothing else a page may still be on its way
+            there = s.things(w); all_ = sorted((q for q in there if q.role == 'document' or q.role == 'field' and q.box[3] > 80 * z), key=lambda q: -q.box[2] * q.box[3])
+            for q in all_:
                 if (v := of(q.ref)) and len(v.strip()) > 1: return v
-            if not page or time.perf_counter() > end: break
+            if all_ and s.settled(w) or time.perf_counter() > end: break
             s.nap(.15)
         return '\n'.join(' = '.join(dict.fromkeys(x for x in (q.name, q.value) if x)) for q in there if q.role in ('text', 'cell', 'item', 'row')) or None
     def picture(s, w, part=None):
@@ -257,6 +260,7 @@ class World(Asks):
         """The website when the window shows a page and tells its address, else the program."""
         if w is None: return ''
         page = s.pages.get(w.id); return f'web_{s.P.site(page)}' if page else s.P.short(s.raw[w.id]) if w.id in s.raw else w.program
+    def site(s, w): page = s.pages.get(w.id) if w else ''; return page and f'https://{page}'   # the website that this window shows, '' when it is none
     def twice(s, keys):
         """Do these shortcuts do no harm when they come twice?"""
         return not s.P.SENT[0] and all(s.P.ONCE_MORE(k) for k in keys)
@@ -334,6 +338,7 @@ class World(Asks):
     @failed
     def fill(s, x, text):
         r = s.raw[s.home]
+        if x.secret: s.may_sign_in(s.home_())
         if x.ref is None and x.role != 'place': s.P.by_sight(s.home, text, x.name); return   # only its label could be read: the field lies beside it or below, and a whole text is never replaced
         if x.ref is None: s.click(x, 'click'); s.H.settle(.03, .4); s.H.press(r['hwnd'], 'ctrl+a'); return s.signs(r['hwnd'], text)
         n = x.ref
@@ -359,6 +364,7 @@ class World(Asks):
             if i and keys[i - 1][0] == 'key': s.H.settle(.012, .25, True)
             g = s.E.focused(.4)
             if g and g['pid'] == r['pid'] and g['role'] in ('button', 'checkbox', 'radiobutton', 'switch', 'menubutton', 'link', 'menuitem'): raise Wrong(f'nothing was typed: the cursor is on the {ROLES[g["role"]]} "{(g.get("name") or "")[:50]}", where letters press things')
+            if g and 'secure' in (g.get('states') or []): s.may_sign_in(s.home_())
             if g: s.P.hides(g, v)
             s.typed_ += v
             slow = s.H.cls(s.H.focus().focus or h).lower().startswith(s.H.SLOW)   # some look a sign up only when the next one may already lie in its place: they get them one by one

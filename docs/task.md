@@ -65,7 +65,66 @@ It thinks with the Claude Code that is installed here, unchanged, with your own 
 
 Every job leaves a file with all its steps and times in `~/.pc/tasks`. It stays on this computer. A password is not in it.
 
-@@TABLE@@
+<!-- measured -->
+### Measured
+
+One Windows laptop, 25 December 2026, every job from one sentence, judged by the file, the page or the clipboard and never by what it says itself. The memory was empty at the beginning. A time is a single run, from the command to its end, and the same laptop swings by two to three times from one hour to the next. *The old way* is a fresh agent (the same model, effort low) with the installed `pc` and its guide, which had learned these programs before. The standstill was measured by a watch that looks at the screen from the outside, the same for both.
+
+| Job | new, first time | new, second time | the old way | longest standstill: new | old |
+|---|---:|---:|---:|---:|---:|
+| a list written and saved in Notepad | 4 s | 4 s |  | 0.6 s |  |
+| a sum from the Calculator into a text file | 7 s | 7 s |  | 1.5 s |  |
+| three files moved into a new folder | 12 s | 13 s |  | 3.0 s |  |
+| two people entered into a form on an unknown page, with an advertisement in between | 11 s | 6 s |  | 2.9 s |  |
+| two shapes drawn and saved in Paint | 15 s | 10 s |  | 4.3 s |  |
+| a sign copied with the Character Map | 5 s | 6 s |  | 2.3 s |  |
+| two cards pulled into other columns | 6 s | 5 s |  | 3.0 s |  |
+| somebody looked up in a list of 300, the number entered at the end of the page | 12 s | 10 s |  | 4.5 s |  |
+| something bought, up to the question before paying | 8 s | 10 s |  | 5.1 s |  |
+| six sentences written while two windows push themselves in front | 11 s | 10 s |  | 2.4 s |  |
+| a poem in Chinese, asked for in Chinese | 10 s | 7 s |  | 4.6 s |  |
+| a picture turned and saved as another kind | 11 s | 8 s |  | 3.7 s |  |
+| a table with sums in Excel | 15 s | 16 s | wrong | 2.6 s | 16.3 s |
+| a connection set up in the Remote Desktop dialog and saved | 6 s | 6 s |  | 2.0 s |  |
+| a program written, saved and run in IDLE | 12 s | 16 s |  | 3.1 s |  |
+| a folder packed with 7-Zip | 11 s | 33 s |  | 5.8 s |  |
+| a word replaced throughout a text | 7 s | 7 s | 24 s | 2.1 s | 10.9 s |
+| something looked up in the Windows settings and written down | 16 s | 10 s |  | 4.1 s |  |
+| a page in Word with a title, a sentence and a list | wrong | 16 s |  | 2.2 s |  |
+| three slides in PowerPoint | wrong | 39 s |  | 105.5 s |  |
+| a model sliced in PrusaSlicer with another infill | 46 s | 29 s |  | 6.5 s |  |
+| an unknown game: things are caught | 74 s | 73 s | 228 s | 0.6 s | 10.1 s |
+| an unknown game: things are jumped over | 67 s | 76 s | 83 s | 7.2 s | 9.0 s |
+| an unknown game: things are clicked | 69 s | 69 s |  | 4.5 s |  |
+| two facts found in a long report and compared | 19 s |  |  | 5.0 s |  |
+
+- **The first movement** came after 0.0 to 0.5 s where the job names a program or an address, and after 1.5 s where it does not. **Between two movements** there were 0.6 s in the middle.
+- **Wrong the first time:** the page in Word was right but for the capitals that Word puts in front by itself, and the judge did not know that. The slides failed: `ctrl+enter` asked the person because of a button "Allow editing", nobody was there, and it stopped. Both are mended, and the times are from after that.
+- **What takes the time:** nearly every standstill of more than two seconds is the model that thinks about a screen it did not expect.
+
+### On public websites
+
+Never seen before, one run each. The times beside them are those of the old way [the day before](measured.md#a-website-it-has-never-seen), for jobs that were alike but not the same.
+
+| Website and job | new | the old way |
+|---|---:|---:|
+| timeanddate.com: days between two dates | 26 s | 26 s |
+| regex101.com: an expression tried out | 12 s | 25 s |
+| CyberChef: a text as Base64 | 8 s | 19 s |
+| ikea.com: the three cheapest floor lamps | 9 s | 18 s |
+| Google Maps: a way on foot | 11 s | 13 s |
+| desmos.com: two graphs, and where they cross | 7 s | 17 s |
+| tldraw.com: two boxes with words and an arrow | 14 s | 30 s |
+| Wikipedia: three heights on three pages | 19 s | |
+
+| Game | how it went | the old way |
+|---|---|---|
+| Snake (playsnake.org) | the first time it learned in three short games and got 1,030 points in the fourth, 185 s in all; the second time 960 points; the third time it played after 3 s and got 985 points. Both times it was still alive after the minute | 1,290 points, 160 s in all |
+| Breakout (jakesgordon.com) | played after 5 s, 1,805 points, 79 s in all | 2,550 points in 128 s; with a player made for such games 4,325 points in 90 s |
+| 2048 (play2048.co) | played after 14 s, 1,476 points, 79 s in all | 5,384 points, 140 s in all |
+| the dinosaur (elgoog.im) | does not count: the page has a player of its own, and that was switched on by mistake | 382 to 779 points |
+
+<!-- /measured -->
 
 ## Try it, or compare it
 

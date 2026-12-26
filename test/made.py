@@ -53,6 +53,7 @@ class Computer:
     def reveal(s, w, name): return False
     def start(s, windows): f = windows[0] if windows else None; return f, s.things(f) if f else []
     def place_of(s, w): return w.program if w else ''
+    def site(s, w): p = s.pane(w); return getattr(p, 'site', '')
     def twice(s, keys): return all(k in ('ctrl+shift+s', 'ctrl+s', 'ctrl+o') for k in keys)
     def waited(s): return 0
     def typed(s, w, texts, was):
