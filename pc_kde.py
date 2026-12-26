@@ -185,7 +185,7 @@ class Board:  # the clipboard. The same words as those of the keeper in pc_linux
         s.w.sync(); return True
 def keeper():
     with S.ONCE:
-        if not S.KEEPER[0]: S.KEEPER[0] = Board(way())
+        if not S.KEEPER[0] or S.KEEPER[0].w is not way(): S.KEEPER[0] = Board(way())  # KWin may have cut the line meanwhile
         return S.KEEPER[0]
 def kinds(): return keeper().kinds()
 def fetch(name, secs=1.0): return keeper().fetch(name, secs)
