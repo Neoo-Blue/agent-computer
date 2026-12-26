@@ -45,6 +45,7 @@ class Computer:
     def changed(s, w, was, but=None): p = s.pane(w); return (p and p.state()) != was
     def mark(s, w): p = s.pane(w); return p and p.state()
     def settled(s, w): p = s.pane(w); return p is None or not p.busy
+    def labours(s, w): return 0 if s.settled(w) else 99
     def settle(s, w, secs): s.pass_(secs)
     def spoken(s, w, x, y): return x, y
     def named(s, job): return next((n for n in s.programs if f'in {n}' in job), None) if s.knows else None

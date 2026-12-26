@@ -18,6 +18,7 @@ WORD = re.compile(r'[\u3040-\u9fff]{1,3}|[^\W_\u3040-\u9fff]+')   # in a script 
 class World(Asks):
     put = None         # (kind, name) of what had the cursor when the last text was typed
     echo = 0           # when a window was read last
+    rested = True      # had it nothing to do before that?
     cut = False        # was there no time to tell all that is in it?
     bar = None         # [the part of the window that was clicked, or that had the keyboard when a key was pressed; the part that has had it since; does a text cursor stand there?; was it a click?]
     def __init__(s, P, job=''):
@@ -27,20 +28,25 @@ class World(Asks):
     def nap(s, secs):
         """Until something on the screen rings, SECS at most. How much the program in front works meanwhile is measured here, and only here: while it is read it works for us."""
         w = s.seen; p = s.family(w['pid']) if w else (); a = sum(map(s.H.worked, p)); t = time.perf_counter(); s.P.nap(secs); e = time.perf_counter(); d = e - t
-        if w and t - s.echo < .4: s.naps.pop(w['id'], None); s.load[w['id']] = 0   # it has only just been read, and goes on working for that a moment longer. Else reading makes work, work is a reason to read again, and it never comes to rest
+        if w and t - s.echo < .4:   # it has only just been read, and goes on working for that a moment longer. Else reading makes work, work is a reason to read again, and it never comes to rest
+            s.naps.pop(w['id'], None); s.load[w['id']] = 0
+            if s.rested: s.work[w['id']] = e
         elif w and d > .004:   # Windows counts such work in steps of 16 ms: only over a quarter of a second they say something
             m = [x for x in s.naps.get(w['id'], ()) if e - x[0] < 1.5] + [(e, d, sum(map(s.H.worked, p)) - a)]
             while len(m) > 1 and sum(x[1] for x in m[1:]) >= .25: m.pop(0)
-            s.naps[w['id']] = m; long = sum(x[1] for x in m); s.load[w['id']] = sum(x[2] for x in m) / max(long, .25); s.work[w['id']] = s.work.get(w['id'], t) if s.load[w['id']] >= .35 else e   # and since when without a pause
-        if (b := s.bar) and w:   # a click into a text, or a key that stays in it: where is the cursor now?
-            g = s.H.focus()
-            if g.focus and s.H.belongs(g.focus, b[0]): b[1] = g.focus; at = getattr(g, 'caret', None); b[2] = b[2] or bool(at) and s.H.belongs(at, g.focus) or b[3] and s.H.beam()   # above a text the pointer is the bar for writing, also where a program paints its cursor itself
+            s.naps[w['id']] = m; long = sum(x[1] for x in m); s.load[w['id']] = sum(x[2] for x in m) / max(long, .25); s.work[w['id']] = s.work.get(w['id'], t) if s.load[w['id']] >= .35 or long < .2 else e   # and since when without a pause. A moment is too short to tell
+        if s.bar and w: s.writes()
         s.person()
+    def writes(s):
+        """After a click into a text, or a key that stays in it: in which part of the window is the cursor? The part that has the keyboard, and the one in which a cursor stands."""
+        b = s.bar; g = s.H.focus(); at = getattr(g, 'caret', None)
+        if g.focus and s.H.belongs(g.focus, b[0]): b[1] = g.focus; b[2] = b[2] or bool(at) and s.H.belongs(at, g.focus) or b[3] and s.H.beam()   # above a text the pointer is the bar for writing, also where a program paints its cursor itself
+        return g.focus, at if at and s.H.belongs(at, b[0]) else None
     def back(s, r):
         """The cursor was in a text a moment ago, and since then another part of the same window has taken the keyboard, a pane that has unfolded by itself. It goes back, for the cursor still stands there."""
-        if not s.bar or not s.bar[2] or not s.bar[1]: return
-        s.arrived(r); g = s.H.focus(); part, had, _, clicked = s.bar
-        if g.focus and not s.H.belongs(g.focus, part) and s.H.root(g.focus) == s.H.root(part) and s.H.U.IsWindowVisible(had) and (clicked or getattr(g, 'caret', None) and s.H.belongs(g.caret, had)): s.H.give(had)   # a key may have taken it to the next field: then no cursor is left behind
+        if not s.bar: return
+        s.H.taken(r['hwnd'], 3); now, left = s.writes(); part, had, sure, clicked = s.bar; had = had or left   # a program that is busy takes the click and what is typed behind it only later, and the pane may come in between: so it is waited for
+        if now and had and (left or sure and clicked) and not s.H.belongs(now, part) and s.H.root(now) == s.H.root(part) and s.H.U.IsWindowVisible(had): s.H.give(had)   # a key may have taken it to the next field: then no cursor is left behind
     def family(s, pid):
         """A program made of several processes works in all of them. But not where each page has one of its own: there the others belong to pages that nobody looks at."""
         if s.seen and s.H.modern(s.seen['hwnd']): return pid,
@@ -100,7 +106,7 @@ class World(Asks):
         s.cut = False
         try: t = s.P.tree(r) if secs is None else s.P.labelled(raw_ := s.E.tree(r['hwnd'], secs=secs), None); s.cut = secs is not None and getattr(raw_, 'cut', None) == 'time'
         except (s.E.Eyes, s.P.Fail) as e: t = []; w.busy = s.cut = getattr(e, 'code', '') in ('TIMEOUT', 'APP_UNRESPONSIVE')
-        s.echo = time.perf_counter(); s.cost[w.id] = max(s.echo - at, .7 * s.cost.get(w.id, 0))   # one that took long once will do so again
+        s.rested = s.load.get(w.id, 0) < .35 and (s.rested or at - s.echo > .4); s.echo = time.perf_counter(); s.cost[w.id] = max(s.echo - at, .7 * s.cost.get(w.id, 0))   # one that took long once will do so again
         X, Y, W_, H_ = w.box; page = max((n for n in t if n['role'] == 'document' and re.match(r'https?://', str(n.get('value') or ''))), key=lambda n: n['bounds']['width'] * n['bounds']['height'], default=None); s.pages[w.id] = re.sub(r'^https?://([^/:?#]+).*$', r'\1', page['value'], flags=re.S) if page else ''
         holds = None; raw = ''   # the last thing that has words of its own, and the last text just as it was told
         s.boxes[w.id] = [((int(b['x']), int(b['y']), int(b['width']), int(b['height'])), n.get('name') or '') for n in t if n['role'] == 'dialog' and 'offscreen' not in (n.get('states') or []) and (b := n.get('bounds') or {}).get('width')]
@@ -128,7 +134,9 @@ class World(Asks):
                 if len(found) > 11: return None   # there may be more of them than it tells
                 out += [s.thing(n) for n in found if n['role'] in ROLES and n.get('ref_id') and 'offscreen' not in (n.get('states') or [])]
         except (s.E.Eyes, s.P.Fail): return None
-        finally: s.sought[w.id, name] = (now := time.perf_counter()), now - began
+        finally:
+            now = time.perf_counter(); s.sought[w.id, name] = now, now - began
+            if now - began > .3: s.cost[w.id] = max(s.cost.get(w.id, 0), now - began)   # so all that it is asked will take long, for as long as it is busy
         return [t for t in out if t.box[2] > 0 and t.box[3] > 0 and t.box[0] < X + W_ and t.box[1] < Y + H_ and t.box[0] + t.box[2] > X and t.box[1] + t.box[3] > Y]
     def reveal(s, w, name):
         """Something of this name that lies out of sight, further down for example: its program brings it into sight itself. False when there is not just one, or when it cannot do that: then the wheel has to do."""
@@ -214,6 +222,10 @@ class World(Asks):
     def settled(s, w):
         r = s.raw.get(w.id) if w else None
         return not r or not s.H.hung(r['hwnd']) and not s.H.please_wait() and (s.load.get(r['id'], 0) < .35 or time.perf_counter() - s.work.get(r['id'], 1e9) > 6)   # one that never rests, a film or a game, is not waited for
+    def labours(s, w):
+        """How long it has been at work without a pause."""
+        r = s.raw.get(w.id) if w else None
+        return 0 if not r else 99 if s.H.hung(r['hwnd']) or s.H.please_wait() else 0 if s.load.get(r['id'], 0) < .35 else time.perf_counter() - s.work.get(r['id'], time.perf_counter())
     def settle(s, w, secs):
         end = time.perf_counter() + 1.5 * secs; n = s.mark(w); since = time.perf_counter(); s.saw(w)
         while time.perf_counter() - since < secs * .4 and time.perf_counter() < end:

@@ -137,6 +137,7 @@ for busy9 in (False, True):
 # A large document needs a second to look for one name, and was asked anew all the time: nothing else could be done meanwhile, not even look at the picture in which it stood long ago
 for slow9 in (.15, .001):
     asked9 = []; w = world(P=N(Fail=Fail), E=N(popups=lambda pid: [], find=lambda h, n, secs: (asked9.append(n), time.sleep(slow9), [])[2], Eyes=Fail)); w.quick(page, 'Saved'); w.quick(page, 'Saved'); w.quick(page, 'Title'); one9 = len(asked9); time.sleep(5 * slow9); w.quick(page, 'Saved')
+    slow9 > .1 or check('a window that answers at once is no slow one', w.cost.get('w-1', 0) < .3, w.cost)
     check(f'a name that takes {slow9} s to look for is {"not asked for again at once" if slow9 > .1 else "asked for each time"}, another one is, and later it is again', (one9, len(asked9)) == ((2, 3) if slow9 > .1 else (3, 4)), (one9, len(asked9)))
 
 # A label that is only painted, and a list without a name beside it: it was read twice in one place and could not be told apart, and a list beside a label could not be chosen from at all
@@ -157,9 +158,23 @@ class Hands:   # 1 the window, 2 its page, 21 a piece of that page, 3 the pane, 
     def root(s, h): return 9 if h == 9 else 1
     def give(s, h): s.given.append(h); s.f = h
     def worked(s, p): return 0
+    def taken(s, h, most=0): s.waited = most; s.late and s.late()
+    late = None
 for clicked9, before9, caret9, after9, left9, beam9, want9, what9 in ((True, 21, 0, 3, 0, True, [21], 'goes back to the text that was clicked'), (True, 21, 0, 3, 0, False, [], 'stays where it is when no text was clicked'), (True, 21, 0, 2, 0, True, [], 'stays when it is still there'), (True, 21, 0, 9, 0, True, [], 'is not taken from another window'),
         (True, 3, 0, 3, 0, True, [], 'is not given to what never had it'), (False, 2, 2, 3, 2, True, [2], 'goes back after a key that stays in the text, when its cursor was left behind'), (False, 2, 2, 3, 3, True, [], 'stays when the key has taken the cursor to the next field'), (False, 2, 0, 3, 0, True, [], 'stays when there was no text')):
     h9 = Hands(before9, beam9, caret9); w = world(P=N(nap=lambda s: None), H=h9, naps={}, family=lambda pid: (9,), person=lambda: None); w.seen = w.raw['w-1']; w.bar = [2, None, False, clicked9]; w.nap(.01); h9.f = after9; h9.caret = left9; w.back(w.raw['w-1']); check(f'the keyboard {what9}', h9.given == want9, h9.given)
+h9 = Hands(1, False, 0); w = world(P=N(nap=lambda s: None), H=h9, naps={}, family=lambda pid: (9,), person=lambda: None); w.seen = w.raw['w-1']; w.bar = [2, None, False, True]; w.nap(.01)   # it was busy: the click has done nothing so far
+h9.late = lambda: (setattr(h9, 'f', 3), setattr(h9, 'caret', 21)); w.back(w.raw['w-1']); check('a program that was busy is waited for, and gets the keyboard back into the text where it has put the cursor meanwhile', h9.given == [21] and h9.waited >= 2, (h9.given, h9.waited))
 check('keys that stay in a text, and others', [bool(W.STAYS.fullmatch(k)) for k in ('enter', 'ctrl+enter', 'shift+home', 'ctrl+shift+end', 'backspace', 'tab', 'ctrl+f', 'f6', 'alt+down', 'ctrl+m')] == [True] * 5 + [False] * 5)
+
+# How long a program has been at work without a pause: what it does because it was read does not count, and a reading in between does not make a new beginning of it
+for busy9 in (False, True):
+    t9 = time.perf_counter(); on9 = [busy9]; w = world(P=N(Fail=Fail, tree=lambda r: [], nap=time.sleep), E=N(popups=lambda pid: [], Eyes=Fail), H=N(worked=lambda p: time.perf_counter() - t9 if on9[0] else 0, hung=lambda h: False, please_wait=lambda: False), naps={}, family=lambda pid: (9,), person=lambda: None); w.seen = w.raw['w-1']
+    while time.perf_counter() - t9 < .5: w.nap(.03)
+    w.things(page); t8 = time.perf_counter()
+    while time.perf_counter() - t8 < .5: w.nap(.03)
+    on9[0] = True; t9 = t9 if busy9 else time.perf_counter()
+    for _ in range(7): w.nap(.03)
+    check(f'a program that was {"at work before it was read is so since then" if busy9 else "at rest before it was read has only just begun"}', (w.labours(page) > .9) if busy9 else (w.labours(page) < .45), w.labours(page))
 
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

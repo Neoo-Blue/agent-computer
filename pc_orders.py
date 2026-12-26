@@ -114,6 +114,7 @@ class Row:
 
 def target(r, what='a name'):
     if r.peek('at'): return Target(at=r.take('at'))
+    if r.peek('word', 'the', 'a', 'an') and [k for k, _ in r.t[r.i + 1:r.i + 3]] == ['word', 'text']: r.take('word')   # the button "Fill"
     role = r.take('word').lower() if r.peek('word') and r.i + 1 < len(r.t) and r.t[r.i + 1][0] == 'text' and re.fullmatch(r'[a-z]+', str(r.t[r.i][1]), re.I) else ''
     if r.peek('text'):
         name = r.take('text'); nth = int(r.take('nth')[1:]) if r.peek('nth') else 0; near = ''

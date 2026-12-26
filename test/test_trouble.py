@@ -378,4 +378,23 @@ c = made.Computer(); w = c.window('Big'); w.add('button', 'A', click=lambda: set
 # What the first program had noted was known to the second one, and no more to the third
 c, m, out = play(['react\nonce: t9 = now\npress("a")\nend', 'react\nx = now - t9\npress("b")\nend', 'react\nif now - t9 > 20: stop("over")\npress("c")\nend', 'go on']); check('a third program still knows what the first one has noted', 'press c' in c.did and not any('NameError' in h for h in m.heard) and any('ended by itself' in h for h in m.heard), str((out.said, m.heard[1:5])))
 
+# A long page works for a tenth of a second now and then, a second after it was read for example. Each time the waiting began anew: nine seconds for something that was not going to come
+for steady9 in (False, True):   # and one that works without a pause is waited for
+    c = made.Computer(); w = c.window('Report'); w.add('text', 'The bridge'); c.settled = lambda p: not (c.t < 14 if steady9 else c.t % .9 < .1); c.labours = lambda p: 0 if c.settled(p) else c.t if steady9 else c.t % .9
+    if steady9: c.after(12, lambda: w.add('text', 'Ready'))
+    out, m, r = job(c, lambda n, t: 'wait => "Ready"\ndone "x" => "Ready"' if n == 1 else 'done "x" => "The bridge"', 'wait for it'); took9 = out.acts[0].ended - out.acts[0].began; check(f'a program that {"works without a pause is waited for" if steady9 else "works a little now and then is not"}', (len(m.heard) == 1 and took9 > 9) if steady9 else 2 < took9 < 6, (took9, m.heard[1:]))
+
+# A question was closed, and the large document behind it was asked for three seconds whether the question still stood in it
+c = made.Computer(); w = c.window('Letter', 'writer'); w.add('button', 'Send'); d = c.window('', 'writer', 'dialog'); d.add('text', 'Save your changes?'); d.add('button', 'Cancel', click=lambda: c.close(d)); heavy(c, w, 3.0); real9 = c.quick; c.quick = lambda p, name: (None, c.pass_(3))[0] if p.id == w.id else made.Computer.quick(c, p, name)
+c.things = lambda p, words=False, told=None, most=None: (told is None and p.id == w.id and c.pass_(3), made.Computer.things(c, p, words, told))[1]; out, m, r = job(c, lambda n, t: 'click "Cancel" => no "Save your changes?"' if n == 1 else 'done "x" => window "Letter"', 'close it'); check('what stood in a window has gone with it', out.acts[0].ok and out.acts[0].ended - out.acts[0].moved < 1.5, str([(a.order, a.moved, a.ended, a.ok) for a in out.acts]))
+
+# With the kind in front of the name the whole window was read, twice for each step: two seconds in a program that needs one for it
+c = made.Computer(); w = c.window('Paint'); w.add('button', 'Fill', click=lambda: c.did.append('THE BUTTON')); w.add('box', 'Fill', on=False); w.add('entry', 'Fill', click=lambda: c.did.append('THE ENTRY')); all9 = []; real8 = c.things; c.things = lambda p, words=False, told=None, *a: (told is None and all9.append(round(c.t, 2)), real8(p, words, told, *a))[1]
+out, m, r = job(c, lambda n, t: (all9.clear(), 'click box "Fill" => box "Fill" on\nclick the button "Fill" => box "Fill" on, button "Fill"\ndone "x" => box "Fill" on')[1] if n == 1 else 'done "x" => window "Paint"', 'fill it'); check('a thing with its kind is looked for by its name, and it is the one of that kind', out.done and len(m.heard) == 1 and w.things[1].on is True and 'THE BUTTON' in c.did and 'THE ENTRY' not in c.did and len(all9) < 3, str((all9, out.said, m.heard[1:], c.did)))
+
+# A file was written so quickly that the next order, which waited for it, found it there already and called it an old one
+for older9 in (False, True):
+    c = made.Computer(); older9 and c.write('C:\\tea.txt'); w = c.window('Save as', 'notes'); f9 = w.add('field', 'File name:', value='', cursor=True); w.keys['enter'] = lambda: older9 or c.write('C:\\tea.txt')
+    out, m, r = job(c, lambda n, t: 'fill "File name:" = "C:\\tea.txt" enter => ?\nwait => ?\nwait 3 => file "C:\\tea.txt"\ndone "x" => file "C:\\tea.txt"' if n == 1 else 'stop "it is not there"', 'save it as C:\\tea.txt'); check(f'a file that {"was there before the job and has not been written is not the one that is waited for" if older9 else "was written by the last movement is the one that is waited for"}', (not out.done and len(m.heard) > 1) if older9 else (out.done and len(m.heard) == 1), str((out.said, m.heard[1:], c.did)))
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

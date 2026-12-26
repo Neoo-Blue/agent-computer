@@ -62,7 +62,7 @@ same('click "Name" => cursor "Name"', must=['cursor "Name"'])
 refused('Sure, I will click on Save', 'no such order'); refused('', 'an empty line'); refused('wait', 'wait for what'); refused('key ctrl+banana', 'no such key'); refused('fill "Name" "Anna"', 'the = is missing')
 refused('click "Save" => the file is saved', 'cannot be checked'); refused('type "never ends', 'without an end'); refused('drag 1,2', 'from where to where'); refused('set "box"', 'on or off')
 # As people say it: double click, right-click
-for line, do, on in (('double click 1138,193 => ?', 'double', (1138, 193)), ('double click "Reports"', 'double', 'Reports'), ('double-click "Reports"', 'double', 'Reports'), ('right-click "Reports" => "Rename"', 'right', 'Reports'), ('Right click 5,6', 'right', (5, 6)), ('click "click"', 'click', 'click')):
+for line, do, on in (('double click 1138,193 => ?', 'double', (1138, 193)), ('double click "Reports"', 'double', 'Reports'), ('double-click "Reports"', 'double', 'Reports'), ('right-click "Reports" => "Rename"', 'right', 'Reports'), ('Right click 5,6', 'right', (5, 6)), ('click "click"', 'click', 'click'), ('click the button "Fill"', 'click', 'Fill'), ('double click the "Fill"', 'double', 'Fill')):
     o = O.read(line); check(f'{line} is understood', o.do == do and (o.on.at or o.on.name) == on, (o.do, o.on))
 
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))
