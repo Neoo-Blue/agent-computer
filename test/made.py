@@ -38,14 +38,16 @@ class Computer:
             if t.read and not words: continue
             c = T.Thing(t.role, t.name, t.value, t.on, t.enabled, t.cursor, t.box, t, t.read); out.append(c)
         return out
+    def quick(s, w, name): s.pass_(.03); p = s.pane(w); return [T.Thing(t.role, t.name, t.value, t.on, t.enabled, t.cursor, t.box, t, False) for t in p.things if not t.read and T.plain(t.name) == T.plain(name)] if p else None
+    def holds(s, w, t): return t.ref.value
     def glimpse(s, w): p = s.pane(w); return p and p.state()
     def changed(s, w, was, but=None): p = s.pane(w); return (p and p.state()) != was
     def mark(s, w): p = s.pane(w); return p and p.state()
     def settled(s, w): p = s.pane(w); return p is None or not p.busy
     def settle(s, w, secs): s.pass_(secs)
     def spoken(s, w, x, y): return x, y
-    def named(s, job): return next((n for n in s.programs if f'in {n}' in job), None) if s.quick else None
-    quick = False
+    def named(s, job): return next((n for n in s.programs if f'in {n}' in job), None) if s.knows else None
+    knows = hid = False
     def start(s, windows): f = windows[0] if windows else None; return f, s.things(f) if f else []
     def place_of(s, w): return w.program if w else ''
     def final(s, o, spot): return False
@@ -78,7 +80,8 @@ class Computer:
         if t.role == 'box': t.on = not t.on
         if t.click: t.click()
     def fill(s, x, text): s.did.append(('fill', x.name, text)); s.pass_(.08); x.ref.pane.point(x.ref); x.ref.value = text
-    def pick(s, x, text): s.did.append(('pick', x.name, text)); s.pass_(.15); x.ref.value = text
+    def pick(s, x, text):
+        s.did.append(('pick', x.name, text)); s.pass_(.15); x.ref.value = text
     def type(s, keys):
         for k, v in keys:
             if k == 'key': s.keys([v]); continue

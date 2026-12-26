@@ -139,15 +139,31 @@ class Task:
         """The one thing that is meant, None when it is not there. MAY: what kinds come into question for this order first. Two that fit equally well are never guessed between."""
         if t.at: return Thing('place', box=(*t.at, 1, 1))
         found = s.find(t, things)
-        for good in ((lambda x: t.role in x.role) if t.role else None, (lambda x: x.role in may) if may else None, lambda x: not x.read, lambda x: x.enabled, (lambda x: x.role != 'text') if not t.role else None):
+        if may and len(found) > 1 and (kind := next((k for k in may if any(x.role == k for x in found)), None)): found = [x for x in found if x.role == kind]   # the kind that fits this order best
+        for good in ((lambda x: t.role in x.role) if t.role else None, lambda x: not x.read, lambda x: x.enabled, (lambda x: x.role != 'text') if not t.role else None):
             if good and len(found) > 1: found = [x for x in found if good(x)] or found
+        found = [x for x in found if not any(y is not x and plain(y.name) == plain(x.name) and y.box != x.box and s.lies_in(y.box, x.box) for y in found)] or found   # a line inside its own list, both called the same: the inner one
         found.sort(key=lambda x: (x.box[1] // 8, x.box[0]))
         if t.nth: return found[t.nth - 1] if len(found) >= t.nth else None
         if len({(x.box[0] + x.box[2] // 2, x.box[1] + x.box[3] // 2) for x in found}) > 1: raise Wrong(f'{len(found)} things are called {t}: ' + ', '.join(f'{x.number} {x.role} at {",".join(map(str, s.w.spoken(s.front, x.box[0], x.box[1])))}' for x in found[:8]) + '. Say which: its number, "name"#2, or beside "something"')
         return found[0] if found else None
 
+    @staticmethod
+    def lies_in(a, b): return a[0] >= b[0] - 2 and a[1] >= b[1] - 2 and a[0] + a[2] <= b[0] + b[2] + 2 and a[1] + a[3] <= b[1] + b[3] + 2
+
     # ---- is it there?
     CHEAP = ('window', 'file', 'change')   # what can be told without reading a window
+    def quickly(s, m):
+        """The same without reading the window: True and False are certain, None: it has to be read."""
+        name = m.text if m.kind == 'words' else m.on.name if m.on and not (m.on.nth or m.on.beside or m.on.role) else ''
+        if not name: return None
+        if m.kind == 'words' and s.front and alike(name, s.front.title): return not m.no
+        x = s.w.quick(s.front, name)
+        if not x: return None                                    # it may stand there as a part of something longer
+        if m.kind == 'words': return not m.no
+        if m.kind == 'value': has = [s.w.holds(s.front, t) for t in x if t.role in ('field', 'cell', 'list', 'document', 'slider')]; return None if len(has) != 1 or has[0] is None else s.equal(m.text, has[0]) != m.no
+        x = [t for t in x if t.on is not None] if m.kind in ('on', 'off') else x
+        return None if len(x) != 1 else ((x[0].on is (m.kind == 'on')) if m.kind in ('on', 'off') else x[0].cursor) != m.no
     def holds(s, m, was):
         if m.kind == 'open': return True
         if m.kind == 'window': here = [w for w in s.windows if alike(m.text, w.title) and w.kind != 'note']; return not here if m.no else bool(here) and s.front in here
@@ -165,19 +181,28 @@ class Task:
         n = lambda t: (m := re.fullmatch(r'[^\d+-]{0,3}([-+]?[\d.,\s]*\d)\s*\D{0,6}', t)) and m[1].replace(' ', '').replace(',', '.'); p, q = n(a), n(b)
         try: return bool(p and q) and float(p) == float(q) or len(a) > 2 and not p and a in b   # 10 became "10.00 cm": the same
         except ValueError: return False
-    def missing(s, musts, was, words=False):
-        """Those that are not there yet. What is cheap is asked first, controls are read only when they have to be."""
-        s.glance(); cheap = [m for m in musts if m.kind in s.CHEAP]; out = [m for m in cheap if not s.holds(m, was)]
-        if out or len(cheap) == len(musts): return out
-        s.look(words); return [m for m in musts if m not in cheap and not s.holds(m, was)]
+    def missing(s, musts, was, read=True, words=False):
+        """Those that are not there yet. What is cheap is asked first, then the program for single things; its whole window is read only when that does not settle it. READ False: not now."""
+        s.glance(); out, open_ = [], []
+        for m in musts:
+            ok = s.holds(m, was) if m.kind in s.CHEAP else None if words else s.quickly(m)
+            if ok is None: open_.append(m)
+            elif not ok: out.append(m)
+        if out or not open_: return out + open_ * bool(out)
+        if not read: return open_
+        s.look(words); return [m for m in open_ if not s.holds(m, was)]
 
     # ---- one order
     def carry_out(s, o):
         a = Act(o.line, s.w.now()); s.acts.append(a)
-        try: s.secret = False; s.step(o, a); a.ok = True; s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}')
-        except Wrong as e: a.ok = False; a.why = str(e); raise
+        try: s.secret = s.w.hid = False; s.step(o, a); a.ok = True; s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}')
+        except (Wrong, Stop) as e: a.ok = False; a.why = str(e); raise
+        except Exception as e: a.ok = False; a.why = f'{type(e).__name__}: {e}'; raise Wrong(a.why) from e   # whatever goes wrong down there is one step that went wrong, never the end of the job
         finally: a.ended = s.w.now(); a.order = s.shown(o)
-    def shown(s, o): return re.sub(r'(=\s*)".*?"(?=\s*=>|$)', r'\1".."', o.line) if s.secret else o.line   # a password is kept nowhere
+    def shown(s, o):
+        """The order as it may be kept: a password is written down nowhere."""
+        if not (s.secret or getattr(s.w, 'hid', False)): return o.line
+        return re.sub(r'(=\s*)".*?"(?=\s*=>|$)', r'\1".."', o.line) if o.do == 'fill' else 'type ".."' + (' => ' + ', '.join(map(str, o.must)) if o.must else '') if o.do == 'type' else o.line
     def quiet(s):
         """How long nothing at all has happened: no window came or went, nothing new in the one in front, and its program has nothing to do. A pause between two windows is no end."""
         seen = [None, s.w.now()]
@@ -190,24 +215,37 @@ class Task:
         """Work goes on in the window it was in. One that belongs to it, or has come of it, takes its place; any other one that has pushed itself in front goes behind again."""
         f, h = s.front, s.home and next((w for w in s.windows if w.id == s.home.id), None)
         if not f or not h or f.id == h.id or f.program == h.program or f.owner == h.id: return
-        s.went.append(f'(A window of another program, "{f.title[:60]}", had come to the front. The work goes on in "{h.title[:60]}".)'); s.w.to_front(h); s.look()
-    def ready(s, get, what):
+        s.went.append(f'(A window of another program, "{f.title[:60]}", had come to the front. The work goes on in "{h.title[:60]}".)'); s.w.to_front(h); s.glance()
+    USED = ('button', 'link', 'entry', 'tab', 'box', 'choice', 'item', 'list', 'field', 'cell', 'document', 'picture', 'slider')
+    def near(s, t, may):
+        """The thing at once, when the program itself finds exactly one of that name which this order can be meant for."""
+        if not t.name or t.nth or t.beside or t.role: return None
+        x = [x for x in s.w.quick(s.front, t.name) or [] if x.role in (may or s.USED) and x.enabled]
+        try: return s.one(t, may, x) if x else None
+        except Wrong: return None
+    def ready(s, t, may=()):
         """Waits until what an order needs is there: orders are written ahead, the window may just be opening. It is looked for in the window in front, and then in the one that was worked in."""
-        t0 = s.w.now(); words = False; heard = None; quiet = s.quiet()
+        if t.at: s.glance(); return s.one(t)
+        t0 = s.w.now(); words = False; heard = None; twice = 0; last = -9; s.glance(); quiet = s.quiet()
         while True:
-            s.surprises(); s.look(words)
-            try: x = get(); heard = None
+            s.surprises(); s.glance(); x = s.near(t, may)
+            if x is not None: return x
+            gone, still = s.w.now() - t0, quiet()
+            if still < .12 and gone < 1 or s.w.now() - last < .25: s.w.nap(.03); continue   # something is just coming up: being read would only hold it up
+            s.look(words); last = s.w.now()
+            try: x = s.one(t, may); heard = None
             except Wrong as e: x, heard = None, e
             if x is None and s.home and s.front and s.home.id != s.front.id and any(w.id == s.home.id for w in s.windows):
                 front, things = s.front, s.things; s.front = next(w for w in s.windows if w.id == s.home.id); s.things = s.w.things(s.front, False); s.number(s.things, s.front)
-                try: x = get()
+                try: x = s.one(t, may)
                 except Wrong as e: heard = e
                 if x is not None: s.w.to_front(s.front); return x
                 s.front, s.things = front, things
-            gone, still = s.w.now() - t0, quiet()
+            gone, still = s.w.now() - t0, quiet(); twice = twice + 1 if heard else 0
+            if twice > 1: raise heard   # it stays unclear which one is meant: waiting does not help
             if x is not None and (x.enabled or still > 2 * LEAST or gone > MOST): return x
-            if x is None and not words and (gone > .3 or not s.things): words = True; continue   # what a program does not tell is read off its picture
-            if x is None and (still > LEAST or gone > MOST): raise heard or Wrong(f'there is no {what} in the window in front')
+            if x is None and not words and (gone > .3 or not s.things): words = True; last = -9; continue   # what a program does not tell is read off its picture
+            if x is None and (still > LEAST or gone > MOST): raise heard or Wrong(f'there is no {t} in the window in front')
             s.w.nap(.05)
     def was(s, o): return dict(look=s.w.glimpse(s.front), files={m.text: s.w.file(m.text) for m in o.must if m.kind == 'file'}, windows=[w.id for w in s.windows], where=(s.front.program, W.form(s.front.title, s.front.kind)) if s.front else ('', ''))
     MAY = {'fill': ('field', 'cell', 'document', 'list', 'slider'), 'pick': ('list', 'choice', 'tab', 'item', 'field'), 'set': ('box', 'choice', 'entry', 'button', 'item')}
@@ -221,32 +259,37 @@ class Task:
             s.see(o, s.before); s.home = s.front; return
         spot, spots, may = None, [], s.MAY.get(do, ())
         if do == 'scroll' and o.on and not o.text: return s.into_sight(o, a)
-        if o.on and do not in ('look',): spot = s.ready(lambda: s.one(o.on, may), o.on)
-        elif do == 'drag': spots = [s.ready(lambda p=p: s.one(p), p) for p in o.points]
+        if o.on: spot = s.ready(o.on, may)
+        elif do == 'drag': spots = [s.ready(p) for p in o.points]
         else:
             s.surprises(); s.glance()
             if s.home and s.front and s.front.id != s.home.id: s.at_home()
-            if any(k.split('+')[-1] in ('enter', 'delete', 'space') for k in o.pressed): s.look()   # these can press a button: which one, has to be known
         if s.front is None: raise Wrong('no window is open')
         if spot is not None and not spot.enabled: raise Wrong(f'{o.on} is there, but switched off')
         if do == 'set' and spot.on is (o.text == 'on'): return
-        if no := s.w.refused(o, spot, s.front, s.things): raise Wrong(no)   # what pays, deletes, sends or grants rights is asked of the person, and only of them
+        asked = s.w.waited(); no = s.w.refused(o, spot, s.front, lambda: (s.look(), s.things)[1])
+        if no: raise Wrong(no)
+        if s.w.waited() > asked and spot is not None and spot.role != 'place': spot = s.ready(o.on, may)   # the person took their time: it may stand somewhere else by now
+        # what pays, deletes, sends or grants rights is asked of the person, and only of them
         for again in range(3):
             s.w.to_front(s.front); s.home = s.front; s.before = was = s.was(o); a.moved = a.moved or s.w.now()
             if do in O.CLICKS: s.w.click(spot, do)
             elif do == 'set': s.w.click(spot, 'click')
-            elif do == 'fill': s.w.fill(spot, o.text); s.secret = spot.secret
-            elif do == 'pick': s.w.pick(spot, o.text) if spot.role in ('list', 'field') else s.w.click(spot, 'click')
+            elif do == 'fill': s.secret = spot.secret; s.w.fill(spot, o.text)
+            elif do == 'pick': s.w.click(spot, 'click') if spot.role in ('choice', 'tab', 'item', 'entry') else s.w.pick(spot, o.text)
             elif do == 'type': s.w.type(o.keys)
             elif do == 'key': s.w.keys(o.keys)
             elif do == 'hold': s.w.hold(o.keys, o.amount or .5)
             elif do == 'scroll': s.w.scroll(spot, o.text, o.amount)
             elif do == 'drag': s.w.drag(spots)
-            try: return s.see(o, was)
+            try: s.see(o, was); return s.moved_on(o, was)
             except Wrong:
                 if again == 2 or not s.lost(o, was, spot): raise
                 a.again += 1   # nothing at all has come of it: it got lost on its way, and is done once more
-                if spot is not None and spot.role != 'place': spot = s.ready(lambda: s.one(o.on, may), o.on)
+                if spot is not None and spot.role != 'place': spot = s.ready(o.on, may)
+    def moved_on(s, o, was):
+        """The window that was announced, or has come of the order, is the one in which the work goes on, whichever program it belongs to."""
+        if s.front and (s.front.id not in was['windows'] or any(m.kind == 'window' and not m.no and alike(m.text, s.front.title) for m in o.must)): s.home = s.front
     def start(s, what):
         had = {w.id for w in s.windows}; s.opened[plain(what)] = None, s.w.now(); s.w.open(what); s.glance(); s.opened[plain(what)] = s.front and s.front.id not in had and s.front.id or None, s.w.now()   # still on its way: nobody starts it twice
     def lost(s, o, was, spot):
@@ -265,18 +308,23 @@ class Task:
         raise Wrong(f'there is no {o.on}, however far one scrolls')
     def see(s, o, was, least=LEAST):
         """Until everything is there that was announced, or it is clear that it does not come."""
-        t0 = s.w.now(); must = [m for m in o.must if m.kind != 'open'] + ([O.Must(o.text, on=o.on)] if o.do == 'set' else []); quiet = s.quiet(); words = False; read = 0
+        t0 = s.w.now(); must = [m for m in o.must if m.kind != 'open'] + ([O.Must(o.text, on=o.on)] if o.do == 'set' else []); quiet = s.quiet(); words = False; read = 0; last = -9; still = 0; called = set()
         if o.open and not must: s.w.settle(s.front, .6); s.look(); return
         while must:
-            left = s.missing(must, was, words)
+            now = s.w.now(); full = words or (still > .12 or now - t0 > .8) and now - last > .25   # while something is just coming up its window is not read
+            left = s.missing(must, was, full, words); last = s.w.now() if full else last
             if not left: break
             s.surprises(must); gone, still = s.w.now() - t0, quiet(); words = False
-            if (m := next((m for m in left if m.kind == 'window' and not m.no), None)) and still > .3 and (w := next((w for w in s.windows if alike(m.text, w.title) and w.kind != 'note'), None)): s.w.to_front(w); continue   # it is there, but behind another one
+            if (m := next((m for m in left if m.kind == 'window' and not m.no), None)) and still > .3 and (w := next((w for w in s.windows if alike(m.text, w.title) and w.kind != 'note' and w.id not in called), None)): called.add(w.id); s.w.to_front(w); continue   # it is there, but behind another one. Called once: when a question of its own stays in front of it, that has to be told
             if gone > .3 and still > .15 and gone - read > .4 and any(m.kind in ('words', 'value') for m in left): words = True; read = gone; continue   # what the program does not tell is read off its picture
-            if still > least and not words: raise Wrong('not there: ' + ', '.join(map(str, left)))
+            if still > least and not words and last > 0:   # before it is called wrong everything is read once more: only what is truly missing is told
+                s.look(); left = [m for m in left if not s.holds(m, was)]
+                if not left: break
+                raise Wrong('not there: ' + ', '.join(map(str, left)))
             if gone > MOST: raise Wrong('not there: ' + ', '.join(map(str, left)) + f', and the program is still at work after {MOST:.0f} s')
-            s.w.nap(.05)
-        if o.do == 'type' and o.text.strip() and (why := s.w.typed(s.front, [v for k, v in o.keys if k == 'text' and v.strip()], was['look'])): raise Wrong(why)
+            s.w.nap(.03)
+        sent = o.do == 'type' and o.keys[-1] == ('key', 'enter') and any(m.kind != 'change' for m in must)   # enter has sent it on its way or closed its window: that what was announced is there is the proof
+        if o.do == 'type' and o.text.strip() and not sent and (why := s.w.typed(s.front, [v for k, v in o.keys if k == 'text' and v.strip()], was['look'])): raise Wrong(why)
 
     # ---- what nobody has ordered
     def surprises(s, expected=()):
@@ -403,7 +451,7 @@ class Task:
                     s.carry_out(o); s.wrong = 0; s.learned(o); s.unsure = o.line if o.open else ''
                 except Wrong as e:
                     s.wrong += 1; s.same[o.line, str(e)[:80]] += 1; s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}   <- {str(e)[:200]}'); s.failed(o, str(e))
-                    if s.wrong > STUCK or s.same[o.line, str(e)[:80]] > 2: raise Stop(f'{o.line} went wrong again and again: {e}')
+                    if s.wrong > STUCK or s.same[o.line, str(e)[:80]] > 2: raise Stop(f'{s.shown(o)} went wrong again and again: {e}')
                     s.hold(); s.talk(f'WRONG: {o.line}\nInstead: {e}')
         except Stop as e: s.out.said = str(e)
         finally: s.w.let_go(); s.out.ended = s.w.now(); s.out.person = s.w.waited()
@@ -422,7 +470,8 @@ class Task:
         elif o.open: was = s.told.get(s.front.id, {}); came = [f'"{t.name}"' for t in s.things if t.name and t.number not in was and not t.read and t.role in ('button', 'field', 'list', 'box', 'tab', 'entry', 'link')][:8]
         s.ways.step(place, form, o.line, ', '.join(came), secs=s.acts[-1].ended - s.acts[-1].moved if s.acts[-1].moved else 0)
     def failed(s, o, why):
-        if s.ways and s.front and o.do not in ('done', 'unclear', 'react') and 'did not allow' not in why: s.ways.failed(s.w.place_of(s.home or s.front), W.form(s.front.title, s.front.kind), o.line, why)
+        if s.ways and s.front and s.acts and s.acts[-1].order == s.shown(o) and s.acts[-1].moved and o.do not in ('done', 'react', 'wait'):   # only what was really done and led somewhere else. That a name was not to be found, or had two meanings, says nothing about the next time
+            s.ways.failed(s.w.place_of(s.home or s.front), W.form(s.front.title, s.front.kind), o.line, why)
 
 def report(out):
     """From the request to the first movement, from one movement to the next, and the longest time in which nothing moved. While a quick program runs, something moves all the time."""

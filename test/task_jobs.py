@@ -76,7 +76,10 @@ def shut(had):   # only what has come up since: closed as a person closes it, wh
 def do(sentence):
     t = time.perf_counter()
     if OLD: r = subprocess.run(['claude', '-p', sentence, '--model', 'opus', '--effort', 'low', '--allowedTools', 'Bash(pc *)', 'Skill', '--permission-prompts', 'none', '--no-session-persistence'], capture_output=True, encoding='utf-8', errors='replace', timeout=420, env={k: v for k, v in os.environ.items() if not k.startswith(('CLAUDE', 'ANTHROPIC'))}, stdin=subprocess.DEVNULL)
-    else: r = subprocess.run([*PC, 'task', sentence], capture_output=True, encoding='utf-8', errors='replace', timeout=420)
+    else:
+        q = subprocess.Popen([*PC, 'task', sentence], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace'); said = []; end = threading.Timer(420, q.kill); end.start()
+        for l in q.stdout: said.append(l); '--show' in sys.argv and print('    ' + l.rstrip()[:230], flush=True)
+        q.wait(); end.cancel(); return time.perf_counter() - t, ''.join(said)
     return time.perf_counter() - t, (r.stdout or '') + (r.stderr or '')
 if __name__ == '__main__':
     atexit.register(shutil.rmtree, T, True); bad = 0; rows = []
@@ -89,5 +92,5 @@ if __name__ == '__main__':
             try: secs, said = do(s); right = bool(next(g)); next(g, None)
             except subprocess.TimeoutExpired: secs, said, right = 420, 'time is up', False
             bad += not right; rows.append((name, ROUND[0] + 1, right, secs)); print(f'{"PASS" if right else "FAIL"} {name} {"again " if ROUND[0] else ""}{secs:.1f} s', flush=True); tail = [l for l in said.strip().split('\n') if l.strip()]
-            print('     ' + '\n     '.join(l[:230] for l in (tail[-2:] if right and '--show' not in sys.argv else tail[-40:])), flush=True); shut(had)
+            print('     ' + '\n     '.join(l[:230] for l in (tail[-2:] if right or '--show' in sys.argv else tail[-40:])), flush=True); shut(had)
     print(f'{len(rows) - bad} of {len(rows)} right, {sum(r[3] for r in rows):.0f} s'); sys.exit(bool(bad))

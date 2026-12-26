@@ -21,6 +21,8 @@ class Screen:
     def start(s, ws): return ws[0], s.things(ws[0])
     def things(s, w, words=False): s.go(); return [T.Thing('text', f'{s.g.word} {s.g.score}', box=(12, 4 if not s.g.below else (s.g.H - 16) * BIG, 200, 40), read=True)]
     def named(s, job): return None
+    def quick(s, w, name): return None
+    def holds(s, w, t): return None
     def place_of(s, w): return 'game'
     def surprises(s, expected=()): return []
     def refused(s, *a): return ''
