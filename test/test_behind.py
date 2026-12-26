@@ -48,7 +48,8 @@ W = lambda h, kind, *box: types.SimpleNamespace(h=h, kind=kind, pid=7, box=box, 
 S.stack = lambda: [W(5, 'menu', 40, 100, 200, 90), W(6, 'menu', 60, 300, 90, 20), W(1, 'window', 0, 0, 600, 200), W(8, 'hint', 0, 0, 9, 9)]; S.tops = lambda h, *a: [0] if h == 1 else []; S.owner = lambda h: 1; S.mute = lambda h: h == 6
 rows = [at('window', 'Kate', 0, 0, 600, 200, up=None), at('group', None, 0, 0, 600, 200, up=0), at('menuitem', 'File', 45, 102, 40, 20, up=1), at('menu', None, 40, 100, 200, 90, up=2), at('menuitem', 'New', 42, 104, 190, 24, up=3), at('menuitem', 'Quit', 42, 130, 190, 24, up=3, states=['offscreen']), at('button', 'Output', 50, 160, 60, 20, up=1)]
 E._walk = lambda *a, **k: E.Nodes(dict(n) for n in rows); got = E._menu(5, S.stack()[0], 99, E.time.monotonic() + 9, False); E._walk = real[0]; check('of what lies under an open menu nothing counts as its own, and its own is in sight, also where GTK 2 calls it hidden', [(n['name'], n['states']) for n in got] == [(None, []), ('New', []), ('Quit', [])], str([(n['role'], n['name'], n['states']) for n in got]))
-check('a hint that the desktop takes for a menu is a hint', (E.popups(7), E.hints(7)) == ([5], [6, 8]), str((E.popups(7), E.hints(7)))); del S.mute
+check('a hint that the desktop takes for a menu is a hint', (E.popups(7), E.hints(7)) == ([5], [6, 8]), str((E.popups(7), E.hints(7))))
+S.win = lambda h: next(s for s in S.stack() if s.h == h); S.mute = lambda h: not E._menu(h, S.win(h), 99, E.time.monotonic() + 9, False); got = [len(E.tree(h)) for h in (6, 8)]; check('whoever looks for entries to find out whether it is only an explanation gets an answer, and does not ask himself again and again', got == [0, 0], str(got)); del S.mute, S.win
 
 S.NAME, S.SENT, S.KNOWN, S.code, S.leave = 'mac', [0], [], lambda n: None, lambda: None
 import pc_hands_else as HE, time  # a whole path in the window for saving of a Mac
@@ -67,7 +68,7 @@ def ripe(h):
     told.append(h); r = said.pop(0)
     if r: raise r
     return r is not False
-S.ripe = ripe; S.SENT[0] = HE.time.monotonic(); said = [False, TimeoutError('busy'), False, None, False]; HE.ripen('dialog'); n = len(told); HE.ripen('window'); m = len(told); S.SENT[0] -= 9; HE.ripen('dialog')
+S.ripe = ripe; S.SENT[0] = HE.time.monotonic() + 5; said = [False, TimeoutError('busy'), False, None, False]; HE.ripen('dialog'); n = len(told); HE.ripen('window'); m = len(told); S.SENT[0] -= 9; HE.ripen('dialog')
 check('return waits behind a name until the button it presses is switched on. Not elsewhere than in a dialog, and not when nothing was typed just now', (n, m, len(told)) == (4, 4, 4), str((n, m, len(told)))); del S.ripe
 def press(h, k):
     keys.append(k)

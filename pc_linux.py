@@ -1127,7 +1127,7 @@ def parent(e): r = ask([get(e, ACC, 'Parent')])[0]; return tuple(r[0]) if r and 
 def explains(e):  # the words of the little explanation that comes up when the pointer rests on a control. GTK and the browsers tell them as its description. Where it has none, that of the tool around it counts, as for the pointer. Not Qt: there the little window tells more itself, with the keys
     for _ in range(0 if of_qt(e) else 4):
         d, up = ask([get(e, ACC, 'Description'), get(e, ACC, 'Parent')])
-        if d and d[0].strip(): return d[0].strip()
+        if d and d[0].strip() not in ('', 'None'): return d[0].strip()  # Inkscape 1.4 calls it None where it has none
         if not up or up[0][1] == NONE: break
         e = tuple(up[0])
     return ''
