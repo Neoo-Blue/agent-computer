@@ -289,6 +289,15 @@ def called(h, c, mine=False):
     if c == 'ctrl+o': threading.Timer(.5, lambda: (PC.windows.insert(0, late), setattr(PC, 'front', late), setattr(PC, 'cursor', field))).start()
     return key_(h, c, mine)
 H.press = called; do('key office ctrl+o\nwait office Open\ntype office "C:\\plan.odt"'); H.press = key_; check('the dialog Open, not the button Open that was there before', (body.value, field.value), ('Dear Ms. Novak', 'C:\\plan.odt'))
+if not pc.WIN:
+    def called(h, c, mine=False):
+        if c == 'ctrl+shift+s': threading.Timer(.7, lambda: (PC.windows.insert(0, late), setattr(PC, 'front', late), setattr(PC, 'cursor', field))).start()
+        return key_(h, c, mine)
+    def saves(text): body.value = 'Dear Ann'; field.value = ''; PC.windows[:] = [w]; PC.front = w; PC.cursor = body; H.press = called; t0 = time.time(); do(f'key office ctrl+shift+s\ntype office "{text}"'); H.press = key_; return body.value, field.value, time.time() - t0 < .6
+    late.cls = '#32770'; reset(w); check('a whole path right behind ctrl+shift+s waits for the window that is meant to take it', saves('/tmp/new.txt'), ('Dear Ann', '/tmp/new.txt', False)); check('.. a plain word does not', saves(' hello'), ('Dear Ann hello', '', True)); time.sleep(.8)
+    files, place = [Control('option', n, 40 + 30 * i, n) for i, n in enumerate(('a.txt', 'b.txt'))], Control('textfield', 'Location:', 200, ''); reset(Window('office.exe', 'Open', *files, place, b=B(100, 100, 500, 400), cls='#32770')); PC.cursor = files[0]; signs_ = H.signs
+    def unfolds(h, t, gap=0): PC.cursor = place; signs_(h, t, gap)
+    H.signs = unfolds; t0 = time.time(); r = step('type', 'office', '/tmp/new.txt'); H.signs = signs_; check('a path typed into a list of files stands in the field that has unfolded for it', (r, place.value, time.time() - t0 < 1), ('ok (as keys)', '/tmp/new.txt', True))
 main, dialog = Window('winword.exe', 'Letter - Word', Control('document', 'Page', 10, '')), Window('winword.exe', 'Save As', field, b=B(100, 100, 400, 300)); dialog.pid = main.pid; reset(dialog, main); check('a program by its name, also in a dialog that does not say it', pc.window('word')['title'], 'Save As')
 note, term = Window('notepad.exe', 'list.txt - Notepad', Control('textfield', 'Text editor', 10, 'milk\nbread', h=400)), Window('WindowsTerminal.exe', 'agent', Control('document', 'Terminal', 10, 'my own words')); reset(term, note); PC.cursor = term.c[0]; out, sys.stdout = sys.stdout, io.StringIO(); pc.main(['text', 'notepad']); said, sys.stdout = sys.stdout.getvalue(), out; check('the text of the program that was named, not of the one in front', said.strip(), 'milk\nbread')
 reset(Window('WindowsTerminal.exe', 'Write a letter in Word', Control('document', 'Terminal', 10, ''))); r = step('type', 'word', 'Dear Ms. Novak,'); check('a window that only speaks of Word is not Word', ('no open window' in r, PC.windows[0].c[0].value), (True, ''))
@@ -1198,28 +1207,20 @@ if not pc.WIN:
     r = step('save', 'editor', str(folder_ / 'notes.txt')); check("GTK 4's window for saving: its list of what lies in that folder would take the return key and put a name of its own before the path", (r[:11], e_.value, presses()), ('ok, written', str(folder_ / 'notes.txt'), ['Save'])); H.press, H.S.kit = staticmethod(had[0]), had[1]; had[1] or delattr(H.S, 'kit'); pc.press = nothing_
     class Off(Control):  # a button that is switched off now and then, and called otherwise
         def node(s): return {**super().node(), 'name': s.says() if hasattr(s, 'says') else s.name, 'states': ['disabled'] if s.off() else []}
-    def files_(editor, tried):  # GNOME Files as the window for saving: its field takes a name and no path, ctrl+l opens one for the folder, and that shuts the first. A name that is there already makes Save a Replace, and is asked about in the same window
-        v = Window('editor', 'Save a File', cls='#32770'); v.pid = editor.pid; v.at = v.first = pathlib.Path('/home/ann'); e = Control('textfield', 'File Name', 600, 'Good morning.txt', form=lambda x: tried.append(x) or x); place = Control('textfield', '', 10, '/home/ann')
+    def files_(editor, tried):  # GNOME Files as the window for saving: its field takes a name and no path, and the layer goes to the folder for whoever types one (test_behind). A name that is there already makes Save a Replace, and is asked about in the same window
+        v = Window('editor', 'Save a File', cls='#32770'); v.pid = editor.pid; v.at = v.first = pathlib.Path('/home/ann'); e = Control('textfield', 'File Name', 600, 'Good morning.txt', takes=False)
         def written(): (v.at / e.value).write_bytes(b'Dear all, once more'); v.open = False
         def asked(): v.c = [Control('statictext', f'“{e.value}” already exists in “{v.at.name}”. Saving will replace or overwrite its contents.', 200), Control('button', 'Cancel', 300), Control('button', 'Replace', 340, press=written)]
         back = Off('button', 'Back', 10); back.off = lambda: v.at == v.first; here_ = Off('button', '', 10, x=300); here_.off, here_.says = lambda: False, lambda: v.at.name; go = Off('button', 'Save', 650, press=lambda: asked() if (v.at / e.value).exists() else written()); go.off, go.says = lambda: '/' in e.value, lambda: 'Replace' if (v.at / e.value).exists() else 'Save'; v.c = [back, here_, e, go]
-        def key_(h, c, mine=False):
-            PC.did.append(f'key {c}')
-            if c == 'ctrl+l': shut_ = Off('button', '', 600); shut_.off, shut_.says = lambda: False, lambda: e.value; v.c = [place, shut_, go]; PC.cursor = place
-            elif c == 'return' and PC.cursor is place: v.at = pathlib.Path(place.value); v.c = [back, here_, v.c[1], go]; PC.cursor = None
-        return v, key_
-    w_ = Window('editor', 'Good morning', Control('button', 'Main Menu', 20)); reset(w_); had = H.press, getattr(H.S, 'kit', None); H.S.kit = lambda h: 'GTK'; pc.store(pc.MAPS / 'editor.json', {'lang': pc.tongue_(), 'items': {'save as': ['Save As...', 'menuitem', [['Main Menu', 'switch']], '', '']}}); r = []
-    def opens_(*a, **k): v, H.press = files_(w_, tried_); H.press = staticmethod(H.press); PC.windows.insert(0, v); PC.front = v
+        def insert(g, x): x = pathlib.Path(x); tried.append(str(x)); v.at, e.value = x.parent, x.name; return True
+        return v, insert
+    w_ = Window('editor', 'Good morning', Control('button', 'Main Menu', 20)); reset(w_); had = H.insert, getattr(H.S, 'kit', None); H.S.kit = lambda h: 'GTK'; pc.store(pc.MAPS / 'editor.json', {'lang': pc.tongue_(), 'items': {'save as': ['Save As...', 'menuitem', [['Main Menu', 'switch']], '', '']}}); r = []
+    def opens_(*a, **k): v, put_ = files_(w_, tried_); H.insert = staticmethod(put_); PC.windows.insert(0, v); PC.front = v
     pc.press = opens_
     for n_, over_ in (('list.txt', ()), ('plan.txt', ()), ('old.txt', ('over',))):
-        n_ == 'old.txt' and (folder_ / n_).write_text('from last week'); tried_ = []; PC.did.clear(); x = step('save', 'editor', str(folder_ / n_), *over_); r.append((x[:11], tried_, [d for d in PC.did if d != 'key ctrl+a'], (folder_ / n_).read_text() if (folder_ / n_).exists() else None))
-    check('a window for saving that takes only a name is led to the folder first, and the next time without trying the path; what is there already is written over only when that was said', r, [('ok, written', [str(folder_ / 'list.txt'), 'list.txt'], ['key ctrl+l', 'key return', 'press Save'], 'Dear all, once more'), ('ok, written', ['plan.txt'], ['key ctrl+l', 'key return', 'press Save'], 'Dear all, once more'), ('ok, written', ['old.txt'], ['key ctrl+l', 'key return', 'press Save', 'press Replace'], 'Dear all, once more')])
-    H.press, H.S.kit = staticmethod(had[0]), had[1]; had[1] or delattr(H.S, 'kit'); pc.press = nothing_; pc.NO_PATH.clear()
-    if not pc.MAC:
-        def chooses(path):  # GNOME Files as the window for opening: return goes to that file and marks it, and once more return takes it
-            e, c = Control('textfield', '', 10, str(path)), Control('cell', path.name, 100); v = Window('nautilus', 'File Upload', e, c, cls='#32770'); reset(v); PC.cursor = e; PC.did.clear(); had = H.press
-            H.press = staticmethod(lambda h, k, mine=False: (PC.did.append(f'key {k}'), setattr(PC, 'cursor', c))); step('key', 'nautilus', 'return'); H.press = staticmethod(had); return PC.did[:]
-        check('a path typed into the window in which GNOME asks for a file: one return takes that file, and a folder is only opened', (chooses(folder_ / 'list.txt'), chooses(folder_)), (['key return'] * 2, ['key return']))
+        n_ == 'old.txt' and (folder_ / n_).write_text('from last week'); tried_ = []; PC.did.clear(); x = step('save', 'editor', str(folder_ / n_), *over_); r.append((x[:11], tried_, [d for d in PC.did if d.startswith('press S') or d.startswith('press R')], (folder_ / n_).read_text() if (folder_ / n_).exists() else None))
+    check('a window for saving that takes only a name: the whole path is typed there all the same, and the layer goes to the folder. What is there already is written over only when that was said', r, [('ok, written', [str(folder_ / 'list.txt')], ['press Save'], 'Dear all, once more'), ('ok, written', [str(folder_ / 'plan.txt')], ['press Save'], 'Dear all, once more'), ('ok, written', [str(folder_ / 'old.txt')], ['press Save', 'press Replace'], 'Dear all, once more')])
+    H.insert, H.S.kit = staticmethod(had[0]), had[1]; had[1] or delattr(H.S, 'kit'); pc.press = nothing_
     d_ = Control('textfield', 'Page', 200, 'Dear all', h=400); w_, v_ = Window('editor', 'Letter', d_), Window('editor', 'Save a File', Control('button', 'Cancel', 200, h=400), cls='#32770'); v_.pid = w_.pid; had = E.act, getattr(E, 'caret', None); E.caret = staticmethod(lambda ref, to=None: 3)
     def refuses(ref, what, value=None, secs=2.0): raise Fail('that control cannot do this', 'ACTION_NOT_SUPPORTED')
     E.act = staticmethod(refuses); reset(w_); pc.into(w_.row(), d_.node()); r = presses(); PC.windows.insert(0, v_); PC.front = v_; pc.into(w_.row(), d_.node()); check('the cursor goes back into the text by a click, but not when a window lies over it by now', (r, presses()), (['Page'], ['Page']))
@@ -1284,18 +1285,25 @@ if not pc.WIN:
     def opens_(w): reset(Window('other', 'Other')); H.start = staticmethod(lambda what, args=None, verb=None: PC.windows.append(w) or PC.alive.__setitem__(w.pid, 1)); t0 = time.time(); r = step('open', w.app); return r[:2], time.time() - t0
     full_ = opens_(Window('settings', '', *(Control('button', f'Page {i}', 20 * i) for i in range(1, 8)))); bare_ = opens_(Window('viewer', '', Control('button', 'Stop', 20)))
     held_ = H.__dict__.get('held_up'); reset(Window('audacity', 'Audacity', Control('button', 'Play', 20))); H.start = staticmethod(lambda what, args=None, verb=None: 4711); H.held_up = staticmethod(lambda p, *a: (255, 'Audacity is already running')); t0 = time.time(); r = step('open', 'audacity'); check('a program that suffers no second one of itself: the one that runs is meant', (r[:22], time.time() - t0 < 4), ('already open: audacity', True)); H.held_up = held_
+    had_ = {n: H.__dict__.get(n) for n in ('aimed', 'file_of', 'held_up')}; H.aimed = staticmethod(lambda i: ('/opt/office/bin/office', '')); H.held_up = staticmethod(lambda p, *a: (0, '')); r = []
+    for f_ in ('/opt/office/bin/office.bin', '/opt/other/other'): H.file_of = staticmethod(lambda p: f_); reset(Window('soffice', 'Document Recovery', Control('button', 'Discard', 20), cls='#32770')); r.append(step('open', 'writer'))
+    check('a program that has ended because the one that runs still has a question: that is said', r, ['STOP "writer" has ended without showing a window. "Document Recovery" was open already and has to be answered first: pc see soffice', 'STOP "writer" has ended without showing a window'])
+    for n, f_ in had_.items(): setattr(H, n, f_) if f_ else delattr(H, n)
+    svg_ = pathlib.Path(tempfile.mkdtemp()) / 'badge.svg'; svg_.write_text('<svg/>'); pc.target = lambda n, args=(): (n, lambda w: 'badge' in w['title'])
+    def opens_file(w, later=None): reset(Window('other', 'Other')); H.start = staticmethod(lambda what, args=None, verb=None: PC.windows.append(w) or PC.alive.__setitem__(w.pid, 1)); later and threading.Timer(.6, lambda: setattr(w, 'title', later)).start(); t0 = time.time(); r = step('open', str(svg_)); return r.split('\n')[0], time.time() - t0 < 4
+    got = opens_file(Window('gimp', 'Render Scalable Vector Graphics', Control('button', 'OK', 20), cls='#32770')), opens_file(Window('gimp', 'GNU Image Manipulation Program', Control('button', 'Tools', 20)), 'badge.svg - GIMP'); check('a file is opened, and its program has a question first: that window is the answer. Its main window is it only once it shows the file', got, (('open: gimp (Render Scalable Vector Graphics)', True), ('open: gimp (badge.svg - GIMP)', True)))
     pc.target, H.start, H.born, pc.leaving, H.kin, pc.framed = kept_; check('a window without a name is ready as soon as there is something to work with in it, and else it is given a moment', (full_[0], full_[1] < .6, bare_[0], bare_[1] > 1.1), ('op', True, 'op', True)); print(f'     ({full_[1]:.2f} and {bare_[1]:.2f} s)')
 
-import threading  # a page was chosen in a window that has been open for long, and the busy program goes back to the one it had before
+import threading; from PIL import Image; look_ = pc.look  # a page was chosen in a window that has been open for long, and the busy program goes back to the one it had before
 def pages(back):
-    ones = [Control('option', n, 40 + 30 * i) for i, n in enumerate(('Look', 'Desk'))]; hide = Control('checkbox', 'Hide the bar', 200); hide.gone = True; on = ['Look']; w = Window('settings.exe', 'Settings', *ones, hide); reset(w); pc.PICKED.clear(); left = [back]
+    ones = [Control('option', n, 40 + 30 * i) for i, n in enumerate(('Look', 'Desk'))]; hide = Control('checkbox', 'Hide the bar', 200); hide.gone = True; on = ['Look']; w = Window('settings.exe', 'Settings', *ones, hide); reset(w); pc.PICKED.clear(); left = [back]; pc.look = lambda w=None: Image.new('RGB', (300, 200), 'white' if on[0] == 'Look' else 'gray')  # each page looks different: on a slow computer what was read last counts for as long as it looks the same
     def choose(n):
         on[0] = n; hide.gone = n != 'Desk'
         if n == 'Desk' and left[0]: left[0] = 0; threading.Timer(.25, lambda: choose('Look')).start()
     for c in ones: c.on = lambda n=c.name: choose(n); c.node = lambda c=c, n=c.node: {**n(), 'states': ['selected'] if on[0] == c.name else []}
     step('click', 'settings', 'Desk'); time.sleep(.35); return on
 had_ = H.LAST[0]; on = pages(1); r = step('click', 'settings', 'Hide the bar', secs=4); check('a page that the program has left again by itself is chosen once more', (on[0], presses()), ('Desk', ['Desk', 'Desk', 'Hide the bar']))
-on = pages(1); H.LAST[0] = time.time(); r = step('click', 'settings', 'Hide the bar', secs=1.5); check('.. but not when something else was done since', (on[0], presses(), r.startswith('STOP')), ('Look', ['Desk'], True)); H.LAST[0] = had_
+on = pages(1); H.LAST[0] = time.time(); r = step('click', 'settings', 'Hide the bar', secs=1.5); check('.. but not when something else was done since', (on[0], presses(), r.startswith('STOP')), ('Look', ['Desk'], True)); H.LAST[0] = had_; pc.look = look_
 
 # a folder with more files than its window shows. The view tells only of those it shows just now, or of none at all: nothing was found then, or another file was taken along
 class Folder(Window):  # rows of 30 behind a hole of 500
@@ -1431,10 +1439,10 @@ if not pc.WIN:
     if not pc.MAC: f = folder(files_, Ends(files_)); r = finds(f, 'f299.txt'), f.noes, finds(f, 'g777.txt')[0], f.noes; check('a bar that ends before what it says is sent beyond its end once in a search, no more', (r[0], r[1] < 2, r[2], r[3] - r[1] < 2), (('f299.txt', True), True, None, True))
     if not pc.MAC: f = folder(files_, Reads(files_)); check('a folder that is still being read at the first look, with a wheel that turns, is waited for and asked once more', finds(f, 'f199.txt'), ('f199.txt', True))
     if not pc.MAC:
-        def no_picture(w): seen_.append(w); raise Fail('nothing is drawn here')
-        kept_, seen_, r = pc.seen_as, [], []; pc.seen_as = no_picture
+        def no_picture(w): seen_.append(f.there()); raise Fail('nothing is drawn here')
+        as_, seen_, r = pc.seen_as, [], []; pc.seen_as = no_picture
         for Late.after in (.6, .97): f = folder(files_, Late(files_)); r.append(finds(f, 'f199.txt'))
-        pc.seen_as = kept_; check('without such a wheel too: the list is asked again before the picture is read a second time, and once more at the very end', (r, len(seen_)), ([('f199.txt', True)] * 2, 2))
+        pc.seen_as = as_; check('without such a wheel too: once its files have come the list is asked, before any picture is read, also at the very end', (r, set(seen_)), ([('f199.txt', True)] * 2, {False}))
     for kind_ in (Shifts, Goes): f = folder(files_, kind_(files_)); r = [step(*x)[:2] for x in (('click', 'crowd', 'f299.txt'), ('click', 'crowd', 'f003.txt'), ('click', 'crowd', 'f150.txt'), ('drag', 'crowd', 'f299.txt', 'f290.txt'))]; check('a list that uses its elements again for other files whenever it moves: the name counts, not the reference', (r, [x for x in f.did if isinstance(x, tuple) or 'click' in x]), (['ok'] * 4, ['click f299.txt', 'click f003.txt', 'click f150.txt', ('f299.txt', 'f290.txt')]))
     f = folder(['box', *files_]); r = step('drag', 'crowd', 'f250.txt', 'box'); check('two that are never in sight together: nothing is carried, and that is said', (r[:4], 'never in sight together' in r, [x for x in f.did if isinstance(x, tuple)]), ('STOP', True, []))
     r = step('drag', 'crowd', 'f003.txt', 'box'); check('two that are: the right one goes to the right place', (r[:2], [x for x in f.did if isinstance(x, tuple)]), ('ok', [('f003.txt', 'box')]))
@@ -1504,6 +1512,13 @@ had_ = H.LAST[0]; check('a click that is told as chosen some hundredths of a sec
 if not pc.WIN:
     c = Control('option', 'CSV (*.csv)', 60); w = Window('sheet.exe', 'Sheet', c); reset(w); n = c.node(); real_ = E.where, E.hits, H.click; clicks = []; E.where = staticmethod(lambda ref, secs=1.0: B(-2147483648, -2147483648, 200, 30)); E.hits = staticmethod(lambda *a: False); H.click = staticmethod(lambda h, x, y, *a: clicks.append((x, y)))
     r = pc.own_press('click', w.row(), n, {}); check('a place that is nowhere is not clicked at: the entry is pressed without the mouse', (r[:2], clicks, presses()), ('ok', [], ['CSV (*.csv)'])); E.where, E.hits, H.click = map(staticmethod, real_)
+
+# the little explanation under the pointer: read from the screen it took two seconds, with its words in disorder, and that of the next button was missed, because it came in the same window
+new_, open_ = Control('button', 'New', 20), Control('button', 'Open', 20, x=400); w = Window('sheet.exe', 'Sheet', new_, open_); tip = Window('sheet.exe', 'Create a new workbook', cls='tooltips_class32'); tip.pid = w.pid; reset(w, tip); real_ = [(k, n, vars(k).get(n)) for k, n in ((E, 'hints'), (E, 'at'), (E, 'explains'), (H, 'glide'), (H, 'here'), (H.U, 'GetCursorPos'))]; H.here = staticmethod(lambda h, x, y: None); H.U.GetCursorPos = lambda p: 1; E.hints = staticmethod(lambda pid: [tip.h]); E.at = staticmethod(lambda x, y, *a: None); told = ['']; E.explains = staticmethod(lambda ref: told[0])
+def glide(x, y, secs=0): tip.b['x'] = x; setattr(tip, 'title', 'Create a new workbook' if x < 300 else 'Open a file') if y > 15 else None
+H.glide = staticmethod(glide); tip.b['x'] = 9; r = [step('hover', 'sheet', n) for n in ('New', 'Open')]; check('one explanation after the other, in the same small window', r, ['ok, it says: "Create a new workbook"', 'ok, it says: "Open a file"'])
+if not pc.WIN: told[0] = 'Open an existing file (Ctrl+O)'; t0 = time.time(); r = step('hover', 'sheet', 'Open'); check('and what its program tells of it needs neither waiting nor reading', (r, time.time() - t0 < .9), ('ok, it says: "Open an existing file (Ctrl+O)"', True))
+for k, n, f_ in real_: setattr(k, n, f_) if f_ else delattr(k, n)
 
 # two agents at one computer: what the one adds to its choice, and has looked for in vain, says nothing about the other
 pc.ADDS[0], pc.SLID[:] = True, ((1, 'a.txt'), time.time()); r = [any(x is y for y in pc.L.KEEP) for x in (pc.ADDS, pc.SLID)]; pc.blank(); check('who begins has chosen nothing yet', (r, pc.ADDS, pc.SLID), ([True, True], [False], [None, 0]))

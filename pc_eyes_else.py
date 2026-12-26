@@ -202,6 +202,7 @@ def _opened_by(b, m):  # does the open menu M hang on this word or entry, or is 
 def _menu(h, s, limit, end, full):  # a menu tells its entries as part of the window it belongs to: those that lie where it lies
     tops = S.tops(h)
     if tops: four = hasattr(S, 'gtk4') and S.gtk4(tops[0]); return _walk(tops, h, limit, end, full, menus=True, keep=lambda n: n['role'] != 'window' and not (four and 'offscreen' in n['states']))  # GTK 4 tells of all its pages
+    if _hint(s): return Nodes()  # it has no entries
     out = Nodes(); l, t, r, u = s.x - 2, s.y - 2, s.x + s.w + 2, s.y + s.t + 2; lies = lambda n: (b := n['bounds'])['width'] > 0 and l <= b['x'] and t <= b['y'] and b['x'] + b['width'] <= r and b['y'] + b['height'] <= u
     own = S.owner(h); all_ = [v for v in S.stack() if v.pid == s.pid and v.kind in ('window', 'dialog', 'tool')]; all_ = [v for v in all_ if v.h == own] or all_
     boxes = [v.box for v in S.stack() if v.pid == s.pid and v.kind == 'menu']
@@ -397,6 +398,9 @@ def at(x, y, aid=None, secs=1.0):  # the control under a point of the screen, wi
             e = S.parent(e)
     try: return asked(work)
     except Eyes: return None
+def explains(ref_id):  # what comes up when the pointer rests on it, told by its program: nobody has to wait for that, nor to read it from the screen. '' when it does not tell it
+    try: return asked(S.explains, _find(ref_id)[0])
+    except Eyes: return ''
 def now(ref_id, secs=1.0):  # how a control is at this moment, without looking for it again. None when it is gone
     try: e, h = _find(ref_id); return asked(_node, e, h, False, secs)
     except Eyes: return None

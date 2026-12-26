@@ -1124,6 +1124,13 @@ def bound(node, v):  # "n;<Alt>f:n;<Primary>s": the letter in an open menu, the 
     if len(p) > 1 and p[1]: node['letters'] = ', '.join(say(x) for x in p[1].split(':') if x)
 def box(e, off=(0, 0)): *q, how = ASTRAY.get(e, (lag,)); r, *p = ask([*map(lies, (e, *q))]); off = how(off, p); return r and (r[0][0] + off[0], r[0][1] + off[1], r[0][2], r[0][3])
 def parent(e): r = ask([get(e, ACC, 'Parent')])[0]; return tuple(r[0]) if r and r[0][1] != NONE else None
+def explains(e):  # the words of the little explanation that comes up when the pointer rests on a control. GTK and the browsers tell them as its description. Where it has none, that of the tool around it counts, as for the pointer. Not Qt: there the little window tells more itself, with the keys
+    for _ in range(0 if of_qt(e) else 4):
+        d, up = ask([get(e, ACC, 'Description'), get(e, ACC, 'Parent')])
+        if d and d[0].strip(): return d[0].strip()
+        if not up or up[0][1] == NONE: break
+        e = tuple(up[0])
+    return ''
 def cut_off(got, under):  # GTK 4 tells a place also for what has been scrolled out of sight, under the title of the window perhaps, and never says so. What lies outside of the part that scrolls is marked here
     for e, n in got.items():
         ks = [k for k in under.get(e, ()) if k in got]; b = n['bounds']
@@ -1234,8 +1241,9 @@ def the_one(ks, b):  # in Qt many say that they have the cursor: the text that h
         if role in (32, 37, 56, 91) and up_ and (q := b.ask([(*up_[0], ACC, 'GetState', '', ())], .5)[0]) and not bits(q[0]) >> FOCUSED & 1: continue
         best.append((4 if role in (40, 60, 61, 79) else 2 if role in (7, 43, 62) else 1 if role in (20, 38, 39, 85) else 3, i, k))
     return max(best)[2] if best else None
+def office(h): return bool(s := win(h)) and s.app.startswith(('libreoffice', 'soffice'))
 def still(e, h, b):  # LibreOffice goes on calling a line focused that the cursor has left for another box of the same slide. The box that is selected now holds the right one
-    if not (s := win(h)) or not s.app.startswith(('libreoffice', 'soffice')): return e
+    if not office(h): return e
     kids = lambda x: [tuple(k) for k in (b.ask([(*x, ACC, 'GetChildren', '', ())], .5)[0] or [[]])[0] if k[1] != NONE]; on = lambda ks, bit: [k for k, v in zip(ks, b.ask([(*k, ACC, 'GetState', '', ()) for k in ks], .5)) if v and bits(v[0]) >> bit & 1]
     role, up_ = b.ask([(*e, ACC, 'GetRole', '', ()), get(e, ACC, 'Parent')], .5)
     if not role or role[0] != 73 or not up_ or up_[0][1] == NONE: return e
@@ -1248,7 +1256,7 @@ def focused():  # (the control with the cursor, its window). As the programs hav
     qt = kit(h) == 'Qt'
     told_by('state-changed:focused', 'active-descendant-changed')
     with line_open() as b:
-        f, level, end, box_, mine = FOCUS[0], [e], time.monotonic() + .8, None, []; item = lambda r: bool(r) and r[0] == 6  # a file in GNOME's older Files goes on saying that it has the cursor when that is in the field for its new name
+        f, level, end, box_, mine = FOCUS[0], [e], time.monotonic() + .8, None, []; item = lambda r: bool(r) and (r[0] == 6 or r[0] in (43, 62) and office(h))  # a file in GNOME's older Files goes on saying that it has the cursor when that is in the field for its new name, and so does a button in LibreOffice's bars that was clicked, though the text has kept it
         if f and f[0] == e[0] and (r := b.ask([(*f, ACC, 'GetState', '', ()), (*f, ACC, 'GetRole', '', ())], .5))[0] and state_of(f, r[0][0]) >> FOCUSED & 1 and state_of(f, r[0][0]) >> SHOWING & 1 and not (f == e) and (not qt or r[1] and r[1][0] in (40, 60, 61, 79)):
             if not item(r[1]): FOCUS[0] = f = still(f, h, b); return cursor_in(f, bits(r[0][0]), b), h
             mine.append(f)
@@ -1295,6 +1303,7 @@ def act(e, what, value=None):  # False: that control cannot do this
     if what == 'focus': return does((*e, COMP, 'GrabFocus', '', ()))
     if what == 'show': return does((*e, COMP, 'ScrollTo', 'u', (6,))) or gtk4(e) and unroll(e) or does((*e, COMP, 'GrabFocus', '', ()))  # GTK 3 knows only the last: what gets the cursor is brought into sight
     if what == 'set':
+        if re.match(r'[~/].*/.', value) and for_name() == e: return False  # it would show the path and refuse it: whoever types it there goes to its folder first (insert)
         try: v = float(value)
         except ValueError: v = None
         if v is not None and ask([get(e, VAL, 'CurrentValue')])[0]:  # a number is more than what is written there: a field of GTK would show the new one and go on working with the old one
@@ -1320,18 +1329,24 @@ def in_bar(e):  # does this field stand in a bar with tools?
 def in_line():  # is the cursor in a field to write in, and is that drawn already? None when nobody tells where it is
     f = focused(); r = ask([(*f[0], ACC, 'GetState', '', ())], .3)[0] if f and f[0] else None; s = state_of(f[0], r[0]) if r else 0; return bool(s >> EDITABLE & 1 and s >> SHOWING & 1) if s else None
 HOLDS = {2, 16, 19, 20, 22, 23, 39, 69}  # a dialog, a panel: what only holds other things
+def inwards(h, most, through):  # the controls of a window, one level after the other, through all that only holds others: (control, role, states, whether it lies in a split pane)
+    lev = [(e, False) for e in tops(h, .3)]
+    for _ in range(most):
+        r = ask([c for e, _ in lev for c in ((*e, ACC, 'GetRole', '', ()), (*e, ACC, 'GetState', '', ()))], .3); into = []
+        for (e, split), role, st in zip(lev, r[::2], r[1::2]):
+            if role: yield e, role[0], bits(st[0]) if st else 0, split
+            if role and role[0] in through: into.append((e, split or role[0] == 53))
+        lev = [(tuple(k), split) for (_, split), ks in zip(into, ask([(*e, ACC, 'GetChildren', '', ()) for e, _ in into], .3)) if ks for k in ks[0]][:200]
 def ripe(h):  # is the button switched on that the return key presses in this window? None where nobody tells of one, and where return begins a new line
     if kit(h) not in ('gtk', 'Qt'): return None
-    f = focused(); lev = tops(h, .3)
+    f = focused()
     if f and f[0] and (st := ask([(*f[0], ACC, 'GetState', '', ())], .3)[0]) and bits(st[0]) >> MULTILINE & 1: return None
-    for _ in range(6):
-        r = ask([c for e in lev for c in ((*e, ACC, 'GetRole', '', ()), (*e, ACC, 'GetState', '', ()))], .3); into = []
-        for e, role, st in zip(lev, r[::2], r[1::2]):
-            s = bits(st[0]) if st else 0
-            if role and role[0] == 43 and s >> DEFAULT & 1: return bool(s >> SENSITIVE & 1)
-            if role and role[0] in HOLDS: into.append(e)
-        lev = [tuple(k) for ks in ask([(*e, ACC, 'GetChildren', '', ()) for e in into], .3) if ks for k in ks[0]][:200]
-    return None
+    return next((bool(s >> SENSITIVE & 1) for _, role, s, _ in inwards(h, 6, HOLDS) if role == 43 and s >> DEFAULT & 1), None)
+def for_name():  # the field for a name in the window through which all programs save since GNOME 47, that of GNOME's Files: it takes no path. The one for a path lies above the files, this one below them
+    e, h = focused(); s = e and win(h); b = s and s.app == 'nautilus' and s.kind == 'dialog' and in_line() and box(e, shift(h)); return e if b and b[1] > s.y + s.t / 2 else None
+def to_files(h):  # GTK 2's window for opening begins with what was used last: no path can be typed there, and the cursor is among the places. From the other one of its two lists, the files, a / leads back
+    if kit(h) != 'GAIL' or getattr(win(h), 'kind', '') != 'dialog': return False
+    t = [e for e, role, s, split in inwards(h, 11, HOLDS | {49, 53}) if role == 55 and split and s >> SHOWING & 1]; return len(t) == 2 and act(t[1], 'focus')
 def insert(e, words): n = ask([get(e, TEXT, 'CaretOffset')])[0]; return bool(n) and bool((ask([(*e, EDIT_, 'InsertText', 'isi', (n[0], words, len(words.encode())))])[0] or [False])[0])
 def caret(e, to=None):  # (how long the text is, where the cursor stands in it), or puts it to another place
     if to is not None: return ask([(*e, TEXT, 'SetCaretOffset', 'i', (to,))])[0]
