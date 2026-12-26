@@ -32,7 +32,8 @@ if 'settings' in want:
     for i in range(8):
         print('== round', i); run('open', 'System Settings'); run('click', 'system settings', 'Appearance'); run('click', 'system settings', 'Dark#1'); run('click', 'system settings', 'Desktop & Dock')
         for k in (1, 2):
-            if not run('click', 'system settings', 'Automatically hide and show the Dock', show=900):
+            was_ = subprocess.run('defaults read com.apple.dock autohide', shell=True, capture_output=True, text=True).stdout.strip(); ok_ = run('click', 'system settings', 'Automatically hide and show the Dock', show=900); time.sleep(.6); print('       autohide was', was_, 'is', subprocess.run('defaults read com.apple.dock autohide', shell=True, capture_output=True, text=True).stdout.strip(), flush=True)
+            if not ok_:
                 snap(f'dock-{i}-{k}.png'); w = pc.window('system settings'); t = E.tree(w['hwnd']); print('   the tree has', len(t), 'controls, cut:', getattr(t, 'cut', None), [(n['role'], n['name'], n['bounds']) for n in t if n['name'] and n['role'] in ('switch', 'checkbox', 'heading', 'combobox')][:40])
         run('click', 'system settings', 'Appearance'); run('click', 'system settings', 'Light#1'); run('close', 'system settings'); time.sleep(1)
 if 'calc' in want:

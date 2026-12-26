@@ -2,10 +2,10 @@ name: mac
 on: { push: { branches: ["mac-try**"] }, workflow_dispatch: {} }
 jobs:
   try:
-    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15] } }
+    strategy: { fail-fast: false, matrix: { os: [macos-26], part: [list, copy, settings] } }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 35
-    env: { PC: "${{ github.workspace }}/pc", PC_PICS: "${{ github.workspace }}/pics", PYTHONIOENCODING: utf-8 }
+    env: { PC: "${{ github.workspace }}/pc", PC_PICS: "${{ github.workspace }}/pics", PYTHONIOENCODING: utf-8, PART: "${{ matrix.part }}" }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -15,4 +15,4 @@ jobs:
       - run: if [ -f try.sh ]; then bash try.sh; fi
       - uses: actions/upload-artifact@v5
         if: always()
-        with: { name: "pics-${{ matrix.os }}", path: pics }
+        with: { name: "pics-${{ matrix.os }}-${{ matrix.part }}", path: pics }
