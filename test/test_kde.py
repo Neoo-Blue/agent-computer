@@ -73,6 +73,54 @@ try: r = K.order('Do', 'x', 'back', [], secs=.3)
 except TimeoutError: r = 'no answer'
 check('an order that nobody has answered is not given twice: it may only have been carried out late, and a window that was made as before would be made small', (r, len(LINES)), ('no answer', n))
 
+# ---- a sheet of LibreOffice says that it has 2^31 - 1 cells, and makes an object of each for whoever asks for all of them: until the computer has no memory left
+real_, asked_ = S.ask, []
+def sheet(qs, secs=1.0):
+    def one(q):
+        e, what, a = q[:2], q[3], q[5]; asked_.append(what); cell = e[1].split('/')[2:]
+        if what == 'GetAccessibleAt': return [(e[0], f'/cell/{a[0]}/{a[1]}')]
+        if what == 'GetChildren': return [[(e[0], f'/entry/{i}') for i in range(3)]] if e[1] == '/list' else []
+        return {'ChildCount': [3 if e[1] == '/list' else 2147483647], 'Name': [('ABCDEFGHIJKLMNOPQRSTUVWXYZ'[int(cell[1])] if len(cell) > 1 and int(cell[1]) < 26 else 'AB') + str(int(cell[0]) + 1) if cell else '']}.get(a[1], [])
+    return [one(q) for q in qs]
+S.ask = sheet; e = (':1.7', '/table'); r = [S.named_in(e, want=x) for x in ('B60', 'ab1500', 'Total', 'A0')], S.all_in(e); S.ask = real_
+check('a spreadsheet: only the cell that is wanted is asked for, by its row and column, and never all of them', (r, asked_.count('GetChildren')), (([[((':1.7', '/cell/59/1'), 'B60')], [((':1.7', '/cell/1499/27'), 'AB1500')], [], []], []), 0))
+S.ask = sheet; r = S.all_in((':1.7', '/list')); S.ask = real_; check('.. and a list of a few is asked for all it has', len(r), 3)
+
+# ---- GTK 4 also names what a list has put aside for later: its parent does not count it among its children
+kin = {'/row/1': ('/table', 0), '/row/2': ('/table', 1), '/aside': ('/table', 2), '/hidden': ('/table', 1), '/word': ('/aside', 0), '/top': ('/table', None)}; kids = {'/table': ['/row/1', '/row/2']}
+def tree_(qs, secs=1.0):
+    def one(q):
+        path, what, a = q[1], q[3], q[5]
+        if what == 'GetIndexInParent': i = kin[path][1]; return None if i is None else [i]
+        if what == 'GetChildAtIndex': its = kids.get(path, []); return [(':1.7', its[a[0]])] if a[0] < len(its) else None
+        return [(':1.7', kin[path][0])]
+    return [one(q) for q in qs]
+S.ask = tree_; r = [S.ghost((':1.7', x)) for x in ('/row/1', '/row/2', '/aside', '/hidden', '/word', '/top')]; S.ask = real_
+check('what lies unseen over the entry that is shown is no proof that something covers it', r, [False, False, True, True, True, False])
+
+# ---- a desktop that answers too late does all the same what it was told: no key stays down, and the person's clipboard is left as it is
+sent_, had = [], (G.ask, S.kept, S.lay, S.learn, S.layout)
+def late(word, sig='', *v, secs=3.0): sent_.append(json.loads(v[0])); raise TimeoutError
+G.ask = late
+try: G.send([('key', 37, 1), ('key', 54, 1), ('key', 54, 0), ('move', 5, 5)]); r = 'nothing'
+except TimeoutError: r = 'told'
+check('what was pressed is let go of, and the fault is told', (r, sent_[1:]), ('told', [[['key', 37, 0]]]))
+G.ask, S.kept, S.learn, S.layout = lambda *a, **k: False, lambda: None, lambda: None, lambda ch, plain=False: None; laid = []; S.lay = laid.append
+try: G.write('\u20ac', 0, lambda n: None, lambda: False); r = 'nothing'
+except OSError as e: r = str(e)
+G.ask, S.kept, S.lay, S.learn, S.layout = had; check('signs that can only be pasted, while what lies on the clipboard cannot be kept: they are not, and that is told', ('cannot be kept' in r, laid), (True, []))
+
+# ---- what does not come about leaves nothing behind: no thread, no line, no open file
+def breaks(*a, **k): raise OSError('no answer')
+def left(): return sum(t.name in ('way', 'bell') for t in threading.enumerate()), len(os.listdir('/proc/self/fd'))
+def tried(f):
+    try: f()
+    except OSError: return True
+b = K.keeper(); was = K.WAY[0], K.Hands, b.w, b.has, dict(b.offers); time.sleep(.1); n = left(); K.WAY[0] = None; K.Hands = breaks; r = [tried(K.way)]; K.WAY[0], K.Hands = was[:2]
+b.w, b.has, b.offers = types.SimpleNamespace(call=breaks), False, {b.now: ['text/plain']}; r += [tried(lambda: b.fetch('text/plain'))]; b.w, b.has, b.offers = was[2:]
+ses = S.session; S.session = lambda: types.SimpleNamespace(ask=breaks); r += [tried(K.Desk)]; S.session = ses
+until(lambda: left()[0] <= n[0]); lines.pop().close(); check('hands that KWin refuses, a clipboard and a script that fail: nothing of them stays', (r, left()), ([True] * 3, n))
+
 # ---- all of it together: what pc_linux says from then on
 os.environ['XDG_DATA_HOME'] = D; os.environ['KDE_SESSION_VERSION'] = '6'; its, G.BELL[0] = S.method, None; threading.Thread(target=lambda n=len(LINES): (until(lambda: len(LINES) > n), kwin(LINES[n])), daemon=True).start(); K.take_over()
 check('KDE takes over: the screen, the pointer and the file by which KWin lets pc in', (S.screen(), S.pointer(), 'org_kde_kwin_fake_input' in next(pathlib.Path(D, 'applications').glob('agent-computer-*.desktop')).read_text()), ((0, 0, 1280, 800), (5, 6), True)); check('an input method is switched off as on X11: KWin does not say that there is one', S.method is its, True)
