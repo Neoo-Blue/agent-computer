@@ -167,9 +167,10 @@ def answers(h, secs):  # GNOME asks programs by itself whether they are alive, a
     except TimeoutError: return False
 
 # ---- the bell
+RINGS = []  # who wants to hear it, also when it has been hung anew
 class Bell(threading.Thread):  # the same words as that of X
     def __init__(s):
-        super().__init__(name='bell', daemon=True); s.rings, s.open = [], {}; s.tick = s.board = 0; s.b = S.Bus(os.environ.get('DBUS_SESSION_BUS_ADDRESS') or f'unix:path=/run/user/{os.getuid()}/bus'); s.b.ask([(S.BUS, '/org/freedesktop/DBus', S.BUS, 'AddMatch', 's', (f"type='signal',interface='{DESK[2]}'",))]); s.start()
+        super().__init__(name='bell', daemon=True); s.rings, s.open = RINGS, {}; s.tick = s.board = 0; s.b = S.Bus(os.environ.get('DBUS_SESSION_BUS_ADDRESS') or f'unix:path=/run/user/{os.getuid()}/bus'); s.b.ask([(S.BUS, '/org/freedesktop/DBus', S.BUS, 'AddMatch', 's', (f"type='signal',interface='{DESK[2]}'",))]); s.start()
     def run(s):
         while True:
             try: kind, _, _, name, _, k, body = s.b.next(time.monotonic() + 3600)

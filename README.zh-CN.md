@@ -45,7 +45,7 @@ curl -fsSL https://github.com/Neoo-Blue/agent-computer/releases/latest/download/
 - **会写入：** 在你的用户文件夹里建一个 `.pc` 文件夹，在各个 agent 找说明书的地方各放一份说明书，再往用户 `PATH` 里加一项。在 Mac 和 Linux 上，命令放在 `~/.local/bin`，需要时会在 shell 的启动文件里加一行 `PATH`。可以先看看 [install.ps1](install.ps1) 或 [install.sh](install.sh)。
 - **自动更新：** 每天一次，在没人使用时进行。`pc update` 立即更新，`pc update off` 关闭。
 - **不随电脑启动。** 调用之后 `pc` 留在后台待命，闲置半小时就自动退出。
-- **卸载：** 如果开过 `pc admin on`，先运行 `pc admin off`。然后（不论开没开过）运行 `pc agents off` 和 `pc sleep`，关掉 `pc` 打开的浏览器窗口，再删除 `.pc` 文件夹和 `PATH` 里的那一项。在 Mac 和 Linux 上，还要删除 `~/.local/bin/pc`，以及 shell 启动文件里以 `# for pc` 结尾的那一行。0.2.1 及更早的版本还会留下一个 `.agent-desktop` 文件夹。
+- **卸载：** 如果开过 `pc admin on`，先运行 `pc admin off`。然后（不论开没开过）运行 `pc agents off` 和 `pc sleep`，关掉 `pc` 打开的浏览器窗口，再删除 `.pc` 文件夹和 `PATH` 里的那一项。在 Mac 和 Linux 上，还要删除 `~/.local/bin/pc`，以及 shell 启动文件里以 `# for pc` 结尾的那一行；如果用的是 KDE Plasma，再删除 `~/.local/share/applications/agent-computer-*.desktop`，`pc` 在那里操作鼠标、键盘和读取画面的权限就来自这个文件。0.2.1 及更早的版本还会留下一个 `.agent-desktop` 文件夹。
 
 ## 支持哪些 agent
 

@@ -962,7 +962,7 @@ def tops(h, secs=2.0):  # [the control that is this window]. Several for a menu 
 def announced(s):  # Qt leaves a menu that came with the right button out of what it tells of a window. It only says that it shows it
     end = time.monotonic() + (.12 if time.time() - bell().open.get(s.h, 0) < .3 else 0)
     while True:
-        its = [e for e in reversed(SHOWN) if PROGRAMS.get(e[0]) == s.pid]; r = ask([q for e in its for q in ((*e, ACC, 'GetRole', '', ()), lies(e))], .5) if its else []
+        its = [e for e in reversed(list(SHOWN)) if PROGRAMS.get(e[0]) == s.pid]; r = ask([q for e in its for q in ((*e, ACC, 'GetRole', '', ()), lies(e))], .5) if its else []
         if (k := next((e for e, role, b in zip(its, r[::2], r[1::2]) if role and role[0] == 41 and b and as_large(s, b[0])), None)) or ('state-changed:showing',) not in TOLD or time.monotonic() > end: return k
         time.sleep(.01)
 def lies_there(s, k, b): return abs(b[0] - s.x) < 60 and abs(b[1] - s.y) < 90
@@ -1302,7 +1302,7 @@ def act(e, what, value=None):  # False: that control cannot do this
         return bool(up_ and i) and does((*up_, SEL, 'SelectChild', 'i', (i[0],)))
     names = [x[0] if x else '' for x in ask([(*e, ACT, 'GetName', 'i', (i,)) for i in range(min(8, (ask([get(e, ACT, 'NActions')])[0] or [0])[0]))])]
     want = {'press': ('click', 'press', 'activate', 'jump', 'toggle', 'open', 'select', 'check', 'uncheck', 'dodefault', 'invoke'), 'expand': ('expand or contract', 'expand', 'open', 'press', 'showmenu'), 'collapse': ('expand or contract', 'collapse', 'close', 'press')}[what]
-    i = next((names.index(n) for w in want for n in names if n.lower().replace('_', ' ') == w), 0 if names and what == 'press' else None); return i is not None and pressed((*e, ACT, 'DoAction', 'i', (i,)))
+    i = next((names.index(n) for w in want for n in names if n.lower().replace('_', ' ') == w), next((i for i, n in enumerate(names) if what == 'press' and n.lower() != 'setfocus'), None)); return i is not None and pressed((*e, ACT, 'DoAction', 'i', (i,)))
 def in_bar(e):  # does this field stand in a bar with tools?
     for _ in range(5):
         if not (e := parent(e)): return False

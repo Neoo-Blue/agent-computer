@@ -44,13 +44,15 @@ class Line:  # to the bus. What comes in is laid there by the test
         if not m: raise EOFError
         s.this += 1; return m
     def said(s, word, sig, *v): s.came.put((1, 0, '/pc', word, ':1.5', sig, S.pack(sig, v)))
-    def orders(s): return [(t, *(lambda h, z: (dict(h[6]).get(5), dict(h[6]).get(6), json.loads(S.unpack('s', b[-z:])[0])))(S.unpack('yyyyuua(yv)', b), S.unpack('yyyyu', b)[4])) for t, b in s.sent]
+    def orders(s): return [(t, *(lambda h, z: (dict(h[6]).get(5), dict(h[6]).get(6), json.loads(S.unpack('s', b[-z:])[0])))(S.unpack('yyyyuua(yv)', b), S.unpack('yyyyu', b)[4])) for t, b in s.sent if S.unpack('yyyyu', b)[4]]
+    def heard(s): return [dict(S.unpack('yyyyuua(yv)', b)[6]).get(5) for t, b in s.sent if not S.unpack('yyyyu', b)[4]]  # what was answered without a word
 LINES, ASKED = [], []; S.Bus = Line; S.session = lambda: types.SimpleNamespace(ask=lambda its, secs=1: [ASKED.append(i[3]) or ([3] if i[3] == 'loadScript' else [True]) for i in its]); G.Bell = K.Desk
+DESK_ = {'size': [1280, 800], 'screens': [[0, 0, 1280, 800]], 'rooms': [[0, 0, 1280, 756]], 'pointer': [5, 6], 'front': '', 'windows': []}
 def kwin(b, deaf=False):  # does what it is told, and comes back with what became of it
     def run():
         n = 0; b.said('Next', 's', '[]')
         while not deaf:
-            if len(b.sent) > n: its = b.orders()[n][3]; n += 1; b.said('Next', 's', json.dumps([[i, {'did': o}] if o[0] != 'Bad' else [i, None, 'no such word'] for i, *o in its]))
+            if len(b.orders()) > n: its = b.orders()[n][3]; n += 1; b.said('Next', 's', json.dumps([[i, None, 'no such word'] if o[0] == 'Bad' else [i, DESK_] if o == ['Look'] else [i, {'did': o}] for i, *o in its]))
             time.sleep(.002)
     threading.Thread(target=run, daemon=True).start()
 def desk(deaf=False): threading.Thread(target=lambda n=len(LINES): (until(lambda: len(LINES) > n), kwin(LINES[n], deaf)), daemon=True).start(); return G.bell()
@@ -60,7 +62,20 @@ try: b.order('Bad'); r = 'nothing'
 except OSError as e: r = str(e)
 check('what the script could not do is an error here, with its words', r, 'no such word')
 r = []; [threading.Thread(target=lambda i=i: r.append(b.order('Do', str(i))['did'][1] == str(i))).start() for i in range(20)]; until(lambda: len(r) == 20); check('twenty at once: each gets its own answer', r, [True] * 20)
-n = len(LINES[0].sent); t0 = time.monotonic(); b.late = t0 + .15; stop = [0]; threading.Thread(target=lambda: [LINES[0].said('Rang', 'ss', 'moved', '{0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9}') or time.sleep(.01) for _ in range(60) if not stop[0]], daemon=True).start()
-until(lambda: len(LINES[0].sent) > n); r = LINES[0].orders()[n]; stop[0] = 1; check('a desk on which something is always moving: the question is answered in time all the same, with nothing to do', (r[3], .1 < r[0] - t0 < .5), ([], True)); check('the number of a window, and its name in KWin', K.IDS.get(0x0a1b2c3d4e5f), '{0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9}')
-G.BELL[0] = None; b = desk(deaf=True); n = len(LINES); threading.Thread(target=lambda: (until(lambda: len(LINES) > n), kwin(LINES[n])), daemon=True).start(); t0 = time.monotonic(); r = K.order('Do', 'again', secs=.3); check('a script that hears nothing any more: the order goes to a new one', (r, G.BELL[0] is not b, not until(b.is_alive, .05), time.monotonic() - t0 < 2), ({'did': ['Do', 'again']}, True, True, True))
+n = len(LINES[0].orders()); t0 = time.monotonic(); b.late = t0 + .15; stop = [0]; threading.Thread(target=lambda: [LINES[0].said('Rang', 'ss', 'moved', '{0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9}') or time.sleep(.01) for _ in range(60) if not stop[0]], daemon=True).start()
+until(lambda: len(LINES[0].orders()) > n); r = LINES[0].orders()[n]; stop[0] = 1; check('a desk on which something is always moving: the question is answered in time all the same, with nothing to do', (r[3], .1 < r[0] - t0 < .5), ([], True)); check('the number of a window, and its name in KWin', K.IDS.get(0x0a1b2c3d4e5f), '{0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9}')
+until(lambda: len(LINES[0].heard()) > 9); r = LINES[0].heard(); check('what KWin only tells is answered as well: the bus keeps every call that waits for an answer, and in the end takes no more', (len(r) > 9, len(set(r)) == len(r)), (True, True))
+rung = []; b.rings.append(lambda what, h: rung.append(what)); G.BELL[0] = None; b = desk(deaf=True); n = len(LINES); threading.Thread(target=lambda: (until(lambda: len(LINES) > n), kwin(LINES[n])), daemon=True).start(); t0 = time.monotonic(); r = K.order('Look', secs=.3)
+check('a script that hears nothing any more: a new one is asked', (r, G.BELL[0] is not b, not until(b.is_alive, .05), time.monotonic() - t0 < 2), (DESK_, True, True, True))
+LINES[-1].said('Rang', 'ss', 'came', '{0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9}'); check('and whoever has listened to the old one hears the new one', until(lambda: 'came' in rung), True)
+G.BELL[0] = None; b = desk(deaf=True); n = len(LINES)
+try: r = K.order('Do', 'x', 'back', [], secs=.3)
+except TimeoutError: r = 'no answer'
+check('an order that nobody has answered is not given twice: it may only have been carried out late, and a window that was made as before would be made small', (r, len(LINES)), ('no answer', n))
+
+# ---- all of it together: what pc_linux says from then on
+os.environ['XDG_DATA_HOME'] = D; os.environ['KDE_SESSION_VERSION'] = '6'; its, G.BELL[0] = S.method, None; threading.Thread(target=lambda n=len(LINES): (until(lambda: len(LINES) > n), kwin(LINES[n])), daemon=True).start(); K.take_over()
+check('KDE takes over: the screen, the pointer and the file by which KWin lets pc in', (S.screen(), S.pointer(), 'org_kde_kwin_fake_input' in next(pathlib.Path(D, 'applications').glob('agent-computer-*.desktop')).read_text()), ((0, 0, 1280, 800), (5, 6), True)); check('an input method is switched off as on X11: KWin does not say that there is one', S.method is its, True)
+h = K.way().hands; h.busy, h.last = True, time.monotonic() - 9; r = S.idle(); h.busy = False; check('somebody who goes on moving the mouse is at it, though KWin has only said that they have begun', (r < .1, 8 < S.idle() < 10), (True, True))
+w = K.way(); K.WAY[0] = None; w2 = K.way(); w.k.shutdown(socket.SHUT_RDWR); until(lambda: not w.is_alive()); check('an old line that ends takes only itself away', K.WAY[0] is w2, True)
 print('all right' if not bad else f'{bad} wrong'); sys.stdout.flush(); os._exit(bool(bad))
