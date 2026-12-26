@@ -33,8 +33,9 @@ def windows():
         out.append({'id': f'w-{s.h}', 'app_name': s.app, 'title': s.title, 'pid': s.pid, 'bounds': _box(s.box), 'is_focused': s.h == front, 'visible': True, 'minimized': s.small, 'accessible': True, 'hwnd': s.h, 'cls': H.cls(s.h)})
     return sorted(out, key=lambda w: not w['is_focused'])
 def drawn_in(h): return [list(_walk([e], h, 60, time.monotonic() + .6)) for e in getattr(S, 'inner', lambda h: [])(h)]  # what stands in the dialogs that are drawn into this window
-def popups(pid): return [s.h for s in S.stack() if s.kind == 'menu' and s.pid == pid and not (hasattr(S, 'mute') and S.mute(s.h))]  # open menus and drop-down lists of a process, the topmost first
-def hints(pid): return [s.h for s in S.stack() if s.kind == 'hint' and s.pid == pid]  # the little explanations that come up under the pointer
+def _hint(s): return s.kind == 'hint' or s.kind == 'menu' and hasattr(S, 'mute') and S.mute(s.h)
+def popups(pid): return [s.h for s in S.stack() if s.kind == 'menu' and s.pid == pid and not _hint(s)]  # open menus and drop-down lists of a process, the topmost first
+def hints(pid): return [s.h for s in S.stack() if s.pid == pid and _hint(s)]  # the little explanations that come up under the pointer
 def _belongs(k, h):  # was the window K called up by the window H?
     for _ in range(5):
         if not k or k == h: return bool(k)
@@ -105,7 +106,7 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
     if hasattr(S, 'cut_off') and not menus: S.cut_off(got, under)
     _flow(got, under, off, max(.05, min(1, end - time.monotonic())))
     for e, n in got.items():
-        _whole(e, n, got, under)
+        _whole(e, n, got, under); n.get('by') in got and _called(n, got)
         if n['cls'] == '12' and n['name']:  # the parts of a date. In Chrome each is called "Month Birthday", in Firefox only "Month"
             row = list(under.get(e, ()))
             for k in row:
@@ -122,9 +123,14 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
         use = _useful(n); p = up if n['role'] in ('switch', 'button', 'checkbox') and n['name'] else None
         while p is not None and (out[p]['role'], out[p]['name']) != (n['role'], n['name']): p = out[p]['up']
         if (use or everything or n['value'] or n['name'] or n['role'] == 'window') and p is None and keep(n):  # the switch in a line of that name, which is a switch itself: one thing
-            n.pop('ifs', None); n.pop('n', None); n.update(ref_id=_ref(n.pop('own', e), h) if use else None, depth=depth, up=up); out.append(_finish(n, full)); up, depth = len(out) - 1, depth + 1
+            [n.pop(k, None) for k in ('ifs', 'n', 'by')]; n.update(ref_id=_ref(n.pop('own', e), h) if use or full and n['role'] == 'scrollbar' else None, depth=depth, up=up); out.append(_finish(n, full)); up, depth = len(out) - 1, depth + 1
         stack += [(k, depth, up) for k in reversed(under.get(e, ()))]
     return out
+def _called(n, got):  # Audacity 2.4 says of a field that the words one row higher belong to it. What stands neither in its row nor in its column is not its name: then the words right before it are
+    a, b = n['bounds'], got[n['by']]['bounds']; one = lambda p, q, k, s: p[k] < q[k] + q[s] and q[k] < p[k] + p[s]
+    if not a['width'] or not b['width'] or one(a, b, 'y', 'height') or one(a, b, 'x', 'width'): return
+    own = [q for q in got.values() if q['role'] == 'statictext' and q['name'] and one(a, q['bounds'], 'y', 'height') and 0 <= a['x'] - q['bounds']['x'] - q['bounds']['width'] < 60]
+    if own: n['name'] = max(own, key=lambda q: q['bounds']['x'])['name']
 KEYS = re.compile(r'((Ctrl|Strg|Alt|Shift|Umschalt|Super|Meta)\+)+\S.{0,9}|F\d\d?|Del(ete)?|Ins(ert)?|Backspace|Menu')
 def _whole(e, n, got, under):  # what GTK 4 tells in pieces: a button that unfolds something has the true one in it, and an entry of a menu a label with its keys
     ks = [k for k in under.get(e, ()) if k in got]
@@ -190,19 +196,29 @@ def _flow(got, under, off=(0, 0), secs=1.0):
     for e, ks in more.items(): old = under[e]; under[e] = [x for i in range(len(old) + 1) for x in (ks.get(i), old[i] if i < len(old) else None) if x]
 def _hollow(nodes):  # browsers build the tree of a page only once somebody asks, and answer meanwhile with a page that has no name, no address and nothing in it
     pages = [i for i, n in enumerate(nodes) if n['aid'] == 'RootWebArea']; return bool(pages) and not any(nodes[i]['name'] or nodes[i]['value'] or any(n['up'] == i for n in nodes) for i in pages)
-def _opened_by(b, m):  # does the open menu M hang on this word or entry? A word in a GTK 2 bar says that it is open only until something opens beyond its menu
+def _opened_by(b, m):  # does the open menu M hang on this word or entry, or is it that menu itself? A word in a GTK 2 bar says that it is open only until something opens beyond its menu
     x, y, r, u = b['x'], b['y'], b['x'] + b['width'], b['y'] + b['height']; l, t, w, k = m
-    return b['width'] > 0 and (abs(t - u) < 8 and (abs(l - x) < 4 or l < x and l + w > sum(S.screen()[::2]) - 8) or min(abs(l - r), abs(l + w - x)) < 12 and t - 12 < y < t + k)
+    return b['width'] > 0 and (max(abs(x - l), abs(y - t), abs(b['width'] - w), abs(b['height'] - k)) < 4 or abs(t - u) < 8 and (abs(l - x) < 4 or l < x and l + w > sum(S.screen()[::2]) - 8) or min(abs(l - r), abs(l + w - x)) < 12 and t - 12 < y < t + k)
 def _menu(h, s, limit, end, full):  # a menu tells its entries as part of the window it belongs to: those that lie where it lies
     tops = S.tops(h)
     if tops: four = hasattr(S, 'gtk4') and S.gtk4(tops[0]); return _walk(tops, h, limit, end, full, menus=True, keep=lambda n: n['role'] != 'window' and not (four and 'offscreen' in n['states']))  # GTK 4 tells of all its pages
     out = Nodes(); l, t, r, u = s.x - 2, s.y - 2, s.x + s.w + 2, s.y + s.t + 2; lies = lambda n: (b := n['bounds'])['width'] > 0 and l <= b['x'] and t <= b['y'] and b['x'] + b['width'] <= r and b['y'] + b['height'] <= u
     own = S.owner(h); all_ = [v for v in S.stack() if v.pid == s.pid and v.kind in ('window', 'dialog', 'tool')]; all_ = [v for v in all_ if v.h == own] or all_
     boxes = [v.box for v in S.stack() if v.pid == s.pid and v.kind == 'menu']
+    def its(ns):  # what the menu merely covers does not hang on it: the words of the bar when it has opened upwards, the buttons at the foot of the window
+        def hangs(n):
+            while n['up'] is not None:
+                n = ns[n['up']]
+                if n['role'] in ('menu', 'menuitem') or lies(n) and n['bounds']['width'] * n['bounds']['height'] > .5 * s.w * s.t: return True
+        a = [i for i, n in enumerate(ns) if n['role'] in roles and lies(n) and (n['role'] == 'menu' or hangs(n))]; new = {i: j for j, i in enumerate(a)}; r = Nodes(ns[i] for i in a); r.cut, r.long = ns.cut, ns.long
+        for n in r:
+            while n['up'] is not None and n['up'] not in new: n['up'] = ns[n['up']]['up']
+            n['up'] = new.get(n['up']); n['depth'] = 0 if n['up'] is None else r[n['up']]['depth'] + 1
+        return r
     for roles in (('menu', 'menuitem', 'separator'), ('menu', 'menuitem', 'option', 'treeitem', 'cell', 'separator', 'button', 'textfield')):  # GTK keeps the entries of an open menu below the word that opened it. Only without any the rest counts, for a toolbar may lie under the menu
         for v in all_:
             if not (tops := S.tops(v.h)): continue
-            some = _walk(tops, v.h, limit, end, full, menus=boxes if len(roles) == 3 else False, keep=lambda n: n['role'] in roles and lies(n))
+            some = its(_walk(tops, v.h, limit, end, full, True, menus=boxes if len(roles) == 3 else False))
             if len(some) > len(out): out = some
         if any(n['role'] != 'separator' for n in out): break
     return out
@@ -217,7 +233,7 @@ def tree(hwnd, limit=4000, secs=4.0, view='useful', full=False):
         pause = .04
         while True:
             tops = S.tops(h, max(.1, end - time.monotonic())); o = hasattr(S, 'over') and S.over(h); r = _walk([o[0]] if o else tops, h, limit, end, full, view == 'all', keep=lambda n: n['role'] != 'group' or h != getattr(S, 'SHELL', 0))  # what such a dialog covers can neither be read nor pressed
-            if not _hollow(r) or time.monotonic() + pause > min(end - .3, start + 2): return r
+            if not _hollow(r) or time.monotonic() + pause > min(end - .3, start + 3.5): return r
             time.sleep(pause); pause *= 1.5
     r = asked(work)
     if not r and s.kind not in ('menu', 'hint'): r.append(_finish({'ref_id': None, 'role': 'window', 'name': s.title or None, 'value': None, 'states': [], 'bounds': _box(s.box), 'available_actions': [], 'aid': None, 'cls': s.cls, 'depth': 0, 'up': None}, full))  # it tells nothing of its controls
@@ -231,7 +247,9 @@ def over(hwnd):  # the dialog that a program shows inside its window, over every
 def _node(e, h, full=False, secs=1.0):
     r = S.look([e], full, secs, S.shift(h), True)
     if not r or not r[0][0]: return None
-    n = r[0][0]; [n.pop(k, None) for k in ('ifs', 'n', 'long')]; n.update(ref_id=_ref(e, h), depth=0, up=None); return _finish(n, full)
+    n = r[0][0]; [n.pop(k, None) for k in ('ifs', 'n', 'long', 'by')]
+    if not n['name'] and n['role'] in ('cell', 'option', 'treeitem') and (t := _walk([e], h, 40, time.monotonic() + secs)): n.update(name=t[0]['name'], value=t[0]['value'])  # it goes by the words in it, as in tree(): a file in the list of GNOME 42
+    n.update(ref_id=_ref(e, h), depth=0, up=None); return _finish(n, full)
 def focused(secs=1.0):
     """The control that has the keyboard: a node as in tree(), always with a ref_id, and with pid and hwnd (the window in front). None when nothing has it."""
     def work():
@@ -266,6 +284,10 @@ def act(ref_id, what, value=None, secs=2.0):
     if not asked(work): raise Eyes('ACTION_NOT_SUPPORTED', SAYS['ACTION_NOT_SUPPORTED'])
     if what == 'set': WROTE[0] = time.time()
     return 'ok'
+def in_bar(ref_id):  # does this field stand in a bar with tools? Not one of a browser, where return leads somewhere
+    e, h = _find(ref_id)
+    try: return hasattr(S, 'in_bar') and S.kit(h) not in ('Gecko', 'Chromium') and asked(S.in_bar, e)
+    except Eyes: return False
 def page_of(ref_id):  # of a line of text that is a control of its own: the one that holds it and its neighbours. None: this is the whole text
     e, h = _find(ref_id)
     try: p = hasattr(S, 'page_of') and asked(S.page_of, e); return _ref(p, h) if p else None
@@ -307,6 +329,16 @@ def inside(ref_id, secs=1.0, most=80):  # what lies in a control: the line to ty
     try: r = asked(lambda: _walk([e], h, max(most, 200), time.monotonic() + secs, everything=True, menus=True))
     except Eyes: return []
     return [n for n in r if not n['ref_id'] or n['ref_id'].element != e][:most]
+def shelf(ref_id, other=None):  # what holds a control: the list of a file. With OTHER the nearest that holds both, whichever of them lies deeper: in the Finder every file lies in a small group of its own, and in GNOME's Files the row over the columns lies beside the list
+    (e, h), o = _find(ref_id), other and _find(other)[0]
+    try:
+        if not other: return _ref(p, h) if (p := asked(S.parent, e)) else None
+        a, b = [e], [o]
+        for _ in range(6):
+            for up, down in ((a, b), (b, a)):
+                up.append(p := up[-1] and asked(S.parent, up[-1]))
+                if p and p in down: return _ref(p, h)
+    except Eyes: pass
 def entries(ref_id, secs=2.0):  # all the entries of a drop-down list, open or not and however many. Each can be pressed as it is, also far out of sight
     e, h = _find(ref_id); end = time.monotonic() + secs
     def work():
@@ -324,10 +356,10 @@ def entries(ref_id, secs=2.0):  # all the entries of a drop-down list, open or n
     for x, n in r: [n.pop(k, None) for k in ('ifs', 'n', 'long', 'flow')]; n.update(ref_id=_ref(x, h), depth=0, up=None, closed=True, bounds=_box((0, 0, 0, 0)), states=[s for s in n['states'] if s != 'offscreen']); _finish(n, False)
     return [n for _, n in r]
 LONG = {}  # the long lists of each window, as they were met when it was read last
-def far(hwnd, secs=2.0):  # what lies in the long lists of a window that was just read, out of sight as well: [node]. act(ref, 'show') brings one into sight
+def far(hwnd, secs=2.0, want=''):  # what lies in the long lists of a window that was just read, out of sight as well: [node]. act(ref, 'show') brings one into sight. Of a spreadsheet only the cell WANT
     if not hasattr(S, 'named_in'): return []
     h = _handle(hwnd)
-    try: return [{'ref_id': _ref(x, h), 'role': 'cell', 'name': n[:2048], 'value': None, 'states': ['offscreen'], 'bounds': _box((0, 0, 0, 0)), 'available_actions': ['ScrollTo'], 'aid': None, 'cls': '', 'depth': 0, 'up': None} for e in LONG.get(h, ())[:3] for x, n in asked(S.named_in, e, secs)]
+    try: return [{'ref_id': _ref(x, h), 'role': 'cell', 'name': n[:2048], 'value': None, 'states': ['offscreen'], 'bounds': _box((0, 0, 0, 0)), 'available_actions': ['ScrollTo'], 'aid': None, 'cls': '', 'depth': 0, 'up': None} for e in LONG.get(h, ())[:3] for x, n in asked(S.named_in, e, secs * (2 if want else 1), 6000, want)]
     except Eyes: return []
 def find(hwnd, name, secs=2.0, most=12, by='Name'):  # the controls of a window with exactly this name, upper and lower case alike
     q = name.lower(); return [{**n, 'up': None, 'depth': 0} for n in tree(hwnd, secs=secs) if (n['ref_id'] or n['aid'] == 'RootWebArea') and (n['name' if by == 'Name' else 'aid'] or '').lower() == q][:most]
@@ -368,7 +400,7 @@ def now(ref_id, secs=1.0):  # how a control is at this moment, without looking f
     try: e, h = _find(ref_id); return asked(_node, e, h, False, secs)
     except Eyes: return None
 def same(a, b, secs=1.0): return isinstance(a, Ref) and isinstance(b, Ref) and a.element == b.element
-def hits(ref_id, x, y, secs=1.0):
+def hits(ref_id, x, y, wait=.4):
     """Would a click at this point reach the control? Yes when it, something in it, or the box it lies in is there; no when something else lies over it. None when nobody can tell."""
     e, h = _find(ref_id)
     def climbs(a, b, levels):
@@ -381,13 +413,17 @@ def hits(ref_id, x, y, secs=1.0):
         u = S.under(x, y)
         if u and S.pid(u) != S.pid(h): return False
         if u != h: return None  # a menu on top of it, or in the place of it
-        f = S.at(x, y, h)
+        f = S.at(x, y, h); new = hasattr(S, 'gtk4') and S.gtk4(e); f = f or new and S.at(x, y, h, True)
         if not f: return None
         if climbs(f, e, 9) or climbs(e, f, 5): return True
+        if new:  # GTK 4 tells of what lies around the whole list, and at times of another entry than the one that is there: that says nothing. Something small apart from it does, such as the note about the last move that GNOME's Files lays over its entries, as large as one of them
+            a, b = (S.box(k, S.shift(h)) for k in (f, e))
+            if not a or not b or a[0] <= b[0] and a[1] <= b[1] and a[0] + a[2] >= b[0] + b[2] and a[1] + a[3] >= b[1] + b[3]: return None
+            m = 20 if a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3] else 0; return False if a[0] - m <= x < a[0] + a[2] + m and a[1] - m <= y < a[1] + a[3] + m else None  # since 4.2 a box is told without the margins in it, up to 19 points. Another entry never lies over this one
         a, b = S.box(f), S.box(e)
         if not a or not b: return None
         both = max(min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]), 0) * max(min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]), 0); return b[2] * b[3] > 0 and both > .6 * b[2] * b[3] and a[2] * a[3] < 2.5 * b[2] * b[3]
     try:
-        while (r := asked(work)) is False and hasattr(S, 'SHELL') and time.monotonic() - S.SENT[0] < .4: time.sleep(.02)  # GNOME tells of a menu some hundredths of a second after the program that has opened it
+        while (r := asked(work)) is False and hasattr(S, 'SHELL') and time.monotonic() - S.SENT[0] < wait: time.sleep(.02)  # GNOME tells of a menu some hundredths of a second after the program that has opened it
         return r
     except Eyes: return None

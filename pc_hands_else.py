@@ -201,20 +201,32 @@ def click(h, x, y, which='left', count=1, hold=(), calm=False):  # CALM: on some
     finally: send(*[key(q, 1) for q in reversed(k)])
     seen([(x, y)])
 def lies_open(g, x, y): return hangs_on(under(x, y), g)  # is it this very window that can be seen there, or something that hangs on it? Another window of the same program is not
-def carry(h, a, g, b, which='left', hold=(), secs=.3):  # takes something at A in the window H and puts it down at B in the window G, the way a hand does it: a small pull that says "I am taking it", the way there, a moment over the place until it is ready, and only then the keys and the button
-    front(h); apart(*a); send(move(*a)); here(h, *a); settle(.02, .3); k = [HELD[{'ctrl': 'alt', 'shift': 'cmd'}.get(q, q) if MAC else q] for q in hold]; n = max(10, round(secs / .012)); dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6); send(move(*a), button(which, 0)); down = []
+ASKS = {'dolphin', 'plasmashell'}  # KDE's file manager and its desktop ask at every drop what is to be done with it, unless a key says so
+def carry(h, a, g, b, which='left', hold=(), secs=.3, along=None):  # takes something at A in the window H and puts it down at B in the window G, the way a hand does it: a small pull that says "I am taking it", the way there, a moment over the place until it is ready, and only then the keys and the button. ALONG: where that place is by now
+    if not hold and which == 'left' and {getattr(S.win(x), 'app', '').lower() for x in (h, g)} <= ASKS: hold = ('shift',)  # it is moved, as everywhere else
+    front(h); apart(*a); send(move(*a)); here(h, *a); settle(.02, .3); k = [HELD[{'ctrl': 'alt', 'shift': 'cmd'}.get(q, q) if MAC else q] for q in hold]; n = max(10, round(secs / .012)); dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6); looks = lambda: MAC and k and (S.shape() or [0])[0]; free = over = looks(); send(move(*a), button(which, 0)); down = []
+    def keys_():
+        for q in k: send(key(q, 0)); down.append(q)
     try:
         time.sleep(.07)
         for i in (1, 2, 3): send(move(a[0] + dx * i // 2, a[1] + dy * i // 2)); time.sleep(.02)
+        if MAC: keys_()  # there a busy program notices them late, and moves what was to be copied: it has the whole way for that
         for i in range(1, n + 1): t = i / n; e = t * t * (3 - 2 * t); send(move(round(a[0] + dx + (b[0] - a[0] - dx) * e), round(a[1] + dy + (b[1] - a[1] - dy) * e))); time.sleep(.012)
-        for q in k: send(key(q, 0)); down.append(q)
-        for i in range(2 if MAC else 9): send(move(b[0] + (i % 2) * 2, b[1])); time.sleep(.03)  # a Mac opens the folder over which something is held for half a second, and then stays in it
+        if not MAC: keys_()
+        i = calm = 0; t0 = time.monotonic()
+        while (i < 2 if MAC else time.monotonic() < t0 + .27) or along and calm < 3 and time.monotonic() < t0 + (.3 if MAC else 2.5):  # a Mac and GNOME's Files open the folder over which something is held for half a second, and a Mac then stays in it: so the clock counts here, also on a busy computer
+            if (q := along and along()) and q != b: b = q; calm = 0  # a list slides on by itself while something is held near its edge: after it, as a hand would go
+            else: calm += 1
+            send(move(b[0] + (i % 2) * 2, b[1])); time.sleep(.03); i += 1
         if MAC: S.answers(g, .1)  # it has taken these moves then
-        send(move(*b)); time.sleep(.02)
+        send(move(*b)); time.sleep(.02); over = looks()
         f = next((s for s in S.stack() if s.kind not in ('hint', 'menu', 'splash') and s.x <= b[0] < s.x + s.w and s.y <= b[1] < s.y + s.t), None)  # what is carried hangs under the pointer as a small window of its own
         if not f or not hangs_on(f.h, g): raise Fail(f'it was not put down: over that place lies "{f and (f.title[:60] or f.cls)}"', 'COVERED')
     except BaseException: send(key(code('escape'), 0), key(code('escape'), 1)); time.sleep(.15); raise  # it goes back to where it was, when that has been heard before the button comes up
-    finally: send(button(which, 1)); time.sleep(.03); send(*[key(q, 1) for q in reversed(down)])
+    finally:
+        send(button(which, 1)); time.sleep(.03); end = time.monotonic() + (1.5 if over != free else .3)
+        while MAC and down and time.monotonic() < end and looks() == over: time.sleep(.02)  # the Finder asks for the keys only when it deals with the drop, and the first time that takes a while: let go too early, what was to be copied was moved. Until then the pointer has its green plus
+        send(*[key(q, 1) for q in reversed(down)])
     seen([a, b], True)
 def glide(x, y, secs=.2):  # to a place as a hand goes there, so that whatever waits for a pointer on its way notices it
     px, py = S.pointer(); n = max(4, round(secs / .012))
@@ -371,9 +383,12 @@ def insert(h, text):  # straight into an ordinary text field: only Windows has s
         return r
     def came(): g[:] = S.focused(); return g[0] and g[0] != e and g[1] != h
     def there(k): soon(lambda: not stuck(g[1]), 8); press(g[1], k)  # it looks through the disk while the folder is written, and a slow Mac has no answer in that time
-    press(h, 'cmd+shift+g')
-    if not soon(came, 3): raise Fail('nothing was typed: the window that asks for a folder has not come up', sent=True)
-    there('cmd+a'); paste(g[1], folder, lambda: S.text(g[0]) == folder); time.sleep(.2); there('return')
+    for _ in range(3):  # Preview loses it for a moment after the kind of file was chosen
+        press(h, 'cmd+shift+g')
+        if soon(came, 1.2) or S.for_name() != e: break
+    if not soon(came, 2): raise Fail('nothing was typed: the window that asks for a folder has not come up', sent=True)
+    if S.text(g[0]) != folder and not (S.act(g[0], 'set', folder) and soon(lambda: S.text(g[0]) == folder, .5)): there('cmd+a'); paste(g[1], folder, lambda: S.text(g[0]) == folder); time.sleep(.2)  # it opens with the last folder in it. Pasted over the same one, it had arrived at once by all signs, the old clipboard came back, and that was what got pasted
+    there('return')
     if not soon(lambda: not S.there(g[1]) and S.saves_in(e, folder), 4): raise Fail(f'it did not go to the folder {folder}: look where it stands', sent=True)
     if not S.act(e, 'set', name) or not soon(lambda: S.text(e) in (name, os.path.splitext(name)[0]), 1): raise Fail(f'it went to the folder {folder}, but did not take the name', sent=True)
     return True
@@ -527,7 +542,8 @@ class Camera:  # the same as the one of pc_live.py for Windows, made of pictures
 def camera():
     if not EYE[0]: EYE[0] = Camera()
     return EYE[0]
-def read(g): return S.read(g)  # the text in a picture
+def tongue(want): return S.tongue(want) if hasattr(S, 'tongue') else 'all'  # which reader finds this word, where there are several
+def read(g, lang='all'): return S.read(g) if lang == 'all' else S.read(g, lang)  # the text in a picture
 def region(x, y, w, h): return S.grab(x, y, w, h)  # a piece of the screen as it looks now, as BGRX
 
 def file_of(p): return S.file(p) if p else ''

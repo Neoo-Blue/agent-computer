@@ -41,13 +41,15 @@ import ast
 f_ = next(n for n in ast.parse((pathlib.Path(m.__file__).with_name('pc_eyes_else.py')).read_text('utf-8')).body if getattr(n, 'name', '') == '_opened_by'); env_ = {'S': type('S', (), {'screen': staticmethod(lambda: (0, 0, 1280, 800))})}; exec(compile(ast.Module([f_], []), 'pc_eyes_else.py', 'exec'), env_)
 hangs_ = lambda menu, **words: [n for n, b in words.items() if env_['_opened_by'](B(*b), menu)]; bar_ = {'View': (336, 56, 45, 25), 'Image': (381, 56, 57, 25), 'Layer': (438, 56, 52, 25), 'Colors': (490, 56, 58, 25)}
 check('an open menu hangs on the word it lies below', hangs_((381, 81, 309, 645), **bar_), ['Image']); check('a submenu on the entry it lies beside', hangs_((688, 175, 252, 169), Guides=(381, 453, 309, 25), Color=(381, 178, 309, 25), **bar_), ['Color']); check('also to the left of it', hangs_((130, 175, 252, 169), Color=(381, 178, 309, 25)), ['Color'])
-check('one that the edge of the screen has pushed aside', hangs_((980, 81, 300, 200), Tools=(900, 56, 60, 25), Help=(1100, 56, 50, 25)), ['Help']); check('and never on something without a place', hangs_((0, 0, 200, 200), Nothing=(0, 0, 0, 0)), [])
+check('one that the edge of the screen has pushed aside', hangs_((980, 81, 300, 200), Tools=(900, 56, 60, 25), Help=(1100, 56, 50, 25)), ['Help']); check('and never on something without a place', hangs_((0, 0, 200, 200), Nothing=(0, 0, 0, 0)), []); check('Qt tells of the open menu itself, with its entries in it', hangs_((381, 81, 309, 645), Itself=(381, 81, 309, 645), New=(383, 83, 305, 25)), ["Itself"])
 # what is read from a picture: only the words that are meant, not the whole line they stand in
 L = lambda y, *bits: {'name': m.joined([(t, x, y, w, 20) for t, x, w in bits]), 'role': 'word', 'at': (300, y + 10), 'box': (bits[0][1], y, bits[-1][1] + bits[-1][2], y + 20), 'bits': [(t, x, y, w, 20) for t, x, w in bits]}
 read = [L(10, ('I', 0, 10), ('agree', 20, 60), ('to', 90, 20), ('the', 120, 30), ('Privacy', 160, 70), ('Policy', 240, 60)), L(50, ('用', 0, 20), ('户', 20, 20), ('协', 40, 20), ('议', 60, 20), ('和', 80, 20), ('私', 100, 20), ('政', 120, 20), ('策', 140, 20)), L(90, ('取', 0, 20), ('氵', 20, 8), ('肖', 28, 14))]
 for want, at in [('Privacy Policy', (230, 20)), ('用户协议', (40, 60)), ('隐私政策', (130, 60)), ('取消', None), ('Terms', None)]: n = m.pick_word(read, want); check('on a picture: ' + want, n and (n['at'] if at else 'found'), at or ('found' if want == '取消' else None))
 more = [L(130, ('Clear', 0, 50), ('all', 60, 30)), {'name': 'Clear', 'role': 'word', 'at': (25, 140), 'box': (0, 130, 50, 150), 'part': True, 'beside': ('', 'all'), 'of': 'Clear all'}, L(170, ('不', 0, 20), ('保', 20, 20), ('存', 40, 20), ('文', 60, 20), ('件', 80, 20)), L(200, ('Do', 0, 20), ('you', 30, 30), ('want', 70, 40), ('to', 120, 20), ('save', 150, 40), ('the', 200, 30), ('changes?', 240, 80)), L(230, ('저장', 0, 40), ('안', 50, 20), ('함', 80, 20))]
 for want in ('Clear', '保存文件', '发送邮件', 'Save', '저장'): check('not on the picture: ' + want, m.pick_word(more, want), None)
+rows_ = lambda high, far, *its: [{'name': x, 'role': 'word', 'at': (60, 20 + far * i), 'box': (10, 20 + far * i - high // 2, 110, 20 + far * i + high // 2)} for i, x in enumerate(its)]
+check('two rows of a list are no name in two lines, and the lines of one name overlap as they are read', (m.pick_word(rows_(14, 22, 'Open', 'Recent'), 'Open Recent'), (m.pick_word(rows_(20, 17, 'Download', 'everything'), 'Download everything') or {}).get('box')), (None, (10, 10, 110, 47)))
 # a table is read line by line, and a list tells what it shows
 T_ = lambda depth, role, name, value=None, b=None, **more: {'depth': depth, 'role': role, 'name': name, 'value': value, 'states': [], 'bounds': b or B(0, 0, 0, 0), **more}
 check('a line of a table with all its columns', m.listed([T_(1, 'option', 'Maker'), T_(2, 'statictext', 'Maker'), T_(2, 'statictext', 'LENOVO'), T_(1, 'option', 'Model'), T_(2, 'statictext', 'Model'), T_(2, 'statictext', 'LENOVO')]), ['option: Maker = LENOVO | Model = LENOVO'])
@@ -151,13 +153,21 @@ check('one that takes nothing', G_.done(lambda *a: False, '(a)', box_, 7, lambda
 was_ = m.SYS, m.WIN
 for s_, app_, want_ in (('linux', 'gimp', 'pc in gimp'), ('linux', 'gimp-2.10', 'pc in gimp'), ('mac', 'gimp', ''), ('mac', 'libreoffice-writer', 'Default Table Style'), ('linux', 'excel', ''), ('windows', 'excel', 'Whole tables')): m.SYS, m.WIN = s_, s_ == 'windows'; t_ = ' '.join(m.tips_for(app_)); check(f'notes for {app_} on {s_}', want_ in t_ and bool(t_) == bool(want_), True)
 m.SYS, m.WIN = was_
+# names of files stand in the order in which a person counts them. And what the edge of a window cuts off is pressed where it is to be seen
+check('in the order of a list of files', sorted(['f10.txt', 'F9.txt', 'box', 'f100.txt'], key=m.in_order), ['box', 'F9.txt', 'f10.txt', 'f100.txt'])
+was_, m.WIN = m.WIN, False; O_ = dict(x=100, y=50, width=400, height=300); b_ = lambda x, y, w, h: dict(x=x, y=y, width=w, height=h)
+for n_, box_, want_ in (('in the middle of it', b_(200, 100, 80, 20), (False, (240, 110))), ('half below its edge', b_(200, 330, 80, 60), (False, (240, 337))), ('all but a hair below it', b_(200, 341, 80, 60), (True, (240, 342))), ('beside it', b_(900, 100, 80, 20), (True, (940, 110))), ('small, and at its edge', b_(484, 100, 10, 10), (False, (489, 105)))):
+    check(f'something {n_}: cut off?, and where it is pressed', (m.cut_away(box_, O_), m.off_edge(box_, O_, (box_['x'] + box_['width'] // 2, box_['y'] + box_['height'] // 2))), want_)
+m.WIN = was_
 # the second function of a name takes the place of the first one without a word
 import ast, collections, pathlib as _p
 for f_ in sorted(_p.Path(__file__).resolve().parent.parent.glob('pc*.py')):
     body_ = ast.parse(f_.read_text('utf-8')).body; names_ = [n.name for n in body_ if isinstance(n, (ast.FunctionDef, ast.ClassDef))] + [x.id for n in body_ if isinstance(n, ast.Assign) for y in n.targets for x in (y.elts if isinstance(y, ast.Tuple) else [y]) if isinstance(x, ast.Name)]
     twice_ = [k for k, v in collections.Counter(names_).items() if v > 1]; check(f'every name in {f_.name} stands for one thing', twice_, [])
-# a part that no installer brings is missing on every computer but this one
 import re
+takes_ = {k: {n.name: len(n.args.args) for n in ast.parse(pathlib.Path(m.__file__).with_name(k + '.py').read_text('utf-8')).body if isinstance(n, ast.FunctionDef)} for k in ('pc_linux', 'pc_gnome', 'pc_kde')}; words_ = lambda k: re.search(r"^WORDS = '([^']+)'", pathlib.Path(m.__file__).with_name(k + '.py').read_text('utf-8'), re.M)[1].split()
+check('what GNOME and KDE put in the place of a function takes as much as that function', [(k, w) for k in ('pc_gnome', 'pc_kde') for w in words_(k) if takes_['pc_linux'].get(w, takes_[k].get(w)) != takes_[k].get(w, takes_['pc_linux'].get(w))], [])
+# a part that no installer brings is missing on every computer but this one
 parts_ = sorted(f_.stem for f_ in _p.Path(__file__).resolve().parent.parent.glob('pc*.py'))
 for f_, n_ in (('install.ps1', 1), ('pyproject.toml', 1)):  # build.sh and install.sh take them from pyproject.toml
     text_ = (_p.Path(__file__).resolve().parent.parent / f_).read_text('utf-8'); check(f'{f_} names every part', [p for p in parts_ if len(re.findall(rf'(?<![\w-]){p}(?!\w)', text_)) < n_], [])

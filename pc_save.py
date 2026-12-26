@@ -65,6 +65,10 @@ def field_for(items, title=''):
 FOLDER = re.compile(r'\b(folder|directory|location|path|save in|ordner|verzeichnis|dossier|carpeta|cartella|pasta|map)\b|\u6587\u4ef6\u5939|\u76ee\u5f55|\u4f4d\u7f6e|\u8cc7\u6599\u593e|\u30d5\u30a9\u30eb\u30c0', re.I)
 def folder_for(items, field):  # a field of its own for the folder, with a whole path in it: then the name alone goes into the other one. Audacity 3
     return next((c for c in items if c is not field and c['role'] in ('textfield', 'combobox') and not {'disabled', 'readonly'} & set(c.get('states') or []) and FOLDER.search(bare(c.get('name'))) and re.match(r'(/|~|[a-z]:[\\/]|\\\\)', str(c.get('value') or ''), re.I)), None)
+def refused(items):  # the button that would save is there, and switched off: what stands in the field for the name does not do
+    r = ['disabled' in (c.get('states') or []) for c in items if c['role'] == 'button' and re.fullmatch(f'{SAVES}|export|{INSTEAD}', bare(c.get('name')))]; return bool(r) and all(r)
+def went_in(shows, path, name, stem):  # is it this file that the field names now? The name alone does as well, also without its ending. But GTK itself puts a name into that field once it has read the folder, and then the path stands behind that one: notes.txt/home/ann/plan.pdf
+    return shows.endswith((name, stem)) and (shows == path or not shows.endswith(path))
 def only_writes(items, field):  # no list of kinds, and a name of the program's own kind stands there, Diagram1.dia: whatever ending is typed, that is what it writes. A text is a text under every name, and what is exported goes by the ending
     m = re.search(r'\w\.(\w{2,9})$', str(field.get('value') or '')); x = m[1].lower() if m else ''
     return '' if x in MADE | PLAIN or any(list_of_kinds(c) and not only_sifts(c) for c in items) else x
@@ -87,7 +91,8 @@ def all_of(items):
 LEAVES = {'cancel', 'stop', 'abort', 'pause', 'hide', 'abbrechen', 'annuler', 'cancelar', 'annulla', '\u53d6\u6d88'}
 FRAME = {'close', 'minimize', 'maximize', 'restore', 'system', 'help', ''}
 THERE = re.compile(r'already exists|exists already|\boverwrit|\breplace (it|the|this|existing)|existiert bereits|existe d\xe9j\xe0|ya existe|esiste gi\xe0|\u5df2\u5b58\u5728|\u8986\u76d6|\u65e2\u306b\u5b58\u5728', re.I)
-OVER = r'(yes, )?(replace|overwrite|write over)( (it|file|the file|existing file))?|yes|ersetzen|\xfcberschreiben|ja|remplacer|oui|reemplazar|s\xed|sovrascrivi|\u66ff\u6362|\u8986\u76d6|\u662f'
+INSTEAD = r'(yes, )?(replace|overwrite|write over)( (it|file|the file|existing file))?|ersetzen|\xfcberschreiben|remplacer|reemplazar|sovrascrivi|\u66ff\u6362|\u8986\u76d6'
+OVER = INSTEAD + r'|yes|ja|oui|s\xed|\u662f'
 MEANT = r'keep( current| this)?( format)?|keep using .*|use (?!odf|open ?document|default).*(format|document)|continue( in this format)?|(yes, )?save anyway'  # a kind that cannot keep everything: that is what was asked for
 LESS = re.compile(r'keep using|text.only|\bonly (the )?(active|current|first|visible) (sheet|page|layer|slide)|in this format|(features|formatting|content|metadata|layers|characters|transparency|project)\b.{0,90}\b(not|lost|lose|cannot|merged|flatten|visible)|is for an? .{3,40} project', re.I)  # it says that something will be missing in the file
 WRONG = re.compile(r"\b(error|fail(ed|ure)|cannot|can't|could ?n[o']t|unable|not (possible|permitted|allowed|supported|found|exist|match)|denied|invalid|no space|read.only)\b|fehler|erreur|errore|\u9519\u8bef|\u5931\u8d25|\u65e0\u6cd5", re.I)
@@ -99,9 +104,9 @@ def asks(title, items, named):
     said = ' '.join(dict.fromkeys(re.sub(r'\s+', ' ', str(x)).strip() for x in [title, *(c.get('name') or c.get('value') or '' for c in items if c['role'] in ('statictext', 'label', 'text', 'heading', 'paragraph', 'document'))] if x))
     able = [(bare(c.get('name')), c) for c in items if c['role'] in ('button', 'splitbutton') and 'disabled' not in (c.get('states') or []) and bare(c.get('name')) not in FRAME]
     first = lambda rx: next((c for s, c in able if re.fullmatch(rx, s)), None); f = field_for(items, title)
-    if THERE.search(said) and named and (b := first(OVER)): return 'over', b
+    if named and (b := first(OVER if THERE.search(said) else INSTEAD)): return 'over', b  # GNOME Files writes Replace on its button as soon as a name is there already, and asks only after that
     if named and (b := first(MEANT)): return 'press', b, said
-    if f and not named and any(s in GOES for s, _ in able + [(bare(c.get('name')), c) for c in items if c['role'] == 'button']): return 'name', f
+    if f and not named and any(s in GOES or re.fullmatch(INSTEAD, s) for s, _ in able + [(bare(c.get('name')), c) for c in items if c['role'] == 'button']): return 'name', f
     main = next((c for g in GOES for s, c in able if s == g and not re.search(r'\.\.\.|\u2026', c['name'])), None)  # "Save..." with its dots leads to one more window: Audacity's tags have that beside the OK
     if not named and main and re.match(SAVES, bare(main['name'])): return 'wait', said  # it would go into a file of the name that the program thinks of
     if LESS.search(said) and (b := main or first('yes|ja|oui|s\xed|\u662f')): return 'press', b, said

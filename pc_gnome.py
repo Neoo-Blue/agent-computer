@@ -97,7 +97,7 @@ def put(on=True):  # puts the extension where GNOME looks for it, and switches i
     if UUID in off: write_('disabled-extensions', say([x for x in off if x != UUID]))
     return get('disable-user-extensions') == 'true'  # somebody has switched off all of them: that stays as it is
 def ready():  # does the extension answer? Otherwise it is put there, and an error says what the person has to do
-    if 'org.gnome.Shell' not in S.names_on(): raise ImportError('this desktop runs on Wayland, which lets no program see or press what belongs to others. pc knows the way around that only on GNOME so far. Choose a session "on Xorg" or "X11" when you sign in')
+    if 'org.gnome.Shell' not in S.names_on(): raise ImportError('this desktop runs on Wayland, which lets no program see or press what belongs to others. pc knows the way around that on GNOME and on KDE Plasma 6 so far. Choose a session "on Xorg" or "X11" when you sign in')
     try: made = ask('Look')['made']
     except (OSError, EOFError, TimeoutError, ValueError, KeyError): made = 0
     off = made != MADE and put(made == 0)  # an older one goes on working until the next time somebody signs in
@@ -110,23 +110,24 @@ def now(fresh=False):  # everything at this moment, asked again when the bell ha
     if fresh or not r or k != n or time.monotonic() - t > .016: t = time.monotonic(); r = ask('Look'); r['all_'] = {d['h']: d for d in r['windows']}; r['wins'] = {}; SEEN[:] = n, t, r
     return r
 KIND = {1: 'desktop', 2: 'dock', 3: 'dialog', 4: 'dialog', 5: 'tool', 6: 'menu', 7: 'tool', 8: 'splash', 9: 'menu', 10: 'menu', 11: 'hint', 12: 'tool', 13: 'menu', 14: 'hint', 15: 'menu'}
+ASKING = set()  # windows that call themselves a dialog. The desktop does not hear of it when they belong to no other window, as the first one that Inkscape shows in KDE
 MUTE, TOLD, QUIET = set(), set(), {}  # popups in which there is nothing to choose, those in which there is, and since when others have said nothing
 BY_HAND = True  # a menu that no hand has opened is thrown away by the desktop, and its program goes on thinking that it is open
 SHELL = 1; SHELL_PID = [0]  # the desktop itself: the bar at the top, the overview, its own questions. It is no window, and gets this number
 def of(r, h):  # one window, from what was said about it
     if h in r['wins']: return r['wins'][h]
-    d = r['all_'].get(h); s = S.Win() if d or h == SHELL else None
-    if h == SHELL:
+    d = r['all_'].get(h); me = SHELL and h == SHELL; s = S.Win() if d or me else None
+    if me:
         if not SHELL_PID[0]: SHELL_PID[0] = (S.session().ask([(S.BUS, '/org/freedesktop/DBus', S.BUS, 'GetConnectionUnixProcessID', 's', ('org.gnome.Shell',))], 1)[0] or [0])[0]
         up = r['over'] or r['modal'] > 0; s.h = s.outer = h; s.pid, s.title, s.cls, s.app, s.kind = SHELL_PID[0], 'Overview' if r['over'] else 'GNOME Shell' if up else '', 'gnome-shell', 'gnome-shell', 'window' if up else 'dock'; s.owner, s.small, s.big, s.fixed, s.modal = 0, False, False, True, False; s.x, s.y, s.w, s.t = (0, 0, *r['size']) if up else (0, 0, r['size'][0], max(r['rooms'][0][1], 1) if r['rooms'] else 32)
     elif d:
         up = r['all_'].get(d['up']); s.h = s.outer = h; s.pid, s.title, s.owner, s.small, s.big, s.fixed, s.modal = d['pid'], d['title'] or '', d['up'] if up else 0, d['small'], d['big'], d['fixed'], d['modal']; s.x, s.y, s.w, s.t = d['box']; s.kind = 'hint' if h in MUTE else KIND.get(d['kind'], 'window'); s.cls = d['cls'] or (up and up['cls']) or ''; s.app = S.of_class(s.cls, s.pid)
-        if up and s.kind == 'window': s.kind = 'dialog'
+        if (up or h in ASKING) and s.kind == 'window': s.kind = 'dialog'
         if up and up['pid'] == s.pid and (o := of(r, d['up'])) and o.app: s.app = o.app  # one program has one name, that of the window it all belongs to
         len(S.STAYS) > 800 and S.STAYS.clear(); S.STAYS[h] = s.pid, s.app, s.cls, s.kind, s.fixed
     r['wins'][h] = s; return s
 def stack():
-    r = now(); its = [of(r, d['h']) for d in r['windows'] if d['here'] or d['small']]; me = of(r, SHELL); its = [me, *its] if me.kind == 'window' else [*its, me]; return [s for s in its if not s.small] + [s for s in its if s.small]
+    r = now(); its = [of(r, d['h']) for d in r['windows'] if d['here'] or d['small']]; me = [of(r, SHELL)] if SHELL else []; its = [*me, *its] if me and me[0].kind == 'window' else [*its, *me]; return [s for s in its if not s.small] + [s for s in its if s.small]
 def win(h): return of(now(), h) if h else None
 def there(h): return win(h) is not None
 shown = there
@@ -166,39 +167,42 @@ def answers(h, secs):  # GNOME asks programs by itself whether they are alive, a
     except TimeoutError: return False
 
 # ---- the bell
+RINGS = []  # who wants to hear it, also when it has been hung anew
 class Bell(threading.Thread):  # the same words as that of X
     def __init__(s):
-        super().__init__(name='bell', daemon=True); s.rings, s.open = [], {}; s.tick = s.board = 0; s.b = S.Bus(os.environ.get('DBUS_SESSION_BUS_ADDRESS') or f'unix:path=/run/user/{os.getuid()}/bus'); s.b.ask([(S.BUS, '/org/freedesktop/DBus', S.BUS, 'AddMatch', 's', (f"type='signal',interface='{DESK[2]}'",))]); s.start()
+        super().__init__(name='bell', daemon=True); s.rings, s.open = RINGS, {}; s.tick = s.board = 0; s.b = S.Bus(os.environ.get('DBUS_SESSION_BUS_ADDRESS') or f'unix:path=/run/user/{os.getuid()}/bus'); s.b.ask([(S.BUS, '/org/freedesktop/DBus', S.BUS, 'AddMatch', 's', (f"type='signal',interface='{DESK[2]}'",))]); s.start()
     def run(s):
         while True:
             try: kind, _, _, name, _, k, body = s.b.next(time.monotonic() + 3600)
             except TimeoutError: continue
             except (OSError, EOFError): BELL[0] = None; return
             if kind != 4 or name != 'Rang': continue
-            what, w = S.unpack(k, body)
-            if what == 'board': s.board += 1; continue
-            if what == 'menu': s.open[w] = time.time(); what = 'came'
-            elif what == 'gone': s.open.pop(w, None)
-            s.tick += 1
-            for f in list(s.rings):
-                try: f(what, w)
-                except Exception: pass  # whoever listens must not make it deaf
-            if what == 'gone': S.forget(w)
+            s.rang(*S.unpack(k, body))
+    def rang(s, what, w):
+        if what == 'board': s.board += 1; return
+        if what == 'menu': s.open[w] = time.time(); what = 'came'
+        elif what == 'gone': s.open.pop(w, None)
+        s.tick += 1
+        for f in list(s.rings):
+            try: f(what, w)
+            except Exception: pass  # whoever listens must not make it deaf
+        if what == 'gone': S.forget(w)
 BELL = [None]
 def bell():
     with S.ONCE:
         if not BELL[0]: BELL[0] = Bell()
         return BELL[0]
 def open_menus(): return [h for h in list(bell().open) if (s := win(h)) and s.kind == 'menu' and not mute(h)]
-def mute(h):  # the desktop cannot tell the little explanations of GTK from menus. The program can: there is nothing to choose in them
+def mute(h):  # the desktop cannot tell the little explanations of a program from menus. The program can: Qt calls them so, and in those of GTK there is nothing to choose
     o = h; me = win(h)
     while (s := win(o)) and s.kind in ('menu', 'hint') and s.owner: o = s.owner
     if h in MUTE or h in TOLD or o == h: return h in MUTE
     try:
-        k = S.kit(o); import pc_eyes_else as E
+        k = S.kit(o); import pc_eyes_else as E; role = lambda t: S.ROLE.get((S.ask([(*t[0], S.ACC, 'GetRole', '', ())])[0] or [0])[0]) if t else None
+        if k == 'Qt' and role(S.tops(h)) == 'tooltip': MUTE.add(h); return True
         if k not in ('gtk', 'GTK') or k == 'gtk' and me.t > 110 and 0 <= bell().open.get(h, 0) - PRESSED[0] < .35: TOLD.add(h); return False  # it came with a click or a key, and is higher than three lines
         t = S.tops(h)
-        if t and S.ROLE.get((S.ask([(*t[0], S.ACC, 'GetRole', '', ())])[0] or [0])[0]) == 'menu' or (t or k == 'gtk') and any(n['role'] in ('menu', 'menuitem', 'separator', 'option', 'treeitem', 'cell') or t and n['role'] not in ('statictext', 'image', 'group', 'heading') for n in E._menu(h, me, 4000, time.monotonic() + 1, False)): TOLD.add(h); return False
+        if role(t) == 'menu' or (t or k == 'gtk') and any(n['role'] in ('menu', 'menuitem', 'separator', 'option', 'treeitem', 'cell') or t and n['role'] not in ('statictext', 'image', 'group', 'heading') for n in E._menu(h, me, 4000, time.monotonic() + 1, False)): TOLD.add(h); return False
     except (OSError, EOFError, TimeoutError): return False  # it is busy
     len(QUIET) > 200 and QUIET.clear()
     if time.monotonic() - QUIET.setdefault(h, time.monotonic()) > .3: MUTE.add(h)  # one that has only just come up may still have to tell
@@ -217,6 +221,8 @@ def by_hand(ring, needed):  # the desktop does not say who has moved the mouse: 
 
 # ---- mouse and keys
 def pointer(): return tuple(now()['pointer'])
+def cornered(x, y):  # GNOME's hot corner lies between two edges that let the pointer through only when it goes straight. Leaving it at a slant counts as a push against one, and a push of 100 points opens the overview. After signing in the pointer stands in there. Only on the edges themselves: sideways first from the title of an open menu would open the ones beside it
+    return any(min(s, u) in (0, 1) and max(s, u) < 99 for a, b, w, h in now()['screens'] for s, u in [(min(x - a, a + w - 1 - x), y - b)])
 DOWN = [0.0]; PRESSED = [0.0]  # when a button went down last, and when that or a key did by the clock on the wall
 def send(events):
     its = [(e[0], S.BUTTON[e[1]], int(e[2])) if e[0] == 'button' else (e[0], int(e[1]), int(e[2])) for e in events]
@@ -227,19 +233,29 @@ def send(events):
             if S.kit(s.h) == 'gtk': time.sleep(max(0, DOWN[0] + .52 - time.monotonic()))
         DOWN[0] = time.monotonic()
     if any(e[0] in ('button', 'key') and e[2] for e in its): PRESSED[0] = time.time()
+    if its and its[0][0] == 'move' and time.monotonic() - S.SENT[0] > .1 and cornered(*pointer()): its.insert(0, ('move', its[0][1], pointer()[1]))
     S.SENT[0] = time.monotonic()
-    if its: SEEN[2] = None; ask('Send', 's', json.dumps(its))
+    if not its: return
+    SEEN[2] = None
+    try: ask('Send', 's', json.dumps(its))
+    except OSError:  # it does that all the same, only later, and then nobody lets go of what this has pressed
+        try: (up := [(k, a, 0) for i, (k, a, b) in enumerate(its) if b and k in ('key', 'button') and (k, a, 0) not in its[i:]][::-1]) and ask('Send', 's', json.dumps(up))
+        except OSError: pass
+        raise
 XKB = S.lib('libxkbcommon.so.0'); NAMES = 'rules', 'model', 'layout', 'variant', 'options'
 class Names(C.Structure): _fields_ = [(n, C.c_char_p) for n in NAMES]
 def learn(again=False):  # which sign lies on which key, from the name of the keyboard that is in use
     kind, name = (now()['used'] or ['xkb', 'us'])[:2]; name = name if kind == 'xkb' else 'us'
     if S.LAY[0] == name and not again: return
-    P, U = C.c_void_p, C.c_uint32; S.sig(XKB.xkb_context_new, P, C.c_int); S.sig(XKB.xkb_keymap_new_from_names, P, P, P, C.c_int); S.sig(XKB.xkb_keymap_key_get_syms_by_level, C.c_int, P, U, U, U, P); S.sig(XKB.xkb_keymap_num_levels_for_key, U, P, U, U); S.sig(XKB.xkb_keymap_unref, None, P); S.sig(XKB.xkb_context_unref, None, P)
-    a, _, b = name.partition('+'); c = XKB.xkb_context_new(0); m = XKB.xkb_keymap_new_from_names(c, C.byref(Names(None, None, a.encode(), b.encode() or None, None)), 0); S.KEYS.clear(); S.SPARE[:] = []; p = C.POINTER(U)()
+    a, _, b = name.partition('+'); S.sig(XKB.xkb_keymap_new_from_names, C.c_void_p, C.c_void_p, C.c_void_p, C.c_int); lays(lambda c: XKB.xkb_keymap_new_from_names(c, C.byref(Names(None, None, a.encode(), b.encode() or None, None)), 0)); S.LAY[0] = name
+def lays(made, group=0):  # MADE makes the keyboard whose signs are written down
+    P, U = C.c_void_p, C.c_uint32; S.sig(XKB.xkb_context_new, P, C.c_int); S.sig(XKB.xkb_keymap_key_get_syms_by_level, C.c_int, P, U, U, U, P); S.sig(XKB.xkb_keymap_num_levels_for_key, U, P, U, U); S.sig(XKB.xkb_keymap_num_layouts_for_key, U, P, U); S.sig(XKB.xkb_keymap_unref, None, P); S.sig(XKB.xkb_context_unref, None, P)
+    c = XKB.xkb_context_new(0); m = made(c); S.KEYS.clear(); S.SPARE[:] = []; p = C.POINTER(U)()
     for k in range(8, 256) if m else ():
-        for i in range(min(4, XKB.xkb_keymap_num_levels_for_key(m, k, 0))):
-            if XKB.xkb_keymap_key_get_syms_by_level(m, k, 0, i, C.byref(p)) == 1: S.KEYS.setdefault(p[0], []).append((k, i & 1, i >> 1))
-    [v.sort(key=lambda x: (x[2], x[1])) for v in S.KEYS.values()]; m and XKB.xkb_keymap_unref(m); XKB.xkb_context_unref(c); S.LAY[0] = name
+        g = group % max(1, XKB.xkb_keymap_num_layouts_for_key(m, k))
+        for i in range(min(4, XKB.xkb_keymap_num_levels_for_key(m, k, g))):
+            if XKB.xkb_keymap_key_get_syms_by_level(m, k, g, i, C.byref(p)) == 1: S.KEYS.setdefault(p[0], []).append((k, i & 1, i >> 1))
+    [v.sort(key=lambda x: (x[2], x[1])) for v in S.KEYS.values()]; m and XKB.xkb_keymap_unref(m); XKB.xkb_context_unref(c)
 MODS = (('shift', 1), ('ctrl', 4), ('alt', 8), ('win', 64))
 def held(): m = now(True)['mods']; return {S.code(n) for n, b in MODS if m & b}
 def capsed(): return bool(now()['caps'])
@@ -250,7 +266,8 @@ def write(text, gap, look, taken):  # signs that are on no key are handed over a
         part = ''.join(part); look(n)
         if known: BY_KEYS(part, gap, lambda i, n=n: look(n + i), taken)
         elif taken() or not ask('Text', 's', part):
-            was = S.kept(); S.lay({**S.as_text(part), **S.SECRETLY}); c, v = S.code('ctrl'), S.layout('v', True)[0]; send([('key', c, 1), ('key', v, 1), ('key', v, 0), ('key', c, 0)]); taken(); time.sleep(.15); S.lay(was) if was else S.clear()
+            if (was := S.kept()) is None: raise OSError(f'{n} signs were typed, the next ones lie on no key. They could only be pasted, and what the person has on the clipboard cannot be kept meanwhile')
+            S.lay({**S.as_text(part), **S.SECRETLY}); c, v = S.code('ctrl'), S.layout('v', True)[0]; send([('key', c, 1), ('key', v, 1), ('key', v, 0), ('key', c, 0)]); taken(); time.sleep(.15); S.lay(was) if was else S.clear()
         n += len(part)
 def method():  # an input method that would turn letters into signs: the first plain keyboard in the person's list takes its place
     r = now(); used = r['used']; plain = next((k for k in r['keys'] if k[0] == 'xkb'), None)
@@ -290,11 +307,14 @@ def picture(h):
 def as_large(s, b): d = now()['all_'].get(s.h); return bool(d) and (S.near(d['box'][2:], b[2:], 2) or S.near(d['all'][2:], b[2:], 2))  # with its shadow or without
 def lies_there(s, k, b): return as_large(s, b) and not any(v[0] == k for h, v in S.TOPS.items() if h != s.h)  # of two windows with the same name each has a control of its own
 def tops(h, secs=2.0):
-    if h != SHELL: return TOPS_(h, secs)
+    if h != SHELL:
+        new = h not in S.TOPS; t = TOPS_(h, secs)
+        if new and t and (s := win(h)) and s.kind == 'window' and S.ROLE.get((S.ask([(*t[0], S.ACC, 'GetRole', '', ())], secs)[0] or [0])[0]) == 'dialog': ASKING.add(h); SEEN[2] = None; [k.pop(h, None) for k in S.KNOWN if k is not S.TOPS]
+        return t
     if h not in S.TOPS:
         with S.line_open() as b: S.TOPS[h] = next(([k, win(h).pid, 0, 0] for a in S.programs(b, secs).get(win(h).pid, []) for r in b.ask([(*a, S.ACC, 'GetChildren', '', ())], secs) if r for k in map(tuple, r[0]) if k[1] != S.NONE), None)
     return [S.TOPS[h][0]] if S.TOPS[h] else S.TOPS.pop(h) or []
-def at(x, y, h): return None if h == SHELL else AT_(x, y, h)  # it names the first of its layers, which are all as large as the screen: nobody can tell then
+def at(x, y, h, raw=False): return None if h == SHELL else AT_(x, y, h, raw)  # it names the first of its layers, which are all as large as the screen: nobody can tell then
 @functools.cache
 def fills(p):  # the shift of what stands in an open menu of this process, by its first and its last entry: the menu is a window, and together they are as large as it is
     def how(off, r):
@@ -305,7 +325,7 @@ def fills(p):  # the shift of what stands in an open menu of this process, by it
     return how
 def heirs(e, kids, role=''):  # GTK 3 counts the entries of an open menu from a corner that nobody else knows
     p = S.PROGRAMS.get(e[0]); up = lambda: [(s.w, s.t) for s in stack() if s.kind == 'menu' and s.pid == p]; end = PRESSED[0] + .4
-    if role != 'menu' or not kids or S.gtk4(e) or not up() and (time.time() > end or not any(b and b[0][2] > 0 and b[0][0] > -20000 for b in S.ask([*map(S.lies, {kids[0], kids[len(kids) // 2], kids[-1]})]))): return HEIRS_(e, kids)
+    if role != 'menu' or not kids or S.gtk4(e) or S.of_qt(e) or not up() and (time.time() > end or not any(b and b[0][2] > 0 and b[0][0] > -20000 for b in S.ask([*map(S.lies, {kids[0], kids[len(kids) // 2], kids[-1]})]))): return HEIRS_(e, kids)
     while True:  # the program has it open and the desktop shows it a few hundredths of a second later, or the other way round
         me, *r = S.ask([*map(S.lies, (e, *kids))]); its = [(k, b[0]) for k, b in zip(kids, r) if b and b[0][2] > 0 and b[0][0] > -20000]
         if not its: return HEIRS_(e, kids)
