@@ -141,12 +141,15 @@ def way():
         return WAY[0]
 class Hands:  # mouse, keys, and what the person does with them
     def __init__(s, w):
-        w.hands = s; s.w, s.states, s.map, s.last, s.busy = w, {}, None, time.monotonic(), False; s.seat = w.bind('wl_seat', 5)[0]; s.keys = w.call(s.seat, 1, 'n', on=s.keyed); s.fake = w.bind('org_kde_kwin_fake_input', 6)
+        w.hands = s; s.w, s.states, s.map, s.last, s.busy = w, {}, None, time.monotonic(), False; s.began = s.last; s.seat = w.bind('wl_seat', 5)[0]; s.keys = w.call(s.seat, 1, 'n', on=s.keyed); s.fake = w.bind('org_kde_kwin_fake_input', 6)
         if s.fake: w.call(s.fake[0], 0, 'ss', 'pc', 'uses this computer for the person')
         if k := w.bind('org_kde_kwin_keystate', 5, lambda op, b, f: s.states.__setitem__(*struct.unpack('<II', b))): w.call(k[0], 0); s.states_ = k[0]
         if i := w.bind('ext_idle_notifier_v1', 2): s.busy = True; w.call(i[0], 2 if i[1] > 1 else 1, 'nuu', 50, s.seat, on=s.rests)
         w.sync()
-    def rests(s, op, body, fds): s.busy = op == 1; s.last = time.monotonic() - (0 if op == 1 else .05)  # 0: nothing for 50 ms, 1: something again. As long as it goes on there is no word of it
+    def rests(s, op, body, fds):  # 0: nothing for 50 ms, 1: something again. As long as it goes on there is no word of it
+        now = time.monotonic(); s.busy = op == 1
+        if s.busy: s.began = now
+        s.last = s.began if now - s.began < .5 else now - .05  # a KWin that is drawing tells of the end late: what was short counts from its beginning
     def keyed(s, op, body, fds):  # 0: the keyboard as it is now, with every sign on it
         if op: return
         f = fds.popleft(); n = struct.unpack('<II', body)[1]
@@ -227,7 +230,7 @@ def ask(word, sig='', *v, secs=3.0):
     if word == 'Look':
         r, h = order('Look', secs=secs), way().hands; r['front'] = number_of(r['front']); on = lambda k: h.states.get(k, 0)
         for d in r['windows']: d['h'], d['up'] = number_of(d['id']), number_of(d['up'])
-        return {**r, 'made': G.MADE, 'over': False, 'modal': 0, 'used': ['xkb', ''], 'keys': [], 'idle': 50 if h.busy else 1000 * (time.monotonic() - h.last), 'caps': on(0) == 2, 'mods': sum(b for k, b in ((5, 1), (4, 4), (3, 8), (6, 64)) if on(k) == 3)}
+        return {**r, 'made': G.MADE, 'over': False, 'modal': 0, 'used': ['xkb', ''], 'keys': [], 'idle': 50 if h.busy and time.monotonic() - h.began > .5 else 1000 * (time.monotonic() - h.last), 'caps': on(0) == 2, 'mods': sum(b for k, b in ((5, 1), (4, 4), (3, 8), (6, 64)) if on(k) == 3)}
     if word == 'Send': way().hands.send(json.loads(v[0])); return True
     if word == 'Text':  # signs that lie on no key
         h = way().hands
