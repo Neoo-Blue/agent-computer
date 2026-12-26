@@ -1,31 +1,27 @@
-# the copying drag on a Mac: does the pointer show that it will be a copy, and when? With a quiet machine and with a busy one
-import contextlib, ctypes as C, io, os, pathlib, shutil, subprocess, sys, time
+# the copying drag on a Mac, the first one of a Finder that has just been started: with the keys let go as before, and with them held until the drop has been taken
+import contextlib, io, os, pathlib, shutil, subprocess, sys, time
 os.environ['PC_ALONE'] = '1'
-import pc; H = pc.H; E = pc.E; S = H.S; SL = S.SL
+import pc; H = pc.H; E = pc.E; S = H.S
 def quiet(*a):
     f = io.StringIO()
     with contextlib.redirect_stdout(f):
         try: pc.main(list(a))
         except BaseException as x: print(type(x).__name__, str(x)[:200])
     return f.getvalue().replace('\n', ' / ')[:200]
-def look():  # how many green points the pointer has, and how large its picture is
-    me = SL.SLSMainConnectionID(); n = S.INT()
-    if SL.SLSGetGlobalCursorDataSize(me, C.byref(n)) or not 0 < n.value < 4_000_000: return None
-    b = (C.c_ubyte * n.value)(); row, depth, parts, bits = S.INT(), S.INT(), S.INT(), S.INT(); r, hot = S.Rect(), S.Point()
-    if SL.CGSGetGlobalCursorData(me, b, C.byref(n), C.byref(row), C.byref(r), C.byref(hot), C.byref(depth), C.byref(parts), C.byref(bits)): return None
-    raw = bytes(b); return sum(1 for i in range(0, len(raw) - 3, 4) if raw[i + 3] > 100 and (g := raw[i + 1]) > 110 and g > raw[i] * 1.5 and g > raw[i + 2] * 1.5), (int(r.w), int(r.h))
-SEEN = []; send_ = H.send
-def send(*a, **k):
-    r = send_(*a, **k); t = time.time(); x = look(); SEEN.append((round(t % 100, 3), x, round(time.time() - t, 3))); return r
-N = int(os.environ.get('N', 24))
-for busy in (0, 1, 2):
-    d = pathlib.Path('/tmp/md') / f'copy{busy}folder'; shutil.rmtree(d, True); (d / 'box').mkdir(parents=True); [(d / f'f{i:02}.txt').write_text(str(i)) for i in range(N)]; quiet('open', str(d)); time.sleep(1.5); load = [subprocess.Popen(['sh', '-c', 'while :; do :; done']) for _ in range(busy * os.cpu_count())]; bad = 0; print('#### busy', busy, 'the pointer now', look(), flush=True)
-    for i in range(N):
-        SEEN.clear(); H.send = send if i % 3 == 0 else send_; r = quiet('drag', d.name, f'f{i:02}.txt', 'box', 'ctrl'); H.send = send_; end = time.time() + 3; a, c = d / f'f{i:02}.txt', d / 'box' / f'f{i:02}.txt'
+shape_ = S.shape; N = int(os.environ.get('N', 12)); sums = {}
+for i in range(2 * N):
+    new = i % 2; subprocess.run(['killall', 'Finder'], capture_output=True); time.sleep(3)
+    d = pathlib.Path('/tmp/md') / f'first{i}folder'; shutil.rmtree(d, True); (d / 'box').mkdir(parents=True); [(d / f'f{j:02}.txt').write_text(str(j)) for j in range(6)]; quiet('open', str(d)); time.sleep(1.2)
+    S.shape = shape_ if new else lambda: (object(), 0, 0, 0); T = []; send_ = H.send
+    def send(*a, **k):
+        r = send_(*a, **k)
+        if 'button' in str(a) or 'key' in str(a): T.append((round(time.time() % 100, 3), str(a)[:70]))
+        return r
+    H.send = send
+    for j in range(3):
+        T.clear(); r = quiet('drag', d.name, f'f{j:02}.txt', 'box', 'ctrl'); a, c = d / f'f{j:02}.txt', d / 'box' / f'f{j:02}.txt'; end = time.time() + 3
         while not c.exists() and time.time() < end: time.sleep(.05)
-        time.sleep(.2); what = 'copied' if a.exists() and c.exists() else 'MOVED' if c.exists() else 'nothing'; bad += what != 'copied'; q = []
-        for t, x, s in SEEN:
-            if not q or q[-1][1] != x: q.append((t, x, s))
-        print('  ', i, what, '' if what == 'copied' else r[:120], 'pointer', q[:9], 'last', SEEN[-1:] , flush=True)
-        if 'finder "box"' in r or 'no open window' in r: quiet('open', str(d)); time.sleep(1.5)
-    print('#### busy', busy, 'of', N, bad, 'not copied', flush=True); [p.kill() for p in load]; quiet('close', d.name)
+        time.sleep(.3); what = 'copied' if a.exists() and c.exists() else 'MOVED' if c.exists() else 'nothing'; k = ('held on' if new else 'let go', 'first' if not j else 'later'); sums.setdefault(k, []).append(what); up = [t for t, s in T if 'button' in s and 'False' in s]; let = [t for t, s in T if 'key' in s and 'False' in s]
+        print(f'  {i:2} {k} {what}', '' if what == 'copied' else r[:160], 'the keys were held on for', round(let[-1] - up[-1], 3) if up and let else T, flush=True)
+    H.send = send_; S.shape = shape_; quiet('close', d.name)
+for k, v in sums.items(): print('####', k, len(v), 'drags:', {x: v.count(x) for x in set(v)}, flush=True)

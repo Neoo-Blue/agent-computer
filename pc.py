@@ -2626,6 +2626,12 @@ def stirred(w, was, most=.35):  # after a click at a place: did anything happen 
         except Fail: return ''
     return ', but nothing has changed in the window' + in_the_way(w)
 TWICE = [False]
+def chose_other(w, n):  # on Linux, after a click on a file: which other one is chosen now, and not this one? '' too where nothing tells what is chosen
+    end = time.time() + .4; its = lambda c: c.get('name') == n['name'] and 'selected' in (c.get('states') or [])
+    while not its(E.now(n['ref_id']) or {}):
+        if time.time() > end: t = [c for c in E.tree(w['hwnd'], full=True) if c['role'] in (*ROWS, 'cell') and c.get('name') and 'selected' in (c.get('states') or [])]; return '' if any(map(its, t)) or not t else t[0]['name']
+        time.sleep(.02)
+    return ''
 def this_row(w, n, rows, again):  # on a Mac, after a click on a row: is the one of that name chosen now? Its list may have been sifted in that very moment
     name = clean(n['name'])
     for i in range(3):
@@ -2770,6 +2776,9 @@ def press(verb, app, name, secs=3, held=''):  # HELD: ctrl, shift or both, as ct
                 if WORK.still(w) > .15 < time.time() - H.LAST[0] and there_are(COMING[1]) <= COMING[1]: E.act(n['ref_id'], 'press') if WIN else own_press(verb, w, n, more); r += ' (done once more: the program had only just come up)'; break  # elsewhere with the mouse again: some never tell what is chosen, and a file that is pressed is opened
                 nap(.02)
             PICKED[:] = w, n, time.time()
+        if r and not (WIN or MAC or menu or more) and verb == 'click' and n['role'] in (*ROWS, 'cell') and a_file(w, str(n.get('name') or '')) and chose_other(w, n):  # its list has moved under the click: once more, there where it is now
+            w, n = once_more(); own_press(verb, w, n, more)
+            if x := chose_other(w, n): raise Fail(f'"{n["name"]}" was clicked, but "{x}" is what is chosen now', sent=True)
         if r:
             for tries in range(4) if young_ and verb == 'click' else ():  # an entry of a menu that has only just come up. The menu goes away, or shows another one. What is read while it does so is not there any more. A panel that stays open is no menu: whoever presses there twice has done it twice
                 t1 = time.time(); end = t1 + (.7 if tries else .4); idle = 0
@@ -2802,9 +2811,9 @@ def press(verb, app, name, secs=3, held=''):  # HELD: ctrl, shift or both, as ct
                 trod(w, n, bool(menu), came)
             if verb == 'click' and LED[2]: fold_back(w, n['role'] in ('checkbox', 'radiobutton'))
             elif verb == 'click' and not menu and n['role'] in ('checkbox', 'switch', 'togglebutton') and not IN_PY[0] and not untold(n):  # one click switches it on, the next one off: it is told how it stands now
-                before_, end = {'checked', 'pressed', 'selected'} & set(n.get('states') or []), time.time() + .25
-                while (now_ := E.now(n['ref_id'])) and {'checked', 'pressed', 'selected'} & set(now_['states']) == before_ and time.time() < end: nap(.02, True)
-                if now_: r += f", it is {'on' if {'checked', 'pressed', 'selected'} & set(now_['states']) else 'off'} now"
+                before_, t1 = {'checked', 'pressed', 'selected'} & set(n.get('states') or []), time.time()
+                while (now_ := E.now(n['ref_id'])) and {'checked', 'pressed', 'selected'} & set(now_['states']) == before_ and (time.time() < t1 + .25 or not WIN and time.time() < t1 + 1.5 and there_are(COMING[1]) <= COMING[1]): nap(.02, True)  # a busy program says it late: told too early, a switch that has just been switched on was said to be off
+                if now_: on_ = {'checked', 'pressed', 'selected'} & set(now_['states']); r += f", it is {'on' if on_ else 'off'} now" if on_ != before_ else f", it is still {'on' if on_ else 'off'}"
             return r + says, 'button' if n['role'] == 'tab' and fixed_tab(w, n) else n['role']
     try: return act(cmd, ref_id=n['ref_id'], timeout_ms=2000 if n['role'] == 'link' else None) + says, n['role']  # a link that opens a new page is waited for as long as this
     except Fail as e:
@@ -4241,7 +4250,15 @@ def carried_over(app, a, other, b, held=''):  # drag and drop: something by its 
             if left >= right: H.lay(g['hwnd'], x + c - b_, y, b_, h_); H.lay(w['hwnd'], x, y, max(min(left, c // 2), 200), t)
             else: H.lay(g['hwnd'], x, y, b_, h_); H.lay(w['hwnd'], x + far_ + 60, y, max(right, 200), t)
             H.front(g['hwnd']); H.front(w['hwnd']); H.settle(.05, .8); w, p, n = place_of(app, a); g, q, m = goal(); H.front(w['hwnd'])
-    n and n.get('ref_id') or beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y'])); H.carry(w['hwnd'], p, g['hwnd'], q, 'right' if 'right' in held else 'left', hold); return 'ok (with the real mouse)' + aside_  # a control is known by its name, only a place has to be read
+    n and n.get('ref_id') or beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y'])); which = 'right' if 'right' in held else 'left'  # a control is known by its name, only a place has to be read
+    if WIN: H.carry(w['hwnd'], p, g['hwnd'], q, which, hold); return 'ok (with the real mouse)' + aside_
+    def along(): c = m and m.get('ref_id') and not m.get('hwnd') and E.now(m['ref_id']); r = c and c.get('name') == m.get('name') and 'offscreen' not in (c.get('states') or []) and c['bounds']; return (q[0] + int(r['x'] - m['bounds']['x']), q[1] + int(r['y'] - m['bounds']['y'])) if r and r['width'] else None
+    stood_ = stands(n) if n and n.get('ref_id') else None; had = {v['id'] for v in windows()}; H.carry(w['hwnd'], p, g['hwnd'], q, which, hold, along=along); end = time.time() + 2
+    if not stood_ or not m or 'ctrl' in hold or not {short(w), short(g)} <= set(getattr(H, 'FILES', ())) or not a_file(w, n['name']): return 'ok (with the real mouse)' + aside_
+    while not left_(n, stands(n), stood_) and there_are(had) <= had:  # what was moved is gone from its place when that is done
+        if time.time() > end: return f'ok (with the real mouse){aside_}, but "{n["name"]}" still stands where it was: look whether it has arrived'
+        time.sleep(.03)
+    return 'ok (with the real mouse)' + aside_
 def dragged(app, points):  # drag APP X,Y X,Y ..  drag APP FROM TO [ctrl]  drag APP FROM to APP2 [TO] [ctrl]
     a = [q if isinstance(q, str) else str(q) for q in points]; held = a.pop().lower() if len(a) > 2 and re.fullmatch(r'(ctrl|shift|alt|right)(\+(ctrl|shift|alt|right))*', a[-1].lower()) else ''
     g = window(a[a.index('to', 1) + 1] if 'to' in a[1:-1] else app) if NAT and a else {}
