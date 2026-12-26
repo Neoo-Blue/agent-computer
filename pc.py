@@ -1339,7 +1339,9 @@ def fold_back(w, open_=True):  # a menu that GTK 3 unfolds inside the window sta
     if not b: return
     H.settle(.05, .5); all_shut(w)
     if open_ and (c := E.now(b)) and 'checked' in c['states']: H.press(w['hwnd'], 'escape'); H.settle(.03, .3)
-    if f and (c := E.focused()) and E.same(c['ref_id'], b) and (f := E.now(f)): into(w, f)
+    if not (f and (c := E.focused()) and E.same(c['ref_id'], b) and (f := E.now(f))): return
+    try: into(w, f)
+    except Fail: pass  # what was asked for is done: a window comes up from it just now, and lies over the text
 def into(w, f):  # gives the cursor to a control. GTK 4 takes that from nobody outside: a text is clicked there, and its cursor put back to where it stood
     try: E.act(f['ref_id'], 'focus'); return
     except Fail: at = E.caret(f['ref_id']) if hasattr(E, 'caret') and f['role'] in FIELDS else None

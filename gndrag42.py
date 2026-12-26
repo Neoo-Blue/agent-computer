@@ -35,13 +35,13 @@ def carry(h, a, g, b, *k, **kk):
     told('carry', a, '->', b, k, 'cells', cells(h)[:5]); r = carry_(h, a, g, b, *k, **kk); told('carried', r, 'cells', cells(h)[:5]); return r
 H.carry = carry; good = all_ = 0
 for i in range(3):
-    shutil.rmtree(f, True); (f / 'box').mkdir(parents=True); [(f / n).write_text(n) for n in (*(f'f{i:03}.txt' for i in range(300)), 'f777.txt.bak', LONG)]; quiet('open', str(f)); time.sleep(.6)
+    shutil.rmtree(f, True); (f / 'box').mkdir(parents=True); (f / 'zz').mkdir(); [(f / n).write_text(n) for n in (*(f'f{i:03}.txt' for i in range(300)), 'f777.txt.bak', LONG)]; quiet('open', str(f)); time.sleep(.6)
     if not i: quiet('key', W, 'ctrl+1'); time.sleep(1.2)
-    out('##### window', i); inside = lambda: sorted(x.name for x in (f / 'box').iterdir()); h = pc.window(W)['hwnd']; out('cells', cells(h)[:4])
-    for n in ('f002.txt', 'f003.txt', 'f004.txt', 'f005.txt', 'f012.txt', 'f013.txt', 'f014.txt', 'f015.txt'):
-        a = quiet('click', W, 'f199.txt'); T0[0] = t = time.time(); LOG.clear(); r = quiet('drag', W, n, 'box'); s = time.time() - t; end = time.time() + 2.5
+    out('##### window', i); inside = lambda: sorted(x.name for d in ('box', 'zz') for x in (f / d).iterdir()); h = pc.window(W)['hwnd']; out('cells', cells(h)[:4])
+    for n, to in (('f002.txt', 'box'), ('f003.txt', 'box'), ('f004.txt', 'box'), ('f005.txt', 'box'), ('f298.txt', 'zz'), ('f297.txt', 'zz'), ('f296.txt', 'zz'), ('f295.txt', 'zz')):
+        a = quiet('click', W, 'f199.txt' if to == 'box' else 'f101.txt'); T0[0] = t = time.time(); LOG.clear(); r = quiet('drag', W, n, to); s = time.time() - t; end = time.time() + 2.5
         while time.time() < end and n not in inside(): time.sleep(.05)
-        ok = n in inside() and not (f / n).exists(); all_ += 1; good += ok; out('ok ' if ok else 'BAD', f'{n} {s:.2f} s', r[:170], '' if ok else inside())
+        ok = n in inside() and not (f / n).exists(); all_ += 1; good += ok; out('ok ' if ok else 'BAD', f'{n} to {to} {s:.2f} s', r[:170], '' if ok else inside())
         if not ok: [out(*l) for l in LOG]; out('   now', cells(h)[:8], 'where', S.pointer()); out('   shot', quiet('shot', W)); quiet('key', W, 'escape')
     quiet('close', W); time.sleep(.5)
 out(f'{good} of {all_}')
