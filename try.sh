@@ -8,4 +8,5 @@ echo "== basics"; defaults write com.apple.dock autohide -bool false; killall Do
 echo "== jobs"; lim 420 python -u test/jobs_mac.py 2>&1 | cut -c1-600
 one test_steps 320
 for t in rules read inside own awake live save behind; do one test_$t 120; done
+echo "== explanations"; for p in TextEdit Finder Preview Safari; do lim 60 python -u tipsall.py . $p 3 2>&1 | cut -c1-420; done
 echo "== drags in the list view"; lim 200 python -u dragl.py 2>&1 | cut -c1-400

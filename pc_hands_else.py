@@ -22,6 +22,8 @@ class U:
     @staticmethod
     def GetWindow(h, what): return S.owner(h) if what == 4 else 0
     @staticmethod
+    def GetShellWindow(): return next((s.h for s in S.stack() if s.kind in ('desktop', 'dock')), 0)
+    @staticmethod
     def GetWindowLongW(h, what):  # only what pc looks at: has it a title bar, can it be made as large as the screen, is it a tool
         s = S.win(h)
         if not s: return 0
@@ -346,19 +348,34 @@ def paints(h):  # tells it nothing of its controls? Then it may be a game, which
         except (OSError, EOFError, TimeoutError): v = True
         PAINTS[h] = v, time.monotonic() + (3 if v else 600)
     return PAINTS[h][0]
+def ripen(h):  # behind a name that was typed a program looks first whether it will do. Until then the button that return presses is switched off, and the key would be lost
+    if hasattr(S, 'ripe') and (s := S.win(h)) and s.kind == 'dialog':
+        while time.monotonic() - S.SENT[0] < .8:
+            try:
+                if S.ripe(h) is not False: return
+            except OSError: pass  # it is busy with just that
+            time.sleep(.02)
 def press(h, c, mine=False):  # mine: a window that came up during the work, so it may be closed
     h = front(h); q = combo(c)
     if q is None: return False
     if among(c, NEVER) or not mine and among(c, AWAY): raise Fail(f'{c} is not pressed: it would close this window or leave it' + (', and it was open before the work began' if among(c, {'alt+f4', 'cmd+q'}) else ''), 'POLICY_DENIED')
     m, v = q
     if (m or re.fullmatch(r'f\d\d?|del(ete)?', c.lower())) and (s := S.win(h)) and s.app in FILES: time.sleep(max(0, S.SENT[0] + .13 - time.monotonic()))  # what can be done with marked files is switched on a tenth of a second after the marking: GNOME's Files, and those made from it
+    to = c.lower() in ('return', 'enter') and (ripen(h) or only_shown(h))
     if re.fullmatch(r'(ctrl|cmd|command|control)\+(shift\+)?(c|x|insert)', c.lower()): COPIED[:] = S.number(), time.monotonic()
     if not m and paints(h): shut(h); send(*loose(), key(v, 0)); time.sleep(.035); send(key(v, 1)); return True
     m and shut(h); send(*loose(), *[key(x, 0) for x in m], key(v, 0), key(v, 1))
     if m:
         try: time.sleep(.012); taken(h)  # a person holds them a little longer than the key, and some programs look only then
         finally: send(*[key(x, 1) for x in reversed(m)])
+    end = time.monotonic() + 2.5
+    while to and time.monotonic() < end:  # and once more, as soon as it is marked
+        if (n := to[1]() or {}).get('hwnd') == h and n['role'] != 'textfield' and re.fullmatch(re.escape(to[0]) + r'(\. \S+)?', str(n.get('name') or '')): send(key(v, 0), key(v, 1)); break  # its list says "a.txt. File"
+        time.sleep(.03)
     return True
+def only_shown(h):  # since GNOME 47 the window in which a program asks for a file is that of GNOME's Files. A path typed there and the return key only go to that file and mark it. Its name, when such a path stands in the field, and what tells where the cursor is
+    if MAC or not (s := S.win(h)) or s.app != 'nautilus' or s.kind != 'dialog': return None
+    import pc_eyes_else as E; n = E.focused() or {}; f = os.path.expanduser(str(n.get('value') or '')); return (os.path.basename(f), E.focused) if n.get('role') == 'textfield' and f[:1] == '/' and os.path.isfile(f) else None
 
 # ---- text
 SHUT, LOOKED = {}, [None, 0.0]  # window -> (what opens its input method again, for whom it is shut); and what was last looked at, and when
@@ -373,22 +390,42 @@ def opened(of=None, to=None):  # everything as it was before. OF: only what was 
         if to is not None: SHUT[g] = back, to; continue
         SHUT.pop(g, None); LOOKED[0] = None; taken(g, .1); back()
 SLOW = ('java', 'sun-awt')  # these look up a typed sign later, when the next one may already lie in its place
-def insert(h, text):  # straight into an ordinary text field: only Windows has such. On a Mac a whole path to save under: to its folder first, through the little window that cmd+shift+g opens, then the name alone. Typed, the first "/" opens that window and the next signs are lost; pasted or set, the folder stays the old one
-    e = MAC and re.match(r'[~/].*/.', text) and '\n' not in text and S.for_name(); folder, name = os.path.split(os.path.expanduser(text)); g = [None, 0]
-    if not e: return None
+def insert(h, text):  # straight into an ordinary text field: only Windows has such. Here a whole path to save under, where the field takes only a name: to its folder first, then the name alone. On a Mac through the little window that cmd+shift+g opens: typed, the first "/" opens that window and the next signs are lost; pasted or set, the folder stays the old one
+    path = re.match(r'[~/].*/.', text) and '\n' not in text; e = path and hasattr(S, 'for_name') and S.for_name(); opens = MAC and path and not e and S.opening(h) is not None; whole = os.path.expanduser(text); folder, name = os.path.split(whole.rstrip('/')); g = [None, 0]
+    if not e and not opens: return None
     if not os.path.isdir(folder): raise Fail(f'nothing was typed: there is no folder {folder}')
+    if opens:
+        if not os.path.exists(whole): raise Fail(f'nothing was typed: there is no "{name}" in {folder}')
+        folder = whole  # the window for opening takes all of it the same way, and chooses the file
     def soon(f, secs):
         end = time.monotonic() + secs
         while not (r := f()) and time.monotonic() < end: time.sleep(.03)
         return r
+    if not MAC:  # the window of GNOME's Files. The name goes in first, for its field is shut as soon as the cursor leaves it. The folder is there when the bar above the files shows something else than before: another way to it, and a way back
+        import pc_eyes_else as E; its = lambda: [(n['role'], n['name'], 'disabled' in n['states'], n['bounds']['y'], n['ref_id']) for n in E.tree(h) if n['role'] in ('button', 'textfield')]; above = lambda ns: [n[:3] for n in ns if n[3] < low]
+        S.act(e, 'set', name); was = its(); f = None
+        for _ in range(3):
+            press(h, 'ctrl+l')
+            if f := soon(lambda: (k := S.focused()[0]) and k != e and S.in_line() and k, 1): break
+        if not f: raise Fail('nothing was typed: the field for a folder has not come up', sent=True)
+        b = S.box(f, S.shift(h)); low = b[1] + b[3]
+        if S.text(f) != folder:
+            if not S.act(f, 'set', folder) or not soon(lambda: S.text(f) == folder, .5): raise Fail(f'the field for a folder did not take {folder}', sent=True)
+            press(h, 'return')
+            if not soon(lambda: (now := above(its())) != above(was) and not any(n[0] == 'textfield' for n in now), 6): raise Fail(f'it did not go to the folder {folder}: look where it stands', sent=True)
+        if not (n := next((n for n in its() if n[0] == 'button' and n[1] == name and n[3] > low), None)) or not E.act(n[4], 'press') or not soon(S.for_name, 1.5): raise Fail(f'it went to the folder {folder}, but the cursor did not come back to the name', sent=True)  # a button that is called like the file unfolds its field again
+        return True
     def came(): g[:] = S.focused(); return g[0] and g[0] != e and g[1] != h
     def there(k): soon(lambda: not stuck(g[1]), 8); press(g[1], k)  # it looks through the disk while the folder is written, and a slow Mac has no answer in that time
     for _ in range(3):  # Preview loses it for a moment after the kind of file was chosen
         press(h, 'cmd+shift+g')
-        if soon(came, 1.2) or S.for_name() != e: break
+        if soon(came, 1.2) or not opens and S.for_name() != e: break
     if not soon(came, 2): raise Fail('nothing was typed: the window that asks for a folder has not come up', sent=True)
     if S.text(g[0]) != folder and not (S.act(g[0], 'set', folder) and soon(lambda: S.text(g[0]) == folder, .5)): there('cmd+a'); paste(g[1], folder, lambda: S.text(g[0]) == folder); time.sleep(.2)  # it opens with the last folder in it. Pasted over the same one, it had arrived at once by all signs, the old clipboard came back, and that was what got pasted
     there('return')
+    if opens:
+        if not soon(lambda: not S.there(g[1]) and S.opening(h, name), 4): raise Fail(f'it did not go to {whole}: look where it stands', sent=True)
+        return True
     if not soon(lambda: not S.there(g[1]) and S.saves_in(e, folder), 4): raise Fail(f'it did not go to the folder {folder}: look where it stands', sent=True)
     if not S.act(e, 'set', name) or not soon(lambda: S.text(e) in (name, os.path.splitext(name)[0]), 1): raise Fail(f'it went to the folder {folder}, but did not take the name', sent=True)
     return True
@@ -399,13 +436,29 @@ def holds(h): return None
 def many_lines(h): return False
 def chars(h, text): signs(h, text); return True
 def corrects(): return getattr(S, 'corrects', bool)()  # does the system correct what is typed where the cursor is? Then it is pasted
+def unfolds(h, text, look):  # in a list of files the first sign unfolds a field, for a path or a search. What comes before that is drawn is swallowed. So many signs were typed
+    path = text[:1] in ('/', '~')
+    if not hasattr(S, 'in_line') or not path and (len(text) < 2 or getattr(S.win(h), 'kind', '') != 'dialog'): return 0
+    try:
+        if S.in_line() is not False: return 0
+        back = path and S.to_files(h)
+    except OSError: return 0
+    for _ in range(1 + bool(back)):  # the first one may only have led back to the folder
+        S.write(text[0], 0, look, lambda: taken(h, 2)); end = time.monotonic() + .4
+        while time.monotonic() < end:
+            try:
+                if S.in_line() is not False: return 0 if back and (f := S.focused()[0]) and not S.text(f) else 1  # and then the field may be empty
+            except OSError: pass  # it is busy with just that
+            time.sleep(.01)
+    return 1
 def signs(h, text, gap=0):  # typed as signs, not as keys: the same on every keyboard and with every input method
     text = text.replace('\r\n', '\n')
     def look(n):
         if not is_front(h): raise Fail(f'another window came to the front after {n} of {len(text)} signs', 'NOT_IN_FRONT', n > 0)
     if locked(): raise Fail('nothing was typed: the screen is locked', 'PERM_DENIED')
+    if insert(h, text): return
     look(0); shut(h); send(*loose())
-    try: S.write(text, gap, look, lambda: taken(h, 2))
+    try: S.write(text[unfolds(h, text, look):], gap, look, lambda: taken(h, 2))
     finally: OURS[0] = time.monotonic(); LAST[0] = time.time()
 def struck(h, text, gap=.012):  # typed as a person does it, key by key, for programs that look at the keyboard itself and take no signs. False: one of them is on no key of this keyboard, and nothing was typed
     h = front(h); rows = []; caps = S.capsed(); more = S.code('altgr')
@@ -523,8 +576,10 @@ def picture(h=None):  # (width, height, bytes as BGRX) of a window, also when it
     if not p: raise Fail('that window gives no picture of itself', 'ACTION_FAILED')
     return p
 EYE = [None, 0, 0, False]
+Lies = collections.namedtuple('Lies', 'at')
 class Camera:  # the same as the one of pc_live.py for Windows, made of pictures of the screen: when one came there is when it was first seen
     def __init__(s): s.last = {}; s.used = 0
+    def screen(s, x, y): return Lies(next((b for b in S.screens() if b[0] <= x < b[0] + b[2] and b[1] <= y < b[1] + b[3]), S.screen()))  # where the one with this point lies: left, top, width, height
     def take(s, x, y, w, h, after=None, secs=0.0, level=0):
         s.used = time.perf_counter(); end = s.used + secs; k = x, y, w, h, level
         while True:

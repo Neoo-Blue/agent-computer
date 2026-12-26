@@ -93,7 +93,7 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
         deeper = []; open_ = [n['bounds'] for n, _ in r if n and n['cls'] == '28' and 'offscreen' not in n['states']]
         for e, (n, kids) in zip(level, r):
             if not n or n['cls'] == '28' and 'offscreen' in n['states'] and n['bounds'] in open_: continue  # a tab of Firefox behind the one that is open: it lies in the same place
-            lists = isinstance(menus, list) and n['role'] in ('document', 'table', 'list', 'listbox', 'tree', 'canvas', 'textfield', 'combobox', 'dialog') and e not in tops  # no menu bar in there
+            lists = isinstance(menus, list) and n['role'] in ('document', 'table', 'list', 'listbox', 'tree', 'canvas', 'textfield', 'dialog') and e not in tops  # no menu bar in there. But the open list of a page in Firefox hangs below a combobox
             if n.pop('long', False): out.long += e,; kids = [] if lists or 'offscreen' in n['states'] else S.in_sight(e, off, min(.8, max(.1, end - time.monotonic())))  # of thousands only those that can be seen. GIMP needs a second to tell the 2127 of a list that nobody sees
             if n['role'] == 'combobox' and hasattr(S, 'SHELL') and S.kit(h) == 'Gecko': drops.update(kids)
             if n['role'] in ('menu', 'menuitem') and e not in tops and e not in drops and (not menus or isinstance(menus, list) and not {'selected', 'expanded', 'focused'} & {*n['states']} and not any(_opened_by(n['bounds'], b) for b in menus)): kids = []
@@ -202,6 +202,7 @@ def _opened_by(b, m):  # does the open menu M hang on this word or entry, or is 
 def _menu(h, s, limit, end, full):  # a menu tells its entries as part of the window it belongs to: those that lie where it lies
     tops = S.tops(h)
     if tops: four = hasattr(S, 'gtk4') and S.gtk4(tops[0]); return _walk(tops, h, limit, end, full, menus=True, keep=lambda n: n['role'] != 'window' and not (four and 'offscreen' in n['states']))  # GTK 4 tells of all its pages
+    if _hint(s): return Nodes()  # it has no entries
     out = Nodes(); l, t, r, u = s.x - 2, s.y - 2, s.x + s.w + 2, s.y + s.t + 2; lies = lambda n: (b := n['bounds'])['width'] > 0 and l <= b['x'] and t <= b['y'] and b['x'] + b['width'] <= r and b['y'] + b['height'] <= u
     own = S.owner(h); all_ = [v for v in S.stack() if v.pid == s.pid and v.kind in ('window', 'dialog', 'tool')]; all_ = [v for v in all_ if v.h == own] or all_
     boxes = [v.box for v in S.stack() if v.pid == s.pid and v.kind == 'menu']
@@ -212,6 +213,7 @@ def _menu(h, s, limit, end, full):  # a menu tells its entries as part of the wi
                 if n['role'] in ('menu', 'menuitem') or lies(n) and n['bounds']['width'] * n['bounds']['height'] > .5 * s.w * s.t: return True
         a = [i for i, n in enumerate(ns) if n['role'] in roles and lies(n) and (n['role'] == 'menu' or hangs(n))]; new = {i: j for j, i in enumerate(a)}; r = Nodes(ns[i] for i in a); r.cut, r.long = ns.cut, ns.long
         for n in r:
+            n['states'] = [q for q in n['states'] if q != 'offscreen']  # it lies on a menu that hangs open: seen, whatever its program says. GTK 2 calls every entry hidden
             while n['up'] is not None and n['up'] not in new: n['up'] = ns[n['up']]['up']
             n['up'] = new.get(n['up']); n['depth'] = 0 if n['up'] is None else r[n['up']]['depth'] + 1
         return r
@@ -396,6 +398,9 @@ def at(x, y, aid=None, secs=1.0):  # the control under a point of the screen, wi
             e = S.parent(e)
     try: return asked(work)
     except Eyes: return None
+def explains(ref_id):  # what comes up when the pointer rests on it, told by its program: nobody has to wait for that, nor to read it from the screen. '' when it does not tell it
+    try: return asked(S.explains, _find(ref_id)[0])
+    except Eyes: return ''
 def now(ref_id, secs=1.0):  # how a control is at this moment, without looking for it again. None when it is gone
     try: e, h = _find(ref_id); return asked(_node, e, h, False, secs)
     except Eyes: return None
