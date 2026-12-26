@@ -1,0 +1,3 @@
+#!/bin/bash
+# the shell of the agent stands on another computer: what it wants to run there is what stands behind eval. The rest (snapshots, the folder it is in) stays here
+exec /usr/bin/python3 -I "$(dirname "$0")/shell_far.py" "$1"

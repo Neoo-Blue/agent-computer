@@ -44,11 +44,11 @@ def standin(c):  # what a stand-in says goes to the other end, and what comes fr
     except (OSError, ValueError): pass
     L.send({'id': i, 'gone': 1}); note(i, 'has gone'); C.pop(i, None); c.close()
 def door():
-    s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(('127.0.0.1', PORT)); s.listen(20)
+    s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind((os.environ.get('FAR_BIND', '127.0.0.1'), PORT)); s.listen(20)
     while True: threading.Thread(target=standin, args=(s.accept()[0],), daemon=True).start()
 async def main():
     L.loop = asyncio.get_running_loop(); L.wake = asyncio.Event(); threading.Thread(target=door, daemon=True).start(); note('stands')
-    while not os.path.exists(r'C:\exam\done'):
+    while not os.path.exists(r'C:\exam\done' if WIN else '/tmp/exam-done'):
         try:
             async with websockets.connect(os.environ['EXAM_DOOR'], max_size=2 ** 25, compression=None, ping_interval=15, ping_timeout=40, open_timeout=20) as ws:
                 word = json.loads(await ws.recv()).get('word', '')

@@ -1,0 +1,9 @@
+SHA-256 of what the exam is made of, published before the first run that counts. jobs.py itself follows with the results.
+
+2f97d2de98fc4e512cfd347644a2ad5347e99c304994621374adb352b39f1282  jobs.py
+b620d306caa299e54cc4a76b7d5638783fe441188c9255c19c36ede531bb6245  exam.py
+c9e38d0295f717d284652fbfab0c5554a4e5af9d87c066752f14f2f51004b609  count.py
+e0555563803ede22127e0bd041c3e4e6f1b5cf7b9f5653dbbe7fd7bf83e34999  BRIEF.md
+4e9e594b9632f1a0e41921deb793b7a42b4f2046a3b1226c4cda771f1da845b6  about.txt
+f16861295002736bd20c61b1e73b59fdb04fc9596b72c727bb301b83fa90f9ce  near.py
+3e3249b15f158f6cba16baa41c61a93bd331ab1bff44a71bf9158fd888a1a04f  standin.py

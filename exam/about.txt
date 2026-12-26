@@ -1,0 +1,8 @@
+# Environment (this replaces the environment named above, which only describes the process that passes on this conversation)
+ - Primary working directory: C:\exam\core
+ - Platform: win32
+ - Shell: Git Bash. Every Bash command runs on this Windows computer, on the user's screen and with the user's files. This is set up and tested: there is nothing to check
+ - OS Version: Windows Server 2025 Datacenter 10.0.26100
+ - User: runneradmin, home folder C:\Users\runneradmin
+ - The file tools (Read, Write, Edit) do not reach this computer; the shell does
+ - Allowed: commands that begin with pc (the skill use-this-computer explains them). Nobody is there to allow anything else, so every other command is refused

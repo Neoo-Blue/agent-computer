@@ -1,14 +1,16 @@
 """Stands in for Claude Code on a computer where nobody is signed in: it hands on what it is told, and says what comes back. Two calls are known: the one of the new core (questions and answers as JSON lines, no
 tools) and the one of the old way (one sentence for an agent that may use pc)."""
-import json, os, socket, sys, threading
+import json, os, pathlib, socket, sys, threading
 def main():
     a = sys.argv[1:]; get = lambda n: a[a.index(n) + 1] if n in a else ''
-    s = socket.create_connection(('127.0.0.1', int(os.environ.get('FAR_PORT', '8766')))); s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1); lock = threading.Lock()
+    s = socket.create_connection((os.environ.get('FAR_HOST', '127.0.0.1'), int(os.environ.get('FAR_PORT', '8766')))); s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1); lock = threading.Lock()
     def say(d):
         with lock: s.sendall((json.dumps(d) + '\n').encode())
     if '--version' in a: print('2.1.358 (Claude Code)'); return
     if '--input-format' in a: say({'think': {'model': get('--model'), 'effort': get('--effort'), 'guide': open(get('--system-prompt-file'), encoding='utf-8').read()}})
-    else: say({'agent': {'sentence': get('-p'), 'model': get('--model'), 'effort': get('--effort')}})
+    else:  # the guide as it stands on this computer now: the installed pc writes into it what it has learned
+        d = pathlib.Path.home() / '.claude/skills/use-this-computer'
+        say({'agent': {'sentence': get('-p'), 'model': get('--model'), 'effort': get('--effort'), 'guide': {f.relative_to(d).as_posix(): f.read_bytes().decode('utf-8') for f in d.rglob('*') if f.is_file()}}})
     def up():
         for l in sys.stdin.buffer: say({'in': l.decode('utf-8')})
         say({'eof': 1})
