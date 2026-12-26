@@ -113,14 +113,15 @@ class Asks:
             return [('Delete ' + (all_[0].name if len(all_) < 2 else f'{len(all_)} at once, "{all_[0].name}" is one of them'), 'button')] if all_ else []   # who says yes to one has not said yes to forty
         if c and c.role in (*PRESSED, 'text', 'picture') and not held: return [] if c.role == 'box' and c.on else [(c.name, c.role)]
         if last == 'space' or held == ['shift']: return []
+        z = s.P.unit(r)
+        if not held and w.kind != 'dialog' and (not c or c.role == 'cell' or c.box[3] > 130 * z and c.role in ('field', 'document') or SEEKS.search(f'{c.name} {c.value}')): return []   # there it only makes a new line, goes on to the next cell, or looks for something
         try: all_ = [t for n in s.E.kind(r['hwnd']) if n.get('name') and not {'disabled', 'offscreen'} & set(n.get('states') or []) and (t := s.thing(n)) and (s.P.risk(r, t.name) or s.grants(t.name))]
         except (s.E.Eyes, s.P.Fail): all_ = []
-        gap = lambda t: (max(t.box[0] - c.box[0] - c.box[2], c.box[0] - t.box[0] - t.box[2], 0), max(t.box[1] - c.box[1] - c.box[3], 0)); z = s.P.unit(r)
+        gap = lambda t: (max(t.box[0] - c.box[0] - c.box[2], c.box[0] - t.box[0] - t.box[2], 0), max(t.box[1] - c.box[1] - c.box[3], 0))
         if alt: all_ = [t for t in all_ if t.name[:1].lower() == last]
         elif not held and r.get('cls') == '#32770' and (d := s.H.ask(r['hwnd'], 0x400, ms=300) or 0) >> 16 == 0x534B: return [(s.H.title(s.H.U.GetDlgItem(r['hwnd'], d & 0xffff) or 0).replace('&', ''), 'button')]   # a dialog of Windows itself says which button return presses
         elif not held and w.kind != 'dialog':
             box = lambda: any(s.within(c.box, b[0]) for b in s.boxes.get(w.id, ())) and s.question(w, c.name, lambda: [c, *there])   # is it a line in a question that is drawn into the page?
-            if not c or c.box[3] > 130 * z and c.role in ('field', 'document') or SEEKS.search(f'{c.name} {c.value}'): return []
             all_ = [t for t in all_ if gap(t)[0] < 260 * z and gap(t)[1] < 100 * z and t.box[0] > c.box[0] - 20 * z and t.box[1] + t.box[3] > c.box[1]]; there = things() if any(THROWS.search(t.name) for t in all_) else ()
             return [(t.name, 'button') for t in all_ if not THROWS.search(t.name) or THROWS.search(box() or '')]
         about = s.raw[w.id]['title'] + ' '.join(t.name for t in things() if t.role == 'text') if w.kind == 'dialog' and any(THROWS.search(t.name) for t in all_) else ''
