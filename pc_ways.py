@@ -14,6 +14,12 @@ STEPS, JOBS, LINES = 400, 40, 60    # so much is kept of one program, and so man
 MOVES = 'left|right|up|down|home|end|pageup|pagedown|backspace|delete|space'
 SECRET = re.compile(r'passw|kennwort|passwort|mot de passe|contrase|senha|parola|\bpin\b|密码|口令|パスワード|암호|пароль', re.I)
 
+def secrets(job):
+    """What the job itself calls a password: what stands behind that word and a sign (password: x), and without a sign only what is no plain word (password blue-7, not password manager). It is told and kept nowhere, whether it ever gets into a field or not."""
+    out = set()
+    for m in re.finditer(rf'(?:{SECRET.pattern})\w*(\s*(?:[:=：是为為]|\b(?:is|ist|lautet|est|es)\b)\s*|\s*(?=["“„«])|\s+|(?<=[\u4e00-\u9fff])(?=[!-~]))(?:["“„«]([^"“”»]+)|(\S+))', job, re.I):
+        w = m[2] or re.split(r'[，。；、]', m[3])[0].rstrip('.,;:!?)'); out |= {w} if m[2] or m[1].strip() or re.search(r'[\W\d_]', w) else set()
+    return out
 def form(title, kind='window'):
     """What stays of a title when the document in it is another one: the part behind the last dash of a window, the words of a dialog without its numbers and names of files."""
     t = re.sub(r'^[*\u25cf\u2022\s]+', '', title or ''); t = re.split(r'\s[-\u2013\u2014|]\s', t)[-1] if kind == 'window' else t

@@ -14,9 +14,11 @@ REFUSES = re.compile(r'\b(don.?t|do not|not|never|no|without|cancel|nicht|nie|ke
 AFTER = re.compile(r'\s*(しない|しません|하지|안| cent(er|re)\b)', re.I)                         # where the no stands behind the word. And a Trust Center is a place
 AGREES = re.compile(r'(i )?(accept|agree|run|enable|turn on)\b|akzeptieren|zustimmen|ausführen|accepter|exécuter|aceptar|ejecutar|accett|esegui|aceitar|executar|принять|запустить|同意|接受|运行|執行|実行|동의|수락|실행', re.I)   # beside the plain ones of pc (yes, ok, continue)
 THROWS = re.compile(r'delet|remov|eras|uninstall|empty|lösch|entfern|deinstall|supprim|effac|désinstall|elimin|borrar|quitar|desinstal|exclu|apag|rimuov|cancell|disinstall|удал|очист|删除|刪除|移除|清空|卸载|削除|삭제|제거', re.I)   # what takes something away
+ALSO = re.compile(r'\b(move to (the )?(trash|(recycle )?bin)|place (a |my |your )?bid|deinstallieren|désinstaller|desinstalar|disinstalla|papierkorb leeren|in den papierkorb|(vider|vers|à) la corbeille|(vaciar|a) la papelera|svuota (il )?cestino|veröffentlichen|kostenpflichtig \w+en|zur kasse|abonnieren|abbestellen)\b|^(beitrag |jetzt )?posten$|(移|放|扔|丢)\S{0,3}(回收站|废纸篓|垃圾桶|垃圾箱)|提交订单|提交訂單|去结算|去結算|立即抢购|(?<!已)发表|(?<!已)發表|^(立即)?(订阅|訂閱)$', re.I)   # the same as the words of pc, where it knows them only in another language
+TELLS = re.compile(r'(how|why|what|when|where|wie|warum|wann|comment|pourquoi|cómo|come|perché|как|почему)\b|如何|怎么|怎樣|怎样|为什么|為什麼', re.I)   # it explains something
 SEEKS = re.compile(r'search|find|filter|such|recherch|busc|cerca|поиск|搜|查找|検索|검색', re.I)
 RUNS = re.compile(r'\.(exe|com|scr|msi|msix|appx|bat|cmd|vbs|vbe|js|jse|wsf|hta|jar|pyw?)$', re.I)
-COMMAND = re.compile(r'(?<![\w.-])(rm|del|erase|rd|rmdir|unlink|shred|format|mkfs\S*|dd|shutdown|clear-\w+|remove-\w+|uninstall-\w+|send-\w+|stop-\w+|iex|invoke-expression|runas|sudo|push|publish|install|uninstall)(?![\w.-])|/quiet\b|\|\s*(ba|z)?sh\b', re.I)   # what deletes, sends or installs when it is a command
+COMMAND = re.compile(r'(?<![\w.\\-])(rm|del|delete|remove|purge|prune|upgrade|msiexec|add-appx\w*|erase|rd|rmdir|unlink|shred|format|mkfs\S*|dd|shutdown|clear-(?!host\b)\w+|remove-\w+|uninstall-\w+|send-\w+|stop-\w+|iex|invoke-expression|runas|sudo|push|publish|install|uninstall)(?![\w.-])|/quiet\b|(?<!\S)--?delete\b|\bgit\s+clean\b|\bp?npm\s+i\b|\|\s*(ba|z)?sh\b', re.I)   # what deletes, sends or installs when it is a command
 
 class Asks:
     """A part of the World (pc_world), which has the windows, the eyes, the hands and pc."""
@@ -30,30 +32,37 @@ class Asks:
         there = things(); t = next((t for t in there if t.name == name), None); own = w.kind == 'dialog'
         box = (w.box, s.raw[w.id]['title']) if own else min((b for b in s.boxes.get(w.id, ()) if t and s.within(t.box, b[0])), key=lambda b: b[0][2] * b[0][3], default=None)
         return f'{box[1]} ' + ' '.join(t.name for t in there if t.role == 'text' and (own or s.within(t.box, box[0])))[:300] if box else ''
+    @staticmethod
+    def called(name, role):
+        """Is this only what something is called: a page of a window, a file, a message, a hit of a search? To open it does nothing of what its name says."""
+        return role == 'tab' or role in ('item', 'row', 'cell', 'link') and bool(TELLS.match(name)) or role in ('item', 'row', 'cell') and (len(name) > 40 or len(name.split()) > 5 or '@' not in name and bool(re.search(r'\w\.(?!(com|org|net|info|shop|store|app)$)[a-z]\w{1,4}$', name, re.I)))
+    def risk(s, r, name):
+        """What pays, buys, sends, publishes or deletes, by the words of pc and those that it lacks."""
+        return s.P.risk(r, name) or ALSO.search(r['title'] if s.P.clean(name) in s.P.PLAIN else name)
     def grants(s, name, asks='', role=''):
         """Does pressing this give a right away, or install something? By its own words, unless they refuse it or are only the title of something: a hit of a search, a file. And in a question that speaks of a right, by whatever agrees to it."""
         if 'cookie' in f'{name} {asks}'.lower(): return False
         m = GRANTS.search(name)
         if m and (REFUSES.search(name[:m.start()]) or AFTER.match(name, m.end())): return False
-        title = m and role in ('link', 'item', 'tab', 'row', 'cell', 'text', 'picture') and (m.start() > 0 or len(name.split()) > (6 if role in ('text', 'picture') else 3) or len(name) > 40)
+        title = m and s.called(name, role) or m and role in ('link', 'item', 'tab', 'row', 'cell', 'text', 'picture') and (m.start() > 0 or len(name.split()) > (6 if role in ('text', 'picture') else 3) or len(name) > 40)
         return bool(m and not title or asks and (s.P.clean(name) in s.P.PLAIN or AGREES.match(name)) and GRANTS.search(asks))
     def allowed(s, w, name, things=list, role=''):
         """'' when this may be pressed, else why not. A bare Yes or OK says nothing by itself: there the question counts that it answers."""
         P = s.P; name = name or ''; r = s.raw[w.id]; asks = s.question(w, name, things) if P.clean(name) in P.PLAIN or AGREES.match(name) else ''
         if asks: r = {**r, 'title': asks}
-        risk = P.risk(r, name)
+        risk = s.risk(r, name)
         if not risk and not s.grants(name, asks, role): return ''
         P.SENT[0] = True; this = P.short(r), plain(name), asks; t = time.perf_counter()   # from here on nothing is done a second time by itself
         if P.YOLO.exists() or s.yes and s.yes[0] == this and t - s.yes[1] < 60: return ''
         print(f'        (you are asked about "{name[:80]}")', flush=True)
         try:
             P.ONCE.clear(); P.wanted()
-            if risk: P.permit(r, name)
+            if P.risk(r, name) and risk: P.permit(r, name)
             else: s.want(f'The AI wants to press "{name[:80]}" in {P.short(r)}.\n\n{r["title"][:160]}', 'Just once', f'"{name}" was not pressed', w)
             s.yes = this, time.perf_counter()
         except P.Fail as e: return f'the person was asked about "{name}" and has not answered, so it was not done. Do not ask again: stop, and tell them what is ready' if getattr(P.ask, 'silent', False) else str(e)
         except Wrong as e: return str(e)
-        finally: s.asked += (d := time.perf_counter() - t) * (d > .5) * bool(risk)
+        finally: s.asked += (d := time.perf_counter() - t) * (d > .5) * bool(risk and P.risk(r, name))
         return ''
     def want(s, question, yes, instead, w=None):
         """A question of our own. Raises Wrong when the answer is no, or when there is none."""
@@ -91,7 +100,7 @@ class Asks:
         if o.do == 'double' and spot.role in ('item', 'row', 'cell'): s.may_run(spot.name)
         had, yes = set(), set()
         for n, role in names:
-            word = (m := P.risk(r, n)) and m[0].lower(); t = s.asked
+            word = (m := s.risk(r, n)) and m[0].lower(); t = s.asked
             if word and word in had: continue   # one question for one press
             if no := s.allowed(w, n, things, role): return no
             had.add(word)
@@ -115,7 +124,7 @@ class Asks:
         if last == 'space' or held == ['shift']: return []
         z = s.P.unit(r)
         if not held and w.kind != 'dialog' and (not c or c.role == 'cell' or c.box[3] > 130 * z and c.role in ('field', 'document') or SEEKS.search(f'{c.name} {c.value}')): return []   # there it only makes a new line, goes on to the next cell, or looks for something
-        try: all_ = [t for n in s.E.kind(r['hwnd']) if n.get('name') and not {'disabled', 'offscreen'} & set(n.get('states') or []) and (t := s.thing(n)) and (s.P.risk(r, t.name) or 'ctrl' not in held and s.grants(t.name))]   # ctrl and return send, they never install or allow anything
+        try: all_ = [t for n in s.E.kind(r['hwnd']) if n.get('name') and not {'disabled', 'offscreen'} & set(n.get('states') or []) and (t := s.thing(n)) and (s.risk(r, t.name) or 'ctrl' not in held and s.grants(t.name))]   # ctrl and return send, they never install or allow anything
         except (s.E.Eyes, s.P.Fail): all_ = []
         gap = lambda t: (max(t.box[0] - c.box[0] - c.box[2], c.box[0] - t.box[0] - t.box[2], 0), max(t.box[1] - c.box[1] - c.box[3], 0))
         if alt: all_ = [t for t in all_ if t.name[:1].lower() == last]
@@ -138,12 +147,12 @@ class Asks:
             if s.yes: return   # one key presses one thing: one question
     def alone(s, w, names):
         """For a small program: the first of these that the person would have to be asked about, '' when there is none."""
-        return '' if s.P.YOLO.exists() else next((n for n, role in names if s.P.risk(s.raw[w.id], n) or s.grants(n, '', role)), '')
+        return '' if s.P.YOLO.exists() else next((n for n, role in names if s.risk(s.raw[w.id], n) or s.grants(n, '', role)), '')
 
     def may_sign_in(s, w):
         """A password goes to a website only when the job names that site, or when the person says so: a page can look like any other one."""
-        page = s.pages.get(w.id) or ''; own = '.'.join(page.removeprefix('www.').split('.')[-2:]); name = own.split('.')[0]
-        if page and own.casefold() not in s.job.casefold() and not (len(name) > 3 and re.search(rf'(?<!\w){re.escape(name)}(?!\w)', s.job, re.I)): s.want(f'The AI wants to type a password on the website {page}, which your job does not name.', 'Just once', 'the password was not typed')
+        page = (s.pages.get(w.id) or '').casefold(); name = page.split('.')[-2:][0]; sites = [h.removeprefix('www.') for h in re.findall(r'(?<![\w-])(?:[\w-]+\.)+[^\W_]+', s.job.casefold())]   # login.bank.co.uk belongs to bank.co.uk, other.co.uk does not
+        if page and not any(page == h or page.endswith('.' + h) for h in sites) and not (len(name) > 3 and re.search(rf'(?<!\w){re.escape(name)}(?!\w)', s.job, re.I)): s.want(f'The AI wants to type a password on the website {page}, which your job does not name.', 'Just once', 'the password was not typed')
 
     # ---- programs and commands
     def may_run(s, what):

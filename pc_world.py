@@ -13,6 +13,7 @@ ROLES = {'button': 'button', 'menubutton': 'button', 'splitbutton': 'button', 's
          'column': 'column', 'document': 'document'}   # what the eyes call a thing, and what the model hears. All others only hold something
 
 class World(Asks):
+    put = None         # (kind, name) of what had the cursor when the last text was typed
     def __init__(s, P, job=''):
         s.P, s.E, s.H = P, P.E, P.H; s.job = job; s.raw = {}; s.pics = {}; s.load = {}; s.naps = {}; s.seen = None; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.boxes = {}; s.cost = {}; s.play = {}; s.due = {}; s.reel = None; s.read_ = {}
         s.H.EYE[1] = max(s.H.EYE[1], 9); s.H.hear(lambda: s.on[0] or any(j.alive for j in P.GOING)); s.before = {w['id'] for w in P.windows()}; s.work = {}; s.heard = time.monotonic(); s.went_on = True
@@ -94,7 +95,7 @@ class World(Asks):
             if q.box[2] <= 0 or q.box[3] <= 0 or q.box[0] >= X + W_ or q.box[1] >= Y + H_ or q.box[0] + q.box[2] <= X or q.box[1] + q.box[3] <= Y: continue
             if q.role == 'text' and holds and plain(q.name) in plain(holds.name) and s.within(q.box, holds.box): continue   # the words on a button, told once more
             if q.role == 'text' and out and out[-1].role == 'text' and abs(q.box[1] - out[-1].box[1]) < 5 and abs(q.box[3] - out[-1].box[3]) < 5 and -2 <= (gap := q.box[0] - out[-1].box[0] - out[-1].box[2]) < 1.2 * q.box[3] and len(out[-1].name) < 160:   # one line in several pieces: "Thank you, " and "Mira" and "!"
-                a = out[-1]; now = n.get('name') or ''; a.name = (a.name + (' ' if gap > .2 * q.box[3] or raw[-1:].isspace() or now[:1].isspace() else '') + q.name)[:200]; a.box = (a.box[0], min(a.box[1], q.box[1]), q.box[0] + q.box[2] - a.box[0], max(a.box[3], q.box[3])); a.ref = None; raw = now; continue
+                a = out[-1]; now = n.get('name') or ''; a.bits = (a.bits or [(a.name, a.box)]) + [(q.name, q.box)]; a.name = (a.name + (' ' if gap > .2 * q.box[3] or raw[-1:].isspace() or now[:1].isspace() else '') + q.name)[:200]; a.box = (a.box[0], min(a.box[1], q.box[1]), q.box[0] + q.box[2] - a.box[0], max(a.box[3], q.box[3])); a.ref = None; raw = now; continue
             if q.role != 'text' and q.name and q.role != 'document': holds = q
             raw = n.get('name') or ''; out.append(q)
         if words: out += s.written(w, out, words if isinstance(words, str) and w.kind != 'dialog' else None)
@@ -130,7 +131,7 @@ class World(Asks):
         except s.P.Fail: return []
         for q in lines:
             if q.get('part') or len(q['name'].strip()) < 1 or plain(q['name']) in names: continue
-            l, t, rr, b = q['box']; out.append(Thing('text', q['name'].strip()[:200], box=(int(X + l), int(Y + t), int(rr - l), int(b - t)), read=True))
+            l, t, rr, b = q['box']; out.append(Thing('text', q['name'].strip()[:200], box=(int(X + l), int(Y + t), int(rr - l), int(b - t)), read=True, bits=[(v, (int(X + x), int(Y + y), int(g), int(h))) for v, x, y, g, h in q.get('bits') or ()]))
         return out
     def blind(s, w, things):
         """Does the program tell so little of what it shows that one has to see it? By how much of its window is taken up by things that say what they are. A page that has nearly nothing in it draws everything itself."""
@@ -190,7 +191,7 @@ class World(Asks):
         p = s.shot(w, 2); k = s.pics.get(w.id)
         if p is None: return k['n'] if k else 0
         if not k or k['pic'].shape != p.shape: s.pics[w.id] = dict(pic=p, heat=np.zeros((p.shape[0] // 8, p.shape[1] // 8), np.float32), n=(k or dict(n=0))['n'] + 1); return s.pics[w.id]['n']
-        c = s.squares(k['pic'], p, 2); k['pic'] = p; k['heat'] *= .85; new = c & ~(k['heat'] > 2.2); k['heat'][c] += 1; k['n'] += bool(new.any()); return k['n']
+        c = s.squares(k['pic'], p, 2); k['pic'] = p; hot = k['heat'] > 2.2; k['heat'] *= .85; new = c & ~(k['heat'] > 2.2); k['heat'][c] += 1; k['n'] += bool(new.any() or (hot & ~(k['heat'] > 2.2)).any()); return k['n']   # what has moved all the time and stands still now is news as well: a counter that has come to its end
     def settled(s, w):
         r = s.raw.get(w.id) if w else None
         return not r or not s.H.hung(r['hwnd']) and not s.H.please_wait() and (s.load.get(r['id'], 0) < .35 or time.perf_counter() - s.work.get(r['id'], 1e9) > 6)   # one that never rests, a film or a game, is not waited for
@@ -285,7 +286,7 @@ class World(Asks):
             slow = s.cost.get(w.id, 0) > .3
             if (has is None or slow) and s.changed(w, was) and s.painted(r, texts): return ''   # nobody tells what stands there, and no answer will come, however long one waits: but it can be read
             if slow and has is None and n > 1 and s.changed(w, was): return ''   # nor is it worth a second or more to ask for everything in the window
-            if s.went_on == 'enter' and has is None and s.changed(w, was) and time.perf_counter() > end - .9: return ''   # the return key has taken it away, to where nobody can read it: an address, a message
+            if s.went_on == 'enter' and (has is None or g['role'] != 'cell' and (g['role'], g.get('name')) != s.put) and s.changed(w, was) and time.perf_counter() > end - .9: return ''   # the return key has taken it away, to where nobody can read it: an address, a message, a line for commands that has closed. Then the cursor is somewhere else, and what stands there says nothing about it. Only a table keeps what was written into the cell before
             if time.perf_counter() > end or n > 4 and has is None and not seen: break
             s.nap(.02 if n < 3 else .05)
         if s.painted(r, texts): return ''
@@ -379,6 +380,7 @@ class World(Asks):
             if g and g['pid'] == r['pid'] and g['role'] in ('button', 'checkbox', 'radiobutton', 'switch', 'menubutton', 'link', 'menuitem'): raise Wrong(f'nothing was typed: the cursor is on the {ROLES[g["role"]]} "{(g.get("name") or "")[:50]}", where letters press things')
             if g and 'secure' in (g.get('states') or []): s.may_sign_in(s.home_())
             if g: s.P.hides(g, v)
+            s.put = g and (g['role'], g.get('name'))
             s.typed_ += v
             slow = s.H.cls(s.H.focus().focus or h).lower().startswith(s.H.SLOW)   # some look a sign up only when the next one may already lie in its place: they get them one by one
             if len(v) > (120 if slow else 300):

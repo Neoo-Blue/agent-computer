@@ -86,4 +86,28 @@ w = world(P=N(Fail=Fail, tree=lambda r: nodes), E=N(Eyes=Fail, popups=lambda pid
 k = T.Task('x', w, None); k.front = page; w.spoken = lambda w, x, y: (x, y); k.number(got, page); check('a link that leads to another website says so, one to the same does not', k.line(got[3]).endswith('-> ads.elsewhere.test') and '->' not in k.line(got[4]) and 'http' not in k.line(got[4]), k.line(got[3]) + k.line(got[4]))
 w.want = lambda q, yes, no, *a: did.append(q); w.job = 'Sign in on tools.example as anna'; w.may_sign_in(page); check('a password for the site that the job names', did == [], str(did)); w.job = 'Look at my tools'; w.may_sign_in(page); w.job = 'Sign in on tolls.example'; w.may_sign_in(page); check('for any other one the person is asked', len(did) == 1, str(did))
 
+# 20. A line for commands that closes on return: what was typed there cannot be read again, and what stands in the text behind it says nothing
+doc2, line2 = dict(pid=9, hwnd=1, ref_id='u2', role='document', name='Text', states=['focused']), dict(pid=9, hwnd=1, ref_id='u1', role='textfield', name='Command', states=['focused'])
+for what, then, want in (('has closed', doc2, True), ('is still there, with something else in it', line2, False), ('was a cell, and the next one has the cursor', dict(line2, role='cell', name='A2'), False)):
+    at = [line2]; has = {'u1': '', 'u2': 'Dear Anna'}; w = world(P=N(Fail=Fail, same_number=lambda a, b: False, told_by=lambda *a: False, reads=lambda *a: [], hides=lambda *a: None), H=N(is_front=lambda h: True, focus=lambda: N(focus=1), cls=lambda h: 'x', SLOW=('no',)), E=N(Eyes=Fail, focused=lambda *a: at[0], text_of=lambda ref, *a: has[ref]), things=lambda w: [], nap=lambda s: time.sleep(.004), changed=lambda *a: True, signs=lambda h, t: None, keys=lambda ks: at.__setitem__(0, then), typed_='')
+    w.type([('text', 'sort by date'), ('key', 'enter')]); said3 = w.typed(page, ['sort by date'], None); check(f'typed, then return, and the line {what}', (said3 == '') == want, said3)
+
+# 19. A counter that has come to its end: it had moved all the time, so nobody looked there any more
+def count(w, level=2): p = np.full((150, 200, 3), 240, np.uint8); p[40:56, 40:120] = (at[0] * 40 % 200, 90, 60) if at[0] < 20 else (0, 200, 0); return p
+w = world(pics={}, shot=count); marks = []
+for i in range(40): at[0] = i; marks.append(w.mark(page))
+check('what moves all the time is no news, and that it stands still at last is', marks[8] == marks[19] < marks[39] == marks[34], str(marks))
+
+# 19. A word in a longer line is pressed where it stands, and not in the middle of the line. Pieces of a page that stand close together, and a line that was read off the picture
+did.clear(); nodes = [leaf('statictext', 'Reply', 100, 300, 34), leaf('statictext', 'Share', 146, 300, 36), leaf('statictext', 'Report', 194, 300, 40)]
+w = world(P=N(Fail=Fail, tree=lambda r: nodes, reads=lambda r, want=None: [dict(name='文件 编辑 查看', box=(20, 40, 140, 58), bits=[('文件', 20, 40, 34, 18), ('编辑', 62, 40, 34, 18), ('查看', 106, 40, 34, 18)])]), H=N(front=lambda h: h, click=lambda h, x, y, *a: did.append((x, y))), E=N(Eyes=Fail, popups=lambda pid: [], PRESSED=['']))
+k = T.Task('x', w, None); k.front = page; there = w.things(page, True)
+for name in ('Reply', 'Report', '文件'): x = k.one(O.Target(name), (), there); w.click(x, 'click'); did[-1] += x.name,
+check('the word that is meant is pressed, and asked about by its own name', did == [(117, 309, 'Reply'), (214, 309, 'Report'), (37, 49, '文件')], str(did))
+
+# 20. A password goes without a question only to the site that the job names, not to every one that has the ending of the same country
+w = world(P=N(Fail=Fail)); did.clear(); w.want = lambda q, yes, no, *a: did.append(w.pages['w-1'])
+for host, text in (('login.other.co.uk', 'Sign in on bank.co.uk as anna'), ('other.com.cn', 'Sign in on https://bank.com.cn/login'), ('bank.example', 'Sign in on mybank.example'), ('login.bank.co.uk', 'Sign in on bank.co.uk as anna'), ('accounts.tools.example', 'Sign in on https://mail.tools.example/'), ('192.168.1.1', 'Sign in on http://192.168.1.1/ as admin')): w.pages = {'w-1': host}; w.job = text; w.may_sign_in(page)
+check('the person is asked about any other site', did == ['login.other.co.uk', 'other.com.cn', 'bank.example'], str(did))
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))
