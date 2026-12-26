@@ -91,8 +91,11 @@ def owner_told(w):  # old programs do not say which process they are. The server
         if XRES.XResQueryClientIds(D, 1, C.byref(z), C.byref(n), C.byref(q)): return 0
         p = next((p for i in range(n.value) if (p := XRES.XResGetClientPid(C.byref(q[i]))) > 0), 0); XRES.XResClientIdsDestroy(n, q); return p
     except (OSError, ValueError): return 0
-def of_process(p):
+def of_process(p):  # a program that runs with the rights of a group, as many games do, hides its file from everybody, but not what it is called
     try: return os.path.basename(os.readlink(f'/proc/{p}/exe')).removesuffix(' (deleted)')
+    except OSError: pass
+    try:
+        with open(f'/proc/{p}/comm', errors='replace') as f: return f.read().strip()
     except OSError: return ''
 OTHER = {'google-chrome': 'chrome', 'google-chrome-stable': 'chrome', 'chromium-browser': 'chromium', 'brave-browser': 'brave', 'navigator': 'firefox', 'microsoft-edge': 'msedge'}
 def named(w, p): b = [x for x in words_of(prop(w, 'WM_CLASS', 64)).split('\0') if x]; c = b[-1] if b else ''; return of_class(c, p), c
@@ -103,13 +106,15 @@ def fixed(w):
     h, s = (LONG * 20)(), LONG()
     if not X.XGetWMNormalHints(D, w, byref(h), byref(s)): return False
     n = C.cast(byref(h), C.POINTER(INT)); return bool(h[0] & 48 == 48) and n[6 + 0] == n[6 + 2] and n[6 + 1] == n[6 + 3]  # flags(8 bytes) x y w h min_w min_h max_w max_h
+def fills(a): return a.w >= SIZE[0] and a.h >= SIZE[1]  # no menu is as large as the screen: that is a game which has taken all of it, past the window manager
+def glass(w): return w & BASE == one(ROOT, '_NET_SUPPORTING_WM_CHECK') & BASE  # a pane of the window manager itself
 def lasting(w, managed):
     if (k := STAYS.get(w)) and k[0]:
         if alive(k[0]):
             if time.monotonic() < YOUNG.get(w, 0) and (n := named(w, k[0]))[1] not in ('', k[2]): STAYS[w] = k = (k[0], *n, *k[3:])
             return k
         forget(w)  # the program has gone, and the next one was given the same number for its window
-    p = one(w, '_NET_WM_PID') or (o if alive(o := OWNERS.get(w & BASE, 0)) else 0) or owner_told(w); app, c = named(w, p); types = [atom_name(t) for t in prop(w, '_NET_WM_WINDOW_TYPE', 8) or []]; kind = next((KIND[t] for t in types if t in KIND), None) or ('window' if managed else 'menu')
+    p = one(w, '_NET_WM_PID') or (o if alive(o := OWNERS.get(w & BASE, 0)) else 0) or owner_told(w); app, c = named(w, p); types = [atom_name(t) for t in prop(w, '_NET_WM_WINDOW_TYPE', 8) or []]; kind = next((KIND[t] for t in types if t in KIND), None) or ('window' if managed or (a := attr(w)) and fills(a) else 'menu')
     if p: OWNERS[w & BASE] = p
     if len(STAYS) > 800: STAYS.clear()
     STAYS[w] = k = p, app, c, kind, fixed(w); YOUNG[w] = time.monotonic() + 20; return k
@@ -131,6 +136,7 @@ def describe(w, outer=0, managed=True, a=None):
     s = Win(); s.h = w; s.pid, s.app, s.cls, s.kind, s.fixed = lasting(w, managed); s.outer = outer or w; st = {atom_name(x) for x in prop(w, '_NET_WM_STATE', 32) or []}; s.title = words_of(prop(w, '_NET_WM_NAME')) or (prop(w, 'WM_NAME') or b'').decode('latin-1').rstrip('\0')
     up = one(w, 'WM_TRANSIENT_FOR'); s.owner = up if up not in (0, w, ROOT) else 0; s.app = called_by(w, s.pid, s.app) if s.owner and s.pid else s.app; s.small = managed and ('_NET_WM_STATE_HIDDEN' in st or a.state != 2 and (prop(w, 'WM_STATE', 2) or [1])[0] == 3); s.big = {'_NET_WM_STATE_MAXIMIZED_VERT', '_NET_WM_STATE_MAXIMIZED_HORZ'} <= st or '_NET_WM_STATE_FULLSCREEN' in st; s.modal = '_NET_WM_STATE_MODAL' in st
     if s.owner and s.kind == 'window' and managed: s.kind = 'dialog'
+    if not managed and s.kind == 'window' and fills(a): s.title, s.big, s.fixed = s.title or s.app, True, True
     x, y, _ = spot(w); l = r = u = d = 0
     if managed:
         if e := prop(w, '_NET_FRAME_EXTENTS', 4): l, r, u, d = e[:4]
@@ -153,11 +159,11 @@ def look_around():
         else:
             a = attr(k)
             if not floats(a): continue
-            s = describe(k, k, False, a)
-            if a.w >= SIZE[0] and a.h >= SIZE[1] and not s.title:  # the glass pane of a window manager, or the screen of a game
+            if fills(a) and not title(k):  # the glass pane of a window manager, or the screen of a game
                 if k & BASE in all_: FULL[k & BASE] = k
-                continue
-            if not s.pid: continue
+                if k & BASE in all_ or glass(k): continue
+            s = describe(k, k, False, a)
+            if not s or not s.pid: continue
         if not s: continue
         if c and s.kind not in ('dock', 'desktop') and not s.small and (n := prop(c, '_NET_WM_DESKTOP', 1)) and n[0] not in (here, 0xffffffff, 0xffffffffffffffff): continue  # on another desktop
         (away if s.small else out).append(s)
@@ -171,7 +177,10 @@ def shown(h): a = attr(h) if h else None; return bool(a) and (a.state == 2 or (p
 def small(h): return '_NET_WM_STATE_HIDDEN' in {atom_name(x) for x in prop(h, '_NET_WM_STATE', 32) or []}
 def big(h): return {'_NET_WM_STATE_MAXIMIZED_VERT', '_NET_WM_STATE_MAXIMIZED_HORZ'} <= {atom_name(x) for x in prop(h, '_NET_WM_STATE', 32) or []}
 def title(h): return words_of(prop(h, '_NET_WM_NAME')) or (prop(h, 'WM_NAME') or b'').decode('latin-1').rstrip('\0')
-def front(): return one(ROOT, '_NET_ACTIVE_WINDOW')
+def front():
+    h, wide = one(ROOT, '_NET_ACTIVE_WINDOW'), bell().wide; kids = tree_of(ROOT)[1] if wide else []; w = next((k for k in reversed(kids) if k in wide), 0)  # the pane of a compositor says that it has come as well, and is in no list
+    if not w or h and frame_of(h) in kids[kids.index(w):]: return h
+    return next((c for c in prop(ROOT, '_NET_CLIENT_LIST') or [] if c & BASE == w & BASE), w)  # what covers the whole screen has the keys as well, and the window manager still names the window below it
 def owner(h): o = one(h, 'WM_TRANSIENT_FOR'); return o if o not in (0, h, ROOT) else 0
 def pid(h): k = STAYS.get(h); return k[0] if k and k[0] and alive(k[0]) else (s.pid if (s := win(h)) else 0)
 def under(x, y):  # the window that lies open at this point
@@ -195,7 +204,7 @@ def meant_at(g, f, a): return a[:2] if g == 10 else (f[0] + (g - 1) % 3 * (f[2] 
 def place(h, x, y, w, t):  # what can be seen of it comes there
     for _ in range(3):
         s = win(h)
-        if not s or laid_over(h): return
+        if not s or laid_over(h) or h in bell().wide: return
         if abs(s.x - x) + abs(s.y - y) + abs(s.w - w) + abs(s.t - t) < 2: return
         a = attr(h); f = attr(s.outer) if s.outer != h else a; n = prop(h, 'WM_NORMAL_HINTS', 18) or [0]; fx, fy = meant_at(n[17] or 1 if n[0] & 512 and len(n) > 17 else 1, (f.x, f.y, f.w, f.h), (*spot(h)[:2], a.w, a.h)) if s.outer != h else (a.x, a.y)
         X.XMoveResizeWindow(D, h, fx + x - s.x, fy + y - s.y, max(1, a.w + w - s.w), max(1, a.h + t - s.t)); X.XSync(D, 0); was = s.box; end = time.monotonic() + .25
@@ -230,9 +239,9 @@ def answers(h, secs):  # True, False, or None when this program does not know th
 # ---- the bell: X tells by itself when a window appears, moves, goes, comes to the front or changes its name
 class Shown(C.Structure): _fields_ = [('type', INT), ('serial', ULONG), ('sent', INT), ('display', PTR), ('over', ID), ('window', ID), ('own', INT), ('room', C.c_ubyte * 200)]
 class Bell(threading.Thread):
-    """RINGS: called with (what, window): came gone moved front name state. TICK goes up with each of them. OPEN: the menus that are open. BOARD: how often something was copied"""
+    """RINGS: called with (what, window): came gone moved front name state. TICK goes up with each of them. OPEN: the menus that are open. WIDE: the games that have taken the whole screen past the window manager. BOARD: how often something was copied"""
     def __init__(s):
-        super().__init__(name='bell', daemon=True); s.rings, s.open, s.known = [], {}, set(); s.d = X.XOpenDisplay(None); s.tick = s.board = 0; s.fix = -1
+        super().__init__(name='bell', daemon=True); s.rings, s.open, s.wide, s.known = [], {}, {}, set(); s.d = X.XOpenDisplay(None); s.tick = s.board = 0; s.fix = -1
         s.mine = X.XCreateSimpleWindow(s.d, ROOT, -10, -10, 1, 1, 0, 0, 0); X.XSelectInput(s.d, ROOT, 0xa0000 | 0x400000)  # 0x20000 with it: Qt sends its answer to the question whether it is alive only to those who ask for this too
         if FX:
             a, b = INT(), INT()
@@ -241,7 +250,9 @@ class Bell(threading.Thread):
         for k in tree_of(ROOT)[1]: s.menu(k)
         s.start()
     def menu(s, w):
-        if floats(attr(w)) and lasting(w, False)[3] == 'menu': s.open[w] = time.time()
+        a = attr(w); k = floats(a) and lasting(w, False)[3]
+        if k == 'menu': s.open[w] = time.time()
+        elif k == 'window' and fills(a) and not glass(w): s.wide[w] = time.time()
     def clients(s):  # a new name is told only by the window that has it
         now = set(prop(ROOT, '_NET_CLIENT_LIST') or []); [forget(w) for w in s.known - now]; [X.XSelectInput(s.d, w, 0x400000) for w in now - s.known]; s.known = now
     def run(s):
@@ -257,7 +268,7 @@ class Bell(threading.Thread):
                 k = what.get(w); w = e.window
                 if k == 'came' and q.window == lists: s.clients()
             elif e.type == 19: k = 'came'; q.own and s.menu(w)
-            elif e.type in (17, 18): k = 'gone'; s.open.pop(w, None)
+            elif e.type in (17, 18): k = 'gone'; s.open.pop(w, None); s.wide.pop(w, None)
             elif e.type in (21, 22, 26): k = 'moved'
             if not k: continue
             s.tick += 1
@@ -744,7 +755,7 @@ def missing():  # what pc check says about the parts of this system that it stan
     try: say('controls of programs', bool(ask([(*REG, ACC, 'GetChildren', '', ())])[0]), 'no program tells any: is the package at-spi2-core there?')
     except (OSError, EOFError, TimeoutError) as e: say('controls of programs', False, f'{e}. The package at-spi2-core is needed')
     v = [INT() for _ in range(4)]; say('mouse and keys', T.XTestQueryExtension(PTR(D), *map(byref, v)), 'this screen has no XTEST'); old = lib('libgtk-x11-2.0.so.0'); old and say('programs made with GTK 2', BRIDGED(), 'they are only read from the picture: the packages libatk-adaptor and libgail-common are needed'); say('pictures of covered windows', XC, 'the package libxcomposite1 is needed'); return out
-FINER = 1; READER = []; ONE_READER = threading.Lock()
+FINER = 1; READER = []; ONE_READER = threading.Lock(); SHORT = 128  # what is smaller on its short side is enlarged to this before it is read. The reader's own 736 makes a line around the pointer (260 x 60) larger than two screens: .85 s instead of .09, and it reads less of it
 EAST = '\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3\uff00-\uffef\u3000-\u303f'
 def read(g):  # the lines of text in a gray picture, each as [(word, x, y, width, height)]
     import numpy as np
@@ -752,7 +763,7 @@ def read(g):  # the lines of text in a gray picture, each as [(word, x, y, width
     with ONE_READER:
         if not READER:
             import logging; from rapidocr import RapidOCR; logging.getLogger('RapidOCR').setLevel(logging.ERROR)
-            READER.append(RapidOCR(params={'Global.log_level': 'error', 'Global.use_cls': False, 'EngineConfig.onnxruntime.intra_op_num_threads': min(8, os.cpu_count() or 4)}))
+            READER.append(RapidOCR(params={'Global.log_level': 'error', 'Global.use_cls': False, 'Det.limit_side_len': SHORT, 'EngineConfig.onnxruntime.intra_op_num_threads': min(8, os.cpu_count() or 4)}))
         a = np.asarray(g); r = READER[0](np.stack([a] * 3, 2), use_cls=False, return_word_box=True)
     out = []
     for text, bits in zip(r.txts or (), r.word_results or ()):  # with Chinese in a line it tells every letter by itself: they are put together as the text of the line has them

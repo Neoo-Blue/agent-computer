@@ -35,6 +35,19 @@ check('mouse, keys, a sign that lies on no key, and the wheel, down and to the r
 k = K.keeper(); said.clear(); k.lay({'text/plain': b'two words'}); check('what is laid on the clipboard: a new source, its kinds, and that it lies there now', ([(o == k.made, op) for o, op, _ in said][:1], said[1][2][4:14], (said[2][0] == k.dev, struct.unpack('<I', said[2][2])[0] == k.mine)), ([(True, 0)], b'text/plain', (True, True)))
 lines[-1].shutdown(socket.SHUT_RDWR); until(lambda: not K.WAY[0]); check('KWin has cut the line: hands and clipboard get a new one', (K.way() is not w, K.keeper() is not k, K.keeper().w is K.way()), (True, True, True))
 
+# ---- X11: a game may take the whole screen past the window manager. Nobody tells its name, nor that it has the keys
+now_ = {n: getattr(S, n) for n in ('ROOT', 'attr', 'prop', 'tree_of', 'spot', 'owner_told', 'alive', 'of_process', 'fixed', 'bell', 'atom_name')}; size_ = list(S.SIZE); S.SIZE[:] = 1280, 800
+GAME, PANE, MENU, TEXT, FRAME_, SHADE = 0x2a00001, 0x600020, 0x3200050, 0x3200001, 0x600010, 0x3400001; kids = [FRAME_, PANE, GAME, MENU]
+at_ = {GAME: (0, 0, 1280, 800), PANE: (0, 0, 1280, 800), MENU: (40, 60, 200, 300), TEXT: (100, 60, 800, 600), FRAME_: (100, 60, 800, 600), SHADE: (0, 0, 1280, 800)}
+has = {(1, '_NET_ACTIVE_WINDOW'): [TEXT], (1, '_NET_CLIENT_LIST'): [TEXT], (1, '_NET_SUPPORTING_WM_CHECK'): [0x600001], (TEXT, '_NET_WM_NAME'): b'Letter\0', (TEXT, 'WM_CLASS'): b'editor\0Editor\0'}
+S.ROOT = 1; S.attr = lambda w: w in at_ and types.SimpleNamespace(**dict(zip('xywh', at_[w])), state=2, override=int(w not in (TEXT, FRAME_)), kind=1); S.prop = lambda w, n, c=1: has.get((w, n)); S.spot = lambda w, x=0, y=0: (*at_[w][:2], 0); S.fixed = lambda w: False; S.atom_name = str
+S.tree_of = lambda w: (0, list(kids)) if w == 1 else (FRAME_, []) if w == TEXT else (1, [TEXT] if w == FRAME_ else []); S.owner_told = lambda w: 0 if w == PANE else w >> 21; S.alive = bool; S.of_process = lambda p: {GAME >> 21: 'wing'}.get(p, 'editor')
+b = types.SimpleNamespace(open={}, wide={}); [S.Bell.menu(b, w) for w in kids]; S.bell = lambda: b; seen = lambda: [(s.h, s.kind, s.title, s.app) for s in S.look_around()]
+check('a game that has taken the whole screen is a window and is called like its program. The glass pane of the window manager is none', (seen(), list(b.wide), list(b.open)), ([(MENU, 'menu', '', 'editor'), (GAME, 'window', 'wing', 'wing'), (TEXT, 'window', 'Letter', 'editor')], [GAME], [MENU]))
+check('what covers the whole screen has the keys, and its size is not to be changed', (S.front(), S.win(GAME).big, S.win(GAME).fixed), (GAME, True, True)); kids[:] = [PANE, GAME, FRAME_]; check('but not when another window lies on top of it', S.front(), TEXT); kids[:] = [FRAME_]; check('nor when it has gone', S.front(), TEXT); kids[:] = [FRAME_, GAME]; b.wide = {GAME: 1, 0x3f: 1}; check('nor is it the pane of a compositor, which came later and lies nowhere', S.front(), GAME)
+kids[:] = [FRAME_, SHADE]; at_[SHADE] = at_[GAME]; b.wide = {SHADE: 1}; has[1, '_NET_CLIENT_LIST'] = [TEXT, SHADE + 1]; at_[SHADE + 1] = (0, 0, 4, 4); check('an older one also has a window that the manager knows: that one is meant', S.front(), SHADE + 1)
+[setattr(S, n, f) for n, f in now_.items()]; S.SIZE[:] = size_; [k.clear() for k in S.KNOWN]; S.OWNERS.clear()
+
 # ---- the script in KWin. Its orders are the answers to its question what to do next
 class Line:  # to the bus. What comes in is laid there by the test
     def __init__(s, *a, **k): s.name, s.n, s.this, s.came, s.sent = ':1.9', 0, 0, queue.Queue(), []; s.k = types.SimpleNamespace(sendall=lambda b: s.sent.append((time.monotonic(), b)), shutdown=lambda how: s.came.put(None)); LINES.append(s)
