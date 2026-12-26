@@ -2339,7 +2339,7 @@ def button_drawn(w, n, name):  # a menu and a button of the same name, and the b
     if not b.get('width') or not draws_itself(w): return None
     low = b['y'] + b['height'] - w['bounds']['y']; hits = [x for x in reads(w) if same_words(x['name']) == same_words(name) and not x.get('part') and x['at'][1] > low + 6]; return hits[0] if len(hits) == 1 else None
 def locate(app, name, secs, role=None, menus=True):  # the control called NAME in the APP's windows, dialogs and open menus; None if there is none
-    end = time.time() + secs; k = 0; was = one = None; calm = since = t0 = begun_ = time.time(); unfolded = os.environ.get('PC_HANDS') == 'off'; short_ = lambda x: re.sub(r'\d+', '', str(x))  # numbers that count are no change
+    end = time.time() + secs; k = 0; was = one = None; calm = since = t0 = asked_at = time.time(); unfolded = os.environ.get('PC_HANDS') == 'off'; short_ = lambda x: re.sub(r'\d+', '', str(x))  # numbers that count are no change
     q = clean(name); way = [None]; came_ = [False, 0]; had = None if WIN else {}; draws = only = False; in_menu = ''; pace = Pace(); meant_ = lambda n: not only or clean(n.get('name')).rstrip('.\u2026') == q.split(' > ')[-1].rstrip('.\u2026')
     def on_picture(w, strict=True):  # read what is written there. Where that is the only place a name can be found, it is looked for there first the next time. STRICT: only a line that says just this, as long as it may still be in a folded menu
         try:
@@ -2413,7 +2413,7 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
             if sc > top and meant_(n): found, top, at = n, sc, ws[0]
         if NAT and not WIN and ws and not found and role is None and len(says := [c for c in LOOKED_AT if c.get('ref_id') and c.get('win') and c['role'] in ('textfield', 'document') and not c.get('name') and clean(c.get('value')) == q and 'offscreen' not in (c.get('states') or [])]) == 1: return next(v for v in ws if v['id'] == says[0]['win']), {**says[0], 'name': name}  # a line that says just this, as LibreOffice has a control for each: nobody has to read it from the picture
         if not WIN and k == 0 and ws and secs and top < 2 and (n := further(ws[0], name, role)): return ws[0], n
-        t = time.time(); begun_ = begun_ if k else t; pace.took(t - begun); drew = False; now = [v['id'] for v in ws], [short_(v['title']) for v in ws], hash(tuple((c['role'], short_(c.get('name'))) for c in LOOKED_AT if c['role'] in PARTS))
+        t = time.time(); asked_at = asked_at if k else t; pace.took(t - begun); drew = False; now = [v['id'] for v in ws], [short_(v['title']) for v in ws], hash(tuple((c['role'], short_(c.get('name'))) for c in LOOKED_AT if c['role'] in PARTS))
         if now != was: was, calm = now, t
         if one != (one := found and (at['id'], found['role'], found.get('name'))): since = t
         if found and (top >= 3 or (t - max(calm, H.LAST[0]) > .4 or t - max(since, H.LAST[0]) > .9 if NAT else k)):  # a name that is only close gets a second look first: the right window may still be opening
@@ -2428,9 +2428,11 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
         if PICKED and not found and ws and ws[0]['id'] == PICKED[0]['id'] and t - max(PICKED[2], t0) > .4 and t - PICKED[2] < 9 and H.LAST[0] <= PICKED[2]:
             v, m, _ = PICKED; PICKED.clear(); now_ = E.now(m['ref_id'])
             if now_ and not {'selected', 'checked'} & set(now_['states']): own_press('click', v, {**m, 'bounds': now_.get('bounds') or m['bounds']}, {}); H.settle(.03, .6); was = None; continue  # the program was busy, and has gone back to the page it had before
+        if NAT and not WIN and secs >= 1 and top < 2 and ws and calm > asked_at and t - max(calm, H.LAST[0]) > .25:  # at the last look that folder was still being read
+            asked_at = t
+            if n := further(ws[0], name, role): return ws[0], n
         if NAT and secs >= 1 and (not found or top < 1.2) and ws and not unfolded and t - max(calm, H.LAST[0]) > .25:
             unfolded = True
-            if not WIN and calm > begun_ and top < 2 and (n := further(ws[0], name, role)): return ws[0], n  # at the first look that folder was still being read
             if got := reach(ws[0], name, role): return got
             was = None; continue
         k += 1
