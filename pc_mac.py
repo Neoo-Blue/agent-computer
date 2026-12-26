@@ -1169,10 +1169,10 @@ def one_of_several(h, x, y):  # in the Finder: is something chosen already at th
         e = got(e, 'AXParent')
     return False
 BAR = .05  # s. When a bar is moved, the Finder of macOS 26 lays its files out anew. Whoever asks at once what is there gets an answer, but then a click on a file now and then chooses nothing: 2 of 13, and none of 42 after a pause of .03 s and more
-def reveal(e):  # what lies outside of the part that can be seen: the bars of all that it lies in are moved until it can. How far it goes with the bar shows only when it is moved
+def reveal(e):  # what lies outside of the part that can be seen: the bars of all that it lies in are moved until it can. How far it goes with a bar follows from the size of what lies in there; where that is not told it shows when the bar is moved
     done = False; u = e
     for _ in range(25):
-        u = get(u, 'AXParent')
+        inner, u = u, get(u, 'AXParent')
         if not u: break
         role, at_, size, *bars = several(u, ('AXRole', 'AXPosition', 'AXSize', 'AXHorizontalScrollBar', 'AXVerticalScrollBar')) or [None] * 5
         if role == 'AXScrollArea' and at_ and size:
@@ -1182,11 +1182,14 @@ def reveal(e):  # what lies outside of the part that can be seen: the bars of al
                 if at_[i] <= b[i] and b[i] + min(b[2 + i], size[i]) <= at_[i] + size[i]: done = True; continue
                 v = get(bar, 'AXValue') if isinstance(bar, El) else None
                 if not isinstance(v, (int, float)): return done
-                t = v + (.25 if v < .5 else -.25)
+                away = lambda b: b[i] + b[2 + i] / 2 - at_[i] - size[i] / 2; in_ = box(inner); more = in_[2 + i] - size[i] if in_ else 0
+                t = min(1, max(0, v + away(b) / more)) if more > 1 else v + (.25 if v < .5 else -.25)  # a long way for nothing, and the Finder uses its elements again for other files on it
+                if t == v: done = True; continue
                 if not put(bar, 'AXValue', float(t)): return done
                 time.sleep(BAR); c = box(e)
                 if not c or abs(b[i] - c[i]) < 2: put(bar, 'AXValue', float(v)); time.sleep(BAR); return False  # it does not move along, so it is told of and no longer there: back
-                far = c[i] + c[2 + i] / 2 - at_[i] - size[i] / 2; done = put(bar, 'AXValue', float(min(1, max(0, t + far * (t - v) / (b[i] - c[i]))))); time.sleep(BAR)
+                done = True
+                if more <= 1 or abs(b[i] - c[i] - (t - v) * more) > 40: done = put(bar, 'AXValue', float(min(1, max(0, t + away(c) * (t - v) / (b[i] - c[i]))))); time.sleep(BAR)
         if role in ('AXWindow', 'AXSheet'): break
     return done
 def insert(e, words): return False  # see corrects(): what is put in from outside freezes the program at the next Cmd+S

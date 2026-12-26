@@ -2176,15 +2176,22 @@ def reach(w, name, role=None):  # looks where small windows put what does not fi
         for _ in range(far if last else 0): H.wheel(w['hwnd'], x, y, 5)
     return larger(w, name, role)
 def in_order(t): return [int(q) if q.isdigit() else q for q in re.split(r'(\d+)', str(t).lower())]  # f9 stands before f10, as in every list of files
+def itself(w, n):  # once a list has moved, a reference may stand for another entry: the Finder and GNOME's Files have a few dozen and use them again for whatever they show. The one that is called so, where it lies now
+    if WIN or n['role'] not in (*ROWS, 'cell'): return {**n, 'bounds': E.where(n['ref_id'])}
+    if (m := E.now(n['ref_id'])) and clean(m['name']) == clean(n.get('name')): return {**n, 'bounds': m['bounds']}
+    its = [c for c in tree(w) if c['role'] == n['role'] and c.get('ref_id') and clean(c.get('name')) == clean(n.get('name')) and 'offscreen' not in (c.get('states') or [])]
+    if len(its) != 1: raise Fail(f'"{n.get("name")}" has gone meanwhile, the program shows something else now', 'STALE_REF')
+    return {**n, **its[0]}
 def whole(w, n, bar=None):  # what the edge of a list cuts off, brought into sight as a whole: near that edge a list slides along under everything that is held over it, and what is let go lands beside its goal
     b = n['bounds']; bar = bar or min((c for c in E.tree(w['hwnd'], full=True) if c['role'] == 'scrollbar' and c.get('ref_id') and c['bounds']['height'] > max(80, b['height']) and c['bounds']['x'] >= b['x'] + b['width'] - 12), key=lambda c: c['bounds']['x'], default=None)
-    now_ = lambda: (H.settle(.05, .5), E.where(n['ref_id']))[1]; by_wheel = lambda: rolled(w, n) or {**n, 'bounds': now_()}  # where it lies now, also when that has not helped: the list may have moved all the same
+    by_wheel = lambda: (r := rolled(w, n), H.settle(.05, .5), itself(w, r or n))[2]
     if not bar: return by_wheel()
     y0, y1 = bar['bounds']['y'], bar['bounds']['y'] + bar['bounds']['height']; off = lambda b: b['y'] - y0 - 40 if b['y'] < y0 else max(0, b['y'] + b['height'] - y1 + 40) if b['y'] + b['height'] > y1 else 0
-    def do(ref, *a):
+    def do(ref, *a):  # and where it lies then, also when that has not helped: the list may have moved all the same
+        nonlocal n
         try: E.act(ref, *a)
         except Fail: pass  # a bar that has come to its end says so too, and has moved
-        return now_()
+        H.settle(.05, .5); n = itself(w, n); return n['bounds']
     if off(b): b = do(n['ref_id'], 'show')
     if (d := off(b)) and not MAC:
         stood = float((E.now(bar['ref_id']) or bar).get('value') or 0); b = do(bar['ref_id'], 'set', repr(float(round(max(0, stood + d)))))
@@ -2220,7 +2227,7 @@ def slid(w, there, name, along=None):  # a view that tells only of what it shows
         r = sorted((c['bounds']['y'], c['bounds']['y'] + c['bounds']['height']) for c in all_ or []) or [(0, 0)]; hole, last = 0, r[0][1]
         for p, z in r: hole, last = max(hole, p - last), max(last, z)
         if not on or len(now := shown()) < 4 or hole < 2.5 * (r[0][1] - r[0][0]) and last - r[0][0] > .8 * max(l['bounds']['height'], 0 if MAC else bar.get('most') or 0): continue  # it tells everything that is in it, without a hole, so there is nothing to look for
-        first, end = float(bar.get('value') or 0), time.time() + 5; low, high = 0.0, float(1 if MAC else bar.get('most') or 0); tidy_ = high > 0
+        first, end = float(bar.get('value') or 0), time.time() + 5; low, high = 0.0, float(1 if MAC else bar.get('most') or 0); top_, tidy_ = high, high > 0
         def after(was):  # what is to be seen once it stands still again: while it slides, old names and new ones are told together
             t0 = time.time(); last, now = None, shown()
             while (now != last or now == was and time.time() - t0 < .4) and time.time() - t0 < 1.2: nap(.02); last, now = now, shown()
@@ -2237,7 +2244,7 @@ def slid(w, there, name, along=None):  # a view that tells only of what it shows
             for k in ([in_order(x) for x in now], [in_order(x) for x in now if now[x] == min(now.values())]):  # in a table only what stands in the first column is in order
                 up = sorted(k) == k; tidy_ = len(k) > 3 and (up or sorted(k, reverse=True) == k)
                 if tidy_: break
-            if not tidy_ or now == was: break
+            if not tidy_ or now == was and (low, high) != (0.0, top_): break  # the first time it may have stood there already
             if q < k[0] if up else q > k[0]: high = v
             elif q > k[-1] if up else q < k[-1]: low = v
             else: break  # here it would have to stand
@@ -2848,6 +2855,7 @@ def own_press(verb, w, n, more):  # Windows
             except Fail: b = {}
             end = time.time() + (.3 if NAT and not WIN else 0)
             while b and time.time() < end and (b == b_ or not inside(spot_(b))): nap(.02); b = E.now(n['ref_id']) or {}; b = b.get('bounds') or {}  # a list slides there, and tells the new place a moment later
+            if b and not WIN: n = itself(w, n); b = n['bounds']
             p = spot_(b)
         if inside(p):
             if not WIN and getattr(H.S, 'kit', lambda h: '')(w['hwnd']) in ('gtk', 'GTK') and (open_ := [H.frame(h) for h in E.popups(w['pid'])]) and not any(x <= p[0] < x + c and y <= p[1] < y + t for x, y, c, t in open_): all_shut(w)  # there a click elsewhere does no more than close the open menu
@@ -4139,11 +4147,11 @@ def place_of(app, name, secs=3):  # where on the screen that is: a point X,Y in 
         n = one_of(app, w, n, n['name'], nth)  # which of two rows of that name is asked here as well: what is pulled somewhere else has left its place
     if n['role'] == 'word': return w, (int(b['x'] + n['at'][0]), int(b['y'] + n['at'][1])), n
     if 'offscreen' in (n.get('states') or []) or n.get('ref_id') and not n.get('hwnd') and cut_away(n.get('bounds') or {}, b):
-        try: bring_in(w, n); H.settle(.03, .5); n = {**n, 'bounds': E.where(n['ref_id'])}
-        except Fail: n = n if WIN else rolled(w, n) or {**n, 'bounds': E.where(n['ref_id'])}
+        try: bring_in(w, n); H.settle(.03, .5); n = itself(w, n)
+        except Fail: n = n if WIN else itself(w, rolled(w, n) or n)
     if not WIN and not MAC and n.get('ref_id') and not n.get('hwnd') and n['role'] in (*ROWS, 'cell') and n.get('bounds'): n = whole(w, n)
     r = n.get('bounds') or {}
-    if not r.get('width'): raise Fail(f'"{name}" is not to be seen')
+    if not r.get('width') or n['role'] in (*ROWS, 'cell') and not n.get('hwnd') and cut_away(r, b): raise Fail(f'"{name}" is not to be seen')
     return w, in_reach(w, n, off_edge(r, {} if n.get('hwnd') else b, (int(r['x'] + (min(r['width'] / 2, 1.7 * r['height']) if n['role'] in ('option', 'listitem', 'row', 'treeitem') and r['width'] > 8 * r['height'] else r['width'] / 2)), int(r['y'] + min(r['height'] / 2, 60 if n['role'] in ('option', 'listitem') else 1e9))))), n  # a wide row of a list is taken where its name stands: its middle may lie beyond the edge of the window
 def landing(g):  # where something is put down in a window when no place in it was named: in the part that holds what it is about, and there where nothing lies. Its middle may be a list of folders, and a file would land in one of them
     b = g['bounds']; mid = int(b['x'] + b['width'] / 2), int(b['y'] + b['height'] * .55)

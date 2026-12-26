@@ -1,0 +1,19 @@
+name: gnome
+# GNOME on Wayland as three systems have it, each in a container, without a screen
+on: { push: { branches: ["gnome-try**"] }, workflow_dispatch: {} }
+jobs:
+  gnome:
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ["26.04", "24.04", "22.04"]
+        part: [basics, jobs, saves]
+    name: "${{ matrix.system }} ${{ matrix.part }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash try-gnome.sh ${{ matrix.system }} ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "pics-${{ matrix.system }}-${{ matrix.part }}", path: /tmp/pics, if-no-files-found: ignore }
