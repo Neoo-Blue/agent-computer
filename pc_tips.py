@@ -5,6 +5,9 @@ SAME = {  # programs that are the same on every system, by what their name begin
   'A new table has no lines that print unless its style is chosen in the same window: click "Default Table Style" before click "Insert". For one that is there already: the cursor in it, click "AutoFormat Styles...", wait "AutoFormat", click "Default Table Style", click "OK".'],
 }
 LINUX = {
+ 'audacity': [
+  '''A sound with everything that happens to it, in one text instead of many steps: click "Tools > Nyquist Prompt...", key ctrl+a, type <<END with the lines  ;type generate  |  ;version 4  |  (mult (pwlv 0.8 2 0.8 3 0) (stretch-abs 3 (hzosc 440)))  and click "OK" (in Audacity 3 it is called "Apply"). That is 440 Hz for 3 seconds at 0.8 of full loudness, fading out from second 2 to 3: pwlv takes a loudness, then a time and a loudness, as often as needed. sim adds sounds, (at-abs 1.5 ..) lets one begin later, (noise) is noise. With ;type process in the first line it changes what is marked: that is called *track*, and a time of 1 is its whole length, (mult *track* (pwlv 1 1 0)) fades it out.''',
+  'The times in its windows (Duration, and Start and End at the bottom) are drawn: click the first digit that is to change, and type the digits one after the other, without the letters between them.'],
  'gimp': [
   '''pc in gimp <<'E' .. E does Script-Fu in its open window, in a fraction of a second. Ready there, in GIMP 2 and 3 alike: (new 800 600 '(0 0 139)) makes a picture in that colour and shows it, (words "Hello" 200 '(255 255 255)) puts text into the middle, 200 pixels high (behind that X Y: with its upper left corner there), (export "/path.png") writes the whole picture as it is seen. img and layer are the picture that was opened last and its layer, names stay from piece to piece, and a mistake is told with its place. pc look gimp shows what came of it.'''],
 }

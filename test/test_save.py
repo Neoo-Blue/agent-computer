@@ -24,12 +24,14 @@ Export File as HTML \u2014 Kate | list Look in: = /tmp | button Back [disabled] 
 Save As \u2014 Okular | list Look in: = /tmp | button Back | field File name: = x.pdf [focused] | button Save | button Cancel | list PDF document (*.pdf)
 Save Image File | button Up Path | field Name: [focused] | list JPEG image (*.jpg, *.jpeg, *.JPG, *.JPEG) | button Save | button Cancel
 Save As | list Look in: = /tmp | button Parent Directory | field File name: = Document-1.sla [focused] | list Documents | button OK | button Cancel
-Export PDF | button Save | field Name = 2026-12-25-Note-12-18 [focused] | button Cancel | button Up Path | list PDF files'''.splitlines()
+Export PDF | button Save | field Name = 2026-12-25-Note-12-18 [focused] | button Cancel | button Up Path | list PDF files
+Save As | list Character Encoding: | list Line Ending: | list Select which types of files are shown | button Cancel | field Name | button Save [disabled]'''.splitlines()
 wrong = [(x.split(' | ')[0], ask(x)) for x in FILES if ask(x)[0] != 'name' or not re.match('Name|File ?name', ask(x)[1])]; check(f'{len(FILES)} real windows for a file: each asks for the name, and where', not wrong, str(wrong))
 kinds = lambda line: [str(c['value'] or c['name']) for c in window(line)[1] if V.list_of_kinds(c)]
 check('the list of kinds is not the one of folders, encodings, line ends or units', [kinds(FILES[i]) for i in (1, 3, 6, 9, 10, 11)] == [['WAV (Microsoft)'], ['All Files', 'By extension'], ['All Text Files'], ['Gnumeric XML (*.gnumeric)', 'Spreadsheets'], [], ['All Files (*)']], str([kinds(FILES[i]) for i in (1, 3, 6, 9, 10, 11)]))
 own = lambda i: V.only_writes((w := window(FILES[i])[1]), V.field_for(w)); check('a window that knows only the kind of the program itself, whatever ending is typed', [own(i) for i in (0, 1, 3, 6, 7, 9, 12, 14)] == ['', '', '', '', '', '', '', 'sla'] and V.only_writes((w := window('Save Diagram | field Name: = Diagram1.dia [focused] | button Save')[1]), V.field_for(w)) == 'dia', str([own(i) for i in (0, 1, 3, 6, 7, 9, 12, 14)]))
 check('half drawn, with no field yet: "Save" would go into a file of the name the program thinks of', ask('Save the current workbook as | button Save | button Cancel | list Gnumeric XML (*.gnumeric)')[0] == 'wait')
+check('a name that is asked for in another window is not the one of the file, as long as the cursor is not there', ask('New Layer | field Name | button OK | button Cancel')[0] != 'name')
 check('options that come before the name', ask('PDF Options | field Pages: [disabled] | field Text: [disabled] | button Help | button Cancel | button Export') == ('press', 'Export'))
 RANGE = 'PDF Options | radiobutton Selection/Selected sheet(s) [checked] | radiobutton Pages: | radiobutton All | button Export'
 whole = lambda line: (V.all_of(window(line)[1]) or {}).get('name')
@@ -83,4 +85,14 @@ check('a file that holds another kind than its ending says', [V.is_it(d / x) for
 check('what is in it, for whoever would look again', (V.told(d / 'c.txt'), V.told(d / 'e.wav'), V.told(d / 'd.abc')) == ('2 lines', '1.5 s of sound', ''), str((V.told(d / 'c.txt'), V.told(d / 'e.wav'), V.told(d / 'd.abc'))))
 c_ = lambda r, n, v='': V.list_of_kinds({'role': r, 'name': n, 'value': v, 'states': []})
 check('in the windows of Windows: neither the heading of the column "Type" nor the names used last', [c_('menubutton', 'Type'), c_('menubutton', '\u7c7b\u578b'), c_('combobox', 'File name:', 'letter.docx'), c_('combobox', 'Save as type:', 'Word Document (*.docx)'), c_('menubutton', 'All Files', 'All Files')] == [False, False, False, True, True])
+f_ = lambda r, n, v='', *s: {'role': r, 'name': n, 'value': v, 'states': list(s)}
+name_ = f_('textfield', 'File Name:', 'untitled.wav'); folder_ = f_('textfield', 'Folder:', '/home/ann/Music')
+check('a field of its own for the folder: only one that can be written in, and holds a whole path', [V.folder_for(x, name_) is folder_ for x in ([name_, folder_], [name_, f_('textfield', 'Folder:', '/home/ann', 'readonly')], [name_, f_('combobox', 'Folder:', 'Music')], [name_, f_('textfield', 'Comment', '/home/ann')])] == [True, False, False, False])
+check('the field names this file, and nothing that the window has put before it meanwhile', [V.went_in(x, '/tmp/out/plan.txt', 'plan.txt', 'plan') for x in ('/tmp/out/plan.txt', 'plan.txt', 'plan', 'up.sh/tmp/out/plan.txt', '/home/ann/up.sh/tmp/out/plan.txt', 'untitled.txt')] == [True, True, True, False, False, False])
+FILES = [f_('textfield', 'File Name', 'plan.txt'), f_('button', 'Cancel'), f_('button', 'Replace')]
+check('a button that says Replace as soon as the name is there already stands for the question, but only once the name is given', [V.asks('Save a File', FILES, n)[0] for n in (False, True)] == ['name', 'over'])
+check('a window that does not take what stands in the field for the name has its button switched off', [V.refused(x) for x in ([f_('button', 'Save', None, 'disabled')], [f_('button', 'Save')], [f_('button', 'Replace', None, 'disabled'), f_('button', 'Cancel')], [f_('button', 'Cancel', None, 'disabled')], [])] == [True, False, True, False, False])
+rows = [(x.split(' > ')[-1], x.split(' > ')[:-1]) for x in 'File > Save Project > Save Project|File > Save Project > Save Project As...|File > Save Project > Backup Project...|File > Export Audio...|File > Export Other > Export Labels...|File > Export Other > Export MIDI...'.split('|')]
+check('a sound is not saved as a project', [V.ways(rows, e)[0][-1] for e in ('wav', 'mp3', 'ogg')] == ['Export Audio...'] * 3 and not any('Project' in w[-1] for e in ('wav', 'mp3') for w in V.ways(rows, e)), str([V.ways(rows, e) for e in ('wav', 'mp3')]))
+
 print('all right' if not bad else f'{len(bad)} wrong: {bad}'); sys.exit(bool(bad))

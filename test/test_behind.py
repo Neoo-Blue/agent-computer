@@ -17,7 +17,7 @@ FOUR = tree((0, 'window', 'Text Editor'), (1, 'button', 'Open'), (2, 'button', '
 THREE = tree((0, 'window', 'gedit'), (1, 'switch', 'Menu'), (1, 'group', ''), (2, 'button', 'New Window'), (2, 'button', 'View'), (1, 'button', 'New tab (Ctrl+T)'))
 S = types.ModuleType('stand_in'); S.T = FOUR; S.FOLDS = {3: 5}
 S.there = lambda h: True; S.shift = lambda h: (0, 0); S.folds = lambda h, es: {e: m for e, m in S.FOLDS.items() if e in es}
-S.look = lambda es, *a: [({'role': S.T[e][0], 'name': S.T[e][1], 'states': [], 'bounds': {'x': 0, 'y': 9 * e, 'width': 90, 'height': 9}, 'available_actions': [], 'value': None}, S.T[e][2]) for e in es]
+S.look = lambda es, *a, **k: [({'role': S.T[e][0], 'name': S.T[e][1], 'states': [], 'bounds': {'x': 0, 'y': 9 * e, 'width': 90, 'height': 9}, 'available_actions': [], 'value': None, 'cls': '0'}, S.T[e][2]) for e in es]; S.gtk4 = lambda e: False; S.kit = lambda h: 'GTK'; S.in_bar = lambda e: e == 7
 sys.modules['pc_mac'] = sys.modules['pc_linux'] = S; import pc_eyes_else as E
 def buttons(t): return [E._finish({'role': r, 'name': n or 'View', 'states': [], 'bounds': {'x': 0, 'y': 0, 'width': 30, 'height': 30}, 'ref_id': E._ref(e, 1)}, True) for e, (r, n, _) in t.items() if r in ('button', 'switch')]
 got = E.behind(1, buttons(FOUR)); rows = [(n['name'], n['keys'], up) for n, up in got[0][1]] if got else []
@@ -25,7 +25,39 @@ check('what lies behind a button of GTK 4, with its keys and with the page behin
 S.T, S.FOLDS = THREE, {1: 2}; bs = buttons(THREE); got = E.behind(1, bs); rows = [n['name'] for n, _ in got[0][1]] if got else []
 check('and behind one of GTK 3', got and got[0][0]['name'] == 'Menu' and rows == ['New Window', 'View'], str(rows))
 check('keys that stand in the name of a button', [(b['name'], b['keys']) for b in bs if b['name'].startswith('New tab')] == [('New tab', 'Ctrl+T')], str(bs))
-n = {'role': 'button', 'name': '', 'available_actions': []}; E._whole(3, n, {4: {'role': 'button', 'name': 'View', 'available_actions': ['Click']}}, {3: [4]}); check('a button in a button is one that unfolds something', (n['role'], n['name'], n['available_actions'], n['own']) == ('menubutton', 'View', ['Click'], 4), str(n))
+def one(r, n, *states, **more): return {'role': r, 'name': n, 'value': None, 'states': [*states], 'available_actions': [], **more}
+n = one('button', ''); E._whole(3, n, {4: one('button', 'View', available_actions=['Click'])}, {3: [4]}); check('a button in a button is one that unfolds something', (n['role'], n['name'], n['available_actions'], n['own']) == ('menubutton', 'View', ['Click'], 4), str(n))
+n = one('button', 'Main Menu'); E._whole(3, n, {4: one('switch', 'Main Menu', 'haspopup', 'checked')}, {3: [4]}); check('.. and in a newer GTK 4 it is a switch that is in there', (n['role'], n['states'], n['own']) == ('menubutton', ['haspopup', 'expanded'], 4), str(n))
+S.gtk4 = lambda e: True; n = one('option', None); E._whole(3, n, {4: one('group', None), 5: one('statictext', '5 minutes'), 6: one('statictext', 'short')}, {3: [4, 6], 4: [5]}); check('an entry of a list goes by the words in it', n['name'] == '5 minutes, short', str(n))
+S.T, S.FOLDS = tree((0, 'window', 'Settings'), (1, 'switch', 'Blank'), (2, 'group', ''), (3, 'switch', 'Blank'), (1, 'switch', 'Delay'), (2, 'switch', 'Other')), {}; r = [n['name'] for n in E._walk([0], 1, 99, E.time.monotonic() + 9) if n['role'] == 'switch']; check('a switch in a line that is a switch of that name counts once', r == ['Blank', 'Delay', 'Other'], str(r))
+S.T = tree((0, 'window', 'Files'), (1, 'table', 'List View'), (2, 'cell', ''), (3, 'cell', ''), (3, 'cell', 'box'), (2, 'cell', '7 items')); r = [n['name'] for n in E._walk([0], 1, 99, E.time.monotonic() + 9) if n['role'] == 'cell'], E.now(E._ref(2, 1))['name']; check('a cell of a picture and a word goes by the word, also when it is asked alone: else nobody would know it again while its list slides', r == (['box', '7 items'], 'box'), str(r))
+at = lambda r, n, x, y, w, h, **more: one(r, n, bounds={'x': x, 'y': y, 'width': w, 'height': h}, **more); got = {1: at('statictext', 'Waveform:', 60, 50, 60, 20), 2: at('combobox', 'Waveform:', 130, 48, 90, 24, by=1), 3: at('statictext', 'Frequency (Hz):', 20, 90, 100, 20), 4: at('textfield', 'Waveform:', 130, 88, 90, 24, by=1), 5: at('textfield', 'Waveform:', 60, 120, 60, 24, by=1), 6: at('textfield', 'Waveform:', 330, 160, 60, 24, by=1)}
+[E._called(n, got) for n in got.values() if 'by' in n]; r = [got[i]['name'] for i in (2, 4, 5, 6)]; check('a field that is said to belong to the words of another row goes by those right before it, one below its words or without any keeps its name', r == ['Waveform:', 'Frequency (Hz):', 'Waveform:', 'Waveform:'], str(r))
+r = [E.in_bar(E._ref(7, 1)), E.in_bar(E._ref(8, 1))]; S.kit = lambda h: 'Gecko'; r.append(E.in_bar(E._ref(7, 1))); check('a field in a bar with tools, but not the one for the address of a browser', r == [True, False, False], str(r))
+
+S.parent = {'titles': 'table', 'row 1': 'list', 'row 9': 'list', 'list': 'table', 'table': 'pane', 'file 1': 'group 1', 'group 1': 'list', 'file 9': 'group 9', 'group 9': 'list', 'pane': 'window', 'far away': None}.get
+r = [(got := E.shelf(E._ref(a, 1), b and E._ref(b, 1))) and got.element for a, b in (('row 1', 'row 9'), ('file 1', 'file 9'), ('titles', 'row 9'), ('row 1', 'titles'), ('row 1', None), ('row 1', 'far away'))]; check('what holds two entries of a list, also when one of them lies deeper: the words over the columns lie beside the list in GTK 4', r == ['list', 'list', 'table', 'table', 'list', None], str(r)); del S.parent
+
+was = S.gtk4; S.under, S.pid, S.gtk4, S.SENT = lambda x, y: 1, lambda h: 7, lambda e: True, [0]; S.parent = {'word': 'entry', 'entry': 'list', 'the one above': 'list', 'list': 'pane', 'note': 'pane', 'its button': 'note'}.get
+BOX = {'word': (413, 630, 16, 18), 'entry': (375, 623, 662, 44), 'the one above': (375, 571, 662, 44), 'pane': (351, 141, 710, 550), 'note': (423, 621, 433, 46), 'its button': (660, 621, 101, 24)}; S.box = lambda e, off=None: BOX[e]
+def over(what, y=645): S.at = lambda *a: what; return E.hits(E._ref('entry', 1), 718, y, 0)
+r = [over(k) for k in ('word', 'pane', 'note', 'its button', 'the one above', None)], over('the one above', 614); check('the note that GNOME Files lays over an entry, and the button in it whose box GTK 4 tells too small', r == ([True, True, False, False, None, None], False), str(r)); S.gtk4 = was; del S.parent, S.box, S.at
+
+W = lambda h, kind, *box: types.SimpleNamespace(h=h, kind=kind, pid=7, box=box, x=box[0], y=box[1], w=box[2], t=box[3]); real = E._walk, S.gtk4  # an open menu that is told as a part of its window, and lies over more than its own entries
+S.stack = lambda: [W(5, 'menu', 40, 100, 200, 90), W(6, 'menu', 60, 300, 90, 20), W(1, 'window', 0, 0, 600, 200), W(8, 'hint', 0, 0, 9, 9)]; S.tops = lambda h, *a: [0] if h == 1 else []; S.owner = lambda h: 1; S.mute = lambda h: h == 6
+rows = [at('window', 'Kate', 0, 0, 600, 200, up=None), at('group', None, 0, 0, 600, 200, up=0), at('menuitem', 'File', 45, 102, 40, 20, up=1), at('menu', None, 40, 100, 200, 90, up=2), at('menuitem', 'New', 42, 104, 190, 24, up=3), at('menuitem', 'Quit', 42, 130, 190, 24, up=3), at('button', 'Output', 50, 160, 60, 20, up=1)]
+E._walk = lambda *a, **k: E.Nodes(dict(n) for n in rows); got = E._menu(5, S.stack()[0], 99, E.time.monotonic() + 9, False); E._walk = real[0]; check('of what lies under an open menu nothing counts as its own', [n['name'] for n in got] == [None, 'New', 'Quit'], str([(n['role'], n['name']) for n in got]))
+check('a hint that the desktop takes for a menu is a hint', (E.popups(7), E.hints(7)) == ([5], [6, 8]), str((E.popups(7), E.hints(7)))); del S.mute
+
+S.NAME, S.SENT, S.KNOWN, S.code, S.leave = 'mac', [0], [], lambda n: None, lambda: None
+import pc_hands_else as HE, time  # a whole path in the window for saving of a Mac
+HE.MAC, HE.S, keys, at, text = True, S, [], ['name', 1], {'name': 'photo', 'folder': '/old'}; HE.stuck = lambda h: False; HE.time = types.SimpleNamespace(monotonic=lambda: time.monotonic() * 60, sleep=lambda s: time.sleep(s / 60))
+def press(h, k):
+    keys.append(k)
+    if k == 'cmd+shift+g' and len(keys) > 1: at[:] = 'folder', 2  # the first one got lost
+    if k == 'return': at[:] = 'name', 1
+HE.press = press; HE.paste = lambda *a: keys.append('pasted'); S.for_name = lambda: at[0] if at[0] == 'name' else None; S.focused = lambda: tuple(at); S.text = lambda e: text[e]; S.act = lambda e, what, v: text.update({e: v}) or True; S.there = lambda h: h == at[1]; S.saves_in = lambda e, folder: text['folder'] == folder
+d = tempfile.gettempdir(); r = HE.insert(1, d + '/new.png'); check('the way to a folder: a shortcut that got lost is pressed again, and the path is set, not pasted', (r, keys, text) == (True, ['cmd+shift+g', 'cmd+shift+g', 'return'], {'name': 'new.png', 'folder': d}), str((r, keys, text)))
 
 s = importlib.util.spec_from_file_location('pc', str(root / 'pc.py')); pc = importlib.util.module_from_spec(s); s.loader.exec_module(pc)
 def line(draw, w=220, h=30, back=250, ink=60):  # the last piece of a line of a menu, as the screen gives it

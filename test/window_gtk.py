@@ -1,5 +1,5 @@
 """The window of test/basics.py on Linux: python3 window_gtk.py STATE.json   (python3-gi and GTK 3, which every GNOME, XFCE, MATE and Cinnamon has). It writes down how it stands whenever something has changed."""
-import json, os, sys; import gi; gi.require_version('Gtk', '3.0'); from gi.repository import Gdk, GLib, Gtk, Pango
+import json, os, sys; import gi; [gi.require_version(n, '3.0') for n in ('Gtk', 'Gdk')]; from gi.repository import Gdk, GLib, Gtk, Pango
 OUT = sys.argv[1]; log = []; f = Gtk.Window(title='Basics Exam'); f.set_default_size(900, 640); f.move(60, 40); lay = Gtk.Fixed(); all_ = Gtk.VBox(); f.add(all_)
 def add(w, name, x, y, b, h, on=lay): w.get_accessible().set_name(name); w.set_size_request(b, h); on.put(w, x, y); return w
 def item(text, up, do=None): i = Gtk.MenuItem(label=text); up.append(i); do and i.connect('activate', lambda _: log.append(do)); return i
@@ -20,7 +20,7 @@ drop.connect('drag-data-received', dropped)
 panel = add(Gtk.ScrolledWindow(), 'Far field', 420, 270, 260, 160); inner = Gtk.Fixed(); panel.add(inner); far = add(Gtk.Button(label='Far away'), 'Far away', 900, 800, 120, 30, inner); far.connect('clicked', lambda _: log.append('far'))
 canvas = Gtk.EventBox(); canvas.add(Gtk.DrawingArea()); canvas.override_background_color(Gtk.StateFlags.NORMAL, Gdk.RGBA(1, 1, 1, 1)); add(canvas, 'Canvas', 20, 345, 380, 200); canvas.add_events(Gdk.EventMask.ALL_EVENTS_MASK); pts = [0, '']
 canvas.connect('button-press-event', lambda w, e: pts.__setitem__(slice(0, 2), [0, f'{int(e.x)},{int(e.y)}'])); canvas.connect('motion-notify-event', lambda w, e: pts.__setitem__(0, pts[0] + 1) if e.state & Gdk.ModifierType.BUTTON1_MASK else None); canvas.connect('button-release-event', lambda w, e: (pts.__setitem__(1, f'{pts[1]} {int(e.x)},{int(e.y)}'), log.append(f'line {pts[0]}')) and None)
-def wheel(w, e): d = 120 if e.direction == Gdk.ScrollDirection.UP else -120 if e.direction == Gdk.ScrollDirection.DOWN else 0; d and log.append(f'wheel {d}')
+def wheel(w, e): d = 120 if e.direction == Gdk.ScrollDirection.UP else -120 if e.direction == Gdk.ScrollDirection.DOWN else -120 * int(e.get_scroll_deltas()[2]) if e.direction == Gdk.ScrollDirection.SMOOTH else 0; d and log.append(f'wheel {d}')
 canvas.connect('scroll-event', wheel)
 def key(w, e):
     n = Gdk.keyval_name(e.keyval) or ''

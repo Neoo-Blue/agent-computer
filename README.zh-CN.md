@@ -22,7 +22,7 @@
 irm https://github.com/Neoo-Blue/agent-computer/releases/latest/download/install.ps1 | iex
 ```
 
-在 Mac 上，或在使用 X11 的 Linux 上，在终端里运行，不要加 `sudo`：
+在 Mac 或 Linux 上，在终端里运行，不要加 `sudo`：
 
 ```sh
 curl -fsSL https://github.com/Neoo-Blue/agent-computer/releases/latest/download/install.sh | sh
@@ -30,7 +30,7 @@ curl -fsSL https://github.com/Neoo-Blue/agent-computer/releases/latest/download/
 
 **在 Mac 上**，系统需要你授予两项权限，对象是运行 agent 的那个程序，例如“终端”：“系统设置 > 隐私与安全性”里的“辅助功能”（Accessibility）和“录屏与系统录音”（Screen & System Audio Recording）。然后运行 `pc sleep`，把那个程序完全关闭，再重新打开。`pc check` 会告诉你还缺什么、是哪个程序缺。
 
-**在 Linux 上**，`pc` 只支持 X11。如果你用的是 Wayland，请在登录界面选择名为 Xorg 或 X11 的会话（如果系统提供）。缺少的软件包，安装程序会列出来；只有在不需要密码时才会自己装上。
+**在 Linux 上**，`pc` 支持 X11，也支持 Wayland 上的 GNOME（Ubuntu、Debian、Fedora 默认的桌面）和 KDE Plasma 6。GNOME 需要一个小扩展，安装程序会放好，装完后请注销并重新登录一次。KDE 只需要一个小文件 `~/.local/share/applications/agent-computer-*.desktop`，KDE 凭它允许 `pc` 的 Python 使用鼠标、键盘和屏幕画面；想收回这个权限，删掉这个文件即可。其他 Wayland 桌面，请在登录界面选择名为 X11 的会话（如果系统提供）。缺少的软件包，安装程序会列出来；只有在不需要密码时才会自己装上。
 
 然后**新开**一个终端，在里面启动你的 agent，直接说要做什么。有自己窗口的 agent（如 ChatGPT 应用）要完全关闭后重新打开。比如：
 
@@ -41,11 +41,11 @@ curl -fsSL https://github.com/Neoo-Blue/agent-computer/releases/latest/download/
 > [!WARNING]
 > agent 用的是你真实的电脑和你的权限。按下 `pc` 认得出的付款、发送、删除按钮之前，会弹窗问你；按钮上的字它认不出时（例如“提交订单”），或者 agent 用键盘（例如在聊天里按回车）、用代码来做时，不会问。第一次让它做正事之前，请先读[安全](#安全)。
 
-- **需要：** Windows 11（只在英文版上测过）、Mac，或使用 X11 的 Linux（[各自的进展](#在哪些系统上能用)），以及一个 agent；用网页还需要 Chrome 或 Edge，在 Mac 和 Linux 上 Chromium 或 Brave 也可以。不需要管理员权限，除非 Linux 上缺少软件包。
+- **需要：** Windows 11（只在英文版上测过）、Mac 或 Linux（[各自的进展](#在哪些系统上能用)），以及一个 agent；用网页还需要 Chrome 或 Edge，在 Mac 和 Linux 上 Chromium 或 Brave 也可以。不需要管理员权限，除非 Linux 上缺少软件包。
 - **会写入：** 在你的用户文件夹里建一个 `.pc` 文件夹，在各个 agent 找说明书的地方各放一份说明书，再往用户 `PATH` 里加一项。在 Mac 和 Linux 上，命令放在 `~/.local/bin`，需要时会在 shell 的启动文件里加一行 `PATH`。可以先看看 [install.ps1](install.ps1) 或 [install.sh](install.sh)。
 - **自动更新：** 每天一次，在没人使用时进行。`pc update` 立即更新，`pc update off` 关闭。
 - **不随电脑启动。** 调用之后 `pc` 留在后台待命，闲置半小时就自动退出。
-- **卸载：** 如果开过 `pc admin on`，先运行 `pc admin off`。然后（不论开没开过）运行 `pc agents off` 和 `pc sleep`，关掉 `pc` 打开的浏览器窗口，再删除 `.pc` 文件夹和 `PATH` 里的那一项。在 Mac 和 Linux 上，还要删除 `~/.local/bin/pc`，以及 shell 启动文件里以 `# for pc` 结尾的那一行。0.2.1 及更早的版本还会留下一个 `.agent-desktop` 文件夹。
+- **卸载：** 如果开过 `pc admin on`，先运行 `pc admin off`。然后（不论开没开过）运行 `pc agents off` 和 `pc sleep`，关掉 `pc` 打开的浏览器窗口，再删除 `.pc` 文件夹和 `PATH` 里的那一项。在 Mac 和 Linux 上，还要删除 `~/.local/bin/pc`，以及 shell 启动文件里以 `# for pc` 结尾的那一行；如果用的是 KDE Plasma，再删除 `~/.local/share/applications/agent-computer-*.desktop`，`pc` 在那里操作鼠标、键盘和读取画面的权限就来自这个文件。0.2.1 及更早的版本还会留下一个 `.agent-desktop` 文件夹。
 
 ## 支持哪些 agent
 
@@ -188,7 +188,7 @@ STEPS
 
 - **只有一只鼠标。** 它用的是你真实的鼠标和键盘，所以你很难同时工作。它自己浏览器里的网页除外。agent 提前发出的步骤，你一碰鼠标或键盘就会停下。
 - **游戏会玩，但不精通。** 全新的 agent 在收到要求后 55 到 60 秒，就让 2048 和打砖块自己玩起来了，但还谈不上精通。
-- **够不着的：** 锁屏，Windows 授予管理员权限之前自己弹出的确认窗口（UAC），以及所有使用 Wayland 的 Linux 桌面。
+- **够不着的：** 锁屏，Windows 授予管理员权限之前自己弹出的确认窗口（UAC），以及 GNOME 和 KDE Plasma 6 以外使用 Wayland 的 Linux 桌面。
 - **Claude Code 以外的 agent** 会得到说明书，但还没有人实测过。直接返回结果画面只有在 Claude Code 里或通过 `pc mcp` 才行，其他 agent 拿到的是文字报告和图片路径。
 - **没有签名：** Windows 或杀毒软件可能会对 `pc.exe` 和随它安装的一些工具发出警告。
 - **中文版 Windows 还没测过：** 所有测试和用时都来自英文版，`pc` 的弹窗和报告也只有英文。画面上的中文靠 Windows 自带的中文识别来读（要先装好）：整行读得不错，只有两个字的按钮有时会漏掉，包括“付款”“发送”“删除”。`pc` 读不出按钮上的字，就不会弹窗问你。
@@ -207,7 +207,7 @@ STEPS
 | **Windows 10** | 还没试过。用到的系统组件是一样的，遇到问题请告诉我们 |
 | **Windows on ARM** | 还没试过。安装程序会下载 ARM 版的工具 |
 | **Mac** | 新支持。GitHub 在 macOS 15 和 26（Apple 芯片）以及 macOS 15（Intel）上安装过。在那里用 macOS 自带的程序做九件完整的事，每台 Mac 做两遍，54 次中 53 次做对。还没有人在日常使用的 Mac 上试过。macOS 需要你授予两项权限，见[安装](#安装) |
-| **Linux** | 新支持，只适用于 **X11 桌面，不支持 Wayland**（很多新系统默认就是 Wayland）。GitHub 在 Ubuntu 22.04、24.04、26.04、Debian 13、Fedora、Arch 和 openSUSE 上装了一个小桌面，安装 `pc`，写一段文字并存成文件。完整的工作只在测试机上试过，还没有在日常使用的电脑上试过 |
+| **Linux** | 新支持：**X11 桌面**，**Wayland 上的 GNOME**，试过 GNOME 42、46 和 50，以及 **Wayland 上的 KDE Plasma 6**，试过 Plasma 6.6。其他 Wayland 桌面还不行。GitHub 在 Ubuntu 22.04、24.04、26.04、Debian 13、Fedora、Arch 和 openSUSE 上装了一个小的 X11 桌面，安装 `pc`，写一段文字并存成文件。学习程序、完整的工作，以及在 20 个程序里保存 52 个文件，都只在测试机上试过（[数据](docs/measured.md#linux-and-mac)），还没有在日常使用的电脑上试过 |
 
 <!-- platforms: end -->
 

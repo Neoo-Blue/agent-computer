@@ -38,11 +38,11 @@ EDITOR = re.compile(r'^go ?to line|^(show )?line numbers|syntax highlight|^highl
 ENDS = {*SORT, *KINDS, *MADE, 'midi', 'labels', 'selected'}
 def ways(rows, e):
     """The commands that may write a file with this ending, the best first. ROWS: [(name, [the menus above it])] as they stand in the map of the program"""
-    heads = {bare(p) for _, up in rows for p in up}; editor = e in PLAIN and any(EDITOR.search(bare(n)) for n, _ in rows); dots = any('...' in n or '\u2026' in n for n, _ in rows if re.match('save|export', bare(n))); out = []
+    heads = {tuple(map(bare, up[:i + 1])) for _, up in rows for i in range(len(up))}; editor = e in PLAIN and any(EDITOR.search(bare(n)) for n, _ in rows); dots = any('...' in n or '\u2026' in n for n, _ in rows if re.match('save|export', bare(n))); out = []
     for i, (name, up) in enumerate(rows):
         s = bare(name); f = fits(name, e); p = 0; m = None; under = bool(up) and bool(re.fullmatch(f'{EXPORT}|{SAVE_AS}|convert( to)?', bare(up[-1])))  # Export > Plain Text...
-        if s in heads or not under and not BEGINS.match(s): continue
-        if re.search(OTHER, s): continue
+        if (*map(bare, up), s) in heads or not under and not BEGINS.match(s): continue  # the title of one more menu. Inkscape has File > Export... and Extensions > Export > ..
+        if re.search(OTHER, s) or e in MADE and re.match(r'save .*\bproject\b', s): continue  # a project is no sound
         if f: p = 90 + f if not editor else 70
         elif re.fullmatch(SAVE_AS, s): p = 80 if re.search(r'^save as$|^(?!save)', s) else 60
         elif m := re.fullmatch(EXPORT, s):
@@ -53,15 +53,22 @@ def ways(rows, e):
     return [x for _, _, x in sorted(out)]
 
 NAME = re.compile(r'\b(file ?name|name|save as|export as|output( to)?( file)?|(to|destination) file|dateiname|nom( d[eu] fichier)?|nombre( d[eo]l? archivo)?|nome( (del )?file)?|bestandsnaam)$|\u6587\u4ef6\u540d|\u540d\u79f0|\u6a94\u540d|\u30d5\u30a1\u30a4\u30eb\u540d|\u540d\u524d|\u0438\u043c\u044f', re.I)
-def field_for(items):
+def field_for(items, title=''):
     """The field for the name of a file, if this is a window or a part of one that asks for it"""
-    best = None, 2
+    best = None, 2; sure = 2 + bool(re.match(f'{SAVE_AS}|{SAVES}', bare(title), re.I))  # in a window called "Save As" a field called "Name" is it, also when it is empty and the cursor stands elsewhere
     for c in items:
         st = c.get('states') or []
         if c['role'] not in ('textfield', 'searchfield', 'combobox') or 'disabled' in st or 'readonly' in st: continue
-        s, v = bare(c.get('name')), str(c.get('value') or ''); has = bool(re.search(r'\w\.\w{2,5}$|^untitled', v, re.I)); n = 2 * bool(NAME.search(s)) + has + ('focused' in st) - 3 * bool(re.search(r'search|look in|folder|filter|type|format', s)) - (c['role'] == 'combobox')
+        s, v = bare(c.get('name')), str(c.get('value') or ''); has = bool(re.search(r'\w\.\w{2,5}$|^untitled', v, re.I)); n = sure * bool(NAME.search(s)) + has + ('focused' in st) - 3 * bool(re.search(r'search|look in|folder|filter|type|format', s)) - (c['role'] == 'combobox')
         if n > best[1]: best = c, n
     return best[0]
+FOLDER = re.compile(r'\b(folder|directory|location|path|save in|ordner|verzeichnis|dossier|carpeta|cartella|pasta|map)\b|\u6587\u4ef6\u5939|\u76ee\u5f55|\u4f4d\u7f6e|\u8cc7\u6599\u593e|\u30d5\u30a9\u30eb\u30c0', re.I)
+def folder_for(items, field):  # a field of its own for the folder, with a whole path in it: then the name alone goes into the other one. Audacity 3
+    return next((c for c in items if c is not field and c['role'] in ('textfield', 'combobox') and not {'disabled', 'readonly'} & set(c.get('states') or []) and FOLDER.search(bare(c.get('name'))) and re.match(r'(/|~|[a-z]:[\\/]|\\\\)', str(c.get('value') or ''), re.I)), None)
+def refused(items):  # the button that would save is there, and switched off: what stands in the field for the name does not do
+    r = ['disabled' in (c.get('states') or []) for c in items if c['role'] == 'button' and re.fullmatch(f'{SAVES}|export|{INSTEAD}', bare(c.get('name')))]; return bool(r) and all(r)
+def went_in(shows, path, name, stem):  # is it this file that the field names now? The name alone does as well, also without its ending. But GTK itself puts a name into that field once it has read the folder, and then the path stands behind that one: notes.txt/home/ann/plan.pdf
+    return shows.endswith((name, stem)) and (shows == path or not shows.endswith(path))
 def only_writes(items, field):  # no list of kinds, and a name of the program's own kind stands there, Diagram1.dia: whatever ending is typed, that is what it writes. A text is a text under every name, and what is exported goes by the ending
     m = re.search(r'\w\.(\w{2,9})$', str(field.get('value') or '')); x = m[1].lower() if m else ''
     return '' if x in MADE | PLAIN or any(list_of_kinds(c) and not only_sifts(c) for c in items) else x
@@ -84,7 +91,8 @@ def all_of(items):
 LEAVES = {'cancel', 'stop', 'abort', 'pause', 'hide', 'abbrechen', 'annuler', 'cancelar', 'annulla', '\u53d6\u6d88'}
 FRAME = {'close', 'minimize', 'maximize', 'restore', 'system', 'help', ''}
 THERE = re.compile(r'already exists|exists already|\boverwrit|\breplace (it|the|this|existing)|existiert bereits|existe d\xe9j\xe0|ya existe|esiste gi\xe0|\u5df2\u5b58\u5728|\u8986\u76d6|\u65e2\u306b\u5b58\u5728', re.I)
-OVER = r'(yes, )?(replace|overwrite|write over)( (it|file|the file|existing file))?|yes|ersetzen|\xfcberschreiben|ja|remplacer|oui|reemplazar|s\xed|sovrascrivi|\u66ff\u6362|\u8986\u76d6|\u662f'
+INSTEAD = r'(yes, )?(replace|overwrite|write over)( (it|file|the file|existing file))?|ersetzen|\xfcberschreiben|remplacer|reemplazar|sovrascrivi|\u66ff\u6362|\u8986\u76d6'
+OVER = INSTEAD + r'|yes|ja|oui|s\xed|\u662f'
 MEANT = r'keep( current| this)?( format)?|keep using .*|use (?!odf|open ?document|default).*(format|document)|continue( in this format)?|(yes, )?save anyway'  # a kind that cannot keep everything: that is what was asked for
 LESS = re.compile(r'keep using|text.only|\bonly (the )?(active|current|first|visible) (sheet|page|layer|slide)|in this format|(features|formatting|content|metadata|layers|characters|transparency|project)\b.{0,90}\b(not|lost|lose|cannot|merged|flatten|visible)|is for an? .{3,40} project', re.I)  # it says that something will be missing in the file
 WRONG = re.compile(r"\b(error|fail(ed|ure)|cannot|can't|could ?n[o']t|unable|not (possible|permitted|allowed|supported|found|exist|match)|denied|invalid|no space|read.only)\b|fehler|erreur|errore|\u9519\u8bef|\u5931\u8d25|\u65e0\u6cd5", re.I)
@@ -95,10 +103,10 @@ def asks(title, items, named):
     ('name', the field) | ('over', the button that writes over what is there) | ('press', the button that goes on, what is lost by it or '') | ('wait', its text): it is at work | ('says', its text): somebody has to decide"""
     said = ' '.join(dict.fromkeys(re.sub(r'\s+', ' ', str(x)).strip() for x in [title, *(c.get('name') or c.get('value') or '' for c in items if c['role'] in ('statictext', 'label', 'text', 'heading', 'paragraph', 'document'))] if x))
     able = [(bare(c.get('name')), c) for c in items if c['role'] in ('button', 'splitbutton') and 'disabled' not in (c.get('states') or []) and bare(c.get('name')) not in FRAME]
-    first = lambda rx: next((c for s, c in able if re.fullmatch(rx, s)), None); f = field_for(items)
-    if THERE.search(said) and named and (b := first(OVER)): return 'over', b
+    first = lambda rx: next((c for s, c in able if re.fullmatch(rx, s)), None); f = field_for(items, title)
+    if named and (b := first(OVER if THERE.search(said) else INSTEAD)): return 'over', b  # GNOME Files writes Replace on its button as soon as a name is there already, and asks only after that
     if named and (b := first(MEANT)): return 'press', b, said
-    if f and not named and any(s in GOES for s, _ in able + [(bare(c.get('name')), c) for c in items if c['role'] == 'button']): return 'name', f
+    if f and not named and any(s in GOES or re.fullmatch(INSTEAD, s) for s, _ in able + [(bare(c.get('name')), c) for c in items if c['role'] == 'button']): return 'name', f
     main = next((c for g in GOES for s, c in able if s == g and not re.search(r'\.\.\.|\u2026', c['name'])), None)  # "Save..." with its dots leads to one more window: Audacity's tags have that beside the OK
     if not named and main and re.match(SAVES, bare(main['name'])): return 'wait', said  # it would go into a file of the name that the program thinks of
     if LESS.search(said) and (b := main or first('yes|ja|oui|s\xed|\u662f')): return 'press', b, said

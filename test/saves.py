@@ -6,7 +6,7 @@ PC = shutil.which('pc') or str(pathlib.Path.home() / '.pc/bin/pc'); T = pathlib.
 def pc(*a, text=None, secs=100):
     try: r = subprocess.run([PC, *a], input=text, capture_output=True, encoding='utf-8', errors='replace', timeout=secs, env={**os.environ, 'HOME': str(DAY)}); return r.returncode, r.stdout + r.stderr
     except subprocess.TimeoutExpired as e: return 1, (e.stdout or b'').decode(errors='replace') + f'no answer within {secs} s'
-TONE = 'click audacity "Generate > Tone..."\nwait audacity Tone\nclick audacity OK\nwait audacity idle 10'
+TONE = 'click audacity "Generate > Tone..."\nwait audacity Tone\n?click audacity Generate\n?click audacity OK\nwait audacity idle 10'
 PROGRAMS = {  # its name for pc, how something gets into it, the files
  'GIMP': ('gimp', 'key gimp ctrl+n\nwait gimp "Create a New Image"\nclick gimp OK\nwait gimp Untitled', 'a.png a.jpg a.xcf'),
  'Inkscape': ('inkscape', 'key inkscape r\ndrag inkscape 500,300 700,420', 'a.svg a.png a.pdf'),
@@ -28,6 +28,7 @@ PROGRAMS = {  # its name for pc, how something gets into it, the files
  'Dia': ('dia', 'wait dia still', 'a.dia a.png a.svg'),
  'Okular': ('okular', '', 'a.pdf'),
  'Evince': ('evince', '', 'a.pdf'),
+ 'Papers': ('papers', '', 'a.pdf'),
 }
 if __name__ == '__main__':
     want = [a.lower() for a in sys.argv[1:] if a != '-k']; keep = '-k' in sys.argv; T.mkdir(exist_ok=True); shutil.rmtree(OUT, ignore_errors=True); OUT.mkdir(parents=True)
@@ -37,7 +38,7 @@ if __name__ == '__main__':
     Image.new('RGB', (400, 300), 'white').save(T / 'page.pdf')
     for name, (app, fill, files) in PROGRAMS.items():
         if want and not any(x in name.lower() for x in want): continue
-        t = time.time(); r, said = pc('open', *((app, str(T / 'page.pdf')) if app in ('okular', 'evince') else (app,))); opened = time.time() - t
+        t = time.time(); r, said = pc('open', *((app, str(T / 'page.pdf')) if app in ('okular', 'evince', 'papers') else (app,))); opened = time.time() - t
         if fill: r, said = pc('do', text=fill); r and print(f'      {name}: ' + ' / '.join(said.splitlines())[:500])
         for f in files.split():
             p = OUT / f'{app}-{f}'; t = time.time(); r, said = pc('do', text=f'save {app} "{p}"'); s = time.time() - t; all_ += 1; ok = p.is_file() and p.stat().st_size > 0 and V.is_it(p) and 'written:' in said; good += ok; took += [s] * ok
