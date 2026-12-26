@@ -61,6 +61,7 @@ class E:
     def hints(pid): return []
     def box(h): return dict(win(h).b)
     def inside(ref, secs=1.0, most=80): return []
+    def shelf(ref): return None
     def focused(secs=1.0): c = PC.cursor; w = next((w for w in PC.windows if c in w.c), None); return {**c.node(), 'pid': w.pid, 'hwnd': w.h} if c and w else None
     def text_of(ref, secs=2.0): return by_ref(ref)[1].value if by_ref(ref)[1] else None
     def where(ref, secs=1.0):
@@ -239,7 +240,7 @@ doc = Control('document', 'Page', 200, 'my text', h=400); w = Window('word.exe',
 import threading; w.c[0].on = lambda: threading.Timer(.5, lambda: (PC.windows.insert(0, late), setattr(PC, 'front', late), setattr(PC, 'cursor', path))).start()
 step('click', 'word', 'This Device...'); step('type', 'word', 'C:\\sun.png'); check('a name with dots brings a dialog: the text waits for it', (doc.value, path.value), ('my text', 'C:\\sun.png'))
 box = Control('combobox', 'Save as type:', 10, 'PNG (*.png)', takes=True); CAN['combobox'].append('SetValue'); jpg = Control('option', 'JPEG (*.jpg;*.jpeg)', 60, press=lambda: setattr(box, 'value', 'JPEG (*.jpg;*.jpeg)')); node = box.node; box.node = lambda: {**node(), 'cls': 'ComboBox'}; reset(Window('paint.exe', 'Save as', box, cls='#32770')); real = E.inside; E.inside = lambda ref, secs=1, most=80: [jpg.node(), Control('option', 'GIF (*.gif)', 90).node()] if ref == box.ref else []; PC.windows[0].c.append(jpg)
-r = step('type', 'paint', 'JPEG', 'Save as type:', secs=1); E.inside = real; CAN['combobox'].remove('SetValue'); check('a classic list: the entry that begins like that', (r, box.value), ('ok, it now shows "JPEG (*.jpg;*.jpeg)"', 'JPEG (*.jpg;*.jpeg)'))
+r = step('type', 'paint', 'JPEG', 'Save as type:', secs=1); E.inside = real; CAN['combobox'].remove('SetValue'); check('a classic list: the entry that begins like that', (r, box.value), ('ok, it now shows "JPEG (*.jpg;*.jpeg)"', 'JPEG (*.jpg;*.jpeg)') if pc.SYS != 'linux' else ('ok', 'JPEG'))  # there only a list that takes any text says that its text can be set
 
 f = Control('document', 'Page', 10, 'hello there', takes=False); reset(Window('app.exe', 'App', f)); PC.cursor = f; real = H.signs; H.signs = lambda h, t, gap=0: real(h, t[:1]); r = step('type', 'app', ' hello'); H.signs = real; check('a word that stood there before does not count as arrived', r[:4], 'STOP')
 check('typed over a part that was selected', (pc.swapped('one two three', 'one 2 three', '2'), pc.swapped('hello ', 'hello h', 'hello'), pc.swapped('cat dog', 'cat dog ct', 'cat')), (True, False, False))
@@ -371,7 +372,7 @@ check('a name that is only close: a second look, but no long one because reading
 box = Control('combobox', 'Size', 10, 'A5'); a4 = Control('option', 'A4', 60, press=lambda: setattr(box, 'value', 'A4')); w = office(box); box.on = lambda: later(.25, lambda: w.c.extend([a4, Control('option', 'A3', 90)]))
 with Slow(w.h, .2) as s_: r = step('type', 'winword', 'A4', 'Size', secs=1)
 check('a list that unfolds late in a program that is slow to read', (r, box.value), ('ok', 'A4'))
-w = Window('winword.exe', 'mine - Word'); reset(w); q = Window('winword.exe', 'Word', Control('button', "Don't save", 10), pid=w.pid, b=B(100, 100, 300, 200)); closing = H.closing; own_ = H.U.GetWindow; H.U.GetWindow = lambda h, k: w.h if h == q.h else 0
+w = Window('winword.exe', 'mine - Word'); reset(w); q = Window('winword.exe', 'Word', Control('button', "Don't save", 110, x=110), pid=w.pid, b=B(100, 100, 300, 200)); closing = H.closing; own_ = H.U.GetWindow; H.U.GetWindow = lambda h, k: w.h if h == q.h else 0
 H.closing = lambda x: later(.02, lambda: (PC.windows.insert(0, q), PC.off.add(w.h), setattr(PC, 'front', q))); q.c[0].on = lambda: (PC.did.append('thrown away'), later(.2, lambda: (setattr(q, 'open', False), setattr(w, 'open', False)))); r, d = timed('close', 'winword', 'discard'); H.closing = closing; H.U.GetWindow = own_; PC.off.clear()
 check('the question about saving is answered as soon as it is there, and only once', (r, PC.did.count('thrown away'), d < .45), ('ok', 1, True))
 # the person has just closed a letter of their own in the same program, and that one asks too
@@ -1235,38 +1236,68 @@ on = pages(1); H.LAST[0] = time.time(); r = step('click', 'settings', 'Hide the 
 
 # a folder with more files than its window shows. The view tells only of those it shows just now, or of none at all: nothing was found then, or another file was taken along
 class Folder(Window):  # rows of 30 behind a hole of 500. MUTE: it tells nothing of its files, goes where a name is typed, and says which one is chosen
-    def __init__(s, names, mute=False): super().__init__('nautilus', 'crowd'); s.names, s.at, s.mute, s.moves, s.chosen, s.did, s.most = names, 0.0, mute, 0, '', [], 30.0 * len(names) - 500
+    def __init__(s, names, mute=False): super().__init__('nautilus', 'crowd'); s.names, s.at, s.mute, s.moves, s.chosen, s.did, s.most, s.once, s.keeps = names, 0.0, mute, 0, '', [], 30.0 * len(names) - 500, set(), pc.MAC
     def rows(s): i = int(s.at // 30); return [dict(ref_id=f'c{(i + k) % 20}', role='cell', name=n, value=None, states=[], depth=2, aid=None, available_actions=['Click', 'Select'], bounds=B(0, int(100 + 30 * (i + k) - s.at), 880, 30)) for k, n in enumerate(s.names[i:i + 18]) if 100 + 30 * (i + k) - s.at < 600]  # twenty cells for all files: one that has left the view is taken again for another file, as in GTK 4
     def nodes(s):
         base = dict(value=None, states=[], aid=None, available_actions=[]); bar = {**base, 'ref_id': 'bar', 'role': 'scrollbar', 'name': None, 'value': str(s.at / (s.most if pc.MAC else 1)), 'most': s.most, 'depth': 2, 'bounds': B(880, 100, 16, 500)}
         if s.mute: return [{**base, 'ref_id': None, 'role': 'group', 'name': 'Icon view', 'depth': 1, 'bounds': B(0, 100, 896, 500)}, bar, {**base, 'ref_id': None, 'role': 'status', 'name': f'"{s.chosen}": 4 bytes' if s.chosen else f'{len(s.names)} files', 'depth': 1, 'bounds': B(0, 610, 900, 20)}]
-        return [{**base, 'ref_id': 'view', 'role': 'table', 'name': None, 'depth': 1, 'bounds': B(0, int(100 - s.at), 880, 30 * len(s.names)) if pc.MAC else B(0, 100, 880, 500)}, *s.rows(), {**bar, 'depth': 1}]  # on a Mac a list is as high as all that is in it
-    def to(s, y): s.at = min(max(0.0, y), s.most); s.moves += 1
+        if pc.MAC: return [{**base, 'ref_id': None, 'role': 'group', 'name': None, 'depth': 1, 'bounds': B(0, 100, 896, 500)}, {**base, 'ref_id': 'view', 'role': 'list', 'name': None, 'depth': 2, 'bounds': B(0, int(100 - s.at), 880, 30 * len(s.names))}, *({**c, 'depth': 3} for c in sorted([*s.rows(), *s.old()], key=lambda c: c['bounds']['y'])), bar]  # there a list is as high as all that is in it, and the pane around it is not. And what has been in sight once is still told, though its reference is dead
+        return [{**base, 'ref_id': 'view', 'role': 'table', 'name': None, 'depth': 1, 'bounds': B(0, 100, 880, 500)}, *s.rows(), {**bar, 'depth': 1}]
+    def to(s, y): s.once |= {c['name'] for c in s.rows()} if s.keeps else set(); s.at = min(max(0.0, y), s.most); s.moves += 1
+    def old(s): own = {c['name'] for c in s.rows()}; return [dict(ref_id=f'dead {n}', role='cell', name=n, value=None, states=['offscreen'], depth=2, aid=None, available_actions=['Click', 'Select'], bounds=B(0, int(100 + 30 * i - s.at), 880, 30)) for i, n in enumerate(s.names) if n in s.once - own]
+    def wheel(s, h, x, y, n, *a): s.to(s.at - 30 * n)
     def type_(s, h, t): s.chosen = t if t in s.names else ''; s.chosen and s.to(30.0 * s.names.index(t) - 200); return True
     def act(s, ref, what, value=None, secs=2.0):
         s.did.append(what); b = next((c['bounds']['y'] for c in s.rows() if c['ref_id'] == ref), None)
         if ref == 'bar': s.to(float(value) * (s.most if pc.MAC else 1))  # a Mac counts from 0 to 1
+        elif str(ref).startswith('dead'): what == 'show' and s.to(s.at + s.most / 4)  # it goes somewhere, and the file is not there
         elif what == 'show' and pc.MAC and not 100 <= b <= 570: s.to(s.at + b - 300)  # and there this works. GNOME's older Files says yes to it and does not move
     def words(s, w=None, want=None, im=None): return [dict(name=c['name'], role='word', at=(40, c['bounds']['y'] + 15), box=(10, c['bounds']['y'] + 5, 80, c['bounds']['y'] + 25)) for c in s.rows()]
+class Side(Window):  # KDE's Dolphin: columns of twelve that go on to the side. Every file says where it lies, in sight or not, but only those in sight are told, and none comes into sight on request. SIDE: only the wheel to the side moves it. None: nothing does
+    def __init__(s, names, side=False): super().__init__('dolphin', 'crowd'); s.names, s.at, s.side, s.moves, s.did = names, 0, side, 0, []
+    def rows(s): return [dict(ref_id=f'k{i}', role='listitem', name=n, value=None, states=[], depth=2, aid=None, available_actions=['Select', 'ScrollTo'], bounds=B(10 + 154 * (i // 12) - s.at, 110 + 40 * (i % 12), 140, 38)) for i, n in enumerate(s.names)]
+    def nodes(s): return [dict(ref_id='view', role='list', name='crowd', value=None, states=[], depth=1, aid=None, available_actions=[], bounds=B(0, 100, 880, 500)), *(c for c in s.rows() if -140 < c['bounds']['x'] < 880)]
+    def far(s, h, secs=2.0): seen = {c['ref_id'] for c in s.nodes()}; return [{**c, 'role': 'cell', 'states': ['offscreen'], 'bounds': B(0, 0, 0, 0)} for c in s.rows() if c['ref_id'] not in seen]
+    def wheel(s, h, x, y, n, side=False, *a):
+        s.moves += 1
+        if side == s.side: s.at = min(max(0, s.at + 122 * (n if side else -n)), 154 * (len(s.names) // 12 + 1) - 880)
+    def act(s, ref, what, value=None, secs=2.0):
+        s.did.append(what)
+        if what in ('show', 'focus'): raise Fail('that control cannot do this', 'ACTION_NOT_SUPPORTED')
+    def type_(s, h, t): return False
 if not pc.WIN:
-    kept_ = {k: E.__dict__.get(k) for k in ('tree', 'act', 'where', 'now', 'inside', 'shelf', 'focused')}, {k: H.__dict__.get(k) for k in ('wheel', 'struck', 'carry', 'FILES')}, pc.reads
-    def folder(names, mute=False):
-        f = Folder(names, mute); reset(f); one = lambda ref: next((c for c in f.nodes() if c['ref_id'] == ref), None); taken = lambda x, y: next((c['name'] for c in f.rows() if c['bounds']['y'] <= y < c['bounds']['y'] + 30), None); pc.SLID[:] = None, 0
-        for k, v in dict(tree=lambda h, *a, **o: Nodes(f.nodes()), act=f.act, where=lambda ref, secs=1.0: one(ref)['bounds'], now=lambda ref, secs=1.0: one(ref), inside=lambda ref, secs=1.0, most=80: f.rows() if ref == 'view' else [], shelf=lambda ref: 'view', focused=lambda secs=1.0: {'role': 'group'}).items(): setattr(E, k, staticmethod(v))
-        for k, v in dict(wheel=lambda h, x, y, n, *a: f.to(f.at - 30 * n), struck=f.type_, carry=lambda h, a, g, b, *o: f.did.append((taken(*a), taken(*b))), FILES={'nautilus'}).items(): setattr(H, k, staticmethod(v) if callable(v) else v)
+    kept_ = {k: E.__dict__.get(k) for k in ('tree', 'act', 'where', 'now', 'inside', 'shelf', 'focused', 'far')}, {k: H.__dict__.get(k) for k in ('wheel', 'struck', 'carry', 'FILES')}, pc.reads
+    def folder(names, mute=False, f=None):
+        f = f or Folder(names, mute); reset(f); one = lambda ref: next((c for c in [*f.rows(), *f.nodes()] if c['ref_id'] == ref), None); taken = lambda x, y: next((c['name'] for c in f.rows() if c['bounds']['x'] <= x < c['bounds']['x'] + c['bounds']['width'] and c['bounds']['y'] <= y < c['bounds']['y'] + 30), None); pc.SLID[:] = None, 0
+        for k, v in dict(tree=lambda h, *a, **o: Nodes(f.nodes()), act=f.act, where=lambda ref, secs=1.0: one(ref)['bounds'], now=lambda ref, secs=1.0: one(ref), inside=lambda ref, secs=1.0, most=80: f.rows() if ref == 'view' else [], shelf=lambda ref, other=None: 'view' if not pc.MAC or isinstance(f, Side) or other else f'group of {ref}', focused=lambda secs=1.0: {'role': 'group'}, far=getattr(f, 'far', lambda h, secs=2.0: [])).items(): setattr(E, k, staticmethod(v))
+        for k, v in dict(wheel=f.wheel, struck=f.type_, carry=lambda h, a, g, b, *o: f.did.append((taken(*a), taken(*b))), FILES={'nautilus', 'dolphin'}).items(): setattr(H, k, staticmethod(v) if callable(v) else v)
         pc.reads = f.words if mute else lambda w, want=None, im=None: []; pc.store(pc.MAPS / 'nautilus.json', {'lang': pc.tongue_(), 'items': {'rename': ['Rename...', 'menuitem', [['File', 'menuitem']], '', '']}}); return f
     files_ = [f'f{i:03}.txt' for i in range(300)]; import random; mixed_ = files_[:]; random.Random(7).shuffle(mixed_); pc.MAPS.mkdir(exist_ok=True)
     def finds(f, name): t0 = time.time(); w, n = pc.locate('crowd', name, 1); b = (n or {}).get('bounds') or {}; return n and n['name'], bool(b) and 100 <= b['y'] <= 570
     f = folder(['box', *files_]); r = finds(f, 'f250.txt'); check('a file far down in a view that tells only what it shows is found by halves, and lies in sight as a whole', (r, f.moves < 14), (('f250.txt', True), True))
     w = pc.window('crowd'); check('what is no command of a file manager is a file or a folder', [bool(pc.a_file(w, x)) for x in ('f250.txt', 'box', 'Rename...', 'File > Rename...', 'OK')], [True, True, False, False, False])
-    r = finds(f, 'box'); check('and so is a folder, whose name has no ending', r, ('box', True)); f = folder(['box', *files_[::-1]]); check('also when the last one stands first', finds(f, 'f020.txt'), ('f020.txt', True))
+    r = finds(f, 'box'); check('and so is a folder, whose name has no ending', r, ('box', True)); r = finds(f, 'f250.txt'), finds(f, 'f007.txt'), finds(f, 'f249.txt'); check('there and back again: the Finder still tells what has been in sight once, and that is not where it says', r, (('f250.txt', True), ('f007.txt', True), ('f249.txt', True))); f = folder(['box', *files_[::-1]]); check('also when the last one stands first', finds(f, 'f020.txt'), ('f020.txt', True))
     f = folder(mixed_[:120]); check('where the names are in no order it goes on page by page', finds(f, mixed_[100]), (mixed_[100], True)); f = folder(files_); f.to(900); r = finds(f, 'g777.txt'); check('what is not there is not found, and the view stands where it stood', (r[0], f.at), (None, 900.0))
     f = folder(['box', *files_]); r = step('drag', 'crowd', 'f250.txt', 'box'); check('two that are never in sight together: nothing is carried, and that is said', (r[:4], 'never in sight together' in r, [x for x in f.did if isinstance(x, tuple)]), ('STOP', True, []))
     r = step('drag', 'crowd', 'f003.txt', 'box'); check('two that are: the right one goes to the right place', (r[:2], [x for x in f.did if isinstance(x, tuple)]), ('ok', [('f003.txt', 'box')]))
     hits_ = E.hits; E.hits = staticmethod(lambda *a: False); f.did.clear(); r = step('click', 'crowd', 'f003.txt'); check('a click chooses a file, and never opens it', (r[:2], 'press' in f.did, 'select' in f.did), ('ok', False, True)); E.hits = staticmethod(hits_)
     f = folder(['box', *files_], True); r = finds(f, 'f250.txt')[0], f.chosen; check('a view that tells nothing of its files: the name is typed, and the program says which one is chosen', r, ('f250.txt', 'f250.txt')); check('.. one that is not there', finds(f, 'f777.txt')[0], None)
     pc.SLID[:] = None, 0; r = step('drag', 'crowd', 'f250.txt', 'box'); check('.. and what was read from the picture is read again before it is taken along', (r[:4], 'never in sight together' in r, [x for x in f.did if isinstance(x, tuple)]), ('STOP', True, []))
+    lies = lambda f, name: next(0 <= c['bounds']['x'] and c['bounds']['x'] + 140 <= 880 for c in f.rows() if c['name'] == name)
+    for side in (False, True): f = folder(files_, f=Side(files_, side)); r = [(w_ := pc.locate('crowd', q, 1)[1]) and (w_['name'], lies(f, q), f.moves < 9 * k) for k, q in enumerate(('f250.txt', 'f007.txt', 'f131.txt'), 1)]; check('a view that goes to the side and shows no file on request: with the wheel, there and back, until all of it is in sight' + (', and some want the wheel to the side' if side else ''), r, [('f250.txt', True, True), ('f007.txt', True, True), ('f131.txt', True, True)])
+    f = folder(files_, f=Side(files_, None)); t0 = time.time(); r = pc.locate('crowd', 'f250.txt', 1)[1]; check('one that nothing moves: that is seen after two tries, and nothing is said to be there', (r and r['name'], f.moves < 8, time.time() - t0 < 5), (None, True, True))
+    f = folder(files_, f=Side(['box', *files_])); r = step('drag', 'crowd', 'f250.txt', 'box'); check('.. and two that are never in sight together are not carried there either', (r[:4], [x for x in f.did if isinstance(x, tuple)]), ('STOP', []))
     for o, k in zip((E, H), kept_): [setattr(o, a, b) if b is not None else a in o.__dict__ and delattr(o, a) for a, b in k.items()]
     pc.reads = kept_[2]; pc.LATE.pop(pc.MAPS / 'nautilus.json', None)
+
+# a line of a list that has only just come up. Its program tells a moment after the click that it is chosen, some only that the cursor is in it, and one that slept through the click says nothing
+def tells_late(after, how='selected'):
+    c = Control('option', 'f007', 60); w = Window('files.exe', 'Files', c); reset(w); pc.store(pc.FIRST, {'at': time.time(), 'ids': {f'w-{w.h}': time.time()}}); t = []; c.on = lambda: (t.append(time.time()), H.LAST.__setitem__(0, time.time())); c.node = lambda n=c.node: {**n(), 'states': [how] if t and time.time() - t[0] > after else []}
+    r = step('click', 'files', 'f007'); return presses().count('f007'), 'once more' in r
+had_ = H.LAST[0]; check('a click that is told as chosen some hundredths of a second later is not done again', tells_late(.08), (1, False)); check('.. one that changes nothing is', tells_late(99), (2, True)); pc.WIN or check('.. and one after which the cursor is there is not', tells_late(.02, 'focused'), (1, False)); H.LAST[0] = had_
+# an entry of a list that has folded up under the hand: GTK then says that it lies nowhere, at -2147483648
+if not pc.WIN:
+    c = Control('option', 'CSV (*.csv)', 60); w = Window('sheet.exe', 'Sheet', c); reset(w); n = c.node(); real_ = E.where, E.hits, H.click; clicks = []; E.where = staticmethod(lambda ref, secs=1.0: B(-2147483648, -2147483648, 200, 30)); E.hits = staticmethod(lambda *a: False); H.click = staticmethod(lambda h, x, y, *a: clicks.append((x, y)))
+    r = pc.own_press('click', w.row(), n, {}); check('a place that is nowhere is not clicked at: the entry is pressed without the mouse', (r[:2], clicks, presses()), ('ok', [], ['CSV (*.csv)'])); E.where, E.hits, H.click = map(staticmethod, real_)
 
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))

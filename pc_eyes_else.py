@@ -327,10 +327,12 @@ def inside(ref_id, secs=1.0, most=80):  # what lies in a control: the line to ty
     try: r = asked(lambda: _walk([e], h, max(most, 200), time.monotonic() + secs, everything=True, menus=True))
     except Eyes: return []
     return [n for n in r if not n['ref_id'] or n['ref_id'].element != e][:most]
-def shelf(ref_id):  # what holds a control: the list of a file
-    e, h = _find(ref_id)
-    try: p = asked(S.parent, e); return _ref(p, h) if p else None
-    except Eyes: return None
+def shelf(ref_id, other=None):  # what holds a control: the list of a file. With OTHER, which lies as deep, the nearest that holds both: in the Finder every file lies in a small group of its own
+    (e, h), o = _find(ref_id), other and _find(other)[0]
+    try:
+        for _ in range(5):
+            if not (e := asked(S.parent, e)) or not other or e == (o := asked(S.parent, o)): return _ref(e, h) if e else None
+    except Eyes: pass
 def entries(ref_id, secs=2.0):  # all the entries of a drop-down list, open or not and however many. Each can be pressed as it is, also far out of sight
     e, h = _find(ref_id); end = time.monotonic() + secs
     def work():

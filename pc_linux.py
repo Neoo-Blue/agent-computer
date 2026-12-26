@@ -8,7 +8,7 @@ pc_hands_else.py and pc_eyes_else.py stand on it, and on pc_mac.py, which has th
   tops(h), look(elements), parent(e), at(x, y)    controls. An element is a pair: which program, which of its objects
   board(), lay(things)                            the clipboard
 
-Wayland lets no program see or touch the windows of others. On GNOME pc_gnome.py asks the desktop itself and takes the place of everything here that goes to X; on other desktops this module is refused, and pc says so."""
+Wayland lets no program see or touch the windows of others. On GNOME pc_gnome.py asks the desktop itself and takes the place of everything here that goes to X, on KDE Plasma pc_kde.py does; on other desktops this module is refused, and pc says so."""
 import collections, ctypes as C, functools, os, re, select, shutil, socket, struct, subprocess, sys, tempfile, threading, time
 WAYLAND = os.environ.get('XDG_SESSION_TYPE') == 'wayland' or bool(os.environ.get('WAYLAND_DISPLAY'))
 NAME = 'linux'; MOD = 'ctrl'
@@ -1239,15 +1239,16 @@ def focused():  # (the control with the cursor, its window). As the programs hav
     qt = kit(h) == 'Qt'
     told_by('state-changed:focused', 'active-descendant-changed')
     with line_open() as b:
-        f = FOCUS[0]
-        if f and f[0] == e[0] and (r := b.ask([(*f, ACC, 'GetState', '', ()), (*f, ACC, 'GetRole', '', ())], .5))[0] and state_of(f, r[0][0]) >> FOCUSED & 1 and state_of(f, r[0][0]) >> SHOWING & 1 and not (f == e) and (not qt or r[1] and r[1][0] in (40, 60, 61, 79)): FOCUS[0] = f = still(f, h, b); return cursor_in(f, bits(r[0][0]), b), h
-        level, end, box_, mine = [e], time.monotonic() + .8, None, []
+        f, level, end, box_, mine = FOCUS[0], [e], time.monotonic() + .8, None, []; item = lambda r: bool(r) and r[0] == 6  # a file in GNOME's older Files goes on saying that it has the cursor when that is in the field for its new name
+        if f and f[0] == e[0] and (r := b.ask([(*f, ACC, 'GetState', '', ()), (*f, ACC, 'GetRole', '', ())], .5))[0] and state_of(f, r[0][0]) >> FOCUSED & 1 and state_of(f, r[0][0]) >> SHOWING & 1 and not (f == e) and (not qt or r[1] and r[1][0] in (40, 60, 61, 79)):
+            if not item(r[1]): FOCUS[0] = f = still(f, h, b); return cursor_in(f, bits(r[0][0]), b), h
+            mine.append(f)
         while level and time.monotonic() < end:
             r = b.ask([q for k in level[:1500] for q in ((*k, ACC, 'GetState', '', ()), get(k, ACC, 'ChildCount'))], 1); go = []
             for k, s, n in zip(level, r[::2], r[1::2]):
                 s = state_of(k, s[0]) if s else 0
                 if s >> FOCUSED & 1 and k != e:
-                    if qt: mine.append(k)
+                    if qt or item(b.ask([(*k, ACC, 'GetRole', '', ())], .5)[0]): mine.append(k)
                     elif not n or not 0 < n[0] <= SOME: FOCUS[0] = k = still(k, h, b); return cursor_in(k, s, b), h
                     else: box_ = k; go = [k]; break  # it has the cursor, or something in it
                 if s >> SHOWING & 1 and n and 0 < n[0] <= SOME: go.append(k)

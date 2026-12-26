@@ -1091,7 +1091,7 @@ def act(e, what, value=None):  # False: that control cannot do this
             for x in (int(n) if n == int(n) and isinstance(v[2], int) else n, value):  # Chromium says yes to a number, and only takes the word for it
                 put(e, 'AXValue', x); end = time.monotonic() + .25
                 while time.monotonic() < end:
-                    if isinstance(q := get(e, 'AXValue'), (int, float)) and abs(q - n) < 1e-6: return True
+                    if isinstance(q := get(e, 'AXValue'), (int, float)) and (abs(q - n) < 1e-6 or role == 'AXScrollBar' and q != v[2] and abs(q - n) < .02): return True  # a list stops at whole points
                     time.sleep(.01)
             return get(e, 'AXValue') != v[2] or stepped(e, n)  # it only stops at certain places, or takes nothing but steps
         if role in ('AXTextArea', 'AXTextField', 'AXComboBox') and not truly_has(e, 'AXDOMIdentifier'):  # of macOS itself

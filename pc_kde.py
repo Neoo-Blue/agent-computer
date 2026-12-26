@@ -185,7 +185,7 @@ class Board:  # the clipboard. The same words as those of the keeper in pc_linux
         s.w.sync(); return True
 def keeper():
     with S.ONCE:
-        if not S.KEEPER[0]: S.KEEPER[0] = Board(way())
+        if not S.KEEPER[0] or S.KEEPER[0].w is not way(): S.KEEPER[0] = Board(way())  # KWin may have cut the line meanwhile
         return S.KEEPER[0]
 def kinds(): return keeper().kinds()
 def fetch(name, secs=1.0): return keeper().fetch(name, secs)
@@ -252,6 +252,7 @@ def door():  # the .desktop file through which KWin lets this Python in
     text = f'[Desktop Entry]\nType=Application\nName=pc\nComment=Lets the pc command use this desktop: https://github.com/Neoo-Blue/agent-computer\nExec={exe}\nNoDisplay=true\nX-KDE-Wayland-Interfaces=org_kde_kwin_fake_input\nX-KDE-DBUS-Restricted-Interfaces={SHOTS}\n'
     if not f.is_file() or f.read_text(encoding='utf-8') != text: d.mkdir(parents=True, exist_ok=True); f.write_text(text, encoding='utf-8')
 def ready():
+    if os.environ.get('KDE_SESSION_VERSION', '6') < '6': raise ImportError('this desktop is KDE Plasma 5 on Wayland. pc knows the way from Plasma 6 on: choose the session "Plasma (X11)" when you sign in')
     door(); end = time.monotonic() + 6
     while not way().hands.fake:  # KDE has to notice the file first
         if time.monotonic() > end: raise ImportError('this desktop is KDE Plasma on Wayland, and KWin does not let pc use mouse and keys, though ~/.local/share/applications has a file of pc that asks for them. Sign out and in again once. If that does not help, choose a session "on X11" when you sign in')

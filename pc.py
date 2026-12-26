@@ -2159,16 +2159,18 @@ def slid(w, there, name):  # a view that tells only of what it shows just now: f
     t = E.tree(w['hwnd'], full=True); mid = lambda c: (c['bounds']['x'] + c['bounds']['width'] / 2, c['bounds']['y'] + c['bounds']['height'] / 2); q = in_order(name)
     for bar in sorted((c for c in t if c['role'] == 'scrollbar' and c.get('ref_id') and c['bounds']['height'] > max(80, 4 * c['bounds']['width']) and 'offscreen' not in c['states']), key=lambda c: -c['bounds']['height'])[:2]:
         b = bar['bounds']; x1, y0, y1 = b['x'] + b['width'], b['y'], b['y'] + b['height']
-        l = min((c for c in t if c['role'] in ('list', 'listbox', 'grid', 'table', 'outline', 'tree', 'group') and c['bounds']['width'] > 90 and abs(c['bounds']['x'] + c['bounds']['width'] - x1) < 30 and c['bounds']['y'] <= y0 + 40 and c['bounds']['y'] + c['bounds']['height'] >= y1 - 40), key=lambda c: c['bounds']['width'] * c['bounds']['height'], default=None); x0 = l and l['bounds']['x']
+        l = min((c for c in t if c['role'] in ('list', 'listbox', 'grid', 'table', 'outline', 'tree', 'group') and c['bounds']['width'] > 90 and abs(c['bounds']['x'] + c['bounds']['width'] - x1) < 30 and c['bounds']['y'] <= y0 + 40 and c['bounds']['y'] + c['bounds']['height'] >= y1 - 40), key=lambda c: (c['role'] == 'group', c['bounds']['width'] * c['bounds']['height']), default=None); x0 = l and l['bounds']['x']  # the list itself before the pane around it: on a Mac only the list is as high as all that is in it
         its = lambda c: (c['role'], c.get('name'), c.get('aid'), c['bounds']['x'], c['bounds']['width'])
         def held_in(t):  # what lies in that list, and not in a pane beside it
             j = next((i for i, c in enumerate(t) if its(c) == its(l)), len(t)); return [c for c in t[j + 1:next((i for i in range(j + 1, len(t)) if t[i]['depth'] <= l['depth']), len(t))] if c['role'] in (*ROWS, 'cell') and c.get('name')]
-        all_ = l and held_in(t); on = next((q for c in all_ if c.get('ref_id') for q in [E.shelf(c['ref_id'])] if q), None) if all_ else None  # the list itself: to read only that is quicker than the whole window each time
+        all_ = l and held_in(t); ones = [c for c in all_ or [] if c.get('ref_id')]; on = E.shelf(ones[0]['ref_id'], next(c['ref_id'] for c in reversed(ones) if c['depth'] == ones[0]['depth'])) if ones else None  # to read only the list is quicker than the whole window each time
         shown = lambda: list(dict.fromkeys(c['name'] for c in (E.inside(on, 1.5, 900) or held_in(tree(w))) if c['role'] in (*ROWS, 'cell') and c.get('name') and x0 <= mid(c)[0] < x1 and y0 <= mid(c)[1] < y1))
         if l and not all_ and short(w) in getattr(H, 'FILES', ()):
             if got := typed_to(w, name, l['bounds']): return got
             SLID[:] = (w['id'], name), time.time() + .01; return None
-        if not on or len(now := shown()) < 4 or (r := [c['bounds'] for c in all_]) and max(b['y'] + b['height'] for b in r) - min(b['y'] for b in r) > .8 * max(l['bounds']['height'], 0 if MAC else bar.get('most') or 0): continue  # it tells everything that is in it, so there is nothing to look for
+        r = sorted((c['bounds']['y'], c['bounds']['y'] + c['bounds']['height']) for c in all_ or []) or [(0, 0)]; hole, last = 0, r[0][1]
+        for p, z in r: hole, last = max(hole, p - last), max(last, z)
+        if not on or len(now := shown()) < 4 or hole < 2.5 * (r[0][1] - r[0][0]) and last - r[0][0] > .8 * max(l['bounds']['height'], 0 if MAC else bar.get('most') or 0): continue  # it tells everything that is in it, without a hole, so there is nothing to look for
         first, end = float(bar.get('value') or 0), time.time() + 5; low, high = 0.0, float(1 if MAC else bar.get('most') or 0); tidy_ = high > 0
         def after(was):  # what is to be seen once it stands still again: while it slides, old names and new ones are told together
             t0 = time.time(); last, now = None, shown()
@@ -2188,7 +2190,7 @@ def slid(w, there, name):  # a view that tells only of what it shows just now: f
             if q < k[0] if up else q > k[0]: high = v
             elif q > k[-1] if up else q < k[-1]: low = v
             else: break  # here it would have to stand
-        now = to(0.0, now); got = found(now, True)  # folders often stand before everything else
+        now = to(0.0, now); got = found(now, True); end = end if tidy_ else time.time() + 8  # folders often stand before everything else
         while not got and not tidy_ and time.time() < end:
             try: H.wheel(w['hwnd'], int((x0 + x1) / 2), int((y0 + y1) / 2), -12 if MAC else -5)
             except Fail: break
@@ -2296,7 +2298,7 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
             if NAT and k and time.time() - t0 > 1.5: raise
             ws = all_ = []
         if NAT and ws and (lost := answers(ws[0], 300)): end = min(end + lost, t0 + secs + 30); calm = since = time.time()  # as long as it was busy nothing could be found
-        if k == 0 and secs and ws and a_file(ws[0], name) and not E.popups(ws[0]['pid']) and not exact(ws[0], name, role, had) and (n := further(ws[0], name, role)): return ws[0], n  # before anything is read from the picture
+        if k == 0 and secs and ws and a_file(ws[0], name) and not E.popups(ws[0]['pid']) and (not (m := exact(ws[0], name, role, had)) or MAC and 'offscreen' in (m.get('states') or [])) and (n := further(ws[0], name, role)): return ws[0], n  # before anything is read from the picture. The Finder goes on telling files that have been in sight once: with the next move of its list such a reference is dead
         if NAT and k == 0 and ws and menus and role is None and short(ws[0]) not in BROWSERS:
             ways_ = known(key_of(ws[0])).get('ways', {}); way[0] = ways_.get(q); draws = 'picture' in ways_.values()
             if way[0] == 'picture' and not E.popups(ws[0]['pid']):

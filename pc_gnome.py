@@ -97,7 +97,7 @@ def put(on=True):  # puts the extension where GNOME looks for it, and switches i
     if UUID in off: write_('disabled-extensions', say([x for x in off if x != UUID]))
     return get('disable-user-extensions') == 'true'  # somebody has switched off all of them: that stays as it is
 def ready():  # does the extension answer? Otherwise it is put there, and an error says what the person has to do
-    if 'org.gnome.Shell' not in S.names_on(): raise ImportError('this desktop runs on Wayland, which lets no program see or press what belongs to others. pc knows the way around that only on GNOME so far. Choose a session "on Xorg" or "X11" when you sign in')
+    if 'org.gnome.Shell' not in S.names_on(): raise ImportError('this desktop runs on Wayland, which lets no program see or press what belongs to others. pc knows the way around that on GNOME and on KDE Plasma 6 so far. Choose a session "on Xorg" or "X11" when you sign in')
     try: made = ask('Look')['made']
     except (OSError, EOFError, TimeoutError, ValueError, KeyError): made = 0
     off = made != MADE and put(made == 0)  # an older one goes on working until the next time somebody signs in
