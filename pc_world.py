@@ -253,6 +253,7 @@ class World(Asks):
             left = [t for t in left if not any(same(t, x) for x in seen)]
             if not left: return ''
             if (has is None or s.cost.get(w.id, 0) > .3) and s.changed(w, was) and s.painted(r, texts): return ''   # nobody tells what stands there, and no answer will come, however long one waits: but it can be read
+            if s.went_on == 'enter' and has is None and s.changed(w, was) and time.perf_counter() > end - .9: return ''   # the return key has taken it away, to where nobody can read it: an address, a message
             if time.perf_counter() > end or n > 4 and has is None and not seen: break
             s.nap(.02 if n < 3 else .05)
         if s.painted(r, texts): return ''
@@ -330,7 +331,7 @@ class World(Asks):
     @failed
     def type(s, keys):
         """Texts and keys in turn, as one goes. Signs are sent as signs, so that no input method makes something else of them; a long text goes in at once."""
-        r = s.raw[s.home]; h = r['hwnd']; s.went_on = keys[-1][0] == 'key' or sum(k == 'text' for k, _ in keys) > 1   # is the cursor somewhere else afterwards?
+        r = s.raw[s.home]; h = r['hwnd']; s.went_on = keys[-1][1] if keys[-1][0] == 'key' else sum(k == 'text' for k, _ in keys) > 1   # is the cursor somewhere else afterwards?
         for i, (kind, v) in enumerate(keys):
             if kind == 'key': s.keys([v]); continue
             if i and keys[i - 1][0] == 'key': s.H.settle(.012, .25, True)

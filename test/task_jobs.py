@@ -194,6 +194,10 @@ def slice_():
 
 def windows(): return {w['id']: w for w in json.loads(subprocess.run([PY, '-c', 'import json,sys;sys.path.insert(0,sys.argv[1]);import pc_eyes as E;print(json.dumps(E.windows()))', str(CODE or HERE.parent)], capture_output=True, encoding='utf-8').stdout or '[]')}
 def shut(had):   # only what has come up since: closed as a person closes it, what is not saved is thrown away
+    if OLD:   # and our own pages in the browser of pc
+        import urllib.request
+        try: [urllib.request.urlopen(f'http://127.0.0.1:9222/json/close/{t["id"]}', timeout=3).read() for t in json.loads(urllib.request.urlopen('http://127.0.0.1:9222/json', timeout=2).read()) if t['type'] == 'page' and re.match(r'http://127\.0\.0\.1:\d+/(board|people|shop|catch|jump|hit)?$', t['url'])]
+        except (OSError, ValueError): pass
     for i, w in windows().items():
         if i not in had:
             r = subprocess.run([*PC, 'close', i, 'discard'], capture_output=True, encoding='utf-8', errors='replace', timeout=40)

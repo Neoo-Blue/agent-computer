@@ -79,7 +79,7 @@ def alike(want, there):
     bare = lambda t: t.rstrip('. ')
     if bare(a) in (bare(b), bare(re.split(r'\t|\s{2,}|\s\(?(?:ctrl|alt|shift|cmd|strg)\+', b)[0]), bare(re.sub(r'\s?\(\w\)(?=[. ]*$)', '', b))): return 2
     if NO.search(b) and not NO.search(a) and len(b) < 40: return 0
-    return 1 if re.search(r'(?<!\w)' + re.escape(a) + (r'(?![^\W\d])' if a[-1].isalpha() else r'(?!\w)'), b) or not a.isascii() and a in b else 0   # "Document" is there in "Document1", but "Doc" is not
+    return 1 if re.search((r'(?<!\w)' if re.match(r'\w', a) else '') + re.escape(a) + (r'(?![^\W\d])' if a[-1].isalpha() else r'(?!\w)' if a[-1].isdigit() else ''), b) or re.search('[\u2e80-\u9fff\uac00-\ud7af]', a) and a in b else 0   # Chinese, Japanese and Korean have no gaps between their words. "Document" is there in "Document1" and ".csv" in "a.csv", but "Doc" is not
 
 def flat(t): return ' '.join((t or '').split())
 
@@ -189,7 +189,8 @@ class Task:
         return None if len(x) != 1 else ((x[0].on is (m.kind == 'on')) if m.kind in ('on', 'off') else x[0].cursor) != m.no
     def holds(s, m, was):
         if m.kind == 'open': return True
-        if m.kind == 'window': here = [w for w in s.windows if alike(m.text, w.title) and w.kind != 'note']; return not here if m.no else bool(here) and s.front in here
+        if m.kind == 'window':   # a dialog has to have gone, of any other window it is enough that it is not in front any more
+            here = [w for w in s.windows if alike(m.text, w.title) and w.kind != 'note']; return not any(w.kind == 'dialog' or w is s.front for w in here) if m.no else bool(here) and s.front in here
         if m.kind == 'file': f = s.w.file(m.text); return f is None if m.no else f is not None and f != was['files'].get(m.text)
         if m.kind in ('change', 'stir'): return s.w.changed(s.front, was['look']) != m.no
         if m.kind == 'words': return (any(alike(m.text, x.name) or alike(m.text, x.value) for x in s.things) or bool(s.front and alike(m.text, s.front.title))) != m.no
@@ -580,13 +581,14 @@ class Task:
         place = s.w.place_of(s.home or s.front); s.places.append(place); came = [str(m) for m in o.must if m.kind not in ('open', 'file', 'value', 'stir')]
         a = s.acts[-1]; window, order, secs = s.before['where'][1], s.shown(o), a.ended - a.moved if a.moved else 0; keep = lambda came: s.ways.step(place, window, order, s.hush(', '.join(came)), secs=secs)
         if s.front.id not in s.before['windows']: came = [s.titled()]
-        elif o.open: s.late = keep, s.before['windows'], dict(s.told.get(s.front.id, {})), a.rested or a.moved or 0; return   # what came of it is known when the window is read the next time
+        elif o.open: s.late = keep, s.before['windows'], dict(s.told.get(s.front.id, {})), a.rested or a.moved or 0, len(s.good) - 1; return   # what came of it is known when the window is read the next time
         keep(came)
     def later(s):
         """What came of an order with a ? behind it, now that the window has been read."""
-        (keep, windows, was, at), s.late = s.late, None
-        if s.front and s.front.id not in windows: return keep([s.titled()])
-        keep([] if not s.front or s.known[2] < at else [f'"{t.name}"' for t in s.things if t.name and t.number not in was and not t.read and t.role in ('button', 'field', 'list', 'box', 'tab', 'entry', 'link')][:8])
+        (keep, windows, was, at, i), s.late = s.late, None
+        came = [s.titled()] if s.front and s.front.id not in windows else [] if not s.front or s.known[2] < at else [f'"{t.name}"' for t in s.things if t.name and t.number not in was and not t.read and t.role in ('button', 'field', 'list', 'box', 'tab', 'entry', 'link')][:8]
+        if came: s.good[i] = s.good[i].split(' =>')[0] + ' => ' + s.hush(came[0])   # the next time it can be announced
+        keep(came)
     def failed(s, o, why):
         """Only what was really done and led somewhere else is remembered. That a name was not to be found, or had two meanings, or that the person said no, says nothing about the next time."""
         a = s.acts[-1] if s.acts else None
