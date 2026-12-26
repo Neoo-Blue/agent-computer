@@ -3,7 +3,7 @@
 & {  # in a scope of its own, so that nothing of this stays behind in your window
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-$from = '__FROM__'; $sums = '__SUMS__'; $parts = 'pc.py', 'pc_go.py', 'pc_eyes.py', 'pc_hands.py', 'pc_draw.py', 'pc_web.py', 'pc_lanes.py', 'pc_show.py', 'pc_look.py', 'pc_tips.py', 'pc_system.py', 'pc_live.py', 'pc_learn.py', 'pc_play.py', 'pc_sight.py', 'pc_inside.py', 'pc_own.py', 'pc_again.py', 'pc_past.py', 'pc_save.py', 'pc_board.py', 'pc_reflex.py', 'pc_mind.py', 'pc_blocks.py', 'pc_eyes_else.py', 'pc_hands_else.py', 'pc_linux.py', 'pc_mac.py', 'pc_blender.py', 'pc_gimp.py', 'pc_agents.py', 'pc_mcp.py', 'pyproject.toml'
+$from = '__FROM__'; $sums = '__SUMS__'; $parts = 'pc.py', 'pc_go.py', 'pc_eyes.py', 'pc_hands.py', 'pc_draw.py', 'pc_web.py', 'pc_lanes.py', 'pc_show.py', 'pc_look.py', 'pc_tips.py', 'pc_system.py', 'pc_live.py', 'pc_learn.py', 'pc_play.py', 'pc_sight.py', 'pc_inside.py', 'pc_own.py', 'pc_again.py', 'pc_past.py', 'pc_save.py', 'pc_board.py', 'pc_reflex.py', 'pc_task.py', 'pc_orders.py', 'pc_think.py', 'pc_react.py', 'pc_ways.py', 'pc_world.py', 'pc_asks.py', 'pc_mind.py', 'pc_blocks.py', 'pc_eyes_else.py', 'pc_hands_else.py', 'pc_linux.py', 'pc_mac.py', 'pc_blender.py', 'pc_gimp.py', 'pc_agents.py', 'pc_mcp.py', 'pyproject.toml'
 $want = @{ 'SKILL.md' = '__' }; foreach ($f in $parts) { $want[$f] = '__' }
 if ($sums -notlike '__*') { foreach ($p in $sums -split ';') { $k, $v = $p -split '='; $want[$k] = $v } }
 if ($from -like '__*') { $from = $PSScriptRoot }  # run from a copy of the repository
