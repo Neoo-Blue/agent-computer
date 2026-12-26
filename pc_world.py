@@ -73,18 +73,18 @@ class World(Asks):
     def arrived(s, r):
         """Questions reach a window before the click or the key that still lies in its queue: asked at once, it would tell how it was before, and do nothing of what it was told until it has answered."""
         if time.time() - s.H.LAST[0] < .3: s.H.taken(r['hwnd'], .15)
-    def things(s, w, words=False, told=None):
+    def things(s, w, words=False, told=None, secs=None):
         """All that can be used or read in a window: its controls, those of a menu that hangs open, and with WORDS what stands in its picture and no control tells. WORDS may be what is looked for: then it is read only in
-        the languages that are needed for that. TOLD: its controls, when they have only just been read."""
+        the languages that are needed for that. TOLD: its controls, when they have only just been read. SECS: so long it may take, then what has been told by then has to do."""
         if told is not None: return told + s.written(w, told, words if isinstance(words, str) and w.kind != 'dialog' else None)
         r = s.raw[w.id]; out = []; s.arrived(r); pops = [h for h in s.E.popups(r['pid']) if h != r['hwnd']]
         for h in pops[:3]:
             try: out += [s.thing(n, True) for n in s.P.labelled(s.E.tree(h, secs=1.0), 'menu') if n['role'] in ROLES and 'offscreen' not in (n.get('states') or [])]
             except (s.E.Eyes, s.P.Fail): pass
         at = time.perf_counter()
-        try: t = s.P.tree(r)
-        except s.P.Fail as e: t = []; w.busy = e.code in ('TIMEOUT', 'APP_UNRESPONSIVE')
-        s.cost[w.id] = time.perf_counter() - at
+        try: t = s.P.tree(r) if secs is None else s.P.labelled(s.E.tree(r['hwnd'], secs=secs), None)
+        except (s.E.Eyes, s.P.Fail) as e: t = []; w.busy = getattr(e, 'code', '') in ('TIMEOUT', 'APP_UNRESPONSIVE')
+        s.cost[w.id] = max(time.perf_counter() - at, .7 * s.cost.get(w.id, 0))   # one that took long once will do so again
         X, Y, W_, H_ = w.box; page = max((n for n in t if n['role'] == 'document' and re.match(r'https?://', str(n.get('value') or ''))), key=lambda n: n['bounds']['width'] * n['bounds']['height'], default=None); s.pages[w.id] = re.sub(r'^https?://([^/:?#]+).*$', r'\1', page['value'], flags=re.S) if page else ''
         holds = None; raw = ''   # the last thing that has words of its own, and the last text just as it was told
         s.boxes[w.id] = [((int(b['x']), int(b['y']), int(b['width']), int(b['height'])), n.get('name') or '') for n in t if n['role'] == 'dialog' and 'offscreen' not in (n.get('states') or []) and (b := n.get('bounds') or {}).get('width')]
@@ -247,7 +247,7 @@ class World(Asks):
     # the beginning of a job, and what it is kept under
     def start(s, windows):
         """The window that the job begins with, and what is in it."""
-        f = windows[0] if windows else None; return f, s.things(f) if f else []
+        f = windows[0] if windows else None; return f, s.things(f, secs=.8) if f else []   # the model is told in any case: what is missing it asks for
     BEFORE = r'(?:\b(?:in|into|open|with|using|use|start|launch|run)\s+(?:the\s+)?(?:Windows\s+)?|(?:打开|启动|运行|使用|用|在)\s*)["\u201c]?'
     NOT = re.compile(r"\b(don.?t|do not|not|never|without|nicht|nie|ohne|ne|pas|sans|sin|non|não|senza|не|без)\b[^.;,:!?]{0,25}$|(不要?|别|勿)[^。，；]{0,4}$", re.I)   # in front of it: "do not open Mail"
     def named(s, job):
@@ -280,11 +280,12 @@ class World(Asks):
             s.arrived(r); g = s.E.focused(.4); n += 1
             if g and 'secure' in (g.get('states') or []): return ''   # a password never tells what it holds
             has = s.E.text_of(g['ref_id'], 1.0) if g and g['pid'] == r['pid'] and g.get('ref_id') else None; left = [t for t in want if has is None or not same(t, bare(has))]
-            if left and n % 3 == (1 if s.went_on else 0): seen = [bare(x) for t in s.things(w) for x in (t.name, t.value) if x]
-            left = [t for t in left if not any(same(t, x) for x in seen)]
             if not left: return ''
             slow = s.cost.get(w.id, 0) > .3
             if (has is None or slow) and s.changed(w, was) and s.painted(r, texts): return ''   # nobody tells what stands there, and no answer will come, however long one waits: but it can be read
+            if n % 3 == (2 if s.went_on else 0) and (not slow or time.perf_counter() > end - .3): seen = [bare(x) for t in s.things(w) for x in (t.name, t.value) if x]
+            left = [t for t in left if not any(same(t, x) for x in seen)]
+            if not left: return ''
             if slow and has is None and n > 1 and s.changed(w, was): return ''   # nor is it worth a second or more to ask for everything in the window
             if s.went_on == 'enter' and (has is None or g['role'] != 'cell' and (g['role'], g.get('name')) != s.put) and s.changed(w, was) and time.perf_counter() > end - .9: return ''   # the return key has taken it away, to where nobody can read it: an address, a message, a line for commands that has closed. Then the cursor is somewhere else, and what stands there says nothing about it. Only a table keeps what was written into the cell before
             if time.perf_counter() > end or n > 4 and has is None and not seen: break
