@@ -68,7 +68,7 @@ def ripe(h):
     told.append(h); r = said.pop(0)
     if r: raise r
     return r is not False
-S.ripe = ripe; S.SENT[0] = HE.time.monotonic(); said = [False, TimeoutError('busy'), False, None, False]; HE.ripen('dialog'); n = len(told); HE.ripen('window'); m = len(told); S.SENT[0] -= 9; HE.ripen('dialog')
+S.ripe = ripe; S.SENT[0] = HE.time.monotonic() + 5; said = [False, TimeoutError('busy'), False, None, False]; HE.ripen('dialog'); n = len(told); HE.ripen('window'); m = len(told); S.SENT[0] -= 9; HE.ripen('dialog')
 check('return waits behind a name until the button it presses is switched on. Not elsewhere than in a dialog, and not when nothing was typed just now', (n, m, len(told)) == (4, 4, 4), str((n, m, len(told)))); del S.ripe
 def press(h, k):
     keys.append(k)

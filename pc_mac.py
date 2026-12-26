@@ -1005,9 +1005,10 @@ def tops(h, secs=2.0):  # the control that is this window, and the menu bar of i
         if s.kind == 'menu': e = e or menu_there(s.pid, s.box); return [e] if e else []
         if e and (v := raw(e)) and (t := next((tidy(q) for q in (v[4], v[2], v[3]) if tidy(q)), '') or ' '.join(q for q, _ in stands_in(v[11] or [])[0])): return [Said(t, s.box)]
         if t := explains(hit(app(s.pid), *pointer())): return [Said(t, s.box)]
-        if h not in HINTS:  # it is only drawn: then it is read as it is drawn
-            from PIL import Image; w, t = s.w * FINER, s.t * FINER; HINTS[h] = ' '.join(x[0] for l in read(Image.frombuffer('RGB', (s.w, s.t), grab(*s.box), 'raw', 'BGRX', 0, 1).convert('L').resize((w, t))) for x in l)
-        return [Said(HINTS[h], s.box)] if HINTS[h] else []
+        g = grab(*s.box)
+        if HINTS.get(h, ('',))[0] != g:  # it is only drawn: then it is read as it is drawn, and anew when the same window shows the next one
+            from PIL import Image; w, t = s.w * FINER, s.t * FINER; HINTS[h] = g, ' '.join(x[0] for l in read(Image.frombuffer('RGB', (s.w, s.t), g, 'raw', 'BGRX', 0, 1).convert('L').resize((w, t))) for x in l)
+        return [Said(HINTS[h][1], s.box)] if HINTS[h][1] else []
     awake(s.pid); e = same_window(h, s.pid, s.box)
     if e and AWAKE.get(s.pid) and s.kind == 'window' and PAGES.get(h) != s.title:  # another tab has come to the front: it has its title already, but still shows the page before it and tells of none
         end = time.monotonic() + min(secs, 1)
