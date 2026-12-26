@@ -201,4 +201,8 @@ def stopped(why='over'): raise T.R.Halt(why)
 room = tempfile.mkdtemp(prefix='pc-task-'); play = 'react\nif now > 12: stop("12 seconds over")\npress("space")\nend'; out, m, r = job(c, lambda n, t: play if n == 1 else 'go on' if 'Here is how' in t else 'done "ok" => window "Game"', 'play the game', ways=pc_ways.Ways(room)); k = pc_ways.Ways(room).known('play the game', ['arcade']); shutil.rmtree(room, ignore_errors=True)
 check('the small program that played well is there the next time', out.done and '  react\n  if now > 12: stop("12 seconds over")\n  press("space")\n  end' in k, k)
 
+# ---- an answer of several lines
+for ends in ('" => "Lamp"', '"'):
+    c = made.Computer(); w = c.window('Shop'); w.add('text', 'Lamp'); out, m, r = job(c, lambda n, t: 'done "The cheapest ones:\n1. Lamp, 9 euros\n2. Light, 12 euros' + ends if n == 1 else 'done "again" => "Lamp"', 'which are the cheapest?'); check(f'an answer of several lines, ending with {ends}', out.done and ('2. Light' in out.said and len(m.heard) == 1 if '=>' in ends else 'needs =>' in m.heard[1]), str((out.said, m.heard[1:])))
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

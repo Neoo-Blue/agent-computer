@@ -89,7 +89,7 @@ class Task:
     def __init__(s, job, world, mind, say=print, ways=None, limit=900):
         s.job, s.w, s.mind, s.say, s.ways, s.limit = job, world, mind, say, ways, limit
         s.queue, s.held, s.acts, s.went, s.things, s.windows = collections.deque(), [], [], [], [], []; s.told, s.numbers, s.like, s.last = {}, {}, {}, 0; s.wrong, s.idle, s.same, s.well = 0, 0, collections.Counter(), set()
-        s.front = s.home = None; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = False; s.wrote = s.block = s.asked = s.asked_at = None; s.told_at = 0; s.reading = '', 0; s.good, s.places, s.opened = [], [], {}; s.secret = set(); s.unsure = ''; s.out = Outcome(False, '', s.acts)
+        s.front = s.home = None; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = False; s.wrote = s.block = s.asked = s.asked_at = None; s.told_at = 0; s.reading = '', 0; s.part = None; s.good, s.places, s.opened = [], [], {}; s.secret = set(); s.unsure = ''; s.out = Outcome(False, '', s.acts)
 
     @contextlib.contextmanager
     def spend(s, what):
@@ -467,7 +467,7 @@ class Task:
 
     # ---- the talk with the model
     def tell(s, text, picture=None):
-        s.out.turns += 1; s.block = s.wrote = None; s.told_at = s.w.now(); s.mind.say(text, picture); s.asked = s.w.now(), 0, s.front and s.front.id, {t.number for t in s.things}; s.saw = s.w.mark(s.front)
+        s.out.turns += 1; s.block = s.wrote = s.part = None; s.told_at = s.w.now(); s.mind.say(text, picture); s.asked = s.w.now(), 0, s.front and s.front.id, {t.number for t in s.things}; s.saw = s.w.mark(s.front)
     def news(s, head):
         s.again(); s.late and s.later()
         try: s.at_home()
@@ -486,7 +486,7 @@ class Task:
         return f'The text{f" of {o.on}" if o.on else ""}, {len(t)} signs' + (f', from sign {at} on' if at else '') + f':\n{piece}' + ('\n(read more: the next part)' if at + PIECE < len(t) else '') if t else 'There is no text that could be read: look shows it.'
     def talk(s, head, screen=True):
         """Something is there that the model has to know. What waits is told along. SCREEN False: without what is to be seen, which may take long to tell and is not what it wants now."""
-        text, pic = s.news(head) if screen else (head + (f'\nIn front: "{flat(s.front.title)}"' if s.front else ''), None); s.tell(text + ('\nON HOLD: ' + '\n'.join(o.line for o in s.held[:30]) if s.held else ''), pic)
+        text, pic = s.news(head) if screen else (head + (f'\nIn front: "{flat(s.front.title)}"' if s.front else ''), None); s.tell(text + ('\nON HOLD: ' + '\n'.join(o.line for o in s.held[:30]) if s.held else ''), pic); s.asked = s.asked if screen else (*s.asked[:3], None)
     def begin(s):
         s.glance(); s.old = {w.id for w in s.windows}; first = s.w.named(s.job); known = s.ways.known(s.job, [s.w.place_of(s.front)] if s.front and not first else []) if s.ways else ''
         s.front, s.things = (s.front, []) if first else s.w.start(s.windows); s.home = s.front; s.number(s.things, s.front) if s.front else None; head = '\n'.join(x for x in (f'JOB: {s.job}', known, f'(Being opened at this moment: "{first}". You need not open it.)' if first else '', 'SCREEN', s.screen()) if x)
@@ -503,8 +503,11 @@ class Task:
             if line.strip() == 'end' or line.rstrip() == 'go on': s.queue.append(O.Order('react', 'react', text='\n'.join(s.block))); s.block = None
             else: s.block.append(line)
             return
+        if s.part is not None: line, s.part = f'{s.part}\n{line}', None
         try: o = O.read(line)
-        except O.Unclear as e: o = O.Order('unclear', line.strip(), text=str(e))
+        except O.Unclear as e:
+            if 'without an end' in str(e) and re.match(r'(done|stop|ask)\b', line) and line.count('\n') < 60: s.part = line; return   # an answer of several lines goes on in the next one
+            o = O.Order('unclear', line.strip(), text=str(e))
         s.wrote = o
         if o.do == 'fill' and o.text and W.SECRET.search(o.on.name): s.secret.add(o.text)   # known by its name, also when the field is never found
         if o.do == 'react': s.block = []
@@ -529,6 +532,7 @@ class Task:
             if kind == 'stop': raise Stop(what)
             if kind == 'line': s.take(what); continue
             if s.block is not None: s.take('end')   # a program whose last line was forgotten is a whole one all the same
+            if s.part is not None: part, s.part = s.part, None; s.take(part + '"'); s.part = None
             if not (s.wrote and (s.wrote.open or s.wrote.do in ('look', 'read', 'ask'))): s.held = []   # without go on it does not want them any more. With a ? at the end it wants to see first what comes
             if not s.queue: return False
         return True
@@ -550,7 +554,7 @@ class Task:
         while (x := s.mind.next(0)) is not None:
             if x[0] == 'stop': raise Stop(x[1])
             if x[0] == 'line': s.take(x[1]); rest += s.queue; s.queue.clear()   # go on brings along what waited before
-        s.block = None; s.held = [r for r in rest if r.do != 'unclear'] or s.held
+        s.block = s.part = None; s.held = [r for r in rest if r.do != 'unclear'] or s.held
     def run(s):
         s.t0 = s.w.now(); s.out.began = s.asked_at or s.t0
         try:
