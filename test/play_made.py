@@ -43,7 +43,7 @@ class Screen:
     def typed(s, *a): return ''
     def let_go(s, end=True): s.due.clear(); s.play = None; s.lift()
     def jpeg(s, im, q=80): f = io.BytesIO(); im.save(f, 'JPEG', quality=q); return f.getvalue()
-    def picture(s, w):
+    def picture(s, w, part=None):
         p = s.jpeg(Image.fromarray(np.repeat(np.repeat(s.go(), BIG, 0), BIG, 1))); im = s.reel.sheet(secs=4, many=10); return [p, s.jpeg(im.convert('RGB'))] if im is not None else p
     film = picture
     def hold(s, ks, secs):

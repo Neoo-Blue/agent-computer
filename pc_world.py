@@ -199,14 +199,28 @@ class World(Asks):
         if p is not None: s.reel.saw(p[:, :, ::-1], time.perf_counter())
     SIZE = 1400
     def scale(s, w): return max(1.0, w.box[2] / s.SIZE, w.box[3] / 1000)
-    def picture(s, w):
-        """A JPEG of the window, at most 1400 points wide. Places in it are places in the talk with the model (place, spoken)."""
+    def around(s, w, t):
+        """The part of a window that is worth seeing when somebody wants to look at this thing: x, y, w, h on the screen."""
+        X, Y, W_, H_ = w.box; x, y, b, h = (*s.place(w, t.box), 1, 1) if t.role == 'place' else t.box; b_, h_ = min(W_, max(b + 60, 480)), min(H_, max(h + 40, 320)); return int(min(max(X, x + b / 2 - b_ / 2), X + W_ - b_)), int(min(max(Y, y + h / 2 - h_ / 2), Y + H_ - h_)), int(b_), int(h_)
+    def text(s, w, t=None):
+        """All the text of a field, or of the document or page in this window, also what is out of sight. None: it tells none."""
+        def of(n):
+            try: return s.E.text_of(n['ref_id'], 3.0) if n and n.get('ref_id') else None
+            except (s.E.Eyes, s.P.Fail): return None
+        if t is not None: return of(t.ref) or t.value or t.name
+        there = s.things(w)
+        for q in sorted((q for q in there if q.role in ('document', 'field')), key=lambda q: -q.box[2] * q.box[3]):
+            if (v := of(q.ref)) and len(v.strip()) > 1: return v
+        return '\n'.join(' = '.join(dict.fromkeys(x for x in (q.name, q.value) if x)) for q in there if q.role in ('text', 'cell', 'item', 'row')) or None
+    def picture(s, w, part=None):
+        """A JPEG of the window, at most 1400 points wide. Places in it are places in the talk with the model (place, spoken). PART: only this piece of it, enlarged."""
         import io
         from PIL import Image
         r = s.raw.get(w.id) if w else None
         if not r: return None
         try: s.P.LOOK[1] = 0; im = s.P.look(r)
         except s.P.Fail: return None
+        if part: x, y = part[0] - w.box[0], part[1] - w.box[1]; im = im.crop((x, y, x + part[2], y + part[3])); k = max(1 / 3, part[2] / s.SIZE, part[3] / 1000); f = io.BytesIO(); im.resize((round(im.width / k), round(im.height / k)), Image.LANCZOS).convert('RGB').save(f, 'JPEG', quality=85); return f.getvalue()
         k = s.scale(w); im = im.resize((round(im.width / k), round(im.height / k)), Image.HAMMING) if k > 1 else im; f = io.BytesIO(); im.convert('RGB').save(f, 'JPEG', quality=80); return f.getvalue()
     def spoken(s, w, x, y): k = s.scale(w); return round((x - w.box[0]) / k), round((y - w.box[1]) / k)   # a place on the screen, as the model hears it
     def place(s, w, at): k = s.scale(w); return int(w.box[0] + (at[0] + .5) * k), int(w.box[1] + (at[1] + .5) * k)

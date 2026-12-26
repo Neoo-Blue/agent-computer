@@ -73,7 +73,9 @@ class Computer:
             if s.rules and p.kind == 'note' and later: s.did.append(('rule', later.name)); s.close(p); s.pass_(.05); out.append(f'A window "{p.title}" came up by itself and was put off.')
         return out
     def blind(s, w, things): return False
-    def picture(s, w): return b'picture'
+    def picture(s, w, part=None): return b'picture'
+    def around(s, w, t): return t.box
+    def text(s, w, t=None): p = s.pane(w); s.pass_(.05); return t.value if t else next((x.value for x in p.things if x.role == 'document' and x.value), None)
     def open(s, what): s.did.append(('open', what)); s.pass_(.02); s.programs.get(what, lambda: None)()
     def click(s, x, how):
         s.did.append((how, x.name or x.box[:2])); s.pass_(.05); t = x.ref

@@ -15,6 +15,7 @@ LEAST = 1.0      # so long nothing at all may happen after an order before it co
 MOST = 45.0      # and so long it may take at the very most while its program is still at work
 STUCK = 6        # so often in a row a step may go wrong before the job is given up
 SHOWN = 220      # so many things of a window the model is told at once
+PIECE = 12000    # and so many signs of a long text
 ROUND = 4.0      # so often it is told how a program of its own is doing (react)
 
 @dataclass
@@ -87,7 +88,7 @@ class Task:
     def __init__(s, job, world, mind, say=print, ways=None, limit=900):
         s.job, s.w, s.mind, s.say, s.ways, s.limit = job, world, mind, say, ways, limit
         s.queue, s.held, s.acts, s.went, s.things, s.windows = collections.deque(), [], [], [], [], []; s.told, s.numbers, s.like, s.last = {}, {}, {}, 0; s.wrong, s.idle, s.same, s.well = 0, 0, collections.Counter(), set()
-        s.front = s.home = None; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = False; s.wrote = s.block = s.asked = s.asked_at = None; s.told_at = 0; s.good, s.places, s.opened = [], [], {}; s.secret = set(); s.unsure = ''; s.out = Outcome(False, '', s.acts)
+        s.front = s.home = None; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = False; s.wrote = s.block = s.asked = s.asked_at = None; s.told_at = 0; s.reading = '', 0; s.good, s.places, s.opened = [], [], {}; s.secret = set(); s.unsure = ''; s.out = Outcome(False, '', s.acts)
 
     @contextlib.contextmanager
     def spend(s, what):
@@ -467,9 +468,16 @@ class Task:
         except Wrong: pass   # it has gone: the model sees what is there instead
         s.home = s.front or s.home; s.loose = None   # what it writes now is meant for the window that it is shown
         if s.front and sum(1 for t in s.things if t.name) < 4: s.look(True)
-        blind = bool(s.front) and s.w.blind(s.front, s.things); text = '\n'.join(x for x in [head, *map(flat, s.went), 'SCREEN', s.screen()] if x); s.went = []; pic = (s.w.film if s.tried else s.w.picture)(s.front) if s.front and (blind or s.see_it) else None; s.see_it = s.tried = False
-        if pic: text += '\nThe picture shows this window. Places in it are X,Y.' + (' The second one shows the last seconds, with the keys below.' if isinstance(pic, list) and len(pic) > 1 else '')
+        blind = bool(s.front) and s.w.blind(s.front, s.things); text = '\n'.join(x for x in [head, *map(flat, s.went), 'SCREEN', s.screen()] if x); s.went = []; part = s.see_it if isinstance(s.see_it, tuple) else None
+        pic = s.w.picture(s.front, part) if part and s.front else (s.w.film if s.tried else s.w.picture)(s.front) if s.front and (blind or s.see_it) else None; s.see_it = s.tried = False
+        if pic and part: a, b = s.w.spoken(s.front, *part[:2]), s.w.spoken(s.front, part[0] + part[2], part[1] + part[3]); text += f'\nThe picture shows a part of this window, enlarged. Its corner at the top left is {a[0]},{a[1]}, the one at the bottom right {b[0]},{b[1]}.'
+        elif pic: text += '\nThe picture shows this window. Places in it are X,Y.' + (' The second one shows the last seconds, with the keys below.' if isinstance(pic, list) and len(pic) > 1 else '')
         return text, pic
+    def text(s, o):
+        """The whole text of a document, a page or a field, piece by piece. Every line has a sign in front: it was written by others."""
+        if o.text != 'more': spot = s.ready(o.on) if o.on else None; s.reading = s.w.text(s.front, spot) or '', 0
+        t, at = s.reading; s.reading = t, at + PIECE; piece = '\n'.join('| ' + l for l in t[at:at + PIECE].splitlines())
+        return f'The text{f" of {o.on}" if o.on else ""}, {len(t)} signs' + (f', from sign {at} on' if at else '') + f':\n{piece}' + ('\n(read more: the next part)' if at + PIECE < len(t) else '') if t else 'There is no text that could be read: look shows it.'
     def talk(s, head):
         """Something is there that the model has to know. What waits is told along."""
         text, pic = s.news(head); s.tell(text + ('\nON HOLD: ' + '\n'.join(o.line for o in s.held[:30]) if s.held else ''), pic)
@@ -515,7 +523,7 @@ class Task:
             if kind == 'stop': raise Stop(what)
             if kind == 'line': s.take(what); continue
             if s.block is not None: s.take('end')   # a program whose last line was forgotten is a whole one all the same
-            if not (s.wrote and (s.wrote.open or s.wrote.do in ('look', 'ask'))): s.held = []   # without go on it does not want them any more. With a ? at the end it wants to see first what comes
+            if not (s.wrote and (s.wrote.open or s.wrote.do in ('look', 'read', 'ask'))): s.held = []   # without go on it does not want them any more. With a ? at the end it wants to see first what comes
             if not s.queue: return False
         return True
     def other(s):
@@ -546,7 +554,7 @@ class Task:
                 o = s.next(); s.idle = s.idle + 1 if o is None or o.do == 'look' else 0
                 if s.idle > STUCK: raise Stop('the model has no more orders, and the job is not done')
                 if o is None: s.talk('Went as you wrote.' + (f' This came of {s.unsure}' if s.unsure else '')); s.unsure = ''; continue
-                if o.do == 'look': s.hold(); s.see_it = True; s.talk('Here it is.'); continue
+                if o.do == 'look' and not o.on: s.hold(); s.see_it = True; s.talk('Here it is.'); continue
                 if o.do == 'stop': raise Stop(o.text)
                 if o.do == 'ask':
                     said = s.w.ask(o.text); s.hold()
@@ -555,6 +563,8 @@ class Task:
                 try:
                     if o.do in ('unclear', 'done'): s.acts.append(Act(o.line, s.w.now(), ok=False))   # no movement, but when it has to be put right it counts as well
                     if o.do == 'unclear': raise Wrong(f'cannot be read: {o.text}')
+                    if o.do == 'read': said = s.text(o); s.hold(); s.talk(said); continue
+                    if o.do == 'look': s.glance(); s.see_it = s.w.around(s.front, s.ready(o.on)); s.hold(); s.talk('Here it is.'); continue
                     if o.do == 'react': s.quick(o.text); s.queue or (s.hold(), s.talk('The program has ended.')); continue
                     if o.do == 'done':
                         if o.must: s.see(o, dict(look=None, files={}, windows=[], titles={}, front=None, where=('', '')), 2 * LEAST)

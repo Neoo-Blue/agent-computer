@@ -54,7 +54,7 @@ class Order:
     def __str__(s): return s.line
 
 CLICKS = ('click', 'double', 'right', 'hover')
-VERBS = CLICKS + ('open', 'type', 'fill', 'pick', 'set', 'key', 'hold', 'scroll', 'drag', 'wait', 'look', 'ask', 'done', 'stop', 'go', 'react', 'end')
+VERBS = CLICKS + ('open', 'type', 'fill', 'pick', 'set', 'key', 'hold', 'scroll', 'drag', 'wait', 'look', 'read', 'ask', 'done', 'stop', 'go', 'react', 'end')
 KEYS = {'enter', 'return', 'tab', 'esc', 'escape', 'space', 'backspace', 'delete', 'del', 'insert', 'home', 'end', 'pageup', 'pagedown', 'up', 'down', 'left', 'right', 'ctrl', 'control', 'alt', 'shift', 'win', 'cmd', 'command', 'option', 'super', 'meta', 'menu', 'apps',
         'printscreen', 'pause', 'capslock', 'numlock', 'scrolllock', 'plus', 'minus', 'comma', 'period'} | {f'f{i}' for i in range(1, 25)}
 SAME = {'return': 'enter', 'escape': 'esc', 'control': 'ctrl', 'del': 'delete', 'command': 'cmd', 'super': 'win', 'meta': 'win', 'page_up': 'pageup', 'page_down': 'pagedown', 'pgup': 'pageup', 'pgdn': 'pagedown', 'arrowup': 'up', 'arrowdown': 'down', 'arrowleft': 'left', 'arrowright': 'right'}
@@ -212,8 +212,9 @@ def read(line):
     elif do in ('ask', 'done', 'stop'):
         o.text = (r.take('text') or r.rest()).replace('\\"', '"'); r.i = len(r.t)   # \" out of habit
         if not o.text: raise Unclear(f'{do} what?')
-    elif do == 'look':
-        if r.peek(): o.on = target(r)
+    elif do in ('look', 'read'):
+        if do == 'read' and r.take('word', 'more'): o.text = 'more'
+        elif r.peek(): o.on = target(r)
     elif do in ('go', 'wait', 'react', 'end'):
         o.text = r.rest(); r.i = len(r.t)
         if do == 'wait' and (m := re.match(r'\d+', o.text)): o.amount = float(m[0])   # so many seconds it may take without a sign
@@ -241,7 +242,8 @@ hold right 1.5           a key held down for so many seconds
 scroll down              also up, left, right, scroll down 5, or until something is in sight: scroll "name"
 drag 100,200 -> 300,250  also from "name" -> "name", and through more points: a line drawn by hand
 wait                     until what stands behind => is there. wait 60 when it may take a minute without a sign
-look                     you get a picture of the window
+look                     you get a picture of the window. look "name" or look 300,200: that place enlarged
+read                     you get the whole text of the document or page, also what is out of sight. read "field": of that field. read more: the next part
 ask "question"           only when the person has to decide something the job leaves open
 done "answer"            the job is finished. The answer is for the person, in the language of the job
 stop "answer"            it cannot be finished, or the person has said no or not answered: what is ready, and what is missing. Never ask twice
