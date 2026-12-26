@@ -12,7 +12,7 @@ def snap(n): subprocess.run(['screencapture', '-x', str(PICS / n)], capture_outp
 N = int(os.environ.get('N', 12)); want = sys.argv[1:] or ['drag', 'settings', 'calc']
 if 'drag' in want:
     new = H.carry; ns = H.__dict__; exec(open('oldcarry.txt').read(), ns); old = ns['carry']; load = []
-    for name, f, busy in (('old', old, 0), ('new', new, 0), ('old', old, 1), ('new', new, 1)) if N == 12 else (('old', old, 0), ('new', new, 0), ('old', old, 2), ('new', new, 2)):
+    for name, f, busy in (('old', old, 0), ('new', new, 0), ('old', old, 1), ('new', new, 1)) if N == 12 else (('new', new, 0), ('old', old, 0)):
         d = pathlib.Path('/tmp/md') / f'{name}{busy}folder'; shutil.rmtree(d, ignore_errors=True); (d / 'box').mkdir(parents=True); [(d / f'f{i:02}.txt').write_text(str(i)) for i in range(N)]; H.carry = f; moved = other = 0; run('open', str(d), show=60); time.sleep(1.5)
         if busy == 1: load = [subprocess.Popen(['sh', '-c', 'while :; do :; done']) for _ in range(2 * os.cpu_count())]
         t = time.time()
@@ -24,6 +24,7 @@ if 'drag' in want:
             end = time.time() + 3; a, c = d / f'f{i:02}.txt', d / 'box' / f'f{i:02}.txt'
             while not c.exists() and time.time() < end: time.sleep(.05)
             time.sleep(.2); there, copied = a.exists(), c.exists(); moved += copied and not there; other += not copied
+            if 'no open window' in b.getvalue() or 'finder "box"' in b.getvalue(): run('open', str(d), show=60); time.sleep(1.5)  # the folder under the pointer sprang open, and the window shows that one now
             if not (there and copied): print('      ', i, 'moved' if copied else 'nothing came of it', '|', b.getvalue().replace(chr(10), ' / ')[:200])
         print(f'#### {name}, {"busy" if busy == 1 else "quiet"}: of {N} {moved} moved instead of copied, {other} not at all, {(time.time() - t) / N:.2f} s each', flush=True)
         [p.kill() for p in load]; load = []; run('close', d.name, show=60)

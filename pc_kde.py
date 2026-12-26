@@ -141,7 +141,7 @@ class Hands:  # mouse, keys, and what the person does with them
                 elif k == 'key': w.call(o, 10, 'uu', a - 8, b)
                 elif k == 'sign': w.call(o, 12, 'uu', a, 1); w.call(o, 12, 'uu', a, 0)
                 elif k == 'wheel':
-                    for n, axis, sign in ((a, 1, 1), (b, 0, -1)): [w.call(o, 3, 'uf', axis, sign * (15 if n > 0 else -15)) for _ in range(abs(n))]
+                    for n, axis, sign in ((a, 1, 1), (b, 0, -1)): [w.call(o, 3, 'uf', axis, sign * (10 if n > 0 else -10)) for _ in range(abs(n))]  # programs take 10 for one click of the wheel
         w.sync()
 class Board:  # the clipboard. The same words as those of the keeper in pc_linux, which holds what we put there
     def __init__(s, w):
@@ -168,15 +168,14 @@ class Board:  # the clipboard. The same words as those of the keeper in pc_linux
         finally: os.close(r)
     def lay(s, things):
         s.things, s.taken = things, {}; me = []
-        def on(op, body, fds):  # 0: somebody wants it, 1: something else lies there now
-            if op == 0: k = body[4:].rstrip(b'\0').decode(); f = fds.popleft(); s.taken[0] = s.taken.get(0, 0) + 1; threading.Thread(target=give, args=(f, things.get(k, b'')), daemon=True).start()
-            elif me and me[0] == s.mine: s.has = False; s.w.call(me[0], 1)
-            elif me: s.w.call(me[0], 1)
+        def on(op, body, fds):  # 0: somebody wants it, 1: something else lies there now. KDE's list of what was copied asks only whether it is a secret
+            if op == 0: k = body[4:].rstrip(b'\0').decode(); f = fds.popleft(); s.taken[0] = s.taken.get(0, 0) + (k not in S.SECRETLY); threading.Thread(target=give, args=(f, things.get(k, b'')), daemon=True).start()
+            elif me: n = me.pop(); s.has = s.has and n != s.mine; s.w.call(n, 1)  # KWin says so twice when the clipboard is emptied
         def give(f, b):
             try:
                 with os.fdopen(f, 'wb') as q: q.write(b)
             except OSError: pass
-        with s.w.lock: me.append(s.w.call(s.made, 0, 'n', on=on)); [s.w.call(me[0], 0, 's', k) for k in things]; s.mine, s.has = me[0], True; s.w.call(s.dev, 0, 'u', me[0])
+        with s.w.lock: s.mine = n = s.w.call(s.made, 0, 'n', on=on); me.append(n); s.has = True; [s.w.call(n, 0, 's', k) for k in things]; s.w.call(s.dev, 0, 'u', n)
         s.w.sync(); return True
 def keeper():
     with S.ONCE:
