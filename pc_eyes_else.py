@@ -325,6 +325,7 @@ def put_in(text):  # into the line of text that has the cursor, as one piece: ty
     n = focused()
     try: return bool(n and n['ref_id'] and asked(S.insert, n['ref_id'].element, text))
     except Eyes: return False
+def kind(hwnd, number=50000, secs=1.0, most=80, whole=True): return [n for n in tree(hwnd, secs=secs) if n['role'] == ('document' if number == 50030 else 'button')][:most]  # the buttons or the documents of a window. Here all of it is read
 def inside(ref_id, secs=1.0, most=80):  # what lies in a control: the line to type into of a list, the entries of an open one
     e, h = _find(ref_id)
     try: r = asked(lambda: _walk([e], h, max(most, 200), time.monotonic() + secs, everything=True, menus=True))

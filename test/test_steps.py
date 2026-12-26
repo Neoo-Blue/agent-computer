@@ -1116,6 +1116,33 @@ try: pc.main(['do'], text_)
 except pc.Fail: pass
 check('what a program in it had done is kept when it stops half way', ([k for k, _ in pc.DOING[pc.L.me().agent]['parts']], pc.INNER), (['web', 'py'], {})); pc.perform = was_; pc.DOING.clear()
 
+# the person's own Chrome (pc browser mine): pressed and typed is only in a tab that was opened here, or that was gone to by its name. Whatever else lies in front is the person's: before anything was opened here too, and when the list was lost with the process that kept it
+class Node(Control):
+    def __init__(s, *a, depth=1, aid=None, **k): super().__init__(*a, **k); s.deep, s.aid, s.front = depth, aid, False
+    def node(s): return {**super().node(), 'depth': s.deep, 'states': ['selected'] if s.front else []}
+def chrome_(*names):
+    page = Node('document', '', 100, w=800, h=500, aid='RootWebArea'); w = Window('chrome.exe', '', cls='Chrome_WidgetWin_1')
+    def tab(name, url):
+        t = Node('tab', name, 0, x=10 + 100 * len([c for c in w.c if c.role == 'tab']), w=90)
+        def on():
+            for c in w.c: c.front = c is t
+            page.name, page.value, w.title = name, url, f'{name} - Google Chrome'
+        t.on = on; w.c.insert(0, t); on()
+    w.c = [page] + [Node(r, n, 150 + 40 * i, v, depth=2) for i, (r, n, v) in enumerate((('button', 'Next', None), ('button', 'Send', None), ('button', 'Help', None), ('textfield', 'Name', ''), ('statictext', 'Hello', None)))]
+    for n in names: tab(n, f'https://{n.lower()}.example/')
+    reset(w); PC.did.clear(); return w, tab
+was_, pc.browser_pid = pc.browser_pid, lambda: None; start_ = H.start; w, tab = chrome_('Mail', 'Bank'); H.start = lambda exe, args: tab('Lamps', args); pc.my_words.__dict__.pop('of', None); me_ = pc.my_words(print)
+def tried_(f, *a):
+    try: f(*a); return 'done'
+    except Fail as e: return 'the person' if 'belongs to the person' in str(e) else str(e)
+hands_ = (('click', 'Next'), ('click', 'Send'), ('fill', 'Name', 'Ann'), ('press_key', 'Enter'), ('type_text', 'Ann'), ('click_at_xy', 20, 60))
+check('nothing was opened here: the tab in front is the person\'s', ([tried_(me_[n], *a) for n, *a in hands_], PC.did, PC.asked, w.c[-2].value), (['the person'] * 6, [], [], ''))
+check('and may be read', (me_['page_info']()['title'], 'Next' in me_['see']()), ('Bank', True))
+me_['switch_tab']('Mail'); PC.did.clear(); check('one that was gone to by its name', (tried_(me_['click'], 'Next'), PC.did), ('done', ['press Next']))
+next(c for c in w.c if c.name == 'Bank').on(); PC.did.clear(); check('the person has gone to another one', (tried_(me_['click'], 'Next'), PC.did), ('the person', []))
+me_['new_tab']('https://lamps.example/'); PC.did.clear(); check('one that was opened here', (tried_(me_['click'], 'Next'), PC.did), ('done', ['press Next']))
+pc.my_words.__dict__.pop('of', None); me_ = pc.my_words(print); PC.did.clear(); check('the list was lost', (tried_(me_['click'], 'Next'), PC.did), ('the person', [])); pc.browser_pid = was_; H.start = start_
+
 # what breaks is told as what it is: words that are missing with the lines of the help about this command, a mistake of our own with its place. Never the whole help
 import re
 def told_(f, c):
@@ -1284,6 +1311,9 @@ if not pc.WIN:
     def opens_(w): reset(Window('other', 'Other')); H.start = staticmethod(lambda what, args=None, verb=None: PC.windows.append(w) or PC.alive.__setitem__(w.pid, 1)); t0 = time.time(); r = step('open', w.app); return r[:2], time.time() - t0
     full_ = opens_(Window('settings', '', *(Control('button', f'Page {i}', 20 * i) for i in range(1, 8)))); bare_ = opens_(Window('viewer', '', Control('button', 'Stop', 20)))
     held_ = H.__dict__.get('held_up'); reset(Window('audacity', 'Audacity', Control('button', 'Play', 20))); H.start = staticmethod(lambda what, args=None, verb=None: 4711); H.held_up = staticmethod(lambda p, *a: (255, 'Audacity is already running')); t0 = time.time(); r = step('open', 'audacity'); check('a program that suffers no second one of itself: the one that runs is meant', (r[:22], time.time() - t0 < 4), ('already open: audacity', True)); H.held_up = held_
+    svg_ = pathlib.Path(tempfile.mkdtemp()) / 'badge.svg'; svg_.write_text('<svg/>'); pc.target = lambda n, args=(): (n, lambda w: 'badge' in w['title'])
+    def opens_file(w, later=None): reset(Window('other', 'Other')); H.start = staticmethod(lambda what, args=None, verb=None: PC.windows.append(w) or PC.alive.__setitem__(w.pid, 1)); later and threading.Timer(.6, lambda: setattr(w, 'title', later)).start(); t0 = time.time(); r = step('open', str(svg_)); return r.split('\n')[0], time.time() - t0 < 4
+    got = opens_file(Window('gimp', 'Render Scalable Vector Graphics', Control('button', 'OK', 20), cls='#32770')), opens_file(Window('gimp', 'GNU Image Manipulation Program', Control('button', 'Tools', 20)), 'badge.svg - GIMP'); check('a file is opened, and its program has a question first: that window is the answer. Its main window is it only once it shows the file', got, (('open: gimp (Render Scalable Vector Graphics)', True), ('open: gimp (badge.svg - GIMP)', True)))
     pc.target, H.start, H.born, pc.leaving, H.kin, pc.framed = kept_; check('a window without a name is ready as soon as there is something to work with in it, and else it is given a moment', (full_[0], full_[1] < .6, bare_[0], bare_[1] > 1.1), ('op', True, 'op', True)); print(f'     ({full_[1]:.2f} and {bare_[1]:.2f} s)')
 
 import threading  # a page was chosen in a window that has been open for long, and the busy program goes back to the one it had before
@@ -1431,10 +1461,10 @@ if not pc.WIN:
     if not pc.MAC: f = folder(files_, Ends(files_)); r = finds(f, 'f299.txt'), f.noes, finds(f, 'g777.txt')[0], f.noes; check('a bar that ends before what it says is sent beyond its end once in a search, no more', (r[0], r[1] < 2, r[2], r[3] - r[1] < 2), (('f299.txt', True), True, None, True))
     if not pc.MAC: f = folder(files_, Reads(files_)); check('a folder that is still being read at the first look, with a wheel that turns, is waited for and asked once more', finds(f, 'f199.txt'), ('f199.txt', True))
     if not pc.MAC:
-        def no_picture(w): seen_.append(w); raise Fail('nothing is drawn here')
+        def no_picture(w): seen_.append(f.there()); raise Fail('nothing is drawn here')
         kept_, seen_, r = pc.seen_as, [], []; pc.seen_as = no_picture
         for Late.after in (.6, .97): f = folder(files_, Late(files_)); r.append(finds(f, 'f199.txt'))
-        pc.seen_as = kept_; check('without such a wheel too: the list is asked again before the picture is read a second time, and once more at the very end', (r, len(seen_)), ([('f199.txt', True)] * 2, 2))
+        pc.seen_as = kept_; check('without such a wheel too: once its files have come the list is asked, before any picture is read, also at the very end', (r, set(seen_)), ([('f199.txt', True)] * 2, {False}))
     for kind_ in (Shifts, Goes): f = folder(files_, kind_(files_)); r = [step(*x)[:2] for x in (('click', 'crowd', 'f299.txt'), ('click', 'crowd', 'f003.txt'), ('click', 'crowd', 'f150.txt'), ('drag', 'crowd', 'f299.txt', 'f290.txt'))]; check('a list that uses its elements again for other files whenever it moves: the name counts, not the reference', (r, [x for x in f.did if isinstance(x, tuple) or 'click' in x]), (['ok'] * 4, ['click f299.txt', 'click f003.txt', 'click f150.txt', ('f299.txt', 'f290.txt')]))
     f = folder(['box', *files_]); r = step('drag', 'crowd', 'f250.txt', 'box'); check('two that are never in sight together: nothing is carried, and that is said', (r[:4], 'never in sight together' in r, [x for x in f.did if isinstance(x, tuple)]), ('STOP', True, []))
     r = step('drag', 'crowd', 'f003.txt', 'box'); check('two that are: the right one goes to the right place', (r[:2], [x for x in f.did if isinstance(x, tuple)]), ('ok', [('f003.txt', 'box')]))
