@@ -483,4 +483,50 @@ o = T.O.read('scroll down to "Version"'); check('to scroll down to something is 
 c = made.Computer(); w = c.window('Page'); w.add('button', 'Go', click=lambda: c.after(4, lambda: w.add('text', 'Ready'))); out, m, r = job(c, lambda n, t: 'click "Go" => ?\nwait 6 => ?' if n == 1 else 'done "x" => "Ready"', 'go'); check('to wait for anything is to wait until something is different', out.done and len(m.heard) == 2 and 'Ready' in m.heard[1], str((c.t, m.heard[1:])))
 c, m, out = play(['react\npress("space")\nend', 'go on   # it plays well', 'react   # quicker\npress("up")\nif now > 30: stop("over")\nend', 'go on']); check('a remark behind go on and react says nothing', len(out.played) == 1 and 'press up' in c.did, str((out.played, m.heard[1:4])))
 
+# A button that is called like its own dialog (Print, Open, Replace, Sign in) was taken for the title of that window: nothing was pressed when it was named with its kind, came a moment after its window, or was still switched off, and without a must the order counted as done
+for how9, line9 in (('is there at once', 'click button "Print" => no window "Print"'), ('comes a moment later', 'click "Print" => no window "Print"'), ('is still switched off', 'click "Print"')):
+    c = made.Computer(); w = c.window('Letter', 'writer'); w.add('document', 'Text', value='Dear Anna')
+    def dialog9(how=how9):
+        q = c.window('Print', 'writer', 'dialog'); b = lambda: q.add('button', 'Print', enabled='off' not in how, click=lambda: (c.did.append('PRINTED'), c.close(q)))
+        if 'later' in how: c.after(.3, b)
+        else: x9 = b(); c.after(.8, lambda: setattr(x9, 'enabled', True))
+    w.keys['ctrl+p'] = lambda: c.after(.2, dialog9); out, m, r = job(c, lambda n, t: f'key ctrl+p => window "Print"\n{line9}\ndone "x" => window "Letter"' if n == 1 else 'stop "no"', 'print it')
+    check(f'a button that is called like its window and {how9} is pressed: {line9}', out.done and c.did.count('PRINTED') == 1 and len(m.heard) == 1, str((out.said, c.did, m.heard[1:])))
+
+# What has to be gone counted as gone as soon as the question about it lay in front (Save the changes? Are you sure?): the job was called done, and nobody had answered
+for what9, line9 in (('a window', 'key ctrl+w => no window "Letter"'), ('a name in a list', 'key delete => no "Anna"')):
+    c = made.Computer(); c.windows = (lambda real: lambda: [setattr(v, 'owner', getattr(p, 'owner', None)) or v for v, p in zip(real(), c.panes)])(c.windows); w = c.window('Letter', 'writer'); w.add('item', 'Anna', cursor=True); w.add('text', 'Berta')
+    def ask9(): q = c.window('Sure?', 'writer', 'dialog'); q.owner = w.id; q.add('button', 'Yes', click=lambda: (c.close(q), c.close(w)))
+    w.keys['ctrl+w'] = w.keys['delete'] = ask9; must9 = line9.split('=> ')[1]; out, m, r = job(c, lambda n, t: f'{line9}\ndone "It is gone." => {must9}' if n == 1 else f'click "Yes" => {must9}\ndone "Now it is gone." => {must9}', 'away with it')
+    check(f'{what9} has not gone as long as the question about it is open', out.said == 'Now it is gone.' and 'In front: dialog "Sure?"' in m.heard[1], str((out.done, out.said, [p.title for p in c.panes], m.heard[1:])))
+c = made.Computer(); w = c.window('Letter', 'writer'); w.add('button', 'Close', click=lambda: c.window('Chat', 'chat').add('text', 'Hello')); out, m, r = job(c, lambda n, t: 'click "Close" => no window "Letter"\ndone "It is closed." => no window "Letter"' if n == 1 else 'stop "It is still open."', 'close it'); check('nor has a window gone that is only covered by one of somebody else', out.said == 'It is still open.', str((out.said, [p.title for p in c.panes], m.heard[1:])))
+
+# A window of somebody else comes in front. When it came once more just as it had been sent behind, or while it was read what an OK agrees to, or while a button was still waited for, it was taken for the window to work in: text, return and clicks went into it, and the job was called done. And when the model was asked meanwhile, it was told what stands in there under the title of our own window
+def offer(c):
+    p = c.window('Offer', 'shop'); p.add('field', 'Your mail', value='', cursor=True); p.keys['enter'] = lambda: c.did.append('IN THE OFFER'); [p.add('button', x, click=lambda: c.did.append('IN THE OFFER')) for x in ('Order', 'Save', 'Call 5550')]; return p
+for often9 in (1, 9999):
+    c = made.Computer(); w = c.window('Letter', 'writer'); d9 = w.add('document', 'Text', value='', cursor=True); front9, type9 = c.to_front, c.type; o9, left9 = [], [often9]
+    def again9(v):
+        sent = o9 and c.panes[0] is o9[0] and v.program == 'writer'; front9(v)
+        if sent and left9[0]: left9[0] -= 1; c.panes.remove(o9[0]); c.panes.insert(0, o9[0])
+    c.to_front = again9; c.type = lambda keys: (type9(keys), o9 or o9.append(offer(c))); out, m, r = job(c, lambda n, t: 'type "Dear Anna, "\ntype "how are you?" enter\ndone "x" => window "Letter"' if n == 1 else 'stop "It does not let go."', 'write to Anna')
+    check(f'a window that comes to the front again {"once" if often9 == 1 else "for ever"} gets nothing of what is typed', o9[0].things[0].value == '' and 'IN THE OFFER' not in c.did and (d9.value == 'Dear Anna, how are you?\n' if often9 == 1 else 'pushes itself in front' in m.heard[1] and c.t < 9), str((out.said, d9.value, o9[0].things[0].value, c.t, m.heard[1:])))
+for when9 in ('while it is read what an OK agrees to', 'while a button is still waited for'):
+    c = made.Computer(); w = c.window('Form', 'form'); d9 = w.add('field', 'Note', value='', cursor=True); o9, n9, quick9 = [], [], c.quick; come9 = lambda: o9 or o9.append(offer(c)); b9 = lambda: w.add('button', 'Save', click=lambda: c.did.append('SAVED'))
+    if 'OK' in when9: b9(); c.refused = lambda o, spot, spots, v, things: (o.do == 'click' and (come9(), things()), '')[1]
+    else: c.after(2, b9); c.quick = lambda v, name: (quick9(v, name), n9.append(name), n9.count('Save') == 3 and come9())[0]
+    out, m, r = job(c, lambda n, t: 'click "Save" => ?\ntype "Dear Anna"\ndone "x" => window "Form"' if n == 1 else 'stop "no"', 'save it'); check(f'nor one that comes {when9}', d9.value == 'Dear Anna' and o9[0].things[0].value == '' and c.did.count('SAVED') == 1 and 'IN THE OFFER' not in c.did, str((out.said, d9.value, o9[0].things[0].value, c.did, m.heard[1:])))
+c = made.Computer(); w = c.window('Letter', 'writer'); w.add('document', 'Text', value='Dear Anna'); w.add('button', 'Slanted', click=lambda: c.after(.3, lambda: offer(c))); out, m, r = job(c, lambda n, t: 'click "Slanted" => "It is slanted"' if n == 1 else 'done "x" => "Dear Anna"', 'set it'); check('what stands in it is not told as the content of our window', 'In front: "Letter"' in m.heard[1] and '5550' not in m.heard[1], m.heard[1])
+
+# In a program that answers slowly "Remove"#2 was the second word Remove in the picture, and not the second of those that the model had been told: a button with only a sign, or a word that the reader has lost, and the wrong one was pressed
+for secs9 in (.1, 2.0):
+    c = made.Computer(); w = c.window('Members'); w.add('button', 'Remove', click=lambda: c.did.append('removed the marked ones'))
+    for n9 in ('Anna', 'Berta', 'Clara'): w.add('text', n9); press9 = lambda n=n9: c.did.append('removed ' + n); w.add('button', 'Remove', click=press9); w.add('text', 'Remove', drawn=True, click=press9)
+    heavy(c, w, secs9); out, m, r = job(c, lambda n, t: 'click "Remove"#2 => ?' if n == 1 else 'done "x" => "Berta"', 'take Anna out'); check(f'the second one is the second also where it takes {secs9} s to ask', c.did[1:] == ['removed Anna'], str((c.did, m.heard[0])))
+
+# What was typed stood there at once, and it was waited all the same until the program had nothing more to do: 45 s for each sentence, and for a key of which nothing is to be seen (that was even called wrong), as long as the pointer shows that something goes on in the background
+for busy9, what9 in ((None, 'all the time'), (5, 'for five seconds after its start')):
+    c = made.Computer(); w = c.window('Mail', 'mail'); d9 = w.add('document', 'Text', value='', cursor=True); w.busy = True; busy9 and c.after(busy9, lambda: setattr(w, 'busy', False))
+    out, m, r = job(c, lambda n, t: 'type "Dear Anna, "\ntype "how are you?"\nkey ctrl+c\ndone "x" => "how are you"' if n == 1 else 'done "x" => "Dear Anna"', 'write to Anna'); check(f'nobody waits for a program that is at work {what9} when the text is there', out.done and len(m.heard) == 1 and d9.value == 'Dear Anna, how are you?' and c.t < 5, str((round(c.t, 1), [(a.order, round(a.ended - a.began, 1)) for a in out.acts], m.heard[1:])))
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

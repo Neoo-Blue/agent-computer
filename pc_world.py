@@ -405,7 +405,7 @@ class World(Asks):
             lost += q == p; p = q
     @failed
     def fill(s, x, text):
-        r = s.raw[s.home]
+        r = s.raw[s.home]; s.bar = None   # the keyboard goes to another field, and that is meant
         if x.secret or x.role == 'text' and SECRET.search(x.name): s.may_sign_in(s.home_())   # what lies beside a word is not known before it is clicked
         if s.P.a_terminal(r): s.typed_ += text   # what is filled in there is a command as well (sure)
         if x.role == 'text': return s.beside(x, text)
@@ -422,7 +422,7 @@ class World(Asks):
         b, w = x.box, s.home_().box; s.P.by_sight(s.home, text, x.name, at=(b[0] + b[2] // 2 - w[0], b[1] + b[3] // 2 - w[1])); s.yes = None
     @failed
     def pick(s, x, text):
-        r = s.raw[s.home]
+        r = s.raw[s.home]; s.bar = None
         if x.ref is None and x.role != 'text': raise Wrong('that list can only be seen in the picture: click it, then its entry')
         if x.role != 'text' and x.ref['role'] not in ('combobox', 'listbox', 'list', 'menubutton', 'textfield', 'searchfield'): raise Wrong(f'{x.role} "{x.name[:60]}" is no list with entries: click what is meant')
         if no := s.allowed(s.home_(), text, list, 'entry'): raise Wrong(no)   # Camera = Allow
@@ -450,6 +450,7 @@ class World(Asks):
                 ref = g and g.get('ref_id'); bare = lambda t: re.sub(r'\s+', '', t or '')
                 if s.H.paste(h, v, (lambda: bare(v)[-80:] in bare(s.E.text_of(ref))) if ref and s.E.text_of(ref) is not None else None): continue
             s.signs(h, v)
+        if s.bar: s.H.taken(h, 3); f = s.H.focus().focus; s.bar = None if f and not s.H.belongs(f, s.bar[0]) and s.H.cls(f) == s.H.cls(s.bar[0]) else s.bar   # a field that is full hands the keyboard on to the next one of its kind. That is no pane, and nothing goes back
     @failed
     def keys(s, ks):
         """Keys and shortcuts, one after the other. Whether they have done anything is looked at afterwards: a key that got lost is pressed once more by the loop."""
@@ -484,7 +485,7 @@ class World(Asks):
         down = {p for k in ks for p in k.split('+')}; return 'alt and win are not held together with other keys, for that closes or leaves a window: key does shortcuts' if len(down) > 1 and down & {'alt', 'win', 'windows', 'super'} else ''
     @failed
     def drag(s, spots):
-        r = s.raw[s.home]; w = s.home_(); h = s.H.front(r['hwnd']); at = [s.place(w, x.box) if x.role == 'place' else s.mid(x) for x in spots]
+        r = s.raw[s.home]; w = s.home_(); s.bar = None; h = s.H.front(r['hwnd']); at = [s.place(w, x.box) if x.role == 'place' else s.mid(x) for x in spots]
         if any(x.role != 'place' for x in spots): return s.H.carry(h, at[0], h, at[-1])
         if len(at) == 2: return s.H.pull(h, *at)
         s.H.drag(h, at, steps=max(2, 40 // len(at)))

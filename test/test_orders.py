@@ -65,4 +65,6 @@ refused('click "Save" => the file is saved', 'cannot be checked'); refused('type
 for line, do, on in (('double click 1138,193 => ?', 'double', (1138, 193)), ('double click "Reports"', 'double', 'Reports'), ('double-click "Reports"', 'double', 'Reports'), ('right-click "Reports" => "Rename"', 'right', 'Reports'), ('Right click 5,6', 'right', (5, 6)), ('click "click"', 'click', 'click'), ('click the button "Fill"', 'click', 'Fill'), ('double click the "Fill"', 'double', 'Fill')):
     o = O.read(line); check(f'{line} is understood', o.do == do and (o.on.at or o.on.name) == on, (o.do, o.on))
 
+o = O.read('ask "Which one?" "red" "blue" "green" "grey"'); check('a question with four answers keeps them all', (o.text, o.keys) == ('Which one?', ['red', 'blue', 'green', 'grey']), (o.text, o.keys)); refused('ask "Which?" "1" "2" "3" "4" "5" "6"', 'at most five')
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

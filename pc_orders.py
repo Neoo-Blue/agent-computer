@@ -232,13 +232,14 @@ def read(line):
     elif do in ('ask', 'done', 'stop'):
         o.text = (r.take('text') or r.rest()).replace('\\"', '"'); r.i = len(r.t)   # \" out of habit
         if not o.text: raise Unclear(f'{do} what?')
-        if do == 'ask' and len(q := re.split(r'"\s+"', o.text)) > 1: o.text, o.keys = q[0], q[1:4]   # what there is to choose from
+        if do == 'ask' and len(q := re.split(r'"\s+"', o.text)) > 1: o.text, o.keys = q[0], q[1:]   # what there is to choose from
+        if len(o.keys) > 5: raise Unclear('ask has at most five answers to choose from')
     elif do in ('look', 'read'):
         if do == 'read' and r.take('word', 'more'): o.text = 'more'
         elif r.peek(): o.on = target(r)
     elif do in ('go', 'wait', 'react', 'end'):
         o.text = r.rest(); r.i = len(r.t)
-        if do == 'wait' and (m := re.match(r'\d+', o.text)): o.amount = float(m[0])   # so many seconds it may take without a sign
+        if do == 'wait' and (m := re.match(r'\d+(?:\.\d+)?', o.text)): o.amount = float(m[0])   # so many seconds it may take without a sign
         if do == 'go' and o.text.strip(' .').lower() not in ('', 'on'): raise Unclear(f'no such order: {line[:40]}')   # a sentence may begin with Go as well
     if r.peek(): raise Unclear(f'what does "{r.rest()}" mean in {line[:60]}')
     if not o.must and do == 'wait': raise Unclear('wait for what? Behind => stands what has to be there')

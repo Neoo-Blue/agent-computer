@@ -1100,7 +1100,7 @@ def ask(q, *yes):  # our own question window; no answer means no
         def question():
             import gc, tkinter as tk
             t = tk.Tk(); t.title(ASKS); t.attributes('-topmost', True); got = ['']; tk.Label(t, text=q, font=('', 12), wraplength=460, justify='left', padx=24, pady=20).pack(); f = tk.Frame(t, pady=14); f.pack()
-            for x in ('No', *yes): tk.Button(f, text=x, width=13, command=lambda x=x: (got.__setitem__(0, x), t.destroy())).pack(side='left', padx=6)
+            for x in ('No', *yes): tk.Button(f, text=x, width=max(13, min(len(x) + 2, 40)), command=lambda x=x: (got.__setitem__(0, x), t.destroy())).pack(side='left', padx=6)
             def still(): (got.__setitem__(0, 'No'), t.destroy()) if l.left() else t.after(300, still)  # whoever asked has gone: then there is nothing to allow any more
             try: still(); t.after(100000, t.destroy); t.update(); L.aside(t.mainloop); ask.silent = not got[0]; return got[0] or 'No'
             finally: still = f = t = None; gc.collect()  # nothing of that window may be left over for another thread to tidy up: the library that draws it ends the whole process then

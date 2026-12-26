@@ -231,4 +231,22 @@ for name8, field8 in (('a field of that name', T.Thing('field', 'Password', '', 
     did.clear(); w = world(P=N(Fail=Fail, by_sight=lambda app, text, field, at=None: did.append('typed'), fill_=lambda *a: did.append('typed'), a_terminal=lambda r: False), E=N(Eyes=Fail), pages={'w-1': 'tolls.example'}, job='Sign in on tools.example as anna'); w.want = lambda q, yes, no, *a: did.append('asked')
     w.fill(field8, 'blue-7'); check(f'a password on a website that the job does not name is asked about: {name8}', did == ['asked', 'typed'], did)
 
+# The click into a text was remembered too long: the keyboard was taken back to it although the next order had filled another field (its tab and its return went into the first one), or although a full field had handed the cursor on to the next one by itself
+class Form(Hands):   # 2, 3, 4 are fields, each a window of its own as in every classic form, 5 is a pane. FULL: so many signs fill a field. LEFT: the program leaves its cursor standing there
+    SLOW = ('no',); front = lambda s, h: h; listen = lambda s: None; settle = lambda s, *a: None; pointer = lambda s: (5, 5); child = lambda s, x, y: s.f; cls = lambda s, h: 'pane' if h == 5 else 'edit'
+    def __init__(s, full=99, left=0): super().__init__(2, True, 2); s.has = {i: '' for i in (2, 3, 4, 5)}; s.full, s.left = full, left
+    def focus(s): return N(focus=s.f, caret=s.left or s.f)
+    def signs(s, h, text, gap=0):
+        for ch in text: s.has[s.f] += ch; s.f += len(s.has[s.f]) == s.full
+    def press(s, h, k, mine=False): s.f += k == 'tab'; s.has[s.f] += '' if k == 'tab' else f'<{k}>'; return True
+at9 = lambda i: T.Thing('field', f'F{i}', box=(10, 30 * i, 90, 20), ref=dict(role='textfield', name=f'F{i}', ref_id=f'u{i}', at=i))
+def fill9(w): w.type([('text', 'Anna')]); w.nap(.01); w.fill(at9(3), 'Berlin'); w.keys(['tab']); w.type([('text', '10115')])
+def size9(w): w.keys(['shift+end']); w.nap(.01); w.fill(at9(3), '24'); w.keys(['enter'])
+def five9(w): [(w.type([('text', t)]), w.nap(.01)) for t in ('ABCDE', 'FGHIJ', 'KLM')]
+def pane9(w): w.type([('text', 'one ')]); w.nap(.01); w.H.f = 5; w.type([('text', 'two')])
+for what9, do9, h9, want9 in (('goes on from the field that was filled last', fill9, Form(), ('Anna', 'Berlin', '10115', '')), ('stays with the size that was filled, and return does not replace the line that was marked before', size9, Form(left=2), ('<shift+end>', '24<return>', '', '')), ('goes on where a full field has handed it to', five9, Form(5), ('ABCDE', 'FGHIJ', 'KLM', '')), ('still comes back from a pane that has unfolded by itself', pane9, Form(), ('one two', '', '', ''))):
+    def filled9(r, n, text, *a, h=h9): h.has[n['at']] = text; h.f = n['at']   # as pc fills a field: the cursor belongs where the text went, so that return and tab go on from there
+    w = world(P=N(Fail=Fail, nap=lambda s: None, fill_=filled9, own_press=lambda how, r, n, more, h=h9: setattr(h, 'f', n['at']), a_terminal=lambda r: False, latin_off=lambda: None, hides=lambda *a: None), H=h9, E=N(Eyes=Fail, focused=lambda *a: None, PRESSED=['']), naps={}, family=lambda pid: (9,), person=lambda: None, sure=lambda *a: None, typed_=''); w.seen = w.raw['w-1']
+    w.click(at9(2), 'click'); w.nap(.01); do9(w); check(f'the keyboard {what9}', tuple(h9.has.values()) == want9, h9.has)
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))
