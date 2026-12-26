@@ -19,6 +19,8 @@ WORD = re.compile(r'[\u3040-\u9fff]{1,3}|[^\W_\u3040-\u9fff]+')   # in a script 
 class World(Asks):
     put = None         # (kind, name) of what had the cursor when the last text was typed
     go = None          # the browser that the job wants, when it names one
+    order = ()         # the windows as they lie, the first one in front
+    side = None        # (the window of the same program that lay in front before, how it looked before something was typed)
     echo = 0           # when a window was read last
     rested = True      # had it nothing to do before that?
     cut = False        # was there no time to tell all that is in it?
@@ -84,7 +86,7 @@ class World(Asks):
             s.raw[w['id']] = w; s.born.setdefault(w['id'], time.perf_counter()); out.append(s.window(w))
         home = s.raw.get(s.home); others = [w for w in out if s.H.floats(s.raw[w.id]['hwnd']) and w.id not in s.used and not (home and home['pid'] == s.raw[w.id]['pid'])]   # a badge, a hint, a face in the corner that some other program keeps on top of everything: it never takes the keyboard, so nobody works in it
         for w in others: w.kind = 'note'; out.remove(w); out.append(w)
-        s.seen = s.raw.get(out[0].id) if out else None; return out
+        s.order = [w.id for w in out]; s.seen = s.raw.get(out[0].id) if out else None; return out
     def window(s, w): b = w['bounds']; owner = s.H.U.GetWindow(w['hwnd'], 4) or None; return Window(w['id'], w['title'], s.P.short(w), 'dialog' if owner or s.P.blocks(w) else 'window', (b['x'], b['y'], b['width'], b['height']), owner and f'w-{owner}')
     def home_(s): return s.window(s.raw[s.home])
     def thing(s, n, pop=False):
@@ -327,6 +329,8 @@ class World(Asks):
         r = s.raw[w.id]; bare = lambda t: re.sub(r'\s+', '', plain(t)); want = {t: bare(t) for t in texts if not re.match(r'[=+@-]', t.strip())}; end = time.perf_counter() + 1.2; seen = []; n = 0; left = want   # what begins with = is worked out: there its result stands
         blind = w.id not in s.legible or any(len(WORD.findall(CHAIN.sub(' ', t))) < 3 for t in texts if CHAIN.search(t))   # nothing that was typed here could be read in the picture so far, or it cannot be: a path, an address
         same = lambda t, x: t in x or s.P.same_number(x, t) or len(x) > 20 and x.endswith('..') and t.startswith(x[:-2])   # 1.50 is 1.5
+        def astray():   # nobody tells what stands here. Does it stand in the window before this one, which had the cursor a moment ago?
+            v = s.side and s.side[0] in s.raw and s.window(s.raw[s.side[0]]); return f'typed, but it went into the window "{v.title[:60]}"' if v and s.changed(v, s.side[1]) and s.painted(s.raw[v.id], left) else ''
         while want:
             if w.id != s.home or not s.H.is_front(r['hwnd']): return ''   # the window that was typed into has made way: enter behind a name does that. What stands behind => tells whether it led there
             s.arrived(r); g = s.E.focused(.4); n += 1
@@ -339,11 +343,12 @@ class World(Asks):
             if n % 3 == (2 if s.went_on else 0) and (not slow or time.perf_counter() > end - .3): seen = [bare(x) for t in s.things(w) for x in (t.name, t.value) if x]
             left = {t: b for t, b in left.items() if not any(same(b, x) for x in seen)}
             if not left: return ''
-            if slow and has is None and n > 1 and blind and s.changed(w, was): return ''   # nor is it worth a second or more to ask for everything in the window
-            if s.went_on == 'enter' and (has is None or g['role'] != 'cell' and (g['role'], g.get('name')) != s.put) and blind and s.changed(w, was) and time.perf_counter() > end - .9: return ''   # the return key has taken it away, to where nobody can read it: an address, a message, a line for commands that has closed. Then the cursor is somewhere else, and what stands there says nothing about it. Only a table keeps what was written into the cell before
+            if slow and has is None and n > 1 and blind and s.changed(w, was): return astray()   # nor is it worth a second or more to ask for everything in the window
+            if s.went_on == 'enter' and (has is None or g['role'] != 'cell' and (g['role'], g.get('name')) != s.put) and blind and s.changed(w, was) and time.perf_counter() > end - .9: return astray()   # the return key has taken it away, to where nobody can read it: an address, a message, a line for commands that has closed. Then the cursor is somewhere else, and what stands there says nothing about it. Only a table keeps what was written into the cell before
             if time.perf_counter() > end or n > 4 and has is None and not seen: break
             s.nap(.02 if n < 3 else .05)
         if s.painted(r, left): return ''   # only what no field has told
+        if (no := astray() if want else ''): return no
         return '' if not want or s.changed(w, was) and has is None and blind else 'typed, but it did not arrive as it was' + (f'. There stands now: "{has[-160:]}"' if has else '')
 
     def painted(s, r, texts):
@@ -390,6 +395,7 @@ class World(Asks):
         """At the pace that the place with the cursor can take: newer fields look a sign up later, when the next one may already lie in its place. And a window that has only just come up gets the cursor a moment later."""
         h = s.H.front(h); end = time.perf_counter() + 1
         while (f := s.H.focus().focus) and s.H.root(f) != s.H.root(h) and time.perf_counter() < end: time.sleep(.01)
+        if time.perf_counter() - s.born.get(s.home, 0) < 3: s.H.taken(h, 3)
         while time.perf_counter() - s.born.get(s.home, 0) < .4 and not ((g := s.E.focused(.2)) and g['role'] in ROLES): time.sleep(.02)   # and one that does not tell where its cursor is may still have it in the window before
         kind = s.H.cls(f or h).lower()
         if not kind.startswith(s.H.SLOW): return s.H.signs(h, text)
@@ -443,7 +449,8 @@ class World(Asks):
     @failed
     def type(s, keys):
         """Texts and keys in turn, as one goes. Signs are sent as signs, so that no input method makes something else of them; a long text goes in at once."""
-        r = s.raw[s.home]; h = r['hwnd']; s.back(r); s.went_on = keys[-1][1] if keys[-1][0] == 'key' else sum(k == 'text' for k, _ in keys) > 1   # is the cursor somewhere else afterwards?
+        r = s.raw[s.home]; h = r['hwnd']; s.back(r); other = next((i for i in s.order if i != s.home and s.raw[i]['pid'] == r['pid']), None) if time.perf_counter() - s.born.get(s.home, 0) < 3 else None; s.side = other and (other, s.glimpse(s.window(s.raw[other])))
+        s.went_on = keys[-1][1] if keys[-1][0] == 'key' else sum(k == 'text' for k, _ in keys) > 1   # is the cursor somewhere else afterwards?
         for i, (kind, v) in enumerate(keys):
             if kind == 'key': s.keys([v]); continue
             if i and keys[i - 1][0] == 'key': s.H.settle(.012, .25, True)

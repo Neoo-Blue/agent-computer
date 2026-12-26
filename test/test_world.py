@@ -301,4 +301,11 @@ w = world(raw=two9, P=N(Fail=Fail, hides=lambda *a: None, latin_off=lambda: None
 for id9, order9 in (('w-1', 'type "How to remove stains"'), ('w-2', 'type "dir" enter'), ('w-2', 'type "del x.txt" enter')): w.to_front(T.Window(id9)); w.type(O.read(order9).keys)
 check('a command is what was typed in its own window', len(asked9) == 1 and asked9[0].endswith('\n\ndel x.txt'), asked9)
 
+# A new window came up, and the cursor stayed in the one before it for a while: four lines of a program were typed there and carried out, and nobody noticed
+for where9, want in (('Shell', 'typed, but it went into the window "Shell"'), ('untitled', '')):
+    shows9 = {1: [], 2: []}; shows9[1 if where9 == 'Shell' else 2] = [dict(name='total = 5')]; look9 = {'w-1': 'as it was' if where9 != 'Shell' else 'another', 'w-2': 'another'}
+    w = world(P=N(Fail=Fail, same_number=lambda a, b: False, told_by=lambda seen, t: t in [x['name'] for x in seen], reads=lambda r, t: shows9[r['hwnd']] if where9 == 'Shell' or r['hwnd'] == 1 else []), H=N(is_front=lambda h: True), E=N(focused=lambda *a: None, text_of=lambda *a: None), nap=lambda s: time.sleep(.004), things=lambda w: [], went_on='enter')
+    w.raw['w-2'] = {**w.raw['w-1'], 'id': 'w-2', 'hwnd': 2, 'title': 'untitled'}; w.raw['w-1']['title'] = 'Shell'; w.home = 'w-2'; w.side = ('w-1', 'as it was'); w.window = lambda r: T.Window(r['id'], r['title'], 'x'); w.changed = lambda v, was: look9[v.id] != was
+    check(f'what was typed into a new window and stands in {"the one before it is missed at once" if want else "none of them that can be read is let pass"}', (g9 := w.typed(T.Window('w-2', 'untitled', 'x'), ['total = 5'], 'before')) == want, g9)
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))
