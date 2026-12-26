@@ -1073,6 +1073,7 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
         if k == 'combobox' and name and of_qt(e): node['value'] = name; want('labels', ACC, 'GetRelationSet', '', ())  # Qt gives what is chosen for the name. How it is called only the words beside it know
         if not name and (used or k == 'image'): want('about', *get(e, ACC, 'Description')); used and want('labels', ACC, 'GetRelationSet', '', ())
         if full and 'Action' in ifs and used: want('keys', ACT, 'GetKeyBinding', 'i', (0,))
+        if full and name and k in ('button', 'switch', 'menubutton', 'radiobutton', 'checkbox') and not of_qt(e): want('says', *get(e, ACC, 'Description'))
         if n and not (hyper and k != 'group') and (k not in ('statictext', 'button') and not (k == 'cell' and name and 'Text' in ifs) or k == 'button' and n < 9):
             if n > SOME or n < 0: node['long'] = True
             else: kids.append((*e, ACC, 'GetChildren', '', ())); of.append(i)
@@ -1089,7 +1090,8 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
         elif what == 'value': node['value'] = str(int(v)) if v == int(v) else repr(round(v, 6)) if abs(v) < 1e15 else None
         elif what == 'most': node['most'] = v
         elif what == 'attrs' and isinstance(v, dict): node['aid'] = v.get('id') or None; node['hint'] = v.get('placeholder-text'); node['cls'] = v.get('class') or node['cls']; v.get('keyshortcuts') and node.update(keys=short_way(v['keyshortcuts']) if gtk4(es[i]) else v['keyshortcuts']); node['role'] == 'incrementor' and 'valuetext' in v and not v['valuetext'].isdigit() and node.update(value=v['valuetext'] if node['value'] != '0' else None); node['role'] == 'combobox' and node.update(value=node['value'] or v.get('valuetext'))  # PM; a part of a date that is still empty; what a list of Firefox shows
-        elif what == 'about' and not node['name']: node['name'] = v[:2048] or None
+        elif what == 'about' and not node['name']: node['name'], node['says'] = headed(v)
+        elif what == 'says': node['says'] = v
         elif what == 'keys' and v: bound(node, v)
         elif what == 'list': below_.append((i, tuple(v)))
         elif what == 'chosen' and v[1] != NONE: second.append(get(tuple(v), ACC, 'Name')); whom.append((i, 'value'))
@@ -1131,6 +1133,9 @@ def explains(e):  # the words of the little explanation that comes up when the p
         if not up or up[0][1] == NONE: break
         e = tuple(up[0])
     return ''
+def headed(t):  # what a tool explains of itself, in two: how it is called, and the rest. 'New\nCreate a new document (Ctrl+N)'
+    a, _, b = t.strip().partition('\n'); return a.strip()[:2048] or None, b.strip()
+def remarks(es, secs=1.0): return [v[0].strip() if v and v[0].strip() != 'None' else '' for v in ask([get(e, ACC, 'Description') for e in es], secs)]  # what is said about each of these. '' where nothing is
 def cut_off(got, under):  # GTK 4 tells a place also for what has been scrolled out of sight, under the title of the window perhaps, and never says so. What lies outside of the part that scrolls is marked here
     for e, n in got.items():
         ks = [k for k in under.get(e, ()) if k in got]; b = n['bounds']

@@ -949,6 +949,7 @@ def tell(e, full, menus):
     if k in ('textfield', 'button', 'checkbox', 'radiobutton', 'combobox', 'slider', 'incrementor', 'link', 'switch', 'menubutton', 'table', 'outline', 'listbox', 'list'): add('SetFocus')
     hollow = not (kids or name or text_) and (role == 'AXWebArea' or role == 'AXScrollArea' and dom is None and w > 200 and t > 200) and AWAKE.get(process_of(e))  # where the page of a browser will be: for some ten ms after another tab has come to the front there is nothing in it
     if hollow: k = 'document'; add('Click')
+    if full and name and help_: more['says'] = tidy(help_)
     node = {'role': k, 'name': name[:2048] or None, 'value': text_[:2048] or None, 'states': states, 'bounds': dict(zip(('x', 'y', 'width', 'height'), box_)) if not nowhere else {'x': 0, 'y': 0, 'width': 0, 'height': 0}, 'available_actions': can, 'aid': 'RootWebArea' if role == 'AXWebArea' or hollow else tidy(dom) or tidy(aid) or None, 'cls': '49' if role == 'AXScrollArea' else '12' if parts else cls_, 'ifs': (), 'n': len(kids), **more}
     if k in ('statictext', 'slider', 'progressbar', 'scrollbar', 'separator') and role != 'AXHeading' or k == 'button' and len(kids) > 8 or k == 'combobox' and not menus or k == 'textfield' and role == 'AXTextField' and dom is not None and not any((raw(q, True) or [''])[0] in ('AXIncrementor', 'AXButton', 'AXDateField') for q in kids[:3]): kids = []
     if len(kids) > SOME: node['long'] = True
