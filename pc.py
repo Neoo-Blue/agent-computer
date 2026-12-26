@@ -1114,7 +1114,7 @@ OFFER = re.compile(r"\b(new(er)? version\b.{0,60}\bavailable|updates? (is |are )
 AT_IT = re.compile(r'\b(downloading|installing|updating|in progress)\b|\d ?%|\u6b63\u5728(\u4e0b\u8f7d|\u5b89\u88c5)', re.I)  # but not once it is being fetched
 NO_OFFER = ('cancel', 'no', 'close', 'dismiss', 'abbrechen', 'nein', 'annuler', 'non', 'cancelar', 'annulla', '\u53d6\u6d88', '\u5426', '\u5173\u95ed')
 NAGGED = [0, 0]  # when such a window was closed the last time: it may have swallowed a click
-FRAME = ('close', 'minimize', 'maximize', 'restore', 'zoom', 'full screen', 'system', '关闭', '最小化', '最大化', '还原')
+FRAME = ('close', 'minimize', 'maximize', 'restore', *(('zoom', 'full screen') if MAC else ()), 'system', '关闭', '最小化', '最大化', '还原')
 CLOSED = ROOT / 'popups.json'; NOPOP = ROOT / 'popups-off'; LEFT = {}; KNOWN_CALM = {}
 def popups(app, target=None, blocked=False):  # small windows lying over the APP that came up during the work. Returns how many it closed
     # Only ever "later" or "not now", never "close" or "cancel": those could end what the person or the last step has just begun. Left alone, and named when a step
@@ -1530,7 +1530,7 @@ def opened_once(w, c):  # since 4.2 GTK 4 tells what is in a menu behind a butto
     fold_back(w); return got
 def off_picture(k, h): return not WIN and bool(k.get('items')) and k.get('told', 1) == 0 and H.told_in(h) > 5  # its page was made from the picture, with all the mistakes of that, and now the program tells its menus itself
 def walked(w, secs=16):  # goes once through all tabs and menus and notes what is there, with its keys. It only unfolds; nothing is pressed that does something by itself
-    app = key_of(w); h = w['hwnd']; end = time.time() + secs; out = {}; tabs_ = menus_ = 0; import pc_learn as N
+    app = key_of(w); h = w['hwnd']; end = time.time() + secs; out = {}; uses = {}; tabs_ = menus_ = 0; import pc_learn as N
     def keep(name, role, way, k='', l='', twice=set()):
         q = clean(name); e = out.get(q); full = lambda x: clean(' > '.join([*(s for s, _ in x[2]), x[0]]))
         if way and clean(way[-1][0]) == q: out.setdefault(full([name, role, way]), [name, role, way, k, l]); return  # called like its own menu: Commit > Commit
@@ -1542,7 +1542,7 @@ def walked(w, secs=16):  # goes once through all tabs and menus and notes what i
         else: out[q] = [name, role, way, k or (e[3] if e else ''), l or (e[4] if e else '')]
     def note(c, way, up=''):  # UP: the letters that lead to the menu it stands in. Some programs tell the whole way, others only the last letter
         s = plain_name(w, c)
-        if s and c['role'] != 'tab' and c['role'] in SHARED | {'option'} and clean(s) not in FRAME: k, l = shortcut(c); keep(s, c['role'], way, k, l if not up or not l or l.startswith(up) else up + ' ' + l.removeprefix('alt').lstrip(' +'))
+        if s and c['role'] != 'tab' and c['role'] in SHARED | {'option'} and clean(s) not in FRAME: c.get('says') and not PERSONAL.search(c['says']) and uses.update({clean(s): c['says'][:160]}); k, l = shortcut(c); keep(s, c['role'], way, k, l if not up or not l or l.startswith(up) else up + ' ' + l.removeprefix('alt').lstrip(' +'))
     def classic(rows, way, letters):  # the menu bar of an older program lies open to everybody
         for text, below in rows:
             t, _, k = text.partition('\t'); m = re.search(r'&(\w)', t); l = f'{letters} {m[1].lower()}' if letters and m else f'alt+{m[1].lower()}' if m and not way else ''; s = re.sub(r'&(.)', r'\1', t).strip(); n = {'name': s, 'role': 'menuitem'}
@@ -1554,7 +1554,7 @@ def walked(w, secs=16):  # goes once through all tabs and menus and notes what i
     if old: classic(old, [], ''); menus_ = len(old)
     if old and not any(b for _, b in old) and not blocks_(w): menus_ = drawn_menus(w, keep, end, [(re.sub(r'&(.)', r'\1', a), p) for a, p in H.menu_spots(h) if a]) or menus_  # the row is one of Windows, what is in it the program draws itself
     def kept_(cut=True, **more):  # what was learned in another of its windows stays: an editor has other menus than the shell it belongs to. CUT: it was not looked through to the end, new_face goes on with it
-        def add(k): exe_ = '' if host_of(w) else H.file_of(w['pid']) or ''; k.update({'exe': exe_} if exe_ and 'windowsapps' not in exe_.lower() else {}); old_ = k.get('items', {}) if k.get('lang') == tongue_() and not off_picture(k, h) else {}; k.update(items={**old_, **out}, lang=tongue_(), at=round(time.time()), cut=cut and k.get('cut', 0) + 1, buttons=sorted({*k.get('buttons', []), *read_}), **({} if WIN else {'told': max(k.get('told', 0), H.told_in(h))}), **{**more, 'tabs': max(more['tabs'], k.get('tabs', 0) if old_ else 0), 'menus': max(more['menus'], k.get('menus', 0) if old_ else 0)}); STARTS.get(app) and k.setdefault('start', STARTS[app])
+        def add(k): exe_ = '' if host_of(w) else H.file_of(w['pid']) or ''; k.update({'exe': exe_} if exe_ and 'windowsapps' not in exe_.lower() else {}); old_ = k.get('items', {}) if k.get('lang') == tongue_() and not off_picture(k, h) else {}; uses and k.update(says={**k.get('says', {}), **uses}); k.update(items={**old_, **out}, lang=tongue_(), at=round(time.time()), cut=cut and k.get('cut', 0) + 1, buttons=sorted({*k.get('buttons', []), *read_}), **({} if WIN else {'told': max(k.get('told', 0), H.told_in(h))}), **{**more, 'tabs': max(more['tabs'], k.get('tabs', 0) if old_ else 0), 'menus': max(more['menus'], k.get('menus', 0) if old_ else 0)}); STARTS.get(app) and k.setdefault('start', STARTS[app])
         return mapped(app, add)
     if blocks_(w): return kept_(tabs=0, menus=menus_) if out else map_of(app)  # a question of the program lies over it: its tabs cannot be used now
     if w['id'] not in GROWN and (was := H.grow(h)): GROWN[w['id']] = (h, was); time.sleep(.2); H.settle(.05, 1); w = next((v for v in windows() if v['id'] == w['id']), w)  # a small window folds things up. From now on it is as large as this one
@@ -1791,7 +1791,7 @@ def keys_known(app, want=''):  # [(what, keys, where it is, from whom)], what fi
     return [r for r in sorted(got, key=lambda r: (-n(r), len(r[0]))) if not ((clean(r[0]), r[1]) in seen_ or seen_.add((clean(r[0]), r[1])))]
 def where_known(app, want, most=12):  # the places of a program whose names speak of what is wanted
     import pc_inside as I
-    asks = re.search(r'\b(about|help|version|update)\b', want, re.I); return I.places([e for e in map_of(app).get('items', {}).values() if asks or not re.match(r'about\b|check for updates', clean(e[0])) and not (e[2] and clean(e[2][0][0]) == 'help')], want, lambda e: ' '.join([*(s for s, _ in e[2]), e[0]]), most, public_name(app))
+    asks = re.search(r'\b(about|help|version|update)\b', want, re.I); says = map_of(app).get('says', {}); return I.places([e for e in map_of(app).get('items', {}).values() if asks or not re.match(r'about\b|check for updates', clean(e[0])) and not (e[2] and clean(e[2][0][0]) == 'help')], want, lambda e: ' '.join([*(s for s, _ in e[2]), e[0], says.get(clean(e[0]), '').replace('>', ' ')]), most, public_name(app))
 def quicker(w, name):  # there is a shortcut for what was just clicked: said once, so that it is used the next time
     if a_dialog(w) or NAT and owners(w): return ''  # the button of that name in a dialog is something else than the command in the menu
     try:
@@ -1822,13 +1822,14 @@ def program_of(name):  # (its key, its window when it is open)
         if NAT and k not in N.KEYS and not is_program(q) and not any(load(d / f'{a}.json', None) for d in (KNOW, MAPS)) and not any(pick(start_apps(x), name) for x in (False, True)) and not on_disk(q): raise (e if e.code != 'NOT_THERE' else Fail(f'"{name}" is neither open nor the name of a program here, so it is not looked up: it may be somebody\'s document. Name the program, or a website as github.com')) from None
         return a, None
 NO_SITE = re.compile(r'\.(exe|txt|rtf|md|csv|json|xml|html?|log|pdf|docx?|xls[xmb]?|pptx?|od[tsp]|png|jpe?g|gif|svg|psd|tiff?|mp[34]|zip|msc|cpl)$')  # it looks like the name of a website, and is the one of a file
-def page(k, most=5200):  # everything that a program can do, as one page: every menu a line, with the keys
-    g = {}; tops = {clean(e[2][0][0]) for e in k.get('items', {}).values() if e[2]}
+GESTURE = re.compile(r'\b(click\w*|drag\w*|hold\w*|press\w*|scroll\w*|wheel|ctrl|cmd|shift|alt)\b', re.I)
+def page(k, most=5200):  # everything that a program can do, as one page: every menu a line, with the keys. And what its tools say of the hand they want: ctrl+click sets where the stamp takes from
+    told = [f'{e[0]}: {u}' for e in k.get('items', {}).values() if (u := k.get('says', {}).get(clean(e[0]))) and GESTURE.search(u)]; told = [f'how they are used: {" | ".join(told)[:1800]}'] if told else []; g = {}; tops = {clean(e[2][0][0]) for e in k.get('items', {}).values() if e[2]}
     for n, r, way, key, let in k.get('items', {}).values():
         if way or clean(n) not in tops: s = n.rstrip('.\u2026') + ('..' if n.endswith(('...', '\u2026')) else ''); g.setdefault(' > '.join(s_ for s_, _ in way) or 'in plain sight', []).append((s, key))
     full = [f'{a}: ' + ' | '.join(s + (f' {k_}' if k_ and f'({k_})' not in s.lower() else '') for s, k_ in b) for a, b in g.items()]; much = sum(map(len, full))
-    if much <= most: return full
-    share = {a: max(4, int(len(b) * most / much)) for a, b in g.items()}; return [f'{a}: ' + ' | '.join(s + (f' {k_}' if k_ else '') for s, k_ in sorted(b, key=lambda x: not x[1])[:share[a]]) + (f' .. and {len(b) - share[a]} more' if len(b) > share[a] else '') for a, b in g.items()]
+    if much <= most: return full + told
+    share = {a: max(4, int(len(b) * most / much)) for a, b in g.items()}; return told + [f'{a}: ' + ' | '.join(s + (f' {k_}' if k_ else '') for s, k_ in sorted(b, key=lambda x: not x[1])[:share[a]]) + (f' .. and {len(b) - share[a]} more' if len(b) > share[a] else '') for a, b in g.items()]
 def fields_of(rows): return ' | '.join(f'{t or "(no name)"} [{k_}]' if k_ != 'button' else t for k_, t in rows)
 PEEKING = [False]
 def peeked(w, e):  # what is asked in the window that this command opens: it is opened, read, and closed again with escape
@@ -1919,7 +1920,7 @@ def studied(name, want=''):  # one call, and it is known: opened, all its menus 
         import pc_own as W_
         if x := W_.calls(m[1], want or 'new open save'): print(f'  in its own words, with constants by their names (acForm, xlUp, dbText, wdStory ..): ' + ' | '.join(x)[:1500])
     if want:
-        if e: print(f'FOR "{want[:80]}":'); [print('  ' + ' > '.join([*(s for s, _ in x[2]), x[0]]) + (f'   {x[3] or x[4]}' if x[3] or x[4] else '')) for x in e]
+        if e: print(f'FOR "{want[:80]}":'); [print('  ' + ' > '.join([*(s for s, _ in x[2]), x[0]]) + (f'   {x[3] or x[4]}' if x[3] or x[4] else '') + (f'   ({u})' if (u := k.get('says', {}).get(clean(x[0]))) else '')) for x in e]
         for x in filter(None, peeks): print('  the window ' + x)
         told_ = set()
         for t, rows in I.fits(there_['dialogs'], want, lambda x: x[0] + ' ' + x[0] + ' ' + ' '.join(y for _, y in x[1]), 7, q):
@@ -5231,10 +5232,11 @@ def target(name, args=()):  # Windows: (what to start, how to tell its window)
     p = pathlib.Path(name).expanduser(); q = clean(name).removesuffix('.exe'); exe = lambda n: lambda w: n.lower() in (short(w), also_called(w))
     if re.match(r'ms-settings:', name): return name, exe('systemsettings')
     bare_ = not re.search(r'[\\/]', name) and (p.is_dir() or not p.suffix)  # a folder called Paint in the folder where the agent works is not what "open Paint" means
-    if p.exists() and not is_file_of_program(p) and not (bare_ and any(clean(m['name']) == q for m in start_apps())): return str(p.resolve()), lambda w: re.search(r'(?<!\w)' + re.escape(clean(p.stem)) + r'(?!\w)', clean(w['title'])) or short(w) == 'openwith'
+    short_ = lambda m: SYS == 'linux' and pathlib.Path(m['id']).stem.split('.')[-1].lower() == q  # gimp, in the menu the GNU Image Manipulation Program
+    if p.exists() and not is_file_of_program(p) and not (bare_ and any(clean(m['name']) == q or short_(m) for m in start_apps())): return str(p.resolve()), lambda w: re.search(r'(?<!\w)' + re.escape(clean(p.stem)) + r'(?!\w)', clean(w['title'])) or short(w) == 'openwith'
     if p.is_file() or MAC and p.suffix == '.app' and p.is_dir(): return str(p.resolve()), exe(p.stem if WIN or MAC else p.name)
     for fresh in (False, True):
-        menu = start_apps(fresh); hit = next((m for m in menu if clean(m['name']) == q), None) or next((m for m in menu if SYS == 'linux' and pathlib.Path(m['id']).stem.split('.')[-1].lower() == q), None); disk = None if hit else on_disk(q)  # Linux: the entry of the menu knows how it is meant to be started (synaptic asks for its rights there)
+        menu = start_apps(fresh); hit = next((m for m in menu if clean(m['name']) == q), None) or next((m for m in menu if short_(m)), None); disk = None if hit else on_disk(q)  # Linux: the entry of the menu knows how it is meant to be started (synaptic asks for its rights there)
         if disk and not args: disk = leads_to(disk) or disk
         if disk: real_ = os.path.basename(os.path.realpath(disk)); return disk, (lambda w: {pathlib.Path(disk).stem.lower(), pathlib.Path(real_).stem.lower(), real_.lower()} & {short(w), also_called(w)})
         if not hit and not WIN and (m := H.meant(q)): hit = {'name': m[0], 'id': m[1]}; print(f'({m[0]} is the {q} here)')

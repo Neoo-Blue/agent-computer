@@ -259,15 +259,16 @@ CUT = re.compile(r'[,;:!?\n]+|\.(?=\s|$)|\b(?:and|then|und|dann|et|puis|luego)\b
 SAID = [(re.compile(f'({a})$'), b.split()) for a, b in (  # what people say -> how a program calls it, never the other way round
     ('red|green|blue|orange|yellow|white|black|gr[ae]y|purple|violet|pink|brown|dark|bright', 'color colour fill'), ('grayscale', 'desat gray grey black'),
     (r'words?|writ\w*|type|letters|say\w*|titled?|headline', 'text'), (r'middle|cent(er|re)\w*|beside|evenly', 'align cent'), (r'loud\w*|quiet\w*', 'volum amplif gain normali'), ('run|start|execute', 'run execut start play'),
-    ('half|twice|pixels?|px|wide', 'scale resiz size'), ('jpe?g|png|webp|gif|bmp|tiff?|pdf|svg|mp3|wav|ogg|flac|csv|xlsx|docx|odt', 'export save'), ('goto', 'go jump'))]
+    ('half|twice|pixels?|px|wide', 'scale resiz size'), ('jpe?g|png|webp|gif|bmp|tiff?|pdf|svg|mp3|wav|ogg|flac|csv|xlsx|docx|odt', 'export save'), ('goto', 'go jump'),
+    ('round|oval|rings?|dis[ck]s?|badge|dots?', 'circl ellips'), ('squares?|box(es)?', 'rectangl'), (r'draw\w*|paint\w*|sketch\w*', 'creat brush pencil'), (r'spots?|blemish\w*|retouch\w*', 'clone heal stamp'))]
 SMALL = 'new', 'all', 'as'  # little words that are commands, or half of one: New, Save All, Export As
-ENDS = r'(?:e|y|s|es|ed|er|ers|ing|ings|ion|al|ment|ness|\w(?:ed|er|ing))?(?!\w)'  # photo is not Photocopy, and four is not Fourier
+ENDS = r'(?:e|y|es|(?:ed|er|ing|ion|al|ment|ness|\w(?:ed|er|ing))?s?)?(?!\w)'  # photo is not Photocopy, and four is not Fourier
 def places(rows, want, way, most=10, own=''):
     """The commands that a wish needs, each a row with its name in front, WAY(row) with the menus it lies in. "New image, fill it blue, export it" speaks of three things, and no command fits all of them: so the best for the first, for the second, for the third, then the next best of each"""
     token = lambda s: re.findall(r'[^\W_]+', s.lower()); depth = lambda r: way(r).count(' > '); tops = {way(r).split(' > ')[0].lower() for r in rows if depth(r)}; rows = list({way(r): r for r in rows if depth(r) or r[0].lower() not in tops}.values())
     low = [way(r).lower() for r in rows]; names = [[x for x in token(r[0]) if x in SMALL or x not in LITTLE] for r in rows]; every = {x for n in names for x in n}; mine = set(token(own)); out = []
     for part in [p for p in CUT.split(re.sub(r'\bblack (and|&) white\b', 'grayscale', re.sub(r'\bgo to\b', 'goto', want, flags=re.I), flags=re.I)) if p and p.strip()] or [want]:
-        t = token(part); q = list(dict.fromkeys([*words(part), *(a + b for a, b in zip(t, t[1:]) if a + b in every), *(x for x in SMALL if x in t)])); has = []  # full screen is fullscreen
+        t = token(part); q = list(dict.fromkeys([*words(part), *(a + b for a, b in zip(t, t[1:]) if len(a) > 1 and a + b in every), *(x for x in SMALL if x in t)])); has = []  # full screen is fullscreen
         if not q: continue
         for x in q:
             a, b = (re.compile(rf'(?<!\w){x}(?!\w)'), None) if x in SMALL else meant(x); s = stem(x); more = [y for r, ys in SAID if r.match(x) for y in ys]
