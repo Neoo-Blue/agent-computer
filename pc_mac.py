@@ -1004,10 +1004,7 @@ def tops(h, secs=2.0):  # the control that is this window, and the menu bar of i
         e = same_window(h, s.pid, s.box)
         if s.kind == 'menu': e = e or menu_there(s.pid, s.box); return [e] if e else []
         if e and (v := raw(e)) and (t := next((tidy(q) for q in (v[4], v[2], v[3]) if tidy(q)), '') or ' '.join(q for q, _ in stands_in(v[11] or [])[0])): return [Said(t, s.box)]
-        x, y = pointer(); e = hit(app(s.pid), x, y)
-        for _ in range(4):
-            if e and (t := get(e, 'AXHelp')): return [Said(t, s.box)]
-            e = e and get(e, 'AXParent')
+        if t := explains(hit(app(s.pid), *pointer())): return [Said(t, s.box)]
         if h not in HINTS:  # it is only drawn: then it is read as it is drawn
             from PIL import Image; w, t = s.w * FINER, s.t * FINER; HINTS[h] = ' '.join(x[0] for l in read(Image.frombuffer('RGB', (s.w, s.t), grab(*s.box), 'raw', 'BGRX', 0, 1).convert('L').resize((w, t))) for x in l)
         return [Said(HINTS[h], s.box)] if HINTS[h] else []
@@ -1035,6 +1032,11 @@ def box(e, off=(0, 0)):
     if isinstance(e, Said): return e.b
     v = several(e, ('AXPosition', 'AXSize')); return tuple(int(n) for n in (*v[0], *v[1])) if v and v[0] and v[1] else None
 def parent(e): return get(e, 'AXParent') if isinstance(e, El) else None
+def explains(e):  # the words of the little explanation that comes up when the pointer rests on a control, or on what lies in it
+    for _ in range(4):
+        if e and (t := get(e, 'AXHelp')): return t
+        e = e and get(e, 'AXParent')
+    return ''
 def at(x, y, h):  # the innermost control at a point of this window
     p = pid(h); e = hit(app(p) if p else ALL, x, y); return e if e else None
 def in_sight(e, off, secs):  # of a list with very many entries those that can be seen
@@ -1215,6 +1217,18 @@ def insert(e, words): return False  # see corrects(): what is put in from outsid
 def for_name():  # the field for the name in the system's own window for saving, when the cursor is in it
     try: e = focused()[0]; return e if e and get(e, 'AXIdentifier') == 'saveAsNameTextField' else None
     except TimeoutError: return None
+def opening(h, name=''):  # the system's own window in which something to open is chosen. None: H is no such window. Else: does NAME stand chosen in it, and can it be opened?
+    try:
+        w = next((t for t in tops(h, 1) if get(t, 'AXIdentifier') == 'open-panel'), None)
+        if not w or not name: return False if w else None
+        left, here, on = [w], [], False
+        for e in left:  # it grows while it is gone through
+            role, id_, rows, kids, all_, off = several(e, ('AXRole', 'AXIdentifier', 'AXSelectedRows', 'AXSelectedChildren', 'AXChildren', 'AXEnabled')) or (None,) * 6
+            on = on or id_ == 'OKButton' and off is True
+            if role in ('AXOutline', 'AXTable', 'AXList'): here += [first_words(k) for k in rows or kids or ()]
+            if role not in ('AXOutline', 'AXTable', 'AXRow', 'AXCell') and len(left) < 600: left += all_ or ()
+        return on and any(n in (name, os.path.splitext(name)[0]) for n in here)
+    except TimeoutError: return False
 def saves_in(e, folder):  # does the window that this field for a name stands in show that folder?
     needs(); f = cf(folder)
     with pool(): n = py(msg(msg('NSFileManager', 'defaultManager'), 'displayNameAtPath:', f))

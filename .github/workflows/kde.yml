@@ -11,6 +11,7 @@ jobs:
           - { part: files, run: "basics files crowd pages", apt: "" }
           - { part: jobs, run: "jobs Kate Gnumeric Inkscape", apt: "inkscape" }
           - { part: jobs2, run: "jobs GIMP Audacity Geany", apt: "gimp audacity geany" }
+          - { part: tips, run: "tips kate dolphin gnumeric inkscape okular", apt: "gnumeric inkscape" }
           - { part: saves, run: "saves gimp inkscape gnumeric kate mousepad okular", apt: "gimp inkscape" }
     name: "${{ matrix.part }}"
     runs-on: ubuntu-26.04

@@ -52,12 +52,17 @@ check('a hint that the desktop takes for a menu is a hint', (E.popups(7), E.hint
 
 S.NAME, S.SENT, S.KNOWN, S.code, S.leave = 'mac', [0], [], lambda n: None, lambda: None
 import pc_hands_else as HE, time  # a whole path in the window for saving of a Mac
-HE.MAC, HE.S, keys, at, text = True, S, [], ['name', 1], {'name': 'photo', 'folder': '/old'}; HE.stuck = lambda h: False; HE.time = types.SimpleNamespace(monotonic=lambda: time.monotonic() * 60, sleep=lambda s: time.sleep(s / 60), time=time.time)
+pressed = HE.press
+S.opening = lambda h, name='': None; HE.MAC, HE.S, keys, at, text = True, S, [], ['name', 1], {'name': 'photo', 'folder': '/old'}; HE.stuck = lambda h: False; HE.time = types.SimpleNamespace(monotonic=lambda: time.monotonic() * 60, sleep=lambda s: time.sleep(s / 60), time=time.time)
 S.win = lambda h: types.SimpleNamespace(kind=h); told = []; S.write = lambda t, *a: told.append(t); HE.is_front = lambda h: True; HE.locked = lambda: False; HE.shut = lambda *a: None; HE.loose = lambda: []; HE.send = lambda *a: None
 def in_line(): told.append('?'); r = said.pop(0); return r
 def typed(h, text, *a): told.clear(); said[:] = a; HE.signs(h, text); return ''.join(told)
-said = []; S.in_line = in_line; got = typed('dialog', '/a/b.txt', False, False, False, True), typed('window', '/a/b.txt', False, True), typed('window', 'milk'), typed('dialog', 'milk', True), typed('dialog', 'x'), typed('window', '~/a', None)
-check('a path typed into a list of files: the first sign unfolds a field, and the rest waits until that is drawn', got == ('?/???a/b.txt', '?/?a/b.txt', 'milk', '?milk', 'x', '?~/a'), str(got)); del S.in_line; told = []
+said = []; S.in_line = in_line; S.to_files = lambda h: False; got = typed('dialog', '/a/b.txt', False, False, False, True), typed('window', '/a/b.txt', False, True), typed('window', 'milk'), typed('dialog', 'milk', True), typed('dialog', 'x'), typed('window', '~/a', None)
+check('a path typed into a list of files: the first sign unfolds a field, and the rest waits until that is drawn', got == ('?/???a/b.txt', '?/?a/b.txt', 'milk', '?milk', 'x', '?~/a'), str(got))
+S.to_files = lambda h: told.append('>') or True; S.focused = lambda: (5, 1); S.text = lambda f: held
+def back(n, field, text='/a/b.txt'): global held; held = field; S.in_line = lambda: sum(len(x) == 1 and x in '/m' for x in told) >= n; told.clear(); HE.signs('dialog', text); return ''.join(told)
+got = back(1, ''), back(2, '/'), back(1, '/'), back(1, '', 'milk'), back(1, '', '/'), back(2, '/', '/'); check('what was used last in GTK 2: from the list of files a / leads back, and only the second one may bring the field. What that has swallowed is typed again', got == ('>//a/b.txt', '>//a/b.txt', '>/a/b.txt', 'milk', '>//', '>//'), str(got)); del S.focused
+del S.in_line, S.to_files, S.text; told = []
 def ripe(h):
     told.append(h); r = said.pop(0)
     if r: raise r
@@ -70,6 +75,37 @@ def press(h, k):
     if k == 'return': at[:] = 'name', 1
 HE.press = press; HE.paste = lambda *a: keys.append('pasted'); S.for_name = lambda: at[0] if at[0] == 'name' else None; S.focused = lambda: tuple(at); S.text = lambda e: text[e]; S.act = lambda e, what, v: text.update({e: v}) or True; S.there = lambda h: h == at[1]; S.saves_in = lambda e, folder: text['folder'] == folder
 d = tempfile.gettempdir(); r = HE.insert(1, d + '/new.png'); check('the way to a folder: a shortcut that got lost is pressed again, and the path is set, not pasted', (r, keys, text) == (True, ['cmd+shift+g', 'cmd+shift+g', 'return'], {'name': 'new.png', 'folder': d}), str((r, keys, text)))
+f_ = pathlib.Path(d) / 'pc to open.txt'; f_.write_text('x'); keys.clear(); at[:] = 'list', 1; had_ = S.for_name; S.for_name = lambda: None; S.opening = lambda h, name='': bool(name) and at[0] != 'folder' and text['folder'] == str(f_) and name == f_.name; r = HE.insert(1, str(f_)); f_.unlink()
+try: no = HE.insert(1, str(f_))
+except HE.Fail as e: no = str(e)
+check('the same in the window for opening, with the file behind the folder. One that is not there is told', (r, keys, text['folder']) == (True, ['cmd+shift+g', 'cmd+shift+g', 'return'], str(f_)) and 'there is no "pc to open.txt"' in str(no), str((r, keys, text, no))); S.for_name = had_; S.opening = lambda h, name='': None
+
+class Files:  # the window of GNOME's Files, as programs save through it: its field for the name takes no path, and is shut as soon as the cursor leaves it
+    at, folder, name, path, keys = 'name', '/old', 'proposed.txt', None, []
+    def tree(s, h): return [dict(role=r, name=n, states=[], ref_id=n, bounds=dict(y=y)) for r, n, y in ([('textfield', None, 10)] if s.path is not None else [('button', x, 10) for x in s.folder.split('/')[1:]]) + [('button', s.name, 500)] * (s.at != 'name') + [('button', 'Save', 500)]]
+    def act(s, ref, what, v=None):
+        if what == 'press' and ref == s.name: s.at, s.path = 'name', None
+        elif v and ref == s.at: setattr(s, s.at, v)
+        return 'ok'
+    def press(s, h, k):
+        s.keys.append(k)
+        if k == 'ctrl+l' and len(s.keys) > 1: s.at, s.path = 'path', s.folder  # the first one got lost
+        if k == 'return' and s.at == 'path': s.at, s.folder, s.path = 'list', s.path, None
+F = Files(); sys.modules['pc_eyes_else'] = F; HE.MAC, HE.press, S.act, S.focused, S.for_name = False, F.press, F.act, lambda: (F.at, 1), lambda: F.at if F.at == 'name' else None; S.text = lambda e: getattr(F, e); S.in_line = lambda: F.at != 'list'; S.box = lambda e, o: (0, 10, 100, 20); S.shift = lambda h: (0, 0)
+def none(path):
+    try: return saves(path)
+    except HE.Fail as e: return 'no folder' if 'there is no folder' in str(e) else str(e)
+def saves(path): F.keys.clear(); r = HE.insert(1, path); return r, F.folder, F.name, F.at, F.keys[:]
+got = saves(d + '/new.txt'), saves(d + '/other.txt'), saves('milk'), none('/no/such/x.txt'); F.at = 'list'; got += saves(d + '/x.txt'),
+check('a whole path typed into the window through which programs save since GNOME 47: the name, then the folder, and the cursor is back at the name', got[:3] == ((True, d, 'new.txt', 'name', ['ctrl+l', 'ctrl+l', 'return']), (True, d, 'other.txt', 'name', ['ctrl+l', 'ctrl+l']), (None, d, 'other.txt', 'name', [])) and got[3] == 'no folder' and got[4][0] is None, str(got))
+had = HE.combo, HE.front, HE.paints, HE.ripen, HE.send, S.win, HE.key; HE.combo, HE.front, HE.paints, HE.ripen, HE.key = lambda c: ([], c), lambda h, *a: h, lambda h: False, lambda h: None, lambda v, up: up or v; S.win = lambda h: types.SimpleNamespace(kind='dialog', app='nautilus')
+def chooses(path, name):  # GNOME's Files as the window for opening: return goes to the file and marks it, and only a second one takes it. A folder is only opened
+    has = [{'role': 'textfield', 'value': str(path), 'hwnd': 1}]; sys.modules['pc_eyes_else'] = types.SimpleNamespace(focused=lambda: has[0]); sent = []
+    def send(*its): sent.extend(x for x in its if x == 'return'); has[0] = {'role': 'cell', 'name': name, 'hwnd': 1}
+    HE.send = send; pressed(1, 'return'); return len(sent)
+f_.write_text('x'); got = chooses(f_, f_.name + '. File'), chooses(f_, 'another.txt'), chooses(d, 'x'), chooses('milk', 'milk'); f_.unlink(); check('a path typed into the window in which GNOME asks for a file: one return takes that file, never another one, and a folder is only opened', got == (2, 1, 1, 1), str(got))
+HE.combo, HE.front, HE.paints, HE.ripen, HE.send, S.win, HE.key = had
+del sys.modules['pc_eyes_else'], S.for_name, S.in_line; HE.MAC = True
 
 s = importlib.util.spec_from_file_location('pc', str(root / 'pc.py')); pc = importlib.util.module_from_spec(s); s.loader.exec_module(pc)
 def line(draw, w=220, h=30, back=250, ink=60):  # the last piece of a line of a menu, as the screen gives it
