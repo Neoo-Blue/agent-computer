@@ -1045,9 +1045,12 @@ def all_in(e, secs=1.0): return [k for k in get(e, 'AXChildren') or [] if isinst
 def first_words(e, deep=4):  # of a row: what stands in its first cell that says anything
     role, value, title, kids = several(e, ('AXRole', 'AXValue', 'AXTitle', 'AXChildren')) or (None,) * 4
     return role in ('AXStaticText', 'AXTextField') and tidy(value) or tidy(title) or next((t for k in (kids or ())[:6] if deep and (t := first_words(k, deep - 1))), '')
-def named_in(e, secs=1.5, most=6000, want=''):  # [(element, its name)]: all that lies in a long list, seen or not
-    end = time.monotonic() + secs; out = []
-    for k in (get(e, 'AXRows') or all_in(e))[:most]:
+def named_in(e, secs=1.5, most=6000, want=''):  # [(element, its name)]: all that lies in a long list, seen or not. Each name costs up to 7 ms, and most lists are in order: there WANT is found by halving the way, and what stands beside it is not read
+    end = time.monotonic() + secs; out = []; rows = (get(e, 'AXRows') or all_in(e))[:most]; low, high = 0, len(rows); key = lambda t: [int(q) if i % 2 else q for i, q in enumerate(re.split(r'(\d+)', t.lower()))]
+    while want and high - low > 4:
+        m = (low + high) // 2; low, high = (m, high) if key(first_words(rows[m])) < key(want) else (low, m + 1)
+    if want and (near := [(k, n) for k in rows[low:high + 2] if want.lower() in ((n := first_words(k)).lower(), n.lower().rpartition('.')[0])]): return near
+    for k in rows:
         if time.monotonic() > end: break
         if n := first_words(k): out.append((k, n))
     return out

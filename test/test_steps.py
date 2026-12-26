@@ -1290,6 +1290,8 @@ class Ends(Folder):  # GTK 4.14: its bar says that it goes further down than it 
     def act(s, ref, what, value=None, secs=2.0):
         super().act(ref, what, value)
         if ref == 'bar' and float(value) > s.most: s.noes += 1; raise Fail('that control cannot do this', 'ACTION_NOT_SUPPORTED')
+class Low(Folder):  # the list view of macOS 26: it goes on for nearly a row below the end of its bar
+    def nodes(s): return [{**c, 'bounds': {**c['bounds'], 'height': 475}} if c['role'] == 'scrollbar' else c for c in super().nodes()]
 class Shifts(Folder):  # the Finder: after every move each of its elements stands for another file
     def rows(s): return [{**c, 'ref_id': f"c{(int(c['ref_id'][1:]) + s.moves) % 20}"} for c in super().rows()]
 class Goes(Cells):  # the same, but all are told, and one out of sight comes into sight on request
@@ -1352,6 +1354,11 @@ if not pc.WIN:
     f = folder(files_); f.to(f.most / 2); r = finds(f, 'f299.txt'), finds(f, 'f000.txt'); f.to(f.most / 2); r += finds(f, 'f290.txt'), finds(f, 'f298.txt'); check('the last file and the first, also when the bar stands in the middle already', r, (('f299.txt', True), ('f000.txt', True), ('f290.txt', True), ('f298.txt', True)))
     f = folder([*(f'z{i:02}' for i in range(40)), *files_]); r = finds(f, 'z31'), finds(f, 'f222.txt'); check('folders stand before the files, in an order of their own, and may go on beyond the first page', r, (('z31', True), ('f222.txt', True)))
     f = folder(files_, Lines(files_)); r = finds(f, 'f199.txt'), finds(f, 'f011.txt'); check('the list view of the same, where a row is called "f199.txt. File" and has cells of its own: by halves too', (r, f.moves < 13), ((("f199.txt", True), ("f011.txt", True)), True))
+    f = folder(files_, Low(files_)); r = finds(f, 'f299.txt'), finds(f, 'f000.txt'), finds(f, 'f298.txt'); check('the last file where the bar ends above it, and only the very end of the way shows it', r, (('f299.txt', True), ('f000.txt', True), ('f298.txt', True)))
+    if pc.MAC:
+        import pc_mac as M_; had, rows_, read_ = (M_.get, M_.first_words), ['Name', 'box', *files_, 'f777.txt.bak', 'Minutes of the meeting.txt'], []; M_.get = lambda e, what: rows_; M_.first_words = lambda k: read_.append(k) or k
+        its_ = lambda name: ([n for _, n in M_.named_in('list', want=name)], len(read_), read_.clear())[:2]; r = [its_(x) for x in ('Minutes of the meeting.txt', 'f120', 'box')], len(its_('f120.txt.old')[0]); rows_[:] = mixed_; r += its_(mixed_[250])[0].count(mixed_[250]),; M_.get, M_.first_words = had
+        check('a list of 304 names on a Mac: the way to one is halved, and only when it does not stand there all of them are read', ([x[0] for x in r[0]], max(x[1] for x in r[0]) < 20, r[1:]), ([['Minutes of the meeting.txt'], ['f120.txt'], ['box']], True, (304, 1)))
     if not pc.MAC: f = folder(files_, Ends(files_)); r = finds(f, 'f299.txt'), f.noes, finds(f, 'g777.txt')[0], f.noes; check('a bar that ends before what it says is sent beyond its end once in a search, no more', (r[0], r[1] < 2, r[2], r[3] - r[1] < 2), (('f299.txt', True), True, None, True))
     if not pc.MAC: f = folder(files_, Reads(files_)); check('a folder that is still being read at the first look, with a wheel that turns, is waited for and asked once more', finds(f, 'f199.txt'), ('f199.txt', True))
     for kind_ in (Shifts, Goes): f = folder(files_, kind_(files_)); r = [step(*x)[:2] for x in (('click', 'crowd', 'f299.txt'), ('click', 'crowd', 'f003.txt'), ('click', 'crowd', 'f150.txt'), ('drag', 'crowd', 'f299.txt', 'f290.txt'))]; check('a list that uses its elements again for other files whenever it moves: the name counts, not the reference', (r, [x for x in f.did if isinstance(x, tuple) or 'click' in x]), (['ok'] * 4, ['click f299.txt', 'click f003.txt', 'click f150.txt', ('f299.txt', 'f290.txt')]))

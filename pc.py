@@ -2181,7 +2181,7 @@ def reach(w, name, role=None):  # looks where small windows put what does not fi
             last = now
         for _ in range(far if last else 0): H.wheel(w['hwnd'], x, y, 5)
     return larger(w, name, role)
-def in_order(t): return [int(q) if q.isdigit() else q for q in re.split(r'(\d+)', str(t).lower())]  # f9 stands before f10, as in every list of files
+def in_order(t): return [int(q) if i % 2 else q for i, q in enumerate(re.split(r'(\d+)', str(t).lower()))]  # f9 stands before f10, as in every list of files
 def itself(w, n):  # once a list has moved, a reference may stand for another entry: the Finder and GNOME's Files have a few dozen and use them again for whatever they show. The one that is called so, where it lies now
     if WIN or n['role'] not in (*ROWS, 'cell'): return {**n, 'bounds': E.where(n['ref_id'])}
     if (m := E.now(n['ref_id'])) and clean(m['name']) == clean(n.get('name')): return {**n, 'bounds': m['bounds']}
@@ -2230,7 +2230,7 @@ def slid(w, there, name, along=None):  # a view that tells only of what it shows
         def held_in(t):  # what lies in that list, and not in a pane beside it
             j = next((i for i, c in enumerate(t) if its(c) == its(l)), len(t)); return [c for c in t[j + 1:next((i for i in range(j + 1, len(t)) if t[i]['depth'] <= l['depth']), len(t))] if c['role'] in (*ROWS, 'cell') and c.get('name')]
         all_ = l and held_in(t); ones = [c for c in all_ or [] if c.get('ref_id')]; on = E.shelf(ones[0]['ref_id'], next(c['ref_id'] for c in reversed(ones) if c['depth'] == ones[0]['depth'])) if ones else None  # to read only the list is quicker than the whole window each time
-        shown = lambda: {c['name']: (c['bounds']['x'], c['role']) for c in E.inside(on, 1.5, 900) or held_in(tree(w)) if c['role'] in (*ROWS, 'cell') and c.get('name') and x0 <= mid(c)[0] < x1 and y0 <= mid(c)[1] < y1}
+        shown = lambda: {c['name']: (c['bounds']['x'], c['role']) for c in E.inside(on, 1.5, 900) or held_in(tree(w)) if c['role'] in (*ROWS, 'cell') and c.get('name') and x0 <= mid(c)[0] < x1 and y0 <= mid(c)[1] and c['bounds']['y'] < y1 - 3}
         r = sorted((c['bounds']['y'], c['bounds']['y'] + c['bounds']['height']) for c in all_ or []) or [(0, 0)]; hole, last = 0, r[0][1]
         for p, z in r: hole, last = max(hole, p - last), max(last, z)
         if not on or len(now := shown()) < 4 or hole < 2.5 * (r[0][1] - r[0][0]) and last - r[0][0] > .8 * max(l['bounds']['height'], 0 if MAC else bar.get('most') or 0): continue  # it tells everything that is in it, without a hole, so there is nothing to look for
@@ -2247,13 +2247,13 @@ def slid(w, there, name, along=None):  # a view that tells only of what it shows
         def found(now, sure=False): return (got[0], whole(got[0], got[1], bar)) if (sure or any(clean(name) in clean(x) for x in now)) and (got := there()) else None
         for _ in range(14):
             if not tidy_ or time.time() > end or high - low < (.0002 if MAC else 1): break
-            v = (low + high) / 2 if along is None else along * high; along = None; was, now = now, to(v, now); v = min(v, high)
+            v = ((low + high) / 2 if still < 2 else high if v == low else low) if along is None else along * high; along = None; was, now = now, to(v, now); v = min(v, high)
             if got := found(now): return got
             for k in ([in_order(x) for x in now], [in_order(x) for x in now if now[x] == min(now.values())]):  # in a table only what stands in the first column is in order. GNOME calls the whole row "a.txt. File" and the cell in it "a.txt"
                 up = sorted(k) == k; tidy_ = len(k) > 3 and (up or sorted(k, reverse=True) == k)
                 if tidy_: break
             still = still + 1 if now == was else 0
-            if not tidy_ or still > 1: break  # once it may have stood there already, or have moved by less than a row
+            if not tidy_ or still > 2: break  # once it may have stood there already, or have moved by less than a row. Then on to the very end, where the halves never come
             if q < k[0] if up else q > k[0]: high = v
             elif q > k[-1] if up else q < k[-1]: low = v
             else: break  # here it would have to stand
