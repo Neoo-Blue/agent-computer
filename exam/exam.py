@@ -69,6 +69,7 @@ def programs():  # what was started since the beginning and is neither one of th
         e = exe(p)
         if e and not ours(p) and (re.match(r'(?i)c:\\(program files|users|programdata\\chocolatey\\lib|tools)', e) or p.name().lower() in SYSTEM): yield p
 def clean(profiles=True):
+    sleep_both()   # the background of either way may still hold a file of the job before
     pids = {p.pid for p in programs()}
     for h, pid, c in windows():
         if pid in pids or c == 'CabinetWClass': U.PostMessageW(h, 0x10, 0, 0)
@@ -79,10 +80,13 @@ def clean(profiles=True):
         try: p.kill()
         except psutil.Error: pass
     time.sleep(.4)
-    for d in FOLDERS:
-        keep = LOOKS.get(str(d), [])
-        for f in d.iterdir() if d.exists() else ():
-            if f.name not in keep: shutil.rmtree(f, True) if f.is_dir() and not f.is_symlink() else f.unlink(missing_ok=True)
+    end = time.time() + 30
+    while left := [f for d in FOLDERS if d.exists() for f in d.iterdir() if f.name not in LOOKS.get(str(d), [])]:   # a program that was just closed may hold its file for a moment longer
+        for f in left:
+            try: shutil.rmtree(f, onexc=lambda again, p, x: (os.chmod(p, 0o700), again(p))) if f.is_dir() and not f.is_symlink() else f.unlink(missing_ok=True)
+            except OSError:
+                if time.time() > end: raise
+                time.sleep(.5)
     if profiles:
         for k, d in enumerate(PROFILES):
             if (X / 'profiles' / str(k)).exists(): subprocess.run(['robocopy', str(X / 'profiles' / str(k)), str(d), '/MIR', '/NFL', '/NDL', '/NJH', '/NJS', '/NP', '/R:1', '/W:1', '/MT:8'], capture_output=True)
