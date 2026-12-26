@@ -350,10 +350,10 @@ def entries(ref_id, secs=2.0):  # all the entries of a drop-down list, open or n
     for x, n in r: [n.pop(k, None) for k in ('ifs', 'n', 'long', 'flow')]; n.update(ref_id=_ref(x, h), depth=0, up=None, closed=True, bounds=_box((0, 0, 0, 0)), states=[s for s in n['states'] if s != 'offscreen']); _finish(n, False)
     return [n for _, n in r]
 LONG = {}  # the long lists of each window, as they were met when it was read last
-def far(hwnd, secs=2.0):  # what lies in the long lists of a window that was just read, out of sight as well: [node]. act(ref, 'show') brings one into sight
+def far(hwnd, secs=2.0, want=''):  # what lies in the long lists of a window that was just read, out of sight as well: [node]. act(ref, 'show') brings one into sight. Of a spreadsheet only the cell WANT
     if not hasattr(S, 'named_in'): return []
     h = _handle(hwnd)
-    try: return [{'ref_id': _ref(x, h), 'role': 'cell', 'name': n[:2048], 'value': None, 'states': ['offscreen'], 'bounds': _box((0, 0, 0, 0)), 'available_actions': ['ScrollTo'], 'aid': None, 'cls': '', 'depth': 0, 'up': None} for e in LONG.get(h, ())[:3] for x, n in asked(S.named_in, e, secs)]
+    try: return [{'ref_id': _ref(x, h), 'role': 'cell', 'name': n[:2048], 'value': None, 'states': ['offscreen'], 'bounds': _box((0, 0, 0, 0)), 'available_actions': ['ScrollTo'], 'aid': None, 'cls': '', 'depth': 0, 'up': None} for e in LONG.get(h, ())[:3] for x, n in asked(S.named_in, e, secs, 6000, want)]
     except Eyes: return []
 def find(hwnd, name, secs=2.0, most=12, by='Name'):  # the controls of a window with exactly this name, upper and lower case alike
     q = name.lower(); return [{**n, 'up': None, 'depth': 0} for n in tree(hwnd, secs=secs) if (n['ref_id'] or n['aid'] == 'RootWebArea') and (n['name' if by == 'Name' else 'aid'] or '').lower() == q][:most]

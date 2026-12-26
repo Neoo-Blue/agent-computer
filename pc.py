@@ -2089,7 +2089,7 @@ ADDS = [False]  # while something is pressed that is to be chosen beside what is
 def rolled(w, n):  # a list that says where each of its entries lies and goes to none of them on request, as in KDE: with the wheel over it. What the first turns move says how many more it takes. The entry, in sight as a whole; or None
     try: at = lambda: E.where(n['ref_id']); o, b = E.where(E.shelf(n['ref_id'])), at()
     except Fail: return None
-    if min(b['x'], b['y']) < -1 << 30: return None  # GTK 3 does not say where a row lies that is out of sight
+    if not b['width'] or min(b['x'], b['y']) < -1 << 30: return None  # GTK 3 and LibreOffice do not say where something lies that is out of sight
     f = w['bounds']; x, y = max(o['x'], f['x']), max(o['y'], f['y']); room = {'x': (x, min(o['x'] + o['width'], f['x'] + f['width'])), 'y': (y, min(o['y'] + o['height'], f['y'] + f['height']))}
     if min(q - p for p, q in room.values()) < 30: return None
     def off(b, k): p, q = room[k]; c = b['width' if k == 'x' else 'height']; return b[k] - p if b[k] < p or c > q - p else max(0, b[k] + c - q)
@@ -2115,12 +2115,16 @@ def bring_in(w, n):  # into sight. GTK 3 does that by giving it the cursor, and 
     if not WIN and not MAC and ('6' in ([n['cls']] if n.get('cls') else [c.get('cls') for c in tree(w)]) or ADDS[0] and H.S.kit(w['hwnd']) in ('gtk', 'GAIL')):  # what E.far tells is no more than a name, and called a cell whatever it is
         all_, q = [clean(c['name']) for c in E.far(w['hwnd']) or tree(w) if c['role'] == n['role']], clean(n['name'])
         if rolled(w, n) or slid(w, lambda: (m := exact(w, n['name'], n['role'] if n.get('cls') else None)) and 'offscreen' not in (m.get('states') or []) and (w, m), n['name'], all_.index(q) / max(1, len(all_) - 1) if q in all_ else None): return
+        if ADDS[0]: raise Fail(f'"{n["name"]}" is not in sight, and on the way there what is chosen now would not be chosen any more. Scroll there first (pc scroll APP down 5), then do this once more', 'FAR')
     E.act(n['ref_id'], 'show')
+    if not WIN and not MAC and n['role'] == 'cell' and short(w).startswith(('soffice', 'libreoffice')) and 'offscreen' in ((E.now(n['ref_id']) or {}).get('states') or []): H.press(w['hwnd'], 'ctrl+backspace')  # its cursor is there now, and only this key makes the sheet follow
 def further(w, name, role=None):  # further down in a long list: brought into sight, as if somebody had scrolled there
-    n = pick([c for c in E.far(w['hwnd']) if fits(role, c)], name)
+    n = pick([c for c in (E.far(w['hwnd']) if WIN else E.far(w['hwnd'], want=name)) if fits(role, c)], name)
     if not n: return (r := slid(w, lambda: (m := exact(w, name, role)) and (w, m), name)) and r[1] if a_file(w, name) else None  # no use in looking through the menus first
     try: bring_in(w, n); H.settle(.05, .5); return exact(w, n['name'], role) or not WIN and (time.sleep(.08) or exact(w, n['name'], role)) or not WIN and (r := slid(w, lambda: (m := exact(w, n['name'], role)) and (w, m), n['name'])) and r[1] or {**(E.now(n['ref_id']) or n), 'name': n['name']}  # GNOME's older Files says yes and does not move
-    except Fail: return None if WIN or not (r := rolled(w, n)) else exact(w, n['name'], role) or {**(E.now(n['ref_id']) or n), 'name': n['name'], 'bounds': r['bounds']}
+    except Fail as e:
+        if e.code == 'FAR': raise
+        return None if WIN or not (r := rolled(w, n)) else exact(w, n['name'], role) or {**(E.now(n['ref_id']) or n), 'name': n['name'], 'bounds': r['bounds']}
 def reach(w, name, role=None):  # looks where small windows put what does not fit: known places first (what was learned here or by others), then folded menus, then scrolling, then a larger window. What helped is remembered
     app = key_of(w); k = known(app); ways = k.get('ways', {}); q = clean(name); can = lambda c: c.get('ref_id') and not {'disabled', 'offscreen'} & set(c.get('states') or []) and (c.get('bounds') or {}).get('width') and not risk(w, c.get('name'))  # what nobody can see is not pressed: an invisible "More" brings the Settings of Windows down
     def there():
@@ -2850,7 +2854,9 @@ def own_press(verb, w, n, more):  # Windows
         if 'offscreen' in (n.get('states') or []) or not inside(p) or not n.get('hwnd') and cut_away(b, o):
             b_ = b
             try: bring_in(w, n); time.sleep(.05)
-            except Fail: WIN or rolled(w, n)
+            except Fail as e:
+                if e.code == 'FAR': raise
+                WIN or rolled(w, n)
             try: b = E.where(n['ref_id'])
             except Fail: b = {}
             end = time.time() + (.3 if NAT and not WIN else 0)
@@ -2884,7 +2890,7 @@ def own_press(verb, w, n, more):  # Windows
                     if e.sent or e.code != 'COVERED' or verb != 'click' or not can: raise
     if 'disabled' in (n.get('states') or []): raise Fail(f'"{n.get("name")}" is there but switched off', 'OFF')
     if verb == 'click' and 'SetFocus' in (n.get('available_actions') or []) and n['role'] in ('textfield', 'searchfield', 'textarea', 'document', 'combobox'): E.act(n['ref_id'], 'focus'); return 'ok (without the mouse)'
-    if verb != 'click' or not can: raise Fail(f'"{n.get("name")}" cannot be reached with the mouse: ' + ('something lies over it' if hands else 'the real mouse is off (PC_HANDS)'))
+    if verb != 'click' or not can or ADDS[0]: raise Fail(f'"{n.get("name")}" cannot be reached with the mouse: ' + ('something lies over it' if hands else 'the real mouse is off (PC_HANDS)'))
     if not b.get('width') or not b.get('height'): raise Fail(f'"{n.get("name")}" is there but not to be seen, so it was not pressed', 'OFF')
     E.act(n['ref_id'], 'select' if not WIN and 'Select' in can and short(w) in getattr(H, 'FILES', ()) else 'press'); H.seen([spot_(b)]) if inside(spot_(b)) else None; return 'ok (without the mouse, it is covered or out of sight)' if hands else 'ok'  # pressed, a file would be opened: a click only chooses it
 TELLS = {}  # window: how long it took the last time to say what lies at a place

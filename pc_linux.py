@@ -1003,10 +1003,14 @@ def aside(e, off): p = ASTRAY.get(e); return p[2](off, ask([*map(lies, p[:2])]))
 def heirs(e, kids, role=''):
     if p := ASTRAY.get(e): len(ASTRAY) > 50000 and ASTRAY.clear(); ASTRAY.update(dict.fromkeys(kids, p))
     return kids
-def all_in(e, secs=1.0): return heirs(e, [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())], secs)[0] or [[]])[0] if x[1] != NONE])  # also of a long one, of which look() shows only what is in sight
+def vast(e, secs=1.0): n = ask([get(e, ACC, 'ChildCount')], secs)[0]; return bool(n) and not 0 <= n[0] <= 40000  # a spreadsheet. Asked for all that is in it, LibreOffice makes an object for each of its billions of cells, until the computer has no memory left
+def all_in(e, secs=1.0): return [] if vast(e, secs) else heirs(e, [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())], secs)[0] or [[]])[0] if x[1] != NONE])  # also of a long one, of which look() shows only what is in sight
 def inner(h):  # the dialogs that a program has drawn into its own window instead of opening one for them
     own = [k for t in tops(h) for k in all_in(t)]; return [k for k, r in zip(own, ask([(*k, ACC, 'GetRole', '', ()) for k in own])) if r and ROLE.get(r[0]) == 'dialog']
-def named_in(e, secs=1.5, most=6000):  # [(element, its name)]: all that lies in a long list, seen or not
+def named_in(e, secs=1.5, most=6000, want=''):  # [(element, its name)]: all that lies in a long list, seen or not. Of a spreadsheet only the cell WANT, as B60
+    if vast(e, secs):
+        at = re.fullmatch(r'([A-Z]{1,3})([1-9]\d{0,6})', want.strip().upper()); k = at and ask([(*e, TAB, 'GetAccessibleAt', 'ii', (int(at[2]) - 1, functools.reduce(lambda n, c: 26 * n + ord(c) - 64, at[1], 0) - 1))], secs)[0]
+        n = k and k[0][1] != NONE and ask([get(tuple(k[0]), ACC, 'Name')], secs)[0]; return [(tuple(k[0]), n[0])] if n and n[0].upper() == at[0] else []
     k = all_in(e, secs)[:most]; name = lambda es: [v[0] if v else '' for v in ask([get(x, ACC, 'Name') for x in es], secs)]; says = name(k); mute = [i for i, n in enumerate(says) if not n]
     parts = [[tuple(x) for x in (r or [[]])[0] if x[1] != NONE] for r in ask([(*k[i], ACC, 'GetChildren', '', ()) for i in mute], secs)]; flat = name([x for p in parts for x in p]); at = 0
     for i, p in zip(mute, parts): says[i] = ' '.join(filter(None, flat[at:at + len(p)])); at += len(p)  # a cell with a picture and a word in it: the word is its name

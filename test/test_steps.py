@@ -55,7 +55,7 @@ class E:
         if not w: raise Fail('that window is closed', 'WINDOW_NOT_FOUND')
         return Nodes(c.node() for c in w.c if not c.gone)
     def find(h, name, secs=2.0, most=12): return [n for n in E.tree(h) if (n['name'] or '').lower() == name.lower()]
-    def far(h, secs=2.0): return []
+    def far(h, secs=2.0, want=''): return []
     def entries(ref, *a): return []
     def popups(pid): return [w.h for w in PC.windows if w.open and w.pid == pid and w.cls == 'menu']
     def hints(pid): return []
@@ -1278,7 +1278,7 @@ class Older(Cells):  # GNOME's older Files with no more than 300 of them: all ar
     def act(s, ref, what, value=None, secs=2.0): s.did.append(what); ref == 'bar' and s.to(float(value))
 class Many(Older):  # the same with more of them: only those in sight are told, and all of them by name
     def nodes(s): return [c for c in super().nodes() if not c['states']]
-    def far(s, h, secs=2.0): return [{**c, 'role': 'cell', 'cls': '', 'states': ['offscreen'], 'bounds': B(0, 0, 0, 0)} for c in s.rows()]
+    def far(s, h, secs=2.0, want=''): return [{**c, 'role': 'cell', 'cls': '', 'states': ['offscreen'], 'bounds': B(0, 0, 0, 0)} for c in s.rows()]
 class Shifts(Folder):  # the Finder: after every move each of its elements stands for another file
     def rows(s): return [{**c, 'ref_id': f"c{(int(c['ref_id'][1:]) + s.moves) % 20}"} for c in super().rows()]
 class Goes(Cells):  # the same, but all are told, and one out of sight comes into sight on request
@@ -1288,7 +1288,7 @@ class Side(Window):  # KDE's Dolphin: columns of twelve that go on to the side. 
     def __init__(s, names, side=False, tall=12, busy=False): super().__init__('dolphin', 'crowd'); s.names, s.at, s.down, s.side, s.tall, s.busy, s.due, s.moves, s.did = names, 0, 0, side, tall, busy, (0, 0), 0, []
     def rows(s): return [dict(ref_id=f'k{i}', role='listitem', name=n, value=None, states=[], depth=2, aid=None, available_actions=['Select', 'ScrollTo'], bounds=B(10 + 154 * (i // s.tall) - s.at, 110 + 40 * (i % s.tall) - s.down, 140, 38)) for i, n in enumerate(s.names)]
     def nodes(s): return [dict(ref_id='view', role='list', name='crowd', value=None, states=[], depth=1, aid=None, available_actions=[], bounds=B(0, 100, 880, 500)), *(c for c in s.rows() if -140 < c['bounds']['x'] < 880 and 62 < c['bounds']['y'] < 600)]
-    def far(s, h, secs=2.0): seen = {c['ref_id'] for c in s.nodes()}; return [{**c, 'role': 'cell', 'states': ['offscreen'], 'bounds': B(0, 0, 0, 0)} for c in s.rows() if c['ref_id'] not in seen]
+    def far(s, h, secs=2.0, want=''): seen = {c['ref_id'] for c in s.nodes()}; return [{**c, 'role': 'cell', 'states': ['offscreen'], 'bounds': B(0, 0, 0, 0)} for c in s.rows() if c['ref_id'] not in seen]
     def wheel(s, h, x, y, n, side=False, *a): s.moves += 1; v = 122 * (n if side else -n); s.due = (0, v) if s.tall > 12 and not side else (v, 0) if side == s.side else (0, 0); s.busy or s.go()
     def go(s): (x, y), s.due = s.due, (0, 0); s.at = min(max(0, s.at + x), max(0, 154 * (len(s.names) // s.tall + 1) - 880)); s.down = min(max(0, s.down + y), 40 * s.tall - 480)
     def where(s, ref, secs=1.0):
@@ -1317,7 +1317,7 @@ if not pc.WIN:
     kept_ = {k: E.__dict__.get(k) for k in ('tree', 'act', 'where', 'now', 'inside', 'shelf', 'focused', 'far')}, {k: H.__dict__.get(k) for k in ('wheel', 'struck', 'carry', 'click', 'FILES')}, pc.reads
     def folder(names=(), f=None):
         f = f or Folder(names); reset(f); one = lambda ref: next((c for c in [*f.rows(), *f.nodes()] if c['ref_id'] == ref), None); taken = lambda x, y: next((c['name'] for c in f.rows() if c['bounds']['x'] <= x < c['bounds']['x'] + c['bounds']['width'] and c['bounds']['y'] <= y < c['bounds']['y'] + c['bounds']['height']), None); pc.SLID[:] = None, 0
-        for k, v in dict(tree=lambda h, *a, **o: Nodes(f.nodes()), act=f.act, where=getattr(f, 'where', lambda ref, secs=1.0: one(ref)['bounds']), now=lambda ref, secs=1.0: one(ref), inside=lambda ref, secs=1.0, most=80: f.rows() if ref == 'view' else [], shelf=lambda ref, other=None: 'view' if not pc.MAC or isinstance(f, (Side, Cells)) or other else f'group of {ref}', focused=lambda secs=1.0: {'role': 'group'}, far=getattr(f, 'far', lambda h, secs=2.0: [])).items(): setattr(E, k, staticmethod(v))
+        for k, v in dict(tree=lambda h, *a, **o: Nodes(f.nodes()), act=f.act, where=getattr(f, 'where', lambda ref, secs=1.0: one(ref)['bounds']), now=lambda ref, secs=1.0: one(ref), inside=lambda ref, secs=1.0, most=80: f.rows() if ref == 'view' else [], shelf=lambda ref, other=None: 'view' if not pc.MAC or isinstance(f, (Side, Cells)) or other else f'group of {ref}', focused=lambda secs=1.0: {'role': 'group'}, far=getattr(f, 'far', lambda h, secs=2.0, want='': [])).items(): setattr(E, k, staticmethod(v))
         for k, v in dict(wheel=f.wheel, struck=f.type_, carry=lambda h, a, g, b, *o: f.did.append((taken(*a), taken(*b))), click=lambda h, x, y, which='left', count=1, hold=(), calm=False: f.did.append(' '.join(('click', str(taken(x, y)), *hold))), FILES={'nautilus', 'dolphin'}).items(): setattr(H, k, staticmethod(v) if callable(v) else v)
         pc.reads = getattr(f, 'words', lambda w, want=None, im=None: []); pc.store(pc.MAPS / 'nautilus.json', {'lang': pc.tongue_(), 'items': {'rename': ['Rename...', 'menuitem', [['File', 'menuitem']], '', '']}}); return f
     files_ = [f'f{i:03}.txt' for i in range(300)]; import random; mixed_ = files_[:]; random.Random(7).shuffle(mixed_); pc.MAPS.mkdir(exist_ok=True)
