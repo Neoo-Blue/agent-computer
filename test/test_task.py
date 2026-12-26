@@ -21,6 +21,9 @@ check('and nothing stands still for long', r['middle'] < 1 and r['still'] < 1.5,
 c = made.notes(made.Computer(), lose='ctrl+shift+s'); out, m, r = job(c, lambda n, t: SAVE)
 check('a key that got lost is pressed once more by the quick half alone', out.done and len(m.heard) == 1 and c.did.count(('key', 'ctrl+shift+s')) == 2, str((out.said, m.heard[1:], c.did)))
 
+c = made.notes(made.Computer(), late=1.5); out, m, r = job(c, lambda n, t: 'open "notes" => window "Notes"\ntype "Tea"\nkey ctrl+shift+s => ?\ntype "/home/tea.txt" enter => no window "Save as"\ndone "saved" => file "*.txt/home/tea.txt"')
+check('a path right behind a shortcut waits for the window that takes it, and does not land in the document', out.done and len(m.heard) == 1 and c.doc.value == 'Tea', str((out.said, m.heard[1:], c.did)))
+
 c = made.notes(made.Computer(), save='Save a copy'); fix = lambda n, t: SAVE if n == 1 else 'wait => window "Save a copy"\ngo on' if n == 2 else 'done "saved" => file "C:\\tea.txt"'
 out, m, r = job(c, fix)
 check('something else came: only this step is put right, the others stay', out.done and c.did.count(('type', 'Tea')) == 1 and c.did.count(('open', 'notes')) == 1, str((out.said, m.heard[1:], c.did)))

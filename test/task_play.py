@@ -36,10 +36,10 @@ def window():
     p.kill()
 def editor():
     """A new text, saved under a whole path that is typed into the window for saving, then opened again by such a path"""
-    o = D / 'out'; o.mkdir(); (o / 'other.txt').write_text('an old one\n'); name = 'TextEdit' if MAC else 'kate' if 'KDE' in desk else 'gnome-text-editor' if 'GNOME' in desk else 'mousepad'; new = [f'key {CMD}+n => ?'] if MAC or name == 'kate' else []; save = 'key cmd+s => ?' if MAC else 'key ctrl+shift+s => window "Save"'
-    no, secs = play('new', f'open "{name}" => ?', *new, 'type "Buy milk and bread"', save, f'type "{o}/list.txt" enter => file "{o}/list.txt"'); f = o / 'list.txt'; B.check(f'a new text is saved under a whole path ({secs:.1f} s)', B.until(lambda: 'Buy milk and bread' in f.read_text()), (no, [x.name for x in o.iterdir()]))
+    o = D / 'out'; o.mkdir(); (o / 'other.txt').write_text('an old one\n'); name = 'TextEdit' if MAC else 'kate' if 'KDE' in desk else 'gnome-text-editor' if 'GNOME' in desk else 'mousepad'; new = [f'key {CMD}+n => ?'] if MAC or name == 'kate' else []; first = 'list.rtf' if MAC else 'list.txt'; save = 'key cmd+s => ?' if MAC else 'key ctrl+shift+s => window "Save"'
+    no, secs = play('new', f'open "{name}" => ?', *new, 'type "Buy milk and bread"', save, f'type "{o}/{first}" enter => file "{o}/{first}"'); f = o / first; B.check(f'a new text is saved under a whole path ({secs:.1f} s)', B.until(lambda: 'Buy milk and bread' in f.read_text()), (no, [x.name for x in o.iterdir()]))
     no, secs = play('again', f'open "{name}" => ?', f'key {CMD}+o => ?', f'type "{o}/other.txt" enter => window "other"', f'key {CMD}+a => ?', 'type "a new one"', f'key {CMD}+s => ?'); B.check(f'one that is there is opened by its path, and changed ({secs:.1f} s)', B.until(lambda: (o / 'other.txt').read_text().strip() == 'a new one'), (no, (o / 'other.txt').read_text()))
-    no, secs = play('under another name', 'key cmd+shift+s => ?' if MAC else save, f'type "{o}/third.txt" enter => file "{o}/third.txt"'); B.check(f'and saved under another path, over the name that is proposed ({secs:.1f} s)', B.until(lambda: (o / 'third.txt').read_text().strip() == 'a new one'), (no, [x.name for x in o.iterdir()]))
+    no, secs = play('under another name', 'key cmd+alt+shift+s => ?' if MAC else save, f'type "{o}/third.txt" enter => file "{o}/third.txt"'); B.check(f'and saved under another path, over the name that is proposed ({secs:.1f} s)', B.until(lambda: (o / 'third.txt').read_text().strip() == 'a new one'), (no, [x.name for x in o.iterdir()]))
 if __name__ == '__main__':
     for f in (window, editor):
         if not [a for a in sys.argv[1:] if a[0] != '-'] or f.__name__ in sys.argv: print('==', f.__name__); f()

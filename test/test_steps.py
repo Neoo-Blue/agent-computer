@@ -289,6 +289,15 @@ def called(h, c, mine=False):
     if c == 'ctrl+o': threading.Timer(.5, lambda: (PC.windows.insert(0, late), setattr(PC, 'front', late), setattr(PC, 'cursor', field))).start()
     return key_(h, c, mine)
 H.press = called; do('key office ctrl+o\nwait office Open\ntype office "C:\\plan.odt"'); H.press = key_; check('the dialog Open, not the button Open that was there before', (body.value, field.value), ('Dear Ms. Novak', 'C:\\plan.odt'))
+if not pc.WIN:
+    def called(h, c, mine=False):
+        if c == 'ctrl+shift+s': threading.Timer(.7, lambda: (PC.windows.insert(0, late), setattr(PC, 'front', late), setattr(PC, 'cursor', field))).start()
+        return key_(h, c, mine)
+    def saves(text): body.value = 'Dear Ann'; field.value = ''; PC.windows[:] = [w]; PC.front = w; PC.cursor = body; H.press = called; t0 = time.time(); do(f'key office ctrl+shift+s\ntype office "{text}"'); H.press = key_; return body.value, field.value, time.time() - t0 < .6
+    late.cls = '#32770'; reset(w); check('a whole path right behind ctrl+shift+s waits for the window that is meant to take it', saves('/tmp/new.txt'), ('Dear Ann', '/tmp/new.txt', False)); check('.. a plain word does not', saves(' hello'), ('Dear Ann hello', '', True)); time.sleep(.8)
+    files, place = [Control('option', n, 40 + 30 * i, n) for i, n in enumerate(('a.txt', 'b.txt'))], Control('textfield', 'Location:', 200, ''); reset(Window('office.exe', 'Open', *files, place, b=B(100, 100, 500, 400), cls='#32770')); PC.cursor = files[0]; signs_ = H.signs
+    def unfolds(h, t, gap=0): PC.cursor = place; signs_(h, t, gap)
+    H.signs = unfolds; t0 = time.time(); r = step('type', 'office', '/tmp/new.txt'); H.signs = signs_; check('a path typed into a list of files stands in the field that has unfolded for it', (r, place.value, time.time() - t0 < 1), ('ok (as keys)', '/tmp/new.txt', True))
 main, dialog = Window('winword.exe', 'Letter - Word', Control('document', 'Page', 10, '')), Window('winword.exe', 'Save As', field, b=B(100, 100, 400, 300)); dialog.pid = main.pid; reset(dialog, main); check('a program by its name, also in a dialog that does not say it', pc.window('word')['title'], 'Save As')
 note, term = Window('notepad.exe', 'list.txt - Notepad', Control('textfield', 'Text editor', 10, 'milk\nbread', h=400)), Window('WindowsTerminal.exe', 'agent', Control('document', 'Terminal', 10, 'my own words')); reset(term, note); PC.cursor = term.c[0]; out, sys.stdout = sys.stdout, io.StringIO(); pc.main(['text', 'notepad']); said, sys.stdout = sys.stdout.getvalue(), out; check('the text of the program that was named, not of the one in front', said.strip(), 'milk\nbread')
 reset(Window('WindowsTerminal.exe', 'Write a letter in Word', Control('document', 'Terminal', 10, ''))); r = step('type', 'word', 'Dear Ms. Novak,'); check('a window that only speaks of Word is not Word', ('no open window' in r, PC.windows[0].c[0].value), (True, ''))
@@ -1316,16 +1325,16 @@ if not pc.WIN:
     got = opens_file(Window('gimp', 'Render Scalable Vector Graphics', Control('button', 'OK', 20), cls='#32770')), opens_file(Window('gimp', 'GNU Image Manipulation Program', Control('button', 'Tools', 20)), 'badge.svg - GIMP'); check('a file is opened, and its program has a question first: that window is the answer. Its main window is it only once it shows the file', got, (('open: gimp (Render Scalable Vector Graphics)', True), ('open: gimp (badge.svg - GIMP)', True)))
     pc.target, H.start, H.born, pc.leaving, H.kin, pc.framed = kept_; check('a window without a name is ready as soon as there is something to work with in it, and else it is given a moment', (full_[0], full_[1] < .6, bare_[0], bare_[1] > 1.1), ('op', True, 'op', True)); print(f'     ({full_[1]:.2f} and {bare_[1]:.2f} s)')
 
-import threading  # a page was chosen in a window that has been open for long, and the busy program goes back to the one it had before
+import threading; from PIL import Image; look_ = pc.look  # a page was chosen in a window that has been open for long, and the busy program goes back to the one it had before
 def pages(back):
-    ones = [Control('option', n, 40 + 30 * i) for i, n in enumerate(('Look', 'Desk'))]; hide = Control('checkbox', 'Hide the bar', 200); hide.gone = True; on = ['Look']; w = Window('settings.exe', 'Settings', *ones, hide); reset(w); pc.PICKED.clear(); left = [back]
+    ones = [Control('option', n, 40 + 30 * i) for i, n in enumerate(('Look', 'Desk'))]; hide = Control('checkbox', 'Hide the bar', 200); hide.gone = True; on = ['Look']; w = Window('settings.exe', 'Settings', *ones, hide); reset(w); pc.PICKED.clear(); left = [back]; pc.look = lambda w=None: Image.new('RGB', (300, 200), 'white' if on[0] == 'Look' else 'gray')  # each page looks different: on a slow computer what was read last counts for as long as it looks the same
     def choose(n):
         on[0] = n; hide.gone = n != 'Desk'
         if n == 'Desk' and left[0]: left[0] = 0; threading.Timer(.25, lambda: choose('Look')).start()
     for c in ones: c.on = lambda n=c.name: choose(n); c.node = lambda c=c, n=c.node: {**n(), 'states': ['selected'] if on[0] == c.name else []}
     step('click', 'settings', 'Desk'); time.sleep(.35); return on
 had_ = H.LAST[0]; on = pages(1); r = step('click', 'settings', 'Hide the bar', secs=4); check('a page that the program has left again by itself is chosen once more', (on[0], presses()), ('Desk', ['Desk', 'Desk', 'Hide the bar']))
-on = pages(1); H.LAST[0] = time.time(); r = step('click', 'settings', 'Hide the bar', secs=1.5); check('.. but not when something else was done since', (on[0], presses(), r.startswith('STOP')), ('Look', ['Desk'], True)); H.LAST[0] = had_
+on = pages(1); H.LAST[0] = time.time(); r = step('click', 'settings', 'Hide the bar', secs=1.5); check('.. but not when something else was done since', (on[0], presses(), r.startswith('STOP')), ('Look', ['Desk'], True)); H.LAST[0] = had_; pc.look = look_
 
 # a folder with more files than its window shows. The view tells only of those it shows just now, or of none at all: nothing was found then, or another file was taken along
 class Folder(Window):  # rows of 30 behind a hole of 500
@@ -1462,9 +1471,9 @@ if not pc.WIN:
     if not pc.MAC: f = folder(files_, Reads(files_)); check('a folder that is still being read at the first look, with a wheel that turns, is waited for and asked once more', finds(f, 'f199.txt'), ('f199.txt', True))
     if not pc.MAC:
         def no_picture(w): seen_.append(f.there()); raise Fail('nothing is drawn here')
-        kept_, seen_, r = pc.seen_as, [], []; pc.seen_as = no_picture
+        as_, seen_, r = pc.seen_as, [], []; pc.seen_as = no_picture
         for Late.after in (.6, .97): f = folder(files_, Late(files_)); r.append(finds(f, 'f199.txt'))
-        pc.seen_as = kept_; check('without such a wheel too: once its files have come the list is asked, before any picture is read, also at the very end', (r, set(seen_)), ([('f199.txt', True)] * 2, {False}))
+        pc.seen_as = as_; check('without such a wheel too: once its files have come the list is asked, before any picture is read, also at the very end', (r, set(seen_)), ([('f199.txt', True)] * 2, {False}))
     for kind_ in (Shifts, Goes): f = folder(files_, kind_(files_)); r = [step(*x)[:2] for x in (('click', 'crowd', 'f299.txt'), ('click', 'crowd', 'f003.txt'), ('click', 'crowd', 'f150.txt'), ('drag', 'crowd', 'f299.txt', 'f290.txt'))]; check('a list that uses its elements again for other files whenever it moves: the name counts, not the reference', (r, [x for x in f.did if isinstance(x, tuple) or 'click' in x]), (['ok'] * 4, ['click f299.txt', 'click f003.txt', 'click f150.txt', ('f299.txt', 'f290.txt')]))
     f = folder(['box', *files_]); r = step('drag', 'crowd', 'f250.txt', 'box'); check('two that are never in sight together: nothing is carried, and that is said', (r[:4], 'never in sight together' in r, [x for x in f.did if isinstance(x, tuple)]), ('STOP', True, []))
     r = step('drag', 'crowd', 'f003.txt', 'box'); check('two that are: the right one goes to the right place', (r[:2], [x for x in f.did if isinstance(x, tuple)]), ('ok', [('f003.txt', 'box')]))

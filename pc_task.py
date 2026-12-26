@@ -418,7 +418,7 @@ class Task:
             if o.on: spot = s.ready(o.on, may)
             elif do == 'drag': spots = [s.ready(p) for p in o.points]
             else:
-                h = s.home; s.there()
+                h = s.home; do == 'type' and s.front and o.keys[0][0] == 'text' and s.w.expects(s.front, o.keys[0][1]); s.there()
                 if h and s.home.id != h.id and s.home.program != h.program and s.home.owner != h.id and s.loose is not None: raise Wrong(f'the window "{s.home.title[:60]}" of another program has come up, and nothing was typed into it: nobody has seen it yet')   # what was called up blindly, or a chat that has pushed itself in front?
         if do in O.CLICKS and spot.role not in ('field', 'document', 'cell', 'place', 'text'): a.aims = False   # a button above a text leaves the cursor where the person has put it
         if do in ('type', 'key', 'hold') and s.w.touched > max([s.told_at] + [x.moved for x in s.acts[:-1] if x.moved and x.aims]): raise Wrong('the person has used mouse or keyboard meanwhile, the cursor may be somewhere else')
