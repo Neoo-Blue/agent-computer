@@ -11,6 +11,8 @@ A lot else was running on that laptop, and it was often short of memory. The sam
 - [A program it has never seen](#a-program-it-has-never-seen)
 - [A real agent, its thinking included](#a-real-agent-its-thinking-included)
 - [Does a smaller model make it quicker?](#does-a-smaller-model-make-it-quicker)
+- [A website it has never seen](#a-website-it-has-never-seen)
+- [A game it has never played](#a-game-it-has-never-played)
 - [Whole jobs and single skills](#whole-jobs-and-single-skills)
 - [How long a step takes](#how-long-a-step-takes)
 - [Programs that run as administrator](#programs-that-run-as-administrator)
@@ -121,6 +123,78 @@ What the two stumbled over was put right on the same day. Measured with the tool
 | a wait for a word that never comes, behind a slicing of 11 s, with a limit of 120 s | 120 s | 21 s |
 
 **Behind something that takes long** nobody has to notice that it is over: the next steps are sent along at once. In PrusaSlicer the model was loaded, sliced and saved in one call, in 15 s with Opus and 20 s with Haiku. In the films `pc` went on 0.3 and 1.6 s after the slicing was done; the longer pause that could be seen there, 12.5 s, was the model looking and thinking.
+
+## A website it has never seen
+
+Twenty-seven jobs on twenty-six websites, on 25 December 2026, each by a fresh agent (Claude Opus 5.6, effort low), with `pc` knowing nothing of the website. The time runs from the request to the answer, all thinking included. In between `pc` was improved, so the rounds are not of the same version.
+
+| Round | Website and job | Time |
+|---|---|---:|
+| 1 | mermaid.live: a diagram as SVG | 31 s |
+| | sqliteonline.com: a sum over a table as CSV | 49 s |
+| | piskelapp.com: a drawing of single points as PNG | 64 s |
+| | SVG-Edit: a drawing as SVG | 79 s ¹ |
+| 2 | regex101.com: an expression tried out | 25 s |
+| | kleki.com: a picture painted, as PNG | 63 s |
+| | vectorpea.com: a shape as SVG | 77 s |
+| 3 | timeanddate.com: days between two dates | 26 s |
+| | jasondavies.com: a word cloud as SVG | 55 s |
+| | jsoneditoronline.org: a list sorted, as JSON | 57 s |
+| | onlinegantt.com: a plan of three tasks | 88 s |
+| 4 | CyberChef: a text turned twice, as a file | 19 s |
+| | tldraw.com: two boxes and an arrow as SVG | 30 s |
+| | dillinger.io: a page of Markdown as HTML | 31 s |
+| | rawgraphs.io: a bar chart as SVG | 63 s |
+| | **From here on with `save(path)` and pictures of the page in its own size** | |
+| 5 | tableconvert.com: a table as Markdown | 16 s |
+| | carbon.now.sh: a picture of code as SVG | 19 s |
+| | diagrams.net: a flow chart as SVG | 40 s |
+| | sketch.io: a circle and a line as PNG | 52 s |
+| 6 | Google Maps: a way on foot | 13 s |
+| | ikea.com: the three cheapest floor lamps | 18 s |
+| | photopea.com: a word in a picture as PNG | 39 s |
+| | excalidraw.com: a triangle of circles as PNG | 78 s ² |
+| 7 | desmos.com: two graphs as PNG | 17 s |
+| | excalidraw.com once more | 40 s |
+| | qrcode-monkey.com: a QR code as PNG | 41 s |
+| | tablesgenerator.com: a table as LaTeX | not done ³ |
+
+¹ About 15 s of it because the address in the request was wrong. ² About 35 s of it by a mistake of that version: the website could not hand its file over. Mended before round 7. ³ It wanted to press *Remove* for a column too many. `pc` asked the person at the computer, nobody was there, and it stopped.
+
+- **Within a minute:** nine of fifteen in the first four rounds, ten of twelve in the last three. In the middle 55 s before, 39 s after.
+- **What was made was looked at** or checked in the file: all of it was right.
+- **What took the time** in the first rounds: finding where a website saves, waiting for the file and putting it into its place (six of eight jobs), and places read off a picture that was smaller than the page (three of eight).
+
+`save(path)` alone, without an agent, on seventeen of these websites right after they were opened: the file was there after 0.2 to 3.6 s, in the middle after 1.0 s, on all seventeen.
+
+## A game it has never played
+
+Fourteen times a game on a website, on the same day, each by a fresh agent (Claude Opus 5.6, effort low), with `pc` knowing nothing of the game. Each was asked for as many points as it could get in about a minute of play. *Played after* is the time from the request until something played well, *in all* the time to the answer, the minute of play included.
+
+| Round | Game | Played after | In all | The game showed | Played by |
+|---|---|---:|---:|---|---|
+| 1 | a running dinosaur (chromedino.com) | 69 s | 145 s | 713 points | a program the agent wrote |
+| | Pong (ponggame.org) | 166 s | 267 s | won 10 to 0 | the same |
+| | Breakout (jakesgordon.com) | 45 s | 128 s | 2,550 points | the same |
+| | 2048 (play2048.co) | 65 s | 140 s | 5,384 points | the same |
+| 2 | Pong (jakesgordon.com) | 50 s | 135 s | 1 to 1 | a program the agent wrote |
+| | the dinosaur (elgoog.im) | 75 s | 154 s | 779 points | the same |
+| | Snake (playsnake.org) | 70 s | 160 s | 1,290 points | the same |
+| | Space Invaders (freeinvaders.org) | 57 s | 137 s | 2,270 points | the same |
+| | **From here on with players that find their own figure** | | | | |
+| 3 | Pong (jakesgordon.com) | 17 s | 82 s | 1 to 6 ¹ | `pc play .. paddle` |
+| | the dinosaur (elgoog.im) | 11 s | 87 s | 382 points | `pc play .. runner` |
+| | Breakout (jakesgordon.com) | 16 s | 90 s | 4,325 points | `pc play .. paddle` |
+| | Snake (patorjk.com) | 64 s | 227 s | 61 long ² | a program the agent wrote |
+| 4 | Pong (jakesgordon.com) | 17 s | 83 s | 1 to 0 | `pc play .. paddle` |
+| | Snake (patorjk.com) | 14 s | 79 s | 56 long, still alive | `pc play .. snake` |
+
+¹ It lost sight of the ball behind the net, whose dashes look just like it. Mended before round 4. ² The player of `pc` was too slow for a field that fills the whole page. Mended before round 4.
+
+- **Without a program of its own:** the five games of the last two rounds in which a player of `pc` played were being played 11 to 17 s after the request. In the first two rounds it had taken 45 to 166 s.
+- **Not better in everything:** with the dinosaur the agents' own programs got further (713 and 779 points) than the player (382).
+- **Only three kinds of game** have such a player: a paddle, a runner, a snake. For all others the agent still writes its own program, or `pc` finds out by itself what follows the keys, which works for simple games only.
+- **In made-up games** of the same kinds ([test/test_reflex.py](../test/test_reflex.py)), six different ones each: the paddle lost less than one ball in 45 s, the runner fell less than once in a minute, the snake ate about 30 in a minute and did not run into anything.
 
 ## Whole jobs and single skills
 

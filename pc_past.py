@@ -88,6 +88,15 @@ YES = re.compile(r"\b(ok|okay|yes|next|continue|proceed|enter|return|go|ready|cl
 AGREES = re.compile(r"\b(agree|accept|consent)\b|\bby (playing|starting|clicking|continuing|using|pressing|tapping)\b", re.I)
 OFFER = re.compile(r"\b(buy|purchas\w*|subscri\w*|payment|credit card)\b|\u8d2d\u4e70|\u652f\u4ed8|\u8ba2\u9605", re.I)
 def asks(lines): said = ' '.join(t for t, _ in lines); return bool(TERMS.search(said) or OFFER.search(said) or re.search(r'\bcookies\b', said, re.I))  # a page with terms or an offer: nothing is pressed there that could mean yes
+PICK = re.compile(r'^\W*(choose|select|pick)\W+(?:(?:a|an|your|the|one)\W+)?\w+(\W+\w+)?\W*$')  # Choose level:
+LEAVES = re.compile(r'^\W*(back|exit|quit|help|options?|settings?|credits|about|more|cancel|menu)\W*$', re.I)
+def first_of(lines):  # Choose level: SLUG WORM PYTHON. Whoever does not know the game takes the first one: [(where, the word)]
+    out = []
+    for t, b in lines:
+        if not PICK.match(read_right(t)): continue
+        h = b[3] - b[1]; under = [(u, c) for u, c in lines if 0 < (c[1] + c[3]) / 2 - b[3] < 6 * h and c[0] < b[2] + 6 * h and c[2] > b[0] - 6 * h and re.search(r'\w{2}', u) and not LEAVES.match(u)]
+        if under: top = min(c[1] for _, c in under); u, c = min((x for x in under if x[1][1] < top + .7 * h), key=lambda x: (round(x[1][0] / h), x[1][2] - x[1][0])); out.append((((c[0] + c[2]) // 2, (c[1] + c[3]) // 2), u))
+    return out
 def begins(lines, size, done=(), bar=True):
     """What a person would do in front of this title: [(how good, 'key' or 'click', which key or where, the words that say so)], the best first. LINES: [(text, (left, top, right, bottom))]. DONE: what was tried on this very picture and changed nothing. BAR: also what stands in the bar along the top: a program has its commands there, and pressing "New" in one that is playing already only begins it anew"""
     if (no := asks(lines)) and AGREES.search(' '.join(t for t, _ in lines)): return []
@@ -109,6 +118,7 @@ def begins(lines, size, done=(), bar=True):
         if (m := re.fullmatch(r'(game )?pause(d?)', re.sub(r'\W+', ' ', s).strip())) and .1 * size[1] < at[1] < .93 * size[1] and (m[2] or not any(c != b and abs(c[1] + c[3] - b[1] - b[3]) < b[3] - b[1] for _, c in lines)): out += [(6, 'key', 'p', t), (5.9, 'key', 'space', t + ' '), (5.8, 'click', at, t + '  ')]; continue  # "Pause" in a row with others is only a button
         if not hard and re.fullmatch(HOW_HARD, s) or not bar and b[3] < min(95, .2 * size[1]): continue
         if n := worth(s) - 3 * (runs and not re.search(r'\b(new|start|play)\b', s)): n > 0 and out.append((n + .3 * (b[3] - b[1] > 1.3 * mid_) - .5 * (b[1] < .05 * size[1]), 'click', at, t))
+    if not runs: out += [(8.6, 'click', at, u) for at, u in first_of(lines)]
     out.sort(key=lambda x: -x[0]); return [x for x in out if (x[1], x[2]) not in done and (x[1], x[3]) not in done]
 BLIND = [('click', None), ('key', 'enter'), ('key', 'space'), ('key', 'f2'), ('key', 'ctrl+n'), ('key', '1')]  # when no word says anything: what most games begin with. None: the middle
 
