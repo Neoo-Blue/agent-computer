@@ -1062,7 +1062,7 @@ def beside(w, x, y):  # pressed by position: what is written there may be a send
         if abs(c['at'][0] + l - x) < 90 * z and abs(c['at'][1] + t - y) < 22 * z and len(c['name']) < 60: permit(w, c['name'])
 def risk(w, name):  # without the (Y) at the end, and without the gaps the text reader leaves between Chinese, Japanese and Korean signs
     n = re.sub(r'(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7a3])\s+(?=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7a3])', '', re.sub(r'\s*[(（]\w[)）]\s*$', '', name or ''))
-    return RISKY.search(w['title'] if clean(n) in PLAIN else n) or not WIN and (short(w) in DESKS or w.get('app_name') == 'taskbar') and LEAVES.search(n)
+    return RISKY.search(w['title'] if clean(n) in PLAIN else n) or not WIN and w.get('app_name') and (short(w) in DESKS or w['app_name'] == 'taskbar') and LEAVES.search(n)
 DESKS = {'gnome-shell', 'plasmashell', 'ksmserver-logout-greeter', 'xfce4-panel', 'xfce4-session-logout', 'mate-panel', 'mate-session', 'cinnamon', 'lxqt-panel', 'lxqt-leave', 'finder'}  # what belongs to the desktop itself
 LEAVES = re.compile(r'^(lock|suspend|sleep|hibernate|log ?out|sign out|shut ?down|power off(?! menu)|restart|reboot|switch user|sperren|bereitschaft|abmelden|herunterfahren|ausschalten|neu ?starten|verrouiller|mettre en veille|se déconnecter|éteindre|redémarrer|bloquear|suspender|cerrar (la )?sesión|apagar|reiniciar|锁定|挂起|注销|关机|重新?启动|重启)\b', re.I)  # there this ends the work of everybody here, or needs the person's password to go on
 ONCE = set()  # what "Just once" was said to, until the step is over
