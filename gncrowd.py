@@ -28,9 +28,9 @@ def rows(h): return [(c['name'], b4(c)[1], *(q for q in c.get('states') or [])) 
 carry_ = H.carry
 def carry(h, a, g, b, *k):
     told('carry', a, '->', b, 'rows', rows(h)[:8]); send_ = H.send; mid = []
-    def send(ev):
-        r = send_(ev)
-        if any(e[0] == 'button' for e in (ev if isinstance(ev, list) else [ev]) if isinstance(e, tuple)): mid.append((round(time.time() - T0[0], 2), ev))
+    def send(*ev, **k):
+        r = send_(*ev, **k)
+        if 'button' in str(ev): mid.append((round(time.time() - T0[0], 2), str(ev)[:160], rows(h)[2:4]))
         return r
     H.send = send
     try: r = carry_(h, a, g, b, *k)
@@ -42,7 +42,7 @@ for i in range(4):
     if not i: quiet('key', W, 'ctrl+1'); time.sleep(1); quiet('close', W); time.sleep(.5); continue
     out('##### round', i); inside = lambda: sorted(x.name for x in (f / 'box').iterdir()); h = pc.window(W)['hwnd']; out('kinds', len(rows(h)), rows(h)[:4])
     for n in ('f250.txt', 'f007.txt', LONG): r = quiet('click', W, n); out('click', n, r[:80])
-    r = quiet('drag', W, 'f250.txt', 'box'); out('drag f250', r[:140], inside()); T0[0] = time.time(); TALK[0] = 1
+    pc.press_ = 0; r = quiet('drag', W, 'f250.txt', 'box'); out('drag f250', r[:140], inside()); T0[0] = time.time(); TALK[0] = 1
     r = quiet('drag', W, 'f003.txt', 'box'); TALK[0] = 0; end = time.time() + 2.5
     while time.time() < end and not inside(): time.sleep(.05)
     out('ok ' if inside() == ['f003.txt'] else 'BAD', 'drag f003', r[:140], inside(), 'rows now', rows(h)[:8]); quiet('shot', W)
