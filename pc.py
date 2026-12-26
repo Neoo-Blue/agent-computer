@@ -2163,7 +2163,7 @@ def slid(w, there, name):  # a view that tells only of what it shows just now: f
         its = lambda c: (c['role'], c.get('name'), c.get('aid'), c['bounds']['x'], c['bounds']['width'])
         def held_in(t):  # what lies in that list, and not in a pane beside it
             j = next((i for i, c in enumerate(t) if its(c) == its(l)), len(t)); return [c for c in t[j + 1:next((i for i in range(j + 1, len(t)) if t[i]['depth'] <= l['depth']), len(t))] if c['role'] in (*ROWS, 'cell') and c.get('name')]
-        all_ = l and held_in(t); on = (l.get('ref_id') or next((q for c in all_ if c.get('ref_id') for q in [E.shelf(c['ref_id'])] if q), None)) if all_ else None  # the list itself: to read only that is quicker than the whole window each time. In the Finder every file lies in a small group of its own, which is not meant
+        all_ = l and held_in(t); ones = [c for c in all_ or [] if c.get('ref_id')]; on = E.shelf(ones[0]['ref_id'], next(c['ref_id'] for c in reversed(ones) if c['depth'] == ones[0]['depth'])) if ones else None  # to read only the list is quicker than the whole window each time
         shown = lambda: list(dict.fromkeys(c['name'] for c in (E.inside(on, 1.5, 900) or held_in(tree(w))) if c['role'] in (*ROWS, 'cell') and c.get('name') and x0 <= mid(c)[0] < x1 and y0 <= mid(c)[1] < y1))
         if l and not all_ and short(w) in getattr(H, 'FILES', ()):
             if got := typed_to(w, name, l['bounds']): return got

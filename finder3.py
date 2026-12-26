@@ -23,7 +23,7 @@ import cProfile, pstats
 def loud(name, f):
     def g(*a, **k): t0 = time.time(); r = f(*a, **k); print(f'      {time.time() - T0:6.2f} {name}{str(a[1:3])[:60]} {time.time() - t0:.2f} s -> {str(r)[:200]}', flush=True); return r
     return g
-pc.slid = loud('slid', pc.slid); pc.typed_to = loud('typed_to', pc.typed_to); pc.further = loud('further', pc.further); E.act = loud('act', E.act); H.wheel = loud('wheel', H.wheel); E.inside = loud('inside', E.inside)
+pc.slid = loud('slid', pc.slid); pc.typed_to = loud('typed_to', pc.typed_to); pc.further = loud('further', pc.further); E.act = loud('act', E.act); H.wheel = loud('wheel', H.wheel); E.inside = loud('inside', E.inside); E.shelf = loud('shelf', E.shelf)
 t0 = time.time()
 try: pc.main(['click', 'crowdfolder', 'f250.txt'])
 except BaseException as x_: print(type(x_).__name__, str(x_)[:300])
