@@ -249,4 +249,32 @@ for what9, do9, h9, want9 in (('goes on from the field that was filled last', fi
     w = world(P=N(Fail=Fail, nap=lambda s: None, fill_=filled9, own_press=lambda how, r, n, more, h=h9: setattr(h, 'f', n['at']), a_terminal=lambda r: False, latin_off=lambda: None, hides=lambda *a: None), H=h9, E=N(Eyes=Fail, focused=lambda *a: None, PRESSED=['']), naps={}, family=lambda pid: (9,), person=lambda: None, sure=lambda *a: None, typed_=''); w.seen = w.raw['w-1']
     w.click(at9(2), 'click'); w.nap(.01); do9(w); check(f'the keyboard {what9}', tuple(h9.has.values()) == want9, h9.has)
 
+# A field that looks a sign up only when it comes to it, in a program that is stuck now and then for half a second: whatever was sent meanwhile all became the last sign. "the leaves of one" stood there as "eee eeeaves ff nne"
+class Stuck:
+    SLOW = ('richedit',); U = N(IsWindow=lambda h: True)
+    def __init__(s, kind): s.kind, s.text, s.queue, s.last, s.began = kind, '', 0, '', time.perf_counter()
+    def stuck(s): return (time.perf_counter() - s.began) % .6 > .02
+    def work(s):   # it comes to what lies in its queue
+        while s.queue and not s.stuck(): s.text += s.last; s.queue -= 1
+    def signs(s, h, text, gap=0):
+        for ch in text: s.work(); s.last = ch; s.queue += 1; time.sleep(gap)
+    def ask(s, h, m, ms=200):
+        end = time.perf_counter() + ms / 1000
+        while s.stuck():
+            if time.perf_counter() > end: return None
+            time.sleep(.002)
+        if m == 0xB0: s.asked = getattr(s, 'asked', 0) + 1; s.asked % 3 or s.work(); return len(s.text)   # a question is answered before what lies in the queue
+        s.work(); return 0
+    def taken(s, h, most=.3):
+        n = 0; stop = time.perf_counter() + most
+        while n < 4 and time.perf_counter() < stop: n += s.ask(h, 0, 100) is not None
+    def front(s, h): return h
+    def focus(s): return N(focus=5)
+    def root(s, h): return 1
+    def cls(s, h): return s.kind
+    def press(s, h, k): s.text = s.text[:-1]
+    def settle(s, *a): time.sleep(.01)
+for kind9 in ('RichEditD2DPT', 'RichPane'):
+    H9 = Stuck(kind9); H9.SLOW = ('richeditd2dpt', 'richpane'); w = world(P=N(Fail=Fail), H=H9, E=N(focused=lambda *a: dict(role='textfield'))); w.signs(1, 'the leaves of one plant'); time.sleep(.55); H9.work(); check(f'a sign that is typed stays that sign in a program that is stuck now and then: {kind9}', H9.text == 'the leaves of one plant', H9.text)
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

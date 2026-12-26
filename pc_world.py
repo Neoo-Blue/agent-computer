@@ -392,14 +392,21 @@ class World(Asks):
         while time.perf_counter() - s.born.get(s.home, 0) < .4 and not ((g := s.E.focused(.2)) and g['role'] in ROLES): time.sleep(.02)   # and one that does not tell where its cursor is may still have it in the window before
         kind = s.H.cls(f or h).lower()
         if not kind.startswith(s.H.SLOW): return s.H.signs(h, text)
-        if 'edit' not in kind: return s.H.signs(h, text, .012)
-        at = lambda: s.H.ask(f, 0xB0, ms=200); p = at(); lost = 0   # where the cursor stands, as every classic field tells it: it moves on when a sign has truly arrived, however busy the computer is
+        if 'edit' not in kind:
+            for ch in text: s.H.signs(h, ch, .012); s.H.taken(f or h, 2)   # the next one goes out when this one has been taken
+            return
+        def at():   # where the cursor stands, as every classic field tells it: it moves on when a sign has truly arrived, however busy the computer is. One that is stuck for a moment is waited for: whatever is sent to it meanwhile all becomes the last sign
+            end = time.perf_counter() + 5
+            while (v := s.H.ask(f, 0xB0, ms=200)) is None and time.perf_counter() < end: time.sleep(.01)
+            return v
+        p = at(); lost = 0
         for i, ch in enumerate(text):
             if lost > 2 or p in (None, 0xffffffff): return s.H.signs(h, text[i:], .012)   # it does not tell
             for again in (0, 1):   # one that does not arrive was swallowed, by a window that has pushed itself in front or by a program that was just looking up the word before it: it is sent once more
                 if again and s.H.focus().focus not in (f, None): s.H.front(h)
                 s.H.signs(h, ch); end = time.perf_counter() + (.4 if again else .15)
                 while (q := at()) == p and time.perf_counter() < end: time.sleep(.001)
+                if q == p: s.H.taken(f, 2); q = at()   # it may still lie in the queue: only one that has gone from there without a trace was swallowed
                 if q != p: break
             if again and q and p is not None and (q & 0xffff) - (p & 0xffff) == 2 * len(ch.encode('utf-16-le')) // 2: s.H.press(h, 'backspace'); s.H.settle(.02, .2); q = at()   # it had only been slow: now it stands there twice
             lost += q == p; p = q
