@@ -183,4 +183,10 @@ c = made.Computer(); w = c.window('Page'); w.add('button', 'Send', click=lambda:
 c = made.Computer(); w = c.window('Big'); w.add('button', 'A', click=lambda: setattr(w, 'paint', 1)); reads = []; real5 = c.things; c.things = lambda *a: (reads.append(round(c.t, 2)), c.pass_(.3), real5(*a))[2]; out, m, r = job(c, lambda n, t: 'click "A" => ?' if n == 1 else 'done "ok" => "A"', 'x'); check('what came of an order is read once and not twice before the model is told', out.done and sum(t > out.acts[0].moved for t in reads if t < 3.4) <= 2, str((reads, out.acts[0])))
 c = made.Computer(); w = c.window('Shop'); w.add('button', 'Pay now', click=lambda: c.did.append('PAID')); c.no = ('Pay now',); out, m, r = job(c, lambda n, t: 'click "Pay now" => "Thank you"' if n == 1 else 'stop "The lamp is in the cart, and it is not paid."', 'buy a lamp'); check('a job that cannot be finished ends with what is ready', not out.done and out.said == 'The lamp is in the cart, and it is not paid.' and len(m.heard) == 2 and 'PAID' not in c.did, str((out.said, m.heard[1:])))
 
+# ---- money
+import os, threading; note = os.path.join(tempfile.mkdtemp(prefix='pc-plan-'), 'plan')
+def mind(): m = pc_think.Mind.__new__(pc_think.Mind); m.q, m.asked, m.ended, m.cut_at, m.dead, m.note, m.told, m.sent = queue.Queue(), 0, 0, 0, None, note, threading.Event(), []; m.send = m.sent.append; return m
+m = mind(); m.account(dict(subscriptionType='some plan', apiProvider='firstParty')); m.say('hello'); check('a sign-in that belongs to a plan is asked, and remembered', len(m.sent) == 1 and os.path.exists(note) and m.sure())
+m = mind(); m.account(dict(apiKeySource='/login managed key')); m.say('hello'); check('one that is billed by use is asked nothing at all, and is not taken for the other one the next time', not m.sent and m.next(0) == ('stop', pc_think.BILLED) and not m.sure(), str(m.sent)); shutil.rmtree(os.path.dirname(note), ignore_errors=True)
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

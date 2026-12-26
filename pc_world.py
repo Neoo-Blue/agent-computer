@@ -495,7 +495,7 @@ class World(Asks):
 def work(P, job):
     """pc task "JOB", from the request to the answer. Every step is told when it is done, and at the end how quick it was."""
     asked = time.perf_counter(); import json, pc_orders, pc_task, pc_think, pc_ways
-    P.SENT[0] = False; P.LEFT.clear(); heard = [] if os.environ.get('PC_TASK_LOG') else None; mind = pc_think.Mind(pc_orders.GUIDE)
+    P.SENT[0] = False; P.LEFT.clear(); heard = [] if os.environ.get('PC_TASK_LOG') else None; mind = pc_think.Mind(pc_orders.GUIDE, note=str(P.ROOT / 'plan'))
     if heard is not None:
         say = mind.say; mind.say = lambda text, picture=None: (heard.append(dict(at=time.perf_counter(), told=text, pictures=0 if picture is None else 1 if isinstance(picture, bytes) else len(picture))), say(text, picture))[1]
     task = None

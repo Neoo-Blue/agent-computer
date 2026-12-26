@@ -30,8 +30,9 @@ def tied(p):
     K = C.WinDLL('kernel32'); K.CreateJobObjectW.restype = C.c_void_p; job = K.CreateJobObjectW(None, None); how = C.create_string_buffer(144); struct.pack_into('<I', how, 16, 0x2000)
     K.SetInformationJobObject(C.c_void_p(job), 9, how, 144); K.AssignProcessToJobObject(C.c_void_p(job), C.c_void_p(int(p._handle))); return lambda: K.CloseHandle(C.c_void_p(job))
 class Mind:
-    def __init__(s, guide, model=None, effort=None, log=None):
-        s.q = queue.Queue(); s.log = log or (lambda *a: None); s.asked = s.ended = 0; s.cut_at = 0; s.dead = None; s.turns = []; s.lock = threading.Lock()
+    def __init__(s, guide, model=None, effort=None, log=None, note=None):
+        """NOTE: a file in which it is noted that this sign-in belongs to a plan. Without that the first question waits until the account has been told, for no turn may be billed."""
+        s.note = note; s.told = threading.Event(); s.q = queue.Queue(); s.log = log or (lambda *a: None); s.asked = s.ended = 0; s.cut_at = 0; s.dead = None; s.turns = []; s.lock = threading.Lock()
         s.room = tempfile.mkdtemp(prefix='pc-think-'); told = os.path.join(s.room, 'guide.txt'); empty = os.path.join(s.room, 'empty'); os.mkdir(empty)
         with open(told, 'w', encoding='utf-8') as f: f.write(guide)
         s.p = s.free = None; s.up = threading.Event(); cmd, env = [program(), '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
@@ -42,7 +43,14 @@ class Mind:
         try: s.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), **where); s.free = tied(s.p)
         except OSError as e: s.dead = -1; s.q.put((time.perf_counter(), 'stop', f'the model cannot be started: {e}')); return
         finally: s.up.set()
-        s.hear()
+        s.send({'type': 'control_request', 'request_id': 'account', 'request': {'subtype': 'initialize'}}); s.hear()
+    def account(s, a):
+        """Whose sign-in is it? Known before the first question costs anything."""
+        if a.get('apiKeySource') not in (None, 'none') or a.get('apiProvider') not in (None, 'firstParty'): s.q.put((time.perf_counter(), 'stop', BILLED)); s.note and os.path.exists(s.note) and os.remove(s.note)
+        elif s.note and a:
+            with open(s.note, 'w') as f: f.write('yes')
+        s.told.set()
+    def sure(s): return s.note and os.path.exists(s.note) and time.time() - os.path.getmtime(s.note) < 30 * 86400
     def hear(s):
         text = ''; born = None
         for raw in s.p.stdout:
@@ -50,7 +58,8 @@ class Mind:
             try: e = json.loads(raw)
             except ValueError: continue
             k = e.get('type'); live = s.ended + 1 != s.cut_at   # of a turn that was broken off nothing counts any more
-            if k == 'stream_event':
+            if k == 'control_response' and (e.get('response') or {}).get('request_id') == 'account': s.account(((e['response'].get('response') or {}).get('account')) or {})
+            elif k == 'stream_event':
                 d = e['event'].get('delta') or {}
                 if d.get('type') != 'text_delta': continue
                 if born is None: born = now
@@ -86,6 +95,7 @@ class Mind:
         if s.busy:
             s.cut(); end = time.perf_counter() + 5
             while s.busy and time.perf_counter() < end and s.dead is None: time.sleep(.002)
+        if not s.asked and not s.sure(): s.told.wait(4)
         s.began = time.perf_counter()
         if s.clear(): return   # it has to stop: nothing more is asked of it, for each turn costs
         s.asked += 1

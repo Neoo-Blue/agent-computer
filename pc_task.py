@@ -418,7 +418,7 @@ class Task:
     # ---- what goes quicker than the model can think
     def quick(s, first):
         """Runs a small program of the model on every new picture, tells it now and then what came of it, and puts the better one in its place without a pause. What it has written behind the program waits until that has ended."""
-        a = Act('react', s.w.now()); s.acts.append(a); s.there(); s.w.to_front(s.front); w = s.home = s.front; eyes = R.Eyes(s.w.grain(w)); said, heard = [], []; block = old = last = None; told = False; bad = ''; beats = 0; t0 = came = s.w.now(); due = t0 + ROUND
+        a = Act('react', s.w.now()); s.acts.append(a); s.there(); s.w.to_front(s.front); w = s.home = s.front; eyes = R.Eyes(s.w.grain(w)); said, heard = [], []; block = old = last = None; told = False; bad = ''; beats = 0; t0 = came = s.w.now(); due = t0 + ROUND; calm = 1   # CALM: as long as all goes well it is asked more and more seldom
         make = lambda text: R.Program(text, s.w.words(w, eyes, said.append))
         try:
             p = make(first); a.moved = s.w.now()
@@ -443,9 +443,10 @@ class Task:
                         block = None
                     elif kind == 'end': pass
                     elif block is not None: block.append(what)
-                    elif what.strip() == 'react': block = []
+                    elif what.strip() == 'react': block = []; calm = 1
                     elif what.strip(' `.').casefold() != 'go on': heard.append(what)   # another order: that ends it
-                    if kind == 'end' and not bad: due = now + ROUND
+                    else: calm = min(calm * 1.5, 4)
+                    if kind == 'end' and not bad: due = now + ROUND * calm
                 if not s.mind.busy and now > due and beats:
                     s.tell(bad + f'It has run for {now - t0:.0f} s, {beats / max(now - t0, .1):.0f} pictures a second.' + (' It said: ' + ' | '.join(map(str, said[-12:])) if said else '') + '\nHere is how it looks now. A better program, go on, or another order (that ends it).' + ('\nWaiting until it has ended: ' + ' / '.join(o.line for o in s.queue) if s.queue else ''), s.w.film(w)); told = True; said.clear(); bad = ''; due = now + ROUND
                 if now - s.t0 > s.limit: raise Stop(f'not done after {s.limit:.0f} s')
