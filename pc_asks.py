@@ -115,7 +115,7 @@ class Asks:
         if last == 'space' or held == ['shift']: return []
         z = s.P.unit(r)
         if not held and w.kind != 'dialog' and (not c or c.role == 'cell' or c.box[3] > 130 * z and c.role in ('field', 'document') or SEEKS.search(f'{c.name} {c.value}')): return []   # there it only makes a new line, goes on to the next cell, or looks for something
-        try: all_ = [t for n in s.E.kind(r['hwnd']) if n.get('name') and not {'disabled', 'offscreen'} & set(n.get('states') or []) and (t := s.thing(n)) and (s.P.risk(r, t.name) or s.grants(t.name))]
+        try: all_ = [t for n in s.E.kind(r['hwnd']) if n.get('name') and not {'disabled', 'offscreen'} & set(n.get('states') or []) and (t := s.thing(n)) and (s.P.risk(r, t.name) or 'ctrl' not in held and s.grants(t.name))]   # ctrl and return send, they never install or allow anything
         except (s.E.Eyes, s.P.Fail): all_ = []
         gap = lambda t: (max(t.box[0] - c.box[0] - c.box[2], c.box[0] - t.box[0] - t.box[2], 0), max(t.box[1] - c.box[1] - c.box[3], 0))
         if alt: all_ = [t for t in all_ if t.name[:1].lower() == last]
