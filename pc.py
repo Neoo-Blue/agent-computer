@@ -640,7 +640,7 @@ def other_kind(t, c, name):  # the file that is shown under this name is of anot
     kind = kind_of(clean(name).rsplit('.', 1)[1]); says = next((s for a, s in cells_of(t, c) if a == 'System.ItemTypeText'), ''); return says if kind and clean(says) not in ('', clean(kind)) else ''
 def the_file(app, w, n, name):  # Windows hides the endings: two files may be shown under one name, or the one that is there is of another kind. (the one that is meant, its number among those of that name). The column Type tells it where there is one; whatever that leaves open is asked, for the wrong file would be gone
     its, ending, stem = str(n.get('name') or ''), lambda s: re.search(r'\S\.\w{1,8}$', s), lambda s: clean(re.sub(r'(?<=\S)\.\w{1,8}$', '', s))
-    another = clean(its) != clean(name) and (not MAC or clean(its) != stem(name) if ending(name) else stem(its) != clean(name)) if n.get('role') in (*ROWS, 'cell') else ending(name) and ending(its) and same_words(its) != same_words(name)  # the Finder may hide an ending. Only an ending may be left away: "photos 2023" is not photos
+    another = clean(its) != clean(name) and (not MAC or clean(its) != stem(name) if ending(name) else stem(its) != clean(name)) if n.get('role') in (*ROWS, 'cell') or DRAGS[0] and n.get('role') != 'word' else ending(name) and ending(its) and same_words(its) != same_words(name)  # the Finder may hide an ending. Only an ending may be left away: "photos 2023" is not photos. And "Open box" is a button on the note about what was moved last, and not the folder box
     if another and a_file(w, name): raise Fail(f'there is no "{name}" in {app}, only "{its}". If that is the one, call it so', 'NOT_THERE')
     short_ = as_shown(clean(name))
     if not NAT or not short_ or n.get('role') not in ROWS or not n.get('ref_id') or clean(n.get('name')) != short_: return n, 0
@@ -2071,7 +2071,7 @@ FOLD_IDS = {'TogglePaneButton', 'PaneTogglePaneButton', 'MoreButton', 'OverflowB
 GROWN = {}  # windows that were made larger for the moment, and how they stood before
 def a_file(w, name):  # can NAME only be a file or a folder that this window shows? Of a folder only when the commands of that program are known, and this is none of them
     if WIN or short(w) not in getattr(H, 'FILES', ()) or ' > ' in name: return False
-    return bool(re.search(r'\S\.\w{1,8}$', name) or (k := map_of(key_of(w)).get('items')) and not {q := clean(name), q.rstrip('.\u2026')} & {*k, *ANSWERS})
+    return bool(DRAGS[0] or re.search(r'\S\.\w{1,8}$', name) or (k := map_of(key_of(w)).get('items')) and not {q := clean(name), q.rstrip('.\u2026')} & {*k, *ANSWERS})
 def files_drawn(w, t=None):  # where a file manager shows files and tells nothing of them, as Thunar does with its icons. None: it is no such one
     if WIN or short(w) not in getattr(H, 'FILES', ()) or a_dialog(w): return None
     t = t or E.tree(w['hwnd'], full=True); got = []; area = lambda b: b['width'] * b['height']
@@ -2090,6 +2090,7 @@ def file_on(w, name, seen, b, chosen=''):  # the file NAME among the words SEEN 
     return {**its[0][0], 'name': name, 'read': says(its[0]), 'box': around_all(its[0])}
 def word_of(w, seen, name): p = a_file(w, name) and files_drawn(w); return file_on(w, name, seen, p) if p else pick_word(seen, name)  # what is called NAME on the picture of this window
 ADDS = [False]  # while something is pressed that is to be chosen beside what is chosen already
+DRAGS = [False]  # while something is dragged by its name: in a file manager that is an entry, and so is what it is dragged onto
 def rolled(w, n):  # a list that says where each of its entries lies and goes to none of them on request, as in KDE: with the wheel over it. What the first turns move says how many more it takes. The entry, in sight as a whole; or None
     try: at = lambda: E.where(n['ref_id']); o, b = E.where(E.shelf(n['ref_id'])), at()
     except Fail: return None
@@ -4200,7 +4201,7 @@ def landing(g):  # where something is put down in a window when no place in it w
     if not q and not side and not any(c['role'] == 'cell' for c in lie): return mid  # GNOME's Files tells its files, but no list that holds them
     if q and q['role'] not in ('listbox', 'list', 'table', 'grid'): return int((l + e) / 2), int(u + (d - u) * .55)
     return next(((x, y) for fx, fy in sorted(((.5, .6), (.5, .8), (.6, .92), (.9, .92), (.9, .6), (.5, .4)), key=lambda f: bool(side) and f != (.5, .8)) for x, y in [(int(l + (e - l) * fx), int(u + (d - u) * fy))] if not any(into(c, x, y) for c in lie)), (int((l + e) / 2), int(u + (d - u) * .6)))
-def in_reach(w, n, p):  # something is taken where it can be seen: the name of a file may lie behind the list of folders, because the window is narrow and what is in it was pushed aside
+def in_reach(w, n, p, still=False):  # something is taken where it can be seen: the name of a file may lie behind the list of folders, because the window is narrow and what is in it was pushed aside. Or a note lies over it. STILL: nothing may be moved for it, for something is held just now
     ref = n.get('ref_id')
     if not NAT or not ref or E.hits(ref, *p) is not False: return p
     try: b = E.where(ref)
@@ -4208,14 +4209,14 @@ def in_reach(w, n, p):  # something is taken where it can be seen: the name of a
     o = w['bounds']; a, z = max(b['x'], o['x']) + 3, min(b['x'] + b['width'], o['x'] + o['width']) - 3; v = next((x for x in (int(a + (z - a) * k / 24) for k in range(25)) if E.hits(ref, x, p[1])), None) if z > a else None
     if v is None:  # a bar lies over the upper or the lower half of it
         x, y, c, t = seen_of(b, o); return p if WIN or c <= 0 or t <= 0 else next(((h, u) for k in (.2, .8, .06, .94) for u in [int(y + t * k)] for h in (p[0], int(x + c * .2), int(x + c * .8)) if E.hits(ref, h, u)), p)
-    if b['width'] > 8 * b['height']:
+    if b['width'] > 8 * b['height'] and not still:
         for way in (lambda: E.act(ref, 'back'), lambda: H.wheel(w['hwnd'], v + 6, p[1], -12, True)):  # many a list knows nothing of a wheel that turns sideways
             try: way(); H.settle(.08, .8); b = E.where(ref)
             except Fail: continue
             q = int(b['x'] + min(b['width'] / 2, 1.7 * b['height'])), int(b['y'] + b['height'] / 2)
             if E.hits(ref, *q): return q
         v = next((x for x in (int(a + (z - a) * k / 24) for k in range(25)) if E.hits(ref, x, q[1])), v)
-    return v + 8, p[1]
+    return next((x for x in (v + 8, v - 8) if E.hits(ref, x, p[1])), v), p[1]
 THROWN = re.compile(r'recycle bin|papierkorb|corbeille|papelera|cestino|lixeira|prullenbak|\u56de\u6536\u7ad9|\u3054\u307f\u7bb1|\ud734\uc9c0\ud1b5|\u043a\u043e\u0440\u0437\u0438\u043d|\btrash\b|wastebasket|poubelle|basura|\u5e9f\u7eb8\u7bd3|\u5783\u573e\u6876|\u30b4\u30df\u7bb1' + ('' if WIN else r'|\bbin\b'), re.I)  # a folder called bin is nothing of the kind, and on Windows nothing else has that name
 def carried_over(app, a, other, b, held=''):  # drag and drop: something by its name or place, onto something in the same window or in another program
     if MAC and (left := LAST_KEY[0] + .8 - time.time()) > 0: nap(left)  # the Finder sorts its list a moment after a new name
@@ -4254,13 +4255,25 @@ def carried_over(app, a, other, b, held=''):  # drag and drop: something by its 
             H.front(g['hwnd']); H.front(w['hwnd']); H.settle(.05, .8); w, p, n = place_of(app, a); g, q, m = goal(); H.front(w['hwnd'])
     n and n.get('ref_id') or beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y'])); which = 'right' if 'right' in held else 'left'  # a control is known by its name, only a place has to be read
     if WIN: H.carry(w['hwnd'], p, g['hwnd'], q, which, hold); return 'ok (with the real mouse)' + aside_
-    def along(): c = m and m.get('ref_id') and not m.get('hwnd') and E.now(m['ref_id']); r = c and c.get('name') == m.get('name') and 'offscreen' not in (c.get('states') or []) and c['bounds']; return (q[0] + int(r['x'] - m['bounds']['x']), q[1] + int(r['y'] - m['bounds']['y'])) if r and r['width'] else None
-    stood_ = stands(n) if n and n.get('ref_id') else None; had = {v['id'] for v in windows()}; H.carry(w['hwnd'], p, g['hwnd'], q, which, hold, along=along); end = time.time() + 2
-    if not stood_ or not m or 'ctrl' in hold or not {short(w), short(g)} <= set(getattr(H, 'FILES', ())) or not a_file(w, n['name']): return 'ok (with the real mouse)' + aside_
-    while not left_(n, stands(n), stood_) and there_are(had) <= had:  # what was moved is gone from its place when that is done
-        if time.time() > end: return f'ok (with the real mouse){aside_}, but "{n["name"]}" still stands where it was: look whether it has arrived'
+    def along():
+        c = m and m.get('ref_id') and not m.get('hwnd') and E.now(m['ref_id']); r = c and c.get('name') == m.get('name') and 'offscreen' not in (c.get('states') or []) and c['bounds']; s = r and r['width'] and (q[0] + int(r['x'] - m['bounds']['x']), q[1] + int(r['y'] - m['bounds']['y'])) or None
+        return in_reach(g, m, s, True) if s and not MAC else s  # GNOME's Files lays a note about the last move over the lowest entries, and that may come up just now
+    stood_ = stands(n) if m and n and n.get('ref_id') and n['role'] not in ('tab', 'column', 'button') and 'ctrl' not in hold and {short(w), short(g)} <= set(getattr(H, 'FILES', ())) else None; on = None
+    def names():
+        try: return [c['name'] for c in E.inside(on, 1.5, 900) if c['role'] in (*ROWS, 'cell') and c.get('name')] if on else []
+        except Fail: return []
+    try: on = stood_ and not MAC and (o := m['ref_id'] if g['hwnd'] == w['hwnd'] and m['role'] == n['role'] and m.get('ref_id') else next((c['ref_id'] for c in tree(w) if c.get('ref_id') and c['role'] == n['role'] and c.get('name') != n['name'] and abs(c['bounds']['x'] - n['bounds']['x']) < 3), None)) and E.shelf(n['ref_id'], o)  # the list it is taken from
+    except Fail: pass
+    was_ = names(); had = {v['id'] for v in windows()}; H.carry(w['hwnd'], p, g['hwnd'], q, which, hold, along=along); end = time.time() + 2
+    while stood_ and there_are(had) <= had:  # what was moved is gone from its place when that is done
+        now_ = stands(n); gone = not now_ or now_[0] != stood_[0] and (n['name'] not in was_ or not (l_ := names()) or has_left(n['name'], was_, l_))
+        if gone: break
+        if time.time() > end - 1.4 * (gone is None): return f'ok (with the real mouse){aside_}, but ' + (f'its list has moved on, and the place of "{n["name"]}" is out of sight' if gone is None else f'"{n["name"]}" still stands where it was') + ': look whether it has arrived'
         time.sleep(.03)
     return 'ok (with the real mouse)' + aside_
+def has_left(name, was, now):  # is NAME gone from its place in a list? WAS and NOW: the names in it as they follow each other. A list may take an element again for another file, so the neighbours have to tell: they stand side by side then. None: that place is out of sight
+    i = was.index(name); a, b = set(was[:i]), set(was[i + 1:]); s = ''.join('n' if x == name else 'ab'[x in b] for x in now if x == name or (x in a) != (x in b))
+    return 'bn' in s or 'na' in s if 'n' in s else 'ab' in s or None
 def dragged(app, points):  # drag APP X,Y X,Y ..  drag APP FROM TO [ctrl]  drag APP FROM to APP2 [TO] [ctrl]
     a = [q if isinstance(q, str) else str(q) for q in points]; held = a.pop().lower() if len(a) > 2 and re.fullmatch(r'(ctrl|shift|alt|right)(\+(ctrl|shift|alt|right))*', a[-1].lower()) else ''
     g = window(a[a.index('to', 1) + 1] if 'to' in a[1:-1] else app) if NAT and a else {}
@@ -4273,7 +4286,9 @@ def dragged(app, points):  # drag APP X,Y X,Y ..  drag APP FROM TO [ctrl]  drag 
         by_own('dragging by name')
         i = a.index('to', 1) if 'to' in a[1:-1] else 0; other = a[i + 1] if i else ''; src, dst = (a[:i], a[i + 2:]) if i else (a[:1], a[1:])
         if len(src) != 1 or len(dst) > 1: raise Fail('pc drag APP FROM TO, or pc drag APP FROM to APP2 [TO]: names, or points X,Y; ctrl, shift, alt or right at the end')
-        return carried_over(app, src[0], other, dst[0] if dst else '', held)
+        DRAGS[0] = True
+        try: return carried_over(app, src[0], other, dst[0] if dst else '', held)
+        finally: DRAGS[0] = False
     points = a; w = pictured(app); p = [tuple(map(int, q.lstrip('+').split(','))) if re.fullmatch(POINT, q) else None for q in points]; b = w['bounds']
     if len(p) < 2 or None in p: raise Fail('pc drag APP X,Y X,Y ..: at least two points in the picture of the window; or names: pc drag APP FROM TO, pc drag APP FROM to APP2 [TO]')
     p = [point_in(w, a[0]), *[point_in(w, q, False) for q in a[1:]]]
@@ -4692,7 +4707,7 @@ def performed_(steps):
     kept(); print(f'all in {time.time() - t0:.1f} s'); return done
 def blank():  # the table of a lane that has just begun
     STEPPED[:] = ['', set(), 0]; BROUGHT.clear()
-    LAST_KEY[:] = [0, '', None]; CALLED[:] = [0, set()]; COMING[:] = [0, set()]; PENDING.clear(); WORD[:] = ['', (0, 0, 0, 0), 0]; ONCE.clear(); LOOKED_AT.clear(); LEFT.clear(); SENT[0] = False; FREE[0] = TIED[0] = 0; PROVEN[:] = [None, 0]; TIRED.clear(); USED.clear(); MEANT.clear(); GROWN.clear(); PICKED.clear(); DIARY.clear(); TRAIL.clear(); TAKEN.clear(); IN_PY[0] = False; PLAYING[0] = FIRST_ONE[0] = True; ADDS[0] = False; SLID[:] = None, 0
+    LAST_KEY[:] = [0, '', None]; CALLED[:] = [0, set()]; COMING[:] = [0, set()]; PENDING.clear(); WORD[:] = ['', (0, 0, 0, 0), 0]; ONCE.clear(); LOOKED_AT.clear(); LEFT.clear(); SENT[0] = False; FREE[0] = TIED[0] = 0; PROVEN[:] = [None, 0]; TIRED.clear(); USED.clear(); MEANT.clear(); GROWN.clear(); PICKED.clear(); DIARY.clear(); TRAIL.clear(); TAKEN.clear(); IN_PY[0] = False; PLAYING[0] = FIRST_ONE[0] = True; ADDS[0] = DRAGS[0] = False; SLID[:] = None, 0
     if NAT: E.SAFE[0] = False
 def rowed(t):  # what stands inside an entry of a list or a table belongs to it: one line with all its columns
     out = []; i = 0; ROWS = ('option', 'listitem', 'row', 'treeitem')
@@ -7202,7 +7217,7 @@ def start(text=None):
     with L.MAIN: code = once(a, text.decode('utf-8-sig', 'replace') if isinstance(text, bytes) else text)
     if NAT and a and a[0] not in ('update', 'agent', 'agents', 'sleep'): wake_one()
     written_down(); sys.stdout.flush(); sys.stderr.flush(); sys.exit(code) if not NAT else os._exit(code)
-L.KEEP += [HINT, BROWSE_, TWICE, DIARY, TRAIL, TAKEN, LED, NAGGED, UNFOLDED, SHOT, IN_PY, SEEN, EVERY, FREE, TIED, PLAYING, LAST_KEY, CALLED, COMING, PENDING, WORD, ONCE, SENT, LEFT, LOOKED_AT, FIRST_ONE, GROWN, PICKED, MEANT, USED, PROVEN, TIRED, OPENED, TABS, CHOSEN, SHOWN, STEPPED, BROUGHT, ADDS, SLID, *([H.LAST, H.PROVEN, E.SAFE] if NAT else [])]  # what belongs to one who works, and not to all
+L.KEEP += [HINT, BROWSE_, TWICE, DIARY, TRAIL, TAKEN, LED, NAGGED, UNFOLDED, SHOT, IN_PY, SEEN, EVERY, FREE, TIED, PLAYING, LAST_KEY, CALLED, COMING, PENDING, WORD, ONCE, SENT, LEFT, LOOKED_AT, FIRST_ONE, GROWN, PICKED, MEANT, USED, PROVEN, TIRED, OPENED, TABS, CHOSEN, SHOWN, STEPPED, BROUGHT, ADDS, DRAGS, SLID, *([H.LAST, H.PROVEN, E.SAFE] if NAT else [])]  # what belongs to one who works, and not to all
 def asked_there(f):  # does our own question lie there? Then it is waited for
     if H.title(f) != ASKS: return False
     def gone():

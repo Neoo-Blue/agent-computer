@@ -1324,6 +1324,14 @@ class Ends(Folder):  # GTK 4.14: its bar says that it goes further down than it 
         if ref == 'bar' and float(value) > s.most: s.noes += 1; raise Fail('that control cannot do this', 'ACTION_NOT_SUPPORTED')
 class Low(Folder):  # the list view of macOS 26: it goes on for nearly a row below the end of its bar
     def nodes(s): return [{**c, 'bounds': {**c['bounds'], 'height': 475}} if c['role'] == 'scrollbar' else c for c in super().nodes()]
+class Noted(Folder):  # GNOME's Files: a note about the last move lies over the lowest entries, with a button on it that is called after the folder. A file that is moved leaves the list, and its cell is taken again for the next one. LATE: the note comes up only while something is held
+    note = late = None
+    def lies(s, x, y): return bool(s.note) and s.note[0] <= x < s.note[0] + s.note[2] and s.note[1] <= y < s.note[1] + s.note[3]
+    def nodes(s): return [*super().nodes(), *([dict(ref_id='open', role='button', name='Open box', value=None, states=[], depth=1, aid=None, available_actions=['Click'], bounds=B(*s.note))] if s.note else [])]
+    def hits(s, ref, x, y, secs=1.0): return False if s.lies(x, y) else True if 0 <= x < 40 else None  # nobody can tell what lies in the empty part of a row
+    def carry(s, h, a, g, b, *o, along=None):
+        s.note = s.late or s.note; at = lambda y: next((c['name'] for c in s.rows() if c['bounds']['y'] <= y < c['bounds']['y'] + 30), None); one, (x, y) = at(a[1]), along and along() or b; to = 'the note' if s.lies(x, y) else at(y); s.did.append((one, to)); s.to(s.at + s.slides)
+        if to == 'box': s.names.remove(one)
 class Shifts(Folder):  # the Finder: after every move each of its elements stands for another file
     def rows(s): return [{**c, 'ref_id': f"c{(int(c['ref_id'][1:]) + s.moves) % 20}"} for c in super().rows()]
 class Goes(Cells):  # the same, but all are told, and one out of sight comes into sight on request
@@ -1410,6 +1418,15 @@ if not pc.WIN:
     hits_ = E.hits; E.hits = staticmethod(lambda *a: False); f.did.clear(); f.gone = None; r = step('click', 'crowd', 'f003.txt'); check('a click chooses a file, and never opens it', (r[:2], 'press' in f.did, 'select' in f.did), ('ok', False, True)); f.takes, f.chosen = False, None; r = step('click', 'crowd', 'f004.txt'); check('.. and when neither the mouse nor anything else has chosen it, that is said', (r[:4], 'is not chosen' in r, 'press' in f.did), ('STOP', True, False)); f.takes = True; f.did.clear(); r = [step('click', 'crowd', 'f004.txt', x)[:4] for x in ('ctrl', 'alt', 'middle')], [x for x in f.did if x in ('press', 'select')]; check('.. and with ctrl or alt held, or the middle button, it is not tried without the mouse', r, (['STOP'] * 3, [])); E.hits = staticmethod(hits_)
     f = folder([*files_[:10], 'box', *files_[10:]]); f.slides = 60; r = step('drag', 'crowd', 'f003.txt', 'box'); check('a list slides on by itself while something is held near its edge: it is let go on the folder, where that is by then', (r[:2], [x for x in f.did if isinstance(x, tuple)]), ('ok', [('f003.txt', 'box')]))
     f.slides, f.lets = 0, False; f.did.clear(); r = step('drag', 'crowd', 'f005.txt', 'box'); check('.. and when the file still stands where it was afterwards, that is said', (r[:2], '"f005.txt" still stands where it was' in r, [x for x in f.did if isinstance(x, tuple)]), ('ok', True, [('f005.txt', 'box')]))
+    if not pc.MAC:
+        def noted(names, at=0, known=True, slides=0, **k):  # what was dragged where, and what is said of it
+            f = folder(names, Noted(names)); f.slides = slides; [setattr(f, a, b) for a, b in k.items()]; f.to(at); H.carry, E.hits = staticmethod(f.carry), staticmethod(f.hits); known or pc.store(pc.MAPS / 'nautilus.json', {}); r = step('drag', 'crowd', 'f005.txt', 'box'); E.hits = staticmethod(hits_); return [x for x in f.did if isinstance(x, tuple)], r.split(' / ')[0].partition(', but ')[::2]
+        low_ = lambda: [*files_[:12], 'box', *files_[12:80]]; good = [('f005.txt', 'box')], ('ok (with the real mouse)', '')
+        check('a note lies over the folder and leaves only a strip of it free: it is let go there', noted(low_(), note=(8, 455, 700, 40)), good); check('.. also when the note comes up only while the file is held', noted(low_(), late=(8, 455, 872, 40)), good)
+        check('the folder is out of sight, and on that note is a button "Open box": that is not the folder', noted(['box', *files_[:60]], at=120, known=False, note=(300, 560, 200, 30)), good)
+        check('.. and when nothing of it is free, it is said that the file still stands where it was', noted(low_(), note=(0, 455, 880, 40)), ([('f005.txt', 'the note')], ('ok (with the real mouse)', '"f005.txt" still stands where it was: look whether it has arrived')))
+        check('the list has slid on, and the cell of the file is taken for another one: nobody can tell whether it has left, and that is said', noted(low_(), slides=600, note=(0, 455, 880, 40)), ([('f005.txt', 'the note')], ('ok (with the real mouse)', 'its list has moved on, and the place of "f005.txt" is out of sight: look whether it has arrived')))
+    check('whether a file has left a list is told by its neighbours', [pc.has_left('c', list(was), list(now)) for was, now in (('abcde', 'abde'), ('abcde', 'abcde'), ('abcde', 'de'), ('abcde', 'ab'), ('abcde', 'abdce'), ('a8b8c8d8', 'a8b8d8'), ('abcde', 'ae'), ('abcde', 'xabxdex'))], [True, False, None, None, True, True, True, True])
     def slips(times):  # its list moves just as it is clicked, so many times
         f = folder(files_); left = [times]
         def click(h, x, y, *a): left[0] -= 1; left[0] >= 0 and f.to(f.at + 90); f.chosen = next(c['ref_id'] for c in f.rows() if c['bounds']['y'] <= y < c['bounds']['y'] + 30)
