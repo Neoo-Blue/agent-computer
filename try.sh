@@ -7,5 +7,6 @@ echo "== the new core"; defaults write com.apple.dock autohide -bool false; kill
 echo "== the first job"; python first.py 1 | cut -c1-260 | head -150
 echo "== the field of a page"; lim 100 python -u webfield.py . 2>&1 | cut -c1-700
 echo "== what shortcuts do"; lim 120 python -u cmdprobe.py 2>&1 | cut -c1-300
+echo "== cmd+delete"; lim 120 python -u delprobe.py 2>&1 | cut -c1-700
 echo "== opening by a path"; killall TextEdit; sleep 1; lim 150 python -u openprobe.py 2>&1 | cut -c1-900
 for t in world asks; do one test_$t 200; grep -iE "wrong|not right|FAIL|expected" log.txt | head -30 | cut -c1-400; grep -v "^ok" log.txt | head -60 | cut -c1-300; done
