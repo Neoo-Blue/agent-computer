@@ -123,7 +123,7 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
         use = _useful(n); p = up if n['role'] in ('switch', 'button', 'checkbox') and n['name'] else None
         while p is not None and (out[p]['role'], out[p]['name']) != (n['role'], n['name']): p = out[p]['up']
         if (use or everything or n['value'] or n['name'] or n['role'] == 'window') and p is None and keep(n):  # the switch in a line of that name, which is a switch itself: one thing
-            [n.pop(k, None) for k in ('ifs', 'n', 'by')]; n.update(ref_id=_ref(n.pop('own', e), h) if use else None, depth=depth, up=up); out.append(_finish(n, full)); up, depth = len(out) - 1, depth + 1
+            [n.pop(k, None) for k in ('ifs', 'n', 'by')]; n.update(ref_id=_ref(n.pop('own', e), h) if use or full and n['role'] == 'scrollbar' else None, depth=depth, up=up); out.append(_finish(n, full)); up, depth = len(out) - 1, depth + 1
         stack += [(k, depth, up) for k in reversed(under.get(e, ()))]
     return out
 def _called(n, got):  # Audacity 2.4 says of a field that the words one row higher belong to it. What stands neither in its row nor in its column is not its name: then the words right before it are
@@ -327,6 +327,10 @@ def inside(ref_id, secs=1.0, most=80):  # what lies in a control: the line to ty
     try: r = asked(lambda: _walk([e], h, max(most, 200), time.monotonic() + secs, everything=True, menus=True))
     except Eyes: return []
     return [n for n in r if not n['ref_id'] or n['ref_id'].element != e][:most]
+def shelf(ref_id):  # what holds a control: the list of a file
+    e, h = _find(ref_id)
+    try: p = asked(S.parent, e); return _ref(p, h) if p else None
+    except Eyes: return None
 def entries(ref_id, secs=2.0):  # all the entries of a drop-down list, open or not and however many. Each can be pressed as it is, also far out of sight
     e, h = _find(ref_id); end = time.monotonic() + secs
     def work():

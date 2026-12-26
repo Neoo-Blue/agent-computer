@@ -1,5 +1,5 @@
 # What everybody does at a computer all day, each of it once, with a program of its own, the File Explorer, the editor of Windows and a page in pc's own browser, and what counts is what truly happened there.
-#   python test/basics.py [mouse keys controls drops files windows starts lists pages reading system words]     Word is used where it is installed. On Linux: files windows pages reading system as far as they are the same there, and the window is test/window_gtk.py
+#   python test/basics.py [mouse keys controls drops files crowd windows starts lists pages reading system words]     Word is used where it is installed. On Linux: files windows pages reading system as far as they are the same there, and the window is test/window_gtk.py
 import json, os, pathlib, re, shutil, subprocess, sys, tempfile, time; sys.stdout.reconfigure(encoding='utf-8')
 WIN = sys.platform == 'win32'; WAYLAND = os.environ.get('XDG_SESSION_TYPE') == 'wayland'; HERE = pathlib.Path(__file__).resolve().parent; PC = pathlib.Path(os.environ.get('PC') or pathlib.Path.home() / ('.pc/bin/pc.exe' if WIN else '.pc/bin/pc')); D = pathlib.Path(tempfile.mkdtemp(prefix='pcbasics-')); import atexit, shutil; atexit.register(shutil.rmtree, D, True); bad = []; times = {}
 def pc(*a, text=None, secs=90): r = subprocess.run([str(PC), *map(str, a)], input=text, capture_output=True, encoding='utf-8', errors='replace', timeout=secs); return (r.stdout + r.stderr).strip()
@@ -85,6 +85,11 @@ l = min(n["bounds"]["x"] for n in q); t = min(n["bounds"]["y"] for n in q); r = 
     pc('place', 'pasted', 'left'); pc('click', FOLDER, 'beta.txt'); r = pc('drag', FOLDER, 'beta.txt', 'to', 'pasted'); check('a file dragged from one window to another', until(lambda: (f / 'pasted/beta.txt').exists()), r)
     pc('web', text=f'''new_tab("data:text/html,<title>dropzone page</title><body style='margin:0'><div id=z ondragover='event.preventDefault()' ondrop='event.preventDefault();document.title=%22got %22+[...event.dataTransfer.files].map(f=>f.name)' style='height:90vh;background:khaki;font:40px sans-serif'>Drop files here</div>"); wait_for_load()'''); r = pc('drag', FOLDER, 'delta.txt', 'to', 'dropzone page', 'Drop files here'); check('a file dragged onto a page', until(lambda: 'got delta.txt' in pc('see'), 5), r); pc('web', text='close_tab()')
     r = pc('drag', FOLDER, 'delta.txt', 'to', 'notepad') if 0 else ''; pc('close', 'pasted'); pc('close', FOLDER)
+def crowd():  # a folder with 300 files, of which its window shows some twenty. Many a file manager tells only of those, and one of none at all
+    f = D / 'pcbasicscrowd'; shutil.rmtree(f, True); (f / 'box').mkdir(parents=True); [(f / f'f{i:03}.txt').write_text(str(i)) for i in range(300)]; W = f.name; pc('open', f); until(lambda: W in pc('see'), 6); inside = lambda: sorted(x.name for x in (f / 'box').iterdir())
+    for n, what in (('f250.txt', 'a file far down in a folder of 300 is chosen by its name'), ('f007.txt', 'and one at its beginning')): t = time.time(); r = pc('click', W, n); s = time.time() - t; r += pc('key', W, 'ctrl+c'); q = pc('clip'); check(f'{what} ({s:.1f} s)', n in q and q.count('.txt') == 1, (r, q))
+    r = pc('drag', W, 'f250.txt', 'box'); check('one that is never in sight together with a folder: carried or refused, but never another one', until(lambda: inside() == ['f250.txt']) or not inside() and 'nothing was carried' in r, (r, inside()))
+    r = pc('drag', W, 'f003.txt', 'box'); check('and one that is', until(lambda: 'f003.txt' in inside() and not (f / 'f003.txt').exists()), (r, inside())); r = pc('click', W, 'f777.txt', secs=40); check('of one that is not there it is said', 'nothing called' in r, r); pc('close', W)
 def windows():
     r = pc('place', A, 'max'); check('as large as the screen', is_('state', 'Maximized'), r); r = pc('place', A, 'restore'); check('and as it was', is_('state', 'Normal'), r); r = pc('place', A, 'min'); check('down to the taskbar', until(lambda: f'{A}  (put away)' in pc('see')) if WAYLAND else is_('state', 'Minimized'), r); r = pc('place', A, 'restore'); check('and back', is_('state', 'Normal'), (r, state()['state'])); r = pc('place', A, '10,10,40,60'); a = state()['at']; check('to a place of its own', until(lambda: json.loads(pc('py', text=f'import json; print(json.dumps([v["bounds"] for v in see() if v["title"] == "{A}"][0]))'))['x'] in range(120, 260)) if WAYLAND else until(lambda: (b := state()['at'])[0] > 0 and b[2] < 2000), (r, a))
     r = pc('py', text=f'''w = [v for v in see() if v["title"] == "{A}"][0]["bounds"]; drag("{A}", (w["width"] // 2, 14), (w["width"] // 2 + 60, 74)); v = [v for v in see() if v["title"] == "{A}"][0]["bounds"]; print("moved", v["x"] - w["x"], v["y"] - w["y"])
@@ -133,7 +138,7 @@ def words():
 if __name__ == '__main__':
     own = begin(); t0 = time.time()
     try:
-        for n in sys.argv[1:] or (['controls', 'mouse', 'keys', 'drops', 'files', 'windows', 'starts', 'lists', 'pages', 'reading', 'system', 'words'] if WIN else ['controls', 'mouse', 'keys', 'drops', 'files', 'windows', 'pages', 'system']):
+        for n in sys.argv[1:] or (['controls', 'mouse', 'keys', 'drops', 'files', 'windows', 'starts', 'lists', 'pages', 'reading', 'system', 'words'] if WIN else ['controls', 'mouse', 'keys', 'drops', 'files', 'crowd', 'windows', 'pages', 'system']):
             print(f'== {n}', flush=True); t = time.time()
             try: globals()[n]()
             except Exception as e: check(f'{n}: {type(e).__name__}: {e}', False)

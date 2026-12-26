@@ -8,7 +8,7 @@ jobs:
       matrix:
         include:
           - { part: window, run: "basics controls mouse keys drops windows system", apt: "" }
-          - { part: files, run: "basics files pages", apt: "" }
+          - { part: files, run: "basics files crowd pages", apt: "" }
           - { part: jobs, run: "jobs Kate Gnumeric Inkscape", apt: "inkscape" }
           - { part: jobs2, run: "jobs GIMP Audacity Geany", apt: "gimp audacity geany" }
           - { part: saves, run: "saves gimp inkscape gnumeric kate mousepad okular", apt: "gimp inkscape" }

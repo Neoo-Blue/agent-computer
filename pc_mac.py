@@ -704,7 +704,7 @@ def thing(x):  # an address, or what lies on the disk. None: an option, or a wor
     f = os.path.abspath(os.path.expanduser(x)); return f if os.path.exists(f) else None
 SAID = {}  # a program that was started here by its file -> (the file with its words, itself)
 def run(a):  # its number. The first of what it says is kept, to tell why it has ended. Not through a line to pc itself: that would break when pc goes to sleep, and take the program along
-    f = os.path.join(tempfile.gettempdir(), f'pc-said-{time.time_ns()}'); ear = subprocess.Popen(['sh', '-c', 'umask 77; head -c 20000 >"$0"; exec cat >/dev/null', f], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    f = os.path.join(tempfile.gettempdir(), f'pc-said-{time.time_ns()}'); ear = subprocess.Popen(['sh', '-c', 'umask 77; head -c 20000 >"$0"; cat >/dev/null; sleep 60; rm -f "$0"', f], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     try: p = subprocess.Popen(a, stdin=subprocess.DEVNULL, stdout=ear.stdin, stderr=ear.stdin, start_new_session=True, close_fds=True)
     finally: ear.stdin.close()
     SAID[p.pid] = f, p; return p.pid
