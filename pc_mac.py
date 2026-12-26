@@ -1091,7 +1091,7 @@ def act(e, what, value=None):  # False: that control cannot do this
             for x in (int(n) if n == int(n) and isinstance(v[2], int) else n, value):  # Chromium says yes to a number, and only takes the word for it
                 put(e, 'AXValue', x); end = time.monotonic() + .25
                 while time.monotonic() < end:
-                    if isinstance(q := get(e, 'AXValue'), (int, float)) and (abs(q - n) < 1e-6 or role == 'AXScrollBar' and q != v[2] and abs(q - n) < .02): return True  # a list stops at whole points
+                    if isinstance(q := get(e, 'AXValue'), (int, float)) and (abs(q - n) < 1e-6 or role == 'AXScrollBar' and q != v[2] and abs(q - n) < .02): time.sleep(BAR if role == 'AXScrollBar' else 0); return True  # a list stops at whole points
                     time.sleep(.01)
             return get(e, 'AXValue') != v[2] or stepped(e, n)  # it only stops at certain places, or takes nothing but steps
         if role in ('AXTextArea', 'AXTextField', 'AXComboBox') and not truly_has(e, 'AXDOMIdentifier'):  # of macOS itself
@@ -1168,6 +1168,7 @@ def one_of_several(h, x, y):  # in the Finder: is something chosen already at th
         if got(e, 'AXSelected') is True: return True
         e = got(e, 'AXParent')
     return False
+BAR = .05  # s. When a bar is moved, the Finder of macOS 26 lays its files out anew. Whoever asks at once what is there gets an answer, but then a click on a file now and then chooses nothing: 2 of 13, and none of 42 after a pause of .03 s and more
 def reveal(e):  # what lies outside of the part that can be seen: the bars of all that it lies in are moved until it can. How far it goes with the bar shows only when it is moved
     done = False; u = e
     for _ in range(25):
@@ -1182,8 +1183,10 @@ def reveal(e):  # what lies outside of the part that can be seen: the bars of al
                 v = get(bar, 'AXValue') if isinstance(bar, El) else None
                 if not isinstance(v, (int, float)): return done
                 t = v + (.25 if v < .5 else -.25)
-                if not put(bar, 'AXValue', float(t)) or not (c := box(e)) or abs(b[i] - c[i]) < 2: return done
-                far = c[i] + c[2 + i] / 2 - at_[i] - size[i] / 2; done = put(bar, 'AXValue', float(min(1, max(0, t + far * (t - v) / (b[i] - c[i])))))
+                if not put(bar, 'AXValue', float(t)): return done
+                time.sleep(BAR); c = box(e)
+                if not c or abs(b[i] - c[i]) < 2: put(bar, 'AXValue', float(v)); time.sleep(BAR); return False  # it does not move along, so it is told of and no longer there: back
+                far = c[i] + c[2 + i] / 2 - at_[i] - size[i] / 2; done = put(bar, 'AXValue', float(min(1, max(0, t + far * (t - v) / (b[i] - c[i]))))); time.sleep(BAR)
         if role in ('AXWindow', 'AXSheet'): break
     return done
 def insert(e, words): return False  # see corrects(): what is put in from outside freezes the program at the next Cmd+S

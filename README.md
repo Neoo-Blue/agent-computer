@@ -45,7 +45,7 @@ There is nothing to learn: the agent reads [its guide](skill/SKILL.md) by itself
 - **It writes** the folder `.pc` into your user folder, its guide into the folders where your agents look for guides, and one entry into your user `PATH`. On Mac and Linux the command lies in `~/.local/bin`, and the start files of your shell get a line for the `PATH` if they need one. You can read [install.ps1](install.ps1) or [install.sh](install.sh) first.
 - **It updates itself** once a day, while nobody is using it. `pc update` does it now, `pc update off` stops it.
 - **Nothing starts with the computer.** After a call `pc` waits in the background, and ends after half an hour without work.
-- **To remove it:** `pc admin off` if you had turned that on, then `pc agents off` and `pc sleep`. Close the browser window that `pc` has opened, and delete the folder `.pc` and the entry in `PATH`. On Mac and Linux also delete `~/.local/bin/pc` and the line that ends in `# for pc` in the start files of your shell. Versions up to 0.2.1 also made a folder `.agent-desktop`.
+- **To remove it:** `pc admin off` if you had turned that on, then `pc agents off` and `pc sleep`. Close the browser window that `pc` has opened, and delete the folder `.pc` and the entry in `PATH`. On Mac and Linux also delete `~/.local/bin/pc` and the line that ends in `# for pc` in the start files of your shell, and on KDE Plasma `~/.local/share/applications/agent-computer-*.desktop`, which gives `pc` its right to the mouse, the keys and pictures there. Versions up to 0.2.1 also made a folder `.agent-desktop`.
 
 ## Works with your agent
 
