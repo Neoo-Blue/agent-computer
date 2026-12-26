@@ -17,11 +17,11 @@ def up(e, n=14):
     return out
 def down(e, d=0): return [' ' * d + of(e)] + ([x for k in S.all_in(e) for x in down(k, d + 1)] if d < 7 else [])
 d = pathlib.Path('/tmp/gnfar') / 'far'; (d / 'box').mkdir(parents=True); LONG = 'Minutes of the meeting in March 2026.txt'; [(d / n).write_text(n) for n in (*(f'f{i:03}.txt' for i in range(300)), LONG)]; quiet('open', str(d)); time.sleep(1.2); w = pc.window('far'); h = w['hwnd']; o = w['bounds']; print('window', o, 'shift', S.shift(h), 'kit', S.kit(h), 'tops', *(of(t) for t in S.tops(h)))
-said = [0]; hits_ = E.hits
+said = [0]; hits_ = E.hits; out = lambda *a, **k: print(*a, file=sys.__stdout__, flush=True, **k)
 def hits(ref, x, y, *a):
     r = hits_(ref, x, y, *a)
     if r is False and said[0] < 1:
-        said[0] += 1; e = ref.element; u = S.under(x, y); print('  FALSE at', (x, y), 'for', of(e), 'window there', u, 'ours', h, 'pid', S.pid(u) if u else None, S.pid(h)); print('  named, and up:', *up(S.at(x, y, h)), sep='\n      '); print('  the file, and up:', *up(e), sep='\n      '); print('  the file, and down:', *down(e), sep='\n      ', flush=True)
+        said[0] += 1; e = ref.element; u = S.under(x, y); out('  FALSE at', (x, y), 'for', of(e), 'window there', u, 'ours', h, 'pid', S.pid(u) if u else None, S.pid(h)); out('  named, and up:', *up(S.at(x, y, h)), sep='\n      '); out('  the file, and up:', *up(e), sep='\n      '); out('  the file, and down:', *down(e), sep='\n      ')
     return r
 E.hits = hits
 for n in ('f250.txt', 'f007.txt', LONG, 'f120.txt', 'f299.txt', 'f004.txt', 'f061.txt', 'f200.txt'):
