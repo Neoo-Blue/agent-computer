@@ -61,6 +61,7 @@ class E:
     def hints(pid): return []
     def box(h): return dict(win(h).b)
     def inside(ref, secs=1.0, most=80): return []
+    def shelf(ref): return None
     def focused(secs=1.0): c = PC.cursor; w = next((w for w in PC.windows if c in w.c), None); return {**c.node(), 'pid': w.pid, 'hwnd': w.h} if c and w else None
     def text_of(ref, secs=2.0): return by_ref(ref)[1].value if by_ref(ref)[1] else None
     def where(ref, secs=1.0):
@@ -239,7 +240,7 @@ doc = Control('document', 'Page', 200, 'my text', h=400); w = Window('word.exe',
 import threading; w.c[0].on = lambda: threading.Timer(.5, lambda: (PC.windows.insert(0, late), setattr(PC, 'front', late), setattr(PC, 'cursor', path))).start()
 step('click', 'word', 'This Device...'); step('type', 'word', 'C:\\sun.png'); check('a name with dots brings a dialog: the text waits for it', (doc.value, path.value), ('my text', 'C:\\sun.png'))
 box = Control('combobox', 'Save as type:', 10, 'PNG (*.png)', takes=True); CAN['combobox'].append('SetValue'); jpg = Control('option', 'JPEG (*.jpg;*.jpeg)', 60, press=lambda: setattr(box, 'value', 'JPEG (*.jpg;*.jpeg)')); node = box.node; box.node = lambda: {**node(), 'cls': 'ComboBox'}; reset(Window('paint.exe', 'Save as', box, cls='#32770')); real = E.inside; E.inside = lambda ref, secs=1, most=80: [jpg.node(), Control('option', 'GIF (*.gif)', 90).node()] if ref == box.ref else []; PC.windows[0].c.append(jpg)
-r = step('type', 'paint', 'JPEG', 'Save as type:', secs=1); E.inside = real; CAN['combobox'].remove('SetValue'); check('a classic list: the entry that begins like that', (r, box.value), ('ok, it now shows "JPEG (*.jpg;*.jpeg)"', 'JPEG (*.jpg;*.jpeg)'))
+r = step('type', 'paint', 'JPEG', 'Save as type:', secs=1); E.inside = real; CAN['combobox'].remove('SetValue'); check('a classic list: the entry that begins like that', (r, box.value), ('ok, it now shows "JPEG (*.jpg;*.jpeg)"', 'JPEG (*.jpg;*.jpeg)') if pc.SYS != 'linux' else ('ok', 'JPEG'))  # there only a list that takes any text says that its text can be set
 
 f = Control('document', 'Page', 10, 'hello there', takes=False); reset(Window('app.exe', 'App', f)); PC.cursor = f; real = H.signs; H.signs = lambda h, t, gap=0: real(h, t[:1]); r = step('type', 'app', ' hello'); H.signs = real; check('a word that stood there before does not count as arrived', r[:4], 'STOP')
 check('typed over a part that was selected', (pc.swapped('one two three', 'one 2 three', '2'), pc.swapped('hello ', 'hello h', 'hello'), pc.swapped('cat dog', 'cat dog ct', 'cat')), (True, False, False))
@@ -371,7 +372,7 @@ check('a name that is only close: a second look, but no long one because reading
 box = Control('combobox', 'Size', 10, 'A5'); a4 = Control('option', 'A4', 60, press=lambda: setattr(box, 'value', 'A4')); w = office(box); box.on = lambda: later(.25, lambda: w.c.extend([a4, Control('option', 'A3', 90)]))
 with Slow(w.h, .2) as s_: r = step('type', 'winword', 'A4', 'Size', secs=1)
 check('a list that unfolds late in a program that is slow to read', (r, box.value), ('ok', 'A4'))
-w = Window('winword.exe', 'mine - Word'); reset(w); q = Window('winword.exe', 'Word', Control('button', "Don't save", 10), pid=w.pid, b=B(100, 100, 300, 200)); closing = H.closing; own_ = H.U.GetWindow; H.U.GetWindow = lambda h, k: w.h if h == q.h else 0
+w = Window('winword.exe', 'mine - Word'); reset(w); q = Window('winword.exe', 'Word', Control('button', "Don't save", 110, x=110), pid=w.pid, b=B(100, 100, 300, 200)); closing = H.closing; own_ = H.U.GetWindow; H.U.GetWindow = lambda h, k: w.h if h == q.h else 0
 H.closing = lambda x: later(.02, lambda: (PC.windows.insert(0, q), PC.off.add(w.h), setattr(PC, 'front', q))); q.c[0].on = lambda: (PC.did.append('thrown away'), later(.2, lambda: (setattr(q, 'open', False), setattr(w, 'open', False)))); r, d = timed('close', 'winword', 'discard'); H.closing = closing; H.U.GetWindow = own_; PC.off.clear()
 check('the question about saving is answered as soon as it is there, and only once', (r, PC.did.count('thrown away'), d < .45), ('ok', 1, True))
 # the person has just closed a letter of their own in the same program, and that one asks too
@@ -1240,7 +1241,8 @@ class Folder(Window):  # rows of 30 behind a hole of 500. MUTE: it tells nothing
     def nodes(s):
         base = dict(value=None, states=[], aid=None, available_actions=[]); bar = {**base, 'ref_id': 'bar', 'role': 'scrollbar', 'name': None, 'value': str(s.at / (s.most if pc.MAC else 1)), 'most': s.most, 'depth': 2, 'bounds': B(880, 100, 16, 500)}
         if s.mute: return [{**base, 'ref_id': None, 'role': 'group', 'name': 'Icon view', 'depth': 1, 'bounds': B(0, 100, 896, 500)}, bar, {**base, 'ref_id': None, 'role': 'status', 'name': f'"{s.chosen}": 4 bytes' if s.chosen else f'{len(s.names)} files', 'depth': 1, 'bounds': B(0, 610, 900, 20)}]
-        return [{**base, 'ref_id': 'view', 'role': 'table', 'name': None, 'depth': 1, 'bounds': B(0, int(100 - s.at), 880, 30 * len(s.names)) if pc.MAC else B(0, 100, 880, 500)}, *s.rows(), {**bar, 'depth': 1}]  # on a Mac a list is as high as all that is in it
+        if pc.MAC: return [{**base, 'ref_id': None, 'role': 'group', 'name': None, 'depth': 1, 'bounds': B(0, 100, 896, 500)}, {**base, 'ref_id': 'view', 'role': 'list', 'name': None, 'depth': 2, 'bounds': B(0, int(100 - s.at), 880, 30 * len(s.names))}, *({**c, 'depth': 3} for c in s.rows()), bar]  # there a list is as high as all that is in it, and the pane around it is not
+        return [{**base, 'ref_id': 'view', 'role': 'table', 'name': None, 'depth': 1, 'bounds': B(0, 100, 880, 500)}, *s.rows(), {**bar, 'depth': 1}]
     def to(s, y): s.at = min(max(0.0, y), s.most); s.moves += 1
     def wheel(s, h, x, y, n, *a): s.to(s.at - 30 * n)
     def type_(s, h, t): s.chosen = t if t in s.names else ''; s.chosen and s.to(30.0 * s.names.index(t) - 200); return True

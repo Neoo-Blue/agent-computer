@@ -30,7 +30,7 @@ curl -fsSL https://github.com/Neoo-Blue/agent-computer/releases/latest/download/
 
 **On a Mac** the system wants two permissions from you, for the program your agent runs in, such as Terminal: *System Settings > Privacy & Security > Accessibility*, and *Screen & System Audio Recording*. Then run `pc sleep`, close that program completely and start it again. `pc check` says what is still missing, and for which program.
 
-**On Linux** `pc` works on X11, and on Wayland with GNOME, the desktop that Ubuntu, Debian and Fedora start with. GNOME needs a small extension for it, which the installer puts in place: sign out and in once afterwards. On another Wayland desktop, such as KDE Plasma, choose a session called "X11" at the login screen, if your system has one. Packages that are missing are named by the installer; it installs them itself only where no password is needed.
+**On Linux** `pc` works on X11, and on Wayland with GNOME, the desktop that Ubuntu, Debian and Fedora start with, and with KDE Plasma 6. GNOME needs a small extension for it, which the installer puts in place: sign out and in once afterwards. KDE needs only a small file, `~/.local/share/applications/agent-computer-*.desktop`, by which it lets the Python of `pc` use the mouse, the keys and pictures of the screen; delete the file to take that back. On another Wayland desktop choose a session called "X11" at the login screen, if your system has one. Packages that are missing are named by the installer; it installs them itself only where no password is needed.
 
 Then open a **new** terminal, start your agent there, and say what you want. An agent with a window of its own, such as the ChatGPT app, has to be closed completely and started again. For example:
 
@@ -188,7 +188,7 @@ An agent with `pc` can do on your computer what you can do. There is no sandbox 
 
 - **One mouse for two.** It uses your real mouse and keyboard, so you can hardly work at the same time. Pages in its own browser are the exception. What the agent has sent ahead stops as soon as you touch mouse or keyboard.
 - **Games are played, not mastered.** Fresh agents had 2048 and Breakout playing by themselves 55 to 60 seconds after the request, but did not master them.
-- **Out of reach:** a locked screen, the question that Windows itself asks before a program gets administrator rights, and Linux desktops on Wayland other than GNOME.
+- **Out of reach:** a locked screen, the question that Windows itself asks before a program gets administrator rights, and Linux desktops on Wayland other than GNOME and KDE Plasma 6.
 - **Other agents than Claude Code** get the guide, but nobody has measured them with it yet. Pictures as answers come only in Claude Code and through `pc mcp`; the others get a report and the path of the picture.
 - **Not signed:** Windows or a virus scanner may warn about `pc.exe` and some of the tools it brings.
 
@@ -205,7 +205,7 @@ An agent with `pc` can do on your computer what you can do. There is no sandbox 
 | **Windows 10** | Not tried yet. It uses the same parts, so please report what fails |
 | **Windows on ARM** | Not tried yet. The installer fetches the right tools for it |
 | **Mac** | New. GitHub installed it on macOS 15 and 26 with an Apple chip, and on macOS 15 with Intel. Nine jobs in programs of macOS were done there twice on each Mac, 53 of 54 right. Nobody has tried it yet on a Mac that is used every day. macOS wants two permissions from you: [Install](#install) |
-| **Linux** | New: desktops on **X11**, and **GNOME on Wayland**, tried with GNOME 42, 46 and 50. KDE Plasma and other desktops on Wayland do not work yet. GitHub installed it on Ubuntu 22.04, 24.04 and 26.04, Debian 13, Fedora, Arch and openSUSE, with a small X11 desktop, and wrote and saved a text there. Programs learned, whole jobs, and 52 files saved in 20 programs: all that was tried on test machines only ([numbers](docs/measured.md#linux-and-mac)), not yet on a computer that is used every day |
+| **Linux** | New: desktops on **X11**, **GNOME on Wayland**, tried with GNOME 42, 46 and 50, and **KDE Plasma 6 on Wayland**, tried with Plasma 6.6. Other desktops on Wayland do not work yet. GitHub installed it on Ubuntu 22.04, 24.04 and 26.04, Debian 13, Fedora, Arch and openSUSE, with a small X11 desktop, and wrote and saved a text there. Programs learned, whole jobs, and 52 files saved in 20 programs: all that was tried on test machines only ([numbers](docs/measured.md#linux-and-mac)), not yet on a computer that is used every day |
 
 <!-- platforms: end -->
 
