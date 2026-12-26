@@ -51,6 +51,8 @@ Paying, buying, deleting, sending and publishing, by the [rules](../README.md#sa
 - a page that is nothing but a question, such as a sign-in that asks whether a stranger may read what is yours
 - more words for what has been asked all along: into the trash, uninstall, order, subscribe, publish, also in German, French, Spanish, Italian and Chinese
 
+**What is only opened asks nothing**, even when such a word stands in its name: a tab ("Send / Receive"), a file or a folder (`payment 2026.xlsx`), a message in which somebody asks for something to be sent, a hit that explains how to delete something. An entry of a list that is called like an order still asks, whatever it says it is: "Delete", "Send to Anna", "Delete this conversation and all of its messages". So does every button, every entry of a menu, the delete key on such a file, and pulling it into the bin.
+
 It counts what is pressed, whichever way: by its name, by a place in the picture, with the return key beside a button that sends, with alt and a letter, with a letter alone in a question. A program that is too busy to say which buttons it has is read off its picture before a key goes down. The small programs for games press nothing of the kind, they end there. What you have said no to, or not answered, is not done; it is not asked again, and the job ends with what is ready.
 
 Move the mouse and it stops until you have let go. Esc in your agent, or ctrl+c, ends it.

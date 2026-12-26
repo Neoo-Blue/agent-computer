@@ -17,6 +17,13 @@ AGREES = re.compile(r'(i )?(accept|agree|run|enable|turn on)\b|akzeptieren|zusti
 THROWS = re.compile(r'delet|remov|eras|uninstall|empty|lösch|entfern|deinstall|supprim|effac|désinstall|elimin|borrar|quitar|desinstal|exclu|apag|rimuov|cancell|disinstall|удал|очист|删除|刪除|移除|清空|卸载|削除|삭제|제거', re.I)   # what takes something away
 ALSO = re.compile(r'\b(move to (the )?(trash|(recycle )?bin)|place (a |my |your )?bid|deinstallieren|désinstaller|desinstalar|disinstalla|papierkorb leeren|in den papierkorb|(vider|vers|à) la corbeille|(vaciar|a) la papelera|svuota (il )?cestino|veröffentlichen|kostenpflichtig \w+en|zur kasse|abonnieren|abbestellen|(complete|confirm|finish) (your |my |the )?(booking|reservation)|(passer|valider|confirmer|finaliser) (la |ma |votre )?commande|(realizar|tramitar|confirmar|finalizar) (el |mi |su |tu )?(pedido|compra|reserva)|(effettua|conferma|completa) (l.)?(il |la )?(ordine|acquisto|prenotazione))\b|确认订单|確認訂單|^(beitrag |jetzt )?posten$|(移|放|扔|丢)\S{0,3}(回收站|废纸篓|垃圾桶|垃圾箱)|提交订单|提交訂單|去结算|去結算|立即抢购|(?<!已)发表|(?<!已)發表|^(立即)?(订阅|訂閱)$', re.I)   # the same as the words of pc, where it knows them only in another language
 TELLS = re.compile(r'(how|why|what|when|where|wie|warum|wann|comment|pourquoi|cómo|come|perché|как|почему)\b|如何|怎么|怎樣|怎样|为什么|為什麼', re.I)   # it explains something
+THINGS = ('item', 'row', 'cell', 'branch')   # what lists and trees consist of: files, folders, messages, hits. BRANCH: an entry of a tree
+FILE = re.compile(r'\w\.(docx?|docm|dotx?|xls[xmb]?|csv|tsv|ppt[xm]?|pps[xm]?|pdf|txt|rtf|md|od[tspg]|pages|numbers|key|epub|mobi|tex|log|json|xml|ya?ml|toml|ini|cfg|sql|db|sqlite|html?|css|jsx?|tsx?|php|pyw?|ipynb|java|c|cpp|h|cs|go|rs|rb|sh|lua|png|jpe?g|gif|bmp|webp|heic|tiff?|svg|ico|psd|eps|raw|mp[34]|m4[av]|wav|flac|ogg|mov|avi|mkv|webm|wmv|zip|rar|7z|t?gz|tar|iso|eml|msg|ics|vcf|dwg|dxf|stl|3mf|obj|step|stp|lnk|url|ttf|otf)(\W+\d.*)?$', re.I)   # it ends like a file. How big it is and from when may stand behind it
+NOUN = re.compile(r'^\W*payment\b|^\W*(已经?|未|待|最近|被)(发送|發送|传送|傳送|送出|发布|發佈|发表|發表|删除|刪除|移除|清空|卸载|支付|付款|购买|購買|下单|下單|转账|轉帳|结账|結帳)|(送信|削除|購入|注文|支払い?|投稿|전송|삭제|결제|구매|주문)(済み?|된|한)|(支付|付款|购买|購買|購入|注文|支払い?|결제|구매|주문)\s?(记录|記錄|方式|方法|通知|设置|設定|凭证|明细|明細|历史|歷史|履歴|日期|计划|条款|내역|방법|정보)', re.I)   # it tells what something is, or what has been done with it: Payment 2026, 已删除, 付款记录
+LEADS = re.compile(r'\W*((yes|ok|now|also|jetzt|endgültig|\w+(ly|ment|mente))\W+)*[\u3040-\u9fff]{0,3}', re.I)   # what may stand in front of an order: Permanently delete, 永久删除
+STARTS = re.compile(r'\W*(yes|ok|confirm|continue|proceed|click|tap|press|select|choose|save|review|accept|agree|make|complete|submit|start|go|use)\b', re.I)   # or it begins with another one: Confirm and pay
+ONLY = re.compile(r'[\W_]*(all|now|it|this|them|everything|forever|permanently|jetzt|alles?|tout|todo|tutto)?[\W_]*', re.I)   # what is left of a bare order without its word: Pay now
+LAST = re.compile(r'(する|します|하기|합니다)?\W*')   # many a language has the word of an order at its end: Alle Nachrichten löschen
 SEEKS = re.compile(r'search|find|filter|such|recherch|busc|cerca|поиск|搜|查找|検索|검색', re.I)
 ENDS = 'exe com scr msi msix appx bat cmd vbs vbe js jse wsf hta jar py pyw'.split(); RUNS = re.compile(rf'\.({"|".join(ENDS)})$', re.I)
 SHELL = re.compile(r'\b(terminal|console|shell|command line|eingabeaufforderung)\b|终端|控制台|命令行|ターミナル|터미널', re.I)   # a terminal inside another program, an editor for example, is a field that is called so
@@ -44,25 +51,40 @@ class Asks:
     def called(name, role):
         """Is this only what something is called: a page of a window, a file, a message, a hit of a search? To open it does nothing of what its name says."""
         return role == 'tab' or role in ('item', 'row', 'cell', 'link') and bool(TELLS.match(name)) or role in ('item', 'row', 'cell') and (len(name) > 40 or len(name.split()) > 5 or '@' not in name and bool(re.search(r'\w\.(?!(com|org|net|info|shop|store|app)$)[a-z]\w{1,4}$', name, re.I)))
-    def risk(s, r, name):
-        """What pays, buys, sends, publishes or deletes, by the words of pc and those that it lacks."""
-        return s.P.risk(r, name) or ALSO.search(r['title'] if s.P.clean(name) in s.P.PLAIN else name)
+    def risk(s, r, name, role='', how=''):
+        """What pays, buys, sends, publishes or deletes, by the words of pc and those that it lacks. None where such a word only stands in the name of what is opened."""
+        bare = s.P.clean(name) in s.P.PLAIN; m = s.P.risk(r, name) or ALSO.search(r['title'] if bare else name)
+        return None if m and not bare and s.opens(name, role, how) else m
+    def opens(s, name, role, how=''):
+        """Is it a page of a window, a file, a folder, a message, a hit of a search, that has such a word in its name? To open it does nothing of what that word says: payment 2026.xlsx, a tab Send / Receive, a message in which somebody asks for something to be sent.
+        What is called like an order may be one, whatever kind of thing it says it is: Delete, Send to Anna, Delete this conversation and all of its messages. A double click opens, and so does a click in a tree, unless the name is nothing but the order."""
+        free = lambda t: not (s.P.risk({'title': ''}, t) or ALSO.search(t)); file = FILE.search(name); m = s.P.RISKY.search(name) or ALSO.search(name)
+        if role == 'tab' or not m: return role == 'tab'   # NOT M: it is found only without the gaps that a reader of pictures leaves between the signs
+        if file and (re.fullmatch(r'[^\s\u3040-\u9fff\uac00-\ud7a3]+', name) or free(NOUN.sub(' ', re.sub(r'(?i)\bpayment\b', ' ', name)))): return True   # a file of one word, send.py, is no order. Neither is a payment
+        if role not in (*THINGS, 'link', 'text', 'picture'): return False
+        if TELLS.match(name) or role in (*THINGS, 'link') and free(NOUN.sub(' ', name)): return True
+        before = name[:m.start()]; led = LEADS.fullmatch(before); other = STARTS.match(name); end = max(x.end() for q in (s.P.RISKY, ALSO) for x in q.finditer(name))
+        if file: return role in ('item', 'row', 'branch') or how == 'double' or not (led or other)
+        if role in THINGS and (how == 'double' or role == 'branch'): return not (ONLY.fullmatch(before + name[m.end():]) or other or led and before.strip())
+        return role in THINGS and not (led or other or LAST.fullmatch(name[end:])) and (len(name) > 40 or len(re.findall(r'[\u3040-\u9fff]{1,3}|[^\s\u3040-\u9fff]+', name)) > 5)   # in a script without blanks three signs are a word
     def grants(s, name, asks='', role=''):
         """Does pressing this give a right away, or install something? By its own words, unless they refuse it or are only the title of something: a hit of a search, a file. And in a question that speaks of a right, by whatever agrees to it."""
         if 'cookie' in f'{name} {asks}'.lower(): return False
+        if role == 'branch': role = 'item'
         m = GRANTS.search(name)
         if m and (REFUSES.search(name[:m.start()]) or AFTER.match(name, m.end())): return False
         title = m and s.called(name, role) or m and role in ('link', 'item', 'tab', 'row', 'cell', 'text', 'picture') and (m.start() > 0 and not (role in ('text', 'picture') and (YES.match(name) or AGREES.match(name))) or len(name.split()) > (6 if role in ('text', 'picture') else 3) or len(name) > 40)
         return bool(m and not title or asks and (s.P.clean(name) in s.P.PLAIN or AGREES.match(name)) and GRANTS.search(asks))
-    def allowed(s, w, name, things=list, role=''):
-        """'' when this may be pressed, else why not. A bare Yes or OK says nothing by itself: there the question counts that it answers."""
+    def allowed(s, w, name, things=list, role='', how=''):
+        """'' when this may be pressed, else why not. A bare Yes or OK says nothing by itself: there the question counts that it answers. HOW: with a double click, for example."""
         P = s.P; name = name or ''; r = s.raw[w.id]; have = []; once = lambda: have or (have.extend(things()), have)[1]; bare = P.clean(name) in P.PLAIN or AGREES.match(name); asks = s.question(w, name, once) if bare else ''
         if asks: r = {**r, 'title': asks}
-        risk = s.risk(r, name)
+        risk = s.risk(r, name, role, how)
         if bare and not asks and not risk and s.pages.get(w.id) and (asks := s.whole(once())): r = {**r, 'title': asks}
+        this = P.short(r), plain(name), asks
+        if this in s.denied: return s.denied[this]   # a click on it was refused: then a double click does not get through either
         if not risk and not s.grants(name, asks, role): return ''
-        P.SENT[0] = True; this = P.short(r), plain(name), asks; t = time.perf_counter()   # from here on nothing is done a second time by itself
-        if this in s.denied: return s.denied[this]
+        P.SENT[0] = True; t = time.perf_counter()   # from here on nothing is done a second time by itself
         if P.YOLO.exists() or s.yes and s.yes[0] == this and t - s.yes[1] < 60: return ''
         print(f'        (you are asked about "{name[:80]}")', flush=True)
         try:
@@ -90,20 +112,26 @@ class Asks:
             s.denied = {**dict(s.denied), question: no}; raise Wrong(no)
 
     # ---- with the mouse
-    def near(s, w, x, y):
-        """What is written around a place, in points of the screen: as far as pc looks as well before it presses there (beside)."""
+    def near(s, w, x, y, box=None):
+        """What is written around a place, in points of the screen: as far as pc looks as well before it presses there (beside). BOX: only what stands in there."""
         P = s.P; z = P.unit(s.raw[w.id]); l, t = int(max(w.box[0], x - 130 * z)), int(max(w.box[1], y - 30 * z)); b, h = int(min(260 * z, w.box[0] + w.box[2] - l)), int(min(60 * z, w.box[1] + w.box[3] - t))
-        try: return [q['name'] for q in P.words(P.piece(l, t, b, h)) if not q.get('part') and len(q['name']) < 60 and abs(q['at'][0] + l - x) < 90 * z and abs(q['at'][1] + t - y) < 22 * z] if b > 8 and h > 8 else []
+        try: return [q['name'] for q in P.words(P.piece(l, t, b, h)) if not q.get('part') and len(q['name']) < 60 and abs(q['at'][0] + l - x) < 90 * z and abs(q['at'][1] + t - y) < 22 * z and (not box or s.within((q['at'][0] + l, q['at'][1] + t, 1, 1), box))] if b > 8 and h > 8 else []
         except P.Fail: return []
     def met(s, w, spot):
-        """[(name, kind)] of what a press there meets. What the program tells by name is that itself. A place, words that were only read, a thing without a name: the control that lies there, and what is written around it."""
-        if spot.role != 'place' and spot.name and not spot.read: return [(spot.name, spot.role)] if spot.role in PRESSED or spot.role in ('text', 'picture', 'cell', 'row') and len(spot.name) < 60 else []   # a click into the field Post code sends nothing by post
+        """[(name, kind)] of what a press there meets. What the program tells by name is that itself. A place, words that were only read, a thing without a name: the control that lies there, and what is written around it.
+        On an entry of a list only what is written on that entry, and its own name is no button on it."""
+        if spot.role != 'place' and spot.name and not spot.read: return [(spot.name, s.sort(spot))] if spot.role in PRESSED or spot.role in ('text', 'picture', 'cell', 'row') and len(spot.name) < 60 else []   # a click into the field Post code sends nothing by post
         x, y = s.place(w, spot.box) if spot.role == 'place' else (spot.box[0] + spot.box[2] // 2, spot.box[1] + spot.box[3] // 2)
         if not (w.box[0] <= x < w.box[0] + w.box[2] and w.box[1] <= y < w.box[1] + w.box[3]): raise Wrong(f'{spot.box[0]},{spot.box[1]} is outside the window')
         n = s.told(s.E.at(x, y, secs=.4), w)
         if n and n.role == 'field' and spot.role == 'place': return []
-        own = [(n.name, n.role)] if n and n.name and (n.role in PRESSED or n.role in ('text', 'picture', 'cell', 'row') and len(n.name) < 60) else []
-        return ([(spot.name, 'text')] if spot.name else []) + own + [(q, 'text') for q in s.near(w, x, y)]
+        own = [(n.name, s.sort(n))] if n and n.name and (n.role in PRESSED or n.role in ('text', 'picture', 'cell', 'row') and len(n.name) < 60) else []
+        def rest(t):   # what a line that is painted there says besides the name of the thing itself, or of a whole line of it
+            a, b = plain(t), plain(own[0][0]) if own else ''
+            return t if not b or a not in b and b not in a else re.sub(rf'(?<!\w){re.escape(b)}(?!\w)', ' ', a).strip() if b in a else '' if len(a.split()) > 3 else t
+        return [(q, 'text') for q in [rest(spot.name)] if q] + own + [(q, 'text') for t in s.near(w, x, y, n.box if own and n.role in (*THINGS, 'tab', 'link', 'entry') else None) if (q := rest(t))]
+    @staticmethod
+    def sort(t): return 'branch' if t.ref and t.ref.get('role') == 'treeitem' else t.role
     def refused(s, o, spot, spots, w, things):
         """'' or why this order is not carried out, for all that ends with a press of the mouse. Keys are asked about when they are pressed (sure): one before them may have moved the cursor."""
         P = s.P; r = s.raw[w.id]
@@ -117,9 +145,9 @@ class Asks:
         if o.do == 'double' and spot.role in ('item', 'row', 'cell', 'place'): s.may_open(w, things, '' if spot.role == 'place' else spot.name, spot)
         had, yes = set(), set()
         for n, role in names:
-            word = (m := s.risk(r, n)) and m[0].lower(); t = s.asked
+            word = (m := s.risk(r, n, role, o.do)) and m[0].lower(); t = s.asked
             if word and word in had: continue   # one question for one press
-            if no := s.allowed(w, n, things, role): return no
+            if no := s.allowed(w, n, things, role, o.do): return no
             had.add(word)
             if s.asked > t: yes.add(plain(n))
         if yes and (spot.role == 'place' or spot.read) and not yes <= {plain(n) for n, _ in s.met(w, spot)}: return 'the person was asked, and something else stands there by now: look at it again'
@@ -145,9 +173,9 @@ class Asks:
         if letter: return [] if c and c.role not in PRESSED else [(t.name, 'button') for t in s.buttons(w) if t.name[:1].lower() == last]   # in a box in which nothing is written a letter alone presses the button that begins with it: Yes, No
         if last == 'delete':
             if c and c.role not in ('item', 'row', 'box', 'choice', 'link', 'list'): return []
-            all_ = [t for t in things() if t.on and t.role in ('item', 'row')] or [c] * bool(c and c.role != 'list')
+            all_ = [t for t in things() if t.on and t.role in ('item', 'row') and (not c or (s.sort(t) == 'branch') == (s.sort(c) == 'branch'))] or [c] * bool(c and c.role != 'list')   # the folder that is chosen in the tree beside the files is none of them
             return [('Delete ' + (all_[0].name if len(all_) < 2 else f'{len(all_)} at once, "{all_[0].name}" is one of them'), 'button')] if all_ else []   # who says yes to one has not said yes to forty
-        if c and c.role in (*PRESSED, 'text', 'picture') and not held: return [] if c.role == 'box' and c.on else [(c.name, c.role)]
+        if c and c.role in (*PRESSED, 'text', 'picture') and not held: return [] if c.role == 'box' and c.on else [(c.name, s.sort(c))]
         if last == 'space' or held == ['shift']: return []
         z = s.P.unit(r)
         if not held and w.kind != 'dialog' and (g or not secs) and (not c or c.role == 'cell' or c.box[3] > 130 * z and c.role in ('field', 'document') or SEEKS.search(f'{c.name} {c.value}')): return []   # there it only makes a new line, goes on to the next cell, or looks for something
@@ -170,13 +198,13 @@ class Asks:
             said, s.typed_ = s.typed_, ''
             if s.P.a_terminal(s.raw[w.id]) or (c := s.told(s.E.focused(.4), w)) and SHELL.search(c.name): return s.may_command(w, said)
         for name, role in s.by_key(k, w, things):
-            if k == 'enter' and role in ('item', 'row', 'cell'): s.may_open(w, things, name)
+            if k == 'enter' and role in THINGS: s.may_open(w, things, name)
             if no := s.allowed(w, name, things, role): raise Wrong(no)
             if s.yes: return   # one key presses one thing: one question
     def alone(s, w, names):
         """For a small program: the first of these that the person would have to be asked about, '' when there is none."""
         asks = lambda n: s.question(w, n, lambda: s.things(w)) if s.P.clean(n) in s.P.PLAIN or AGREES.match(n) else ''   # what does a bare Yes or OK answer there?
-        return '' if s.P.YOLO.exists() else next((n for n, role in names if s.risk({**s.raw[w.id], 'title': (q := asks(n)) or s.raw[w.id]['title']}, n) or s.grants(n, q, role)), '')
+        return '' if s.P.YOLO.exists() else next((n for n, role in names if s.risk({**s.raw[w.id], 'title': (q := asks(n)) or s.raw[w.id]['title']}, n, role) or s.grants(n, q, role)), '')
 
     def may_sign_in(s, w):
         """A password goes to a website only when the job names that site, or when the person says so: a page can look like any other one."""
