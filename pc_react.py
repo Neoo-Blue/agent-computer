@@ -1,0 +1,150 @@
+"""What has to go quicker than a model can think. Where something moves it writes a small program instead of single orders, and this runs it on every new picture of the screen, until it is
+replaced by a better one.
+
+  p = Program(text)          raises Unclear: which line, and what is not allowed in it
+  p.step(words)              runs it once. WORDS: what it can see and do, by name (Eyes.words). Names keep their value from one picture to the next
+  Eyes(size)                 things of a colour, things that move, with their speed: in the points of the picture that the model has seen
+
+The program is written by a model that has just read a screen full of other people's words. So it can do nothing but look at the picture and press what is offered to it: no import, no
+file, no attribute but the few that things and lists have, no loop without an end. No kind of game is known here."""
+import ast, math
+
+class Unclear(ValueError): pass
+class Halt(Exception):
+    """The program says itself that it is over."""
+
+HAS = {'x', 'y', 'w', 'h', 'vx', 'vy', 'n', 'left', 'right', 'top', 'bottom'}                                                     # what a thing tells of itself
+DOES = {'append', 'pop', 'extend', 'insert', 'remove', 'sort', 'reverse', 'index', 'count', 'clear', 'copy', 'add', 'discard', 'get', 'items', 'keys', 'values', 'setdefault', 'update'}   # what lists and tables can do
+NODES = (ast.Module, ast.Expr, ast.Assign, ast.AugAssign, ast.If, ast.For, ast.Break, ast.Continue, ast.Pass, ast.BoolOp, ast.And, ast.Or, ast.BinOp, ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow,
+         ast.UnaryOp, ast.USub, ast.UAdd, ast.Not, ast.Compare, ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Is, ast.IsNot, ast.In, ast.NotIn, ast.Call, ast.keyword, ast.IfExp, ast.Name, ast.Load, ast.Store,
+         ast.Constant, ast.Tuple, ast.List, ast.Dict, ast.Set, ast.Subscript, ast.Slice, ast.Attribute, ast.ListComp, ast.GeneratorExp, ast.comprehension, ast.Lambda, ast.arguments, ast.arg, ast.JoinedStr, ast.FormattedValue)
+def few(*a):
+    r = range(*a)
+    if len(r) > 2000: raise Halt('more than 2000 rounds in one picture')
+    return r
+def rounds():
+    for i in range(20000): yield i
+    raise Halt('a while that does not come to its end in one picture')
+class Bounded(ast.NodeTransformer):
+    """while X: becomes a loop with a last round, so that no program can hold up the hands for ever."""
+    def visit_While(s, n):
+        s.generic_visit(n); at = dict(lineno=n.lineno, col_offset=n.col_offset, end_lineno=n.lineno, end_col_offset=n.col_offset)
+        stop = ast.If(ast.UnaryOp(ast.Not(), n.test, **at), [ast.Break(**at)], [], **at)
+        return ast.For(ast.Name('round_', ast.Store(), **at), ast.Call(ast.Name('rounds', ast.Load(), **at), [], [], **at), [stop, *n.body], n.orelse, **at)
+PLAIN = dict(rounds=rounds, set=set, dict=dict, tuple=tuple, abs=abs, min=min, max=max, len=len, int=int, float=float, round=round, sorted=sorted, sum=sum, range=few, any=any, all=all, str=str, bool=bool, enumerate=enumerate, zip=zip, list=list, reversed=reversed,
+             sqrt=lambda v: math.sqrt(max(v, 0)), sin=math.sin, cos=math.cos, atan2=math.atan2, hypot=math.hypot, pi=math.pi, None_=None)
+
+def parts(text):
+    """The program, and what of it is done only once, at its beginning (once: ..)."""
+    first, rest, inside = [], [], False
+    for l in text.expandtabs(4).split('\n'):
+        bare = l.strip()
+        if inside and (not bare or l[:1] == ' '): first.append(l); rest.append(''); continue
+        inside = False
+        if bare.startswith('once:') and l[:1] != ' ':
+            more = bare[5:].strip(); inside = not more; first.append(more); rest.append(''); continue
+        first.append(''); rest.append(l)
+    body = [l for l in first if l.strip()]; cut = min((len(l) - len(l.lstrip()) for l in body if l[:1] == ' '), default=0)
+    return '\n'.join(l[cut:] if l[:1] == ' ' else l for l in first), '\n'.join(rest)
+
+class Program:
+    def __init__(s, text, words=()):
+        s.text = text; s.names = {}; s.fresh = True; s.offered = set(words) | set(PLAIN); a, b = parts(text)
+        s.first, s.body = s.made(a), s.made(b)
+        if not s.body.co_code or not b.strip(): raise Unclear('the program is empty')
+    def made(s, text):
+        try: tree = ast.parse(text)
+        except SyntaxError as e: raise Unclear(f'line {e.lineno}: {e.msg}: {(e.text or "").strip()[:80]}')
+        tree = Bounded().visit(tree); calls = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
+        for n in ast.walk(tree):
+            where = f'line {getattr(n, "lineno", "?")}: '
+            if not isinstance(n, NODES): raise Unclear(f'{where}{type(n).__name__.lower()} is not allowed')
+            if isinstance(n, ast.Name) and n.id.startswith('_'): raise Unclear(f'{where}no names with _')
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store) and n.id in s.offered: raise Unclear(f'{where}"{n.id}" is a word of the language, take another name')
+            if isinstance(n, ast.Attribute) and id(n) in calls and n.attr in DOES: continue
+            if isinstance(n, ast.Attribute) and (n.attr not in HAS or not isinstance(n.ctx, ast.Load)): raise Unclear(f'{where}things have no .{n.attr}, only ' + ', '.join(sorted(HAS)))
+            if isinstance(n, ast.Call) and not (isinstance(n.func, ast.Name) and n.func.id in s.offered or isinstance(n.func, ast.Attribute) and n.func.attr in DOES): raise Unclear(f'{where}there is no {ast.unparse(n.func)}()')
+            if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Pow) and not (isinstance(n.right, ast.Constant) and isinstance(n.right.value, (int, float)) and abs(n.right.value) <= 4): raise Unclear(f'{where}** only with a number up to 4 behind it')
+            if isinstance(n, ast.Constant) and isinstance(n.value, (bytes, complex)): raise Unclear(f'{where}only numbers and texts')
+            if isinstance(n, ast.FormattedValue) and n.format_spec and any(isinstance(x, ast.FormattedValue) for x in ast.walk(n.format_spec)): raise Unclear(f'{where}no formats that are worked out')
+        return compile(tree, '<react>', 'exec')
+    def step(s, words):
+        s.names.update(PLAIN, __builtins__={}, **words)   # one room for its own names and for what is offered: the offered ones cannot be written over (made)
+        try:
+            if s.fresh: s.fresh = False; exec(s.first, s.names)
+            exec(s.body, s.names)
+        except Halt: raise
+        except Exception as e:
+            line = next((t.tb_lineno for t in reversed(list(_frames(e.__traceback__))) if t.tb_frame.f_code.co_filename == '<react>'), 0); rows = s.text.split('\n')
+            raise Unclear(f'line {line}: {type(e).__name__}: {e}' + (f' in: {rows[line - 1].strip()[:90]}' if 0 < line <= len(rows) else ''))
+def _frames(t):
+    while t: yield t; t = t.tb_next
+
+class Spot:
+    """Something in the picture: its middle, its size, how quick it is (points a second)."""
+    __slots__ = ('x', 'y', 'w', 'h', 'vx', 'vy', 'n', 't')
+    def __init__(s, x, y, w, h, n, t=0): s.x, s.y, s.w, s.h, s.n, s.t = x, y, w, h, n, t; s.vx = s.vy = 0.0
+    left = property(lambda s: s.x - s.w / 2); right = property(lambda s: s.x + s.w / 2); top = property(lambda s: s.y - s.h / 2); bottom = property(lambda s: s.y + s.h / 2)
+    def __repr__(s): return f'({s.x:.0f},{s.y:.0f} {s.w:.0f}x{s.h:.0f} v {s.vx:.0f},{s.vy:.0f})'
+
+def within(p, colour, near):
+    """Which points have this colour, give or take NEAR. In bytes that run over at 255: one subtraction and one comparison for each, instead of a detour over larger numbers."""
+    import numpy as np
+    c = np.array(colour[:3], np.int16); low = np.clip(c - near, 0, 255); span = (np.clip(c + near, 0, 255) - low).astype(np.uint8); low = low.astype(np.uint8)
+    return ((p[..., 0] - low[0]) <= span[0]) & ((p[..., 1] - low[1]) <= span[1]) & ((p[..., 2] - low[2]) <= span[2])
+def pieces(mask, least=1):
+    """What hangs together in a picture of yes and no: [(x, y, w, h, points)], the largest first. Looked at in squares of 4 points, so that a line of a point's width does not fall apart."""
+    import numpy as np
+    H, W = mask.shape; h, w = -(-H // 4), -(-W // 4)
+    if (h * 4, w * 4) != (H, W): full = np.zeros((h * 4, w * 4), bool); full[:H, :W] = mask
+    else: full = np.ascontiguousarray(mask)
+    some = (full.view(np.uint32) != 0).reshape(h, 4, w).any(1); ys, xs = np.nonzero(some); out = []
+    if len(ys) > 5000: return []   # everything is of this colour: that is no thing but the ground
+    todo = set((ys * 65536 + xs).tolist())
+    while todo:
+        heap = [todo.pop()]; mine = list(heap)
+        while heap:
+            c = heap.pop()
+            for q in (c - 65536, c + 65536, c - 1, c + 1, c - 65537, c - 65535, c + 65535, c + 65537):
+                if q in todo: todo.remove(q); heap.append(q); mine.append(q)
+        y, x = [c >> 16 for c in mine], [c & 65535 for c in mine]; a, b, l, r = min(y) * 4, max(y) * 4 + 4, min(x) * 4, max(x) * 4 + 4
+        part = full[a:b, l:r]; n = int(np.count_nonzero(part)) if len(mine) * 16 >= .5 * part.size else int(sum(np.count_nonzero(full[v * 4:v * 4 + 4, u * 4:u * 4 + 4]) for v, u in zip(y, x)))
+        if n < least: continue
+        rows, cols = np.nonzero(part.any(1))[0], np.nonzero(part.any(0))[0]
+        out.append((l + (cols[0] + cols[-1] + 1) / 2, a + (rows[0] + rows[-1] + 1) / 2, float(cols[-1] - cols[0] + 1), float(rows[-1] - rows[0] + 1), n))
+    return sorted(out, key=lambda p: -p[4])
+
+class Eyes:
+    """What a program sees. All places are points of the picture that the model has seen; SCALE: so many of them is one point of the picture that is looked at, which may be a smaller one."""
+    def __init__(s, scale=1.0): s.scale = scale; s.now = s.then = None; s.t = s.before = 0.0; s.known = {}; s.asked = {}
+    def take(s, picture, t): s.then, s.before, s.now, s.t = s.now, s.t, picture, t; s.asked = {}
+    def cut(s, area):
+        H, W = s.now.shape[:2]
+        if not area: return 0, 0, W, H
+        l, t, r, b = (int(v / s.scale) for v in area); return max(0, min(l, W - 1)), max(0, min(t, H - 1)), max(1, min(r, W)), max(1, min(b, H))
+    def moved(s, key, found):
+        """How quick each of them is, by where the nearest one of the same kind was a moment ago."""
+        was = s.known.get(key, []); out = []; free = list(was)
+        for x, y, w, h, n in found:
+            q = Spot(x, y, w, h, n, s.t); near = min(free, key=lambda p: (p.x + p.vx * (s.t - p.t) - x) ** 2 + (p.y + p.vy * (s.t - p.t) - y) ** 2, default=None); dt = s.t - near.t if near else 0
+            if near and dt < .5 and math.hypot(near.x + near.vx * dt - x, near.y + near.vy * dt - y) < 60 + 3 * max(w, h):
+                free.remove(near)
+                if dt <= 0: q.vx, q.vy = near.vx, near.vy
+                else:
+                    vx, vy = (x - near.x) / dt, (y - near.y) / dt; turned = vx * near.vx < 0 or vy * near.vy < 0; k = 1 if turned or not (near.vx or near.vy) else .5; q.vx, q.vy = near.vx + (vx - near.vx) * k, near.vy + (vy - near.vy) * k
+            out.append(q)
+        s.known[key] = out; return out
+    def found(s, key, mask, l, t, least):
+        k = s.scale; return s.moved(key, [((x + l) * k, (y + t) * k, w * k, h * k, n * k * k) for x, y, w, h, n in pieces(mask, least / k / k)][:40])
+    def blobs(s, colour, area=None, least=20, near=48):
+        key = 'colour', tuple(colour[:3]), area and tuple(area), least, near
+        if key not in s.asked: l, t, r, b = s.cut(area); s.asked[key] = s.found(key, within(s.now[t:b, l:r], colour, near), l, t, least)   # the same question twice in one picture costs nothing
+        return list(s.asked[key])
+    def moving(s, area=None, least=20, near=30):
+        import numpy as np
+        if s.then is None or s.then.shape != s.now.shape: return []
+        key = 'moving', area and tuple(area), least, near
+        if key not in s.asked:
+            l, t, r, b = s.cut(area); a, c = s.now[t:b, l:r, :3], s.then[t:b, l:r, :3]; far = np.maximum(a, c) - np.minimum(a, c); s.asked[key] = s.found(key, (far[..., 0] > near) | (far[..., 1] > near) | (far[..., 2] > near), l, t, least)
+        return list(s.asked[key])
+    def at(s, x, y): H, W = s.now.shape[:2]; return tuple(int(v) for v in s.now[max(0, min(int(y / s.scale), H - 1)), max(0, min(int(x / s.scale), W - 1)), :3])

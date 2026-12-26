@@ -1,0 +1,55 @@
+"""The small programs of the model: they see and press, and can do nothing else. Nothing is opened, nothing is pressed."""
+import pathlib, sys, time; sys.stdout.reconfigure(encoding='utf-8')
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent)); import numpy as np, pc_react as R
+bad = []
+def check(what, ok, more=''): (ok or bad.append(what)); print('ok   ' if ok else 'WRONG', what, '' if ok else more)
+WORDS = ('blobs', 'moving', 'at', 'now', 'hold', 'free', 'press', 'say', 'stop', 'steer', 'to', 'click', 'number')
+def refused(code, why):
+    try: R.Program(code, WORDS); check('refused: ' + code[:60], False, 'taken')
+    except R.Unclear as e: check('refused: ' + code[:60], why in str(e), str(e))
+for code, why in (('import os', 'import'), ('open("x")', 'no open()'), ('blobs.__class__', '.__class__'), ('x = ().__class__', '.__class__'), ('def f(): pass', 'functiondef'), ('eval("1")', 'no eval()'), ('__import__("os")', 'there is no __import__()'), ('_x = 1', 'no names with _'),
+                  ('class A: pass', 'classdef'), ('x = blobs\nx(1)', 'no x()'), ('min = 3', 'a word of the language'), ('for b in blobs((1,2,3)): b.x = 4', 'things have no'), ('(lambda: 1)()', 'there is no'), ('x = "{0.__class__}".format(1)', '.format()'), ('x = [].__init__()', '__init__'), ('x = blobs.append', 'things have no .append'), ('with 1: pass', 'with'), ('try:\n  x=1\nexcept: pass', 'try'), ('x = 2 ** 99', 'only with a number up to 4'), ('n = 9\nx = 2 ** n', 'only with a number up to 4'), ('', 'empty'), ('if x', 'line 1')): refused(code, why)
+p = R.Program('once: n = 0\nonce:\n    seen = []\n    big = 5\nn = n + 1\nif n > 2 and big == 5:\n    say(f"round {n:.0f}")', WORDS); said = []
+for _ in range(4): p.step(dict(say=said.append))
+check('names keep their value from one picture to the next', said == ['round 3', 'round 4'], str(said))
+p = R.Program('say((3 * 3 + 16) ** .5)', WORDS); said = []; p.step(dict(say=said.append)); check('a root and a square are allowed', said == [5.0], str(said))
+p = R.Program('once: q = [(0, 0)]\nseen = {(0, 0)}\nn = 0\nway = [(0, 0)]\nwhile way:\n    x, y = way.pop(0)\n    n = n + 1\n    if n > 40: break\n    for a, b in ((1, 0), (0, 1)):\n        c = (x + a, y + b)\n        if c not in seen and c[0] < 5 and c[1] < 5:\n            seen.add(c)\n            way.append(c)\nsay(len(seen))', WORDS); said = []; p.step(dict(say=said.append)); check('a way can be searched for', said == [25], str(said))
+t = time.perf_counter()
+try: R.Program('while True: pass', WORDS).step({}); check('a loop without an end is ended', False)
+except R.Halt as e: check('a loop without an end is ended', time.perf_counter() - t < .5, str(e))
+p = R.Program('low = 3\nfar = max(range(5), key=lambda i: -abs(i - low))\nsay(far + len([i for i in range(9) if i > low]))', WORDS); said = []; p.step(dict(say=said.append)); check('a key and a list may use its own names', said == [8], str(said))
+try: R.Program('a = 1\nb = a / 0', WORDS).step({}); check('a mistake is told with its line', False)
+except R.Unclear as e: check('a mistake is told with its line', 'line 2' in str(e) and 'ZeroDivision' in str(e), str(e))
+def frame(ball, bar, W=960, H=600): f = np.zeros((H, W, 3), np.uint8); f[:] = (12, 16, 40); x, y = ball; f[int(y) - 8:int(y) + 8, int(x) - 8:int(x) + 8] = 255; f[560:574, int(bar) - 60:int(bar) + 60] = (0, 224, 224); return f
+e = R.Eyes()
+for k in range(12): e.take(frame((300 + 4 * k, 200 + 5 * k), 480), k / 50); b = e.blobs((255, 255, 255)); m = e.moving()
+check('a thing of a colour is found with its place, size and speed', len(b) == 1 and abs(b[0].x - 344) < 1 and abs(b[0].y - 255) < 1 and abs(b[0].vx - 200) < 8 and abs(b[0].vy - 250) < 8 and b[0].w == 16, str(b))
+check('what moves is seen without knowing its colour', len(m) >= 1 and abs(m[0].x - 342) < 14 and abs(m[0].y - 252) < 14, str(m))
+f = frame((300, 200), 480); e.take(f, 1); t = time.perf_counter()
+for _ in range(20): e.take(f, 1); e.blobs((255, 255, 255)); e.blobs((0, 224, 224), (0, 545, 960, 590)); e.moving()
+ms = (time.perf_counter() - t) / 20 * 1000; check(f'three questions to a picture of 960 x 600 take {ms:.1f} ms', ms < 80)
+h = R.Eyes(2.0); h.take(f[::2, ::2], 1); b = h.blobs((0, 224, 224)); check('in a picture half as large the places are the same', len(b) == 1 and abs(b[0].x - 480) < 3 and abs(b[0].y - 567) < 3 and abs(b[0].w - 120) < 4, str(b))
+# a whole game: something bounces, a bar has to be below it. The program knows only colours, and how quick things are
+def play(code, secs=40, seed=1):
+    import random; r = random.Random(seed); x, y, vx, vy, bar, t, hits, lost = 480., 300., r.choice((-1, 1)) * r.uniform(150, 420), 260., 480., 0., 0, 0; e = R.Eyes(); held = set(); dt = 1 / 50
+    def steer(off, minus, plus, slack=8): held.clear(); held.update({plus} if off > slack else {minus} if off < -slack else ())
+    p = R.Program(code, WORDS)
+    while t < secs:
+        t += dt; x += vx * dt; y += vy * dt; bar = min(900, max(60, bar + 600 * dt * (('right' in held) - ('left' in held))))
+        if x < 8 or x > 952: vx = -vx; x = min(952, max(8, x))
+        if y < 40: vy = abs(vy)
+        if y > 552 and vy > 0:
+            if abs(x - bar) < 68: vy = -vy; vx += (x - bar) * 3; hits += 1
+            else: lost += 1; x, y, vx = 480., 200., r.choice((-1, 1)) * r.uniform(150, 420)
+        e.take(frame((x, max(10, y)), bar), t); p.step(dict(blobs=e.blobs, moving=e.moving, at=e.at, now=t, steer=steer, hold=held.add, free=held.discard, say=lambda *a: None))
+    return hits, lost
+t = time.perf_counter(); hits, lost = play('''balls = blobs((255, 255, 255), (0, 0, 960, 556))
+bars = blobs((0, 224, 224), (0, 545, 960, 590))
+if balls and bars:
+    b = balls[0]
+    goal = b.x
+    if b.vy > 20:
+        q = (b.x + b.vx * (552 - b.y) / b.vy - 8) % 1888
+        goal = (q if q < 944 else 1888 - q) + 8
+    steer(goal - bars[0].x, "left", "right", 10)''', 12); check('nine lines play a game nobody has named here', hits >= 3 and not lost, f'{hits} hit, {lost} lost, {time.perf_counter() - t:.1f} s')
+print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

@@ -1,0 +1,18 @@
+"""What is remembered of a job, and what is said of it before the next one. In a folder of its own that is gone afterwards."""
+import os, pathlib, shutil, sys, tempfile; sys.stdout.reconfigure(encoding='utf-8')
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent)); import pc_ways as W
+bad = []; room = tempfile.mkdtemp(prefix='pc-ways-')
+def check(what, ok, more=''): (ok or bad.append(what)); print('ok   ' if ok else 'WRONG', what, '' if ok else more)
+for t, k, want in (('*tea.txt - Notes', 'window', 'Notes'), ('Team - Admin - Browser', 'window', 'Browser'), ('Save as', 'dialog', 'Save as'), ('Replace "tea.txt"?', 'dialog', 'Replace ..?'), ('Page 3 of 12', 'dialog', 'Page # of #'), ('Copy C:\\a\\b.txt', 'dialog', 'Copy ..')): check(f'the form of {t}', W.form(t, k) == want, W.form(t, k))
+w = W.Ways(room); w.step('notes', 'Notes', 'key ctrl+shift+s => window "Save as"', 'window "Save as"'); w.step('notes', 'Save as', 'fill "File name:" = "C:\\Users\\me\\secret plan.txt"', '"File name:" holds it'); w.step('notes', 'Notes', 'click 412,300 => change', 'change'); w.step('notes', 'Notes', 'type "Dear Anna"', 'text')
+w.failed('notes', 'Notes', 'click "Export" => window "Export"', 'nothing came up'); w.job('Write a note about tea in Notes and save it as C:\\tea.txt', ['notes'], ['open "notes" => window "Notes"', 'type "Tea"', 'key ctrl+shift+s => window "Save as"', 'fill "Password" = "blue-7" => "Password" = "x"'], 6.2); w.close()
+raw = open(os.path.join(room, 'notes.json'), encoding='utf-8').read(); check('of a single step no text is kept, and no place in a picture', 'secret plan' not in raw and 'Dear Anna' not in raw and '412' not in raw, raw); check('a password is kept nowhere', 'blue-7' not in raw, raw)
+v = W.Ways(room); k = v.known('Write a note about coffee in Notes and save it as D:\\coffee.txt'); check('a job like it is told whole, and what each step leads to', 'type "Tea"' in k and 'key ctrl+shift+s => window "Save as"' in k and 'in 6 s' in k, k); check('and what did not work is told as well', 'NOT click "Export" for window "Export": nothing came up' in k, k)
+check('of another job only what is known of the windows that are open', 'type "Tea"' not in v.known('Sort the pictures by date', ['notes']) and 'Save as' in v.known('Sort the pictures by date', ['notes']) and v.known('Sort the pictures by date') == '')
+v.step('notes', 'Notes', 'click "Export" => window "Export"', 'window "Export"'); check('what works later is no longer called wrong', 'NOT click "Export"' not in v.known('x', ['notes']), v.known('x', ['notes']))
+check('jobs in Chinese are told apart by their words', W.like('在记事本里写一段关于茶的笔记并保存', '在记事本里写一段关于咖啡的笔记并保存') > .6 > .3 > W.like('在记事本里写一段关于茶的笔记并保存', '把照片按日期排序'))
+with open(os.path.join(room, 'broken.json'), 'w') as f: f.write('{')
+check('a file that is broken does no harm', 'notes' in str(W.Ways(room).known('Write a note about coffee in Notes')))
+for i in range(W.STEPS + 50): v.step('big', 'Big', f'click "b{"x" * (i % 7)}{chr(97 + i % 26)}{chr(97 + i // 26 % 26)}{chr(97 + i // 676)}" => change', 'change')
+check('it does not grow without end', len(v.book('big')['steps']) <= W.STEPS)
+shutil.rmtree(room, ignore_errors=True); print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

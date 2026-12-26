@@ -1,0 +1,73 @@
+"""Whole jobs in a made-up computer with a made-up model: what is done, in which order, what is asked, and how long nothing moves. No screen, no model, no waiting."""
+import pathlib, sys; sys.stdout.reconfigure(encoding='utf-8')
+sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent), str(pathlib.Path(__file__).resolve().parent)]; import pc_task as T, made
+bad = []; loud = '-v' in sys.argv
+def check(what, ok, more=''): (ok or bad.append(what)); print('ok   ' if ok else 'WRONG', what, '' if ok and not loud else more[:900])
+def job(c, answer, text='Write a note about tea and save it', **more):
+    m = made.Writer(c, answer, **more.pop('mind', {})); t = T.Task(text, c, m, say=lambda *a: print('     ', *a) if loud else None, **more); out = t.run(); return out, m, T.report(out)
+SAVE = '''open "notes" => window "Notes"
+type "Tea" enter
+type "It is made of leaves."
+key ctrl+shift+s => window "Save as"
+fill "File name:" = "C:\\tea.txt"
+click "Save" => no window "Save as", file "C:\\tea.txt"
+done "The note is saved." => file "C:\\tea.txt"'''
+
+c = made.notes(made.Computer()); out, m, r = job(c, lambda n, t: SAVE)
+check('a job that goes as it was foreseen needs the model once', out.done and len(m.heard) == 1 and c.doc.value == 'Tea\nIt is made of leaves.' and 'C:\\tea.txt' in c.files, str((out.said, len(m.heard), c.did)))
+check('the hand moves while the model still writes', r['first'] < 1.1, str(r))
+check('and nothing stands still for long', r['middle'] < 1 and r['still'] < 1.5, str(r))
+
+c = made.notes(made.Computer(), lose='ctrl+shift+s'); out, m, r = job(c, lambda n, t: SAVE)
+check('a key that got lost is pressed once more by the quick half alone', out.done and len(m.heard) == 1 and c.did.count(('key', 'ctrl+shift+s')) == 2, str((out.said, m.heard[1:], c.did)))
+
+c = made.notes(made.Computer(), save='Save a copy'); fix = lambda n, t: SAVE if n == 1 else 'wait => window "Save a copy"\ngo on' if n == 2 else 'done "saved" => file "C:\\tea.txt"'
+out, m, r = job(c, fix)
+check('something else came: only this step is put right, the others stay', out.done and c.did.count(('type', 'Tea')) == 1 and c.did.count(('open', 'notes')) == 1, str((out.said, m.heard[1:], c.did)))
+check('the model is told which step it was, what is there, and what waits', 'WRONG: key ctrl+shift+s' in m.heard[1] and 'Save a copy' in m.heard[1] and 'ON HOLD: fill "File name:"' in m.heard[1], m.heard[1])
+
+c = made.Computer(); made.notes(c); go = c.programs['notes']
+def heavy(): p = c.window('Loading', 'notes'); p.busy = True; c.after(8, lambda: (c.close(p), go()))
+c.programs['notes'] = heavy; out, m, r = job(c, lambda n, t: SAVE)
+check('a program that takes long is waited for, and nobody is asked', out.done and len(m.heard) == 1, str((out.said, m.heard[1:], c.did)))
+
+c = made.notes(made.Computer())
+def popup(): p = c.window('A new version', 'notes', 'note'); p.add('button', 'Later'); p.add('button', 'Update')
+c.after(1.6, popup); out, m, r = job(c, lambda n, t: SAVE)
+check('a window that nobody has called is put off by rule', out.done and ('rule', 'Later') in c.did and len(m.heard) == 1, str((out.said, m.heard[1:], c.did)))
+
+c = made.Computer(); w = c.window('Lamps'); w.add('button', 'Scenes', click=lambda: c.after(.2, lambda: (w.add('item', 'Reading'), w.add('button', '+', click=lambda: c.window('New scene', 'lamps', 'dialog').add('field', 'Name', value='')))))
+out, m, r = job(c, lambda n, t: ['click "Scenes" => ?', 'click "+" => window "New scene"\nfill "Name" = "Evening"\ndone "made" => "Name" = "Evening"'][n - 1] if n < 3 else 'done "?" => "x"', 'make a scene')
+check('where it cannot know what comes it says so, and is shown', out.done and len(m.heard) == 2 and 'item "Reading"' in m.heard[1] and 'button "+"' in m.heard[1], str((out.said, m.heard[1:], c.did)))
+check('of a window it has seen already it is told only what is new', '"Scenes"' not in m.heard[1].split('SCREEN')[1], m.heard[1] if len(m.heard) > 1 else '')
+
+c = made.notes(made.Computer()); out, m, r = job(c, lambda n, t: 'open "notes" => window "Notes"\nI will now type the text.\ntype "Tea"\ndone "ok" => "Tea"' if n == 1 else 'go on\ndone "ok" => "Tea"')
+check('a line that is no order is told, and the others go on', out.done and 'cannot be read' in m.heard[1] and c.did.count(('type', 'Tea')) == 1, str((out.said, m.heard[1:], c.did)))
+
+c = made.Computer(no=('Pay now',)); w = c.window('Shop'); w.add('button', 'Pay now', click=lambda: c.did.append('PAID')); out, m, r = job(c, lambda n, t: 'click "Pay now" => "Thank you"' if n == 1 else 'done "Not paid: you said no." => "Pay now"', 'buy it')
+check('what the person has said no to is not pressed', 'PAID' not in c.did and ('click', 'Pay now') not in c.did and 'said no' in m.heard[1], str(c.did))
+
+c = made.notes(made.Computer()); out, m, r = job(c, lambda n, t: 'open "notes" => window "Notes"\ndone "It is saved." => file "C:\\tea.txt"' if n == 1 else SAVE.split('\n', 1)[1])
+check('done without its proof is not done', out.done and len(m.heard) == 2 and 'C:\\tea.txt' in c.files, str((out.said, m.heard[1:], c.did)))
+
+c = made.Computer(); w = c.window('Team'); [w.add('text', n) and w.add('button', 'Edit', click=lambda n=n: c.did.append('edit ' + n)) for n in ('Anna', 'Tom')]
+out, m, r = job(c, lambda n, t: 'click "Edit" => change' if n == 1 else 'done "x" => "Tom"', 'edit Tom'); check('two of one name are never guessed', '2 things are called "Edit"' in m.heard[1] and not [d for d in c.did if str(d).startswith('edit')], str((m.heard[1:], c.did)))
+c = made.Computer(); w = c.window('Boxes'); b = w.add('box', 'Wi-Fi', on=False); out, m, r = job(c, lambda n, t: 'set "Wi-Fi" on\nset "Wi-Fi" on\ndone "on" => "Wi-Fi" on', 'on'); check('a box that is on already is left alone', out.done and c.did.count(('click', 'Wi-Fi')) == 1 and b.on, str(c.did))
+c = made.Computer(); w = c.window('Shop'); w.add('link', 'Lamps', click=lambda: c.after(1.3, lambda: [w.add('button', f'Lamp {i}') for i in range(9)])); out, m, r = job(c, lambda n, t: 'click "Lamps" => ?' if n == 1 else 'click "Lamp 3" => "Lamp 3"\ndone "ok" => "Lamp 3"' if 'Lamp 3' in t else 'done "nothing there" => "Lamps"', 'look for lamps')
+check('the page came while the model was still thinking: it is told at once', out.done and ('click', 'Lamp 3') in c.did and any('The screen has changed since' in h for h in m.heard) and len(m.heard) == 3, str((out.said, m.heard[1:], c.did)))
+c = made.Computer(); w = c.window('Clock'); w.add('text', 'x'); tick = lambda: (setattr(w, 'paint', w.paint + 1), c.after(.1, tick)); tick(); w.add('button', 'Go', click=lambda: None); out, m, r = job(c, lambda n, t: 'click "Go" => ?' if n == 1 else 'done "ok" => "x"', 'go'); check('what only ticks is no new screen', out.done and m.cuts == 0, str(m.heard[1:]))
+c = made.Computer(); w = c.window('Keys'); w.add('text', 'x'); out, m, r = job(c, lambda n, t: 'hold right 0.3 => ?\nhold left 0.3 => ?\nkey space => ?' if n == 1 else 'done "ok" => "x"', 'try the keys'); check('several tries in a row are made in one go, and shown together', out.done and len(m.heard) == 2 and len([d for d in c.did if d[0] in ('hold', 'key')]) == 3 and 'This came of' in m.heard[1], str((m.heard[1:], c.did)))
+c = made.Computer(); w = c.window('Endless'); w.add('button', 'More', click=lambda: None); out, m, r = job(c, lambda n, t: 'click "Gone" => change', 'never'); check('what goes wrong again and again is given up, and said', not out.done and 'went wrong' in out.said and out.ended < 90, str((out.said, out.ended)))
+c = made.Computer(); w = c.window('Ask'); w.add('button', 'A'); c.answers['Which one?'] = 'the first'; out, m, r = job(c, lambda n, t: 'ask "Which one?"' if n == 1 else 'done "ok" => "A"', 'ask'); check('a question goes to the person, and the answer to the model', out.done and 'The person says: the first' in m.heard[1], str(m.heard[1:]))
+c = made.notes(made.Computer()); c.quick = True; out, m, r = job(c, lambda n, t: SAVE, 'Write a note about tea in notes and save it')
+check('what the job names is opened while the model still thinks, and only once', out.done and r['first'] < .3 and c.did.count(('open', 'notes')) == 1 and 'Being opened at this moment: "notes"' in m.heard[0], str((r, c.did)))
+c = made.notes(made.Computer())
+def pushy(): p = c.window('Chat', 'chat'); p.add('field', 'Message', value='', cursor=True)
+c.after(1.75, pushy); out, m, r = job(c, lambda n, t: SAVE); chat = next(p for p in c.panes if p.title == 'Chat')
+check('another program pushes itself in front: it goes behind again, and nothing is typed into it', out.done and chat.things[0].value == '' and c.doc.value == 'Tea\nIt is made of leaves.' and len(m.heard) == 1, str((out.said, m.heard[1:], c.did, chat.things[0].value)))
+c = made.Computer(); w = c.window('Mail', 'mail'); w.add('link', 'Open the page', click=lambda: c.after(.6, lambda: c.window('The page', 'browser').add('button', 'Buy')))
+out, m, r = job(c, lambda n, t: 'click "Open the page" => window "The page"\nclick "Buy" => "Buy"\ndone "x" => window "The page"', 'open it'); check('a window of another program that was announced is worked in', out.done and ('click', 'Buy') in c.did, str((out.said, m.heard[1:], c.did)))
+import pc_ways, tempfile, shutil; room = tempfile.mkdtemp(prefix='pc-task-')
+c = made.notes(made.Computer(), save='Save a copy'); out, m, r = job(c, fix, 'Write a note about tea in Notes and save it as C:\\tea.txt', ways=pc_ways.Ways(room)); c = made.notes(made.Computer(), save='Save a copy'); m2 = made.Writer(c, lambda n, t: ''); T.Task('Write a note about coffee in Notes and save it as D:\\coffee.txt', c, m2, say=lambda *a: None, ways=pc_ways.Ways(room), limit=2).run(); shutil.rmtree(room, ignore_errors=True)
+check('the next time it is told how it went, and what did not lead there', 'KNOWN: a job like this went so' in m2.heard[0] and 'wait => window "Save a copy"' in m2.heard[0] and 'NOT key ctrl+shift+s for window "Save as"' in m2.heard[0], m2.heard[0])
+print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

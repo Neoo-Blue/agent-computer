@@ -58,6 +58,7 @@ def told(secs=1.5, rest=20):  # what is written to this call. Many who start a p
     return b''.join(got)
 def start():
     if sys.argv[1:2] == ['mcp']: import pc_mcp; return pc_mcp.serve()
+    os.environ['PC_CALLER'] = str(os.getpid())  # by this pc task knows the window of whoever has called it, and leaves that one alone
     a = sys.argv[1:]; b = a[1:] if a[:1] == ['then'] else a; alone = not a or a[0] in ALONE or os.environ.get('PC_ALONE') or os.environ.get('PC_NATIVE') == 'off'; text = None
     asks = b[1:] in (['-h'], ['--help'])  # what a command does: nothing is read for that
     if asks: a = b

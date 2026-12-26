@@ -6528,6 +6528,10 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
         return drawn(a[0], written(pathlib.Path(src[0])) if src else heard(), o)
     elif c == 'py': return py_rest(heard()) if a[:1] == ['rest'] else py(heard())
     elif c == 'play': return py(f'learn({a[0]!r}, {" ".join(a[1:])!r}); None')
+    elif c == 'task':  # a whole job: it looks, thinks and acts by itself until that is done
+        job = ' '.join(a) or (text if isinstance(text, str) else (text or b'').decode('utf-8', 'replace')).strip()
+        if not job: raise Fail('pc task "what is to be done": nothing was done')
+        import pc_world; return pc_world.work(sys.modules[__name__], job)
     elif c == 'stop': q = [j for j in GOING if j.alive and (not a or j.name in a)]; [j.stop() for j in q]; print(f'{len(q)} stopped' if q else 'nothing goes on by itself')
     elif c == 'web':
         within('web'); code = (f'new_tab({a[0]!r}); wait_for_load(); print(page_info()["title"]); print(see())' if len(a) == 1 and re.match(r'(https?://|www\.|[\w-]+(\.[\w-]+)+(/|$))', a[0]) else heard()); r = web(code); web_done(code, r); return r
@@ -6801,6 +6805,8 @@ def serve(up=False):
         for e_ in (os.environ, own): e_.pop('OPENBLAS_NUM_THREADS', None) if many is None else e_.update(OPENBLAS_NUM_THREADS=many)  # the programs that are started from here are not to have it
         try: import pc_draw, pc_web; from PIL import Image; words(Image.new('RGB', (200, 60), 'white')); start_apps(); E.focused()  # all parts now, so that none comes from a newer version later
         except Exception: pass
+        try: import pc_world, pc_think, pc_ways
+        except Exception: pass
         told_ = 0
         if not up and ROOT in pathlib.Path(__file__).parents and not (ROOT / 'agents-off').exists():  # an agent that has come to this computer since then gets the guide as well
             try: import pc_agents as B; B.put(guide_file())
@@ -6908,7 +6914,7 @@ def start(text=None):
     if a[:1] == ['serve']: return serve(a[1:] == ['admin'])
     if not NAT and a[:1] not in (['update'], ['agent']): daily()
     if os.environ.get('PC_TRACE'): import faulthandler; faulthandler.dump_traceback_later(float(os.environ['PC_TRACE']), exit=True, file=sys.__stderr__)  # for whoever looks for a loop without an end
-    if NAT and a and not RAISED and not os.environ.get('PC_ALONE') and (a[0] == 'play' or a[0] == 'py' and re.search(rb'\b(background|player|gather|steer|mind|learn)\(', text if isinstance(text, bytes) else b'')):  # that goes on when the call is over: only one that stays awake can do it
+    if NAT and a and not RAISED and not os.environ.get('PC_ALONE') and (a[0] in ('play', 'task') or a[0] == 'py' and re.search(rb'\b(background|player|gather|steer|mind|learn)\(', text if isinstance(text, bytes) else b'')):  # that goes on when the call is over: only one that stays awake can do it
         import pc_go as G; wake_one(); end = time.time() + 6
         while time.time() < end:
             if one_ := G.knock(): G.hand_over(one_, a, text)
