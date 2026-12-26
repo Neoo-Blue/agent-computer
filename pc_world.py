@@ -26,7 +26,9 @@ class World:
         w = s.seen; p = s.family(w['pid']) if w else (); a = sum(map(s.H.worked, p)); t = time.perf_counter(); s.P.nap(secs); e = time.perf_counter(); d = e - t
         if w and d > .004: s.load[w['id']] = (sum(map(s.H.worked, p)) - a) / d; s.work[w['id']] = s.work.get(w['id'], t) if s.load[w['id']] >= .35 else e   # and since when without a pause
         s.person()
-    def family(s, pid):   # a program made of several processes works in all of them
+    def family(s, pid):
+        """A program made of several processes works in all of them. But not where each page has one of its own: there the others belong to pages that nobody looks at."""
+        if s.seen and s.H.modern(s.seen['hwnd']): return pid,
         at, kids = s.raw.get(('kids', pid), (0, (pid,)))
         if time.time() - at > 3:
             try: kids = tuple({pid, *s.H.children(pid)})[:12]

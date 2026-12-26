@@ -37,6 +37,7 @@ The parts (Python standard library, plus Pillow, numpy, pywin32 for programs tha
 ## Rules that came from mistakes
 - "ok" from the control tool is not proof. A background click on a window that draws its own buttons reports success and does nothing, so those get the real mouse. Check the file, the control or the picture.
 - In a Save window type the whole path and press return (on a Mac the name only). Writing into the outer "File name" box once saved over the old file.
+- In the person's own Chrome nothing is pressed or typed in a tab that was not opened here or gone to by its title. A list that is empty or lost means: every tab is the person's. The first version read an empty list as "no rule yet" and worked in whatever tab lay in front.
 - Popups: only "later" and "not now", never "Close" or "Cancel", and never a window that was open before the work, has a field to fill in, or holds what the step is looking for. An early version closed windows the person was using.
 - Read a popup's whole text, from the picture if needed, before closing it. The title alone is not enough.
 - Saved steps never hold positions or picture numbers, only names. Those change.

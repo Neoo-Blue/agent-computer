@@ -5169,10 +5169,10 @@ def rescue(app, e, redo=None):  # after a step that failed: is the program itsel
 TABS = []; CHOSEN = []  # the tabs that were opened here, in the person's Chrome, and the one that was gone to by its name last
 SHOWN = ['', []]  # the page that see() has numbered last, and what it listed
 def my_words(say):  # the same words as in pc's own browser (pc_web.py), as far as eyes and hands reach
-    own = browser_pid(); front_ = [None]; TABS, CHOSEN, SHOWN = my_words.__dict__.setdefault('of', {}).setdefault(asker(), ([], [], ['', []]))  # those of this agent, whoever else has had a turn since its last call: its own program in the background, a part of a job, another agent. When they are lost nothing tells any more which tab is the person's
-    def yours():  # what is pressed and typed goes into the tab in front. When the person has put one of their own there meanwhile, nothing is done
+    own = browser_pid(); front_ = [None]; TABS, CHOSEN, SHOWN = my_words.__dict__.setdefault('of', {}).setdefault(asker(), ([], [], ['', []]))  # those of this agent, whoever else has had a turn since its last call: its own program in the background, a part of a job, another agent. When they are lost every tab counts as the person's
+    def yours():  # what is pressed and typed goes into the tab in front: only into one that was opened here, or gone to by its name. Any other is the person's, also before one was opened here
         t = front_[0] or at_front(); front_[0] = None
-        if TABS and not (t and any(E.same(t['ref_id'], r) for r in TABS + CHOSEN)): raise Fail('the tab in front belongs to the person, so nothing was done there: switch_tab("its title") goes back to yours, new_tab(address) opens one')
+        if not (t and any(E.same(t['ref_id'], r) for r in TABS + CHOSEN)): raise Fail('the tab in front belongs to the person, so nothing was done there: new_tab(address) opens one for you, switch_tab("its title") goes back to yours, or to one of theirs when they want it done there')
     def tabs_(): return [n for n in tree(window_()) if n['role'] == 'tab' and n.get('ref_id')]
     def at_front(): return next((n for n in tabs_() if 'selected' in n['states']), None)
     def window_():
@@ -5254,7 +5254,7 @@ def my_words(say):  # the same words as in pc's own browser (pc_web.py), as far 
         if n.get('ref_id'): return own_press('click', w, n, {})
         b = n['bounds']; H.click(w['hwnd'], int(b['x'] + b['width'] / 2), int(b['y'] + b['height'] / 2)); return 'ok'
     def click(what, secs=6):
-        w, n, d = look_for(what, secs)
+        w, n, d = look_for(what, secs); yours()  # before the person is asked anything
         if isinstance(what, str) and n['role'] != 'link' and len(like := [c for c in page(w)[2] if c['role'] == n['role'] and clean(c.get('name')) == clean(n.get('name')) and 'offscreen' not in c['states'] and c['bounds']['width']]) > 1: raise Fail(f'there are {len(like)} called "{n.get("name")}": see({what!r}) numbers them, then click(number)')
         ONCE.clear(); t_ = time.time(); permit({**w, 'app_name': urllib.parse.urlsplit(d.get('value') or '').hostname or w['app_name'], 'title': d.get('name') or w['title']}, n.get('name'))
         if time.time() - t_ > .3:  # the person was asked, and has perhaps looked at another page meanwhile
@@ -6914,7 +6914,7 @@ def start(text=None):
     if a[:1] == ['serve']: return serve(a[1:] == ['admin'])
     if not NAT and a[:1] not in (['update'], ['agent']): daily()
     if os.environ.get('PC_TRACE'): import faulthandler; faulthandler.dump_traceback_later(float(os.environ['PC_TRACE']), exit=True, file=sys.__stderr__)  # for whoever looks for a loop without an end
-    if NAT and a and not RAISED and not os.environ.get('PC_ALONE') and (a[0] in ('play', 'task') or a[0] == 'py' and re.search(rb'\b(background|player|gather|steer|mind|learn)\(', text if isinstance(text, bytes) else b'')):  # that goes on when the call is over: only one that stays awake can do it
+    if NAT and a and not RAISED and not os.environ.get('PC_ALONE') and (a[0] in ('play', 'task') or a[0] in ('web', 'do', 'again') and WHOSE.exists() or a[0] == 'py' and re.search(rb'\b(background|player|gather|steer|mind|learn)\(', text if isinstance(text, bytes) else b'')):  # that goes on when the call is over, or has to know the next time which tabs of the person's Chrome were opened here: only one that stays awake can do it
         import pc_go as G; wake_one(); end = time.time() + 6
         while time.time() < end:
             if one_ := G.knock(): G.hand_over(one_, a, text)

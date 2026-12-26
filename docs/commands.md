@@ -252,7 +252,7 @@ The offer of a new version came a moment too late for line 2, and swallowed the 
 | Command | What it does |
 |---|---|
 | `pc web` | small Python programs for web pages: `new_tab`, `see`, `click`, `fill` and more. `save("C:/Users/me/plan.svg")` finds by itself where a website exports or downloads, chooses the kind that the ending says, and puts the file there; a plain *Save*, with which many websites publish, it leaves alone, and stores on the net as well. A click tells what has come up, and what lies in a menu that is known is pressed by its name alone. `search()` looks something up, `read_all()` opens many pages at the same time and brings back only what stands around the words that count |
-| `pc browser mine` | lets `pc web` use your own Chrome, where you are signed in, after asking you once. `pc browser own` goes back to a browser of its own, which begins without any of your sign-ins |
+| `pc browser mine` | lets `pc web` use your own Chrome, where you are signed in, after asking you once. It presses and types only in tabs that it has opened itself, and in one of yours only when the agent goes to that one by its title. `pc browser own` goes back to a browser of its own, which begins without any of your sign-ins |
 | `pc web-as mac` | which system websites are told this is |
 
 ### Drawing, code and games

@@ -1095,6 +1095,33 @@ try: pc.main(['do'], text_)
 except pc.Fail: pass
 check('what a program in it had done is kept when it stops half way', ([k for k, _ in pc.DOING[pc.L.me().agent]['parts']], pc.INNER), (['web', 'py'], {})); pc.perform = was_; pc.DOING.clear()
 
+# the person's own Chrome (pc browser mine): pressed and typed is only in a tab that was opened here, or that was gone to by its name. Whatever else lies in front is the person's: before anything was opened here too, and when the list was lost with the process that kept it
+class Node(Control):
+    def __init__(s, *a, depth=1, aid=None, **k): super().__init__(*a, **k); s.deep, s.aid, s.front = depth, aid, False
+    def node(s): return {**super().node(), 'depth': s.deep, 'states': ['selected'] if s.front else []}
+def chrome_(*names):
+    page = Node('document', '', 100, w=800, h=500, aid='RootWebArea'); w = Window('chrome.exe', '', cls='Chrome_WidgetWin_1')
+    def tab(name, url):
+        t = Node('tab', name, 0, x=10 + 100 * len([c for c in w.c if c.role == 'tab']), w=90)
+        def on():
+            for c in w.c: c.front = c is t
+            page.name, page.value, w.title = name, url, f'{name} - Google Chrome'
+        t.on = on; w.c.insert(0, t); on()
+    w.c = [page] + [Node(r, n, 150 + 40 * i, v, depth=2) for i, (r, n, v) in enumerate((('button', 'Next', None), ('button', 'Send', None), ('button', 'Help', None), ('textfield', 'Name', ''), ('statictext', 'Hello', None)))]
+    for n in names: tab(n, f'https://{n.lower()}.example/')
+    reset(w); PC.did.clear(); return w, tab
+was_, pc.browser_pid = pc.browser_pid, lambda: None; w, tab = chrome_('Mail', 'Bank'); H.start = lambda exe, args: tab('Lamps', args); pc.my_words.__dict__.pop('of', None); me_ = pc.my_words(print)
+def tried_(f, *a):
+    try: f(*a); return 'done'
+    except Fail as e: return 'the person' if 'belongs to the person' in str(e) else str(e)
+hands_ = (('click', 'Next'), ('click', 'Send'), ('fill', 'Name', 'Ann'), ('press_key', 'Enter'), ('type_text', 'Ann'), ('click_at_xy', 20, 60))
+check('nothing was opened here: the tab in front is the person\'s', ([tried_(me_[n], *a) for n, *a in hands_], PC.did, PC.asked, w.c[-2].value), (['the person'] * 6, [], [], ''))
+check('and may be read', (me_['page_info']()['title'], 'Next' in me_['see']()), ('Bank', True))
+me_['switch_tab']('Mail'); PC.did.clear(); check('one that was gone to by its name', (tried_(me_['click'], 'Next'), PC.did), ('done', ['press Next']))
+next(c for c in w.c if c.name == 'Bank').on(); PC.did.clear(); check('the person has gone to another one', (tried_(me_['click'], 'Next'), PC.did), ('the person', []))
+me_['new_tab']('https://lamps.example/'); PC.did.clear(); check('one that was opened here', (tried_(me_['click'], 'Next'), PC.did), ('done', ['press Next']))
+pc.my_words.__dict__.pop('of', None); me_ = pc.my_words(print); PC.did.clear(); check('the list was lost', (tried_(me_['click'], 'Next'), PC.did), ('the person', [])); pc.browser_pid = was_; del H.start
+
 # what breaks is told as what it is: words that are missing with the lines of the help about this command, a mistake of our own with its place. Never the whole help
 import re
 def told_(f, c):
