@@ -151,6 +151,12 @@ check('one that takes nothing', G_.done(lambda *a: False, '(a)', box_, 7, lambda
 was_ = m.SYS, m.WIN
 for s_, app_, want_ in (('linux', 'gimp', 'pc in gimp'), ('linux', 'gimp-2.10', 'pc in gimp'), ('mac', 'gimp', ''), ('mac', 'libreoffice-writer', 'Default Table Style'), ('linux', 'excel', ''), ('windows', 'excel', 'Whole tables')): m.SYS, m.WIN = s_, s_ == 'windows'; t_ = ' '.join(m.tips_for(app_)); check(f'notes for {app_} on {s_}', want_ in t_ and bool(t_) == bool(want_), True)
 m.SYS, m.WIN = was_
+# names of files stand in the order in which a person counts them. And what the edge of a window cuts off is pressed where it is to be seen
+check('in the order of a list of files', sorted(['f10.txt', 'F9.txt', 'box', 'f100.txt'], key=m.in_order), ['box', 'F9.txt', 'f10.txt', 'f100.txt'])
+was_, m.WIN = m.WIN, False; O_ = dict(x=100, y=50, width=400, height=300); b_ = lambda x, y, w, h: dict(x=x, y=y, width=w, height=h)
+for n_, box_, want_ in (('in the middle of it', b_(200, 100, 80, 20), (False, (240, 110))), ('half below its edge', b_(200, 330, 80, 60), (False, (240, 337))), ('all but a hair below it', b_(200, 341, 80, 60), (True, (240, 342))), ('beside it', b_(900, 100, 80, 20), (True, (940, 110))), ('small, and at its edge', b_(484, 100, 10, 10), (False, (489, 105)))):
+    check(f'something {n_}: cut off?, and where it is pressed', (m.cut_away(box_, O_), m.off_edge(box_, O_, (box_['x'] + box_['width'] // 2, box_['y'] + box_['height'] // 2))), want_)
+m.WIN = was_
 # the second function of a name takes the place of the first one without a word
 import ast, collections, pathlib as _p
 for f_ in sorted(_p.Path(__file__).resolve().parent.parent.glob('pc*.py')):

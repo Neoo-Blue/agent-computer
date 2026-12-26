@@ -39,33 +39,39 @@ def letter(kind, n, fields, sig='', body=b''):  # one message for the bus: 1 a q
 class Desk(G.Bell):  # the bell of pc_gnome, rung by the script in KWin, and the way to give that its orders: they are the answers to its question what to do next
     def __init__(s):
         s.orders, s.waits, s.free, s.n, s.lock, s.up = [], {}, None, 0, threading.Lock(), threading.Event(); threading.Thread.__init__(s, name='bell', daemon=True); s.rings, s.open = [], {}; s.tick = s.board = 0
-        s.b = S.Bus(os.environ.get('DBUS_SESSION_BUS_ADDRESS') or f'unix:path={RUN}/bus'); s.start(); ask_ = lambda path, iface, *c: S.session().ask([(KWIN, path, iface, *c)], 3)[0]
+        s.b = S.Bus(os.environ.get('DBUS_SESSION_BUS_ADDRESS') or f'unix:path={RUN}/bus'); s.late = time.monotonic() + 15; s.start(); ask_ = lambda path, iface, *c: S.session().ask([(KWIN, path, iface, *c)], 3)[0]
         for f in RUN.glob('pc-kwin-*.js'):  # what a pc has left there that is not running any more
             if not S.alive(int(f.stem.split('-')[2])): ask_('/Scripting', 'org.kde.kwin.Scripting', 'unloadScript', 's', (f.stem,)); f.unlink(missing_ok=True)
         f = RUN / f'pc-kwin-{os.getpid()}.js'; f.write_text(SCRIPT.replace('NAME', s.b.name)); ask_('/Scripting', 'org.kde.kwin.Scripting', 'unloadScript', 's', (f.stem,)); r = ask_('/Scripting', 'org.kde.kwin.Scripting', 'loadScript', 'ss', (str(f), f.stem))
-        if r and r[0] >= 0: ask_(f'/Scripting/Script{r[0]}', 'org.kde.kwin.Script', 'run', '', ())
+        if r and r[0] >= 0: ask_('/Scripting', 'org.kde.kwin.Scripting', 'start', '', ())  # all that are not running yet. By its number it would not do: KWin takes how many there are, and once one has gone two have the same
         if not s.up.wait(5): raise OSError('KWin does not run the script that pc has given to it')
     def run(s):
         while True:
-            try: kind, _, _, word, who, k, body = s.b.next(time.monotonic() + 20)
-            except TimeoutError: s.hand(True); continue  # its question is answered before it grows too old, with nothing to do
-            except (OSError, EOFError): G.BELL[0] = None; return
+            if time.monotonic() > s.late: s.hand(True)  # KWin waits 25 seconds for an answer, however much it has to tell meanwhile: so its question gets one before, with nothing to do
+            try: kind, _, _, word, who, k, body = s.b.next(s.late)
+            except TimeoutError: continue
+            except (OSError, EOFError):
+                if G.BELL[0] is s: G.BELL[0] = None
+                return
             if kind != 1: continue
             if word == 'Next':
                 for n, r, *no in json.loads(S.unpack(k, body)[0]):
                     if w := s.waits.pop(n, None): w(r, no)
-                with s.lock: s.free = who, s.b.this
+                with s.lock: s.free, s.late = (who, s.b.this), time.monotonic() + 15
                 s.up.set(); s.hand()
             elif word == 'Rang': what, w = S.unpack(k, body); s.rang(what, number_of(w))
     def hand(s, even=False):
         with s.lock:
+            if even: s.late = time.monotonic() + 15
             if not s.free or not (s.orders or even): return
             (who, n), s.free, its, s.orders = s.free, None, s.orders, []; s.b.n += 1; s.b.k.sendall(letter(2, s.b.n, [(5, ('u', n)), (6, ('s', who))], 's', S.pack('s', (json.dumps(its),))))
     def order(s, *o, secs=3.0):
         got, e = [], threading.Event()
         with s.lock: s.n += 1; n = s.n; s.waits[n] = lambda *r: (got.append(r), e.set()); s.orders.append([n, *o])
         s.hand()
-        if not e.wait(secs): s.waits.pop(n, None); raise TimeoutError
+        if not e.wait(secs):  # that script hears nothing any more. The next question goes to a new one
+            if G.BELL[0] is s: G.BELL[0] = None
+            s.waits.pop(n, None); s.b.k.shutdown(socket.SHUT_RDWR); raise TimeoutError
         if got[0][1]: raise OSError(got[0][1][0])
         return got[0][0]
 
@@ -193,9 +199,12 @@ def grab_(code, mods):  # does the desktop keep this key? Its list is in the num
     if not q: return 0
     r = S.session().ask([('org.kde.kglobalaccel', '/kglobalaccel', 'org.kde.KGlobalAccel', 'getGlobalShortcutsByKey', 'i', (q | sum(v for k, v in {1: 1 << 25, 4: 1 << 26, 8: 1 << 27, 64: 1 << 28}.items() if mods & k),))], 1)[0]; return len(r[0]) if r else 0
 QT = {0xff1b: 0x01000000, 0xff09: 0x01000001, 0xff08: 0x01000003, 0xff0d: 0x01000004, 0xff63: 0x01000006, 0xffff: 0x01000007, 0xff61: 0x01000009, 0xff50: 0x01000010, 0xff57: 0x01000011, 0xff51: 0x01000012, 0xff52: 0x01000013, 0xff53: 0x01000014, 0xff54: 0x01000015, 0xff55: 0x01000016, 0xff56: 0x01000017}
+def order(*o, secs):
+    try: return G.bell().order(*o, secs=secs)
+    except TimeoutError: return G.bell().order(*o, secs=secs)
 def ask(word, sig='', *v, secs=3.0):
     if word == 'Look':
-        r, h = G.bell().order('Look', secs=secs), way().hands; r['front'] = number_of(r['front']); on = lambda k: h.states.get(k, 0)
+        r, h = order('Look', secs=secs), way().hands; r['front'] = number_of(r['front']); on = lambda k: h.states.get(k, 0)
         for d in r['windows']: d['h'], d['up'] = number_of(d['id']), number_of(d['up'])
         return {**r, 'made': G.MADE, 'over': False, 'modal': 0, 'used': ['xkb', ''], 'keys': [], 'idle': 1000 * (time.monotonic() - h.last), 'caps': on(0) == 2, 'mods': sum(b for k, b in ((5, 1), (4, 4), (3, 8), (6, 64)) if on(k) == 3)}
     if word == 'Send': way().hands.send(json.loads(v[0])); return True
@@ -206,7 +215,7 @@ def ask(word, sig='', *v, secs=3.0):
     if word == 'Kept': return grab_(*v)
     h, what, n = v
     if what == 'bare': S.session().ask([(KWIN, '/KWin', KWIN, 'showDesktop', 'b', (bool(n[0]),))], secs); return True
-    return G.bell().order('Do', IDS.get(h, ''), what, list(n), secs=secs)
+    return order('Do', IDS.get(h, ''), what, list(n), secs=secs)
 def learn(again=False):  # which sign lies on which key: KWin gives every program the keyboard as it is
     if time.monotonic() - LAYOUT[1] > .5: r = S.session().ask([('org.kde.keyboard', '/Layouts', 'org.kde.KeyboardLayouts', 'getLayout', '', ())], 1)[0]; LAYOUT[:] = r[0] if r else 0, time.monotonic()
     m = way().hands.map; name = zlib.crc32(m or b''), LAYOUT[0]

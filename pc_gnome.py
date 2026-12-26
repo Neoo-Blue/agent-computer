@@ -110,6 +110,7 @@ def now(fresh=False):  # everything at this moment, asked again when the bell ha
     if fresh or not r or k != n or time.monotonic() - t > .016: t = time.monotonic(); r = ask('Look'); r['all_'] = {d['h']: d for d in r['windows']}; r['wins'] = {}; SEEN[:] = n, t, r
     return r
 KIND = {1: 'desktop', 2: 'dock', 3: 'dialog', 4: 'dialog', 5: 'tool', 6: 'menu', 7: 'tool', 8: 'splash', 9: 'menu', 10: 'menu', 11: 'hint', 12: 'tool', 13: 'menu', 14: 'hint', 15: 'menu'}
+ASKING = set()  # windows that call themselves a dialog. The desktop does not hear of it when they belong to no other window, as the first one that Inkscape shows in KDE
 MUTE, TOLD, QUIET = set(), set(), {}  # popups in which there is nothing to choose, those in which there is, and since when others have said nothing
 BY_HAND = True  # a menu that no hand has opened is thrown away by the desktop, and its program goes on thinking that it is open
 SHELL = 1; SHELL_PID = [0]  # the desktop itself: the bar at the top, the overview, its own questions. It is no window, and gets this number
@@ -121,7 +122,7 @@ def of(r, h):  # one window, from what was said about it
         up = r['over'] or r['modal'] > 0; s.h = s.outer = h; s.pid, s.title, s.cls, s.app, s.kind = SHELL_PID[0], 'Overview' if r['over'] else 'GNOME Shell' if up else '', 'gnome-shell', 'gnome-shell', 'window' if up else 'dock'; s.owner, s.small, s.big, s.fixed, s.modal = 0, False, False, True, False; s.x, s.y, s.w, s.t = (0, 0, *r['size']) if up else (0, 0, r['size'][0], max(r['rooms'][0][1], 1) if r['rooms'] else 32)
     elif d:
         up = r['all_'].get(d['up']); s.h = s.outer = h; s.pid, s.title, s.owner, s.small, s.big, s.fixed, s.modal = d['pid'], d['title'] or '', d['up'] if up else 0, d['small'], d['big'], d['fixed'], d['modal']; s.x, s.y, s.w, s.t = d['box']; s.kind = 'hint' if h in MUTE else KIND.get(d['kind'], 'window'); s.cls = d['cls'] or (up and up['cls']) or ''; s.app = S.of_class(s.cls, s.pid)
-        if up and s.kind == 'window': s.kind = 'dialog'
+        if (up or h in ASKING) and s.kind == 'window': s.kind = 'dialog'
         if up and up['pid'] == s.pid and (o := of(r, d['up'])) and o.app: s.app = o.app  # one program has one name, that of the window it all belongs to
         len(S.STAYS) > 800 and S.STAYS.clear(); S.STAYS[h] = s.pid, s.app, s.cls, s.kind, s.fixed
     r['wins'][h] = s; return s
@@ -295,7 +296,10 @@ def picture(h):
 def as_large(s, b): d = now()['all_'].get(s.h); return bool(d) and (S.near(d['box'][2:], b[2:], 2) or S.near(d['all'][2:], b[2:], 2))  # with its shadow or without
 def lies_there(s, k, b): return as_large(s, b) and not any(v[0] == k for h, v in S.TOPS.items() if h != s.h)  # of two windows with the same name each has a control of its own
 def tops(h, secs=2.0):
-    if h != SHELL: return TOPS_(h, secs)
+    if h != SHELL:
+        new = h not in S.TOPS; t = TOPS_(h, secs)
+        if new and t and (s := win(h)) and s.kind == 'window' and S.ROLE.get((S.ask([(*t[0], S.ACC, 'GetRole', '', ())], secs)[0] or [0])[0]) == 'dialog': ASKING.add(h); SEEN[2] = None; [k.pop(h, None) for k in S.KNOWN if k is not S.TOPS]
+        return t
     if h not in S.TOPS:
         with S.line_open() as b: S.TOPS[h] = next(([k, win(h).pid, 0, 0] for a in S.programs(b, secs).get(win(h).pid, []) for r in b.ask([(*a, S.ACC, 'GetChildren', '', ())], secs) if r for k in map(tuple, r[0]) if k[1] != S.NONE), None)
     return [S.TOPS[h][0]] if S.TOPS[h] else S.TOPS.pop(h) or []

@@ -89,7 +89,7 @@ green blue
 END
 key kate ctrl+shift+s
 wait kate "Save File"
-type kate "{OUT}/colours.txt" "File name:"
+type kate "{OUT}/colours.txt" "{'Name:' if 'KDE' in os.environ.get('XDG_CURRENT_DESKTOP', '') else 'File name:'}"
 key kate return
 ''', lambda: (OUT / 'colours.txt').read_text().split() == 'red green green blue'.split()),
  'DB Browser for SQLite (Qt)': ('DB Browser for SQLite', 'db-browser-for-sqlite', [('New Database...', 'ctrl+n'), ('Write Changes', 'ctrl+s')], f'''

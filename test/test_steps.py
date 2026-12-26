@@ -93,6 +93,7 @@ class H:
     def by_hand(secs=1.0): return False
     def hear(needed): pass
     def tap_at(h, x, y, which='left', count=1, secs=.02): PC.did.append(f'tap {x},{y}')
+    def seen(points, click=True): pass
     def menus(h, deep=3): return []
     def told_in(h): return 0
     def to_desktop(c): return False
@@ -1231,5 +1232,41 @@ def pages(back):
     step('click', 'settings', 'Desk'); time.sleep(.35); return on
 had_ = H.LAST[0]; on = pages(1); r = step('click', 'settings', 'Hide the bar', secs=4); check('a page that the program has left again by itself is chosen once more', (on[0], presses()), ('Desk', ['Desk', 'Desk', 'Hide the bar']))
 on = pages(1); H.LAST[0] = time.time(); r = step('click', 'settings', 'Hide the bar', secs=1.5); check('.. but not when something else was done since', (on[0], presses(), r.startswith('STOP')), ('Look', ['Desk'], True)); H.LAST[0] = had_
+
+# a folder with more files than its window shows. The view tells only of those it shows just now, or of none at all: nothing was found then, or another file was taken along
+class Folder(Window):  # rows of 30 behind a hole of 500. MUTE: it tells nothing of its files, goes where a name is typed, and says which one is chosen
+    def __init__(s, names, mute=False): super().__init__('nautilus', 'crowd'); s.names, s.at, s.mute, s.moves, s.chosen, s.did, s.most = names, 0.0, mute, 0, '', [], 30.0 * len(names) - 500
+    def rows(s): i = int(s.at // 30); return [dict(ref_id=f'c{(i + k) % 20}', role='cell', name=n, value=None, states=[], depth=2, aid=None, available_actions=['Click', 'Select'], bounds=B(0, int(100 + 30 * (i + k) - s.at), 880, 30)) for k, n in enumerate(s.names[i:i + 18]) if 100 + 30 * (i + k) - s.at < 600]  # twenty cells for all files: one that has left the view is taken again for another file, as in GTK 4
+    def nodes(s):
+        base = dict(value=None, states=[], aid=None, available_actions=[]); bar = {**base, 'ref_id': 'bar', 'role': 'scrollbar', 'name': None, 'value': str(s.at / (s.most if pc.MAC else 1)), 'most': s.most, 'depth': 2, 'bounds': B(880, 100, 16, 500)}
+        if s.mute: return [{**base, 'ref_id': None, 'role': 'group', 'name': 'Icon view', 'depth': 1, 'bounds': B(0, 100, 896, 500)}, bar, {**base, 'ref_id': None, 'role': 'status', 'name': f'"{s.chosen}": 4 bytes' if s.chosen else f'{len(s.names)} files', 'depth': 1, 'bounds': B(0, 610, 900, 20)}]
+        return [{**base, 'ref_id': 'view', 'role': 'table', 'name': None, 'depth': 1, 'bounds': B(0, int(100 - s.at), 880, 30 * len(s.names)) if pc.MAC else B(0, 100, 880, 500)}, *s.rows(), {**bar, 'depth': 1}]  # on a Mac a list is as high as all that is in it
+    def to(s, y): s.at = min(max(0.0, y), s.most); s.moves += 1
+    def type_(s, h, t): s.chosen = t if t in s.names else ''; s.chosen and s.to(30.0 * s.names.index(t) - 200); return True
+    def act(s, ref, what, value=None, secs=2.0):
+        s.did.append(what); b = next((c['bounds']['y'] for c in s.rows() if c['ref_id'] == ref), None)
+        if ref == 'bar': s.to(float(value) * (s.most if pc.MAC else 1))  # a Mac counts from 0 to 1
+        elif what == 'show' and pc.MAC and not 100 <= b <= 570: s.to(s.at + b - 300)  # and there this works. GNOME's older Files says yes to it and does not move
+    def words(s, w=None, want=None, im=None): return [dict(name=c['name'], role='word', at=(40, c['bounds']['y'] + 15), box=(10, c['bounds']['y'] + 5, 80, c['bounds']['y'] + 25)) for c in s.rows()]
+if not pc.WIN:
+    kept_ = {k: E.__dict__.get(k) for k in ('tree', 'act', 'where', 'now', 'inside', 'shelf', 'focused')}, {k: H.__dict__.get(k) for k in ('wheel', 'struck', 'carry', 'FILES')}, pc.reads
+    def folder(names, mute=False):
+        f = Folder(names, mute); reset(f); one = lambda ref: next((c for c in f.nodes() if c['ref_id'] == ref), None); taken = lambda x, y: next((c['name'] for c in f.rows() if c['bounds']['y'] <= y < c['bounds']['y'] + 30), None); pc.SLID[:] = None, 0
+        for k, v in dict(tree=lambda h, *a, **o: Nodes(f.nodes()), act=f.act, where=lambda ref, secs=1.0: one(ref)['bounds'], now=lambda ref, secs=1.0: one(ref), inside=lambda ref, secs=1.0, most=80: f.rows() if ref == 'view' else [], shelf=lambda ref: 'view', focused=lambda secs=1.0: {'role': 'group'}).items(): setattr(E, k, staticmethod(v))
+        for k, v in dict(wheel=lambda h, x, y, n, *a: f.to(f.at - 30 * n), struck=f.type_, carry=lambda h, a, g, b, *o: f.did.append((taken(*a), taken(*b))), FILES={'nautilus'}).items(): setattr(H, k, staticmethod(v) if callable(v) else v)
+        pc.reads = f.words if mute else lambda w, want=None, im=None: []; pc.store(pc.MAPS / 'nautilus.json', {'lang': pc.tongue_(), 'items': {'rename': ['Rename...', 'menuitem', [['File', 'menuitem']], '', '']}}); return f
+    files_ = [f'f{i:03}.txt' for i in range(300)]; import random; mixed_ = files_[:]; random.Random(7).shuffle(mixed_); pc.MAPS.mkdir(exist_ok=True)
+    def finds(f, name): t0 = time.time(); w, n = pc.locate('crowd', name, 1); b = (n or {}).get('bounds') or {}; return n and n['name'], bool(b) and 100 <= b['y'] <= 570
+    f = folder(['box', *files_]); r = finds(f, 'f250.txt'); check('a file far down in a view that tells only what it shows is found by halves, and lies in sight as a whole', (r, f.moves < 14), (('f250.txt', True), True))
+    w = pc.window('crowd'); check('what is no command of a file manager is a file or a folder', [bool(pc.a_file(w, x)) for x in ('f250.txt', 'box', 'Rename...', 'File > Rename...', 'OK')], [True, True, False, False, False])
+    r = finds(f, 'box'); check('and so is a folder, whose name has no ending', r, ('box', True)); f = folder(['box', *files_[::-1]]); check('also when the last one stands first', finds(f, 'f020.txt'), ('f020.txt', True))
+    f = folder(mixed_[:120]); check('where the names are in no order it goes on page by page', finds(f, mixed_[100]), (mixed_[100], True)); f = folder(files_); f.to(900); r = finds(f, 'g777.txt'); check('what is not there is not found, and the view stands where it stood', (r[0], f.at), (None, 900.0))
+    f = folder(['box', *files_]); r = step('drag', 'crowd', 'f250.txt', 'box'); check('two that are never in sight together: nothing is carried, and that is said', (r[:4], 'never in sight together' in r, [x for x in f.did if isinstance(x, tuple)]), ('STOP', True, []))
+    r = step('drag', 'crowd', 'f003.txt', 'box'); check('two that are: the right one goes to the right place', (r[:2], [x for x in f.did if isinstance(x, tuple)]), ('ok', [('f003.txt', 'box')]))
+    hits_ = E.hits; E.hits = staticmethod(lambda *a: False); f.did.clear(); r = step('click', 'crowd', 'f003.txt'); check('a click chooses a file, and never opens it', (r[:2], 'press' in f.did, 'select' in f.did), ('ok', False, True)); E.hits = staticmethod(hits_)
+    f = folder(['box', *files_], True); r = finds(f, 'f250.txt')[0], f.chosen; check('a view that tells nothing of its files: the name is typed, and the program says which one is chosen', r, ('f250.txt', 'f250.txt')); check('.. one that is not there', finds(f, 'f777.txt')[0], None)
+    pc.SLID[:] = None, 0; r = step('drag', 'crowd', 'f250.txt', 'box'); check('.. and what was read from the picture is read again before it is taken along', (r[:4], 'never in sight together' in r, [x for x in f.did if isinstance(x, tuple)]), ('STOP', True, []))
+    for o, k in zip((E, H), kept_): [setattr(o, a, b) if b is not None else a in o.__dict__ and delattr(o, a) for a, b in k.items()]
+    pc.reads = kept_[2]; pc.LATE.pop(pc.MAPS / 'nautilus.json', None)
 
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))
