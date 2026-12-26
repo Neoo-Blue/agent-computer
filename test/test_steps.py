@@ -1328,7 +1328,7 @@ class Noted(Folder):  # GNOME's Files: a note about the last move lies over the 
     note = late = None; springs = False
     def lies(s, x, y): return bool(s.note) and s.note[0] <= x < s.note[0] + s.note[2] and s.note[1] <= y < s.note[1] + s.note[3]
     def nodes(s): return [*super().nodes(), *([dict(ref_id='open', role='button', name='Open box', value=None, states=[], depth=1, aid=None, available_actions=['Click'], bounds=B(*s.note))] if s.note else [])]
-    def hits(s, ref, x, y, secs=1.0): return False if s.lies(x, y) else True if 0 <= x < 40 else None  # nobody can tell what lies in the empty part of a row
+    def hits(s, ref, x, y, wait=0): return False if s.lies(x, y) else True if 0 <= x < 40 else None  # nobody can tell what lies in the empty part of a row
     def carry(s, h, a, g, b, *o, along=None):
         s.note = s.late or s.note; at = lambda y: next((c['name'] for c in s.rows() if c['bounds']['y'] <= y < c['bounds']['y'] + 30), None); one, (x, y) = at(a[1]), along and along() or b; to = 'the note' if s.lies(x, y) else at(y); s.did.append((one, to)); s.to(s.at + s.slides)
         if to == 'box': s.names.remove(one)
@@ -1421,7 +1421,7 @@ if not pc.WIN:
     f.slides, f.lets = 0, False; f.did.clear(); r = step('drag', 'crowd', 'f005.txt', 'box'); check('.. and when the file still stands where it was afterwards, that is said', (r[:2], '"f005.txt" still stands where it was' in r, [x for x in f.did if isinstance(x, tuple)]), ('ok', True, [('f005.txt', 'box')]))
     if not pc.MAC:
         def noted(names, at=0, known=True, slides=0, **k):  # what was dragged where, and what is said of it
-            f = folder(names, Noted(names)); f.slides = slides; [setattr(f, a, b) for a, b in k.items()]; f.to(at); H.carry, E.hits = staticmethod(f.carry), staticmethod(f.hits); known or pc.store(pc.MAPS / 'nautilus.json', {}); r = step('drag', 'crowd', 'f005.txt', 'box'); E.hits = staticmethod(hits_); return [x for x in f.did if isinstance(x, tuple)], r.split(' / ')[0].partition(', but ')[::2]
+            f = folder(names, Noted(names)); f.slides = slides; [setattr(f, a, b) for a, b in k.items()]; f.to(at); H.carry, E.hits = staticmethod(f.carry), staticmethod(f.hits); had = getattr(H.S, 'kit', None); H.S.kit = lambda h: 'GTK'; known or pc.store(pc.MAPS / 'nautilus.json', {}); r = step('drag', 'crowd', 'f005.txt', 'box'); E.hits, H.S.kit = staticmethod(hits_), had; return [x for x in f.did if isinstance(x, tuple)], r.split(' / ')[0].partition(', but ')[::2]
         low_ = lambda: [*files_[:12], 'box', *files_[12:80]]; good = [('f005.txt', 'box')], ('ok (with the real mouse)', '')
         check('a note lies over the folder and leaves only a strip of it free: it is let go there', noted(low_(), note=(8, 455, 700, 40)), good); check('.. also when the note comes up only while the file is held', noted(low_(), late=(8, 455, 872, 40)), good)
         check('the folder is out of sight, and on that note is a button "Open box": that is not the folder', noted(['box', *files_[:60]], at=120, known=False, note=(300, 560, 200, 30)), good)

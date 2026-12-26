@@ -11,6 +11,7 @@ editor2) ls -a /home/mo | tr "\n" " "; for i in 1 2 3 4 5 6 7 8 9 10; do echo "#
 first*) for i in 1 2 3 4; do rm -f /tmp/acts.log; echo "##### round $i"; timeout 60 $PY /src/test/saves.py editor > /tmp/ed.txt 2>&1; cut -c1-420 /tmp/ed.txt; grep -q BAD /tmp/ed.txt && grep -a "" /tmp/acts.log | cut -c1-700 | tail -70; done;;
 ink*) timeout 900 $PY /src/gnink.py 7 2>&1 | cut -c1-900;;
 hold*) timeout 300 $PY /src/gnhold.py 2>&1 | cut -c1-420;;
+drag5) timeout 200 $PY /src/gnnote.py 2>&1 | cut -c1-700;;
 drag4*) timeout 500 $PY /src/gndrag42.py 2>&1 | cut -c1-900;;
 portal) timeout 300 $PY /src/gnportal.py gnome-text-editor 2>&1 | cut -c1-420;;
 portal3|slow) timeout 200 $PY -u /src/gnslow.py 2>&1 | cut -c1-420;;

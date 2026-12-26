@@ -4202,13 +4202,18 @@ def landing(g):  # where something is put down in a window when no place in it w
     if q and q['role'] not in ('listbox', 'list', 'table', 'grid'): return int((l + e) / 2), int(u + (d - u) * .55)
     return next(((x, y) for fx, fy in sorted(((.5, .6), (.5, .8), (.6, .92), (.9, .92), (.9, .6), (.5, .4)), key=lambda f: bool(side) and f != (.5, .8)) for x, y in [(int(l + (e - l) * fx), int(u + (d - u) * fy))] if not any(into(c, x, y) for c in lie)), (int((l + e) / 2), int(u + (d - u) * .6)))
 def in_reach(w, n, p, still=False):  # something is taken where it can be seen: the name of a file may lie behind the list of folders, because the window is narrow and what is in it was pushed aside. Or a note lies over it. STILL: nothing may be moved for it, for something is held just now
-    ref = n.get('ref_id')
-    if not NAT or not ref or E.hits(ref, *p) is not False: return p
+    ref = n.get('ref_id'); ok = lambda x, y: E.hits(ref, x, y, *([0] if still else []))
+    if not NAT or not ref or ok(*p) is not False: return p
     try: b = E.where(ref)
     except Fail: return p
-    o = w['bounds']; a, z = max(b['x'], o['x']) + 3, min(b['x'] + b['width'], o['x'] + o['width']) - 3; v = next((x for x in (int(a + (z - a) * k / 24) for k in range(25)) if E.hits(ref, x, p[1])), None) if z > a else None
+    o = w['bounds']; a, z = max(b['x'], o['x']) + 3, min(b['x'] + b['width'], o['x'] + o['width']) - 3; xs = [int(a + (z - a) * k / 24) for k in range(25)] if z > a else []
+    if not WIN and getattr(H.S, 'kit', lambda h: '')(w['hwnd']) == 'GTK':  # GTK 4 tells what lies over an entry, and of the entry itself only its words and pictures: the middle of the widest part that is free
+        for u in (p[1], *(int(b['y'] + b['height'] * k) for k in (.2, .8, .06, .94))):
+            if m := max(re.finditer('-+', ''.join('x-'[ok(x, u) is not False] for x in xs)), key=lambda m: len(m[0]), default=None): return xs[(m.start() + m.end() - 1) // 2], u
+        return p
+    v = next((x for x in xs if ok(x, p[1])), None)
     if v is None:  # a bar lies over the upper or the lower half of it
-        x, y, c, t = seen_of(b, o); return p if WIN or c <= 0 or t <= 0 else next(((h, u) for k in (.2, .8, .06, .94) for u in [int(y + t * k)] for h in (p[0], int(x + c * .2), int(x + c * .8)) if E.hits(ref, h, u)), p)
+        x, y, c, t = seen_of(b, o); return p if WIN or c <= 0 or t <= 0 else next(((h, u) for k in (.2, .8, .06, .94) for u in [int(y + t * k)] for h in (p[0], int(x + c * .2), int(x + c * .8)) if ok(h, u)), p)
     if v > a + 9 and b['width'] > 8 * b['height'] and not still:  # its left end is in reach otherwise, and nothing was pushed aside
         for way in (lambda: E.act(ref, 'back'), lambda: H.wheel(w['hwnd'], v + 6, p[1], -12, True)):  # many a list knows nothing of a wheel that turns sideways
             try: way(); H.settle(.08, .8); b = E.where(ref)
@@ -4216,7 +4221,7 @@ def in_reach(w, n, p, still=False):  # something is taken where it can be seen: 
             q = int(b['x'] + min(b['width'] / 2, 1.7 * b['height'])), int(b['y'] + b['height'] / 2)
             if E.hits(ref, *q): return q
         v = next((x for x in (int(a + (z - a) * k / 24) for k in range(25)) if E.hits(ref, x, q[1])), v)
-    return next((x for x in (v + 8, v - 8) if E.hits(ref, x, p[1])), v), p[1]
+    return next((x for x in (v + 8, v - 8) if ok(x, p[1])), v), p[1]
 THROWN = re.compile(r'recycle bin|papierkorb|corbeille|papelera|cestino|lixeira|prullenbak|\u56de\u6536\u7ad9|\u3054\u307f\u7bb1|\ud734\uc9c0\ud1b5|\u043a\u043e\u0440\u0437\u0438\u043d|\btrash\b|wastebasket|poubelle|basura|\u5e9f\u7eb8\u7bd3|\u5783\u573e\u6876|\u30b4\u30df\u7bb1' + ('' if WIN else r'|\bbin\b'), re.I)  # a folder called bin is nothing of the kind, and on Windows nothing else has that name
 def carried_over(app, a, other, b, held=''):  # drag and drop: something by its name or place, onto something in the same window or in another program
     if MAC and (left := LAST_KEY[0] + .8 - time.time()) > 0: nap(left)  # the Finder sorts its list a moment after a new name
@@ -4255,9 +4260,13 @@ def carried_over(app, a, other, b, held=''):  # drag and drop: something by its 
             H.front(g['hwnd']); H.front(w['hwnd']); H.settle(.05, .8); w, p, n = place_of(app, a); g, q, m = goal(); H.front(w['hwnd'])
     n and n.get('ref_id') or beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y'])); which = 'right' if 'right' in held else 'left'  # a control is known by its name, only a place has to be read
     if WIN: H.carry(w['hwnd'], p, g['hwnd'], q, which, hold); return 'ok (with the real mouse)' + aside_
+    in_ = [*q]
     def along():
-        c = m and m.get('ref_id') and not m.get('hwnd') and E.now(m['ref_id']); r = c and c.get('name') == m.get('name') and 'offscreen' not in (c.get('states') or []) and c['bounds']; s = r and r['width'] and (q[0] + int(r['x'] - m['bounds']['x']), q[1] + int(r['y'] - m['bounds']['y'])) or None
-        return in_reach(g, m, s, True) if s and not MAC else s  # GNOME's Files lays a note about the last move over the lowest entries, and that may come up just now
+        c = m and m.get('ref_id') and not m.get('hwnd') and E.now(m['ref_id']); r = c and c.get('name') == m.get('name') and 'offscreen' not in (c.get('states') or []) and c['bounds']
+        if not r or not r['width']: return None
+        x, y = int(r['x'] - m['bounds']['x']), int(r['y'] - m['bounds']['y']); s = in_[0] + x, in_[1] + y
+        if not MAC: s = in_reach(g, m, s, True); in_[:] = s[0] - x, s[1] - y  # GNOME's Files lays a note about the last move over the lowest entries, and that may come up just now
+        return s
     stood_ = stands(n) if m and n and n.get('ref_id') and n['role'] not in ('tab', 'column', 'button') and 'ctrl' not in hold and {short(w), short(g)} <= set(getattr(H, 'FILES', ())) else None; on = None
     def names():
         try: return [c['name'] for c in E.inside(on, 1.5, 900) if c['role'] in (*ROWS, 'cell') and c.get('name')] if on else []
