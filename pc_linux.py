@@ -91,8 +91,11 @@ def owner_told(w):  # old programs do not say which process they are. The server
         if XRES.XResQueryClientIds(D, 1, C.byref(z), C.byref(n), C.byref(q)): return 0
         p = next((p for i in range(n.value) if (p := XRES.XResGetClientPid(C.byref(q[i]))) > 0), 0); XRES.XResClientIdsDestroy(n, q); return p
     except (OSError, ValueError): return 0
-def of_process(p):
+def of_process(p):  # a program that runs with the rights of a group, as many games do, hides its file from everybody, but not what it is called
     try: return os.path.basename(os.readlink(f'/proc/{p}/exe')).removesuffix(' (deleted)')
+    except OSError: pass
+    try:
+        with open(f'/proc/{p}/comm', errors='replace') as f: return f.read().strip()
     except OSError: return ''
 OTHER = {'google-chrome': 'chrome', 'google-chrome-stable': 'chrome', 'chromium-browser': 'chromium', 'brave-browser': 'brave', 'navigator': 'firefox', 'microsoft-edge': 'msedge'}
 def named(w, p): b = [x for x in words_of(prop(w, 'WM_CLASS', 64)).split('\0') if x]; c = b[-1] if b else ''; return of_class(c, p), c
@@ -103,13 +106,15 @@ def fixed(w):
     h, s = (LONG * 20)(), LONG()
     if not X.XGetWMNormalHints(D, w, byref(h), byref(s)): return False
     n = C.cast(byref(h), C.POINTER(INT)); return bool(h[0] & 48 == 48) and n[6 + 0] == n[6 + 2] and n[6 + 1] == n[6 + 3]  # flags(8 bytes) x y w h min_w min_h max_w max_h
+def fills(a): return a.w >= SIZE[0] and a.h >= SIZE[1]  # no menu is as large as the screen: that is a game which has taken all of it, past the window manager
+def glass(w): return w & BASE == one(ROOT, '_NET_SUPPORTING_WM_CHECK') & BASE  # a pane of the window manager itself
 def lasting(w, managed):
     if (k := STAYS.get(w)) and k[0]:
         if alive(k[0]):
             if time.monotonic() < YOUNG.get(w, 0) and (n := named(w, k[0]))[1] not in ('', k[2]): STAYS[w] = k = (k[0], *n, *k[3:])
             return k
         forget(w)  # the program has gone, and the next one was given the same number for its window
-    p = one(w, '_NET_WM_PID') or (o if alive(o := OWNERS.get(w & BASE, 0)) else 0) or owner_told(w); app, c = named(w, p); types = [atom_name(t) for t in prop(w, '_NET_WM_WINDOW_TYPE', 8) or []]; kind = next((KIND[t] for t in types if t in KIND), None) or ('window' if managed else 'menu')
+    p = one(w, '_NET_WM_PID') or (o if alive(o := OWNERS.get(w & BASE, 0)) else 0) or owner_told(w); app, c = named(w, p); types = [atom_name(t) for t in prop(w, '_NET_WM_WINDOW_TYPE', 8) or []]; kind = next((KIND[t] for t in types if t in KIND), None) or ('window' if managed or (a := attr(w)) and fills(a) else 'menu')
     if p: OWNERS[w & BASE] = p
     if len(STAYS) > 800: STAYS.clear()
     STAYS[w] = k = p, app, c, kind, fixed(w); YOUNG[w] = time.monotonic() + 20; return k
@@ -131,6 +136,7 @@ def describe(w, outer=0, managed=True, a=None):
     s = Win(); s.h = w; s.pid, s.app, s.cls, s.kind, s.fixed = lasting(w, managed); s.outer = outer or w; st = {atom_name(x) for x in prop(w, '_NET_WM_STATE', 32) or []}; s.title = words_of(prop(w, '_NET_WM_NAME')) or (prop(w, 'WM_NAME') or b'').decode('latin-1').rstrip('\0')
     up = one(w, 'WM_TRANSIENT_FOR'); s.owner = up if up not in (0, w, ROOT) else 0; s.app = called_by(w, s.pid, s.app) if s.owner and s.pid else s.app; s.small = managed and ('_NET_WM_STATE_HIDDEN' in st or a.state != 2 and (prop(w, 'WM_STATE', 2) or [1])[0] == 3); s.big = {'_NET_WM_STATE_MAXIMIZED_VERT', '_NET_WM_STATE_MAXIMIZED_HORZ'} <= st or '_NET_WM_STATE_FULLSCREEN' in st; s.modal = '_NET_WM_STATE_MODAL' in st
     if s.owner and s.kind == 'window' and managed: s.kind = 'dialog'
+    if not managed and s.kind == 'window' and fills(a): s.title, s.big, s.fixed = s.title or s.app, True, True
     x, y, _ = spot(w); l = r = u = d = 0
     if managed:
         if e := prop(w, '_NET_FRAME_EXTENTS', 4): l, r, u, d = e[:4]
@@ -153,11 +159,11 @@ def look_around():
         else:
             a = attr(k)
             if not floats(a): continue
-            s = describe(k, k, False, a)
-            if a.w >= SIZE[0] and a.h >= SIZE[1] and not s.title:  # the glass pane of a window manager, or the screen of a game
+            if fills(a) and not title(k):  # the glass pane of a window manager, or the screen of a game
                 if k & BASE in all_: FULL[k & BASE] = k
-                continue
-            if not s.pid: continue
+                if k & BASE in all_ or glass(k): continue
+            s = describe(k, k, False, a)
+            if not s or not s.pid: continue
         if not s: continue
         if c and s.kind not in ('dock', 'desktop') and not s.small and (n := prop(c, '_NET_WM_DESKTOP', 1)) and n[0] not in (here, 0xffffffff, 0xffffffffffffffff): continue  # on another desktop
         (away if s.small else out).append(s)
@@ -171,7 +177,10 @@ def shown(h): a = attr(h) if h else None; return bool(a) and (a.state == 2 or (p
 def small(h): return '_NET_WM_STATE_HIDDEN' in {atom_name(x) for x in prop(h, '_NET_WM_STATE', 32) or []}
 def big(h): return {'_NET_WM_STATE_MAXIMIZED_VERT', '_NET_WM_STATE_MAXIMIZED_HORZ'} <= {atom_name(x) for x in prop(h, '_NET_WM_STATE', 32) or []}
 def title(h): return words_of(prop(h, '_NET_WM_NAME')) or (prop(h, 'WM_NAME') or b'').decode('latin-1').rstrip('\0')
-def front(): return one(ROOT, '_NET_ACTIVE_WINDOW')
+def front():
+    h, wide = one(ROOT, '_NET_ACTIVE_WINDOW'), bell().wide; kids = tree_of(ROOT)[1] if wide else []; w = next((k for k in reversed(kids) if k in wide), 0)  # the pane of a compositor says that it has come as well, and is in no list
+    if not w or h and frame_of(h) in kids[kids.index(w):]: return h
+    return next((c for c in prop(ROOT, '_NET_CLIENT_LIST') or [] if c & BASE == w & BASE), w)  # what covers the whole screen has the keys as well, and the window manager still names the window below it
 def owner(h): o = one(h, 'WM_TRANSIENT_FOR'); return o if o not in (0, h, ROOT) else 0
 def pid(h): k = STAYS.get(h); return k[0] if k and k[0] and alive(k[0]) else (s.pid if (s := win(h)) else 0)
 def under(x, y):  # the window that lies open at this point
@@ -191,12 +200,14 @@ def show(h, how):  # big, small, back
     if how == 'small': X.XIconifyWindow(D, h, 0); X.XFlush(D); return
     if how == 'back' and small(h): return bring(h)
     tell(h, '_NET_WM_STATE', int(how == 'big'), atom('_NET_WM_STATE_MAXIMIZED_VERT'), atom('_NET_WM_STATE_MAXIMIZED_HORZ'), 2)
+def meant_at(g, f, a): return a[:2] if g == 10 else (f[0] + (g - 1) % 3 * (f[2] - a[2]) // 2, f[1] + (g - 1) // 3 * (f[3] - a[3]) // 2)  # which point a program means when it speaks of the place of its window: a corner of the frame (F), the first one for most, or that of its inside (A), as with many a Qt program
 def place(h, x, y, w, t):  # what can be seen of it comes there
     for _ in range(3):
         s = win(h)
-        if not s or laid_over(h): return
+        if not s or laid_over(h) or h in bell().wide: return
         if abs(s.x - x) + abs(s.y - y) + abs(s.w - w) + abs(s.t - t) < 2: return
-        a = attr(h); f = attr(s.outer) if s.outer != h else a; fx, fy = (f.x, f.y) if s.outer != h else (a.x, a.y); X.XMoveResizeWindow(D, h, fx + x - s.x, fy + y - s.y, max(1, a.w + w - s.w), max(1, a.h + t - s.t)); X.XSync(D, 0); was = s.box; end = time.monotonic() + .25
+        a = attr(h); f = attr(s.outer) if s.outer != h else a; n = prop(h, 'WM_NORMAL_HINTS', 18) or [0]; fx, fy = meant_at(n[17] or 1 if n[0] & 512 and len(n) > 17 else 1, (f.x, f.y, f.w, f.h), (*spot(h)[:2], a.w, a.h)) if s.outer != h else (a.x, a.y)
+        X.XMoveResizeWindow(D, h, fx + x - s.x, fy + y - s.y, max(1, a.w + w - s.w), max(1, a.h + t - s.t)); X.XSync(D, 0); was = s.box; end = time.monotonic() + .25
         while time.monotonic() < end and (s := win(h)) and s.box == was: time.sleep(.01)
         time.sleep(.02)
 def screen(): a = attr(ROOT); SIZE[:] = a.w, a.h; return 0, 0, a.w, a.h
@@ -228,9 +239,9 @@ def answers(h, secs):  # True, False, or None when this program does not know th
 # ---- the bell: X tells by itself when a window appears, moves, goes, comes to the front or changes its name
 class Shown(C.Structure): _fields_ = [('type', INT), ('serial', ULONG), ('sent', INT), ('display', PTR), ('over', ID), ('window', ID), ('own', INT), ('room', C.c_ubyte * 200)]
 class Bell(threading.Thread):
-    """RINGS: called with (what, window): came gone moved front name state. TICK goes up with each of them. OPEN: the menus that are open. BOARD: how often something was copied"""
+    """RINGS: called with (what, window): came gone moved front name state. TICK goes up with each of them. OPEN: the menus that are open. WIDE: the games that have taken the whole screen past the window manager. BOARD: how often something was copied"""
     def __init__(s):
-        super().__init__(name='bell', daemon=True); s.rings, s.open, s.known = [], {}, set(); s.d = X.XOpenDisplay(None); s.tick = s.board = 0; s.fix = -1
+        super().__init__(name='bell', daemon=True); s.rings, s.open, s.wide, s.known = [], {}, {}, set(); s.d = X.XOpenDisplay(None); s.tick = s.board = 0; s.fix = -1
         s.mine = X.XCreateSimpleWindow(s.d, ROOT, -10, -10, 1, 1, 0, 0, 0); X.XSelectInput(s.d, ROOT, 0xa0000 | 0x400000)  # 0x20000 with it: Qt sends its answer to the question whether it is alive only to those who ask for this too
         if FX:
             a, b = INT(), INT()
@@ -239,7 +250,9 @@ class Bell(threading.Thread):
         for k in tree_of(ROOT)[1]: s.menu(k)
         s.start()
     def menu(s, w):
-        if floats(attr(w)) and lasting(w, False)[3] == 'menu': s.open[w] = time.time()
+        a = attr(w); k = floats(a) and lasting(w, False)[3]
+        if k == 'menu': s.open[w] = time.time()
+        elif k == 'window' and fills(a) and not glass(w): s.wide[w] = time.time()
     def clients(s):  # a new name is told only by the window that has it
         now = set(prop(ROOT, '_NET_CLIENT_LIST') or []); [forget(w) for w in s.known - now]; [X.XSelectInput(s.d, w, 0x400000) for w in now - s.known]; s.known = now
     def run(s):
@@ -255,7 +268,7 @@ class Bell(threading.Thread):
                 k = what.get(w); w = e.window
                 if k == 'came' and q.window == lists: s.clients()
             elif e.type == 19: k = 'came'; q.own and s.menu(w)
-            elif e.type in (17, 18): k = 'gone'; s.open.pop(w, None)
+            elif e.type in (17, 18): k = 'gone'; s.open.pop(w, None); s.wide.pop(w, None)
             elif e.type in (21, 22, 26): k = 'moved'
             if not k: continue
             s.tick += 1
@@ -742,7 +755,7 @@ def missing():  # what pc check says about the parts of this system that it stan
     try: say('controls of programs', bool(ask([(*REG, ACC, 'GetChildren', '', ())])[0]), 'no program tells any: is the package at-spi2-core there?')
     except (OSError, EOFError, TimeoutError) as e: say('controls of programs', False, f'{e}. The package at-spi2-core is needed')
     v = [INT() for _ in range(4)]; say('mouse and keys', T.XTestQueryExtension(PTR(D), *map(byref, v)), 'this screen has no XTEST'); old = lib('libgtk-x11-2.0.so.0'); old and say('programs made with GTK 2', BRIDGED(), 'they are only read from the picture: the packages libatk-adaptor and libgail-common are needed'); say('pictures of covered windows', XC, 'the package libxcomposite1 is needed'); return out
-FINER = 1; READER = []; ONE_READER = threading.Lock()
+FINER = 1; READER = []; ONE_READER = threading.Lock(); SHORT = 128  # what is smaller on its short side is enlarged to this before it is read. The reader's own 736 makes a line around the pointer (260 x 60) larger than two screens: .85 s instead of .09, and it reads less of it
 EAST = '\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3\uff00-\uffef\u3000-\u303f'
 def read(g):  # the lines of text in a gray picture, each as [(word, x, y, width, height)]
     import numpy as np
@@ -750,7 +763,7 @@ def read(g):  # the lines of text in a gray picture, each as [(word, x, y, width
     with ONE_READER:
         if not READER:
             import logging; from rapidocr import RapidOCR; logging.getLogger('RapidOCR').setLevel(logging.ERROR)
-            READER.append(RapidOCR(params={'Global.log_level': 'error', 'Global.use_cls': False, 'EngineConfig.onnxruntime.intra_op_num_threads': min(8, os.cpu_count() or 4)}))
+            READER.append(RapidOCR(params={'Global.log_level': 'error', 'Global.use_cls': False, 'Det.limit_side_len': SHORT, 'EngineConfig.onnxruntime.intra_op_num_threads': min(8, os.cpu_count() or 4)}))
         a = np.asarray(g); r = READER[0](np.stack([a] * 3, 2), use_cls=False, return_word_box=True)
     out = []
     for text, bits in zip(r.txts or (), r.word_results or ()):  # with Chinese in a line it tells every letter by itself: they are put together as the text of the line has them
@@ -903,10 +916,10 @@ class line_open:  # one of the lines to the programs, for as long as it is neede
 # ---- controls. An element: (which program, which object)
 A = 'org.a11y.atspi.'; ACC, ACT, COMP, TEXT, EDIT_, VAL, SEL, TAB = (A + x for x in ('Accessible', 'Action', 'Component', 'Text', 'EditableText', 'Value', 'Selection', 'Table')); PROPS = 'org.freedesktop.DBus.Properties'
 NONE = '/org/a11y/atspi/null'; REG = ('org.a11y.atspi.Registry', '/org/a11y/atspi/accessible/root')
-ROLE = {n: r for r, ns in {'unknown': (0, 67, 70, 107, 106), 'statictext': (1, 29, 81, 83, 116, 73, 105, 119, 120, 121, 122, 123, 127, 128, 108, 109), 'dialog': (2, 9, 16, 19, 22), 'image': (3, 26, 27, 80, 100, 13), 'canvas': (6,), 'group': (4, 5, 14, 15, 17, 18, 20, 21, 24, 28, 30, 36, 39, 46, 49, 53, 68, 71, 72, 74, 78, 84, 85, 86, 87, 99, 102, 103, 104, 110, 111, 112, 113, 114, 115, 117, 118, 124, 125, 126, 25), 'checkbox': (7,), 'menuitem': (8, 35, 45, 59), 'column': (10,),
+ROLE = {n: r for r, ns in {'unknown': (0, 67, 70, 107, 106), 'statictext': (1, 29, 81, 83, 116, 73, 105, 119, 120, 121, 122, 123, 127, 128, 108, 109), 'dialog': (2, 9, 16, 19, 22), 'image': (3, 26, 27, 80, 100, 13), 'canvas': (6,), 'group': (4, 5, 14, 15, 17, 18, 20, 21, 24, 28, 30, 36, 39, 46, 49, 53, 68, 71, 72, 74, 78, 84, 85, 86, 87, 99, 102, 103, 104, 110, 111, 112, 113, 114, 115, 117, 118, 124, 125, 126, 25, 97), 'checkbox': (7,), 'menuitem': (8, 35, 45, 59), 'column': (10,),
         'combobox': (11,), 'textfield': (12, 40, 76, 77, 79), 'window': (23, 69), 'list': (31,), 'option': (32,), 'menu': (33, 41), 'tab': (37,), 'tablist': (38,), 'progressbar': (42,), 'button': (43,), 'radiobutton': (44,), 'cell': (47, 56, 57, 58), 'scrollbar': (48,), 'separator': (50,), 'slider': (51,), 'incrementor': (52,), 'status': (54, 101), 'table': (55, 66), 'text': (60, 61), 'switch': (62, 130), 'toolbar': (63,), 'tooltip': (64,), 'outline': (65,),
-        'application': (75,), 'document': (82, 92, 93, 94, 95, 96, 97), 'link': (88,), 'row': (90,), 'treeitem': (91,), 'listbox': (98,), 'menubutton': (129,), 'menubar': (34,)}.items() for n in ns}
-ACTIVE, ARMED, BUSY, CHECKED, COLLAPSED, DEFUNCT, EDITABLE, ENABLED, EXPANDABLE, EXPANDED, FOCUSABLE, FOCUSED = range(1, 13); MODAL, MULTILINE, MANY, PRESSED, SELECTABLE, SELECTED, SENSITIVE, SHOWING, VISIBLE, MANAGES, MIXED, REQUIRED, CHECKABLE, POPS, READONLY = 16, 17, 18, 20, 22, 23, 24, 25, 30, 31, 32, 33, 41, 42, 43
+        'application': (75,), 'document': (82, 92, 93, 94, 95, 96), 'link': (88,), 'row': (90,), 'treeitem': (91,), 'listbox': (98,), 'menubutton': (129,), 'menubar': (34,)}.items() for n in ns}
+ACTIVE, ARMED, BUSY, CHECKED, COLLAPSED, DEFUNCT, EDITABLE, ENABLED, EXPANDABLE, EXPANDED, FOCUSABLE, FOCUSED = range(1, 13); MODAL, MULTILINE, MANY, PRESSED, SELECTABLE, SELECTED, SENSITIVE, SHOWING, VISIBLE, MANAGES, MIXED, REQUIRED, DEFAULT, CHECKABLE, POPS, READONLY = 16, 17, 18, 20, 22, 23, 24, 25, 30, 31, 32, 33, 39, 41, 42, 43
 def bits(v): return (v[0] | v[1] << 32) if v and len(v) > 1 else v[0] if v else 0
 def gtk4(e): return '/a11y/' in e[1] and not e[1].startswith('/org/a11y/')
 def of_qt(e): return (n := e[1].rpartition('/')[2]).isdigit() and int(n) >= 1 << 31  # its numbers begin there
@@ -1067,12 +1080,13 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
         elif not secret and 'Text' in ifs and (k in ('textfield', 'combobox', 'incrementor') or k == 'cell' or not name and k in ('statictext', 'group', 'document', 'link')): want('text', TEXT, 'GetText', 'ii', (0, -1 if k == 'cell' or role in (60, 73) else 2048))
         if 'Value' in ifs and k in ('slider', 'incrementor', 'progressbar', 'scrollbar'): want('value', *get(e, VAL, 'CurrentValue')); full and want('most', *get(e, VAL, 'MaximumValue'))
         if 'Document' in ifs and role in (82, 95): [want('url', A + 'Document', 'GetAttributeValue', 's', (q,)) for q in ('DocURL', 'URI')]  # Firefox calls it so, Chrome the other way
-        if k == 'combobox' and n == 1 and 'Document' in ifs and 'Selection' not in ifs: want('list', ACC, 'GetChildAtIndex', 'i', (0,))  # Chrome: only the list below it tells what is chosen
+        if k == 'combobox' and n == 1 and {'Document', 'Hyperlink'} & ifs and 'Selection' not in ifs: want('list', ACC, 'GetChildAtIndex', 'i', (0,))  # Chrome, and Firefox up to 153: only the list below it tells what is chosen
         if k in ('combobox', 'listbox') and 'Selection' in ifs: want('chosen', SEL, 'GetSelectedChild', 'i', (0,))
         if used and (not name or k in ('textfield', 'combobox')) or full and used or k == 'incrementor' and 'Document' in ifs: want('attrs', ACC, 'GetAttributes', '', ())
         if k == 'combobox' and name and of_qt(e): node['value'] = name; want('labels', ACC, 'GetRelationSet', '', ())  # Qt gives what is chosen for the name. How it is called only the words beside it know
         if not name and (used or k == 'image'): want('about', *get(e, ACC, 'Description')); used and want('labels', ACC, 'GetRelationSet', '', ())
         if full and 'Action' in ifs and used: want('keys', ACT, 'GetKeyBinding', 'i', (0,))
+        if full and name and k in ('button', 'switch', 'menubutton', 'radiobutton', 'checkbox') and not of_qt(e): want('says', *get(e, ACC, 'Description'))
         if n and not (hyper and k != 'group') and (k not in ('statictext', 'button') and not (k == 'cell' and name and 'Text' in ifs) or k == 'button' and n < 9):
             if n > SOME or n < 0: node['long'] = True
             else: kids.append((*e, ACC, 'GetChildren', '', ())); of.append(i)
@@ -1089,7 +1103,8 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
         elif what == 'value': node['value'] = str(int(v)) if v == int(v) else repr(round(v, 6)) if abs(v) < 1e15 else None
         elif what == 'most': node['most'] = v
         elif what == 'attrs' and isinstance(v, dict): node['aid'] = v.get('id') or None; node['hint'] = v.get('placeholder-text'); node['cls'] = v.get('class') or node['cls']; v.get('keyshortcuts') and node.update(keys=short_way(v['keyshortcuts']) if gtk4(es[i]) else v['keyshortcuts']); node['role'] == 'incrementor' and 'valuetext' in v and not v['valuetext'].isdigit() and node.update(value=v['valuetext'] if node['value'] != '0' else None); node['role'] == 'combobox' and node.update(value=node['value'] or v.get('valuetext'))  # PM; a part of a date that is still empty; what a list of Firefox shows
-        elif what == 'about' and not node['name']: node['name'] = v[:2048] or None
+        elif what == 'about' and not node['name']: node['name'], node['says'] = headed(v)
+        elif what == 'says': node['says'] = v
         elif what == 'keys' and v: bound(node, v)
         elif what == 'list': below_.append((i, tuple(v)))
         elif what == 'chosen' and v[1] != NONE: second.append(get(tuple(v), ACC, 'Name')); whom.append((i, 'value'))
@@ -1124,6 +1139,16 @@ def bound(node, v):  # "n;<Alt>f:n;<Primary>s": the letter in an open menu, the 
     if len(p) > 1 and p[1]: node['letters'] = ', '.join(say(x) for x in p[1].split(':') if x)
 def box(e, off=(0, 0)): *q, how = ASTRAY.get(e, (lag,)); r, *p = ask([*map(lies, (e, *q))]); off = how(off, p); return r and (r[0][0] + off[0], r[0][1] + off[1], r[0][2], r[0][3])
 def parent(e): r = ask([get(e, ACC, 'Parent')])[0]; return tuple(r[0]) if r and r[0][1] != NONE else None
+def explains(e):  # the words of the little explanation that comes up when the pointer rests on a control. GTK and the browsers tell them as its description. Where it has none, that of the tool around it counts, as for the pointer. Not Qt: there the little window tells more itself, with the keys
+    for _ in range(0 if of_qt(e) else 4):
+        d, up = ask([get(e, ACC, 'Description'), get(e, ACC, 'Parent')])
+        if d and d[0].strip() not in ('', 'None'): return d[0].strip()  # Inkscape 1.4 calls it None where it has none
+        if not up or up[0][1] == NONE: break
+        e = tuple(up[0])
+    return ''
+def headed(t):  # what a tool explains of itself, in two: how it is called, and the rest. 'New\nCreate a new document (Ctrl+N)'
+    a, _, b = t.strip().partition('\n'); return a.strip()[:2048] or None, b.strip()
+def remarks(es, secs=1.0): return [v[0].strip() if v and v[0].strip() != 'None' else '' for v in ask([get(e, ACC, 'Description') for e in es], secs)]  # what is said about each of these. '' where nothing is
 def cut_off(got, under):  # GTK 4 tells a place also for what has been scrolled out of sight, under the title of the window perhaps, and never says so. What lies outside of the part that scrolls is marked here
     for e, n in got.items():
         ks = [k for k in under.get(e, ()) if k in got]; b = n['bounds']
@@ -1174,6 +1199,19 @@ def in_table(e, b, off, secs):  # the cells of a big table between the first and
     (r0, c0), (r1, c1) = cell(a, 'where') or (0, 0), cell(z, 'where') or (-1, -1)
     if not 0 < (r1 - r0 + 1) * (c1 - c0 + 1) <= 4000: return []
     return [k for v in ask([(*e, TAB, 'GetAccessibleAt', 'ii', (y, x)) for y in range(r0, r1 + 1) for x in range(c0, c1 + 1)], secs) if (k := ok(v))]
+def sees(e):  # of a page only what can be seen now: {the page and every part of it that shows: [what of these lies in it]}. The browser looks through all of the page itself, in hundredths of a second: the Python manual has 25,000 parts, and a hundred of them show. None: it does not know the question
+    of = lambda ks, what: [a and a[0] for a in ask([get(k, ACC, what) if what in ('Parent', 'ChildCount') else (*k, ACC, what, '', ()) for k in ks], 2)]; ups = lambda ks: zip(ks, (p and tuple(p) for p in of(ks, 'Parent')))
+    try:
+        r = ask([(*e, A + 'Collection', 'GetMatches', '(aiia{ss}iaiiasib)uib', (((1 << SHOWING, 0), 1, (), 1, (0, 0, 0, 3 << 116 - 96), 3, (), 1, False), 1, 0, True)), lies(e)], 3)  # all that shows, but for plain words (116): Chrome says so of every word, however far below. The library of Ubuntu 22.04 takes the number after it for that
+        if not r[0] or not r[0][0] or not r[1]: return None
+        up = dict(ups([tuple(x) for x in r[0][0]])); X, Y, W_, H_ = r[1][0]; lone = [k for k, p in up.items() if p != e and p not in up]; todo = []
+        for k, b in zip(lone, ask([lies(k) for k in lone], 2)):
+            x, y, w, h = b[0] if b else (0, 0, 0, 0); todo.append(k) if w > 0 and h > 0 and x < X + W_ and y < Y + H_ and x + w > X and y + h > Y else up.pop(k)
+        while todo := [p for p in {up[k] for k in todo} if p and p[1] != NONE and p != e and p not in up]: up.update(ups(todo))  # what hangs over the page may belong to a part of it that lies far below
+        below = {k: [] for k in (e, *up)}; [below[p].append(k) for k, p in up.items() if p in below]; few = [k for k, n in zip(below, of([*below], 'ChildCount')) if n and 0 < n <= SOME]
+        kids = {k: [tuple(x) for x in c or ()] for k, c in zip(few, of(few, 'GetChildren'))}; rest = [x for ks in kids.values() for x in ks if x not in below]; words = {x for x, a in zip(rest, of(rest, 'GetRole')) if a == 116}
+    except TimeoutError: return None
+    return {**below, **{k: [x for x in ks if x in below or x in words] for k, ks in kids.items()}, **{x: [] for x in words}}
 def in_sight(e, off, secs, rows=60):  # of a list with very many entries those that can be seen: asked by what lies at each place
     b = box(e, off); off = aside(e, off)
     if not b or b[2] < 4 or b[3] < 4: return []
@@ -1234,8 +1272,9 @@ def the_one(ks, b):  # in Qt many say that they have the cursor: the text that h
         if role in (32, 37, 56, 91) and up_ and (q := b.ask([(*up_[0], ACC, 'GetState', '', ())], .5)[0]) and not bits(q[0]) >> FOCUSED & 1: continue
         best.append((4 if role in (40, 60, 61, 79) else 2 if role in (7, 43, 62) else 1 if role in (20, 38, 39, 85) else 3, i, k))
     return max(best)[2] if best else None
+def office(h): return bool(s := win(h)) and s.app.startswith(('libreoffice', 'soffice'))
 def still(e, h, b):  # LibreOffice goes on calling a line focused that the cursor has left for another box of the same slide. The box that is selected now holds the right one
-    if not (s := win(h)) or not s.app.startswith(('libreoffice', 'soffice')): return e
+    if not office(h): return e
     kids = lambda x: [tuple(k) for k in (b.ask([(*x, ACC, 'GetChildren', '', ())], .5)[0] or [[]])[0] if k[1] != NONE]; on = lambda ks, bit: [k for k, v in zip(ks, b.ask([(*k, ACC, 'GetState', '', ()) for k in ks], .5)) if v and bits(v[0]) >> bit & 1]
     role, up_ = b.ask([(*e, ACC, 'GetRole', '', ()), get(e, ACC, 'Parent')], .5)
     if not role or role[0] != 73 or not up_ or up_[0][1] == NONE: return e
@@ -1248,7 +1287,7 @@ def focused():  # (the control with the cursor, its window). As the programs hav
     qt = kit(h) == 'Qt'
     told_by('state-changed:focused', 'active-descendant-changed')
     with line_open() as b:
-        f, level, end, box_, mine = FOCUS[0], [e], time.monotonic() + .8, None, []; item = lambda r: bool(r) and r[0] == 6  # a file in GNOME's older Files goes on saying that it has the cursor when that is in the field for its new name
+        f, level, end, box_, mine = FOCUS[0], [e], time.monotonic() + .8, None, []; item = lambda r: bool(r) and (r[0] == 6 or r[0] in (43, 62) and office(h))  # a file in GNOME's older Files goes on saying that it has the cursor when that is in the field for its new name, and so does a button in LibreOffice's bars that was clicked, though the text has kept it
         if f and f[0] == e[0] and (r := b.ask([(*f, ACC, 'GetState', '', ()), (*f, ACC, 'GetRole', '', ())], .5))[0] and state_of(f, r[0][0]) >> FOCUSED & 1 and state_of(f, r[0][0]) >> SHOWING & 1 and not (f == e) and (not qt or r[1] and r[1][0] in (40, 60, 61, 79)):
             if not item(r[1]): FOCUS[0] = f = still(f, h, b); return cursor_in(f, bits(r[0][0]), b), h
             mine.append(f)
@@ -1265,6 +1304,24 @@ def focused():  # (the control with the cursor, its window). As the programs hav
         if mine and (box_ := the_one(mine, b)): s = b.ask([(*box_, ACC, 'GetState', '', ())], .5)[0]; FOCUS[0] = box_; return cursor_in(box_, bits(s[0]) if s else 0, b), h
         if box_: FOCUS[0] = box_
     return box_, h
+IN_LINE, CELLS = (27, 88, 113, 116, 119, 120, 124, 125, 126, 127), (10, 47, 56, 57, 58)  # a picture, a link, a formula, words, what stands raised: the line goes on after it
+def all_text(e, most=200000, secs=3):  # with what lies in it, as a browser would copy it: a line for each paragraph, a tab between the cells of a row. A page writes one sign wherever something lies in its text. None: there is none
+    level, said, under, end = [e], {}, {}, time.monotonic() + secs
+    while level and len(said) < 50000 and (left := end - time.monotonic()) > 0:
+        try:
+            r = ask([q for k in level for q in ((*k, ACC, 'GetRole', '', ()), (*k, TEXT, 'GetText', 'ii', (0, -1)), get(k, ACC, 'ChildCount'), (*k, ACC, 'GetAttributes', '', ()))], left)
+            for k, a, b, c in zip(level, r[::4], r[1::4], r[3::4]): a = a and a[0]; said[k] = a, b[0] if b and a != 40 else '', dict(c[0] if c else ()).get('display') or ('inline' if a in IN_LINE else 'table-cell' if a in CELLS else '')  # a browser says itself how it has laid out each part
+            level = [k for k, n in zip(level, r[2::4]) if n and 0 < n[0] <= 5000 and said[k][0] not in (11, 40) and (not said[k][1] or '\ufffc' in said[k][1])]; r = ask([(*k, ACC, 'GetChildren', '', ()) for k in level], left)
+        except TimeoutError:
+            if not said: raise
+            break
+        for k, c in zip(level, r): under[k] = [x for x in map(tuple, c[0] if c else ()) if x[1] != NONE and x not in said]
+        level = [*dict.fromkeys(x for k in level for x in under[k])]
+    def put(x): _, t, how = said.get(x, (0, '', '')); return t if how == 'inline' else f' {t} ' if how.startswith('inline') else t.strip() + '\t' if how == 'table-cell' else f'\n{t}\n'
+    for k in reversed(said):  # the deepest first
+        a, t, how = said[k]; ks = under.get(k, ()); p = iter(ks if not t or t.count('\ufffc') == len(ks) else [x for x in ks if x in said and said[x][0] != 116])  # Chrome counts its plain words among them, though no sign stands for them
+        said[k] = a, re.sub('\ufffc', lambda m: put(next(p, None)), t or '\ufffc' * len(ks)), how
+    return re.sub(r'[ \t]*\n(?:[ \t]*\n)*', '\n', said[e][1]).strip('\n').rstrip()[:most] or None
 def text(e, most=200000):  # all the text in it. None: it has none, or keeps it to itself
     r = ask([(*e, ACC, 'GetRole', '', ()), (*e, ACC, 'GetInterfaces', '', ()), get(e, TEXT, 'CharacterCount'), get(e, ACC, 'ChildCount')])
     if not r[0] or r[0][0] == 40: return None
@@ -1273,9 +1330,9 @@ def text(e, most=200000):  # all the text in it. None: it has none, or keeps it 
         n = ask([get(e, SEL, 'NSelectedChildren')])[0]; k = [x[0] for x in ask([(*e, SEL, 'GetSelectedChild', 'i', (i,)) for i in range(min(n[0], 50) if n else 0)]) if x and x[0][1] != NONE]; return ', '.join(x[0] for x in ask([get(tuple(x), ACC, 'Name') for x in k]) if x)
     if not r[1] or TEXT not in r[1][0]:  # a page of paragraphs, each of them a text of its own
         if r[0][0] not in (82, 92, 93, 94, 95, 73, 85, 39) or not r[3]: return None
-        k = [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())])[0] or [[]])[0] if x[1] != NONE][:3000]; p = ask([(*x, TEXT, 'GetText', 'ii', (0, -1)) for x in k], 3); return '\n'.join(x[0] for x in p if x)[:most] if any(p) else None
+        k = [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())])[0] or [[]])[0] if x[1] != NONE][:3000]; p = ask([(*x, TEXT, 'GetText', 'ii', (0, -1)) for x in k], 3); p = [q[0] if q else all_text(x) for x, q in zip(k, p)]; return '\n'.join(x for x in p if x is not None)[:most] if any(x is not None for x in p) else None
     v = ask([(*e, TEXT, 'GetText', 'ii', (0, min(r[2][0], most) if r[2] and r[2][0] >= 0 else -1))], 3)[0]; t = v[0] if v else None
-    if t and '\ufffc' in t and r[3] and r[3][0]: k = [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())])[0] or [[]])[0] if x[1] != NONE]; p = ask([q for x in k for q in ((*x, ACC, 'GetRole', '', ()), (*x, TEXT, 'GetText', 'ii', (0, -1)))], 3); p = iter([v[0] if v else '' for a, v in zip(p[::2], p[1::2]) if a != [116]]); t = re.sub('\ufffc', lambda m: next(p, ''), t)
+    if t and '\ufffc' in t and r[3] and r[3][0] and r[0][0] != 11: t = all_text(e, most) or t
     if t and r[0][0] == 11 and not t.strip('\ufffc'): return None  # a list of Chrome: one sign for each entry
     if not t and VAL in r[1][0] and (n := ask([get(e, VAL, 'CurrentValue')])[0]): return str(int(n[0])) if n[0] == int(n[0]) else repr(round(n[0], 6))  # a slider of a page
     return t
@@ -1295,6 +1352,7 @@ def act(e, what, value=None):  # False: that control cannot do this
     if what == 'focus': return does((*e, COMP, 'GrabFocus', '', ()))
     if what == 'show': return does((*e, COMP, 'ScrollTo', 'u', (6,))) or gtk4(e) and unroll(e) or does((*e, COMP, 'GrabFocus', '', ()))  # GTK 3 knows only the last: what gets the cursor is brought into sight
     if what == 'set':
+        if re.match(r'[~/].*/.', value) and for_name() == e: return False  # it would show the path and refuse it: whoever types it there goes to its folder first (insert)
         try: v = float(value)
         except ValueError: v = None
         if v is not None and ask([get(e, VAL, 'CurrentValue')])[0]:  # a number is more than what is written there: a field of GTK would show the new one and go on working with the old one
@@ -1317,6 +1375,27 @@ def in_bar(e):  # does this field stand in a bar with tools?
         if not (e := parent(e)): return False
         if (ask([(*e, ACC, 'GetRole', '', ())])[0] or [0])[0] == 63: return True
     return False
+def in_line():  # is the cursor in a field to write in, and is that drawn already? None when nobody tells where it is
+    f = focused(); r = ask([(*f[0], ACC, 'GetState', '', ())], .3)[0] if f and f[0] else None; s = state_of(f[0], r[0]) if r else 0; return bool(s >> EDITABLE & 1 and s >> SHOWING & 1) if s else None
+HOLDS = {2, 16, 19, 20, 22, 23, 39, 69}  # a dialog, a panel: what only holds other things
+def inwards(h, most, through):  # the controls of a window, one level after the other, through all that only holds others: (control, role, states, whether it lies in a split pane)
+    lev = [(e, False) for e in tops(h, .3)]
+    for _ in range(most):
+        r = ask([c for e, _ in lev for c in ((*e, ACC, 'GetRole', '', ()), (*e, ACC, 'GetState', '', ()))], .3); into = []
+        for (e, split), role, st in zip(lev, r[::2], r[1::2]):
+            if role: yield e, role[0], bits(st[0]) if st else 0, split
+            if role and role[0] in through: into.append((e, split or role[0] == 53))
+        lev = [(tuple(k), split) for (_, split), ks in zip(into, ask([(*e, ACC, 'GetChildren', '', ()) for e, _ in into], .3)) if ks for k in ks[0]][:200]
+def ripe(h):  # is the button switched on that the return key presses in this window? None where nobody tells of one, and where return begins a new line
+    if kit(h) not in ('gtk', 'Qt'): return None
+    f = focused()
+    if f and f[0] and (st := ask([(*f[0], ACC, 'GetState', '', ())], .3)[0]) and bits(st[0]) >> MULTILINE & 1: return None
+    return next((bool(s >> SENSITIVE & 1) for _, role, s, _ in inwards(h, 6, HOLDS) if role == 43 and s >> DEFAULT & 1), None)
+def for_name():  # the field for a name in the window through which all programs save since GNOME 47, that of GNOME's Files: it takes no path. The one for a path lies above the files, this one below them
+    e, h = focused(); s = e and win(h); b = s and s.app == 'nautilus' and s.kind == 'dialog' and in_line() and box(e, shift(h)); return e if b and b[1] > s.y + s.t / 2 else None
+def to_files(h):  # GTK 2's window for opening begins with what was used last: no path can be typed there, and the cursor is among the places. From the other one of its two lists, the files, a / leads back
+    if kit(h) != 'GAIL' or getattr(win(h), 'kind', '') != 'dialog': return False
+    t = [e for e, role, s, split in inwards(h, 11, HOLDS | {49, 53}) if role == 55 and split and s >> SHOWING & 1]; return len(t) == 2 and act(t[1], 'focus')
 def insert(e, words): n = ask([get(e, TEXT, 'CaretOffset')])[0]; return bool(n) and bool((ask([(*e, EDIT_, 'InsertText', 'isi', (n[0], words, len(words.encode())))])[0] or [False])[0])
 def caret(e, to=None):  # (how long the text is, where the cursor stands in it), or puts it to another place
     if to is not None: return ask([(*e, TEXT, 'SetCaretOffset', 'i', (to,))])[0]

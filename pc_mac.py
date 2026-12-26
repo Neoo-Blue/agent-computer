@@ -877,7 +877,7 @@ def date_words():  # what Safari calls these parts, for each language: {its word
         try: t = plistlib.load(open(f, 'rb')); out.append({t[k].lower(): n for k, n in PARTS.items() if k in t})
         except (OSError, ValueError, AttributeError, plistlib.InvalidFileException): pass
     return out
-SOME = 300
+SOME = 300  # what a long list costs are its cells: more of them are told only as far as they can be seen
 def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
     """What these elements are: [(node or None, [what lies in it])]. A node has the words of pc; what has no size is left out, but for MENUS."""
     end = time.monotonic() + secs; patience(min(secs, 1.5)); out = []; len(es) == 1 and PEEKED.clear()
@@ -949,9 +949,10 @@ def tell(e, full, menus):
     if k in ('textfield', 'button', 'checkbox', 'radiobutton', 'combobox', 'slider', 'incrementor', 'link', 'switch', 'menubutton', 'table', 'outline', 'listbox', 'list'): add('SetFocus')
     hollow = not (kids or name or text_) and (role == 'AXWebArea' or role == 'AXScrollArea' and dom is None and w > 200 and t > 200) and AWAKE.get(process_of(e))  # where the page of a browser will be: for some ten ms after another tab has come to the front there is nothing in it
     if hollow: k = 'document'; add('Click')
+    if full and name and help_: more['says'] = tidy(help_)
     node = {'role': k, 'name': name[:2048] or None, 'value': text_[:2048] or None, 'states': states, 'bounds': dict(zip(('x', 'y', 'width', 'height'), box_)) if not nowhere else {'x': 0, 'y': 0, 'width': 0, 'height': 0}, 'available_actions': can, 'aid': 'RootWebArea' if role == 'AXWebArea' or hollow else tidy(dom) or tidy(aid) or None, 'cls': '49' if role == 'AXScrollArea' else '12' if parts else cls_, 'ifs': (), 'n': len(kids), **more}
     if k in ('statictext', 'slider', 'progressbar', 'scrollbar', 'separator') and role != 'AXHeading' or k == 'button' and len(kids) > 8 or k == 'combobox' and not menus or k == 'textfield' and role == 'AXTextField' and dom is not None and not any((raw(q, True) or [''])[0] in ('AXIncrementor', 'AXButton', 'AXDateField') for q in kids[:3]): kids = []
-    if len(kids) > SOME: node['long'] = True
+    if len(kids) > SOME or role in COLUMNS and dom is None and len(kids) * len(get(e, 'AXColumns') or 'x') > SOME: node['long'] = True  # a row of nine columns costs twenty questions: Activity Monitor with the processes of everybody took more time than there was, and its search field was never told
     inner = both(f.clip, box_ if role in CLIPS[:2] else open_side(box_)) if role in CLIPS and not nowhere else f.clip; piece = text_ if k == 'textfield' else f.text; len(CAME) > 60000 and CAME.clear(); head = None
     if role in COLUMNS and dom is None: head, inner = titles(e, inner)
     for q in kids[:SOME]: CAME[q] = From(k, inner, k in ('row', 'option', 'treeitem') and chosen is True, piece)
@@ -1004,13 +1005,11 @@ def tops(h, secs=2.0):  # the control that is this window, and the menu bar of i
         e = same_window(h, s.pid, s.box)
         if s.kind == 'menu': e = e or menu_there(s.pid, s.box); return [e] if e else []
         if e and (v := raw(e)) and (t := next((tidy(q) for q in (v[4], v[2], v[3]) if tidy(q)), '') or ' '.join(q for q, _ in stands_in(v[11] or [])[0])): return [Said(t, s.box)]
-        x, y = pointer(); e = hit(app(s.pid), x, y)
-        for _ in range(4):
-            if e and (t := get(e, 'AXHelp')): return [Said(t, s.box)]
-            e = e and get(e, 'AXParent')
-        if h not in HINTS:  # it is only drawn: then it is read as it is drawn
-            from PIL import Image; w, t = s.w * FINER, s.t * FINER; HINTS[h] = ' '.join(x[0] for l in read(Image.frombuffer('RGB', (s.w, s.t), grab(*s.box), 'raw', 'BGRX', 0, 1).convert('L').resize((w, t))) for x in l)
-        return [Said(HINTS[h], s.box)] if HINTS[h] else []
+        if t := explains(hit(app(s.pid), *pointer())): return [Said(t, s.box)]
+        g = grab(*s.box)
+        if HINTS.get(h, ('',))[0] != g:  # it is only drawn: then it is read as it is drawn, and anew when the same window shows the next one
+            from PIL import Image; w, t = s.w * FINER, s.t * FINER; HINTS[h] = g, ' '.join(x[0] for l in read(Image.frombuffer('RGB', (s.w, s.t), g, 'raw', 'BGRX', 0, 1).convert('L').resize((w, t))) for x in l)
+        return [Said(HINTS[h][1], s.box)] if HINTS[h][1] else []
     awake(s.pid); e = same_window(h, s.pid, s.box)
     if e and AWAKE.get(s.pid) and s.kind == 'window' and PAGES.get(h) != s.title:  # another tab has come to the front: it has its title already, but still shows the page before it and tells of none
         end = time.monotonic() + min(secs, 1)
@@ -1035,6 +1034,11 @@ def box(e, off=(0, 0)):
     if isinstance(e, Said): return e.b
     v = several(e, ('AXPosition', 'AXSize')); return tuple(int(n) for n in (*v[0], *v[1])) if v and v[0] and v[1] else None
 def parent(e): return get(e, 'AXParent') if isinstance(e, El) else None
+def explains(e):  # the words of the little explanation that comes up when the pointer rests on a control, or on what lies in it
+    for _ in range(4):
+        if e and (t := get(e, 'AXHelp')): return t
+        e = e and get(e, 'AXParent')
+    return ''
 def at(x, y, h):  # the innermost control at a point of this window
     p = pid(h); e = hit(app(p) if p else ALL, x, y); return e if e else None
 def in_sight(e, off, secs):  # of a list with very many entries those that can be seen
@@ -1215,6 +1219,18 @@ def insert(e, words): return False  # see corrects(): what is put in from outsid
 def for_name():  # the field for the name in the system's own window for saving, when the cursor is in it
     try: e = focused()[0]; return e if e and get(e, 'AXIdentifier') == 'saveAsNameTextField' else None
     except TimeoutError: return None
+def opening(h, name=''):  # the system's own window in which something to open is chosen. None: H is no such window. Else: does NAME stand chosen in it, and can it be opened?
+    try:
+        w = next((t for t in tops(h, 1) if get(t, 'AXIdentifier') == 'open-panel'), None)
+        if not w or not name: return False if w else None
+        left, here, on = [w], [], False
+        for e in left:  # it grows while it is gone through
+            role, id_, rows, kids, all_, off = several(e, ('AXRole', 'AXIdentifier', 'AXSelectedRows', 'AXSelectedChildren', 'AXChildren', 'AXEnabled')) or (None,) * 6
+            on = on or id_ == 'OKButton' and off is True
+            if role in ('AXOutline', 'AXTable', 'AXList'): here += [first_words(k) for k in rows or kids or ()]
+            if role not in ('AXOutline', 'AXTable', 'AXRow', 'AXCell') and len(left) < 600: left += all_ or ()
+        return on and any(n in (name, os.path.splitext(name)[0]) for n in here)
+    except TimeoutError: return False
 def saves_in(e, folder):  # does the window that this field for a name stands in show that folder?
     needs(); f = cf(folder)
     with pool(): n = py(msg(msg('NSFileManager', 'defaultManager'), 'displayNameAtPath:', f))

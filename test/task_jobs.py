@@ -227,7 +227,7 @@ def done(sentence):
         for l in q.stdout: said.append(l); '--show' in sys.argv and print(f'    {time.perf_counter() - t:5.1f}  {l.rstrip()[:230]}', flush=True)   # with the moment it came, from the outside
         q.wait(); end.cancel(); return time.perf_counter() - t, ''.join(said)
     return time.perf_counter() - t, (r.stdout or '') + (r.stderr or '')
-if __name__ == '__main__':
+def main():
     atexit.register(shutil.rmtree, T, True); bad = 0; rows = []
     if DEV: subprocess.run([*PC, 'see'], capture_output=True, timeout=60); time.sleep(3); atexit.register(lambda: subprocess.run([*PC, 'sleep'], capture_output=True, timeout=60))
     for f in JOBS:
@@ -240,3 +240,4 @@ if __name__ == '__main__':
             bad += not right; rows.append((name, ROUND[0] + 1, right, secs)); print(f'{"PASS" if right else "FAIL"} {name} {"again " if ROUND[0] else ""}{secs:.1f} s', flush=True); tail = [l for l in said.strip().split('\n') if l.strip()]
             print('     ' + '\n     '.join(l[:230] for l in (tail[-2:] if right or '--show' in sys.argv else tail[-40:])), flush=True); seen and print('     from the outside: the first movement after {first} s, the longest standstill {longest} s (at {at}), nothing moved in {still:.0%} of the time'.format(**seen), flush=True); shut(had)
     print(f'{len(rows) - bad} of {len(rows)} right, {sum(r[3] for r in rows):.0f} s'); sys.exit(bool(bad))
+if __name__ == '__main__': main()

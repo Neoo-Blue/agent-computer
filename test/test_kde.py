@@ -35,6 +35,44 @@ check('mouse, keys, a sign that lies on no key, and the wheel, down and to the r
 k = K.keeper(); said.clear(); k.lay({'text/plain': b'two words'}); check('what is laid on the clipboard: a new source, its kinds, and that it lies there now', ([(o == k.made, op) for o, op, _ in said][:1], said[1][2][4:14], (said[2][0] == k.dev, struct.unpack('<I', said[2][2])[0] == k.mine)), ([(True, 0)], b'text/plain', (True, True)))
 lines[-1].shutdown(socket.SHUT_RDWR); until(lambda: not K.WAY[0]); check('KWin has cut the line: hands and clipboard get a new one', (K.way() is not w, K.keeper() is not k, K.keeper().w is K.way()), (True, True, True))
 
+# ---- the text of a page: a browser writes one sign wherever something lies in a text. Chrome also counts its plain words among what lies there, and Firefox does not
+PAGE = {1: (95, '\ufffc' * 6, [2, 3, 6, 20, 21, 22]), 2: (83, 'K2', []), 3: (73, 'The \ufffc is 8,611 m\ufffc high.', [30, 4, 31, 5, 32]), 4: (88, 'mountain', [33]), 5: (120, '\ufffc', [34]), 6: (55, None, [7, 8]), 7: (90, '\ufffc\ufffc', [9, 10]), 8: (90, '\ufffc\ufffc', [12, 13]), 9: (56, 'Elevation', []), 10: (56, '\ufffc', [11]),
+        11: (85, '8,611 m', []), 12: (56, 'Listing', []), 13: (56, 'Eight-thousander', []), 20: (40, 'secret', []), 21: (27, None, []), 22: (85, 'def f():\n    return 1', []), 30: (116, 'The ', []), 31: (116, ' is 8,611 m', []), 32: (116, ' high.', []), 33: (116, 'mountain', []), 34: (88, '[1]', []), 40: (94, None, [2, 6, 41, 22]), 60: (95, '\ufffc' * 4, [61, 62, 63, 68]), 61: (88, 'Home', [], 'block'), 62: (88, 'Shop', [], 'block'),
+        63: (85, 'High: 8,611\ufffc m', [64], 'flex'), 64: (85, '\ufffca\ufffc', [65, 66, 67], 'inline'), 65: (85, '[', [], 'inline'), 66: (116, 'a', []), 67: (85, ']', [], 'inline'), 68: (31, '\ufffc\ufffc\ufffc', [69, 70, 71], 'block'), 69: (32, 'Read', [], 'inline-block'), 70: (32, 'Edit', [], 'inline-block'), 71: (11, '\ufffc' * 200, [72] * 200, 'inline-block'), 72: (35, 'Norway', []),
+        # a page of which little can be seen: its head, one line of the text, and a bar that belongs to a foot far below. Number 84 lies down there too, and Chrome says that it shows
+        80: (95, None, [81, 83, 88]), 81: (110, None, [82]), 82: (88, None, []), 83: (85, None, [85, 87]), 85: (73, None, [86, 89]), 86: (116, None, []), 87: (73, None, [90]), 88: (85, None, [91, 92, 84]), 89: (88, None, []), 90: (116, None, []), 91: (73, None, []), 92: (85, None, [93]), 93: (43, None, []), 84: (85, None, []), 41: (73, '', []), 50: (92, None, [51]), 51: (55, None, range(1 << 31))}
+def page_(qs, secs=2):
+    def one(q):
+        if q[3] == 'GetMatches': return knows and [[('a', f'/{k}') for k in (81, 82, 83, 85, 89, 92, 93, 84)]]
+        role, text, kids, *laid = PAGE[int(q[1][1:])]; what = q[5][1] if q[3] == 'Get' else q[3]
+        if what == 'GetText': return None if text is None else [text]
+        if what == 'Parent': return [next((('a', f'/{p}') for p, x in PAGE.items() if p >= 80 and int(q[1][1:]) in x[2]), ('a', S.NONE))]
+        if what == 'GetExtents': return [(0, 5000, 90, 20) if q[1] == '/84' else (0, 0, 1000, 700) if q[1] == '/80' else (800, 650, 150, 40)]
+        if what == 'GetChildren': return [[('a', f'/{k}') for k in kids]] if len(kids) < 9 else 1 / 0
+        if what == 'GetAttributes': return [{'display': laid[0]}] if laid else None
+        return [{'GetRole': role, 'GetInterfaces': [S.ACC, *[S.TEXT] * (text is not None)], 'CharacterCount': len(text or ''), 'ChildCount': len(kids)}[what]]
+    return [one(q) for q in qs]
+ask_, S.ask = S.ask, page_; told = 'K2\nThe mountain is 8,611 m[1] high.\nElevation\t8,611 m\nListing\tEight-thousander\ndef f():\n    return 1'
+check('the text of a page is all that stands on it: lines, the cells of a row, what is raised, and no password', S.text(('a', '/1')), told)
+check('a document of paragraphs keeps its empty lines, and what stands in its tables is told too', S.text(('a', '/40')), 'K2\nElevation\t8,611 m\nListing\tEight-thousander\n\ndef f():\n    return 1')
+check('how a page has laid out its parts it says itself: links that stand below each other, a span within a line, and no list of all countries', S.text(('a', '/60')), 'Home\nShop\nHigh: 8,611[a] m\n Read  Edit')
+knows = True; r = S.sees(('a', '/80')); r = {int(k[1][1:]): [int(x[1][1:]) for x in v] for k, v in r.items()}; check('what can be seen of a page: with the words in its lines, with a bar that hangs over it and belongs to a part far below, and without what only seems to show', r, {80: [81, 83, 88], 81: [82], 82: [], 83: [85], 85: [86, 89], 86: [], 88: [92], 89: [], 92: [93], 93: []})
+knows = None; check('a program that does not know the question', S.sees(('a', '/80')), None)
+check('a sheet is not asked for its two thousand million cells', S.text(('a', '/50')), None); S.ask = ask_
+
+# ---- X11: a game may take the whole screen past the window manager. Nobody tells its name, nor that it has the keys
+now_ = {n: getattr(S, n) for n in ('ROOT', 'attr', 'prop', 'tree_of', 'spot', 'owner_told', 'alive', 'of_process', 'fixed', 'bell', 'atom_name')}; size_ = list(S.SIZE); S.SIZE[:] = 1280, 800
+GAME, PANE, MENU, TEXT, FRAME_, SHADE = 0x2a00001, 0x600020, 0x3200050, 0x3200001, 0x600010, 0x3400001; kids = [FRAME_, PANE, GAME, MENU]
+at_ = {GAME: (0, 0, 1280, 800), PANE: (0, 0, 1280, 800), MENU: (40, 60, 200, 300), TEXT: (100, 60, 800, 600), FRAME_: (100, 60, 800, 600), SHADE: (0, 0, 1280, 800)}
+has = {(1, '_NET_ACTIVE_WINDOW'): [TEXT], (1, '_NET_CLIENT_LIST'): [TEXT], (1, '_NET_SUPPORTING_WM_CHECK'): [0x600001], (TEXT, '_NET_WM_NAME'): b'Letter\0', (TEXT, 'WM_CLASS'): b'editor\0Editor\0'}
+S.ROOT = 1; S.attr = lambda w: w in at_ and types.SimpleNamespace(**dict(zip('xywh', at_[w])), state=2, override=int(w not in (TEXT, FRAME_)), kind=1); S.prop = lambda w, n, c=1: has.get((w, n)); S.spot = lambda w, x=0, y=0: (*at_[w][:2], 0); S.fixed = lambda w: False; S.atom_name = str
+S.tree_of = lambda w: (0, list(kids)) if w == 1 else (FRAME_, []) if w == TEXT else (1, [TEXT] if w == FRAME_ else []); S.owner_told = lambda w: 0 if w == PANE else w >> 21; S.alive = bool; S.of_process = lambda p: {GAME >> 21: 'wing'}.get(p, 'editor')
+b = types.SimpleNamespace(open={}, wide={}); [S.Bell.menu(b, w) for w in kids]; S.bell = lambda: b; seen = lambda: [(s.h, s.kind, s.title, s.app) for s in S.look_around()]
+check('a game that has taken the whole screen is a window and is called like its program. The glass pane of the window manager is none', (seen(), list(b.wide), list(b.open)), ([(MENU, 'menu', '', 'editor'), (GAME, 'window', 'wing', 'wing'), (TEXT, 'window', 'Letter', 'editor')], [GAME], [MENU]))
+check('what covers the whole screen has the keys, and its size is not to be changed', (S.front(), S.win(GAME).big, S.win(GAME).fixed), (GAME, True, True)); kids[:] = [PANE, GAME, FRAME_]; check('but not when another window lies on top of it', S.front(), TEXT); kids[:] = [FRAME_]; check('nor when it has gone', S.front(), TEXT); kids[:] = [FRAME_, GAME]; b.wide = {GAME: 1, 0x3f: 1}; check('nor is it the pane of a compositor, which came later and lies nowhere', S.front(), GAME)
+kids[:] = [FRAME_, SHADE]; at_[SHADE] = at_[GAME]; b.wide = {SHADE: 1}; has[1, '_NET_CLIENT_LIST'] = [TEXT, SHADE + 1]; at_[SHADE + 1] = (0, 0, 4, 4); check('an older one also has a window that the manager knows: that one is meant', S.front(), SHADE + 1)
+[setattr(S, n, f) for n, f in now_.items()]; S.SIZE[:] = size_; [k.clear() for k in S.KNOWN]; S.OWNERS.clear()
+
 # ---- the script in KWin. Its orders are the answers to its question what to do next
 class Line:  # to the bus. What comes in is laid there by the test
     def __init__(s, *a, **k): s.name, s.n, s.this, s.came, s.sent = ':1.9', 0, 0, queue.Queue(), []; s.k = types.SimpleNamespace(sendall=lambda b: s.sent.append((time.monotonic(), b)), shutdown=lambda how: s.came.put(None)); LINES.append(s)
@@ -124,9 +162,20 @@ b.w, b.has, b.offers = types.SimpleNamespace(call=breaks), False, {b.now: ['text
 ses = S.session; S.session = lambda: types.SimpleNamespace(ask=breaks); r += [tried(K.Desk)]; S.session = ses
 until(lambda: left()[0] <= n[0]); lines.pop().close(); check('hands that KWin refuses, a clipboard and a script that fail: nothing of them stays', (r, left()), ([True] * 3, n))
 
+check('a window is put where its frame is to be seen, whichever point its program means', [S.meant_at(g, (95, 31, 210, 234), (100, 60, 200, 200)) for g in (1, 10, 9, 5)], [(95, 31), (100, 60), (105, 65), (100, 48)])
 # ---- all of it together: what pc_linux says from then on
 os.environ['XDG_DATA_HOME'] = D; os.environ['KDE_SESSION_VERSION'] = '6'; its, G.BELL[0] = S.method, None; threading.Thread(target=lambda n=len(LINES): (until(lambda: len(LINES) > n), kwin(LINES[n])), daemon=True).start(); K.take_over()
 check('KDE takes over: the screen, the pointer and the file by which KWin lets pc in', (S.screen(), S.pointer(), 'org_kde_kwin_fake_input' in next(pathlib.Path(D, 'applications').glob('agent-computer-*.desktop')).read_text()), ((0, 0, 1280, 800), (5, 6), True)); check('an input method is switched off as on X11: KWin does not say that there is one', S.method is its, True)
-h = K.way().hands; h.busy, h.last = True, time.monotonic() - 9; r = S.idle(); h.busy = False; check('somebody who goes on moving the mouse is at it, though KWin has only said that they have begun', (r < .1, 8 < S.idle() < 10), (True, True))
+h = K.way().hands; h.busy, h.last = True, time.monotonic() - 9; h.began = h.last; r = S.idle(); h.busy = False; check('somebody who goes on moving the mouse is at it, though KWin has only said that they have begun', (r < .1, 8 < S.idle() < 10), (True, True))
+h.rests(0, b'', None); h.rests(1, b'', None); time.sleep(.2); r = S.idle(); h.rests(0, b'', None); check('one key counts from its beginning, however late a KWin that is drawing says that nothing follows', (.19 < r < .4, .19 < S.idle() < .4), (True, True))
+def rings(*told):  # what the desktop tells look by look: (how long ago something was sent, how long ago somebody has done something, where the pointer is)
+    its, out = list(told), []; now_, sent_ = G.now, S.SENT[0]
+    def now(fresh=False): a, b, x = its.pop(0); a is not None and S.SENT.__setitem__(0, time.monotonic() - a); return {'idle': 1000 * b, 'pointer': [x, 0]}
+    G.now = now; G.by_hand(out.append, lambda: bool(its)).join(5); G.now = now_; S.SENT[0] = sent_; return out
+check('the echo of what was sent from here is no person, also when the desktop was busy and gets to it late', (rings((9, 9, 0), (.4, 9, 0), (None, .1, 0), (None, .25, 0)), rings((9, 9, 0), (.01, .005, 0), (None, .15, 0))), ([], []))
+check('.. but what comes after that is one: a key, and a mouse that is moved', (rings((9, 9, 0), (.01, .005, 0), (None, .15, 0), (None, .01, 0)), rings((9, 9, 0), (None, .01, 90), (None, .01, 150))), ([100], [90, 60]))
+kept = S.ask, S.for_name; S.ask = lambda its, secs=1: [[True] if i[3] == 'SetTextContents' else None for i in its]; S.for_name = lambda: ('a', '/1'); check("a whole path is not set in the field for a name of GNOME's own window. A plain name is, and a path elsewhere", (S.act(('a', '/1'), 'set', '/tmp/new.txt'), S.act(('a', '/1'), 'set', 'new.txt'), S.act(('a', '/2'), 'set', '/tmp/new.txt')), (False, True, True)); S.ask, S.for_name = kept
+kept = S.ask, S.of_qt; S.of_qt = lambda e: e[1] == 'Kate'; UP = {'picture': ('', 'button'), 'button': ('', 'tool'), 'tool': (' Open a file ', 'bar'), 'spray': ('None', 'window'), 'bar': ('all the tools', 'window'), 'window': ('', None), 'new': ('Create a new sheet', 'tool')}; S.ask = lambda its, secs=1: [[UP[i[1]][0]] if i[5][1] == 'Description' else [('a', UP[i[1]][1] or S.NONE)] for i in its]
+check('what a control explains of itself, or the tool around it', [S.explains(('a', x)) for x in ('new', 'picture', 'button', 'bar', 'window', 'Kate', 'spray')], ['Create a new sheet', 'Open a file', 'Open a file', 'all the tools', '', '', '']); S.ask, S.of_qt = kept
 w = K.way(); K.WAY[0] = None; w2 = K.way(); w.k.shutdown(socket.SHUT_RDWR); until(lambda: not w.is_alive()); check('an old line that ends takes only itself away', K.WAY[0] is w2, True)
 print('all right' if not bad else f'{bad} wrong'); sys.stdout.flush(); os._exit(bool(bad))

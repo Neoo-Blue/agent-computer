@@ -208,14 +208,16 @@ def mute(h):  # the desktop cannot tell the little explanations of a program fro
     if time.monotonic() - QUIET.setdefault(h, time.monotonic()) > .3: MUTE.add(h)  # one that has only just come up may still have to tell
     return True
 def idle(): return now(True)['idle'] / 1000
-def by_hand(ring, needed):  # the desktop does not say who has moved the mouse: whatever came after the last thing that was sent from here was the person
+def by_hand(ring, needed):  # the desktop does not say who has moved the mouse: whatever came after the last thing that was sent from here was the person. One that is busy drawing gets to that thing late: the first sign of life after it is its own echo
     def run():
-        was, seen = None, 0.0  # where the pointer was, and the last moment at which somebody had done something. What was before does not count
+        was, seen, echo, late = None, 0.0, 0.0, 0.0  # where the pointer was, and the last moment at which somebody had done something. What was before does not count. The last thing sent whose echo has come, and how late that was
         while needed():
             try: r = now(True)
             except (OSError, EOFError, TimeoutError): return
-            p = r['pointer']; t = time.monotonic() - r['idle'] / 1000
-            if was and t > max(S.SENT[0] + .12, seen + .03): ring(100 if was == p else abs(p[0] - was[0]) + abs(p[1] - was[1]))
+            p = r['pointer']; t = time.monotonic() - r['idle'] / 1000; sent = S.SENT[0]
+            if was and t > max(sent, seen + .03):
+                if sent > echo and t < sent + 1: echo, late = sent, t - sent
+                elif t > sent + late + .12: ring(100 if was == p else abs(p[0] - was[0]) + abs(p[1] - was[1]))
             was, seen = p, max(seen, t); time.sleep(.15)
     t = threading.Thread(target=run, name='ear', daemon=True); t.start(); return t
 
@@ -237,7 +239,7 @@ def send(events):
     S.SENT[0] = time.monotonic()
     if not its: return
     SEEN[2] = None
-    try: ask('Send', 's', json.dumps(its))
+    try: ask('Send', 's', json.dumps(its)); S.SENT[0] = time.monotonic()  # now the desktop has it
     except OSError:  # it does that all the same, only later, and then nobody lets go of what this has pressed
         try: (up := [(k, a, 0) for i, (k, a, b) in enumerate(its) if b and k in ('key', 'button') and (k, a, 0) not in its[i:]][::-1]) and ask('Send', 's', json.dumps(up))
         except OSError: pass

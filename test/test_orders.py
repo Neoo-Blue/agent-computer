@@ -44,6 +44,7 @@ same('key down down Return => no "Menu"', keys=['down', 'down', 'enter'], must=[
 same('key down x5 => change', keys=['down'] * 5)
 same('key ctrl++ => change', keys=['ctrl++'])
 same('hold right 1.5', do='hold', keys=['right'], amount=1.5)
+same('key kp_right numpad4 KP_8 num_5 kp_add numlock kp_enter', keys=['numpad6', 'numpad4', 'numpad8', 'numpad5', 'numpadplus', 'numlock', 'enter'])
 same('scroll down => ?', do='scroll', text='down')
 same('scroll down 5 => change', text='down', amount=5.0)
 same('scroll "Privacy" => "Privacy"', do='scroll', on='"Privacy"')
@@ -61,8 +62,13 @@ same('click "OK" => window "Report" closed', must=['no window "Report"'])
 same('click "Name" => cursor "Name"', must=['cursor "Name"'])
 refused('Sure, I will click on Save', 'no such order'); refused('', 'an empty line'); refused('wait', 'wait for what'); refused('key ctrl+banana', 'no such key'); refused('fill "Name" "Anna"', 'the = is missing')
 refused('click "Save" => the file is saved', 'cannot be checked'); refused('type "never ends', 'without an end'); refused('drag 1,2', 'from where to where'); refused('set "box"', 'on or off')
+# A sentence is no order that went wrong. But a word that is none may well have been meant as one
+def remark(line):
+    try: O.read(line); return None
+    except O.Unclear as e: return isinstance(e, O.Remark)
+for line, want in (('Mouse does not work in the menu, so keys.', True), ('Level done; on to the next.', True), ('Red at 472,412 completes the column.', True), ('Now the first level:', True), ('5♥ goes on the 6♣.', True), ('Hover works but the click did not; again.', True), ('Wait for it to end.', True), ('Press "OK" now.', False), ('Press enter.', False), ('press the enter key', False), ('Click the red ball => ?', None), ('Click on the red ball.', None), ('Done with it => the end.', False)): check(f'{"a remark" if want else "an order" if want is None else "an order that cannot be read"}: {line}', remark(line) is want, remark(line))
 # As people say it: double click, right-click
-for line, do, on in (('double click 1138,193 => ?', 'double', (1138, 193)), ('double click "Reports"', 'double', 'Reports'), ('double-click "Reports"', 'double', 'Reports'), ('right-click "Reports" => "Rename"', 'right', 'Reports'), ('Right click 5,6', 'right', (5, 6)), ('click "click"', 'click', 'click'), ('click the button "Fill"', 'click', 'Fill'), ('double click the "Fill"', 'double', 'Fill')):
+for line, do, on in (('double click 1138,193 => ?', 'double', (1138, 193)), ('double click "Reports"', 'double', 'Reports'), ('double-click "Reports"', 'double', 'Reports'), ('right-click "Reports" => "Rename"', 'right', 'Reports'), ('Right click 5,6', 'right', (5, 6)), ('click 200,440 right => ?', 'right', (200, 440)), ('click 5,6 twice', 'double', (5, 6)), ('click right 150,150 => ?', 'right', (150, 150)), ('click double "Reports"', 'double', 'Reports'), ('click Right', 'click', 'Right'), ('click 5,6 left => change', 'click', (5, 6)), ('click "click"', 'click', 'click'), ('click the button "Fill"', 'click', 'Fill'), ('double click the "Fill"', 'double', 'Fill')):
     o = O.read(line); check(f'{line} is understood', o.do == do and (o.on.at or o.on.name) == on, (o.do, o.on))
 
 o = O.read('ask "Which one?" "red" "blue" "green" "grey"'); check('a question with four answers keeps them all', (o.text, o.keys) == ('Which one?', ['red', 'blue', 'green', 'grey']), (o.text, o.keys)); refused('ask "Which?" "1" "2" "3" "4" "5" "6"', 'at most five')

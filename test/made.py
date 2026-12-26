@@ -4,10 +4,10 @@
 Its windows can be slow to come, lose a click, be busy, be covered by one that nobody has called."""
 import copy, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-import pc_task as T
+import pc_task as T, pc_react as R
 
 class Pane:
-    def __init__(s, c, title, program, kind, id): s.c, s.title, s.program, s.kind, s.id = c, title, program, kind, id; s.things = []; s.busy = False; s.keys = {}; s.lose = 0; s.later = False; s.paint = 0
+    def __init__(s, c, title, program, kind, id): s.c, s.title, s.program, s.kind, s.id = c, title, program, kind, id; s.things = []; s.busy = False; s.keys = {}; s.lose = 0; s.later = False; s.paint = 0; s.dumb = s.alive = s.dark = s.blank = False; s.size = 800, 600
     def add(s, role, name='', value=None, on=None, click=None, enabled=True, cursor=False, drawn=False, typed=None, secret=False):
         t = T.Thing(role, name, value, on, enabled, cursor, (40, 40 + 30 * len(s.things), 120, 20), None, drawn, 0, secret); t.click = click; t.typed = typed; t.pane = s; s.things.append(t); return t
     def thing(s, name): return next(t for t in s.things if t.name == name)
@@ -30,7 +30,7 @@ class Computer:
     # what pc_world gives
     def now(s): return s.t
     def nap(s, secs): s.pass_(secs)
-    def windows(s): s.pass_(.001); return [T.Window(p.id, p.title, p.program, p.kind, (0, 0, 800, 600), None, p.busy) for p in s.panes]
+    def windows(s): s.pass_(.001); return [T.Window(p.id, p.title, p.program, p.kind, (0, 0, *p.size), None, p.busy) for p in s.panes]
     def pane(s, w): return next((p for p in s.panes if w is not None and p.id == w.id), None)
     def things(s, w, words=False, told=None, secs=None):
         s.pass_(.12 if words else .03); p = s.pane(w); out = []
@@ -44,6 +44,10 @@ class Computer:
     def glimpse(s, w): p = s.pane(w); return p and p.state()
     def changed(s, w, was, but=None): p = s.pane(w); return (p and p.state()) != was
     def mark(s, w): p = s.pane(w); return p and p.state()
+    def sight(s, w): p = s.pane(w); return p and p.paint
+    def another(s, w, was, drawn=False): p = s.pane(w); return bool(p) and p.paint != was and (drawn or not p.dark)   # PAINT: which of its screens a game shows. DARK: most of the window is black, whatever stands in it
+    def moves(s, w): p = s.pane(w); return bool(p) and p.alive
+    def bare(s, w): p = s.pane(w); return bool(p) and p.blank   # BLANK: a page of which nothing has come yet
     def settled(s, w): p = s.pane(w); return p is None or not p.busy
     def labours(s, w): return 0 if s.settled(w) else 99
     def settle(s, w, secs): s.pass_(secs)
@@ -54,10 +58,20 @@ class Computer:
     def hits(s): return sum(isinstance(d, str) and d.startswith('press') for d in s.did)
     def down(s): return False
     def hidden(s): return {x for x in s.secrets if len(x) > 2}
+    def grain(s, w): return 1.0
+    def fit(s, w, size): p = s.pane(w); had, p.size = p.size, size; return had != size
+    def frame(s, w, after): import numpy as np; s.pass_(.033); return np.zeros((40, 40, 3), np.uint8), s.t   # a game: thirty pictures a second
+    def words(s, w, eyes, say):
+        def stop(why): raise R.Halt(why)
+        return dict(blobs=eyes.blobs, moving=eyes.moving, at=eyes.at, now=s.t, say=say, stop=stop, press=lambda k: s.did.append(f'press {k}'))
     def reveal(s, w, name): return False
     def start(s, windows): f = windows[0] if windows else None; return f, s.things(f) if f else []
     def place_of(s, w): return w.program if w else ''
     def site(s, w): p = s.pane(w); return getattr(p, 'site', '')
+    def expects(s, w, text):
+        had = len(s.panes); end = s.t + 3
+        while text[:1] == '/' and len(s.panes) == had and s.t < end: s.pass_(.03)
+        return len(s.panes) > had
     def twice(s, keys): return all(k in ('ctrl+shift+s', 'ctrl+s', 'ctrl+o') for k in keys)
     def waited(s): return 0
     def typed(s, w, texts, was):
@@ -77,7 +91,7 @@ class Computer:
             later = next((t for t in p.things if t.name in ('Later', 'Not now')), None)
             if s.rules and p.kind == 'note' and later: s.did.append(('rule', later.name)); s.close(p); s.pass_(.05); out.append(f'A window "{p.title}" came up by itself and was put off.')
         return out
-    def blind(s, w, things): return False
+    def blind(s, w, things): p = s.pane(w); return bool(p) and p.dumb
     def picture(s, w, part=None): return b'picture'
     def film(s, w): return b'picture'
     def written(s, w, told, want=None, again=False): return []
@@ -134,8 +148,8 @@ class Writer:
         if s.busy: s.cuts += 1; s.out = [x for x in s.out if x[0] <= s.c.t and x[1] == 'line']; s.busy = False
     def close(s): pass
 
-def notes(c, slow=.3, save='Save as', lose=0):
-    """A small program for notes, with a window for saving. Slow: so long each of its windows takes to come up."""
+def notes(c, slow=.3, save='Save as', lose=0, late=0):
+    """A small program for notes, with a window for saving. Slow: so long each of its windows takes to come up. Late: so much longer the one for saving."""
     def start():
         def up():
             w = c.window('Untitled - Notes', 'notes'); w.lose = lose; doc = w.add('document', 'Text', value='', cursor=True); w.add('button', 'File', click=lambda: None)
@@ -144,7 +158,7 @@ def notes(c, slow=.3, save='Save as', lose=0):
                     d = c.window(save, 'notes', 'dialog'); f = d.add('field', 'File name:', value='*.txt', cursor=True)
                     def write(): c.write(f.value); c.close(d); w.title = f.value.split('\\')[-1] + ' - Notes'
                     d.add('button', 'Save', click=write); d.add('button', 'Cancel', click=lambda: c.close(d)); d.keys['enter'] = write; d.keys['esc'] = lambda: c.close(d)
-                c.after(slow, ask)
+                c.after(slow + late, ask)
             w.keys['ctrl+shift+s'] = saving; w.add('button', 'Save as', click=saving); c.notes = w; c.doc = doc
         c.after(slow, up)
     c.programs['notes'] = start; return c
