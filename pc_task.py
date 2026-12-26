@@ -7,7 +7,7 @@ is written, looks at once whether that is there which was announced, and only wh
   report(outcome)                  how quick it was: the first movement, the pause in the middle, the longest standstill and what it was spent on
 
 What is remembered is what happened: in this window, this order, that came of it (pc_ways). No program, no website and no kind of game is known here by name."""
-import collections, contextlib, re, statistics
+import collections, functools, contextlib, re, statistics
 from dataclasses import dataclass, field, replace
 import pc_orders as O, pc_react as R, pc_ways as W
 
@@ -72,7 +72,15 @@ class Wrong(Exception):
 class Stop(Exception):
     """The job ends here, whatever the model thinks of it."""
 
-def plain(t): return re.sub(r'\s+', ' ', (t or '').replace('\u00a0', ' ').replace('\u2026', '...').replace('\u2019', "'").replace('\u2018', "'").replace('\u201c', '"').replace('\u201d', '"').replace('&', '')).strip(' :\uff1a*').casefold()
+HAN = re.compile('[\u4e00-\u9fff]')
+@functools.lru_cache(4096)
+def short_signs(t):
+    """Chinese in its short signs: a word is the same word in the long ones. Windows knows which belong together; elsewhere it stays as it is."""
+    try: import ctypes as C; b = C.create_unicode_buffer(len(t) + 1); return b.value if C.windll.kernel32.LCMapStringW(0x0804, 0x02000000, t, len(t), b, len(t) + 1) else t
+    except (ImportError, AttributeError): return t
+def plain(t):
+    if t and HAN.search(t): t = short_signs(t)
+    return re.sub(r'\s+', ' ', (t or '').replace('\u00a0', ' ').replace('\u2026', '...').replace('\u2019', "'").replace('\u2018', "'").replace('\u201c', '"').replace('\u201d', '"').replace('&', '')).strip(' :\uff1a*').casefold()
 NO = re.compile(r"\b(don't|do not|not|never|without|nicht|ohne|pas|sans|не|без)\b|^(no|non|não|sin)\s|不|しない|안 함")   # "Save" does not stand in "Don't save"
 def alike(want, there, written=False):
     """How well a name fits: 3 the same, 2 the same but for dots, colons, a letter or a shortcut behind it, 1 it stands in it as whole words, 0 not at all. WRITTEN: it is no name but a text that somebody has written,
@@ -85,7 +93,7 @@ def alike(want, there, written=False):
     if NO.search(b) and not NO.search(a) and len(b) < 40 and not written: return 0
     return 1 if re.search((r'(?<!\w)(?<!\d[.,])' if a[0].isdigit() else r'(?<!\w)' if re.match(r'\w', a) else '') + re.escape(a) + (r'(?![^\W\d])' if a[-1].isalpha() else r'(?!\w|[.,]\d)' if a[-1].isdigit() else ''), b) or re.search('[\u2e80-\u9fff\uac00-\ud7af]', a) and a in b else 0   # Chinese, Japanese and Korean have no gaps between their words. "Document" is there in "Document1" and ".csv" in "a.csv", but "Doc" is not. Nor is 10 there in 10,000, or 5 in 1.5
 
-FILES = re.compile(r'(?:[A-Za-z]:|~|%\w+%|(?<![\w:/\\]))[\\/](?![\\/])[^"<>|?*\n]*?\.\w{1,5}(?![\w\\/])')   # the files that a job names. One that was there before proves nothing at its end
+FILES = re.compile(r'(?:[A-Za-z]:|~|%\w+%|(?<![\w:/\\]))[\\/](?![\\/])[^"<>|?*\n]*?\.[A-Za-z0-9]{1,5}(?![A-Za-z0-9_\\/])')   # the files that a job names. One that was there before proves nothing at its end
 def flat(t): return ' '.join((t or '').split())
 
 class Task:
@@ -103,11 +111,14 @@ class Task:
     # ---- what is there
     def look(s, words=False, secs=None):
         """Reads the window in front. Its things keep their numbers for as long as they are the same things. SECS: no longer than that."""
-        t = s.w.now(); told = [x for x in s.things if not x.read] if words and s.fresh(1.0) else None   # what it tells has only just been asked: then its picture is all that is missing
+        t = s.w.now(); told = [x for x in s.things if not x.read] if words and s.fresh(s.lately(1.0)) else None   # what it tells has only just been asked: then its picture is all that is missing
         s.glance(); s.things = s.w.things(s.front, words, told, secs) if s.front else []; s.number(s.things, s.front); s.trace.append((t, f'read {len(s.things)} things{" and the picture" if words else ""} in {s.w.now() - t:.2f} s')); s.known = s.front and s.front.id, s.w.mark(s.front), t; return s.front   # counted from its beginning: what has come while it was read may be missing
     def again(s):
         """The same, unless that was done a moment ago and nothing has happened since: no hand has moved, and nothing looks different."""
-        return s.front if s.fresh(1.5) else s.look()
+        return s.front if s.fresh(s.lately(1.5)) else s.look()
+    def lately(s, secs):
+        """How long a reading counts as long as nothing looks different. One that took two seconds is worth more than one that took a tenth of one."""
+        return max(secs, 3 * s.w.cost.get(s.front and s.front.id, 0))
     def fresh(s, secs):
         id, saw, at = s.known; s.glance(); return bool(s.front) and s.front.id == id and s.w.now() - at < secs and not any((a.rested or a.moved or 0) > at - .15 for a in s.acts[-3:]) and s.w.mark(s.front) == saw
     def glance(s): s.windows = s.w.windows(); s.front = s.windows[0] if s.windows else None; return s.front
@@ -302,7 +313,7 @@ class Task:
             if new: seen[2] = s.w.now()
             elif work and s.w.now() - seen[2] > 2 and s.w.labours(s.front) < .5: work = False   # a page works for a moment now and then, also a second after it was read. When nothing new has come of it for two seconds, only work without a pause counts
             if new or work: still.news = s.w.now()
-            if work or new and (not seen[0] or now[0] != seen[0][0] or s.w.now() - t0 < 5 * LEAST): s.trace.append((s.w.now(), 'other windows' if not seen[0] or now[0] != seen[0][0] else 'another picture' if new else 'at work')); seen[1] = s.w.now()
+            if work or new and (not seen[0] or now[0] != seen[0][0] or s.w.now() - t0 < 3 * LEAST): s.trace.append((s.w.now(), 'other windows' if not seen[0] or now[0] != seen[0][0] else 'another picture' if new else 'at work')); seen[1] = s.w.now()
             seen[0] = now; return s.w.now() - seen[1]
         still.news = t0; return still
     USED = ('button', 'link', 'entry', 'tab', 'box', 'choice', 'item', 'list', 'field', 'cell', 'document', 'picture', 'slider')
@@ -552,7 +563,7 @@ class Task:
     def tell(s, text, picture=None):
         s.out.turns += 1; s.miss = s.block = s.wrote = s.part = None; s.told_at = s.w.now(); s.mind.say(text, picture); s.asked = s.w.now(), 0, s.front and s.front.id, {t.number for t in s.things}; s.saw = s.w.mark(s.front)
     def news(s, head):
-        short = bool(s.front) and s.w.cost.get(s.front.id, 0) > .3 and not s.fresh(1.5)
+        short = bool(s.front) and s.w.cost.get(s.front.id, 0) > .3 and not s.fresh(s.lately(1.5))
         if short: had = s.things, s.front.id; s.look(secs=1.2); short = s.w.cut and bool(s.front); s.see_it = s.see_it or short   # one that takes long to tell what is in it, and is at work besides: seconds would go by, and its picture is there at once
         else: s.again()
         if short: s.things = had[0] if had[1] == s.front.id else []; s.late = None; s.known = None, None, -9

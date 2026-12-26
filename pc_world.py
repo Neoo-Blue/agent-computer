@@ -12,6 +12,7 @@ ROLES = {'button': 'button', 'menubutton': 'button', 'splitbutton': 'button', 's
          'link': 'link', 'image': 'picture', 'canvas': 'picture', 'option': 'item', 'listitem': 'item', 'treeitem': 'item', 'listbox': 'list', 'list': 'list', 'menuitem': 'entry', 'tab': 'tab', 'slider': 'slider', 'progressbar': 'progress', 'statictext': 'text', 'status': 'text', 'row': 'row', 'cell': 'cell',
          'column': 'column', 'document': 'document'}   # what the eyes call a thing, and what the model hears. All others only hold something
 STAYS = re.compile(r'((ctrl|shift)\+)*(enter|up|down|left|right|home|end|pageup|pagedown|backspace|delete)')   # keys that move within a text
+ADDRESS = re.compile(r'https?://[A-Za-z0-9._~:@%\[\]-]+(?:[/?#][^\s"\u201c\u201d,;\uff0c\u3002\uff1b\uff1a\uff01\uff1f\u3001\uff08\uff09\u300a\u300b\u300c\u300d\u3010\u3011]*)?')   # in a sentence that goes on behind it without a blank as well
 CHAIN = re.compile(r'[!-~]{25,}')   # a path, an address: readers of pictures leave such a long chain of signs out, so that it is not seen there says nothing
 WORD = re.compile(r'[\u3040-\u9fff]{1,3}|[^\W_\u3040-\u9fff]+')   # in a script without blanks three signs are a word
 
@@ -303,7 +304,7 @@ class World(Asks):
     def named(s, job):
         """What the job itself names as the place to work in: an address, or a program just as the Start menu calls it. None when that is not certain, or when it is open already."""
         s.go = s.browser(job)
-        if (m := re.search(r'https?://[^\s"\u201d,;]+', job)) and not s.NOT.search(job[:m.start()]): return m[0].rstrip('.')
+        if (m := ADDRESS.search(job)) and not s.NOT.search(job[:m.start()]): return m[0].rstrip('.')
         low = job.casefold(); apps = [a['name'] for a in s.P.start_apps() if len(a['name']) > 2 and not re.search(r'\.(chm|html?|url|txt|pdf|rtf)$', a.get('id') or '', re.I)]
         found = [(m.start(), -len(n), n) for n in apps if n.casefold() in low for m in s.meant(job, n)]
         if not found:   # PrusaSlicer for "PrusaSlicer 2.9.3", 7-Zip for "7-Zip File Manager": how it begins, written like that, when only one begins so
@@ -332,6 +333,7 @@ class World(Asks):
             if g and 'secure' in (g.get('states') or []): return ''   # a password never tells what it holds
             has = s.E.text_of(g['ref_id'], 1.0) if g and g['pid'] == r['pid'] and g.get('ref_id') else None; left = {t: b for t, b in want.items() if has is None or not same(b, bare(has))}
             if not left: return ''
+            if s.went_on == 'enter' and all(re.match(r'(https?://|www\.)\S+$', t.strip(), re.I) for t in left) and s.changed(w, was): return ''   # an address: the line shows it in another way as soon as return is pressed
             slow = s.cost.get(w.id, 0) > .3
             if (has is None or slow) and s.changed(w, was) and s.painted(r, left): s.legible.add(w.id); return ''   # nobody tells what stands there, and no answer will come, however long one waits: but it can be read
             if n % 3 == (2 if s.went_on else 0) and (not slow or time.perf_counter() > end - .3): seen = [bare(x) for t in s.things(w) for x in (t.name, t.value) if x]

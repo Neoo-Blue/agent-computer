@@ -213,4 +213,10 @@ for first9, want in (('Birch', True), ('Beech', False)):
     w = world(P=N(Fail=Fail, same_number=lambda a, b: False, told_by=lambda seen, t: t in [x['name'] for x in seen], reads=lambda r, t: [dict(name='Birch'), dict(name='l8|')]), H=N(is_front=lambda h: True), E=N(focused=lambda *a: dict(pid=9, ref_id=1, role='cell', name='Height Row 2'), text_of=lambda *a: '18'), nap=lambda s: time.sleep(.004), changed=lambda *a: True, things=lambda w: [])
     check(f'two texts, one told and one painted: {first9} {"is" if want else "is not"} there', (w.typed(page, [first9, '18'], None) == '') == want)
 
+# In Chinese the sentence goes on behind an address without a blank, and all of it was opened as one
+for say9, want in (('用 Edge 打开 https://zh.wikipedia.org，查一下有多高（米）', 'https://zh.wikipedia.org'), ('打开https://a.example/x?y=1查一下', 'https://a.example/x?y=1查一下'), ('打开https://a.example查一下', 'https://a.example'), ('看 https://zh.wikipedia.org/wiki/珠穆朗玛峰。', 'https://zh.wikipedia.org/wiki/珠穆朗玛峰'), ('Open https://a.example/b.html, then stop.', 'https://a.example/b.html'), ('On http://127.0.0.1:8080/ add two', 'http://127.0.0.1:8080/')): w = world(P=N(start_apps=lambda: [], windows=lambda: [])); check(f'the address in {say9[:40]}', (g9 := w.named(say9)) == want, g9)
+check('and the files', [T.FILES.findall(x) for x in (r'存为 C:\Temp\清单.txt，然后关掉', r'把数字写进C:\Temp\a.xlsx里', r'save it as C:\Temp\my list.txt, then close it')] == [[r'C:\Temp\清单.txt'], [r'C:\Temp\a.xlsx'], [r'C:\Temp\my list.txt']])
+w = world(P=N(Fail=Fail, same_number=lambda a, b: False, told_by=lambda *a: False, reads=lambda *a: []), H=N(is_front=lambda h: True), E=N(focused=lambda *a: dict(pid=9, ref_id=1, role='textfield', name='Address'), text_of=lambda *a: 'zh.example/%E7%8F%A0'), nap=lambda s: time.sleep(.004), changed=lambda *a: True, things=lambda w: [], went_on='enter'); w.put = ('textfield', 'Address')
+check('an address that the line shows in another way has arrived, a word that is not there has not', w.typed(page, ['https://zh.example/珠'], None) == '' and w.typed(page, ['tea'], None) != '')
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

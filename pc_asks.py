@@ -157,7 +157,7 @@ class Asks:
 
     def may_sign_in(s, w):
         """A password goes to a website only when the job names that site, or when the person says so: a page can look like any other one."""
-        page = (s.pages.get(w.id) or '').casefold(); name = page.split('.')[-2:][0]; sites = [h.removeprefix('www.') for h in re.findall(r'(?<![\w-])(?:[\w-]+\.)+[^\W_]+', s.job.casefold())]   # login.bank.co.uk belongs to bank.co.uk, other.co.uk does not
+        page = (s.pages.get(w.id) or '').casefold(); name = page.split('.')[-2:][0]; sites = [h.removeprefix('www.') for h in re.findall(r'(?<![\w-])(?:[\w-]+\.)+[^\W_]+', s.job.casefold(), re.A)]   # login.bank.co.uk belongs to bank.co.uk, other.co.uk does not
         if page and not any(page == h or page.endswith('.' + h) for h in sites) and not (len(name) > 3 and re.search(rf'(?<!\w){re.escape(name)}(?!\w)', s.job, re.I)): s.want(f'The AI wants to type a password on the website {page}, which your job does not name.', 'Just once', 'the password was not typed')
 
     # ---- programs and commands

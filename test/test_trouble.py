@@ -420,4 +420,15 @@ for idle9 in (True, False):
     m = made.Writer(c, lambda n, t: (at9.append(c.t), 'react known' if n == 1 else 'go on')[1]); t9 = T.Task('play', c, m, say=lambda *a: None, limit=30, ways=ways9); ways9.known = lambda *a: ''; t9.run(); shutil.rmtree(room9, True)
     check(f'a remembered program that {"presses nothing is asked about at once" if idle9 else "plays is left alone for some seconds"}', (at9[1] - at9[0] < 3.2) == idle9, at9[:3])
 
+# A page in the long signs of Chinese, announced in the short ones: it was not there, nine seconds long
+if sys.platform == 'win32': check('long and short signs of Chinese are the same words', T.alike('珠穆朗玛峰', '珠穆朗瑪峰 - 維基百科') > 0 and T.alike('儲存', '储存') == 3 and T.alike('保存', '打开') == 0)
+# Something goes on moving, and what was announced does not come: after some seconds the model hears of it. When it comes meanwhile the work goes on by itself
+for late9, want in ((None, 5.5), (4.4, 99)):
+    c = made.Computer(); w = c.window('Page'); w.add('button', 'Go'); tick9 = lambda: (setattr(w, 'paint', w.paint + 1), c.after(.7, tick9)); w.things[0].click = lambda: (tick9(), late9 and c.after(late9, lambda: w.add('text', 'Ready'))); out, m, r = job(c, lambda n, t: 'click "Go" => "Ready"\ndone "x" => "Ready"' if n == 1 else 'stop "it does not come"', 'go'); a9 = out.acts[0]
+    check('what does not come on a page that never rests is told after some seconds' if late9 is None else 'and what comes while the model thinks is taken as it comes', a9.ended - a9.moved < want and out.done == bool(late9), str((a9.moved, a9.ended, out.said, m.heard[1:])))
+
+# A long page that takes two seconds to tell what is in it was read twice before a word was called missing, and a third time to tell the model
+c = made.Computer(); w = c.window('Page'); w.add('button', 'Go', click=lambda: setattr(w, 'paint', 1)); all8 = []; real0 = c.things; c.things = lambda p, words=False, told=None, *a: (told is None and (all8.append(round(c.t, 1)), c.pass_(2)), setattr(c, 'cost', {w.id: 2.0}), real0(p, words, told, *a))[2]
+out, m, r = job(c, lambda n, t: (all8.clear(), 'click "Go" => "8848"')[1] if n == 1 else 'done "x" => "Go"', 'go'); check('a long page in which nothing has changed is read once', len(m.heard) == 2 and len([x for x in all8 if x < out.acts[0].ended + 2]) <= 1, str((all8, [(a.moved, a.ended) for a in out.acts])))
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))
