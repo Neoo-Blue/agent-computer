@@ -48,7 +48,9 @@ class Computer:
     def settle(s, w, secs): s.pass_(secs)
     def spoken(s, w, x, y): return x, y
     def named(s, job): return next((n for n in s.programs if f'in {n}' in job), None) if s.knows else None
-    knows = hid = False
+    knows = False; touched = 0; secrets = ()
+    def hidden(s): return {x for x in s.secrets if len(x) > 2}
+    def reveal(s, w, name): return False
     def start(s, windows): f = windows[0] if windows else None; return f, s.things(f) if f else []
     def place_of(s, w): return w.program if w else ''
     def twice(s, keys): return all(k in ('ctrl+shift+s', 'ctrl+s', 'ctrl+o') for k in keys)
@@ -61,7 +63,7 @@ class Computer:
         s.pass_(.01)
     def file(s, path): return s.files.get(path)
     def write(s, path): s.files[path] = s.t
-    def refused(s, o, spot, w, things): 
+    def refused(s, o, spot, spots, w, things):
         if spot is not None and spot.name in s.no: s.asked.append(spot.name); return f'the person said no to {spot.name}'
         return ''
     def surprises(s, expected=()):
@@ -80,14 +82,14 @@ class Computer:
         if t.role in ('field', 'document', 'cell'): t.pane.point(t)
         if t.role == 'box': t.on = not t.on
         if t.click: t.click()
-    def fill(s, x, text): s.did.append(('fill', x.name, text)); s.pass_(.08); x.ref.pane.point(x.ref); x.ref.value = text
+    def fill(s, x, text): s.did.append(('fill', x.name, text)); s.pass_(.08); x.ref.pane.point(x.ref); x.ref.value = text; s.secrets = (*s.secrets, text) if x.ref.secret else s.secrets
     def pick(s, x, text):
         s.did.append(('pick', x.name, text)); s.pass_(.15); x.ref.value = text
     def type(s, keys):
         for k, v in keys:
             if k == 'key': s.keys([v]); continue
             s.did.append(('type', v)); s.pass_(.03); t = s.panes[0].cursor if s.panes else None
-            if t is not None: t.value = (t.value or '') + v; s.hid = s.hid or t.secret
+            if t is not None: t.value = (t.value or '') + v; s.secrets = (*s.secrets, v) if t.secret else s.secrets
     def keys(s, ks):
         for k in ks:
             s.did.append(('key', k)); s.pass_(.03); p = s.panes[0] if s.panes else None

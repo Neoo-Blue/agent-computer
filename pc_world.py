@@ -1,8 +1,9 @@
 """The screen with its hands, as the loop of a whole job (pc_task) needs them: World(P), P being the pc that runs.
 
-What it sees comes from the eyes (P.E) and the camera, what it does goes through the hands (P.H), and what pays, deletes, sends or grants rights is asked of the person first. Everything in
-here holds for every program: none is known by name. Where a program tells nothing of itself, its picture has to do."""
+What it sees comes from the eyes (P.E) and the camera, what it does goes through the hands (P.H), and what pays, deletes, sends or grants rights is asked of the person first (pc_asks).
+Everything in here holds for every program: none is known by name. Where a program tells nothing of itself, its picture has to do."""
 import os, re, time
+from pc_asks import Asks, PRESSED
 from pc_task import Thing, Window, Wrong, Stop, plain
 from pc_ways import form
 import pc_lanes as L
@@ -10,21 +11,19 @@ import pc_lanes as L
 ROLES = {'button': 'button', 'menubutton': 'button', 'splitbutton': 'button', 'switch': 'box', 'checkbox': 'box', 'radiobutton': 'choice', 'combobox': 'list', 'textfield': 'field', 'searchfield': 'field', 'textarea': 'field', 'incrementor': 'field', 'spinbutton': 'field',
          'link': 'link', 'image': 'picture', 'canvas': 'picture', 'option': 'item', 'listitem': 'item', 'treeitem': 'item', 'listbox': 'list', 'list': 'list', 'menuitem': 'entry', 'tab': 'tab', 'slider': 'slider', 'progressbar': 'progress', 'statictext': 'text', 'status': 'text', 'row': 'row', 'cell': 'cell',
          'column': 'column', 'document': 'document'}   # what the eyes call a thing, and what the model hears. All others only hold something
-PRESSED = ('button', 'link', 'entry', 'tab', 'box', 'choice', 'item')
-GRANTS = re.compile(r'\b(allow|grant|authori[sz]e|permit|give (access|control|permission)|trust|install|run anyway|run as administrator|enable (content|macros)|zulassen|erlauben|gewähren|installieren|vertrauen|autoriser|accorder|installer|permitir|autorizar|conceder|instalar|consenti|autorizza|installa)\b'
-                    r'|разрешить|установить|доверять|允许|授权|授予|信任|安装|允許|授權|安裝|許可|インストール|信頼|허용|설치|신뢰', re.I)
 
-GONE = re.compile(r'delet|remov|eras|uninstall|empty|lösch|entfern|deinstall|supprim|effac|désinstall|elimin|borrar|quitar|desinstal|exclu|apag|rimuov|cancell|disinstall|удал|очист|删除|刪除|移除|清空|卸载|削除|삭제|제거', re.I)   # what takes something away. Return never presses such a button in the bar of a window, only the one that a question offers
-
-class World:
-    def __init__(s, P):
-        s.P, s.E, s.H = P, P.E, P.H; s.raw = {}; s.pics = {}; s.load = {}; s.seen = None; s.views = {}; s.asked = 0.0; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.play = {}; s.due = {}; s.reel = None; s.read_ = {}
-        s.H.EYE[1] = max(s.H.EYE[1], 9); s.H.hear(lambda: s.on[0] or any(j.alive for j in P.GOING)); s.before = {w['id'] for w in P.windows()}; s.work = {}; s.hid = False; s.yes = None
+class World(Asks):
+    def __init__(s, P, job=''):
+        s.P, s.E, s.H = P, P.E, P.H; s.job = job; s.raw = {}; s.pics = {}; s.load = {}; s.naps = {}; s.seen = None; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.boxes = {}; s.play = {}; s.due = {}; s.reel = None; s.read_ = {}
+        s.H.EYE[1] = max(s.H.EYE[1], 9); s.H.hear(lambda: s.on[0] or any(j.alive for j in P.GOING)); s.before = {w['id'] for w in P.windows()}; s.work = {}; s.heard = time.monotonic(); s.went_on = True
     def now(s): return time.perf_counter()
     def nap(s, secs):
         """Until something on the screen rings, SECS at most. How much the program in front works meanwhile is measured here, and only here: while it is read it works for us."""
         w = s.seen; p = s.family(w['pid']) if w else (); a = sum(map(s.H.worked, p)); t = time.perf_counter(); s.P.nap(secs); e = time.perf_counter(); d = e - t
-        if w and d > .004: s.load[w['id']] = (sum(map(s.H.worked, p)) - a) / d; s.work[w['id']] = s.work.get(w['id'], t) if s.load[w['id']] >= .35 else e   # and since when without a pause
+        if w and d > .004:   # Windows counts such work in steps of 16 ms: only over a quarter of a second they say something
+            m = [x for x in s.naps.get(w['id'], ()) if e - x[0] < 1.5] + [(e, d, sum(map(s.H.worked, p)) - a)]
+            while len(m) > 1 and sum(x[1] for x in m[1:]) >= .25: m.pop(0)
+            s.naps[w['id']] = m; long = sum(x[1] for x in m); s.load[w['id']] = sum(x[2] for x in m) / max(long, .25); s.work[w['id']] = s.work.get(w['id'], t) if s.load[w['id']] >= .35 else e   # and since when without a pause
         s.person()
     def family(s, pid):
         """A program made of several processes works in all of them. But not where each page has one of its own: there the others belong to pages that nobody looks at."""
@@ -36,12 +35,13 @@ class World:
             s.raw['kids', pid] = time.time(), kids
         return kids
     def person(s):
-        """The person has mouse or keyboard: they go first. It goes on when they have let go for a moment, and looks again before it does anything."""
-        s.P.wanted()
-        if not s.H.by_hand(): return False
+        """The person has mouse or keyboard: they go first. It goes on when they have let go for a moment. TOUCHED: when they have pressed something, for then the cursor may be somewhere else."""
+        s.P.wanted(); now = time.monotonic(); since, s.heard = s.heard, now
+        if not s.H.by_hand(min(max(now - since, 1.0), 20)): return False   # since it was looked at last: an order may take longer than a second
         t = time.perf_counter(); s.H.let_go(of=L.me())
         while s.H.by_hand(1.5): s.P.wanted(); L.aside(time.sleep, .1)
-        s.paused += time.perf_counter() - t; s.touched = time.perf_counter(); return True
+        if any(n >= 100 and at > since - 1 for at, n in list(s.H.BY_HAND)): s.touched = time.perf_counter()
+        s.paused += time.perf_counter() - t; s.heard = time.monotonic(); return True
 
     # what is there
     def host(s):
@@ -57,42 +57,55 @@ class World:
         out = []; ws = s.P.windows(); mine = s.host()
         for w in ws:
             if w.get('minimized') or w['pid'] in mine and w['id'] in s.before and w['id'] not in s.used: continue   # what has come up during the job is not the window of the caller, even when one program shows both
-            b = w['bounds']; owner = s.H.U.GetWindow(w['hwnd'], 4) or None; s.raw[w['id']] = w
-            out.append(Window(w['id'], w['title'], s.P.short(w), 'dialog' if owner or s.P.blocks(w) else 'window', (b['x'], b['y'], b['width'], b['height']), owner and f'w-{owner}'))
+            s.raw[w['id']] = w; out.append(s.window(w))
         s.seen = s.raw.get(out[0].id) if out else None; return out
+    def window(s, w): b = w['bounds']; owner = s.H.U.GetWindow(w['hwnd'], 4) or None; return Window(w['id'], w['title'], s.P.short(w), 'dialog' if owner or s.P.blocks(w) else 'window', (b['x'], b['y'], b['width'], b['height']), owner and f'w-{owner}')
+    def home_(s): return s.window(s.raw[s.home])
     def thing(s, n, pop=False):
         b = n.get('bounds') or {}; st = set(n.get('states') or []); role = ROLES[n['role']]; can = set(n.get('available_actions') or [])
         on = True if st & {'checked', 'pressed'} or role in ('item', 'tab', 'choice', 'row') and 'selected' in st else False if role in ('box', 'choice') or role == 'tab' or 'Toggle' in can and role != 'entry' else None
         v = n.get('value'); name = (n.get('name') or '').strip()
         return Thing(role, name[:200], None if v is None or role in ('text', 'item', 'link', 'button', 'tab', 'entry') and plain(v) == plain(name) else str(v), on if role != 'item' or on else None, 'disabled' not in st, 'focused' in st, (int(b.get('x', 0)), int(b.get('y', 0)), int(b.get('width', 0)), int(b.get('height', 0))), n, False, 0, 'secure' in st)
+    def told(s, n, w):
+        """What the eyes have found, as a thing, when it is one and belongs to this program."""
+        return s.thing(n) if n and n.get('pid', s.raw[w.id]['pid']) == s.raw[w.id]['pid'] and n['role'] in ROLES else None
+    def arrived(s, r):
+        """Questions reach a window before the click or the key that still lies in its queue: asked at once, it would tell how it was before, and do nothing of what it was told until it has answered."""
+        if time.time() - s.H.LAST[0] < .3: s.H.taken(r['hwnd'], .15)
     def things(s, w, words=False):
-        """All that can be used or read in a window: its controls, those of a menu that hangs open, and with WORDS what stands in its picture and no control tells."""
-        r = s.raw[w.id]; out = []; pops = [h for h in s.E.popups(r['pid']) if h != r['hwnd']]
+        """All that can be used or read in a window: its controls, those of a menu that hangs open, and with WORDS what stands in its picture and no control tells. WORDS may be what is looked for: then it is read only in
+        the languages that are needed for that."""
+        r = s.raw[w.id]; out = []; s.arrived(r); pops = [h for h in s.E.popups(r['pid']) if h != r['hwnd']]
         for h in pops[:3]:
             try: out += [s.thing(n, True) for n in s.P.labelled(s.E.tree(h, secs=1.0), 'menu') if n['role'] in ROLES and 'offscreen' not in (n.get('states') or [])]
             except (s.E.Eyes, s.P.Fail): pass
         try: t = s.P.tree(r)
         except s.P.Fail as e: t = []; w.busy = e.code in ('TIMEOUT', 'APP_UNRESPONSIVE')
         X, Y, W_, H_ = w.box; page = max((n for n in t if n['role'] == 'document' and re.match(r'https?://', str(n.get('value') or ''))), key=lambda n: n['bounds']['width'] * n['bounds']['height'], default=None); s.pages[w.id] = re.sub(r'^https?://([^/:?#]+).*$', r'\1', page['value'], flags=re.S) if page else ''
+        s.boxes[w.id] = [((int(b['x']), int(b['y']), int(b['width']), int(b['height'])), n.get('name') or '') for n in t if n['role'] == 'dialog' and 'offscreen' not in (n.get('states') or []) and (b := n.get('bounds') or {}).get('width')]
         for n in t:
             if n['role'] not in ROLES or 'offscreen' in (n.get('states') or []): continue
-            q = s.thing(n); up = n.get('inside')
+            q = s.thing(n)
             if not q.name and q.value is None and (q.role in ('text', 'list', 'row', 'cell', 'column', 'item', 'document') and not q.cursor or not n.get('ref_id')): continue
             if q.box[2] <= 0 or q.box[3] <= 0 or q.box[0] >= X + W_ or q.box[1] >= Y + H_ or q.box[0] + q.box[2] <= X or q.box[1] + q.box[3] <= Y: continue
             if q.role == 'text' and out and plain(out[-1].name) == plain(q.name) and s.within(q.box, out[-1].box): continue   # the words on a button, told once more
             if not q.box and q.role == 'list' and not q.name: continue
             out.append(q)
-        if words: out += s.written(w, out)
+        if words: out += s.written(w, out, words if isinstance(words, str) and w.kind != 'dialog' else None)
         return out
     def quick(s, w, name):
         """The things of exactly this name that can be seen now. The program looks itself, in hundredths of a second, and need not tell its whole window. None: it has to be read."""
         r = s.raw.get(w.id) if w else None
         if not r or not name: return None
-        X, Y, W_, H_ = w.box; out = []
+        s.arrived(r); X, Y, W_, H_ = w.box; out = []
         for h in [h for h in s.E.popups(r['pid']) if h != r['hwnd']][:3] + [r['hwnd']]:
             try: out += [s.thing(n) for n in s.E.find(h, name, secs=.6) if n['role'] in ROLES and n.get('ref_id') and 'offscreen' not in (n.get('states') or [])]
             except (s.E.Eyes, s.P.Fail): return None
         return [t for t in out if t.box[2] > 0 and t.box[3] > 0 and t.box[0] < X + W_ and t.box[1] < Y + H_ and t.box[0] + t.box[2] > X and t.box[1] + t.box[3] > Y]
+    def reveal(s, w, name):
+        """Something of this name that lies out of sight, further down for example: its program brings it into sight itself. False when there is not just one, or when it cannot do that: then the wheel has to do."""
+        try: far = [n for n in s.E.find(s.raw[w.id]['hwnd'], name, secs=.6) if n.get('ref_id') and 'offscreen' in (n.get('states') or [])]; return len(far) == 1 and s.E.act(far[0]['ref_id'], 'show') == 'ok'
+        except (s.E.Eyes, s.P.Fail, KeyError): return False
     def cursor(s, w):
         """What has the cursor in this window. None: nothing, or it is somewhere else."""
         r = s.raw.get(w.id); g = s.E.focused(.5) if r else None
@@ -103,9 +116,9 @@ class World:
         except (s.E.Eyes, s.P.Fail): return None
     @staticmethod
     def within(a, b): return a[0] >= b[0] - 3 and a[1] >= b[1] - 3 and a[0] + a[2] <= b[0] + b[2] + 3 and a[1] + a[3] <= b[1] + b[3] + 3
-    def written(s, w, told):
+    def written(s, w, told, want=None):
         r = s.raw[w.id]; X, Y = w.box[:2]; out = []; names = {plain(t.name) for t in told} | {plain(t.value) for t in told}
-        try: lines = s.P.reads(r)
+        try: lines = s.P.reads(r, want)
         except s.P.Fail: return []
         for q in lines:
             if q.get('part') or len(q['name'].strip()) < 1 or plain(q['name']) in names: continue
@@ -172,7 +185,7 @@ class World:
         r = s.raw.get(w.id) if w else None
         return not r or not s.H.hung(r['hwnd']) and not s.H.please_wait() and (s.load.get(r['id'], 0) < .35 or time.perf_counter() - s.work.get(r['id'], 1e9) > 6)   # one that never rests, a film or a game, is not waited for
     def settle(s, w, secs):
-        end = time.perf_counter() + 4; n = s.mark(w); since = time.perf_counter(); s.saw(w)
+        end = time.perf_counter() + 1.5 * secs; n = s.mark(w); since = time.perf_counter(); s.saw(w)
         while time.perf_counter() - since < secs * .4 and time.perf_counter() < end:
             s.nap(.03); m = s.mark(w); s.saw(w)
             if m != n or not s.settled(w): n, since = m, time.perf_counter()
@@ -191,7 +204,7 @@ class World:
         if not r: return None
         try: s.P.LOOK[1] = 0; im = s.P.look(r)
         except s.P.Fail: return None
-        k = s.scale(w); im = im.resize((round(im.width / k), round(im.height / k)), Image.LANCZOS) if k > 1 else im; f = io.BytesIO(); im.convert('RGB').save(f, 'JPEG', quality=80); return f.getvalue()
+        k = s.scale(w); im = im.resize((round(im.width / k), round(im.height / k)), Image.HAMMING) if k > 1 else im; f = io.BytesIO(); im.convert('RGB').save(f, 'JPEG', quality=80); return f.getvalue()
     def spoken(s, w, x, y): k = s.scale(w); return round((x - w.box[0]) / k), round((y - w.box[1]) / k)   # a place on the screen, as the model hears it
     def place(s, w, at): k = s.scale(w); return int(w.box[0] + (at[0] + .5) * k), int(w.box[1] + (at[1] + .5) * k)
     def file(s, path):
@@ -203,10 +216,11 @@ class World:
         """The window that the job begins with, and what is in it."""
         f = windows[0] if windows else None; return f, s.things(f) if f else []
     BEFORE = r'(?:\b(?:in|into|open|with|using|use|start|launch|run)\s+(?:the\s+)?|(?:打开|启动|运行|使用|用|在)\s*)["\u201c]?'
+    NOT = re.compile(r"\b(don.?t|do not|not|never|without|nicht|nie|ohne|ne|pas|sans|sin|non|não|senza|не|без)\b[^.;,:!?]{0,25}$|(不要?|别|勿)[^。，；]{0,4}$", re.I)   # in front of it: "do not open Mail"
     def named(s, job):
         """What the job itself names as the place to work in: an address, or a program just as the Start menu calls it. None when that is not certain, or when it is open already."""
-        if m := re.search(r'https?://[^\s"\u201d,;]+', job): return m[0].rstrip('.')
-        found = [(m.start(), -len(a['name']), a['name']) for a in s.P.start_apps() if len(a['name']) > 2 and (m := re.search(s.BEFORE + re.escape(a['name']) + r'(?![\w-])', job, re.I))]
+        if (m := re.search(r'https?://[^\s"\u201d,;]+', job)) and not s.NOT.search(job[:m.start()]): return m[0].rstrip('.')
+        low = job.casefold(); found = [(m.start(), -len(a['name']), a['name']) for a in s.P.start_apps() if len(a['name']) > 2 and a['name'].casefold() in low and (m := re.search(s.BEFORE + re.escape(a['name']) + r'(?![a-z0-9_\u00c0-\u024f-])', job, re.I)) and not s.NOT.search(job[:m.start()])]   # behind it a Chinese sentence goes on without a gap
         if not found: return None
         name = min(found)[2]; return None if any(plain(name) == plain(form(w['title'])) for w in s.P.windows()) else name
     def place_of(s, w):
@@ -217,80 +231,30 @@ class World:
         """Do these shortcuts do no harm when they come twice?"""
         return not s.P.SENT[0] and all(s.P.ONCE_MORE(k) for k in keys)
     def waited(s): return s.asked + s.paused
+    def hidden(s): return {x for x in s.P.HIDDEN.get(L.me().agent, ()) if len(x) > 2}   # what has gone into fields for passwords
     def typed(s, w, texts, was):
-        """'' when what was typed can be read again, or what is the matter."""
+        """'' when what was typed can be read again, or what is the matter. The one field with the cursor is asked first, the whole window only when the cursor has gone on, to the next cell for example."""
         r = s.raw[w.id]; bare = lambda t: re.sub(r'\s+', '', plain(t)); want = [bare(t) for t in texts if not re.match(r'[=+@-]', t.strip())]; end = time.perf_counter() + 1.2; seen = []; n = 0   # what begins with = is worked out: there its result stands
         same = lambda t, x: t in x or s.P.same_number(x, t) or len(x) > 20 and x.endswith('..') and t.startswith(x[:-2])   # 1.50 is 1.5
         while want:
             if w.id != s.home or not s.H.is_front(r['hwnd']): return ''   # the window that was typed into has made way: enter behind a name does that. What stands behind => tells whether it led there
-            g = s.E.focused(.4); n += 1
+            s.arrived(r); g = s.E.focused(.4); n += 1
             if g and 'secure' in (g.get('states') or []): return ''   # a password never tells what it holds
             has = s.E.text_of(g['ref_id'], 1.0) if g and g['pid'] == r['pid'] and g.get('ref_id') else None; left = [t for t in want if has is None or not same(t, bare(has))]
-            if left and n % 3 == 1: seen = [bare(x) for t in s.things(w) for x in (t.name, t.value) if x]   # the cursor has gone on, to the next cell for example
+            if left and n % 3 == (1 if s.went_on else 0): seen = [bare(x) for t in s.things(w) for x in (t.name, t.value) if x]
             left = [t for t in left if not any(same(t, x) for x in seen)]
             if not left: return ''
-            if time.perf_counter() > end or n > 4 and has is None and not seen: break   # it tells nothing of itself: then its picture has to do, and at once
-            s.nap(.05)
-        try:
-            if all(s.P.told_by(s.P.reads(r, t), t[:60]) for t in texts): return ''
-        except s.P.Fail: pass
+            if has is None and s.changed(w, was) and s.painted(r, texts): return ''   # nobody tells what stands there, and no answer will come, however long one waits: but it can be read
+            if time.perf_counter() > end or n > 4 and has is None and not seen: break
+            s.nap(.02 if n < 3 else .05)
+        if s.painted(r, texts): return ''
         return '' if not want or s.changed(w, was) and has is None else 'typed, but it did not arrive as it was' + (f'. There stands now: "{has[-160:]}"' if has else '')
 
-    # what the person is asked
-    def says(s, w, name, things):
-        """The window with the words of the question in its title: a bare OK or Yes says nothing by itself."""
-        r = s.raw[w.id]
-        return {**r, 'title': f'{r["title"]} ' + ' '.join(t.name for t in things() if t.role == 'text')[:300]} if w.kind == 'dialog' and s.P.clean(name) in s.P.PLAIN else r
-    def allowed(s, w, name, things):
-        """'' when it may be pressed, else why not. A yes holds until it was really pressed once: our question may have closed the menu in which it stood."""
-        P = s.P; r = s.says(w, name, things); t = time.perf_counter(); this = P.short(r), name
-        if s.yes and s.yes[0] == this and t - s.yes[1] < 60: return ''
-        if (P.risk(r, name) or GRANTS.search(name or '')) and not P.YOLO.exists(): print(f'        (you are asked about "{name[:80]}")', flush=True)
-        try:
-            P.ONCE.clear(); P.wanted(); P.permit(r, name); s.yes = (this, t) if P.ONCE else None
-            if GRANTS.search(name or '') and not P.YOLO.exists():
-                P.SENT[0] = True; P.ASKED[w.id] = L.me()
-                try: a = P.ask(f'The AI wants to press "{name[:80]}" in {P.short(r)}.\n\n{r["title"][:160]}', 'Just once')
-                finally: P.ASKED.pop(w.id, None)
-                if a != 'Just once': raise P.Fail(f'the person did not allow "{name}"')
-                s.yes = this, time.perf_counter()
-        except P.Fail as e: return f'nobody has answered the question about "{name}", so it was not done' if getattr(P.ask, 'silent', False) else str(e)
-        finally: s.asked += (d := time.perf_counter() - t) * (d > .5)
-        return ''
-    def near(s, w, x, y):
-        """What is written around a place, in points of the screen: as far as pc looks as well before it presses there (beside)."""
-        P = s.P; r = s.raw[w.id]; z = P.unit(r); l, t = int(max(w.box[0], x - 130 * z)), int(max(w.box[1], y - 30 * z)); b, h = int(min(260 * z, w.box[0] + w.box[2] - l)), int(min(60 * z, w.box[1] + w.box[3] - t))
-        try: return [q['name'] for q in P.words(P.piece(l, t, b, h), '') if not q.get('part') and len(q['name']) < 60 and abs(q['at'][0] + l - x) < 90 * z and abs(q['at'][1] + t - y) < 22 * z] if b > 8 and h > 8 else []
-        except P.Fail: return []
-    def refused(s, o, spot, w, things):
-        """'' or why this order is not carried out. The rules of pc for what is pressed by name or by place, and two of the same kind for keys: return on a button is that button, and beside a button that sends it sends."""
-        P = s.P; r = s.raw[w.id]
-        if o.do == 'set' and o.text == 'off': return ''   # to take a tick away sends, buys and allows nothing
-        if o.do in ('click', 'double', 'right', 'set', 'pick') and spot is not None:
-            if spot.role == 'place':
-                x, y = s.place(w, spot.box)
-                try: P.ONCE.clear(); P.beside(r, x - w.box[0], y - w.box[1])
-                except P.Fail as e: return str(e)
-                return next((no for name in s.near(w, x, y) if GRANTS.search(name) and (no := s.allowed(w, name, things))), '')   # beside() knows what pays, deletes and sends, but not what grants rights
-            return s.allowed(w, spot.name, things) if o.do != 'right' and (spot.role in PRESSED or spot.role in ('text', 'picture', 'row') and len(spot.name) < 60) else ''   # a button that is only painted is told as mere words
-        keys = {k.split('+')[-1]: k for k in o.pressed if k.split('+')[-1] in ('enter', 'space', 'delete')}
-        if not keys: return '' if o.do != 'drag' else s.thrown(o, w, things)
-        g = s.E.focused(.5); c = s.thing(g) if g and g['pid'] == r['pid'] and g['role'] in ROLES else None   # where the cursor is: that is what these keys act on
-        if c and c.role in PRESSED and not (c.role == 'box' and c.on) and (keys.get('enter') == 'enter' or keys.get('space') == 'space'):
-            if no := s.allowed(w, c.name, things): return no
-        many = c and c.role in ('field', 'document') and c.box[3] > 100 * P.unit(r)   # as high as several lines: there enter only makes a new one
-        if c and c.role in ('item', 'row') and 'delete' in keys and (no := s.allowed(w, f'Delete {c.name}', things)): return no
-        if 'enter' in keys and not (c and c.role in PRESSED) and not (many and keys['enter'] == 'enter') and (w.kind == 'dialog' or keys['enter'] != 'enter' or not c or c.role in ('field', 'document')):
-            far = lambda b: abs(b['x'] + b['width'] / 2 - c.box[0] - c.box[2] / 2) + abs(b['y'] + b['height'] / 2 - c.box[1] - c.box[3] / 2) - (c.box[2] + c.box[3]) / 2 if c else 0
-            if r.get('cls') == '#32770' and (d := s.H.ask(r['hwnd'], 0x400, ms=300) or 0) >> 16 == 0x534B: name = s.H.title(s.H.U.GetDlgItem(r['hwnd'], d & 0xffff) or 0).replace('&', ''); return s.allowed(w, name, things)   # a dialog of Windows itself says which button return presses
-            try: send = next((n['name'] for n in s.E.kind(r['hwnd']) if n.get('name') and P.risk(r, n['name']) and not {'disabled', 'offscreen'} & set(n.get('states') or []) and (w.kind == 'dialog' or not GONE.search(n['name']) and far(n['bounds']) < 260)), None)
-            except (s.E.Eyes, P.Fail): send = None
-            if send and (no := s.allowed(w, send, things)): return no
-        return ''
-    def thrown(s, o, w, things):
-        if len(o.points) == 2 and o.points[1].name and s.P.THROWN.search(o.points[1].name): return s.allowed(w, f'Delete {o.points[0]}', things)
-        return ''
+    def painted(s, r, texts):
+        try: return all(s.P.told_by(s.P.reads(r, t), t[:60]) for t in texts)
+        except s.P.Fail: return False
     def ask(s, question, choices=()):
+        """What only the person can decide. None: nobody has answered."""
         t = time.perf_counter(); a = s.P.ask(question, *(choices or ('Yes',))); s.asked += time.perf_counter() - t
         return None if getattr(s.P.ask, 'silent', False) else a
 
@@ -324,7 +288,6 @@ class World:
         h = s.H.front(h); end = time.perf_counter() + 1
         while (f := s.H.focus().focus) and s.H.root(f) != s.H.root(h) and time.perf_counter() < end: time.sleep(.01)
         s.H.signs(h, text, .012 if s.H.cls(f or h).lower().startswith(s.H.SLOW) else 0)
-    def home_(s): b = s.raw[s.home]['bounds']; return Window(s.home, box=(b['x'], b['y'], b['width'], b['height']))
     @failed
     def fill(s, x, text):
         r = s.raw[s.home]
@@ -338,7 +301,8 @@ class World:
         r = s.raw[s.home]
         if x.ref is None: raise Wrong('that list can only be seen in the picture: click it, then its entry')
         if x.ref['role'] not in ('combobox', 'listbox', 'list', 'menubutton', 'textfield', 'searchfield'): raise Wrong(f'{x.role} "{x.name[:60]}" is no list with entries: click what is meant')
-        s.P.chosen(r, x.ref, text, x.name); end = time.perf_counter() + .5
+        if no := s.allowed(s.home_(), text, list, 'entry'): raise Wrong(no)   # Camera = Allow
+        s.P.chosen(r, x.ref, text, x.name); s.yes = None; end = time.perf_counter() + .5
         while time.perf_counter() < end and 'expanded' in ((s.E.now(x.ref['ref_id']) or {}).get('states') or []):   # it still hangs open: the next click would only close it. Folding it up keeps what was chosen
             try: s.E.act(x.ref['ref_id'], 'collapse')
             except (s.E.Eyes, s.P.Fail): break
@@ -346,44 +310,50 @@ class World:
     @failed
     def type(s, keys):
         """Texts and keys in turn, as one goes. Signs are sent as signs, so that no input method makes something else of them; a long text goes in at once."""
-        r = s.raw[s.home]; h = r['hwnd']
+        r = s.raw[s.home]; h = r['hwnd']; s.went_on = keys[-1][0] == 'key' or sum(k == 'text' for k, _ in keys) > 1   # is the cursor somewhere else afterwards?
         for i, (kind, v) in enumerate(keys):
-            if kind == 'key': s.keys([v], i > 0); continue
+            if kind == 'key': s.keys([v]); continue
             if i and keys[i - 1][0] == 'key': s.H.settle(.012, .25, True)
             g = s.E.focused(.4)
             if g and g['pid'] == r['pid'] and g['role'] in ('button', 'checkbox', 'radiobutton', 'switch', 'menubutton', 'link', 'menuitem'): raise Wrong(f'nothing was typed: the cursor is on the {ROLES[g["role"]]} "{(g.get("name") or "")[:50]}", where letters press things')
-            if g: s.P.hides(g, v); s.hid = s.hid or 'secure' in (g.get('states') or [])
+            if g: s.P.hides(g, v)
+            s.typed_ = v
             slow = s.H.cls(s.H.focus().focus or h).lower().startswith(s.H.SLOW)   # some look a sign up only when the next one may already lie in its place: they get them one by one
             if len(v) > (120 if slow else 300):
                 ref = g and g.get('ref_id'); bare = lambda t: re.sub(r'\s+', '', t or '')
                 if s.H.paste(h, v, (lambda: bare(v)[-80:] in bare(s.E.text_of(ref))) if ref and s.E.text_of(ref) is not None else None): continue
             s.signs(h, v)
     @failed
-    def keys(s, ks, moved=False):
+    def keys(s, ks):
         """Keys and shortcuts, one after the other. Whether they have done anything is looked at afterwards: a key that got lost is pressed once more by the loop."""
-        r = s.raw[s.home]; h = r['hwnd']; s.H.listen()
+        r = s.raw[s.home]; h = r['hwnd']; w = s.home_(); s.H.listen()
         for i, k in enumerate(ks):
             if i: s.H.settle(.012, .3, True)
-            if (i or moved) and k in ('enter', 'space') and (g := s.E.focused(.4)) and ROLES.get(g['role']) in PRESSED and (no := s.allowed(s.home_(), g.get('name') or '', list)): raise Wrong(no)   # the keys before it have moved the cursor, onto something nobody was asked about yet
+            s.sure(k, w, lambda: s.things(w)); s.yes = None   # what it presses is asked about now, for the keys before it may have moved the cursor
             s.reel and s.reel.did(k); last = k.split('+')[-1]; name = k[:len(k) - len(last)] + {'enter': 'return', 'esc': 'escape'}.get(last, last); s.E.PRESSED[:] = [f'key {name}' if '+' in name or last == 'esc' or re.fullmatch(r'f\d+', last) else '']
             if not s.H.press(h, name, name == 'alt+f4' and s.P.came_up(r)): raise Wrong(f'there is no key called {k}')
             if last == 'esc' and i + 1 < len(ks): s.H.settle(.05, .4)   # what it closes gives the cursor back only when it has gone
         s.P.latin_off()
     @failed
     def hold(s, ks, secs):
-        r = s.raw[s.home]; end = time.perf_counter() + min(secs, 20)
+        r = s.raw[s.home]; w = s.home_(); ks = [s.key(k) for k in ks]
+        if no := s.leaves(ks): raise Wrong(no)
+        for k in ks: s.sure({'return': 'enter'}.get(k, k), w, lambda: s.things(w)); s.yes = None
+        end = time.perf_counter() + min(secs, 20)
         try:
-            s.H.hold_down(s.H.front(r['hwnd']), *ks)
-            w = s.home_(); s.reel and [s.reel.did(k) for k in ks]
-            while time.perf_counter() < end: time.sleep(min(.02, max(0, end - time.perf_counter()))); s.P.wanted(); s.H.steady(r['hwnd']); s.saw(w)
+            s.H.hold_down(s.H.front(r['hwnd']), *ks); s.reel and [s.reel.did(k) for k in ks]
+            while time.perf_counter() < end:
+                time.sleep(min(.02, max(0, end - time.perf_counter()))); s.H.steady(r['hwnd']); s.saw(w)
+                if s.person(): raise Wrong('the person has taken mouse or keyboard, so the key was let go')
         finally: s.H.let_go(of=L.me()); s.H.opened(of=L.me())
     @failed
     def scroll(s, x, way, n):
         r = s.raw[s.home]; b = s.home_().box; X, Y = (x.box[0] + x.box[2] // 2, x.box[1] + x.box[3] // 2) if x else (b[0] + b[2] // 2, b[1] + b[3] * 3 // 5); n = int(n or 5)
         s.H.wheel(r['hwnd'], X, Y, {'down': -n, 'up': n, 'left': -n, 'right': n}[way or 'down'], way in ('left', 'right'))
-    @failed
-    def show(s, x):
-        if x.ref and x.ref.get('ref_id'): s.E.act(x.ref['ref_id'], 'show')
+    @staticmethod
+    def leaves(ks):
+        """'' or why these keys are not held at the same time."""
+        down = {p for k in ks for p in k.split('+')}; return 'alt and win are not held together with other keys, for that closes or leaves a window: key does shortcuts' if len(down) > 1 and down & {'alt', 'win', 'windows', 'super'} else ''
     @failed
     def drag(s, spots):
         r = s.raw[s.home]; w = s.home_(); h = s.H.front(r['hwnd']); at = [s.place(w, x.box) if x.role == 'place' else s.mid(x) for x in spots]
@@ -392,6 +362,7 @@ class World:
         s.H.drag(h, at, steps=max(2, 40 // len(at)))
     @failed
     def open(s, what):
+        if os.path.isfile(os.path.expandvars(os.path.expanduser(what))): s.may_run(what)
         was = s.P.PLAYING[0]; s.P.PLAYING[0] = True   # the window is enough: what the next order needs is waited for there
         try: s.P.opened([what]); s.used.add((s.P.OPENED.get(what) or {}).get('id'))   # also one that was there before: now it is meant
         finally: s.P.PLAYING[0] = was
@@ -415,8 +386,9 @@ class World:
         for k, t in list(s.due.items()):
             if now >= t: del s.due[k]; s.H.let_go(k, of=L.me())
         r = s.raw[w.id]; n = s.level(w); k = 1 << n; cam = s.H.camera()
-        if s.H.DOWN: s.H.steady()
-        elif not s.H.is_front(r['hwnd']): s.H.front(r['hwnd'])
+        if not s.H.U.IsWindowEnabled(r['hwnd']): raise Wrong('a window of its own that wants an answer has come up over it')
+        try: s.H.steady() if s.H.DOWN else s.H.is_front(r['hwnd']) or s.H.front(r['hwnd'])
+        except s.P.Fail: s.H.front(r['hwnd'])   # something has pushed itself in front: the keys are up by now, and the window comes back
         try:
             if not cam: raise OSError('no camera')
             x, y, b, h = s.H.frame(r['hwnd']); X, Y, B, H = cam.screen(x + b // 2, y + h // 2).at; l, t, b, h = max(x, X), max(y, Y), (min(x + b, X + B) - max(x, X)) // k * k, (min(y + h, Y + H) - max(y, Y)) // k * k
@@ -435,19 +407,30 @@ class World:
         import pc_react as R
         r = s.raw[w.id]; h = r['hwnd']; me = L.me()
         if s.play.get('eyes') is not eyes:
-            def hold(k): s.due.pop(k, None); s.H.hold_down(h, s.key(k)); s.reel and s.reel.did(k)
+            calm = {}; SAYS = '. What pays, sends, deletes or grants a right is no work for a program: it is pressed with an order'
+            def hold(k):
+                k = s.key(k); s.due.pop(k, None)
+                if k not in s.H.DOWN:
+                    if k.startswith('mouse'): raise R.Halt('click(x, y) is there for the mouse')
+                    if no := s.leaves([*s.H.DOWN, k]): raise R.Halt(no)
+                    now = time.perf_counter(); named = {'return': 'enter'}.get(k, k)
+                    if named.split('+')[-1] in ('enter', 'space', 'delete') and now - calm.get(k, -9) > 2:   # where the cursor is changes slowly
+                        if no := s.alone(w, s.by_key(named, w, lambda: s.things(w))): raise R.Halt(f'{named} would press "{no[:60]}"{SAYS}')
+                        calm[k] = now
+                s.H.hold_down(h, k); s.reel and s.reel.did(k)
             def free(*ks): s.H.let_go(*[s.key(k) for k in ks], of=me) if ks else s.H.let_go(of=me)
-            def press(k, secs=.045): hold(k); s.due[s.key(k)] = time.perf_counter() + secs
+            def press(k, secs=.045): hold(k); s.due[s.key(k)] = time.perf_counter() + min(secs, 5)
             def steer(off, minus, plus, near=8):
                 go, other = (plus, minus) if off > 0 else (minus, plus)
                 if s.key(other) in s.H.DOWN: free(other)
                 if abs(off) > near: s.key(go) in s.H.DOWN or hold(go)
                 elif s.key(go) in s.H.DOWN: free(go)
             def to(x, y): X, Y = s.place(w, (x, y)); s.H.send(s.H.move(X, Y))
-            sore = [t for t in s.written(w, ()) if len(t.name) < 60 and (s.P.risk(r, t.name) or GRANTS.search(t.name))]   # what pays, deletes, sends or grants rights is asked about here as well. Looked for once, when the program begins
-            def click(x, y, button='left'):
-                X, Y = s.place(w, (x, y)); t = next((t for t in sore if t.box[0] - 30 <= X <= t.box[0] + t.box[2] + 30 and t.box[1] - 12 <= Y <= t.box[1] + t.box[3] + 12), None)
-                if t and (no := s.allowed(w, t.name, list)): raise R.Halt(no)
+            def click(x, y, button='left'):   # what stands there is read again only when that place looks different
+                X, Y = s.place(w, (x, y)); l, t, q, b = eyes.cut((x - 70, y - 16, x + 70, y + 16)); look = eyes.now[t:b, l:q].tobytes(); at = int(x) // 8, int(y) // 8
+                if calm.get(at) != look:
+                    if no := s.alone(w, s.met(w, Thing('place', box=(int(x), int(y), 1, 1)))): raise R.Halt(f'at {x:.0f},{y:.0f} stands "{no[:60]}"{SAYS}')
+                    len(calm) > 500 and calm.clear(); calm[at] = look
                 s.H.tap_at(h, X, Y, button)
             def number(area): return s.number(w, tuple(int(v) for v in area))
             def stop(text='it is over'): raise R.Halt(str(text))
@@ -491,22 +474,22 @@ class World:
 
 def work(P, job):
     """pc task "JOB", from the request to the answer. Every step is told when it is done, and at the end how quick it was."""
-    import json, pc_orders, pc_task, pc_think, pc_ways
+    asked = time.perf_counter(); import json, pc_orders, pc_task, pc_think, pc_ways
     P.SENT[0] = False; P.LEFT.clear(); heard = [] if os.environ.get('PC_TASK_LOG') else None; mind = pc_think.Mind(pc_orders.GUIDE)
     if heard is not None:
         say = mind.say; mind.say = lambda text, picture=None: (heard.append(dict(at=time.perf_counter(), told=text, pictures=0 if picture is None else 1 if isinstance(picture, bytes) else len(picture))), say(text, picture))[1]
     task = None
-    try: task = pc_task.Task(job, World(P), mind, lambda t: print(t, flush=True), pc_ways.Ways(str(P.ROOT / 'ways'))); out = task.run()
+    try: task = pc_task.Task(job, World(P, job), mind, lambda t: print(t, flush=True), pc_ways.Ways(str(P.ROOT / 'ways'))); task.asked_at = asked; out = task.run()
     finally:   # also when it is broken off in the middle: then the record says how far it came
-        mind.close(); task and kept(P, job, task.out, mind, heard)
+        mind.close(); task and kept(P, task.hush(job), task.out, mind, [dict(h, told=task.hush(h['told'])) for h in heard or ()], task.trace if heard else ())
     r = pc_task.report(out); n = lambda v: '-' if v is None else f'{v:.1f} s'
     print(('' if out.done else 'NOT DONE: ') + out.said); print(f'({n(r["seconds"])} in all; the first movement after {n(r["first"])}, {r["acts"]} movements, {n(r["middle"])} between two of them in the middle, the longest standstill {n(r["still"])}' + (f' ({r["still_for"]})' if r['still_for'] else '') + f'; {r["wrong"]} put right, the model was asked {r["turns"]} times' + (f'; {n(r["person"])} waited for you' if r['person'] else '') + ')')
     return 0 if out.done else 1
-def kept(P, job, out, mind, heard):
-    """The record of a job, on this computer only: every step with its times. The newest forty stay."""
+def kept(P, job, out, mind, heard, trace=()):
+    """The record of a job, on this computer only: every step with its times. The newest forty stay. With PC_TASK_LOG=1 also what the model was told, and what every wait was for."""
     import json, pc_task
     try:
         out.ended = out.ended or time.perf_counter(); d = P.ROOT / 'tasks'; d.mkdir(exist_ok=True); [f.unlink(missing_ok=True) for f in sorted(d.glob('*.json'))[:-40]]
         steps = [dict(order=a.order, at=a.moved and round(a.moved - out.began, 2), ended=round((a.ended or out.ended) - out.began, 2), ok=a.ok, why=a.why, again=a.again) for a in out.acts]
-        (d / f'{time.strftime("%Y%m%d-%H%M%S")}.json').write_text(json.dumps(dict(job=job, said=out.said, **pc_task.report(out), steps=steps, model=mind.turns, **(dict(talk=[dict(h, at=round(h['at'] - out.began, 2)) for h in heard]) if heard else {})), ensure_ascii=False, indent=1), encoding='utf-8')
+        (d / f'{time.strftime("%Y%m%d-%H%M%S")}.json').write_text(json.dumps(dict(job=job, said=out.said, **pc_task.report(out), steps=steps, model=mind.turns, **(dict(talk=[dict(h, at=round(h['at'] - out.began, 2)) for h in heard], trace=[(round(t - out.began, 2), x) for t, x in trace]) if heard else {})), ensure_ascii=False, indent=1), encoding='utf-8')
     except OSError: pass

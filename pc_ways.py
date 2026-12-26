@@ -48,7 +48,7 @@ class Ways:
             except PermissionError: pass
         os.remove(t)
     def step(s, place, window, order, came, ok=True, secs=0):
-        o = bare(order.split('=>')[0].strip())
+        o = bare(order.split('=>')[0].strip()); came = ' '.join(came.split())   # a line of its own among what is KNOWN could say anything
         if not place or not o or re.search(r'\d+,\s*\d+|^\w+ \[?\d+\]?$', o): return   # a place in a picture, a number in a list: tomorrow it is something else
         with s.lock:
             s.fresh.add(place); b = s.book(place); k = f'{window}|{o}'; e = b['steps'].setdefault(k, dict(window=window, order=o, came='', ok=0, bad=0, secs=0)); e['last'] = round(time.time())
@@ -74,8 +74,9 @@ class Ways:
         except OSError: names = []
         for f in names:
             try:
-                with open(os.path.join(s.folder, f), encoding='utf-8') as h: s.book(json.load(h)['place'])
-            except (OSError, ValueError, KeyError): pass
+                with open(os.path.join(s.folder, f), encoding='utf-8') as h: b = json.load(h)
+                if isinstance(b['steps'], dict) and isinstance(b['jobs'], list): s.books.setdefault(b['place'], b)
+            except (OSError, ValueError, KeyError, TypeError): pass
         return list(s.books.values())
     def lines(s, place, most=LINES):
         """What each step in the windows of a program has led to: what worked, and what did not."""

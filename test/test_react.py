@@ -52,4 +52,13 @@ if balls and bars:
         q = (b.x + b.vx * (552 - b.y) / b.vy - 8) % 1888
         goal = (q if q < 944 else 1888 - q) + 8
     steer(goal - bars[0].x, "left", "right", 10)''', 12); check('nine lines play a game nobody has named here', hits >= 3 and not lost, f'{hits} hit, {lost} lost, {time.perf_counter() - t:.1f} s')
+p = R.Program('if not blobs((1, 2, 3)): continue\nsay("x")', WORDS); said = []; p.step(dict(blobs=lambda c: [], say=said.append)); p.step(dict(blobs=lambda c: [1], say=said.append)); check('continue means: that is all for this picture', said == ['x'], str(said))
+p = R.Program('once: K = {a: a * 2 for a in range(3)}\nn = {a % 2 for a in K}\nm = 3\nm *= 2\nl = [1, 2]\nl[0] *= 5\nsay(len(n) + m + l[0])', WORDS); said = []; p.step(dict(say=said.append)); check('sets and tables can be worked out in one line', said == [13], str(said))
+for code, why in (('x = sorted([1], key=lambda a, a: a)', 'duplicate argument'), ('x = ' + '-' * 5000 + '1', 'too deeply nested'), ('x = max([1], key=lambda abs: abs(abs))', 'a word of the language'), ('x = [1]\ny = sorted(x, key=x)', 'behind key= stands a lambda'), ('n = 9\nn **= 99999999', 'not allowed'), ('x = f"{1:1000000000d}"', 'no such formats'), ('x = _rounds()', 'no names with _')): refused(code, why)
+def ended(what, code, why):
+    t = time.perf_counter()
+    try: R.Program(code, WORDS).step(dict(at=lambda x, y: (0, 0, 0))); check(what, False, 'it went through')
+    except (R.Halt, R.Unclear) as e: check(what, why in str(e) and time.perf_counter() - t < 1, f'{e}, after {time.perf_counter() - t:.1f} s')
+ended('loops in loops come to an end', 'for a in range(300):\n    for b in range(300):\n        if at(a, b) == (1, 2, 3): c = 1', 'rounds'); ended('a list that grows while it is gone through does as well', 'l = [1]\nfor a in l:\n    if a: l.append(a)', 'rounds'); ended('no number grows without measure', 'n = 7\nfor i in range(12): n = n * n', 'beyond all measure')
+ended('no list is made that fills the memory', 'x = [0] * 1000000000', 'beyond all measure'); ended('nor a text', 'x = "%1000000000d" % 5', 'only for numbers'); ended('nor a range', 'x = list(range(1000000000))', 'rounds in one picture'); ended('nor one that doubles', 'l = [1]\nwhile 1: l = l + l', 'beyond all measure')
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

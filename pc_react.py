@@ -7,7 +7,7 @@ replaced by a better one.
 
 The program is written by a model that has just read a screen full of other people's words. So it can do nothing but look at the picture and press what is offered to it: no import, no
 file, no attribute but the few that things and lists have, no loop without an end. No kind of game is known here."""
-import ast, math
+import ast, copy, math, re
 
 class Unclear(ValueError): pass
 class Halt(Exception):
@@ -15,23 +15,40 @@ class Halt(Exception):
 
 HAS = {'x', 'y', 'w', 'h', 'vx', 'vy', 'n', 'left', 'right', 'top', 'bottom'}                                                     # what a thing tells of itself
 DOES = {'append', 'pop', 'extend', 'insert', 'remove', 'sort', 'reverse', 'index', 'count', 'clear', 'copy', 'add', 'discard', 'get', 'items', 'keys', 'values', 'setdefault', 'update'}   # what lists and tables can do
-NODES = (ast.Module, ast.Expr, ast.Assign, ast.AugAssign, ast.If, ast.For, ast.Break, ast.Continue, ast.Pass, ast.BoolOp, ast.And, ast.Or, ast.BinOp, ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow,
+NODES = (ast.Module, ast.Expr, ast.Assign, ast.AugAssign, ast.If, ast.For, ast.While, ast.Break, ast.Continue, ast.Pass, ast.BoolOp, ast.And, ast.Or, ast.BinOp, ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow,
          ast.UnaryOp, ast.USub, ast.UAdd, ast.Not, ast.Compare, ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Is, ast.IsNot, ast.In, ast.NotIn, ast.Call, ast.keyword, ast.IfExp, ast.Name, ast.Load, ast.Store,
-         ast.Constant, ast.Tuple, ast.List, ast.Dict, ast.Set, ast.Subscript, ast.Slice, ast.Attribute, ast.ListComp, ast.GeneratorExp, ast.comprehension, ast.Lambda, ast.arguments, ast.arg, ast.JoinedStr, ast.FormattedValue)
+         ast.Constant, ast.Tuple, ast.List, ast.Dict, ast.Set, ast.Subscript, ast.Slice, ast.Attribute, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp, ast.comprehension, ast.Lambda, ast.arguments, ast.arg, ast.JoinedStr, ast.FormattedValue)
+ROUNDS, LARGE = 50000, 50000   # so many rounds all loops of one picture may take together, and so much one name may hold
+def small(v):
+    """What is kept or worked out may not grow beyond all measure."""
+    if isinstance(v, int) and v.bit_length() > 2000 or isinstance(v, (str, list, tuple, dict, set)) and len(v) > LARGE: raise Halt('something has grown beyond all measure')
+    return v
+def times(a, b):
+    n = max((len(v) for v in (a, b) if isinstance(v, (str, list, tuple))), default=0)
+    if n and n * max((v for v in (a, b) if isinstance(v, int)), default=0) > LARGE: raise Halt('something has grown beyond all measure')
+    return small(a * b)
 def few(*a):
     r = range(*a)
-    if len(r) > 2000: raise Halt('more than 2000 rounds in one picture')
+    if len(r) > LARGE: raise Halt(f'more than {LARGE} rounds in one picture')
     return r
-def rounds():
-    for i in range(20000): yield i
-    raise Halt('a while that does not come to its end in one picture')
+def rest(a, b):
+    if isinstance(a, str): raise ValueError('% is only for numbers')
+    return a % b
 class Bounded(ast.NodeTransformer):
-    """while X: becomes a loop with a last round, so that no program can hold up the hands for ever."""
+    """Every loop takes its rounds from one purse (Program.counted), whatever is nested in what, and while X: becomes such a loop. So no program can hold up the hands."""
+    def call(s, name, at, *a): return ast.copy_location(ast.Call(ast.copy_location(ast.Name(name, ast.Load()), at), list(a), []), at)
+    def counted(s, n): s.generic_visit(n); n.iter = s.call('_counted', n.iter, n.iter); return n
+    visit_For = visit_comprehension = counted
+    def visit_BinOp(s, n): s.generic_visit(n); return s.call('_times' if isinstance(n.op, ast.Mult) else '_rest', n, n.left, n.right) if isinstance(n.op, (ast.Mult, ast.Mod)) else n
+    def visit_AugAssign(s, n):   # a *= b as a = a * b
+        s.generic_visit(n)
+        if not isinstance(n.op, (ast.Mult, ast.Mod)): return n
+        old = copy.deepcopy(n.target); old.ctx = ast.Load(); return ast.copy_location(ast.Assign([n.target], s.call('_times' if isinstance(n.op, ast.Mult) else '_rest', n, old, n.value)), n)
     def visit_While(s, n):
         s.generic_visit(n); at = dict(lineno=n.lineno, col_offset=n.col_offset, end_lineno=n.lineno, end_col_offset=n.col_offset)
         stop = ast.If(ast.UnaryOp(ast.Not(), n.test, **at), [ast.Break(**at)], [], **at)
-        return ast.For(ast.Name('round_', ast.Store(), **at), ast.Call(ast.Name('rounds', ast.Load(), **at), [], [], **at), [stop, *n.body], n.orelse, **at)
-PLAIN = dict(rounds=rounds, set=set, dict=dict, tuple=tuple, abs=abs, min=min, max=max, len=len, int=int, float=float, round=round, sorted=sorted, sum=sum, range=few, any=any, all=all, str=str, bool=bool, enumerate=enumerate, zip=zip, list=list, reversed=reversed,
+        return ast.For(ast.Name('round_', ast.Store(), **at), s.call('_counted', n.test, s.call('_rounds', n.test)), [stop, *n.body], n.orelse, **at)
+PLAIN = dict(_rounds=lambda: iter(int, 1), _counted=None, _times=times, _rest=rest, set=set, dict=dict, tuple=tuple, abs=abs, min=min, max=max, len=len, int=int, float=float, round=round, sorted=sorted, sum=sum, range=few, any=any, all=all, str=str, bool=bool, enumerate=enumerate, zip=zip, list=list, reversed=reversed,
              sqrt=lambda v: math.sqrt(max(v, 0)), sin=math.sin, cos=math.cos, atan2=math.atan2, hypot=math.hypot, pi=math.pi, None_=None)
 
 def parts(text):
@@ -53,11 +70,18 @@ class Program:
         s.first, s.body = s.made(a), s.made(b)
         if not s.body.co_code or not b.strip(): raise Unclear('the program is empty')
     def made(s, text):
-        try: tree = ast.parse(text)
-        except SyntaxError as e: raise Unclear(f'line {e.lineno}: {e.msg}: {(e.text or "").strip()[:80]}')
-        tree = Bounded().visit(tree); calls = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
+        try: return s.checked(text)
+        except SyntaxError as e: raise Unclear(f'line {e.lineno}: {e.msg}: {(e.text or "").strip()[:80]}')   # some of them come only when it is translated
+        except (RecursionError, MemoryError) as e: raise Unclear(f'too long or too deeply nested: {type(e).__name__}')
+    def checked(s, text):
+        tree = ast.parse(text)
+        if tree.body: one = ast.parse('for round_ in (0,): pass').body[0]; one.body = tree.body; tree.body = [one]   # so continue and break mean: that is all for this picture
+        calls = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
         for n in ast.walk(tree):
             where = f'line {getattr(n, "lineno", "?")}: '
+            if isinstance(n, ast.arg) and n.arg in s.offered: raise Unclear(f'{where}"{n.arg}" is a word of the language, take another name')
+            if isinstance(n, ast.keyword) and (n.arg is None or n.arg == 'key' and not (isinstance(n.value, ast.Lambda) or isinstance(n.value, ast.Name) and n.value.id in s.offered)): raise Unclear(f'{where}behind key= stands a lambda')   # nothing can call itself: in C that has no end but the end of the process
+            if isinstance(n, ast.AugAssign) and isinstance(n.op, ast.Pow): raise Unclear(f'{where}**= is not allowed')
             if not isinstance(n, NODES): raise Unclear(f'{where}{type(n).__name__.lower()} is not allowed')
             if isinstance(n, ast.Name) and n.id.startswith('_'): raise Unclear(f'{where}no names with _')
             if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store) and n.id in s.offered: raise Unclear(f'{where}"{n.id}" is a word of the language, take another name')
@@ -66,13 +90,23 @@ class Program:
             if isinstance(n, ast.Call) and not (isinstance(n.func, ast.Name) and n.func.id in s.offered or isinstance(n.func, ast.Attribute) and n.func.attr in DOES): raise Unclear(f'{where}there is no {ast.unparse(n.func)}()')
             if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Pow) and not (isinstance(n.right, ast.Constant) and isinstance(n.right.value, (int, float)) and abs(n.right.value) <= 4): raise Unclear(f'{where}** only with a number up to 4 behind it')
             if isinstance(n, ast.Constant) and isinstance(n.value, (bytes, complex)): raise Unclear(f'{where}only numbers and texts')
-            if isinstance(n, ast.FormattedValue) and n.format_spec and any(isinstance(x, ast.FormattedValue) for x in ast.walk(n.format_spec)): raise Unclear(f'{where}no formats that are worked out')
-        return compile(tree, '<react>', 'exec')
+            if isinstance(n, ast.FormattedValue) and n.format_spec and any(isinstance(x, ast.FormattedValue) or isinstance(x, ast.Constant) and re.search(r'\d{3}', str(x.value)) for x in ast.walk(n.format_spec)): raise Unclear(f'{where}no such formats')
+        s.own |= {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+        return compile(Bounded().visit(tree), '<react>', 'exec')
+    own = frozenset()
+    def counted(s, it):
+        for x in it:
+            s.left -= 1
+            if s.left < 0: raise Halt(f'more than {ROUNDS} rounds in one picture: blobs and moving look at all its points in one word')
+            if not s.left % 8: s.measure()
+            yield x
+    def measure(s):
+        for k in s.own: small(s.names.get(k))
     def step(s, words):
-        s.names.update(PLAIN, __builtins__={}, **words)   # one room for its own names and for what is offered: the offered ones cannot be written over (made)
+        s.left = ROUNDS; s.names.update(PLAIN, __builtins__={}, **words, _counted=s.counted)   # one room for its own names and for what is offered: the offered ones cannot be written over (made)
         try:
             if s.fresh: s.fresh = False; exec(s.first, s.names)
-            exec(s.body, s.names)
+            exec(s.body, s.names); s.measure()
         except Halt: raise
         except Exception as e:
             line = next((t.tb_lineno for t in reversed(list(_frames(e.__traceback__))) if t.tb_frame.f_code.co_filename == '<react>'), 0); rows = s.text.split('\n')

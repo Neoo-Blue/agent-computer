@@ -1,0 +1,149 @@
+"""What the person is asked before it is done: whatever pays, sends, deletes, gives a right away or starts a strange program. Which words count and how the question looks is decided by pc (risk,
+permit, ask). In here stands what an order is about to press, whichever way: by its name, by a place in the picture, with a key, at the end of a pull. It is asked about by that name, at the
+moment when it is pressed.
+
+A small program (pc_react) asks nobody: where such a thing stands it ends, and says that this needs an order."""
+import os, re, time
+import pc_lanes as L
+from pc_task import Wrong, plain
+
+PRESSED = ('button', 'link', 'entry', 'tab', 'box', 'choice', 'item')
+GRANTS = re.compile(r'\b(allow|grant|authori[sz]e|permit|give (access|control|permission)|trust|install|run anyway|run as administrator|run this (file|program|app|software|script)|enable (content|macros)|zulassen|erlauben|gewähren|installieren|vertrauen|autoriser|accorder|installer|permitir|autorizar|conceder|instalar|consenti|autorizza|installa)\b'
+                    r'|разрешить|установить|доверять|允许|授权|授予|信任|安装|允許|授權|安裝|許可|インストール|信頼|허용|설치|신뢰', re.I)
+REFUSES = re.compile(r'\b(don.?t|do not|not|never|no|without|cancel|nicht|nie|kein\w*|ne|pas|non|nunca|não|mai|не|нет)\b|不|别|勿|取消|拒|禁', re.I)
+AFTER = re.compile(r'\s*(しない|しません|하지|안| cent(er|re)\b)', re.I)                         # where the no stands behind the word. And a Trust Center is a place
+AGREES = re.compile(r'(i )?(accept|agree|run|enable|turn on)\b|akzeptieren|zustimmen|ausführen|accepter|exécuter|aceptar|ejecutar|accett|esegui|aceitar|executar|принять|запустить|同意|接受|运行|執行|実行|동의|수락|실행', re.I)   # beside the plain ones of pc (yes, ok, continue)
+THROWS = re.compile(r'delet|remov|eras|uninstall|empty|lösch|entfern|deinstall|supprim|effac|désinstall|elimin|borrar|quitar|desinstal|exclu|apag|rimuov|cancell|disinstall|удал|очист|删除|刪除|移除|清空|卸载|削除|삭제|제거', re.I)   # what takes something away
+SEEKS = re.compile(r'search|find|filter|such|recherch|busc|cerca|поиск|搜|查找|検索|검색', re.I)
+RUNS = re.compile(r'\.(exe|com|scr|msi|msix|appx|bat|cmd|vbs|vbe|js|jse|wsf|hta|jar|pyw?)$', re.I)
+SHELL = re.compile(r'\b(terminal|[ck]onsole|shell|command|prompt|befehl\w*|commande|comando|consola)\b|命令|终端|終端|控制台|ターミナル|コマンド', re.I)
+
+class Asks:
+    """A part of the World (pc_world), which has the windows, the eyes, the hands and pc."""
+    asked = 0.0        # so many seconds the person was asked
+    yes = None         # (what they said yes to, when): it holds until that was really pressed, for our question may have closed the menu in which it stood
+    boxes = {}         # {window: [(where, name)]}: the questions that are drawn into it, as pages do it
+    job = typed_ = ''  # what the person has ordered, and what was typed last
+    commands = False   # they have said yes to commands in a terminal
+
+    def question(s, w, name, things):
+        """What is asked where this button stands, '' when it answers no question. The question may have a window of its own, or be drawn into a page."""
+        there = things(); t = next((t for t in there if t.name == name), None); own = w.kind == 'dialog'
+        box = (w.box, s.raw[w.id]['title']) if own else min((b for b in s.boxes.get(w.id, ()) if t and s.within(t.box, b[0])), key=lambda b: b[0][2] * b[0][3], default=None)
+        return f'{box[1]} ' + ' '.join(t.name for t in there if t.role == 'text' and (own or s.within(t.box, box[0])))[:300] if box else ''
+    def grants(s, name, asks='', role=''):
+        """Does pressing this give a right away, or install something? By its own words, unless they refuse it or are only the title of something: a hit of a search, a file. And in a question that speaks of a right, by whatever agrees to it."""
+        if 'cookie' in f'{name} {asks}'.lower(): return False
+        m = GRANTS.search(name)
+        if m and (REFUSES.search(name[:m.start()]) or AFTER.match(name, m.end())): return False
+        title = m and role in ('link', 'item', 'tab', 'row', 'cell', 'text', 'picture') and (m.start() > 0 or len(name.split()) > (6 if role in ('text', 'picture') else 3) or len(name) > 40)
+        return bool(m and not title or asks and (s.P.clean(name) in s.P.PLAIN or AGREES.match(name)) and GRANTS.search(asks))
+    def allowed(s, w, name, things=list, role=''):
+        """'' when this may be pressed, else why not. A bare Yes or OK says nothing by itself: there the question counts that it answers."""
+        P = s.P; name = name or ''; r = s.raw[w.id]; asks = s.question(w, name, things) if P.clean(name) in P.PLAIN or AGREES.match(name) else ''
+        if asks: r = {**r, 'title': asks}
+        risk = P.risk(r, name)
+        if not risk and not s.grants(name, asks, role): return ''
+        P.SENT[0] = True; this = P.short(r), plain(name), asks; t = time.perf_counter()   # from here on nothing is done a second time by itself
+        if P.YOLO.exists() or s.yes and s.yes[0] == this and t - s.yes[1] < 60: return ''
+        print(f'        (you are asked about "{name[:80]}")', flush=True)
+        try:
+            P.ONCE.clear(); P.wanted()
+            if risk: P.permit(r, name)
+            else: s.want(f'The AI wants to press "{name[:80]}" in {P.short(r)}.\n\n{r["title"][:160]}', 'Just once', f'"{name}" was not pressed', w)
+            s.yes = this, time.perf_counter()
+        except P.Fail as e: return f'nobody has answered the question about "{name}", so it was not done' if getattr(P.ask, 'silent', False) else str(e)
+        except Wrong as e: return str(e)
+        finally: s.asked += (d := time.perf_counter() - t) * (d > .5) * bool(risk)
+        return ''
+    def want(s, question, yes, instead, w=None):
+        """A question of our own. Raises Wrong when the answer is no, or when there is none."""
+        P = s.P
+        if P.YOLO.exists(): return
+        t = time.perf_counter()
+        if w: P.ASKED[w.id] = L.me()
+        try: a = P.ask(question, yes)
+        finally: s.asked += time.perf_counter() - t; w and P.ASKED.pop(w.id, None)
+        if a != yes: raise Wrong(('nobody has answered the question: ' if getattr(P.ask, 'silent', False) else 'the person did not allow it: ') + instead)
+
+    # ---- with the mouse
+    def near(s, w, x, y):
+        """What is written around a place, in points of the screen: as far as pc looks as well before it presses there (beside)."""
+        P = s.P; z = P.unit(s.raw[w.id]); l, t = int(max(w.box[0], x - 130 * z)), int(max(w.box[1], y - 30 * z)); b, h = int(min(260 * z, w.box[0] + w.box[2] - l)), int(min(60 * z, w.box[1] + w.box[3] - t))
+        try: return [q['name'] for q in P.words(P.piece(l, t, b, h)) if not q.get('part') and len(q['name']) < 60 and abs(q['at'][0] + l - x) < 90 * z and abs(q['at'][1] + t - y) < 22 * z] if b > 8 and h > 8 else []
+        except P.Fail: return []
+    def met(s, w, spot):
+        """[(name, kind)] of what a press there meets. What the program tells by name is that itself. A place, words that were only read, a thing without a name: the control that lies there, and what is written around it."""
+        if spot.role != 'place' and spot.name and not spot.read: return [(spot.name, spot.role)] if spot.role in PRESSED or len(spot.name) < 60 else []
+        x, y = s.place(w, spot.box) if spot.role == 'place' else (spot.box[0] + spot.box[2] // 2, spot.box[1] + spot.box[3] // 2)
+        if not (w.box[0] <= x < w.box[0] + w.box[2] and w.box[1] <= y < w.box[1] + w.box[3]): raise Wrong(f'{spot.box[0]},{spot.box[1]} is outside the window')
+        n = s.told(s.E.at(x, y, secs=.4), w); own = [(n.name, n.role)] if n and n.name and (n.role in PRESSED or n.role in ('text', 'picture', 'cell', 'row') and len(n.name) < 60) else []
+        return ([(spot.name, 'text')] if spot.name else []) + own + [(q, 'text') for q in s.near(w, x, y)]
+    def refused(s, o, spot, spots, w, things):
+        """'' or why this order is not carried out, for all that ends with a press of the mouse. Keys are asked about when they are pressed (sure): one before them may have moved the cursor."""
+        P = s.P; r = s.raw[w.id]
+        if o.do == 'drag':
+            a, b = spots[0], spots[-1]; end = s.met(w, b)
+            if any(P.THROWN.search(n) for n, _ in end): return s.allowed(w, 'Delete ' + (s.met(w, a) or [(str(o.points[0]), '')])[0][0], things)
+            if a.role == b.role == 'place' and abs(a.box[0] - b.box[0]) + abs(a.box[1] - b.box[1]) >= 12: return ''   # a line is drawn. One that ends where it began is a click
+            spot, names = b, end + (s.met(w, a) if a.role != 'place' else [])
+        elif o.do in ('click', 'double', 'set') and o.text != 'off' or o.do == 'right' and spot.role == 'place' or o.do == 'pick' and spot.role not in ('list', 'field') or o.do == 'fill' and spot.ref is None: names = s.met(w, spot)
+        else: return ''
+        if o.do == 'double' and spot.role in ('item', 'row', 'cell'): s.may_run(spot.name)
+        had, yes = set(), set()
+        for n, role in names:
+            word = (m := P.risk(r, n)) and m[0].lower(); t = s.asked
+            if word and word in had: continue   # one question for one press
+            if no := s.allowed(w, n, things, role): return no
+            had.add(word)
+            if s.asked > t: yes.add(plain(n))
+        if yes and (spot.role == 'place' or spot.read) and not yes <= {plain(n) for n, _ in s.met(w, spot)}: return 'the person was asked, and something else stands there by now: look at it again'
+        return ''
+
+    # ---- with a key
+    def by_key(s, k, w, things):
+        """[(name, kind)] of what this key presses at this moment. On something that can be pressed enter and space press that. In a line to write in, enter presses the button that takes what was written: the one that a dialog
+        names itself, any that a question has, else one that sends and stands behind the line or close below it. In a field as high as a letter it makes a new line. With ctrl it sends from everywhere. Alt and a letter: the
+        buttons that begin with it. Delete throws away the file, message or entry that is chosen. No other key throws anything away, unless the question is about that."""
+        *held, last = k.split('+'); alt = 'alt' in held and len(last) == 1
+        if last not in ('enter', 'space', 'delete') and not alt: return []
+        r = s.raw[w.id]; g = s.E.focused(.4); c = s.told(g, w)
+        if last == 'delete':
+            if c and c.role not in ('item', 'row', 'box', 'choice', 'link', 'list'): return []
+            all_ = [t for t in things() if t.on and t.role in ('item', 'row')] or [c] * bool(c and c.role != 'list')
+            return [('Delete ' + (all_[0].name if len(all_) < 2 else f'{len(all_)} at once, "{all_[0].name}" is one of them'), 'button')] if all_ else []   # who says yes to one has not said yes to forty
+        if c and c.role in (*PRESSED, 'text', 'picture') and not held: return [] if c.role == 'box' and c.on else [(c.name, c.role)]
+        if last == 'space' or held == ['shift']: return []
+        try: all_ = [t for n in s.E.kind(r['hwnd']) if n.get('name') and not {'disabled', 'offscreen'} & set(n.get('states') or []) and (t := s.thing(n)) and (s.P.risk(r, t.name) or s.grants(t.name))]
+        except (s.E.Eyes, s.P.Fail): all_ = []
+        gap = lambda t: (max(t.box[0] - c.box[0] - c.box[2], c.box[0] - t.box[0] - t.box[2], 0), max(t.box[1] - c.box[1] - c.box[3], 0)); z = s.P.unit(r)
+        if alt: all_ = [t for t in all_ if t.name[:1].lower() == last]
+        elif not held and r.get('cls') == '#32770' and (d := s.H.ask(r['hwnd'], 0x400, ms=300) or 0) >> 16 == 0x534B: return [(s.H.title(s.H.U.GetDlgItem(r['hwnd'], d & 0xffff) or 0).replace('&', ''), 'button')]   # a dialog of Windows itself says which button return presses
+        elif not held and w.kind != 'dialog':
+            box = lambda: any(s.within(c.box, b[0]) for b in s.boxes.get(w.id, ())) and s.question(w, c.name, lambda: [c, *there])   # is it a line in a question that is drawn into the page?
+            if not c or c.box[3] > 130 * z and c.role in ('field', 'document') or SEEKS.search(f'{c.name} {c.value}'): return []
+            all_ = [t for t in all_ if gap(t)[0] < 260 * z and gap(t)[1] < 100 * z and t.box[0] > c.box[0] - 20 * z and t.box[1] + t.box[3] > c.box[1]]; there = things() if any(THROWS.search(t.name) for t in all_) else ()
+            return [(t.name, 'button') for t in all_ if not THROWS.search(t.name) or THROWS.search(box() or '')]
+        about = s.raw[w.id]['title'] + ' '.join(t.name for t in things() if t.role == 'text') if w.kind == 'dialog' and any(THROWS.search(t.name) for t in all_) else ''
+        return [(t.name, 'button') for t in all_ if not THROWS.search(t.name) or THROWS.search(about)]
+    def sure(s, k, w, things):
+        """Before a key goes down: raises Wrong when the person does not want what it presses."""
+        if k == 'win+r': raise Wrong('programs, files and addresses are started with open')
+        if k == 'enter' and s.P.a_terminal(s.raw[w.id]): return s.may_command(w)
+        for name, role in s.by_key(k, w, things):
+            if k == 'enter' and role in ('item', 'row', 'cell'): s.may_run(name)
+            if no := s.allowed(w, name, things, role): raise Wrong(no)
+            if s.yes: return   # one key presses one thing: one question
+    def alone(s, w, names):
+        """For a small program: the first of these that the person would have to be asked about, '' when there is none."""
+        return '' if s.P.YOLO.exists() else next((n for n, role in names if s.P.risk(s.raw[w.id], n) or s.grants(n, '', role)), '')
+
+    # ---- programs and commands
+    def may_run(s, what):
+        """A program or a script that is not installed here and that the job does not name is started only with a yes: many a file from a folder for downloads installs something without another word."""
+        f = os.path.abspath(os.path.expandvars(os.path.expanduser(what or ''))); own = [os.environ.get(k) for k in ('ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432', 'SystemRoot')]
+        if RUNS.search(what or '') and os.path.basename(f).casefold() not in s.job.casefold() and not any(d and f.casefold().startswith(d.casefold() + os.sep) for d in own): s.want(f'The AI wants to start this program:\n\n{what[:300]}', 'Just once', f'"{what}" was not started')
+    def may_command(s, w):
+        """What a command does nobody can tell from its words. So the first one is asked about, once for the whole job, unless the job itself speaks of a terminal or of commands."""
+        if not s.commands and not SHELL.search(s.job): s.want(f'The AI wants to give commands in "{s.raw[w.id]["title"][:80]}". A command can do everything, without another question. The first one:\n\n{s.typed_[:300]}', 'For this job', 'no command was given')
+        s.commands = True

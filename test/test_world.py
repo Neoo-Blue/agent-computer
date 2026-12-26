@@ -1,11 +1,11 @@
 """The real screen of a whole job (pc_world) with stand-ins for eyes, hands and pc: what it asks of them, what it makes of their answers, and what it asks the person. Nothing is opened, nothing is pressed."""
-import pathlib, sys, time, types; sys.stdout.reconfigure(encoding='utf-8'); sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent), str(pathlib.Path(__file__).resolve().parent)]
+import pathlib, re, sys, time, types; sys.stdout.reconfigure(encoding='utf-8'); sys.path[:0] = [str(pathlib.Path(__file__).resolve().parent.parent), str(pathlib.Path(__file__).resolve().parent)]
 import numpy as np, pc_task as T, pc_world as W, pc_orders as O; N = types.SimpleNamespace; bad = []; did = []
 def check(what, ok, more=''): (ok or bad.append(what)); print('ok   ' if ok else 'WRONG', what, '' if ok else str(more)[:700])
 class Fail(Exception): pass
 page = T.Window('w-1', 'Page', 'x', box=(0, 0, 800, 600))
 def world(**k):
-    w = W.World.__new__(W.World); w.home = 'w-1'; w.raw = {'w-1': dict(id='w-1', hwnd=1, pid=9, title='Page', app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600))}; w.asked = 0.0; w.yes = None; w.hid = False; w.pages = {}; w.load = {}; w.work = {}; w.reel = None; w.said = []; w.__dict__.update(k); return w
+    w = W.World.__new__(W.World); w.home = 'w-1'; w.raw = {'w-1': dict(id='w-1', hwnd=1, pid=9, title='Page', app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600))}; w.pages = {}; w.boxes = {}; w.went_on = True; w.arrived = lambda r: None; w.home_ = lambda: page; w.load = {}; w.work = {}; w.reel = None; w.said = []; w.__dict__.update(k); return w
 
 # 2. A button of a page, or enter, is pressed three times when the answer takes longer than a second
 did.clear()
@@ -35,25 +35,26 @@ row = lambda y: T.Thing('item', 'a.jpg', box=(100, y, 640, 22), ref=dict(role='o
 # 10. The question to the person: a yes to an entry of a menu is lost every time, and it is asked for every new line of a letter and for a tick that is taken away
 did.clear()
 def node(role, name, x, y, b, h, *states, **k): return dict(role=role, name=name, states=list(states), bounds=dict(x=x, y=y, width=b, height=h), available_actions=[], ref_id='u1', pid=9, hwnd=1, **k)
-P = N(Fail=Fail, ONCE=set(), SENT=[False], PLAIN={'ok', 'yes'}, clean=str.lower, wanted=lambda: None, ask=N(), YOLO=pathlib.Path('no such file'), short=lambda r: 'x', unit=lambda r: 1, risk=lambda r, n: n.split()[0] in ('Send', 'Delete'), own_press=lambda *a: None, THROWN=None); P.permit = lambda r, n: P.risk(r, n) and (did.append(n), P.ONCE.add(n)); at = [None]; buttons = []
+P = N(Fail=Fail, ONCE=set(), SENT=[False], PLAIN={'ok', 'yes'}, clean=str.lower, wanted=lambda: None, ask=N(), YOLO=pathlib.Path('no such file'), short=lambda r: 'x', unit=lambda r: 1, risk=lambda r, n: re.match('Send|Delete', n), own_press=lambda *a: None, THROWN=None, a_terminal=lambda r: False); P.permit = lambda r, n: P.risk(r, n) and (did.append(n), P.ONCE.add(n)); at = [None]; buttons = []
 w = world(P=P, H=N(ask=lambda *a, **k: 0), E=N(Eyes=Fail, focused=lambda *a: at[0], kind=lambda h: buttons)); entry = T.Thing('entry', 'Delete', ref=dict(ref_id='u1')); o = O.read('click "Delete" => no "a"')
-w.refused(o, entry, page, list); w.refused(o, entry, page, list); check('a yes holds until it was really pressed: the question had closed the menu', did == ['Delete'], did); w.click(entry, 'click'); w.refused(o, entry, page, list); check('and only for this one press', len(did) == 2, did); did.clear()
-buttons[:] = [node('button', 'Send', 10, 590, 70, 24)]; at[0] = node('textfield', 'Message', 10, 200, 700, 380); w.refused(O.read('type "Dear Anna," enter'), None, page, list); check('a new line in a letter does not send it', did == [], did)
-at[0] = node('textfield', 'Message', 10, 560, 700, 26); w.yes = None; w.refused(O.read('type "On my way" enter'), None, page, list); check('but return in the one line beside the button that sends is that button', did == ['Send'], did); did.clear()
-w.yes = None; at[0] = node('textfield', 'Message', 10, 200, 700, 380); w.refused(O.read('key ctrl+enter => change'), None, page, list); check('and ctrl+return in the letter as well', did == ['Send'], did); did.clear()
-buttons[:] = [node('button', 'Delete', 10, 30, 70, 24)]; w.yes = None; at[0] = node('textfield', 'Name', 10, 60, 200, 24); w.refused(O.read('type "pictures" enter'), None, page, list); check('return beside a Delete in the bar of a window deletes nothing', did == [], did); did.clear()
-w.yes = None; at[0] = node('listitem', 'a.jpg', 10, 60, 200, 24); w.refused(O.read('key delete => no "a.jpg"'), None, page, list); check('the key delete on a thing in a list is asked', did == ['Delete a.jpg'], did); did.clear()
-w.refused(O.read('set "Send me news" off'), T.Thing('box', 'Send me news', on=True), page, list); check('to take a tick away sends nothing', did == [], did)
-at[0] = node('checkbox', 'Send', 10, 60, 20, 20, 'checked'); w.refused(O.read('key space => change'), None, page, list); check('nor does the key that takes it away', did == [], did)
+w.refused(o, entry, [], page, list); w.refused(o, entry, [], page, list); check('a yes holds until it was really pressed: the question had closed the menu', did == ['Delete'], did); w.click(entry, 'click'); w.refused(o, entry, [], page, list); check('and only for this one press', len(did) == 2, did); did.clear()
+buttons[:] = [node('button', 'Send', 10, 590, 70, 24)]; at[0] = node('textfield', 'Message', 10, 200, 700, 380); w.sure('enter', page, list); check('a new line in a letter does not send it', did == [], did)
+at[0] = node('textfield', 'Message', 10, 560, 700, 26); w.yes = None; w.sure('enter', page, list); check('but return in the one line beside the button that sends is that button', did == ['Send'], did); did.clear()
+w.yes = None; at[0] = node('textfield', 'Message', 10, 200, 700, 380); w.sure('ctrl+enter', page, list); check('and ctrl+return in the letter as well', did == ['Send'], did); did.clear()
+buttons[:] = [node('button', 'Delete', 10, 30, 70, 24)]; w.yes = None; at[0] = node('textfield', 'Name', 10, 60, 200, 24); w.sure('enter', page, list); check('return beside a Delete in the bar of a window deletes nothing', did == [], did); did.clear()
+w.yes = None; at[0] = node('listitem', 'a.jpg', 10, 60, 200, 24); w.sure('delete', page, list); check('the key delete on a thing in a list is asked', did == ['Delete a.jpg'], did); did.clear()
+w.refused(O.read('set "Send me news" off'), T.Thing('box', 'Send me news', on=True), [], page, list); check('to take a tick away sends nothing', did == [], did)
+at[0] = node('checkbox', 'Send', 10, 60, 20, 20, 'checked'); w.sure('space', page, list); check('nor does the key that takes it away', did == [], did)
 
 # 11. A quick program brings the whole job down when another window comes to the front or the camera is off, and number() reads 0 for "Score 125"
 did.clear()
-import time, numpy as np; H = N(listen=lambda: None, camera=lambda: None, is_front=lambda h: True, DOWN={}, EYE=[None, 9, 0, False], frame=lambda h: (0, 0, 800, 600)); w = world(P=N(Fail=Fail), H=H, E=N(Eyes=Fail), person=lambda: None, due={}, reel=N(saw=lambda *a: None), read_={}, shot=lambda w, n: np.zeros((300, 400, 3), np.uint8))
+import time, numpy as np; H = N(U=N(IsWindowEnabled=lambda h: not did), front=lambda h: None, listen=lambda: None, camera=lambda: None, is_front=lambda h: True, DOWN={}, EYE=[None, 9, 0, False], frame=lambda h: (0, 0, 800, 600)); w = world(P=N(Fail=Fail), H=H, E=N(Eyes=Fail), person=lambda: None, due={}, reel=N(saw=lambda *a: None), read_={}, shot=lambda w, n: np.zeros((300, 400, 3), np.uint8))
 def gone(): raise Fail('another window came to the front')
 H.DOWN = {'left': 1}; H.steady = gone
+check('a window that pushes itself in front is sent back, and the program goes on', w.frame(page, None)[0] is not None); did.append('a box of its own')
 try: w.frame(page, None); how = ''
 except Exception as e: how = type(e).__name__
-check('a window that pushes itself in front is told, and does not end the job', how == 'Wrong', how); w.P.piece = lambda *a: None; w.P.words = lambda *a: [dict(name='Score 125')]; w.number(page, (0, 0, 90, 20)); time.sleep(.1); check('the number behind a word with an o in it', w.number(page, (0, 0, 90, 20)) == 125, str(w.read_))
+check('a box of its own that wants an answer is told, and does not end the job', how == 'Wrong', how); did.clear(); w.P.piece = lambda *a: None; w.P.words = lambda *a: [dict(name='Score 125')]; w.number(page, (0, 0, 90, 20)); time.sleep(.1); check('the number behind a word with an o in it', w.number(page, (0, 0, 90, 20)) == 125, str(w.read_))
 H.DOWN = {}; check('a quick program goes on without the camera', w.frame(page, None)[0] is not None)
 
 # 13. A new window of the program in which the agent sits is never seen
@@ -64,5 +65,17 @@ check('a new window of the program in which the agent sits is seen, its own is n
 # 14. 45 s of standstill for every wrong step in a program that never rests
 did.clear()
 w = world(H=N(hung=lambda h: False, please_wait=lambda: False), load={'w-1': .8}, work={'w-1': time.perf_counter() - 9}); check('one that never rests, a film or a game, is not waited for', w.settled(page)); w.work['w-1'] = time.perf_counter() - 1; check('one that has only just begun is', not w.settled(page))
+
+# 15. What the job forbids is started first, and in a Chinese sentence no name is ever found
+w = world(P=N(start_apps=lambda: [dict(name=n) for n in ('Mail', 'Notes', 'Disk Cleanup')], windows=lambda: []))
+for text, want in (("Clean up my desktop, but don't run Disk Cleanup.", None), ('Do not open Mail. Write the list in Notes.', 'Notes'), ('在Notes里写三行字', 'Notes'), ('Open Mail and look for Anna', 'Mail'), ('Open Notes2 for me', None)): check(f'what is opened at once: {text}', w.named(text) == want, str(w.named(text)))
+
+# 16. The hand of the person: seen also when an order took longer than a second, and only what they have pressed may have moved the cursor
+P = N(wanted=lambda: None); H = N(BY_HAND=[], let_go=lambda **k: None); H.by_hand = lambda secs=1: secs > 1.6 and sum(n for at, n in H.BY_HAND if time.monotonic() - at < secs) >= 80
+w = world(P=P, H=H, heard=time.monotonic() - 4, paused=0.0, touched=0.0); H.BY_HAND = [(time.monotonic() - 2.5, 90)]; check('a push of the mouse two seconds ago, during a long order', w.person() and not w.touched); w.heard -= 4; H.BY_HAND = [(time.monotonic() - 2.5, 100)]; check('and a click moves the cursor', w.person() and w.touched > 0)
+
+# 17. Text that no control tells is read off the picture at once, and one field is asked before the whole window
+did.clear(); at = [None]; w = world(home='w-1', P=N(Fail=Fail, same_number=lambda a, b: False, reads=lambda *a: [1], told_by=lambda *a: True), H=N(is_front=lambda h: True), E=N(focused=lambda *a: at[0], text_of=lambda *a: 'tea'), nap=lambda s: did.append('nap'), changed=lambda *a: True, things=lambda w: did.append('all') or [])
+check('a program that tells nothing of its text', w.typed(page, ['tea'], None) == '' and 'nap' not in did, str(did)); did.clear(); w.went_on = False; at[0] = dict(pid=9, ref_id='u1', role='textfield', states=[]); check('the field with the cursor tells it', w.typed(page, ['tea'], None) == '' and not did, str(did))
 
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

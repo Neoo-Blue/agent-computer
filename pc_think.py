@@ -34,12 +34,16 @@ class Mind:
         s.q = queue.Queue(); s.log = log or (lambda *a: None); s.asked = s.ended = 0; s.cut_at = 0; s.dead = None; s.turns = []; s.lock = threading.Lock()
         s.room = tempfile.mkdtemp(prefix='pc-think-'); told = os.path.join(s.room, 'guide.txt'); empty = os.path.join(s.room, 'empty'); os.mkdir(empty)
         with open(told, 'w', encoding='utf-8') as f: f.write(guide)
-        s.p = subprocess.Popen([program(), '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
+        s.p = s.free = None; s.up = threading.Event(); cmd, env = [program(), '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
             '--model', model or os.environ.get('PC_TASK_MODEL') or MODEL, '--effort', effort or os.environ.get('PC_TASK_EFFORT') or EFFORT, '--tools', '', '--system-prompt-file', told,
-            '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--permission-prompts', 'none'],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=empty, env=surroundings(), creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-        s.free = tied(s.p); threading.Thread(target=s.listen, daemon=True).start()
-    def listen(s):
+            '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--permission-prompts', 'none'], surroundings()
+        threading.Thread(target=s.listen, args=(cmd, dict(cwd=empty, env=env)), daemon=True).start()   # Windows needs a third of a second to start it: the screen is looked at meanwhile
+    def listen(s, cmd, where):
+        try: s.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), **where); s.free = tied(s.p)
+        except OSError as e: s.dead = -1; s.q.put((time.perf_counter(), 'stop', f'the model cannot be started: {e}')); return
+        finally: s.up.set()
+        s.hear()
+    def hear(s):
         text = ''; born = None
         for raw in s.p.stdout:
             now = time.perf_counter()
@@ -68,6 +72,8 @@ class Mind:
                 elif i.get('status') == 'rejected': s.q.put((now, 'stop', 'The limit of the plan is reached' + (time.strftime(' until %H:%M', time.localtime(i['resetsAt'])) if i.get('resetsAt') else '')))
         s.dead = s.p.wait(); s.q.put((time.perf_counter(), 'stop', 'the model has gone'))
     def send(s, o):
+        s.up.wait()
+        if s.p is None: return   # it could not be started, and that has been said (listen)
         with s.lock:
             try: s.p.stdin.write((json.dumps(o) + '\n').encode()); s.p.stdin.flush()
             except (OSError, ValueError): s.q.put((time.perf_counter(), 'stop', 'the model has gone'))
@@ -78,7 +84,9 @@ class Mind:
         if s.busy:
             s.cut(); end = time.perf_counter() + 5
             while s.busy and time.perf_counter() < end and s.dead is None: time.sleep(.002)
-        s.clear(); s.asked += 1; s.began = time.perf_counter()
+        s.began = time.perf_counter()
+        if s.clear(): return   # it has to stop: nothing more is asked of it, for each turn costs
+        s.asked += 1
         parts = [{'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/jpeg', 'data': base64.b64encode(p).decode()}} for p in ([picture] if isinstance(picture, bytes) else picture or [])]
         s.send({'type': 'user', 'message': {'role': 'user', 'content': parts + [{'type': 'text', 'text': text}]}, 'parent_tool_use_id': None})
     def clear(s):   # what is left of an older turn. A reason to stop stays
@@ -88,6 +96,7 @@ class Mind:
             except queue.Empty: break
             if x[1] == 'stop': kept.append(x)
         for x in kept: s.q.put(x)
+        return bool(kept)
     def next(s, secs=None):
         try: t, kind, what = s.q.get(timeout=secs) if secs is None or secs > 0 else s.q.get_nowait()
         except queue.Empty: return None
@@ -95,6 +104,8 @@ class Mind:
     def cut(s):
         if s.busy and s.cut_at != s.asked: s.cut_at = s.asked; s.send({'type': 'control_request', 'request_id': f'cut{s.asked}', 'request': {'subtype': 'interrupt'}})
     def close(s):
+        s.up.wait()
+        if s.p is None: shutil.rmtree(s.room, ignore_errors=True); return
         try: s.p.stdin.close()
         except OSError: pass
         try: s.p.wait(1)

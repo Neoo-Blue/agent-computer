@@ -27,4 +27,4 @@ def check(files):  # texts for the model (.md, .txt, .json) count as well
     print('\n'.join('%s:%d: %s   <- %s' % b for b in bad) or 'no names'); return not bad
 if __name__ == '__main__':
     assert {x[0] for x in names("a = 'excel'\nis_chrome = 1\nif w['cls'] == 'Foo': pass\nimport pc_tips\n# as in Word\nb = 'https://example.com'\nc = b'gimp xcf'\n")} == {1, 2, 3, 4, 5, 6, 7}, 'it finds nothing, so it proves nothing'
-    here = pathlib.Path(__file__).resolve().parent.parent; sys.exit(not check(sys.argv[1:] or [str(here / f'{n}.py') for n in ('pc_task', 'pc_orders', 'pc_think', 'pc_react', 'pc_ways', 'pc_world')]))
+    here = pathlib.Path(__file__).resolve().parent.parent; sys.exit(not check(sys.argv[1:] or [str(here / f'{n}.py') for n in ('pc_task', 'pc_orders', 'pc_think', 'pc_react', 'pc_ways', 'pc_world', 'pc_asks')]))
