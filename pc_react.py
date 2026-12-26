@@ -19,7 +19,7 @@ class Halt(Exception):
     """The program says itself that it is over."""
 
 HAS = {'x', 'y', 'w', 'h', 'vx', 'vy', 'n', 'left', 'right', 'top', 'bottom'}                                                     # what a thing tells of itself
-DOES = {'append', 'pop', 'extend', 'insert', 'remove', 'sort', 'reverse', 'index', 'count', 'clear', 'copy', 'add', 'discard', 'get', 'items', 'keys', 'values', 'setdefault', 'update'}   # what lists and tables can do
+DOES = {'append', 'pop', 'extend', 'insert', 'remove', 'sort', 'reverse', 'index', 'count', 'clear', 'copy', 'add', 'discard', 'get', 'items', 'keys', 'values', 'setdefault', 'update', 'union', 'intersection', 'difference', 'issubset', 'join', 'split', 'strip', 'upper', 'lower', 'startswith', 'endswith', 'find', 'isdigit'}   # what lists, tables and texts can do. None makes much of little, but for join (joined)
 NODES = (ast.Module, ast.Expr, ast.Assign, ast.AugAssign, ast.If, ast.For, ast.While, ast.Break, ast.Continue, ast.Pass, ast.BoolOp, ast.And, ast.Or, ast.BinOp, ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow,
          ast.UnaryOp, ast.USub, ast.UAdd, ast.Not, ast.Compare, ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Is, ast.IsNot, ast.In, ast.NotIn, ast.Call, ast.keyword, ast.IfExp, ast.Name, ast.Load, ast.Store,
          ast.Constant, ast.Tuple, ast.List, ast.Dict, ast.Set, ast.Subscript, ast.Slice, ast.Attribute, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp, ast.comprehension, ast.Lambda, ast.arguments, ast.arg, ast.JoinedStr, ast.FormattedValue,
@@ -33,6 +33,10 @@ def times(a, b):
     n = max((len(v) for v in (a, b) if isinstance(v, (str, list, tuple))), default=0)
     if n and n * max((v for v in (a, b) if isinstance(v, int)), default=0) > LARGE: raise Halt('something has grown beyond all measure')
     return small(a * b)
+def joined(a, them):
+    them = list(them)
+    if sum(map(len, them)) + len(a) * len(them) > LARGE: raise Halt('something has grown beyond all measure')
+    return a.join(them)
 def power(a, b):
     if isinstance(b, (int, float)) and abs(b) > 64: raise Halt('something has grown beyond all measure')
     return small(a ** b)
@@ -48,6 +52,7 @@ class Bounded(ast.NodeTransformer):
     def call(s, name, at, *a): return ast.copy_location(ast.Call(ast.copy_location(ast.Name(name, ast.Load()), at), list(a), []), at)
     def counted(s, n): s.generic_visit(n); n.iter = s.call('_counted', n.iter, n.iter); return n
     visit_For = visit_comprehension = counted
+    def visit_Call(s, n): s.generic_visit(n); return s.call('_joined', n, n.func.value, *n.args) if isinstance(n.func, ast.Attribute) and n.func.attr == 'join' else n
     def visit_Lambda(s, n): s.generic_visit(n); n.body = ast.copy_location(ast.BoolOp(ast.Or(), [s.call('_used', n.body), n.body]), n.body); return n
     def visit_Return(s, n): return ast.copy_location(ast.Expr(s.call('_over', n)), n)
     OF = {ast.Mult: '_times', ast.Mod: '_rest', ast.Pow: '_power'}
@@ -60,7 +65,7 @@ class Bounded(ast.NodeTransformer):
         s.generic_visit(n); at = dict(lineno=n.lineno, col_offset=n.col_offset, end_lineno=n.lineno, end_col_offset=n.col_offset)
         stop = ast.If(ast.UnaryOp(ast.Not(), n.test, **at), [ast.Break(**at)], [], **at)
         return ast.For(ast.Name('_round', ast.Store(), **at), s.call('_counted', n.test, s.call('_rounds', n.test)), [stop, *n.body], n.orelse, **at)
-PLAIN = dict(_over=over, _rounds=lambda: iter(int, 1), _counted=None, _used=None, _times=times, _rest=rest, _power=power, set=set, dict=dict, tuple=tuple, abs=abs, min=min, max=max, len=len, int=int, float=float, round=round, sorted=sorted, sum=sum, range=few, any=any, all=all, str=str, bool=bool, enumerate=enumerate, zip=zip, list=list, reversed=reversed, next=next, map=map, filter=filter, divmod=divmod,
+PLAIN = dict(_over=over, _joined=joined, _rounds=lambda: iter(int, 1), _counted=None, _used=None, _times=times, _rest=rest, _power=power, pow=power, set=set, frozenset=frozenset, isinstance=isinstance, chr=chr, ord=ord, dict=dict, tuple=tuple, abs=abs, min=min, max=max, len=len, int=int, float=float, round=round, sorted=sorted, sum=sum, range=few, any=any, all=all, str=str, bool=bool, enumerate=enumerate, zip=zip, list=list, reversed=reversed, next=next, map=map, filter=filter, divmod=divmod,
              sqrt=lambda v: math.sqrt(max(v, 0)), sin=math.sin, cos=math.cos, tan=math.tan, atan=math.atan, atan2=math.atan2, hypot=math.hypot, floor=math.floor, ceil=math.ceil, exp=math.exp, pi=math.pi, None_=None)
 
 def parts(text):
@@ -78,25 +83,25 @@ def parts(text):
 
 class Program:
     def __init__(s, text, words=(), last=None):
-        s.text = text; s.names = {}; s.fresh = True; s.offered = set(words) | set(PLAIN); a, b = parts(text); s.lent = last.lends(f'{a}\n{b}') if last else []; lent = '\n'.join(t for _, t in s.lent); s.helps = s.helpers(f'{lent}\n{a}\n{b}'); s.offered |= s.helps
-        s.lent_, s.first, s.body = s.made('\n'.join(t for f, t in s.lent if f & s.helps)), s.made(a), s.made(b); s.once = a, b
+        s.text = text; s.names = {}; s.fresh = True; s.offered = set(words) | set(PLAIN); a, b = parts(text); s.lent = last.lends(a, b) if last else []; lent = '\n'.join(t for _, t, _ in s.lent); s.helps = s.helpers(f'{lent}\n{a}\n{b}'); s.offered |= s.helps
+        s.lent_, s.first, s.body = s.made('\n'.join(t for f, t, _ in s.lent if f & s.helps)), s.made(a), s.made(b); s.once = a, b
         if not s.body.co_code or not b.strip(): raise Unclear('the program is empty')
-    def lends(s, text):
-        """What a better one that takes its place uses and does not say once more: the helpers, and what was done once at the beginning. [(names, line)], in their order."""
+    def lends(s, a, b):
+        """What a better one that takes its place (A: done once, B: on every picture) uses and does not say itself: helpers, tables, and what was done once at the beginning. [(names, line, once)], in their order."""
         names = lambda t, how: {n.id for n in ast.walk(t) if isinstance(n, ast.Name) and isinstance(n.ctx, how)}; inner = lambda t: {x for c in ast.walk(t) if isinstance(c, ast.comprehension) for x in names(c.target, ast.Store)}
         grown = lambda t: {n.value.id for n in ast.walk(t) if isinstance(n, (ast.Attribute, ast.Subscript)) and isinstance(n.value, ast.Name) and (getattr(n, 'attr', '') in DOES or isinstance(n.ctx, ast.Store))}   # a list that is filled in a line of its own
-        try: new, mine = ast.parse(text), ast.parse('\n'.join([*(t for _, t in s.lent), s.once[0]])).body + [n for n in ast.parse(s.once[1]).body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Lambda)]
+        has = lambda n: names(n, ast.Store) - inner(n) | grown(n); stays = lambda n: isinstance(n, ast.Assign) and (isinstance(n.value, ast.Lambda) or not names(n.value, ast.Load) - inner(n.value))   # the same in every picture: a helper, a table of fixed numbers
+        try: once, body, was, had = (ast.parse(t).body for t in (a, b, *s.once))
         except (SyntaxError, ValueError, RecursionError, MemoryError): return []   # that is told where it is translated
-        first = {x for n in ast.parse(parts(text)[0]).body for x in names(n, ast.Store)} | {n.targets[0].id for n in ast.walk(new) if isinstance(n, ast.Assign) and isinstance(n.value, ast.Lambda) and isinstance(n.targets[0], ast.Name)}; want, out = names(new, ast.Load) - first, []
-        for n in reversed(mine):
-            has = names(n, ast.Store) - inner(n) | grown(n)
-            if has & want: out.insert(0, (frozenset(has), ast.unparse(n))); want |= names(n, ast.Load) - first
-        return out
+        mine = [(n, o) for _, t, o in s.lent for n in ast.parse(t).body] + [(n, True) for n in was] + [(n, False) for n in had if stays(n)]
+        first = {x for n in [*once, *filter(stays, body)] for x in names(n, ast.Store)}; want = {x for n in once + body for x in names(n, ast.Load)} - first
+        while more := {x for n, _ in mine if has(n) & want for x in names(n, ast.Load)} - first - want: want |= more
+        return [(frozenset(has(n)), ast.unparse(n), o) for n, o in mine if has(n) & want]
     @property
     def whole(s):
         """Its text together with what it has from those before it: so it can be started alone the next time."""
         if not s.lent: return s.text
-        return '\n'.join(['once:', *('    ' + l for _, t in s.lent for l in t.split('\n')), textwrap.dedent('\n'.join(l for l in s.text.expandtabs(4).split('\n') if not l.strip().startswith('```')))])
+        once, rest = ([t for _, t, o in s.lent if o is k] for k in (True, False)); return '\n'.join([*(['once:'] if once else []), *('    ' + l for t in once for l in t.split('\n')), *rest, textwrap.dedent('\n'.join(l for l in s.text.expandtabs(4).split('\n') if not l.strip().startswith('```')))])
     def made(s, text):
         try: return s.checked(text)
         except SyntaxError as e: raise Unclear(f'line {e.lineno}: {e.msg}: {(e.text or "").strip()[:80]}')   # some of them come only when it is translated
@@ -127,7 +132,7 @@ class Program:
 
             if isinstance(n, ast.Attribute) and id(n) in calls and n.attr in DOES: continue
             if isinstance(n, ast.Attribute) and (n.attr not in HAS or not isinstance(n.ctx, ast.Load)): raise Unclear(f'{where}things have no .{n.attr}, only ' + ', '.join(sorted(HAS)))
-            if isinstance(n, ast.Call) and not (isinstance(n.func, ast.Name) and n.func.id in s.offered or isinstance(n.func, ast.Attribute) and n.func.attr in DOES or isinstance(n.func, ast.Lambda)): raise Unclear(f'{where}there is no {ast.unparse(n.func)}()')   # a lambda that is used on the spot cannot lead back to itself, for what it is given is never called
+            if isinstance(n, ast.Call) and not (isinstance(n.func, ast.Name) and n.func.id in s.offered or isinstance(n.func, ast.Attribute) and n.func.attr in DOES or isinstance(n.func, ast.Lambda) or isinstance(n.func, ast.IfExp) and all(isinstance(q, ast.Name) and q.id in s.offered for q in (n.func.body, n.func.orelse))): raise Unclear(f'{where}there is no {ast.unparse(n.func)}()')   # a lambda that is used on the spot cannot lead back to itself, for what it is given is never called
             if isinstance(n, ast.Constant) and isinstance(n.value, (bytes, complex)): raise Unclear(f'{where}only numbers and texts')
             if isinstance(n, ast.FormattedValue) and n.format_spec and any(isinstance(x, ast.FormattedValue) or isinstance(x, ast.Constant) and re.search(r'\d{3}', str(x.value)) for x in ast.walk(n.format_spec)): raise Unclear(f'{where}no such formats')
         s.own |= {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
