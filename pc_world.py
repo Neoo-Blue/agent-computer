@@ -2,7 +2,7 @@
 
 What it sees comes from the eyes (P.E) and the camera, what it does goes through the hands (P.H), and what pays, deletes, sends or grants rights is asked of the person first (pc_asks).
 Everything in here holds for every program: none is known by name. Where a program tells nothing of itself, its picture has to do."""
-import collections, difflib, os, re, time
+import collections, os, re, time
 from pc_asks import Asks, PRESSED
 from pc_task import Thing, Window, Wrong, plain
 from pc_ways import form
@@ -11,6 +11,8 @@ import pc_lanes as L
 ROLES = {'button': 'button', 'menubutton': 'button', 'splitbutton': 'button', 'switch': 'box', 'checkbox': 'box', 'radiobutton': 'choice', 'combobox': 'list', 'textfield': 'field', 'searchfield': 'field', 'textarea': 'field', 'incrementor': 'field', 'spinbutton': 'field',
          'link': 'link', 'image': 'picture', 'canvas': 'picture', 'option': 'item', 'listitem': 'item', 'treeitem': 'item', 'listbox': 'list', 'list': 'list', 'menuitem': 'entry', 'tab': 'tab', 'slider': 'slider', 'progressbar': 'progress', 'statictext': 'text', 'status': 'text', 'row': 'row', 'cell': 'cell',
          'column': 'column', 'document': 'document'}   # what the eyes call a thing, and what the model hears. All others only hold something
+CHAIN = re.compile(r'[!-~]{25,}')   # a path, an address: readers of pictures leave such a long chain of signs out, so that it is not seen there says nothing
+WORD = re.compile(r'[\u3040-\u9fff]{1,3}|[^\W_\u3040-\u9fff]+')   # in a script without blanks three signs are a word
 
 class World(Asks):
     put = None         # (kind, name) of what had the cursor when the last text was typed
@@ -274,6 +276,7 @@ class World(Asks):
     def typed(s, w, texts, was):
         """'' when what was typed can be read again, or what is the matter. The one field with the cursor is asked first, the whole window only when the cursor has gone on, to the next cell for example."""
         r = s.raw[w.id]; bare = lambda t: re.sub(r'\s+', '', plain(t)); want = [bare(t) for t in texts if not re.match(r'[=+@-]', t.strip())]; end = time.perf_counter() + 1.2; seen = []; n = 0   # what begins with = is worked out: there its result stands
+        blind = w.id not in s.legible or any(len(WORD.findall(CHAIN.sub(' ', t))) < 3 for t in texts if CHAIN.search(t))   # nothing that was typed here could be read in the picture so far, or it cannot be: a path, an address
         same = lambda t, x: t in x or s.P.same_number(x, t) or len(x) > 20 and x.endswith('..') and t.startswith(x[:-2])   # 1.50 is 1.5
         while want:
             if w.id != s.home or not s.H.is_front(r['hwnd']): return ''   # the window that was typed into has made way: enter behind a name does that. What stands behind => tells whether it led there
@@ -286,23 +289,21 @@ class World(Asks):
             if n % 3 == (2 if s.went_on else 0) and (not slow or time.perf_counter() > end - .3): seen = [bare(x) for t in s.things(w) for x in (t.name, t.value) if x]
             left = [t for t in left if not any(same(t, x) for x in seen)]
             if not left: return ''
-            if slow and has is None and n > 1 and w.id not in s.legible and s.changed(w, was): return ''   # nor is it worth a second or more to ask for everything in the window
-            if s.went_on == 'enter' and (has is None or g['role'] != 'cell' and (g['role'], g.get('name')) != s.put) and w.id not in s.legible and s.changed(w, was) and time.perf_counter() > end - .9: return ''   # the return key has taken it away, to where nobody can read it: an address, a message, a line for commands that has closed. Then the cursor is somewhere else, and what stands there says nothing about it. Only a table keeps what was written into the cell before
+            if slow and has is None and n > 1 and blind and s.changed(w, was): return ''   # nor is it worth a second or more to ask for everything in the window
+            if s.went_on == 'enter' and (has is None or g['role'] != 'cell' and (g['role'], g.get('name')) != s.put) and blind and s.changed(w, was) and time.perf_counter() > end - .9: return ''   # the return key has taken it away, to where nobody can read it: an address, a message, a line for commands that has closed. Then the cursor is somewhere else, and what stands there says nothing about it. Only a table keeps what was written into the cell before
             if time.perf_counter() > end or n > 4 and has is None and not seen: break
             s.nap(.02 if n < 3 else .05)
         if s.painted(r, texts): return ''
-        return '' if not want or s.changed(w, was) and has is None and w.id not in s.legible else 'typed, but it did not arrive as it was' + (f'. There stands now: "{has[-160:]}"' if has else '')
+        return '' if not want or s.changed(w, was) and has is None and blind else 'typed, but it did not arrive as it was' + (f'. There stands now: "{has[-160:]}"' if has else '')
 
     def painted(s, r, texts):
-        """Do these texts stand in the picture? In one line, or in several: then nearly all of their words."""
+        """Do these texts stand in the picture? In one line, or in several: then their words make up nearly all of their letters. So a sign or a single letter that was read as another does not count for much, a garbled word does."""
         try:
             for t in texts:
                 seen = s.P.reads(r, t)
                 if s.P.told_by(seen, t[:60]): continue
-                have = {w for q in seen for w in re.findall(r'\w+', plain(q['name']))}; ws = re.findall(r'\w+', plain(t))
-                if len(ws) > 2 and sum(w in have for w in ws) >= .8 * len(ws): continue
-                a = re.sub(r'[\W_]', '', plain(t)); close = lambda b: sum(m.size for m in difflib.SequenceMatcher(None, b, a, False).get_matching_blocks() if m.size > 2) if len(a) > 11 else 0   # a line of signs and paths is never read quite as it was typed
-                if max((close(re.sub(r'[\W_]', '', plain(q['name']))) for q in seen if len(q['name']) > 5), default=0) < .7 * len(a) or len(a) < 12: return False
+                have = re.sub(r'[\W_]', '', plain(' '.join(q['name'] for q in seen))); ws = WORD.findall(plain(CHAIN.sub(' ', t)))
+                if len(ws) < 3 or sum(len(w) for w in ws if w in have) < .75 * sum(map(len, ws)): return False
             return True
         except s.P.Fail: return False
     def ask(s, question, choices=()):

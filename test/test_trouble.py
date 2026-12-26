@@ -314,4 +314,16 @@ c = made.Computer(); w = c.window('Letter'); w.add('button', 'More', click=lambd
 c = made.notes(made.Computer()); out, m, r = job(c, lambda n, t: '```\n# the note\n' + '\n'.join(f'{i}. {l}  # step {i}' for i, l in enumerate(SAVE.split('\n'), 1)) + '\n```' if n == 1 else 'go on'); check('orders in a list, between marks, with remarks', out.done and len(m.heard) == 1 and c.doc.value == 'Tea\nIt is made of leaves.', str((out.said, m.heard[1:], c.did)))
 check('a # in a text is no remark', [T.O.read(l).text for l in ('type "Press # now" enter', 'fill "A" = "x # y"', 'done "See # 5 // 6." => "x"')] == ['Press # now', 'x # y', 'See # 5 // 6.'])
 
+# A program writes what comes of it into its second window, and the first one comes to the front again: the text was looked for in that one alone, for seven seconds, and the program was run a second time
+def two(c, then):
+    shell = c.window('Shell', 'coder'); page = c.window('x.py', 'coder'); page.add('document', 'Text', value='print(5)', cursor=True)
+    def run(): c.did.append('RUN'); c.to_front(shell); c.after(.2, lambda: c.to_front(page)); then(shell, page)
+    page.keys['f5'] = run
+c = made.Computer(); two(c, lambda shell, page: c.after(.8, lambda: shell.add('text', 'written: 385', drawn=True))); out, m, r = job(c, lambda n, t: 'key f5 => window "Shell"\nwait => "written: 385"\ndone "It says 385." => "written: 385"' if n == 1 else 'done "x" => "x"', 'run it')
+check('what a program writes into the window of the work is found, also when its other window lies in front of it', out.done and len(m.heard) == 1 and c.did.count('RUN') == 1 and c.t < 6, str((out.said, c.t, m.heard[1:], c.did)))
+c = made.Computer(); w = c.window('Letter', 'writer'); w.add('text', 'Saved'); w.add('button', 'Save', click=lambda: c.window('No room', 'writer', 'dialog').add('text', 'It could not be saved.')); out, m, r = job(c, lambda n, t: 'click "Save" => "Saved", no "Saving"' if n == 1 else 'done "x" => "x"', 'save it')
+check('but a question that has come up is told, although the words stand in the window behind it', len(m.heard) > 1 and 'could not be saved' in m.heard[1], str((out.said, m.heard[1:], c.did)))
+c = made.Computer(); w = c.window('Letter', 'writer'); w.add('text', 'Saved'); w.add('button', 'Save', click=lambda: c.window('No room', 'writer').add('text', 'It could not be saved.')); out, m, r = job(c, lambda n, t: 'click "Save" => "Saved"\nwait => "Saved"' if n == 1 else 'done "x" => "x"', 'save it')
+check('nor is a new window of the program passed over', len(m.heard) > 1 and 'could not be saved' in m.heard[1], str((out.said, m.heard[1:], c.did)))
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

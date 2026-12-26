@@ -413,9 +413,16 @@ class Task:
                 turned += 1; way = 'up'; same = 0
                 if turned > 1: break
         raise Wrong(f'there is no {o.on}, however far one scrolls')
+    def behind(s, left, was, words):
+        """Does all this stand in the window of the work, while another one that was open before lies on it? One that is new, or hangs on it, is news and has to be told."""
+        f, h, things = s.front, s.base(), s.things
+        if not f or not h or h.id in (f.id, f.owner) or f.kind == 'dialog' or f.id not in was['windows'] or any(m.no or m.kind in s.CHEAP for m in left): return False
+        s.front = h; s.things = s.w.things(h, words or True, [] if s.w.cost.get(h.id, 0) > .3 else None); s.number(s.things, h)
+        if all(s.holds(m, was) for m in left): s.w.to_front(h); return True
+        s.front, s.things = f, things; return False
     def see(s, o, was, least=LEAST):
         """Until everything is there that was announced, or it is clear that it does not come. LEAST: so long nothing at all may happen."""
-        t0 = s.w.now(); must = left = [m for m in o.must if m.kind != 'open'] + ([O.Must(o.text, on=o.on)] if o.do == 'set' else []); quiet = s.quiet(); told = read = peek = -9; called = set(); most = max(MOST, least + 5)   # TOLD, READ: when the window was asked last, and when its picture was read
+        t0 = s.w.now(); must = left = [m for m in o.must if m.kind != 'open'] + ([O.Must(o.text, on=o.on)] if o.do == 'set' else []); quiet = s.quiet(); told = read = peek = back = -9; called = set(); most = max(MOST, least + 5)   # TOLD, READ: when the window was asked last, and when its picture was read. BACK: the same of the one behind it
         mine = lambda w, m: (not s.front or w.program != s.front.program) if o.do == 'done' else o.do in ('wait', 'open') or not alike(m.text, was['titles'].get(w.id)) or s.home and w.id in (s.home.id, s.home.owner)   # one that was called that before the order is the person's. And for done none of the same program, for what lies in front of it may be a question
         if o.open and not must: s.w.settle(s.front, .2 if o.do == 'hold' else .6); s.queue or s.mind.busy or s.mind.more or s.look()   # what a key does shows while it is down. And when it goes on at once nobody needs to read it all
         while must:
@@ -437,9 +444,12 @@ class Task:
                 if s.w.reveal(s.front, hid): told = -9; continue
             if still > .3 and (m := next((m for m in left if m.kind == 'window' and not m.no), None)) and (w := next((w for w in s.windows if alike(m.text, w.title) and w.kind != 'note' and w.id not in called and mine(w, m)), None)):
                 called.add(w.id); s.w.to_front(w); continue   # it is there, but behind another one. Called once: when a question of its own stays in front of it, that has to be told
+            if still > .3 and now - back > 1:
+                back = now
+                if s.behind(left, was, ' '.join(sought)): break
             if (still > least or gone > most) and told > 0:   # before it is called wrong everything is read once more: only what is truly missing is told
                 s.look(' '.join(sought)); left = [m for m in left if not s.holds(m, was)]   # its picture as well: when it was read last something else was still missing, or it was not there yet
-                if not left: break
+                if not left or s.behind(left, was, ' '.join(sought)): break
                 raise Wrong('not there: ' + ', '.join(str(m) + (' (an older one is there, and nothing has been written into it)' if m.kind == 'file' and not m.no and s.w.file(m.text) is not None else '') for m in left) + (f', and the program is still at work after {gone:.0f} s' if gone > most else ''))
             s.w.nap(.03)
         if o.do != 'type' or not o.text.strip() or any(m.kind not in ('change', 'stir') for m in must) or not s.front or s.front.id != was['front']: return   # what was announced has come, or return has closed the window: the text itself need not be read any more
