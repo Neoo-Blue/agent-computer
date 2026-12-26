@@ -3808,6 +3808,9 @@ def lost_key(w):  # has the last shortcut done nothing at all, though there was 
     except Fail: return False
 def latin_off():  # the input method that was shut for the keys is open again. A program of this agent that goes on by itself may still need it shut
     on = next((j.lane for j in going() if j.alive and j.lane is not L.me()), None) if GOING else None; H.opened(of=L.me(), to=on)
+def only_shown(w):  # since GNOME 47 the window in which a program asks for a file is that of GNOME's Files. A path typed there and the return key only go to that file and mark it. Its name, when such a path stands in the field
+    if WIN or MAC or short(w) != 'nautilus' or not a_dialog(w): return ''
+    n = E.focused() or {}; f = str(n.get('value') or ''); return os.path.basename(f) if n.get('role') == 'textfield' and f[:1] == '/' and os.path.isfile(f) else ''
 def one_key(w, k, again=False):
     kept = not WIN and not again and H.to_desktop(k)  # then the command that these keys stand for is pressed by its name
     if kept and not a_dialog(w) and (n := next((x for x in map_of(key_of(w)).get('items', {}).values() if x[3] and H.among(k, [x[3]])), None)): return re.sub(r' \((it says|found by) [^)]*\)', '', press('click', w['id'], ' > '.join([*(s for s, _ in n[2]), n[0]]), 3)[0]) + f' (by its name, "{n[0]}": the desktop keeps {k} for itself)'
@@ -3817,7 +3820,7 @@ def one_key(w, k, again=False):
     if ONCE_MORE(k.lower()) and not again and in_view(w):
         try: SHOT[:] = w['id'], look(w)  # what it looked like before: whether a shortcut has done anything can be seen from that
         except Fail: pass
-    LAST_KEY[:] = time.time(), k.lower(), was_
+    LAST_KEY[:] = time.time(), k.lower(), was_; marked_ = k.lower() in ('return', 'enter') and only_shown(w)
     if k.lower() in ('escape', 'esc'):  # what it closes takes a moment to go, and only then gives the cursor back. Whoever types on at once types into the thing that is closing
         spot_ = lambda: (H.U.GetForegroundWindow(), H.focus().focus, H.focus().flags & 28); was = spot_(); calm_ = H.cls(g).lower().startswith(('_wwg', 'excel7', 'mdiclass', 'paneclassdc')) and not E.popups(w['pid']); H.press(w['hwnd'], 'escape'); end = time.time() + (.05 if calm_ else .35)  # with the cursor in the document itself, and no menu or list hanging out of it, nothing can close and hand it back
         calm = H.Calm()
@@ -3832,6 +3835,10 @@ def one_key(w, k, again=False):
         end = time.time() + .5
         while (now := H.mark(g)) == was_ and H.focus().focus == g and time.time() < end: time.sleep(.004)
         if now == was_ and H.focus().focus == g and not again and (k.lower() != 'backspace' or was_[1]): one_key(w, k, True)
+    end = time.time() + 2.5
+    while marked_ and time.time() < end:  # and once more, as soon as it is marked
+        if (n := E.focused() or {}).get('name') == marked_ and n.get('role') != 'textfield': H.press(w['hwnd'], 'return'); break
+        nap(.03, True)
     return f'ok, but the desktop keeps {k} for itself, and {short(w)} has not seen it' if kept else None
 POPS = {}  # menus and other small windows on top of a program, and when each was first seen
 def pops(pid):
@@ -4202,13 +4209,18 @@ def landing(g):  # where something is put down in a window when no place in it w
     if q and q['role'] not in ('listbox', 'list', 'table', 'grid'): return int((l + e) / 2), int(u + (d - u) * .55)
     return next(((x, y) for fx, fy in sorted(((.5, .6), (.5, .8), (.6, .92), (.9, .92), (.9, .6), (.5, .4)), key=lambda f: bool(side) and f != (.5, .8)) for x, y in [(int(l + (e - l) * fx), int(u + (d - u) * fy))] if not any(into(c, x, y) for c in lie)), (int((l + e) / 2), int(u + (d - u) * .6)))
 def in_reach(w, n, p, still=False):  # something is taken where it can be seen: the name of a file may lie behind the list of folders, because the window is narrow and what is in it was pushed aside. Or a note lies over it. STILL: nothing may be moved for it, for something is held just now
-    ref = n.get('ref_id')
-    if not NAT or not ref or E.hits(ref, *p) is not False: return p
+    ref = n.get('ref_id'); ok = lambda x, y: E.hits(ref, x, y, *([0] if still else []))
+    if not NAT or not ref or ok(*p) is not False: return p
     try: b = E.where(ref)
     except Fail: return p
-    o = w['bounds']; a, z = max(b['x'], o['x']) + 3, min(b['x'] + b['width'], o['x'] + o['width']) - 3; v = next((x for x in (int(a + (z - a) * k / 24) for k in range(25)) if E.hits(ref, x, p[1])), None) if z > a else None
+    o = w['bounds']; a, z = max(b['x'], o['x']) + 3, min(b['x'] + b['width'], o['x'] + o['width']) - 3; xs = [int(a + (z - a) * k / 24) for k in range(25)] if z > a else []
+    if not WIN and getattr(H.S, 'kit', lambda h: '')(w['hwnd']) == 'GTK':  # GTK 4 tells what lies over an entry, and of the entry itself only its words and pictures: the middle of the widest part that is free
+        for u in (p[1], *(int(b['y'] + b['height'] * k) for k in (.2, .8, .06, .94))):
+            if m := max(re.finditer('-+', ''.join('x-'[ok(x, u) is not False] for x in xs)), key=lambda m: len(m[0]), default=None): return xs[(m.start() + m.end() - 1) // 2], u
+        return p
+    v = next((x for x in xs if ok(x, p[1])), None)
     if v is None:  # a bar lies over the upper or the lower half of it
-        x, y, c, t = seen_of(b, o); return p if WIN or c <= 0 or t <= 0 else next(((h, u) for k in (.2, .8, .06, .94) for u in [int(y + t * k)] for h in (p[0], int(x + c * .2), int(x + c * .8)) if E.hits(ref, h, u)), p)
+        x, y, c, t = seen_of(b, o); return p if WIN or c <= 0 or t <= 0 else next(((h, u) for k in (.2, .8, .06, .94) for u in [int(y + t * k)] for h in (p[0], int(x + c * .2), int(x + c * .8)) if ok(h, u)), p)
     if v > a + 9 and b['width'] > 8 * b['height'] and not still:  # its left end is in reach otherwise, and nothing was pushed aside
         for way in (lambda: E.act(ref, 'back'), lambda: H.wheel(w['hwnd'], v + 6, p[1], -12, True)):  # many a list knows nothing of a wheel that turns sideways
             try: way(); H.settle(.08, .8); b = E.where(ref)
@@ -4216,7 +4228,7 @@ def in_reach(w, n, p, still=False):  # something is taken where it can be seen: 
             q = int(b['x'] + min(b['width'] / 2, 1.7 * b['height'])), int(b['y'] + b['height'] / 2)
             if E.hits(ref, *q): return q
         v = next((x for x in (int(a + (z - a) * k / 24) for k in range(25)) if E.hits(ref, x, q[1])), v)
-    return next((x for x in (v + 8, v - 8) if E.hits(ref, x, p[1])), v), p[1]
+    return next((x for x in (v + 8, v - 8) if ok(x, p[1])), v), p[1]
 THROWN = re.compile(r'recycle bin|papierkorb|corbeille|papelera|cestino|lixeira|prullenbak|\u56de\u6536\u7ad9|\u3054\u307f\u7bb1|\ud734\uc9c0\ud1b5|\u043a\u043e\u0440\u0437\u0438\u043d|\btrash\b|wastebasket|poubelle|basura|\u5e9f\u7eb8\u7bd3|\u5783\u573e\u6876|\u30b4\u30df\u7bb1' + ('' if WIN else r'|\bbin\b'), re.I)  # a folder called bin is nothing of the kind, and on Windows nothing else has that name
 def carried_over(app, a, other, b, held=''):  # drag and drop: something by its name or place, onto something in the same window or in another program
     if MAC and (left := LAST_KEY[0] + .8 - time.time()) > 0: nap(left)  # the Finder sorts its list a moment after a new name
@@ -4255,9 +4267,13 @@ def carried_over(app, a, other, b, held=''):  # drag and drop: something by its 
             H.front(g['hwnd']); H.front(w['hwnd']); H.settle(.05, .8); w, p, n = place_of(app, a); g, q, m = goal(); H.front(w['hwnd'])
     n and n.get('ref_id') or beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y'])); which = 'right' if 'right' in held else 'left'  # a control is known by its name, only a place has to be read
     if WIN: H.carry(w['hwnd'], p, g['hwnd'], q, which, hold); return 'ok (with the real mouse)' + aside_
+    in_ = [*q]
     def along():
-        c = m and m.get('ref_id') and not m.get('hwnd') and E.now(m['ref_id']); r = c and c.get('name') == m.get('name') and 'offscreen' not in (c.get('states') or []) and c['bounds']; s = r and r['width'] and (q[0] + int(r['x'] - m['bounds']['x']), q[1] + int(r['y'] - m['bounds']['y'])) or None
-        return in_reach(g, m, s, True) if s and not MAC else s  # GNOME's Files lays a note about the last move over the lowest entries, and that may come up just now
+        c = m and m.get('ref_id') and not m.get('hwnd') and E.now(m['ref_id']); r = c and c.get('name') == m.get('name') and 'offscreen' not in (c.get('states') or []) and c['bounds']
+        if not r or not r['width']: return None
+        x, y = int(r['x'] - m['bounds']['x']), int(r['y'] - m['bounds']['y']); s = in_[0] + x, in_[1] + y
+        if not MAC: s = in_reach(g, m, s, True); in_[:] = s[0] - x, s[1] - y  # GNOME's Files lays a note about the last move over the lowest entries, and that may come up just now
+        return s
     stood_ = stands(n) if m and n and n.get('ref_id') and n['role'] not in ('tab', 'column', 'button') and 'ctrl' not in hold and {short(w), short(g)} <= set(getattr(H, 'FILES', ())) else None; on = None
     def names():
         try: return [c['name'] for c in E.inside(on, 1.5, 900) if c['role'] in (*ROWS, 'cell') and c.get('name')] if on else []
@@ -4483,7 +4499,7 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
         if NAT and not WIN and not k.get('items') and not a_dialog(v) and short(v) not in BROWSERS: walked(v, 8); k = map_of(key_of(v))  # nobody has learned it yet
         rows_ = commands_of(k); as_ = any(re.fullmatch(V.SAVE_AS, V.bare(n)) and not re.search(V.OTHER, V.bare(n)) for n, _ in rows_); out = [('click', ' > '.join(x)) for x in V.ways(rows_, e)[:4]]
         if WIN or as_: out = [x for x in out if not re.fullmatch(V.SAVES + '|save (project|document|file|image|picture)', V.bare(x[1].split(' > ')[-1]))]  # what has a name already is written over by the plain Save, without a question
-        if not as_: out.insert(sum(V.fits(x.split(' > ')[-1], e) > 0 for _, x in out), ('key', 'cmd+shift+s' if MAC else 'f12' if short(v) in ('winword', 'excel', 'powerpnt', 'mspaint') else 'ctrl+shift+s'))  # it tells of no such command: then the usual keys
+        if not as_: out.insert(sum(V.fits(x.split(' > ')[-1], e) > 0 for _, x in out), ('key', ('cmd+s' if MAC else 'ctrl+s') if short(v) in BROWSERS else 'cmd+shift+s' if MAC else 'f12' if short(v) in ('winword', 'excel', 'powerpnt', 'mspaint') else 'ctrl+shift+s'))  # it tells of no such command: then the usual keys. A browser always asks for a name
         return out
     todo = [None]; no = {}; tries = 1; last = False
     for i, way in enumerate(todo):  # first of all: is its window open already? At the end once more where the list did not name this kind

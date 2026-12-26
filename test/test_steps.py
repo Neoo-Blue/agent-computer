@@ -1215,6 +1215,11 @@ if not pc.WIN:
         n_ == 'old.txt' and (folder_ / n_).write_text('from last week'); tried_ = []; PC.did.clear(); x = step('save', 'editor', str(folder_ / n_), *over_); r.append((x[:11], tried_, [d for d in PC.did if d != 'key ctrl+a'], (folder_ / n_).read_text() if (folder_ / n_).exists() else None))
     check('a window for saving that takes only a name is led to the folder first, and the next time without trying the path; what is there already is written over only when that was said', r, [('ok, written', [str(folder_ / 'list.txt'), 'list.txt'], ['key ctrl+l', 'key return', 'press Save'], 'Dear all, once more'), ('ok, written', ['plan.txt'], ['key ctrl+l', 'key return', 'press Save'], 'Dear all, once more'), ('ok, written', ['old.txt'], ['key ctrl+l', 'key return', 'press Save', 'press Replace'], 'Dear all, once more')])
     H.press, H.S.kit = staticmethod(had[0]), had[1]; had[1] or delattr(H.S, 'kit'); pc.press = nothing_; pc.NO_PATH.clear()
+    if not pc.MAC:
+        def chooses(path):  # GNOME Files as the window for opening: return goes to that file and marks it, and once more return takes it
+            e, c = Control('textfield', '', 10, str(path)), Control('cell', path.name, 100); v = Window('nautilus', 'File Upload', e, c, cls='#32770'); reset(v); PC.cursor = e; PC.did.clear(); had = H.press
+            H.press = staticmethod(lambda h, k, mine=False: (PC.did.append(f'key {k}'), setattr(PC, 'cursor', c))); step('key', 'nautilus', 'return'); H.press = staticmethod(had); return PC.did[:]
+        check('a path typed into the window in which GNOME asks for a file: one return takes that file, and a folder is only opened', (chooses(folder_ / 'list.txt'), chooses(folder_)), (['key return'] * 2, ['key return']))
     d_ = Control('textfield', 'Page', 200, 'Dear all', h=400); w_, v_ = Window('editor', 'Letter', d_), Window('editor', 'Save a File', Control('button', 'Cancel', 200, h=400), cls='#32770'); v_.pid = w_.pid; had = E.act, getattr(E, 'caret', None); E.caret = staticmethod(lambda ref, to=None: 3)
     def refuses(ref, what, value=None, secs=2.0): raise Fail('that control cannot do this', 'ACTION_NOT_SUPPORTED')
     E.act = staticmethod(refuses); reset(w_); pc.into(w_.row(), d_.node()); r = presses(); PC.windows.insert(0, v_); PC.front = v_; pc.into(w_.row(), d_.node()); check('the cursor goes back into the text by a click, but not when a window lies over it by now', (r, presses()), (['Page'], ['Page']))
@@ -1328,7 +1333,7 @@ class Noted(Folder):  # GNOME's Files: a note about the last move lies over the 
     note = late = None; springs = False
     def lies(s, x, y): return bool(s.note) and s.note[0] <= x < s.note[0] + s.note[2] and s.note[1] <= y < s.note[1] + s.note[3]
     def nodes(s): return [*super().nodes(), *([dict(ref_id='open', role='button', name='Open box', value=None, states=[], depth=1, aid=None, available_actions=['Click'], bounds=B(*s.note))] if s.note else [])]
-    def hits(s, ref, x, y, secs=1.0): return False if s.lies(x, y) else True if 0 <= x < 40 else None  # nobody can tell what lies in the empty part of a row
+    def hits(s, ref, x, y, wait=0): return False if s.lies(x, y) else True if 0 <= x < 40 else None  # nobody can tell what lies in the empty part of a row
     def carry(s, h, a, g, b, *o, along=None):
         s.note = s.late or s.note; at = lambda y: next((c['name'] for c in s.rows() if c['bounds']['y'] <= y < c['bounds']['y'] + 30), None); one, (x, y) = at(a[1]), along and along() or b; to = 'the note' if s.lies(x, y) else at(y); s.did.append((one, to)); s.to(s.at + s.slides)
         if to == 'box': s.names.remove(one)
@@ -1421,7 +1426,7 @@ if not pc.WIN:
     f.slides, f.lets = 0, False; f.did.clear(); r = step('drag', 'crowd', 'f005.txt', 'box'); check('.. and when the file still stands where it was afterwards, that is said', (r[:2], '"f005.txt" still stands where it was' in r, [x for x in f.did if isinstance(x, tuple)]), ('ok', True, [('f005.txt', 'box')]))
     if not pc.MAC:
         def noted(names, at=0, known=True, slides=0, **k):  # what was dragged where, and what is said of it
-            f = folder(names, Noted(names)); f.slides = slides; [setattr(f, a, b) for a, b in k.items()]; f.to(at); H.carry, E.hits = staticmethod(f.carry), staticmethod(f.hits); known or pc.store(pc.MAPS / 'nautilus.json', {}); r = step('drag', 'crowd', 'f005.txt', 'box'); E.hits = staticmethod(hits_); return [x for x in f.did if isinstance(x, tuple)], r.split(' / ')[0].partition(', but ')[::2]
+            f = folder(names, Noted(names)); f.slides = slides; [setattr(f, a, b) for a, b in k.items()]; f.to(at); H.carry, E.hits = staticmethod(f.carry), staticmethod(f.hits); had = getattr(H.S, 'kit', None); H.S.kit = lambda h: 'GTK'; known or pc.store(pc.MAPS / 'nautilus.json', {}); r = step('drag', 'crowd', 'f005.txt', 'box'); E.hits, H.S.kit = staticmethod(hits_), had; return [x for x in f.did if isinstance(x, tuple)], r.split(' / ')[0].partition(', but ')[::2]
         low_ = lambda: [*files_[:12], 'box', *files_[12:80]]; good = [('f005.txt', 'box')], ('ok (with the real mouse)', '')
         check('a note lies over the folder and leaves only a strip of it free: it is let go there', noted(low_(), note=(8, 455, 700, 40)), good); check('.. also when the note comes up only while the file is held', noted(low_(), late=(8, 455, 872, 40)), good)
         check('the folder is out of sight, and on that note is a button "Open box": that is not the folder', noted(['box', *files_[:60]], at=120, known=False, note=(300, 560, 200, 30)), good)
