@@ -5,7 +5,7 @@ def check(what, ok, more=''): (ok or bad.append(what)); print('ok   ' if ok else
 class Fail(Exception): pass
 page = T.Window('w-1', 'Page', 'x', box=(0, 0, 800, 600))
 def world(**k):
-    w = W.World.__new__(W.World); w.home = 'w-1'; w.raw = {'w-1': dict(id='w-1', hwnd=1, pid=9, title='Page', app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600))}; w.pages = {}; w.boxes = {}; w.cost = {}; w.went_on = True; w.arrived = lambda r: None; w.home_ = lambda: page; w.load = {}; w.work = {}; w.reel = None; w.said = []; w.__dict__.update(k); return w
+    w = W.World.__new__(W.World); w.home = 'w-1'; w.raw = {'w-1': dict(id='w-1', hwnd=1, pid=9, title='Page', app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600))}; w.pages = {}; w.boxes = {}; w.cost = {}; w.born = {}; w.legible = set(); w.went_on = True; w.arrived = lambda r: None; w.home_ = lambda: page; w.load = {}; w.work = {}; w.reel = None; w.said = []; w.__dict__.update(k); return w
 
 # 2. A button of a page, or enter, is pressed three times when the answer takes longer than a second
 did.clear()
@@ -112,5 +112,12 @@ check('the person is asked about any other site', did == ['login.other.co.uk', '
 
 # The wheel at a place that the model names in its picture turned at that place of the screen, wherever the window was
 did.clear(); w = world(P=N(Fail=Fail), E=N(Eyes=Fail), H=N(wheel=lambda h, x, y, n, side: did.append((x, y, n)))); w.home_ = lambda: T.Window('w-1', 'Page', 'x', box=(1000, 200, 2800, 2000)); o = O.read('scroll down 5 in 412,300 => ?'); w.scroll(T.Thing('place', box=(*o.on.at, 1, 1)), o.text, o.amount); w.scroll(T.Thing('list', box=(1100, 300, 200, 400)), 'up', 0); check('the wheel turns where the model has said', did == [(1825, 801, -5), (1200, 500, 5)], did)
+
+# A program that tells nothing: once a typed line could be read in its picture, one that cannot be read has not arrived
+for before, want in ((set(), True), ({'w-1'}, False)): w = world(P=N(Fail=Fail, same_number=lambda a, b: False, told_by=lambda *a: False, reads=lambda *a: []), H=N(is_front=lambda h: True), E=N(focused=lambda *a: None, text_of=lambda *a: None), nap=lambda s: time.sleep(.004), changed=lambda *a: True, things=lambda w: [], legible=before, went_on='enter'); check(f'typed into a program that tells nothing, where a line could {"" if before else "not "}be read before', (w.typed(page, ['total = 5'], None) == '') == want)
+
+# What was typed is looked for in the picture: in several lines, and a line of signs and paths although some of them were read as others. But not when it came out garbled
+line9 = "f = open(r'C:\\Temp\\squares.txt', 'w')"; w = world(P=N(Fail=Fail, told_by=lambda *a: False, reads=lambda r, t: [dict(name=x) for x in seen9]))
+for seen9, text9, want in ((['f = open(r"C:\\Ternp\\squares.txt", "w")'], line9, True), (['Why the sea rises', 'and falls'], 'Why the sea rises and falls', True), (['Tea is aade tttttthe vvvves ff one plant.'], 'Tea is made from the leaves of one plant.', False), (['total = sum'], line9, False), (['something else'], 'tea', False)): check(f'{text9[:24]!r} {"stands" if want else "does not stand"} in {seen9[0][:30]!r}', w.painted({}, [text9]) == want)
 
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

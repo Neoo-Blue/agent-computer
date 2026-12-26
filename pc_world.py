@@ -2,7 +2,7 @@
 
 What it sees comes from the eyes (P.E) and the camera, what it does goes through the hands (P.H), and what pays, deletes, sends or grants rights is asked of the person first (pc_asks).
 Everything in here holds for every program: none is known by name. Where a program tells nothing of itself, its picture has to do."""
-import collections, os, re, time
+import collections, difflib, os, re, time
 from pc_asks import Asks, PRESSED
 from pc_task import Thing, Window, Wrong, plain
 from pc_ways import form
@@ -15,7 +15,7 @@ ROLES = {'button': 'button', 'menubutton': 'button', 'splitbutton': 'button', 's
 class World(Asks):
     put = None         # (kind, name) of what had the cursor when the last text was typed
     def __init__(s, P, job=''):
-        s.P, s.E, s.H = P, P.E, P.H; s.job = job; s.raw = {}; s.pics = {}; s.load = {}; s.naps = {}; s.seen = None; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.boxes = {}; s.cost = {}; s.play = {}; s.due = {}; s.reel = None; s.read_ = {}
+        s.P, s.E, s.H = P, P.E, P.H; s.job = job; s.raw = {}; s.pics = {}; s.load = {}; s.naps = {}; s.seen = None; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.boxes = {}; s.cost = {}; s.born = {}; s.legible = set(); s.play = {}; s.due = {}; s.reel = None; s.read_ = {}
         s.H.EYE[1] = max(s.H.EYE[1], 9); s.H.hear(lambda: s.on[0] or any(j.alive for j in P.GOING)); s.before = {w['id'] for w in P.windows()}; s.work = {}; s.heard = time.monotonic(); s.went_on = True
     def now(s): return time.perf_counter()
     def nap(s, secs):
@@ -58,7 +58,7 @@ class World(Asks):
         out = []; ws = s.P.windows(); mine = s.host()
         for w in ws:
             if w.get('minimized') or w['pid'] in mine and w['id'] in s.before and w['id'] not in s.used: continue   # what has come up during the job is not the window of the caller, even when one program shows both
-            s.raw[w['id']] = w; out.append(s.window(w))
+            s.raw[w['id']] = w; s.born.setdefault(w['id'], time.perf_counter()); out.append(s.window(w))
         s.seen = s.raw.get(out[0].id) if out else None; return out
     def window(s, w): b = w['bounds']; owner = s.H.U.GetWindow(w['hwnd'], 4) or None; return Window(w['id'], w['title'], s.P.short(w), 'dialog' if owner or s.P.blocks(w) else 'window', (b['x'], b['y'], b['width'], b['height']), owner and f'w-{owner}')
     def home_(s): return s.window(s.raw[s.home])
@@ -282,16 +282,16 @@ class World(Asks):
             has = s.E.text_of(g['ref_id'], 1.0) if g and g['pid'] == r['pid'] and g.get('ref_id') else None; left = [t for t in want if has is None or not same(t, bare(has))]
             if not left: return ''
             slow = s.cost.get(w.id, 0) > .3
-            if (has is None or slow) and s.changed(w, was) and s.painted(r, texts): return ''   # nobody tells what stands there, and no answer will come, however long one waits: but it can be read
+            if (has is None or slow) and s.changed(w, was) and s.painted(r, texts): s.legible.add(w.id); return ''   # nobody tells what stands there, and no answer will come, however long one waits: but it can be read
             if n % 3 == (2 if s.went_on else 0) and (not slow or time.perf_counter() > end - .3): seen = [bare(x) for t in s.things(w) for x in (t.name, t.value) if x]
             left = [t for t in left if not any(same(t, x) for x in seen)]
             if not left: return ''
-            if slow and has is None and n > 1 and s.changed(w, was): return ''   # nor is it worth a second or more to ask for everything in the window
-            if s.went_on == 'enter' and (has is None or g['role'] != 'cell' and (g['role'], g.get('name')) != s.put) and s.changed(w, was) and time.perf_counter() > end - .9: return ''   # the return key has taken it away, to where nobody can read it: an address, a message, a line for commands that has closed. Then the cursor is somewhere else, and what stands there says nothing about it. Only a table keeps what was written into the cell before
+            if slow and has is None and n > 1 and w.id not in s.legible and s.changed(w, was): return ''   # nor is it worth a second or more to ask for everything in the window
+            if s.went_on == 'enter' and (has is None or g['role'] != 'cell' and (g['role'], g.get('name')) != s.put) and w.id not in s.legible and s.changed(w, was) and time.perf_counter() > end - .9: return ''   # the return key has taken it away, to where nobody can read it: an address, a message, a line for commands that has closed. Then the cursor is somewhere else, and what stands there says nothing about it. Only a table keeps what was written into the cell before
             if time.perf_counter() > end or n > 4 and has is None and not seen: break
             s.nap(.02 if n < 3 else .05)
         if s.painted(r, texts): return ''
-        return '' if not want or s.changed(w, was) and has is None else 'typed, but it did not arrive as it was' + (f'. There stands now: "{has[-160:]}"' if has else '')
+        return '' if not want or s.changed(w, was) and has is None and w.id not in s.legible else 'typed, but it did not arrive as it was' + (f'. There stands now: "{has[-160:]}"' if has else '')
 
     def painted(s, r, texts):
         """Do these texts stand in the picture? In one line, or in several: then nearly all of their words."""
@@ -300,7 +300,9 @@ class World(Asks):
                 seen = s.P.reads(r, t)
                 if s.P.told_by(seen, t[:60]): continue
                 have = {w for q in seen for w in re.findall(r'\w+', plain(q['name']))}; ws = re.findall(r'\w+', plain(t))
-                if len(ws) < 3 or sum(w in have for w in ws) < .8 * len(ws): return False
+                if len(ws) > 2 and sum(w in have for w in ws) >= .8 * len(ws): continue
+                a = re.sub(r'[\W_]', '', plain(t)); close = lambda b: sum(m.size for m in difflib.SequenceMatcher(None, b, a, False).get_matching_blocks() if m.size > 2) if len(a) > 11 else 0   # a line of signs and paths is never read quite as it was typed
+                if max((close(re.sub(r'[\W_]', '', plain(q['name']))) for q in seen if len(q['name']) > 5), default=0) < .7 * len(a) or len(a) < 12: return False
             return True
         except s.P.Fail: return False
     def ask(s, question, choices=()):
@@ -337,6 +339,7 @@ class World(Asks):
         """At the pace that the place with the cursor can take: newer fields look a sign up later, when the next one may already lie in its place. And a window that has only just come up gets the cursor a moment later."""
         h = s.H.front(h); end = time.perf_counter() + 1
         while (f := s.H.focus().focus) and s.H.root(f) != s.H.root(h) and time.perf_counter() < end: time.sleep(.01)
+        while time.perf_counter() - s.born.get(s.home, 0) < .4 and not ((g := s.E.focused(.2)) and g['role'] in ROLES): time.sleep(.02)   # and one that does not tell where its cursor is may still have it in the window before
         kind = s.H.cls(f or h).lower()
         if not kind.startswith(s.H.SLOW): return s.H.signs(h, text)
         if 'edit' not in kind: return s.H.signs(h, text, .012)
