@@ -17,6 +17,7 @@ jobs:
           else zypper -n install xorg-x11-server-Xvfb xfwm4 mousepad dbus-1-daemon curl git which tar gzip findutils; fi
       - uses: actions/checkout@v5
       - run: bash test/test_install.sh
+      - run: ~/.pc/py/bin/python test/test_net.py  # an AI on another computer: two homes on this one
   mac:
     strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, macos-15-intel] } }
     runs-on: "${{ matrix.os }}"
@@ -24,3 +25,4 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: bash test/test_install.sh
+      - run: ~/.pc/py/bin/python test/test_net.py  # an AI on another computer: two homes on this one

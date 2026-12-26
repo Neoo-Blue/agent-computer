@@ -262,6 +262,7 @@ The offer of a new version came a moment too late for line 2, and swallowed the 
 | `pc draw paint picture.svg` | turns an SVG into a picture in Paint, on Mac and Linux in [Pinta](https://www.pinta-project.com), with strokes and fills, drawn with the mouse |
 | `pc py` | a small Python program with the same words, for loops and real time, and for programs that take orders in code, such as Office on Windows |
 | `pc in blender` | Python that is done inside the open Blender, before your eyes. Names stay from piece to piece. Blender has to be opened with `pc` |
+| `pc mcp let NAME`, `join CODE`, `list`, `drop NAME`, `off`, `on` | lets an AI on another computer in your network use this one. Off until you allow it. [How it works](agents.md#an-ai-on-another-computer-in-your-network) |
 | `pc in gimp` | Script-Fu that is done inside the open GIMP. Linux only |
 | `pc play APP "win a race"` | gets to know a game that is new: which figure is yours, what moves, where the numbers are, what each key does, and the line with which it plays by itself |
 | `pc stop` | ends what goes on in the background |

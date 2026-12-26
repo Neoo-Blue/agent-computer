@@ -59,7 +59,7 @@ curl -fsSL https://github.com/Neoo-Blue/agent-computer/releases/latest/download/
 | **Hermes Agent** | 会得到说明书，用它的本地终端运行 `pc` |
 | **OpenClaw、OpenCode、Goose、Gemini CLI、GitHub Copilot、Grok Build（原 Cursor）、Devin（原 Windsurf）、Kiro、Amp、Droid、Qwen Code、Kimi Code** 和[更多](docs/agents.md) | 会得到说明书，还没试过 |
 
-有的 agent 不在你的电脑上运行命令。其中能连接本机 MCP 服务器的，例如 Claude 桌面应用里的聊天，可以改用 [`pc mcp`](docs/agents.md#without-a-shell-the-tool-server)；在云端运行的 agent 用不了 `pc`。`pc mcp` 是新功能，目前只在 Antigravity 里试过。
+有的 agent 不在你的电脑上运行命令。其中能连接本机 MCP 服务器的，例如 Claude 桌面应用里的聊天，可以改用 [`pc mcp`](docs/agents.md#without-a-shell-the-tool-server)；在云端运行的 agent 用不了 `pc`。`pc mcp` 是新功能，目前只在 Antigravity 里试过。[同一网络里另一台电脑上的 AI](docs/agents.md#an-ai-on-another-computer-in-your-network) 也可以操作这台电脑，但要你先放行；默认是关闭的。
 
 **用哪个模型？** 用强的，把思考强度（effort）调低。同样十五件事让 Claude 的两个模型各做一遍，小模型（Haiku）并不更快：平均每件事要调用十二次，大模型只要七次；还有两件没做成（[全部时间](docs/measured.md#does-a-smaller-model-make-it-quicker)）。
 
