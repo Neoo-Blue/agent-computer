@@ -1217,7 +1217,13 @@ if not pc.WIN:
     H.press, H.S.kit = staticmethod(had[0]), had[1]; had[1] or delattr(H.S, 'kit'); pc.press = nothing_; pc.NO_PATH.clear()
     d_ = Control('textfield', 'Page', 200, 'Dear all', h=400); w_, v_ = Window('editor', 'Letter', d_), Window('editor', 'Save a File', Control('button', 'Cancel', 200, h=400), cls='#32770'); v_.pid = w_.pid; had = E.act, getattr(E, 'caret', None); E.caret = staticmethod(lambda ref, to=None: 3)
     def refuses(ref, what, value=None, secs=2.0): raise Fail('that control cannot do this', 'ACTION_NOT_SUPPORTED')
-    E.act = staticmethod(refuses); reset(w_); pc.into(w_.row(), d_.node()); r = presses(); PC.windows.insert(0, v_); PC.front = v_; pc.into(w_.row(), d_.node()); check('the cursor goes back into the text by a click, but not when a window lies over it by now', (r, presses()), (['Page'], ['Page'])); E.act = staticmethod(had[0]); had[1] or delattr(E, 'caret')
+    E.act = staticmethod(refuses); reset(w_); pc.into(w_.row(), d_.node()); r = presses(); PC.windows.insert(0, v_); PC.front = v_; pc.into(w_.row(), d_.node()); check('the cursor goes back into the text by a click, but not when a window lies over it by now', (r, presses()), (['Page'], ['Page']))
+    b_ = Control('button', 'Main Menu', 20); w_.c.append(b_); reset(w_); PC.cursor = b_; pc.LED[2:] = b_.node()['ref_id'], d_.node()['ref_id']; own_, tried_ = pc.own_press, []
+    def comes(*a): tried_.append(a[2]['name']); raise Fail('"Page" has gone meanwhile, the program shows something else now', 'STALE_REF')
+    pc.own_press = comes
+    try: pc.fold_back(w_.row()); r = 'quiet'
+    except Fail as x: r = str(x)
+    pc.own_press = own_; check('.. and when the window comes up in that very moment, that is no error of what has brought it up', (r, tried_), ('quiet', ['Page'])); E.act = staticmethod(had[0]); had[1] or delattr(E, 'caret')
 reset(Window('draw', 'Sign', Control('button', 'Fill', 60))); pc.MAPS.mkdir(exist_ok=True); pc.store(pc.MAPS / 'draw.json', {'lang': pc.tongue_(), 'items': {pc.clean(n): [n, 'menuitem', [['File', 'menu']], '', ''] for n in ('Export...', 'Save As...', 'Save a Copy...')}}); t0 = time.time(); r = step('save', 'draw', str(folder_ / 'x.png')); pc.press = press_
 check('what holds for all commands is said once, and soon', (len(asked_) > 1, r.count('no window for a file came up'), all(n in r for n in asked_), time.time() - t0 < 2 * len(asked_) + 2), (True, 1, True, True)); pc.LATE.pop(pc.MAPS / 'draw.json', None)
 
