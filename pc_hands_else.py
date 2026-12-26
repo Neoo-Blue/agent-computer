@@ -22,6 +22,8 @@ class U:
     @staticmethod
     def GetWindow(h, what): return S.owner(h) if what == 4 else 0
     @staticmethod
+    def GetShellWindow(): return next((s.h for s in S.stack() if s.kind in ('desktop', 'dock')), 0)
+    @staticmethod
     def GetWindowLongW(h, what):  # only what pc looks at: has it a title bar, can it be made as large as the screen, is it a tool
         s = S.win(h)
         if not s: return 0
@@ -346,12 +348,20 @@ def paints(h):  # tells it nothing of its controls? Then it may be a game, which
         except (OSError, EOFError, TimeoutError): v = True
         PAINTS[h] = v, time.monotonic() + (3 if v else 600)
     return PAINTS[h][0]
+def ripen(h):  # behind a name that was typed a program looks first whether it will do. Until then the button that return presses is switched off, and the key would be lost
+    if hasattr(S, 'ripe') and (s := S.win(h)) and s.kind == 'dialog':
+        while time.monotonic() - S.SENT[0] < .8:
+            try:
+                if S.ripe(h) is not False: return
+            except OSError: pass  # it is busy with just that
+            time.sleep(.02)
 def press(h, c, mine=False):  # mine: a window that came up during the work, so it may be closed
     h = front(h); q = combo(c)
     if q is None: return False
     if among(c, NEVER) or not mine and among(c, AWAY): raise Fail(f'{c} is not pressed: it would close this window or leave it' + (', and it was open before the work began' if among(c, {'alt+f4', 'cmd+q'}) else ''), 'POLICY_DENIED')
     m, v = q
     if (m or re.fullmatch(r'f\d\d?|del(ete)?', c.lower())) and (s := S.win(h)) and s.app in FILES: time.sleep(max(0, S.SENT[0] + .13 - time.monotonic()))  # what can be done with marked files is switched on a tenth of a second after the marking: GNOME's Files, and those made from it
+    if c.lower() in ('return', 'enter'): ripen(h)
     if re.fullmatch(r'(ctrl|cmd|command|control)\+(shift\+)?(c|x|insert)', c.lower()): COPIED[:] = S.number(), time.monotonic()
     if not m and paints(h): shut(h); send(*loose(), key(v, 0)); time.sleep(.035); send(key(v, 1)); return True
     m and shut(h); send(*loose(), *[key(x, 0) for x in m], key(v, 0), key(v, 1))
@@ -399,13 +409,25 @@ def holds(h): return None
 def many_lines(h): return False
 def chars(h, text): signs(h, text); return True
 def corrects(): return getattr(S, 'corrects', bool)()  # does the system correct what is typed where the cursor is? Then it is pasted
+def unfolds(h, text, look):  # in a list of files the first sign unfolds a field, for a path or a search. What comes before that is drawn is swallowed. So many signs were typed
+    if len(text) < 2 or not hasattr(S, 'in_line') or text[0] not in '/~' and getattr(S.win(h), 'kind', '') != 'dialog': return 0
+    try:
+        if S.in_line() is not False: return 0
+    except OSError: return 0
+    S.write(text[0], 0, look, lambda: taken(h, 2)); end = time.monotonic() + .4
+    while time.monotonic() < end:
+        try:
+            if S.in_line() is not False: break
+        except OSError: pass  # it is busy with just that
+        time.sleep(.01)
+    return 1
 def signs(h, text, gap=0):  # typed as signs, not as keys: the same on every keyboard and with every input method
     text = text.replace('\r\n', '\n')
     def look(n):
         if not is_front(h): raise Fail(f'another window came to the front after {n} of {len(text)} signs', 'NOT_IN_FRONT', n > 0)
     if locked(): raise Fail('nothing was typed: the screen is locked', 'PERM_DENIED')
     look(0); shut(h); send(*loose())
-    try: S.write(text, gap, look, lambda: taken(h, 2))
+    try: S.write(text[unfolds(h, text, look):], gap, look, lambda: taken(h, 2))
     finally: OURS[0] = time.monotonic(); LAST[0] = time.time()
 def struck(h, text, gap=.012):  # typed as a person does it, key by key, for programs that look at the keyboard itself and take no signs. False: one of them is on no key of this keyboard, and nothing was typed
     h = front(h); rows = []; caps = S.capsed(); more = S.code('altgr')
@@ -523,8 +545,10 @@ def picture(h=None):  # (width, height, bytes as BGRX) of a window, also when it
     if not p: raise Fail('that window gives no picture of itself', 'ACTION_FAILED')
     return p
 EYE = [None, 0, 0, False]
+Lies = collections.namedtuple('Lies', 'at')
 class Camera:  # the same as the one of pc_live.py for Windows, made of pictures of the screen: when one came there is when it was first seen
     def __init__(s): s.last = {}; s.used = 0
+    def screen(s, x, y): return Lies(next((b for b in S.screens() if b[0] <= x < b[0] + b[2] and b[1] <= y < b[1] + b[3]), S.screen()))  # where the one with this point lies: left, top, width, height
     def take(s, x, y, w, h, after=None, secs=0.0, level=0):
         s.used = time.perf_counter(); end = s.used + secs; k = x, y, w, h, level
         while True:
