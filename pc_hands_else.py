@@ -22,6 +22,8 @@ class U:
     @staticmethod
     def GetWindow(h, what): return S.owner(h) if what == 4 else 0
     @staticmethod
+    def GetShellWindow(): return next((s.h for s in S.stack() if s.kind in ('desktop', 'dock')), 0)
+    @staticmethod
     def GetWindowLongW(h, what):  # only what pc looks at: has it a title bar, can it be made as large as the screen, is it a tool
         s = S.win(h)
         if not s: return 0
@@ -523,8 +525,10 @@ def picture(h=None):  # (width, height, bytes as BGRX) of a window, also when it
     if not p: raise Fail('that window gives no picture of itself', 'ACTION_FAILED')
     return p
 EYE = [None, 0, 0, False]
+Lies = collections.namedtuple('Lies', 'at')
 class Camera:  # the same as the one of pc_live.py for Windows, made of pictures of the screen: when one came there is when it was first seen
     def __init__(s): s.last = {}; s.used = 0
+    def screen(s, x, y): return Lies(next((b for b in S.screens() if b[0] <= x < b[0] + b[2] and b[1] <= y < b[1] + b[3]), S.screen()))  # where the one with this point lies: left, top, width, height
     def take(s, x, y, w, h, after=None, secs=0.0, level=0):
         s.used = time.perf_counter(); end = s.used + secs; k = x, y, w, h, level
         while True:
