@@ -5,7 +5,7 @@ def check(what, ok, more=''): (ok or bad.append(what)); print('ok   ' if ok else
 class Fail(Exception): pass
 page = T.Window('w-1', 'Page', 'x', box=(0, 0, 800, 600))
 def world(**k):
-    w = W.World.__new__(W.World); w.home = 'w-1'; w.raw = {'w-1': dict(id='w-1', hwnd=1, pid=9, title='Page', app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600))}; w.pages = {}; w.boxes = {}; w.cost = {}; w.born = {}; w.sought = {}; w.legible = set(); w.went_on = True; w.arrived = lambda r: None; w.home_ = lambda: page; w.load = {}; w.work = {}; w.reel = None; w.said = []; w.__dict__.update(k); [setattr(w.H, n, f) for n, f in (('pointer', lambda: None), ('floats', lambda h: False)) if hasattr(w, 'H') and not hasattr(w.H, n)]; hasattr(w, 'P') and hasattr(w.P, 'reads') and not hasattr(w.P, 'again_read') and setattr(w.P, 'again_read', lambda *a: []); return w
+    w = W.World.__new__(W.World); w.home = 'w-1'; w.raw = {'w-1': dict(id='w-1', hwnd=1, pid=9, title='Page', app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600))}; w.pages = {}; w.boxes = {}; w.cost = {}; w.born = {}; w.sought = {}; w.touched = 0.0; w.legible = set(); w.went_on = True; w.arrived = lambda r: None; w.home_ = lambda: page; w.load = {}; w.work = {}; w.reel = None; w.said = []; w.__dict__.update(k); [setattr(w.H, n, f) for n, f in (('pointer', lambda: None), ('floats', lambda h: False)) if hasattr(w, 'H') and not hasattr(w.H, n)]; hasattr(w, 'P') and hasattr(w.P, 'reads') and not hasattr(w.P, 'again_read') and setattr(w.P, 'again_read', lambda *a: []); return w
 
 # 2. A button of a page, or enter, is pressed three times when the answer takes longer than a second
 did.clear()
@@ -228,7 +228,7 @@ check('a key that a small program presses in every picture goes up in between, a
 
 # A field for a password that tells no name, with the word beside it: what goes in there by that word was typed on any website, and nobody was asked
 for name8, field8 in (('a field of that name', T.Thing('field', 'Password', '', secret=True, ref=dict(role='textfield', name='Password', ref_id='u1'))), ('the word beside a field without a name', T.Thing('text', 'Password:', box=(100, 40, 60, 20)))):
-    did.clear(); w = world(P=N(Fail=Fail, by_sight=lambda app, text, field, at=None: did.append('typed'), fill_=lambda *a: did.append('typed'), a_terminal=lambda r: False), E=N(Eyes=Fail), pages={'w-1': 'tolls.example'}, job='Sign in on tools.example as anna'); w.want = lambda q, yes, no, *a: did.append('asked')
+    did.clear(); w = world(P=N(Fail=Fail, by_sight=lambda app, text, field, at=None: did.append('typed'), fill_=lambda *a: did.append('typed'), a_terminal=lambda r: False), E=N(Eyes=Fail), pages={'w-1': 'tolls.example'}, job='Sign in on tools.example as anna', things=lambda w: []); w.want = lambda q, yes, no, *a: did.append('asked')
     w.fill(field8, 'blue-7'); check(f'a password on a website that the job does not name is asked about: {name8}', did == ['asked', 'typed'], did)
 
 # The click into a text was remembered too long: the keyboard was taken back to it although the next order had filled another field (its tab and its return went into the first one), or although a full field had handed the cursor on to the next one by itself
@@ -276,5 +276,29 @@ class Stuck:
     def settle(s, *a): time.sleep(.01)
 for kind9 in ('RichEditD2DPT', 'RichPane'):
     H9 = Stuck(kind9); H9.SLOW = ('richeditd2dpt', 'richpane'); w = world(P=N(Fail=Fail), H=H9, E=N(focused=lambda *a: dict(role='textfield'))); w.signs(1, 'the leaves of one plant'); time.sleep(.55); H9.work(); check(f'a sign that is typed stays that sign in a program that is stuck now and then: {kind9}', H9.text == 'the leaves of one plant', H9.text)
+
+# In a classic window each field is a window of its own (2: a text, 3: a field). The keys behind a field that was filled went back into the text that had been clicked before it
+class Fields(Hands):
+    SLOW = ('no',); BY_HAND = []; pointer = lambda s: (9, 9); child = lambda s, x, y: 2; listen = settle = let_go = lambda s, *a, **k: None; front = lambda s, h: h; is_front = lambda s, h: True; cls = lambda s, h: 'edit'; press = lambda s, h, k, mine=False: (s.got.append((s.f, k)), True)[1]
+    def __init__(s): super().__init__(1, True, 0); s.got = []
+    def into(s, h): s.f = s.caret = h
+    def pull(s, *a): s.into(3)
+    def signs(s, h, t, gap=0): s.got.append((s.f, t)); t == '120' and s.BY_HAND.append((time.monotonic(), 100))   # and in the middle of a table the person clicks
+    def by_hand(s, secs=1): return sum(n for at, n in s.BY_HAND if time.monotonic() - at < secs) >= 80
+def fields(**k):
+    h = Fields(); w = world(P=N(Fail=Fail, nap=lambda s: None, wanted=lambda: None, fill_=lambda *a: h.into(3), chosen=lambda *a: h.into(3), own_press=lambda *a: h.into(2), a_terminal=lambda r: False, latin_off=lambda: None, hides=lambda *a: None), H=h, E=N(Eyes=Fail, focused=lambda *a: None, PRESSED=[''], inside=lambda r: [], now=lambda r: None), naps={}, family=lambda pid: (9,), touched=0.0, paused=0.0, heard=time.monotonic(), sure=lambda *a: None, allowed=lambda *a: '', scale=lambda w: 1, **k); w.seen = w.raw['w-1']; return h, w
+for do9 in ('fill', 'pick', 'drag'):
+    h9, w = fields(person=lambda: None); x9 = T.Thing('list' if do9 == 'pick' else 'field', 'Search', box=(500, 20, 200, 24), ref=dict(role='combobox' if do9 == 'pick' else 'textfield', ref_id='u2', states=[])); w.click(T.Thing('document', 'Text', box=(50, 50, 300, 300), ref=dict(role='document', ref_id='u1')), 'click'); w.nap(.01)
+    w.drag([T.Thing('place', box=(500, 20, 1, 1)), T.Thing('place', box=(600, 20, 1, 1))]) if do9 == 'drag' else getattr(w, do9)(x9, 'tea'); w.nap(.01); w.keys(['enter']); check(f'the key behind {do9} goes to where that was done, and not back into the text that was clicked before', h9.got == [(3, 'return')], (h9.got, h9.given))
+h9, w = fields()
+try: w.type(O.read('type "Month" tab "Sales" enter "Jan" tab "120" enter "Feb" tab "130" enter').keys); how9 = 'typed to the end'
+except T.Wrong as e: how9 = str(e)
+check('the person clicks elsewhere in the middle of a table: the rest of it is not typed there', h9.got[-1][1] == '120' and 'the person has used mouse' in how9, (how9, h9.got))
+
+# What was written into another window before, without a return key behind it, was taken for the beginning of a command, and the person was asked about it
+asked9 = []; two9 = {f'w-{i}': dict(id=f'w-{i}', hwnd=i, pid=i, title=t, app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600)) for i, t in ((1, 'Notes'), (2, 'Terminal'))}
+w = world(raw=two9, P=N(Fail=Fail, hides=lambda *a: None, latin_off=lambda: None, came_up=lambda r: False, SENT=[False], CLAIMED={}, OF={}, a_terminal=lambda r: r['id'] == 'w-2'), H=N(is_front=lambda h: True, focus=lambda: N(focus=1), cls=lambda h: 'x', SLOW=('no',), listen=lambda: None, settle=lambda *a: None, press=lambda *a: True, taken=lambda *a: None, belongs=lambda a, b: a == b, beam=lambda: False), E=N(Eyes=Fail, focused=lambda *a: None, PRESSED=['']), used=set(), signs=lambda h, t: None, person=lambda: None, touched=0.0, want=lambda q, *a: asked9.append(q)); w.home_ = lambda: T.Window(w.home, two9[w.home]['title'], 'x', box=(0, 0, 800, 600))
+for id9, order9 in (('w-1', 'type "How to remove stains"'), ('w-2', 'type "dir" enter'), ('w-2', 'type "del x.txt" enter')): w.to_front(T.Window(id9)); w.type(O.read(order9).keys)
+check('a command is what was typed in its own window', len(asked9) == 1 and asked9[0].endswith('\n\ndel x.txt'), asked9)
 
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

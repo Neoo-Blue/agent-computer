@@ -529,4 +529,36 @@ for busy9, what9 in ((None, 'all the time'), (5, 'for five seconds after its sta
     c = made.Computer(); w = c.window('Mail', 'mail'); d9 = w.add('document', 'Text', value='', cursor=True); w.busy = True; busy9 and c.after(busy9, lambda: setattr(w, 'busy', False))
     out, m, r = job(c, lambda n, t: 'type "Dear Anna, "\ntype "how are you?"\nkey ctrl+c\ndone "x" => "how are you"' if n == 1 else 'done "x" => "Dear Anna"', 'write to Anna'); check(f'nobody waits for a program that is at work {what9} when the text is there', out.done and len(m.heard) == 1 and d9.value == 'Dear Anna, how are you?' and c.t < 5, str((round(c.t, 1), [(a.order, round(a.ended - a.began, 1)) for a in out.acts], m.heard[1:])))
 
+for text, want in (('the passphrase is tulip', {'tulip'}), ('passcode: 4711', {'4711'})): check(f'a password by another name: {text}', pc_ways.secrets(text) == want, str(pc_ways.secrets(text)))
+
+# A name that is the title of a window as well: the button of a dialog was never pressed, and what followed was typed into a window of the person
+c = made.Computer(); w = c.window('Letter', 'writer'); w.add('document', 'Text', value='Tea', cursor=True)
+def print_box(): d = c.window('Print', 'writer', 'dialog'); c.after(.2, lambda: d.add('button', 'Print', click=lambda: (c.did.append('PRINTED'), c.close(d))))
+w.keys['ctrl+p'] = lambda: c.after(.2, print_box); out, m, r = job(c, lambda n, t: 'key ctrl+p => window "Print"\nclick "Print" => no window "Print"\ndone "x" => window "Letter"' if n == 1 else 'stop "It was not printed."', 'print it'); check('a dialog that is called like its button, which comes a moment later: the button is pressed', out.done and 'PRINTED' in c.did and len(m.heard) == 1, str((out.said, c.did, m.heard[1:])))
+for what in ('stands there twice', 'is only painted'):
+    c = made.Computer(); mine = c.window('Anna', 'chat').add('field', 'Message', value='', cursor=True); w = c.window('Mail', 'mail'); [w.add('item', 'Anna') for _ in '12'] if 'twice' in what else w.add('text', 'Anna', drawn=True); w.add('field', 'Note', value='', cursor=True)
+    out, m, r = job(c, lambda n, t: 'click "Anna" => ?\ntype "She owes me 50."' if n == 1 else 'stop "x"', 'note it'); check(f'a name that {what} is not taken for the window of the person that is called so: nothing is typed there', mine.value == '', str((mine.value, c.did, m.heard[1:])))
+# The person has clicked into another field, and before the next text comes something that leaves the cursor where it is
+for between in ('scroll down 3 => ?', 'click "Bold" => ?', 'set "Wide" on'):
+    c = made.Computer(); w = c.window('Form'); a, b = w.add('field', 'Name', value='', cursor=True), w.add('field', 'Note', value=''); w.add('button', 'Bold', click=lambda: setattr(w, 'paint', w.paint + 1)); w.add('box', 'Wide', on=False); c.after(1.12, lambda: (w.point(b), setattr(c, 'touched', c.t)))
+    out, m, r = job(c, lambda n, t: f'type "Anna"\n{between}\ntype " Berg"\ndone "ok" => "Name"' if n == 1 else 'click "Name" => cursor "Name"\ntype " Berg"\ndone "ok" => "Name"', 'write the name'); check(f'after the hand of the person nothing is typed where the cursor happens to be, also behind {between}', (a.value, b.value) == ('Anna Berg', ''), str((a.value, b.value, c.did, m.heard[1:])))
+# An order with a ? has done its work, and before the text behind it is typed a chat pushes itself in front: it was taken for the window that had been called up
+c = made.Computer(); w = c.window('Mail', 'mail'); f = w.add('field', 'Answer', value='', cursor=True); chat = []
+w.add('button', 'Reply', click=lambda: (setattr(w, 'paint', 1), c.after(.1, lambda: chat.append(c.window('Chat', 'chat').add('field', 'Message', value='', cursor=True))))); out, m, r = job(c, lambda n, t: 'click "Reply" => ?\ntype "Dear Anna"\ndone "x" => "Dear Anna"' if n == 1 else 'stop "x"', 'answer the mail'); check('a window of another program that nobody has announced gets nothing that is typed before it was seen', chat[0].value == '' and 'Chat' in m.heard[1], str((chat[0].value, f.value, c.did, m.heard[1:])))
+
+# The person says yes to an entry of a group, and it is not chosen all the same: the name of the group was taken for something else that stands there by now. On a page, where the words of each entry stand beside it once more, none was found at all
+for page in (False, True):
+    c = made.Computer(); w = c.window('Rights'); y9 = 40
+    for q in ('Microphone', 'Camera'):
+        w.add('text', q).box = (40, y9, 130, 18)
+        for x in ('Allow', 'Deny'):
+            y9 += 24; w.add('choice', x, on=False, click=lambda q=q, x=x: c.did.append(f'{q} {x}')).box = (44, y9, 13 if page else 120, 18)
+            if page: w.add('text', x).box = (62, y9, 40, 18)
+        y9 += 36
+    took = [0]; c.waited = lambda: took[0]; c.refused = lambda o, spot, *a: (c.pass_(4), took.__setitem__(0, took[0] + 4), '')[2]
+    out, m, r = job(c, lambda n, t: 'pick "Camera" = "Deny"\ndone "x" => "Camera"' if n == 1 else 'stop "It was not chosen."', 'no camera, please'); check(f'what the person has said yes to in a group is chosen{", on a page" if page else ""}', out.done and [d for d in c.did if isinstance(d, str)] == ['Camera Deny'], str((out.said, c.did, m.heard[1:])))
+# To wait for the answer of the person is a standstill, also when the question comes with a key, a list or a password
+c = made.Computer(); w = c.window('Mail'); w.add('field', 'Letter', value='', cursor=True); took = [0]; c.waited = lambda: took[0]; keys9 = c.keys; c.keys = lambda ks: (c.pass_(40), took.__setitem__(0, 40), keys9(ks), w.add('text', 'Sent'))[0]
+out, m, r = job(c, lambda n, t: 'key ctrl+enter => "Sent"\ndone "x" => "Sent"', 'send it'); check('forty seconds until the person has answered are the longest standstill', 40 <= r['still'] < 43, str(r))
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

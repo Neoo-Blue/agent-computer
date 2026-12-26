@@ -93,8 +93,8 @@ class World(Asks):
         v = n.get('value'); name = (n.get('name') or '').strip()
         return Thing(role, name[:200], None if v is None or role in ('text', 'item', 'link', 'button', 'tab', 'entry') and plain(v) == plain(name) else str(v), on if role != 'item' or on else None, 'disabled' not in st, 'focused' in st, (int(b.get('x', 0)), int(b.get('y', 0)), int(b.get('width', 0)), int(b.get('height', 0))), n, False, 0, 'secure' in st)
     def told(s, n, w):
-        """What the eyes have found, as a thing, when it is one and belongs to this program."""
-        return s.thing(n) if n and n.get('pid', s.raw[w.id]['pid']) == s.raw[w.id]['pid'] and n['role'] in ROLES else None
+        """What the eyes have found, as a thing, when it is one and belongs to this program. Or to a browser that draws the pages of it, a process of its own: then it is enough that this window is the one in front."""
+        r = s.raw[w.id]; return s.thing(n) if n and (n.get('pid', r['pid']) == r['pid'] or n.get('hwnd') == r['hwnd']) and n['role'] in ROLES else None
     def arrived(s, r):
         """Questions reach a window before the click or the key that still lies in its queue: asked at once, it would tell how it was before, and do nothing of what it was told until it has answered."""
         if time.time() - s.H.LAST[0] < .3: s.H.taken(r['hwnd'], .15)
@@ -369,6 +369,7 @@ class World(Asks):
     def to_front(s, w):
         r = s.raw[w.id]
         if not s.H.is_front(r['hwnd']): s.H.front(r['hwnd'])
+        if w.id != s.home: s.typed_ = ''   # what was written in another window is no part of a command
         s.P.CLAIMED[w.id] = s.P.OF[r['pid']] = L.me(); s.home = w.id; s.used.add(w.id)
     @failed
     def click(s, x, how):
@@ -413,10 +414,10 @@ class World(Asks):
     @failed
     def fill(s, x, text):
         r = s.raw[s.home]; s.bar = None   # the keyboard goes to another field, and that is meant
-        if x.secret or x.role == 'text' and SECRET.search(x.name): s.may_sign_in(s.home_())   # what lies beside a word is not known before it is clicked
+        if x.secret or x.role == 'text' and SECRET.search(x.name): s.things(s.home_()); s.may_sign_in(s.home_())   # what lies beside a word is not known before it is clicked. And the address is asked for anew: since the window was read last a click may have led to another website
         if s.P.a_terminal(r): s.typed_ += text   # what is filled in there is a command as well (sure)
         if x.role == 'text': return s.beside(x, text)
-        if x.ref is None: s.click(x, 'click'); s.H.settle(.03, .4); s.H.press(r['hwnd'], 'ctrl+a'); return s.signs(r['hwnd'], text)
+        if x.ref is None: s.click(x, 'click'); s.H.settle(.03, .4); s.H.press(r['hwnd'], 'ctrl+a'); return s.type([('text', text)])   # which looks at what has the cursor there: it may be a password
         n = x.ref
         if n['role'] == 'combobox' and n.get('ref_id') and not (line := next((c for c in s.E.inside(n['ref_id']) if c['role'] == 'textfield' and 'readonly' not in c['states']), None)):   # a list, or a line with proposals? Above a line to write in the pointer is the upright bar
             s.H.front(r['hwnd']); s.H.send(s.H.move(*s.mid(x))); end = time.perf_counter() + .25
@@ -448,8 +449,8 @@ class World(Asks):
             if i and keys[i - 1][0] == 'key': s.H.settle(.012, .25, True)
             g = s.E.focused(.4)
             if g and g['pid'] == r['pid'] and g['role'] in ('button', 'checkbox', 'radiobutton', 'switch', 'menubutton', 'link', 'menuitem'): raise Wrong(f'nothing was typed: the cursor is on the {ROLES[g["role"]]} "{(g.get("name") or "")[:50]}", where letters press things')
-            if g and 'secure' in (g.get('states') or []): s.may_sign_in(s.home_())
-            if g: s.P.hides(g, v)
+            if g: s.P.hides(g, v)   # before the question: after a no it is printed and kept nowhere either
+            if g and 'secure' in (g.get('states') or []): s.things(s.home_()); s.may_sign_in(s.home_())
             s.put = g and (g['role'], g.get('name'))
             s.typed_ += v
             slow = s.H.cls(s.H.focus().focus or h).lower().startswith(s.H.SLOW)   # some look a sign up only when the next one may already lie in its place: they get them one by one
@@ -464,6 +465,8 @@ class World(Asks):
         r = s.raw[s.home]; h = r['hwnd']; w = s.home_(); s.H.listen(); s.back(r); s.bar = [f, None, False, False] if all(STAYS.fullmatch(k) for k in ks) and (f := s.H.focus().focus) else None   # any other key may be meant to take the cursor elsewhere: ctrl+f unfolds a pane
         for i, k in enumerate(ks):
             if i: s.H.settle(.012, .3, True)
+            then = s.touched
+            if s.person() and s.touched > then: raise Wrong('the person has used mouse or keyboard meanwhile, the cursor may be somewhere else')   # in the middle of a table that is being typed
             s.sure(k, w, lambda: s.things(w)); s.yes = None   # what it presses is asked about now, for the keys before it may have moved the cursor
             s.reel and s.reel.did(k); last = k.split('+')[-1]; name = k[:len(k) - len(last)] + {'enter': 'return', 'esc': 'escape'}.get(last, last); s.E.PRESSED[:] = [f'key {name}' if '+' in name or last == 'esc' or re.fullmatch(r'f\d+', last) else '']
             if not s.H.press(h, name, name == 'alt+f4' and s.P.came_up(r)): raise Wrong(f'there is no key called {k}')

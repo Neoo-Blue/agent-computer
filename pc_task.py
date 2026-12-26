@@ -54,6 +54,7 @@ class Act:
     ok: bool = None
     why: str = ''
     again: int = 0            # so often it was done once more by the quick half alone
+    aims: bool = True         # may it have put the cursor somewhere?
 @dataclass
 class Outcome:
     done: bool
@@ -241,7 +242,7 @@ class Task:
         if m.kind == 'file': f = s.w.file(m.text); return f is None if m.no else f is not None and f != was['files'].get(m.text)
         if m.kind in ('change', 'stir'): return s.w.changed(s.front, was['look']) != m.no
         if m.kind == 'words': there = lambda things: any(alike(m.text, x.name) or alike(m.text, x.value, x.role in ('field', 'document', 'cell')) for x in things); return (there(s.things) or bool(s.front and alike(m.text, s.front.title)) or bool(u) and s.front.id not in was['windows'] and there(s.w.things(u, False))) != m.no
-        x = s.find(m.on)
+        x = s.find(m.on, [t for t in s.things if t.on is not None or alike(m.on.beside, t.name)] if m.kind in ('on', 'off') and m.on.beside else None)   # on a page the words of a box stand beside it once more
         if m.on.nth: x = sorted([t for t in x if (t.on is not None if m.kind in ('on', 'off') else t.role != 'text')], key=lambda t: (t.box[1] // 8, t.box[0]))[m.on.nth - 1:m.on.nth]   # the second one of that name, and not any of them
         if m.kind == 'cursor': return any(t.cursor for t in x) != m.no
         if m.kind == 'value': return any(s.equal(m.text, t.value if t.value is not None else '' if t.role in ('field', 'list') else t.name, t.role in ('field', 'document')) for t in x) != m.no
@@ -386,9 +387,15 @@ class Task:
         if o.do == 'wait': files = {p: s.stood.get(p, s.had.get(p)) for p in files}   # what the last movement has written is what is waited for, also when it was quicker than this order
         else: s.stood = files
         return dict(look=s.w.glimpse(s.front), files=files, windows=[w.id for w in s.windows], titles={w.id: w.title for w in s.windows}, front=s.front and s.front.id, where=(s.front.program, W.form(s.front.title, s.front.kind)) if s.front else ('', ''))
+    def of_group(s, o, spot):
+        """pick with the name of a whole group: what is meant is one of those that stand below it or beside it. What stands above it belongs to the one before, and on a page the words of each stand beside it once more. TO: that one has to be on afterwards (musts)."""
+        if spot.role != 'text' or not o.on.name or alike(o.text, spot.name) > 1: return spot
+        ones = ('choice', 'item', 'tab'); s.again(); its = s.one(O.Target(o.text, 0, o.on.name), ones, [x for x in s.things if x.box[1] + x.box[3] / 2 > spot.box[1] and (x.role in ones or plain(x.name) == plain(spot.name))])
+        if not its or its.role not in ones: return spot
+        o.to = O.Target(o.text, 0, o.on.name) if its.on is not None else None; return its
     MAY = {'fill': ('field', 'cell', 'document', 'list', 'slider'), 'pick': ('list', 'button', 'choice', 'tab', 'item', 'field'), 'set': ('box', 'choice', 'entry', 'button', 'item')}
     def step(s, o, a):
-        do = o.do; s.w.nap(0)   # has the person taken the mouse, or gone away? In a row that goes well nothing else waits
+        do = o.do; a.aims = do not in ('scroll', 'hover', 'set'); s.w.nap(0)   # has the person taken the mouse, or gone away? In a row that goes well nothing else waits
         if do == 'wait':
             s.glance(); s.before = s.was(o); secs = max(o.amount, 2.5 * LEAST)
             if o.open and not s.musts(o):   # wait 5 => ?: until anything is different
@@ -406,24 +413,27 @@ class Task:
         spot, spots, may = None, [], s.MAY.get(do, ())
         with s.spend('finding'):
             w = next((w for w in s.windows if plain(w.title) == plain(o.on.name)), None) if do == 'click' and o.on.name and o.on.role in ('', 'window') and not o.on.nth and not o.on.beside else None
-            if w and (w is not s.windows[0] or ' - ' in w.title) and not s.near(o.on, may):   # its title is meant: one clicks there to go on in that window, and nothing is pressed by it
+            if w and (w is not s.windows[0] or ' - ' in w.title) and not s.near(o.on, may) and not (s.look(o.on.name), s.find(o.on))[1]:   # its title is meant: one clicks there to go on in that window, and nothing is pressed by it. But not when something in the window in front is called that as well, twice or only painted
                 s.before = s.was(o); a.moved = s.w.now(); s.w.to_front(w); s.home = w; s.w.nap(.05); s.glance(); o.must = [m for m in o.must if m.kind != 'change']; s.see(o, s.before); return s.moved_on(o, s.before)
             if o.on: spot = s.ready(o.on, may)
             elif do == 'drag': spots = [s.ready(p) for p in o.points]
-            else: s.there()
-        if do in ('type', 'key', 'hold') and s.w.touched > max([s.told_at] + [x.moved for x in s.acts[:-1] if x.moved]): raise Wrong('the person has used mouse or keyboard meanwhile, the cursor may be somewhere else')
+            else:
+                h = s.home; s.there()
+                if h and s.home.id != h.id and s.home.program != h.program and s.home.owner != h.id and s.loose is not None: raise Wrong(f'the window "{s.home.title[:60]}" of another program has come up, and nothing was typed into it: nobody has seen it yet')   # what was called up blindly, or a chat that has pushed itself in front?
+        if do in O.CLICKS and spot.role not in ('field', 'document', 'cell', 'place', 'text'): a.aims = False   # a button above a text leaves the cursor where the person has put it
+        if do in ('type', 'key', 'hold') and s.w.touched > max([s.told_at] + [x.moved for x in s.acts[:-1] if x.moved and x.aims]): raise Wrong('the person has used mouse or keyboard meanwhile, the cursor may be somewhere else')
         if spot is not None and not spot.enabled: raise Wrong(f'{o.on} is there, but switched off')
         if do == 'set' and spot.on is (o.text == 'on'): s.before = s.was(o); return s.see(o, s.before)   # nothing to press, but what was announced has to be there all the same
-        if do == 'pick' and spot.role == 'text' and o.on.name and alike(o.text, spot.name) < 2:   # the name of a whole group: what is meant is one of those that stand below it or beside it
-            s.again(); its = s.one(O.Target(o.text, 0, o.on.name), ('choice', 'item', 'tab'), [x for x in s.things if x.box[1] + x.box[3] / 2 > spot.box[1]]); spot = its if its and its.role in ('choice', 'item', 'tab') else spot; o.to = O.Target(o.text, 0, o.on.name) if spot is its and spot.on is not None else None   # what stands above the name belongs to the one before. TO: that one has to be on afterwards (musts)
+        if do == 'pick': spot = s.of_group(o, spot)
         if do == 'pick' and spot.role not in ('list', 'field', 'button', 'text') and alike(o.text, spot.name) < 2: raise Wrong(f'{o.on} is no list but a {spot.role}: press what you want in it by its own name')
         asked = s.w.waited(); no = s.w.refused(o, spot, spots, f := s.front, lambda: s.w.things(f, False))   # what pays, deletes, sends or grants rights is asked of the person, and only of them
         if no: raise Wrong(no)
         if s.w.waited() > asked and spot is not None and spot.role != 'place':   # they took their time: it may stand somewhere else by now, and their yes was for what stood there then
             then, spot = spot.name, s.ready(o.on, may)
+            if do == 'pick': spot = s.of_group(o, spot)
             if plain(spot.name) != plain(then): raise Wrong(f'the person was asked about "{then}", and there stands "{spot.name}" now: look at it again')
         for again in range(2):
-            s.w.to_front(s.front); s.home = s.front; s.before = was = s.was(o); a.moved = a.moved or s.w.now()
+            s.w.to_front(s.front); s.home = s.front; s.before = was = s.was(o); a.moved = a.moved or s.w.now(); asked = s.w.waited()
             if do in O.CLICKS: s.w.click(spot, do)
             elif do == 'set': s.w.click(spot, 'click')
             elif do == 'fill': s.secret |= {o.text} if spot.secret and o.text else set(); s.w.fill(spot, o.text); o.keys and s.w.keys(o.keys)
@@ -433,7 +443,7 @@ class Task:
             elif do == 'hold': s.w.hold(o.keys, o.amount or .5)
             elif do == 'scroll': s.w.scroll(spot, o.text, o.amount)
             elif do == 'drag': s.w.drag(spots)
-            a.rested = s.w.now()
+            a.rested = s.w.now(); a.moved = min(a.rested, a.moved + s.w.waited() - asked)   # while a key, a list or a password waited for the person nothing moved
             try:
                 with s.spend('checking'): s.see(o, was)
                 return s.moved_on(o, was)

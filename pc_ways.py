@@ -12,7 +12,7 @@ import json, os, re, threading, time
 
 STEPS, JOBS, LINES = 400, 40, 60    # so much is kept of one program, and so many lines the model is told at most
 MOVES = 'left|right|up|down|home|end|pageup|pagedown|backspace|delete|space'
-SECRET = re.compile(r'passw|kennwort|passwort|mot de passe|contrase|senha|parola|\bpin\b|密码|口令|パスワード|암호|пароль', re.I)
+SECRET = re.compile(r'pass(?:w|phrase|code)|kennwort|passwort|mot de passe|contrase|senha|parola|\bpin\b|密码|口令|パスワード|암호|пароль', re.I)
 
 def secrets(job):
     """What the job itself calls a password: what stands behind that word and a sign (password: x), and without a sign only what is no plain word (password blue-7, not password manager). It is told and kept nowhere, whether it ever gets into a field or not."""
