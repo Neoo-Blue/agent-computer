@@ -27,4 +27,7 @@ for size, least in ((9, 9), (11, 11), (14, 11), (20, 11), (40, 11)):
     check(f'type of {size} points', len(got) >= least, f'{len(got)} of {len(WORDS)} in {took * 500:.0f} ms each, missing {[w for w in WORDS if w not in got]}')
 im = page(12); at = {x['name']: x['at'] for x in M.words(im) if not x.get('part')}; n = M.pick_word(M.words(im), 'Cancel'); want = (12 + 1 * 12 * 17, 10 + 4 * 30); check('it is where it stands, though it was read enlarged', n and abs(n['box'][0] - want[0]) < 4 and abs(n['box'][1] - want[1]) < 8, str(n and n['box']))
 box = [x['box'] for x in M.words(im)]; check('no place lies beyond the edge of the picture, not by a hair', all(l >= 0 and t >= 0 and r <= im.width and b <= im.height for l, t, r, b in box))
+if sys.platform == 'darwin' and M.NAT:  # there the readers differ: one for Latin and Cyrillic letters, and one for each script of the East, which takes three times as long
+    S = M.H.S; asked = []; real = S.seen_in; S.seen_in = lambda *a: asked.append(a[3]) or real(*a); a = M.words(page(14), 'Continue'); S.seen_in = real
+    check('a word is looked for by the one reader that knows its letters, and once', asked == [['en-US']] and M.told_by(a, 'Continue'), asked); check('.. another script has another one', [S.tongue(w) for w in (None, 'Save', 'Сохранить', '저장', 'かな')] == ['all', 'en-US', 'en-US', 'ko-KR', 'ja-JP'])
 print('all right' if not bad else f'{len(bad)} wrong: {bad}'); sys.exit(bool(bad))

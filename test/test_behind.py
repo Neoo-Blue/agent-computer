@@ -17,7 +17,7 @@ FOUR = tree((0, 'window', 'Text Editor'), (1, 'button', 'Open'), (2, 'button', '
 THREE = tree((0, 'window', 'gedit'), (1, 'switch', 'Menu'), (1, 'group', ''), (2, 'button', 'New Window'), (2, 'button', 'View'), (1, 'button', 'New tab (Ctrl+T)'))
 S = types.ModuleType('stand_in'); S.T = FOUR; S.FOLDS = {3: 5}
 S.there = lambda h: True; S.shift = lambda h: (0, 0); S.folds = lambda h, es: {e: m for e, m in S.FOLDS.items() if e in es}
-S.look = lambda es, *a, **k: [({'role': S.T[e][0], 'name': S.T[e][1], 'states': [], 'bounds': {'x': 0, 'y': 9 * e, 'width': 90, 'height': 9}, 'available_actions': [], 'value': None, 'cls': '0'}, S.T[e][2]) for e in es]; S.gtk4 = lambda e: False; S.kit = lambda h: 'GTK'
+S.look = lambda es, *a, **k: [({'role': S.T[e][0], 'name': S.T[e][1], 'states': [], 'bounds': {'x': 0, 'y': 9 * e, 'width': 90, 'height': 9}, 'available_actions': [], 'value': None, 'cls': '0'}, S.T[e][2]) for e in es]; S.gtk4 = lambda e: False; S.kit = lambda h: 'GTK'; S.in_bar = lambda e: e == 7
 sys.modules['pc_mac'] = sys.modules['pc_linux'] = S; import pc_eyes_else as E
 def buttons(t): return [E._finish({'role': r, 'name': n or 'View', 'states': [], 'bounds': {'x': 0, 'y': 0, 'width': 30, 'height': 30}, 'ref_id': E._ref(e, 1)}, True) for e, (r, n, _) in t.items() if r in ('button', 'switch')]
 got = E.behind(1, buttons(FOUR)); rows = [(n['name'], n['keys'], up) for n, up in got[0][1]] if got else []
@@ -30,6 +30,19 @@ n = one('button', ''); E._whole(3, n, {4: one('button', 'View', available_action
 n = one('button', 'Main Menu'); E._whole(3, n, {4: one('switch', 'Main Menu', 'haspopup', 'checked')}, {3: [4]}); check('.. and in a newer GTK 4 it is a switch that is in there', (n['role'], n['states'], n['own']) == ('menubutton', ['haspopup', 'expanded'], 4), str(n))
 S.gtk4 = lambda e: True; n = one('option', None); E._whole(3, n, {4: one('group', None), 5: one('statictext', '5 minutes'), 6: one('statictext', 'short')}, {3: [4, 6], 4: [5]}); check('an entry of a list goes by the words in it', n['name'] == '5 minutes, short', str(n))
 S.T, S.FOLDS = tree((0, 'window', 'Settings'), (1, 'switch', 'Blank'), (2, 'group', ''), (3, 'switch', 'Blank'), (1, 'switch', 'Delay'), (2, 'switch', 'Other')), {}; r = [n['name'] for n in E._walk([0], 1, 99, E.time.monotonic() + 9) if n['role'] == 'switch']; check('a switch in a line that is a switch of that name counts once', r == ['Blank', 'Delay', 'Other'], str(r))
+at = lambda r, n, x, y, w, h, **more: one(r, n, bounds={'x': x, 'y': y, 'width': w, 'height': h}, **more); got = {1: at('statictext', 'Waveform:', 60, 50, 60, 20), 2: at('combobox', 'Waveform:', 130, 48, 90, 24, by=1), 3: at('statictext', 'Frequency (Hz):', 20, 90, 100, 20), 4: at('textfield', 'Waveform:', 130, 88, 90, 24, by=1), 5: at('textfield', 'Waveform:', 60, 120, 60, 24, by=1), 6: at('textfield', 'Waveform:', 330, 160, 60, 24, by=1)}
+[E._called(n, got) for n in got.values() if 'by' in n]; r = [got[i]['name'] for i in (2, 4, 5, 6)]; check('a field that is said to belong to the words of another row goes by those right before it, one below its words or without any keeps its name', r == ['Waveform:', 'Frequency (Hz):', 'Waveform:', 'Waveform:'], str(r))
+r = [E.in_bar(E._ref(7, 1)), E.in_bar(E._ref(8, 1))]; S.kit = lambda h: 'Gecko'; r.append(E.in_bar(E._ref(7, 1))); check('a field in a bar with tools, but not the one for the address of a browser', r == [True, False, False], str(r))
+
+S.NAME, S.SENT, S.KNOWN, S.code, S.leave = 'mac', [0], [], lambda n: None, lambda: None
+import pc_hands_else as HE, time  # a whole path in the window for saving of a Mac
+HE.MAC, HE.S, keys, at, text = True, S, [], ['name', 1], {'name': 'photo', 'folder': '/old'}; HE.stuck = lambda h: False; HE.time = types.SimpleNamespace(monotonic=lambda: time.monotonic() * 60, sleep=lambda s: time.sleep(s / 60))
+def press(h, k):
+    keys.append(k)
+    if k == 'cmd+shift+g' and len(keys) > 1: at[:] = 'folder', 2  # the first one got lost
+    if k == 'return': at[:] = 'name', 1
+HE.press = press; HE.paste = lambda *a: keys.append('pasted'); S.for_name = lambda: at[0] if at[0] == 'name' else None; S.focused = lambda: tuple(at); S.text = lambda e: text[e]; S.act = lambda e, what, v: text.update({e: v}) or True; S.there = lambda h: h == at[1]; S.saves_in = lambda e, folder: text['folder'] == folder
+d = tempfile.gettempdir(); r = HE.insert(1, d + '/new.png'); check('the way to a folder: a shortcut that got lost is pressed again, and the path is set, not pasted', (r, keys, text) == (True, ['cmd+shift+g', 'cmd+shift+g', 'return'], {'name': 'new.png', 'folder': d}), str((r, keys, text)))
 
 s = importlib.util.spec_from_file_location('pc', str(root / 'pc.py')); pc = importlib.util.module_from_spec(s); s.loader.exec_module(pc)
 def line(draw, w=220, h=30, back=250, ink=60):  # the last piece of a line of a menu, as the screen gives it

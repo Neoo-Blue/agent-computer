@@ -304,7 +304,7 @@ def bring(h, hard=False):  # this window and no other one of its program. HARD: 
     p = pid(h); e = same_window(h, p); patience(.6); n = (UINT * 2)()
     if e: got(e, 'AXMinimized') and put(e, 'AXMinimized', False); put(e, 'AXMain', True)
     got(app(p), 'AXHidden') is True and put(app(p), 'AXHidden', False)
-    if front_process() != p or hard:
+    if new := front_process() != p or hard:
         AX.GetProcessForPID(p, n) or SL._SLPSSetFrontProcessWithOptions(n, h, 0x200); end = time.monotonic() + .25
         while front_process() != p and time.monotonic() < end: time.sleep(.005)
         if front_process() != p: put(app(p), 'AXFrontmost', True)  # this brings all its windows along
@@ -314,7 +314,7 @@ def bring(h, hard=False):  # this window and no other one of its program. HARD: 
         if next((s.h for s in stack() if s.kind in ('window', 'dialog') and not s.small), h) == h: break
         time.sleep(.005)
     def gray(): KEYED[0] = None; return front_process() == p and front() != h
-    if (s := win(h)) and s.kind in ('window', 'dialog') and gray():  # it lies on top, but the keys go elsewhere: the program is told as the system tells it of a click, one that hits nothing
+    if (s := win(h)) and s.kind in ('window', 'dialog') and (new or gray()):  # it lies on top, but the keys go elsewhere: the program is told as the system tells it of a click, one that hits nothing. After a dialog of the system everything says that it has them, and its shortcuts are still lost
         AX.GetProcessForPID(p, n); b = bytearray(248); b[4], b[58], b[32:48], b[60:64] = 248, 16, b'\xff' * 16, struct.pack('<I', h)
         for b[8] in (1, 2): SL.SLPSPostEventRecordTo(n, bytes(b))
         end = time.monotonic() + .3
@@ -387,15 +387,17 @@ class Bell(threading.Thread):
     """RINGS: called with (what, window): came gone moved front name. TICK goes up with each of them"""
     def __init__(s): super().__init__(name='bell', daemon=True); s.rings = []; s.tick = 0; s.start()
     def run(s):
-        was, front_, how, looked = ids(), 0, {}, 0.0
+        was, front_, how, looked, said, p_ = ids(), 0, {}, 0.0, 0.0, 0
         while True:
-            now = time.monotonic(); busy = now - max(SENT[0], s.asked) < 2; time.sleep(.004 if busy else .05)
+            now = time.monotonic(); busy = now - max(SENT[0], s.asked) < 2; time.sleep(.01 if busy else .05)
             try:
                 n = ids(); new = []
                 if n != was:
                     a, b = set(was), set(n); new = [('came', h) for h in n if h not in a] + [('gone', h) for h in was if h not in b] or [('moved', n[0])]; was = n
                 if busy and now - looked > .03 or new:
-                    looked = now; all_ = {x.h: (x.title, x.box) for x in stack()}; f = front(); new += [('name' if how[h][0] != v[0] else 'moved', h) for h, v in all_.items() if h in how and how[h] != v]; how = all_
+                    looked = now; all_ = {x.h: (x.title, x.box) for x in stack()}; p = front_process(); f = front_
+                    if new or p != p_ or now - said > .15: f, said, p_ = front(), now, p  # the program itself is asked for this, and it has only one ear: whoever reads its controls waits as long
+                    new += [('name' if how[h][0] != v[0] else 'moved', h) for h, v in all_.items() if h in how and how[h] != v]; how = all_
                     if f != front_: front_ = f; new.append(('front', f))
             except Exception: continue  # whatever a program answers in the middle of its end, the bell goes on
             for k, h in new:
@@ -772,11 +774,15 @@ def missing():  # what pc check says about the parts of this system that it stan
 FINER = 2; ONE_READER = threading.Lock(); EAST = '\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3\uff00-\uffef\u3000-\u303f'
 def eastern():  # which of the scripts of the East the person reads: the reader has a model of its own for each, and one for all the others
     a = [str(x) for x in pref('AppleLanguages', 'NSGlobalDomain') or pref('AppleLanguages', '.GlobalPreferences') or []]; return next(({'zh': 'zh-Hant' if re.search('Hant|TW|HK', x) else 'zh-Hans', 'ja': 'ja-JP', 'ko': 'ko-KR'}[x[:2]] for x in a if x[:2] in ('zh', 'ja', 'ko')), None)
-def read(g):  # the lines of text in a gray picture, each as [(word, x, y, width, height)]
+OWN = {'ja-JP': '\u3040-\u30ff', 'ko-KR': '\uac00-\ud7a3', 'zh-Hans': '\u3400-\u9fff', 'th-TH': '\u0e00-\u0e7f', 'ar-SA': '\u0600-\u06ff'}  # signs the first reader knows nothing of. It has the Latin and the Cyrillic ones
+def tongue(want):  # which reader finds WANT. The first one is three times as quick as those of the East, and nobody needs both for one word
+    k = 'all' if want is None else next((k for k, signs in OWN.items() if re.search(f'[{signs}]', want)), 'en-US'); return eastern() or k if k == 'zh-Hans' else k
+def read(g, lang='all'):  # the lines of text in a gray picture, each as [(word, x, y, width, height)]
     if min(g.size) < 4 or (e := g.getextrema())[1] - e[0] < 12: return []  # nothing at all is written there
     needs('Vision'); W, H = g.size; b = C.create_string_buffer(g.tobytes(), W * H); s = CG.CGColorSpaceCreateDeviceGray(); c = CG.CGBitmapContextCreate(b, W, H, 8, W, s, 0); im = CG.CGBitmapContextCreateImage(c); east = eastern()
     try:
         with ONE_READER, pool():
+            if lang != 'all': return [r for _, r in seen_in(im, W, H, list(dict.fromkeys([lang, 'en-US'])))]
             got = seen_in(im, W, H, ['en-US'])
             if east or not got or any(sure < .5 for sure, _ in got):  # signs of the East are taken for letters by the first one, and it is not sure of them. These lines are taken from the other
                 mid = lambda r: (sum(x[2] + x[4] / 2 for x in r) / len(r), min(x[1] for x in r), max(x[1] + x[3] for x in r), max(x[4] for x in r))
@@ -944,6 +950,7 @@ def shortcut(sign, mods, virtual, glyph):  # as it is pressed: Cmd+Shift+S
     if not k or not k.isprintable() or glyph == 28 or m & 24 == 24: return ''  # a key that few keyboards have, or one with fn: that one goes by its name
     return '+'.join([*(n for n, on in (('Control', m & 4), ('Alt', m & 2), ('Shift', m & 1), ('Cmd', not m & 8)) if on), k])
 MENU_ = tuple('AX' + n for n in 'Title Children MenuItemCmdChar MenuItemCmdModifiers MenuItemCmdVirtualKey MenuItemCmdGlyph'.split())
+SERVICES = set('Services|Dienste|Dịch vụ|Layanan|Palvelut|Perkhidmatan|Serveis|Servicii|Servicios|Servisler|Servizi|Serviços|Služby|Storitve|Szolgáltatások|Tjenester|Tjänster|Usluge|Usługi|Voorzieningen|Υπηρεσίες|Служби|Службы|שירותים|خدمات|सेवाएँ|บริการ|サービス|服务|服務|서비스'.split('|'))  # the menu with what other programs offer, in the languages of macOS. The system only fills it when somebody asks: that takes up to 3 s in every program
 def menus(h, secs=8):  # all that is in the menus of a program, without opening them. Not the first one, which belongs to the system: whoever clicks a row called Sleep does not mean the Sleep in there, and it tells what was opened lately. "Apple > Sleep" finds it all the same. -> [(word, [what is below])]. Behind a tab its keys. One question for each entry: one that has only just started takes long for every answer
     end = time.monotonic() + secs; patience(2)
     def sure(f, *a):
@@ -956,7 +963,7 @@ def menus(h, secs=8):  # all that is in the menus of a program, without opening 
         for k in [k for m in ms for k in sure(get, m, 'AXChildren') or []]:
             if time.monotonic() > end: break
             t, more, *z = sure(several, k, MENU_) or [None] * 6
-            if t := tidy(t): keys = shortcut(*z); out.append((t + (f'\t{keys}' if keys else ''), below(more, deep - 1) if more and deep else []))
+            if (t := tidy(t)) and not (more and deep == 4 and t in SERVICES): keys = shortcut(*z); out.append((t + (f'\t{keys}' if keys else ''), below(more, deep - 1) if more and deep else []))
         return out
     try: top = [sure(several, e, MENU_[:2]) for e in (sure(get, sure(get, app(pid(h)), 'AXMenuBar'), 'AXChildren') or [])[1:]]; return [(tidy(v[0]), below(v[1] or [], 4)) for v in top if v and tidy(v[0])]
     except TimeoutError: return []
