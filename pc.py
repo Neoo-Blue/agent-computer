@@ -503,7 +503,7 @@ def shut_advert(w):  # an advertisement that lies over the whole page of pc's ow
     return False
 def own_adverts(t): return asked_page(t, OF_OTHERS) or []  # as adverts(), for a page of pc's own browser: counted from the corner of the page
 def page_corner(w, t):  # where in the window that corner is. None when the page does not answer
-    if not (h_ := asked_page(t, 'innerHeight*devicePixelRatio')): return None
+    if not (h_ := asked_page(t, 'innerHeight*' + ('1' if MAC else 'devicePixelRatio'))): return None
     h = w['hwnd']; f = H.frame(h); r = H.W.RECT(); o = H.W.POINT(); H.U.GetClientRect(H.H(h), H.C.byref(r)); H.U.ClientToScreen(H.H(h), H.C.byref(o)); return o.x - f[0], o.y - f[1] + r.bottom - round(h_)
 def asked_page(t, code, method='Runtime.evaluate', **more):  # one question to a page of pc's own browser, beside whoever is at work in it
     import pc_web as W

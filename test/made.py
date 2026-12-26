@@ -7,7 +7,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import pc_task as T, pc_react as R
 
 class Pane:
-    def __init__(s, c, title, program, kind, id): s.c, s.title, s.program, s.kind, s.id = c, title, program, kind, id; s.things = []; s.busy = False; s.keys = {}; s.lose = 0; s.later = False; s.paint = 0; s.dumb = False
+    def __init__(s, c, title, program, kind, id): s.c, s.title, s.program, s.kind, s.id = c, title, program, kind, id; s.things = []; s.busy = False; s.keys = {}; s.lose = 0; s.later = False; s.paint = 0; s.dumb = s.alive = False
     def add(s, role, name='', value=None, on=None, click=None, enabled=True, cursor=False, drawn=False, typed=None, secret=False):
         t = T.Thing(role, name, value, on, enabled, cursor, (40, 40 + 30 * len(s.things), 120, 20), None, drawn, 0, secret); t.click = click; t.typed = typed; t.pane = s; s.things.append(t); return t
     def thing(s, name): return next(t for t in s.things if t.name == name)
@@ -46,6 +46,7 @@ class Computer:
     def mark(s, w): p = s.pane(w); return p and p.state()
     def sight(s, w): p = s.pane(w); return p and p.paint
     def another(s, w, was): p = s.pane(w); return bool(p) and p.paint != was   # PAINT: which of its screens a game shows
+    def moves(s, w): p = s.pane(w); return bool(p) and p.alive
     def settled(s, w): p = s.pane(w); return p is None or not p.busy
     def labours(s, w): return 0 if s.settled(w) else 99
     def settle(s, w, secs): s.pass_(secs)
