@@ -141,7 +141,7 @@ class Hands:  # mouse, keys, and what the person does with them
                 elif k == 'key': w.call(o, 10, 'uu', a - 8, b)
                 elif k == 'sign': w.call(o, 12, 'uu', a, 1); w.call(o, 12, 'uu', a, 0)
                 elif k == 'wheel':
-                    for n, axis, sign in ((a, 1, 1), (b, 0, -1)): [w.call(o, 3, 'uf', axis, sign * (15 if n > 0 else -15)) for _ in range(abs(n))]
+                    for n, axis, sign in ((a, 1, 1), (b, 0, -1)): [w.call(o, 3, 'uf', axis, sign * (10 if n > 0 else -10)) for _ in range(abs(n))]  # programs take 10 for one click of the wheel
         w.sync()
 class Board:  # the clipboard. The same words as those of the keeper in pc_linux, which holds what we put there
     def __init__(s, w):

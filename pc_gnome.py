@@ -191,15 +191,16 @@ def bell():
         if not BELL[0]: BELL[0] = Bell()
         return BELL[0]
 def open_menus(): return [h for h in list(bell().open) if (s := win(h)) and s.kind == 'menu' and not mute(h)]
-def mute(h):  # the desktop cannot tell the little explanations of GTK from menus. The program can: there is nothing to choose in them
+def mute(h):  # the desktop cannot tell the little explanations of a program from menus. The program can: Qt calls them so, and in those of GTK there is nothing to choose
     o = h; me = win(h)
     while (s := win(o)) and s.kind in ('menu', 'hint') and s.owner: o = s.owner
     if h in MUTE or h in TOLD or o == h: return h in MUTE
     try:
-        k = S.kit(o); import pc_eyes_else as E
+        k = S.kit(o); import pc_eyes_else as E; role = lambda t: S.ROLE.get((S.ask([(*t[0], S.ACC, 'GetRole', '', ())])[0] or [0])[0]) if t else None
+        if k == 'Qt' and role(S.tops(h)) == 'tooltip': MUTE.add(h); return True
         if k not in ('gtk', 'GTK') or k == 'gtk' and me.t > 110 and 0 <= bell().open.get(h, 0) - PRESSED[0] < .35: TOLD.add(h); return False  # it came with a click or a key, and is higher than three lines
         t = S.tops(h)
-        if t and S.ROLE.get((S.ask([(*t[0], S.ACC, 'GetRole', '', ())])[0] or [0])[0]) == 'menu' or (t or k == 'gtk') and any(n['role'] in ('menu', 'menuitem', 'separator', 'option', 'treeitem', 'cell') or t and n['role'] not in ('statictext', 'image', 'group', 'heading') for n in E._menu(h, me, 4000, time.monotonic() + 1, False)): TOLD.add(h); return False
+        if role(t) == 'menu' or (t or k == 'gtk') and any(n['role'] in ('menu', 'menuitem', 'separator', 'option', 'treeitem', 'cell') or t and n['role'] not in ('statictext', 'image', 'group', 'heading') for n in E._menu(h, me, 4000, time.monotonic() + 1, False)): TOLD.add(h); return False
     except (OSError, EOFError, TimeoutError): return False  # it is busy
     len(QUIET) > 200 and QUIET.clear()
     if time.monotonic() - QUIET.setdefault(h, time.monotonic()) > .3: MUTE.add(h)  # one that has only just come up may still have to tell

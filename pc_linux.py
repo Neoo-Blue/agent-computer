@@ -955,7 +955,7 @@ def tops(h, secs=2.0):  # [the control that is this window]. Several for a menu 
         best.append((4 * (same and name == s.title) + 2 * same + 7 * fits + size + (st >> SHOWING & 1) + 2 * (st >> ACTIVE & 1) * (front() == h), -i, k, same or size))
     best = [x for x in best if x[3]] or (best if len(best) == 1 and s.kind in ('window', 'dialog') else [])
     if s.kind == 'menu': best = [x for x in best if x[0] > 3]  # it must lie there
-    if not (k := max(best)[2] if best else s.kind == 'menu' and (announced(s) or unfolded(s))): return []
+    if not (k := max(best)[2] if best else s.kind == 'menu' and (of_qt(kids[0]) and announced(s) or unfolded(s))): return []
     len(TOPS) > 200 and TOPS.clear(); TOPS[h] = [k, s.pid, 0, 0]; offset(h, s, k, secs)
     if s.kind != 'menu' and ('state-changed:showing',) not in TOLD and kit(h) == 'Qt': told_by('state-changed:showing')
     return [k]

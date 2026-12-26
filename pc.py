@@ -4058,16 +4058,23 @@ def dragged(app, points):  # drag APP X,Y X,Y ..  drag APP FROM TO [ctrl]  drag 
 def hovered(app, name, secs='1.2'):  # rests with the pointer on something, as for its explanation or a menu that opens by itself. What came up
     by_own('pc hover')
     w, q, _ = place_of(app, name); H.front(w['hwnd']); had = {h for h in E._handles() if H.U.IsWindowVisible(h)}; r = (max(q[0] - 200, 0), max(q[1] - 100, 0), 400, 260); p_ = H.C.wintypes.POINT(); H.U.GetCursorPos(H.C.byref(p_))
-    if abs(p_.x - q[0]) < 90 and abs(p_.y - q[1]) < 60: b = w['bounds']; H.glide(int(b['x'] + b['width'] / 2 + (220 if q[0] < b['x'] + b['width'] / 2 else -220)), int(b['y'] + 12), .1); time.sleep(.12); had |= {h for h in E._handles() if H.U.IsWindowVisible(h)}  # it was there already: only what is come upon explains itself
-    was = H.region(*r); H.glide(*q); H.here(w['hwnd'], *q); end = time.time() + float(secs); says = ''
+    if abs(p_.x - q[0]) < 90 and abs(p_.y - q[1]) < 60:
+        b = w['bounds']; old = {*E.hints(w['pid'])}; H.glide(int(b['x'] + b['width'] / 2 + (220 if q[0] < b['x'] + b['width'] / 2 else -220)), int(b['y'] + 12), .1); time.sleep(.12); end = time.time() + .8  # it was there already: only what is come upon explains itself
+        while old & {*E.hints(w['pid'])} and time.time() < end: nap(.03, True)  # the next explanation is often the same window once more
+        old and time.sleep(.5)  # GTK does not show it again right away
+        had = {h for h in E._handles() if H.U.IsWindowVisible(h)}
+    was = H.region(*r); H.glide(*q); H.here(w['hwnd'], *q); end = time.time() + float(secs); says = ''; came = {}
     while time.time() < end and not says:
         nap(.05, True)
         for h in [h for h in E._handles() if h not in had and H.U.IsWindowVisible(h) and H.cls(h) not in ('pc pointer', 'SysShadow')]:
             try: n_ = sorted({re.sub(r'\s+', ' ', str(c['name'])).strip() for c in E.tree(h) if c.get('name')}, key=len, reverse=True); says = says or ' '.join(x for i, x in enumerate(n_) if not any(x in y for y in n_[:i])) or H.title(h)
             except Fail: pass
-            if not says and min(H.frame(h)[2:]) > 8:
+            if not says and min(H.frame(h)[2:]) > 8 and time.time() - came.setdefault(h, time.time()) > .15:  # it is there before it has been drawn
                 from PIL import Image
-                x, y, b, t = H.frame(h); says = ' '.join(v['name'] for v in words(Image.frombuffer('RGB', (b, t), H.region(x, y, b, t), 'raw', 'BGRX', 0, 1)) if not v.get('part'))
+                x, y, b, t = H.frame(h); raw = None
+                try: b, t, raw = (b, t, None) if WIN else H.picture(h)  # not what lies behind its edges
+                except Fail: pass
+                says = ' '.join(v['name'] for v in words(Image.frombuffer('RGB', (b, t), raw or H.region(x, y, b, t), 'raw', 'BGRX', 0, 1)) if not v.get('part'))
     if says and (e := map_of(key_of(w))).get('items') is not None and (k := re.search(r'\(((?:Ctrl|Shift|Alt|F\d)[^)]*)\)', says)) and not re.fullmatch(POINT, name):  # it says which keys do the same
         import pc_learn as N
         if (c := N.combo(k[1])) and (x := e['items'].get(clean(name))) and not x[3]: mapped(key_of(w), lambda e: e['items'].get(clean(name), x).__setitem__(3, c))

@@ -1221,4 +1221,15 @@ if not pc.WIN:
     full_ = opens_(Window('settings', '', *(Control('button', f'Page {i}', 20 * i) for i in range(1, 8)))); bare_ = opens_(Window('viewer', '', Control('button', 'Stop', 20)))
     pc.target, H.start, H.born, pc.leaving, H.kin, pc.framed = kept_; check('a window without a name is ready as soon as there is something to work with in it, and else it is given a moment', (full_[0], full_[1] < .6, bare_[0], bare_[1] > 1.1), ('op', True, 'op', True)); print(f'     ({full_[1]:.2f} and {bare_[1]:.2f} s)')
 
+import threading  # a page was chosen in a window that has been open for long, and the busy program goes back to the one it had before
+def pages(back):
+    ones = [Control('option', n, 40 + 30 * i) for i, n in enumerate(('Look', 'Desk'))]; hide = Control('checkbox', 'Hide the bar', 200); hide.gone = True; on = ['Look']; w = Window('settings.exe', 'Settings', *ones, hide); reset(w); pc.PICKED.clear(); left = [back]
+    def choose(n):
+        on[0] = n; hide.gone = n != 'Desk'
+        if n == 'Desk' and left[0]: left[0] = 0; threading.Timer(.25, lambda: choose('Look')).start()
+    for c in ones: c.on = lambda n=c.name: choose(n); c.node = lambda c=c, n=c.node: {**n(), 'states': ['selected'] if on[0] == c.name else []}
+    step('click', 'settings', 'Desk'); time.sleep(.35); return on
+had_ = H.LAST[0]; on = pages(1); r = step('click', 'settings', 'Hide the bar', secs=4); check('a page that the program has left again by itself is chosen once more', (on[0], presses()), ('Desk', ['Desk', 'Desk', 'Hide the bar']))
+on = pages(1); H.LAST[0] = time.time(); r = step('click', 'settings', 'Hide the bar', secs=1.5); check('.. but not when something else was done since', (on[0], presses(), r.startswith('STOP')), ('Look', ['Desk'], True)); H.LAST[0] = had_
+
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))

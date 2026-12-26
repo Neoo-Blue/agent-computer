@@ -33,8 +33,9 @@ def windows():
         out.append({'id': f'w-{s.h}', 'app_name': s.app, 'title': s.title, 'pid': s.pid, 'bounds': _box(s.box), 'is_focused': s.h == front, 'visible': True, 'minimized': s.small, 'accessible': True, 'hwnd': s.h, 'cls': H.cls(s.h)})
     return sorted(out, key=lambda w: not w['is_focused'])
 def drawn_in(h): return [list(_walk([e], h, 60, time.monotonic() + .6)) for e in getattr(S, 'inner', lambda h: [])(h)]  # what stands in the dialogs that are drawn into this window
-def popups(pid): return [s.h for s in S.stack() if s.kind == 'menu' and s.pid == pid and not (hasattr(S, 'mute') and S.mute(s.h))]  # open menus and drop-down lists of a process, the topmost first
-def hints(pid): return [s.h for s in S.stack() if s.kind == 'hint' and s.pid == pid]  # the little explanations that come up under the pointer
+def _hint(s): return s.kind == 'hint' or s.kind == 'menu' and hasattr(S, 'mute') and S.mute(s.h)
+def popups(pid): return [s.h for s in S.stack() if s.kind == 'menu' and s.pid == pid and not _hint(s)]  # open menus and drop-down lists of a process, the topmost first
+def hints(pid): return [s.h for s in S.stack() if s.pid == pid and _hint(s)]  # the little explanations that come up under the pointer
 def _belongs(k, h):  # was the window K called up by the window H?
     for _ in range(5):
         if not k or k == h: return bool(k)

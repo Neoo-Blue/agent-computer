@@ -19,4 +19,4 @@ kded6 > /tmp/kded.txt 2>&1 &
 sleep .5; plasmashell > /tmp/plasma.txt 2>&1 &
 sleep 5; ps -u mo -o pid,rss,etime,args | cut -c1-110
 E
-chown -R mo:mo /home/mo; (setsid nohup runuser -u mo -- bash /home/mo/start.sh > /tmp/start.txt 2>&1 < /dev/null &); sleep 9; cat /tmp/start.txt; tail -5 /tmp/kwin.txt; tail -3 /tmp/plasma.txt
+chown -R mo:mo /home/mo; (setsid nohup runuser -u mo -- env -u SUDO_UID -u SUDO_GID -u SUDO_USER -u SUDO_COMMAND bash /home/mo/start.sh > /tmp/start.txt 2>&1 < /dev/null &); for i in $(seq 60); do grep -q PID /tmp/start.txt && break; sleep .5; done; sleep 3; cat /tmp/start.txt; tail -5 /tmp/kwin.txt; tail -3 /tmp/plasma.txt

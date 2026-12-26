@@ -3,12 +3,21 @@ name: kde
 on: { push: { branches: ["kde-try**"] }, workflow_dispatch: {} }
 jobs:
   plasma:
-    strategy: { fail-fast: false, matrix: { on: [ubuntu-26.04] } }
-    runs-on: "${{ matrix.on }}"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: window, run: "basics controls mouse keys drops windows system", apt: "" }
+          - { part: files, run: "basics files pages", apt: "" }
+          - { part: jobs, run: "jobs Kate Gnumeric Inkscape", apt: "inkscape" }
+          - { part: jobs2, run: "jobs GIMP Audacity Geany", apt: "gimp audacity geany" }
+          - { part: saves, run: "saves gimp inkscape gnumeric kate mousepad okular", apt: "gimp inkscape" }
+    name: "${{ matrix.part }}"
+    runs-on: ubuntu-26.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
-      - run: bash try-kde.sh
+      - run: bash try-kde.sh "${{ matrix.run }}" "${{ matrix.apt }}"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "pics-${{ matrix.on }}", path: /tmp/pics, if-no-files-found: ignore }
+        with: { name: "pics-${{ matrix.part }}", path: /tmp/pics, if-no-files-found: ignore }
