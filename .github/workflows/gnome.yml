@@ -7,7 +7,7 @@ jobs:
       fail-fast: false
       matrix:
         system: ["26.04"]
-        part: [portal2]
+        part: [over1, over2, over3, over4]
     name: "${{ matrix.system }} ${{ matrix.part }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 30
