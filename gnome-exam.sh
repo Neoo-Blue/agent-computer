@@ -3,6 +3,7 @@ case $1 in
 basics) for p in controls mouse keys drops windows files crowd pages system; do echo "== $p"; timeout 240 $PY /src/test/basics.py $p 2>&1 | cut -c1-700; done;;
 jobs) timeout 900 $PY /src/test/jobs.py kate gnumeric inkscape audacity gimp 2>&1 | cut -c1-900;;
 tips) for p in gnome-text-editor gnumeric inkscape gimp nautilus kate; do timeout 100 $PY /src/tipsall.py /src $p 4 2>&1 | cut -c1-420; done;;
+tools) for p in gimp inkscape gnumeric gnome-text-editor; do timeout 100 $PY /src/tools2.py /src $p 2>&1 | grep -v onnxruntime | cut -c1-420; done; pc sleep; for x in "gimp|draw a round badge with a word on it" "inkscape|draw a round badge with a word on it"; do a="${x%%|*}"; echo "######## $a"; rm -f ~/.pc/maps/$a.json; timeout 90 pc study $a "${x#*|}" 2>&1 | cut -c1-1500; done;;
 again) timeout 400 $PY /src/gnagain.py 24 2>&1 | cut -c1-420;;
 againbusy) timeout 400 $PY /src/gnagain.py 24 busy 2>&1 | cut -c1-420;;
 crowds) for i in 1 2 3 4 5 6 7 8; do timeout 200 $PY /src/test/basics.py crowd 2>&1 | grep -a "BAD\|list view\|wrong\|all right" | cut -c1-900; done;;
