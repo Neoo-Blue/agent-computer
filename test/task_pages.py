@@ -38,6 +38,11 @@ if(n-begun>next){{items.push({{x:W,h:28+rnd()*30,w:20+rnd()*20}});next=n-begun+1
 items=items.filter(i=>{{if(i.x<154&&i.x+i.w>120&&y<i.h){{bad++;return false}}if(i.x+i.w<100){{good++;return false}}return true}});
 for(const i of items)box(i.x,H-90-i.h,i.w,i.h,'{it}');box(120,H-140-y,34,50,'{me}');say('Score '+good+'   Hits '+bad,20,36);requestAnimationFrame(step)}}requestAnimationFrame(step)</script>'''
 
+def report(seed):
+    """A long report. Somewhere in it stands what is asked for, beside much that sounds alike. (page, answers)"""
+    r = random.Random(seed); things = ['the toll house', 'the north pier', 'the old crane', 'the ferry', 'the boat shed', 'the railing', 'the lamp posts', 'the keeper\u2019s garden', 'the east stairs', 'the workshop']; r.shuffle(things); facts = {t: (r.randint(1861, 1968), r.randrange(300, 9800, 50)) for t in things}; fill = ['The river was high that spring and the work stood still for weeks.', 'Nobody had counted the planks before, and the first list was wrong.', 'Letters from that time speak of fog, of late boats and of good bread.', 'The council met eleven times and agreed on nothing but the colour.', 'A photograph shows nine men, a dog and a great many ropes.', 'What was left over was used for the fence behind the school.', 'The minutes of the meeting are lost, but a copy lies in the archive.', 'In the end the smith did it in two days and asked for little.']
+    parts = [f'<h2>{t[4:].capitalize()}</h2><p>' + ' '.join(r.choices(fill, k=5)) + f' In {y} {t} was sold for {p} crowns.' + ' ' + ' '.join(r.choices(fill, k=5)) + '</p><p>' + ' '.join(r.choices(fill, k=9)) + '</p>' for t, (y, p) in facts.items()]
+    return STYLE + '<title>The bridge at Holm</title><h1>The bridge at Holm</h1><p>' + ' '.join(fill) + '</p>' + ''.join(parts), {t: v for t, v in facts.items()}
 def hit(seed):
     """Things come up somewhere and are gone again after a moment. They have to be clicked, but not the ones of the other colour."""
     r = random.Random(seed); a, b = r.sample(['#ffcc22', '#33ddaa', '#ff5566', '#66aaff', '#dd77ff'], 2)

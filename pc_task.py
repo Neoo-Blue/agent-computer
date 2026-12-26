@@ -72,14 +72,15 @@ class Stop(Exception):
 
 def plain(t): return re.sub(r'\s+', ' ', (t or '').replace('\u00a0', ' ').replace('\u2026', '...').replace('\u2019', "'").replace('\u2018', "'").replace('\u201c', '"').replace('\u201d', '"').replace('&', '')).strip(' :\uff1a*').casefold()
 NO = re.compile(r"\b(don't|do not|not|never|without|nicht|ohne|pas|sans|не|без)\b|^(no|non|não|sin)\s|不|しない|안 함")   # "Save" does not stand in "Don't save"
-def alike(want, there):
-    """How well a name fits: 3 the same, 2 the same but for dots, colons, a letter or a shortcut behind it, 1 it stands in it as whole words, 0 not at all."""
+def alike(want, there, written=False):
+    """How well a name fits: 3 the same, 2 the same but for dots, colons, a letter or a shortcut behind it, 1 it stands in it as whole words, 0 not at all. WRITTEN: it is no name but a text that somebody has written,
+    in which a "not" turns nothing round."""
     a, b = plain(want), plain(there)
     if not a or not b: return 0
     if a == b: return 3
     bare = lambda t: t.rstrip('. ')
     if bare(a) in (bare(b), bare(re.split(r'\t|\s{2,}|\s\(?(?:ctrl|alt|shift|cmd|strg)\+', b)[0]), bare(re.sub(r'\s?\(\w\)(?=[. ]*$)', '', b))): return 2
-    if NO.search(b) and not NO.search(a) and len(b) < 40: return 0
+    if NO.search(b) and not NO.search(a) and len(b) < 40 and not written: return 0
     return 1 if re.search((r'(?<!\w)' if re.match(r'\w', a) else '') + re.escape(a) + (r'(?![^\W\d])' if a[-1].isalpha() else r'(?!\w)' if a[-1].isdigit() else ''), b) or re.search('[\u2e80-\u9fff\uac00-\ud7af]', a) and a in b else 0   # Chinese, Japanese and Korean have no gaps between their words. "Document" is there in "Document1" and ".csv" in "a.csv", but "Doc" is not
 
 def flat(t): return ' '.join((t or '').split())
@@ -194,7 +195,7 @@ class Task:
             here = [w for w in s.windows if alike(m.text, w.title) and w.kind != 'note']; return not any(w.kind == 'dialog' or w is s.front for w in here) if m.no else bool(here) and s.front in here
         if m.kind == 'file': f = s.w.file(m.text); return f is None if m.no else f is not None and f != was['files'].get(m.text)
         if m.kind in ('change', 'stir'): return s.w.changed(s.front, was['look']) != m.no
-        if m.kind == 'words': return (any(alike(m.text, x.name) or alike(m.text, x.value) for x in s.things) or bool(s.front and alike(m.text, s.front.title))) != m.no
+        if m.kind == 'words': return (any(alike(m.text, x.name) or alike(m.text, x.value, x.role in ('field', 'document', 'cell')) for x in s.things) or bool(s.front and alike(m.text, s.front.title))) != m.no
         x = s.find(m.on)
         if m.on.nth: x = sorted([t for t in x if (t.on is not None if m.kind in ('on', 'off') else t.role != 'text')], key=lambda t: (t.box[1] // 8, t.box[0]))[m.on.nth - 1:m.on.nth]   # the second one of that name, and not any of them
         if m.kind == 'cursor': return any(t.cursor for t in x) != m.no
