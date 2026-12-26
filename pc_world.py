@@ -28,7 +28,7 @@ class World(Asks):
     cut = False        # was there no time to tell all that is in it?
     bar = None         # [the part of the window that was clicked, or that had the keyboard when a key was pressed; the part that has had it since; does a text cursor stand there?; was it a click?]
     def __init__(s, P, job=''):
-        s.P, s.E, s.H = P, P.E, P.H; s.job = job; s.raw = {}; s.pics = {}; s.load = {}; s.naps = {}; s.seen = None; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.boxes = {}; s.cost = {}; s.born = {}; s.sought = {}; s.legible = set(); s.play = {}; s.due = {}; s.reel = None; s.read_ = {}; s.titled = {}
+        s.P, s.E, s.H = P, P.E, P.H; s.job = job; s.raw = {}; s.pics = {}; s.load = {}; s.naps = {}; s.seen = None; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.boxes = {}; s.cost = {}; s.born = {}; s.sought = {}; s.legible = set(); s.play = {}; s.due = {}; s.reel = None; s.read_ = {}; s.titled = {}; s.tip = None
         s.H.EYE[1] = max(s.H.EYE[1], 9); s.H.hear(lambda: s.on[0] or any(j.alive for j in P.GOING)); s.before = {w['id'] for w in P.windows()}; s.work = {}; s.heard = time.monotonic(); s.went_on = True
     def now(s): return time.perf_counter()
     def nap(s, secs):
@@ -113,6 +113,9 @@ class World(Asks):
         for h in pops[:3]:
             try: out += [s.thing(n, True) for n in s.P.labelled(s.E.tree(h, secs=1.0), 'menu') if n['role'] in ROLES and (n.get('name') or n['role'] != 'menu') and 'offscreen' not in (n.get('states') or [])]
             except (s.E.Eyes, s.P.Fail): pass
+        for h in [] if os.name == 'nt' else s.E.hints(r['pid'])[:1]:   # the little explanation of a program that draws with Qt, or of a Mac: it tells its words itself
+            try: out += [Thing('text', n['name'][:200], box=(*(int(n['bounds'][k]) for k in ('x', 'y', 'width', 'height')),)) for n in s.E.tree(h, secs=.3) if n.get('name')]
+            except (s.E.Eyes, s.P.Fail): pass
         at = time.perf_counter()
         s.cut = False
         try: t = s.P.tree(r) if secs is None else s.P.labelled(raw_ := s.E.tree(r['hwnd'], secs=secs), None); s.cut = secs is not None and getattr(raw_, 'cut', None) == 'time'
@@ -131,6 +134,7 @@ class World(Asks):
                 a = out[-1]; now = n.get('name') or ''; a.bits = (a.bits or [(a.name, a.box)]) + [(q.name, q.box)]; a.name = (a.name + (' ' if gap > .2 * q.box[3] or raw[-1:].isspace() or now[:1].isspace() else '') + q.name)[:200]; a.box = (a.box[0], min(a.box[1], q.box[1]), q.box[0] + q.box[2] - a.box[0], max(a.box[3], q.box[3])); a.ref = None; raw = now; continue
             if q.role != 'text' and q.name and q.role != 'document': holds = q
             raw = n.get('name') or ''; out.append(q)
+        if s.tip and s.tip[2] and max(abs(p - q) for p, q in zip(s.tip, s.H.S.pointer())) < 4: out.append(Thing('text', s.tip[2][:200], box=(*s.tip[:2], 1, 1)))   # the pointer still lies there
         if words: out += s.written(w, out, words if isinstance(words, str) and w.kind != 'dialog' else None)
         return out
     def quick(s, w, name):
@@ -388,12 +392,15 @@ class World(Asks):
         r = s.raw[s.home]; w = s.home_(); more = {'double': {'count': 2}, 'right': {'button': 'right'}}.get(how, {})
         if x.role == 'place' or not x.ref or not x.ref.get('ref_id'):   # mere words, a picture: nothing the program could be asked to press, but the mouse can
             X, Y = s.place(w, x.box) if x.role == 'place' else s.mid(x)
-            if how == 'hover': s.H.front(r['hwnd']); return s.H.glide(X, Y)
+            if how == 'hover': return s.rests(r, X, Y)
             s.E.PRESSED[:] = ['']; s.H.click(r['hwnd'], X, Y, more.get('button', 'left'), more.get('count', 1), (), True)
-        elif how == 'hover': s.H.front(r['hwnd']); return s.H.glide(*s.mid(x))
+        elif how == 'hover': return s.rests(r, *s.mid(x), x.ref)
         else: s.P.own_press(how, r, x.ref, more)
         if how != 'right': s.yes = None   # it was pressed: the yes is used up
         s.filled = None; x = s.H.pointer() if how in ('click', 'double') else None; s.bar = x and [s.H.child(*x), None, False, True]
+    def rests(s, r, x, y, ref=None):
+        """The pointer lies still on something. What that says of itself its program tells at once (Linux, Mac): nobody has to wait for the little window that comes up, nor to read it from the screen."""
+        s.H.front(r['hwnd']); s.H.glide(x, y); n = None if os.name == 'nt' else ref or s.E.at(x, y); s.tip = (x, y, s.E.explains(n['ref_id'])) if n and n.get('ref_id') else None
     def mid(s, x):
         """Where a hand takes it. A row of a list where its name stands: whoever pulls at the empty part behind it draws a frame and takes nothing."""
         b = x.box; p = b[0] + int(min(b[2] / 2, 1.7 * b[3]) if x.role in ('item', 'row') and b[2] > 8 * b[3] else b[2] / 2), b[1] + b[3] // 2
