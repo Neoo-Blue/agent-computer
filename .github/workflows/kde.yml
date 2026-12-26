@@ -2,10 +2,10 @@ name: kde
 # KDE Plasma on Wayland, with a graphics device that is made of software: pc's pictures come from KWin's OpenGL
 on: { push: { branches: ["kde-try**"] }, workflow_dispatch: {} }
 jobs:
-  probe:
-    strategy: { fail-fast: false, matrix: { on: [ubuntu-26.04, ubuntu-24.04] } }
+  plasma:
+    strategy: { fail-fast: false, matrix: { on: [ubuntu-26.04] } }
     runs-on: "${{ matrix.on }}"
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
       - run: bash try-kde.sh
