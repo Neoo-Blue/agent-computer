@@ -494,7 +494,7 @@ class World(Asks):
             s.put = g and (g['role'], g.get('name'))
             s.typed_ += v
             slow = s.H.cls(s.H.focus().focus or h).lower().startswith(s.H.SLOW)   # some look a sign up only when the next one may already lie in its place: they get them one by one
-            if len(v) > (120 if slow else 300):
+            if len(v) > (120 if slow else 300) or getattr(s.H, 'corrects', bool)():   # a Mac makes A new one of a new one, but only where it is typed
                 ref = g and g.get('ref_id'); bare = lambda t: re.sub(r'\s+', '', t or '')
                 if s.H.paste(h, v, (lambda: bare(v)[-80:] in bare(s.E.text_of(ref))) if ref and s.E.text_of(ref) is not None else None): continue
             s.signs(h, v)

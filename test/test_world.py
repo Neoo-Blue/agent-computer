@@ -175,7 +175,7 @@ for busy9 in (False, True):
     while time.perf_counter() - t8 < .5: w.nap(.03)
     on9[0] = True; t9 = t9 if busy9 else time.perf_counter()
     for _ in range(7): w.nap(.03)
-    check(f'a program that was {"at work before it was read is so since then" if busy9 else "at rest before it was read has only just begun"}', (w.labours(page) > .9) if busy9 else (w.labours(page) < .45), w.labours(page))
+    check(f'a program that was {"at work before it was read is so since then" if busy9 else "at rest before it was read has only just begun"}', (w.labours(page) > .9) if busy9 else (w.labours(page) < time.perf_counter() - t9 + .2), w.labours(page))   # measured against the time that has really passed: a slow computer sleeps longer than it was told
 
 # "Open .. in Microsoft Edge": the address was opened in the usual browser before the model had said a word, and the job was done there
 class Registry:
@@ -327,6 +327,7 @@ d9, e9 = hands9(9, name='Size:'); check('and so does the next cell of a table', 
 w = world(P=N(Fail=Fail, hides=lambda *a: None, a_terminal=lambda r: False, latin_off=lambda: None, takes_place=lambda r, n, had, text: had == 'list.txt' and text[0] == '/' and w.P.LAST_KEY[1] != 'end'), E=N(Eyes=Fail, PRESSED=[''], focused=lambda *a: dict(pid=9, ref_id=1, role='textfield', name='Name:', value='list.txt')), person=lambda: None, sure=lambda *a: None, still_in=lambda: False, filled=None, typed_='', signs=lambda h, text: did.append(text),
     H=N(focus=lambda: N(focus=1), cls=lambda h: '', SLOW=('x',), taken=lambda *a: None, front=lambda h: h, belongs=lambda *a: True, listen=lambda: None, settle=lambda *a: None, press=lambda h, k, *a: did.append(k) or True))
 did.clear(); w.type([('text', '/home/new.txt'), ('key', 'enter')]); w.type([('text', 'milk')]); w.type([('key', 'end'), ('text', '/a')]); w.type([('text', '/b')]); check('a path takes the place of the name that is proposed, all of it. Not a plain word, and nothing behind a key that puts the cursor somewhere', did == ['ctrl+a', '/home/new.txt', 'return', 'milk', 'end', '/a', '/b'], did)
+w.H.corrects, w.H.paste, w.E.text_of = lambda: True, lambda h, v, arrived: did.append('pasted: ' + v) or True, lambda *a: None; did.clear(); w.type([('text', 'a new one')]); check('where the system corrects what is typed it is pasted, however short it is: TextEdit made A new one of it', did == ['pasted: a new one'], did)
 
 if os.name != 'nt':
     # GNOME shows all windows small after signing in, a window of its own shell in front of them: a job began in there, and its first click only closed it
