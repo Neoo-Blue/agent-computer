@@ -417,7 +417,9 @@ def hits(ref_id, x, y, wait=.4):
         if not f: return None
         if climbs(f, e, 9) or climbs(e, f, 5): return True
         if new:  # GTK 4 tells of what lies around the whole list, and at times of another entry than the one that is there: that says nothing. Something small apart from it does, such as the note about the last move that GNOME's Files lays over its entries, as large as one of them
-            a, b = (S.box(k, S.shift(h)) for k in (f, e)); return False if a and b and a[0] <= x < a[0] + a[2] and a[1] <= y < a[1] + a[3] and not (a[0] <= b[0] and a[1] <= b[1] and a[0] + a[2] >= b[0] + b[2] and a[1] + a[3] >= b[1] + b[3]) else None
+            a, b = (S.box(k, S.shift(h)) for k in (f, e))
+            if not a or not b or a[0] <= b[0] and a[1] <= b[1] and a[0] + a[2] >= b[0] + b[2] and a[1] + a[3] >= b[1] + b[3]: return None
+            m = 20 if a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3] else 0; return False if a[0] - m <= x < a[0] + a[2] + m and a[1] - m <= y < a[1] + a[3] + m else None  # since 4.2 a box is told without the margins in it, up to 19 points. Another entry never lies over this one
         a, b = S.box(f), S.box(e)
         if not a or not b: return None
         both = max(min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]), 0) * max(min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]), 0); return b[2] * b[3] > 0 and both > .6 * b[2] * b[3] and a[2] * a[3] < 2.5 * b[2] * b[3]

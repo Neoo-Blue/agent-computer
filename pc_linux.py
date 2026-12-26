@@ -1164,6 +1164,7 @@ def at(x, y, h, raw=False):  # the innermost control at a point of this window. 
         if last and role and role[0] in (32, 56) and of_qt(e) and (b := box(e, shift(h))) and not (b[0] <= x < b[0] + b[2] and b[1] <= y < b[1] + b[3]): return None  # Dolphin forgets where its list begins, and names another file than the one that lies there
         k = tuple(r[0]) if r and r[0][1] != NONE else None
         if not k or k == e or k in seen: k = paged(e, x, y, o) if role and role[0] == 38 else None
+        if raw and (not k or k in seen) and gtk4(e) and ghost(e) and (p := parent(e)) and ask([(*p, ACC, 'GetRole', '', ())])[0] in ([43], [62]): return None if ghost(p) else p  # a button does not count the picture on it among its children
         if not k or k in seen: return None if gtk4(e) and (not raw and (not last or role and role[0] in (39, 99)) or ghost(e)) else e  # GTK 4 has no name for many a part of it, a picture on a button, and since 4.2 it names no more than the group around everything: nobody can tell then
         seen.add(k); heirs(e, [k]); last, e = e, k
 def in_table(e, b, off, secs):  # the cells of a big table between the first and the last one that can be seen
