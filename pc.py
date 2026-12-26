@@ -1343,7 +1343,7 @@ def fold_back(w, open_=True):  # a menu that GTK 3 unfolds inside the window sta
 def into(w, f):  # gives the cursor to a control. GTK 4 takes that from nobody outside: a text is clicked there, and its cursor put back to where it stood
     try: E.act(f['ref_id'], 'focus'); return
     except Fail: at = E.caret(f['ref_id']) if hasattr(E, 'caret') and f['role'] in FIELDS else None
-    if at is not None: own_press('click', w, f, {}); H.settle(.05, .4); E.caret(f['ref_id'], at)
+    if at is not None and H.is_front(w['hwnd']): own_press('click', w, f, {}); H.settle(.05, .4); E.caret(f['ref_id'], at)  # else a window has come up meanwhile, which would get that click
 def sheet(w, t=None):  # the one large text that a window is there for
     o = w['bounds']; c = [x for x in (tree(w) if t is None else t) if x['role'] in ('textfield', 'textarea') and x.get('ref_id') and x['bounds']['width'] and 'offscreen' not in x['states']]
     return c[0] if len(c) == 1 and not {'readonly', 'disabled'} & set(c[0]['states']) and c[0]['bounds']['width'] * c[0]['bounds']['height'] > .4 * o['width'] * o['height'] else None
@@ -4416,11 +4416,11 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
                         if WIN and v['id'] in had or not any(u['id'] == v['id'] for u in windows()): break
                         all_shut(v); H.press(v['hwnd'], 'escape'); H.settle(.05, .6)
                     return why
-                begun = True
-                if page or V.folder_for(cs, q[1]):
+                begun = True; gtk = not WIN and getattr(H.S, 'kit', lambda h: '')(v['hwnd']) == 'GTK'  # GTK 4 unfolds under the field what else is in that folder, and what the pointer happens to lie on is marked there: return would put that name before ours. Its button, pressed without the mouse, does not ask that list
+                if page or gtk or V.folder_for(cs, q[1]):
                     v = top(); t2 = time.time()
                     while (go_ := V.asks(v['title'], controls(v), True))[0] not in ('press', 'over') and time.time() < t2 + 1.5: nap(.05)  # its button comes on a moment after the name
-                    if go_[0] == 'press': own_press('click', v, go_[1], {})
+                    if go_[0] == 'press': E.act(go_[1]['ref_id'], 'press') if gtk else own_press('click', v, go_[1], {})
                     elif go_[0] != 'over': take('key', [v['id'], 'return'], 3)
                 else: take('key', [v['id'], 'return'], 3)
             elif q[0] == 'over' and not was and not own.get(str(f)): raise Fail(f'{app} asks: {v["title"]}: another file would be written over. Look at it', sent=True)
