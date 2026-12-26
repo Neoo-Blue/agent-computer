@@ -1042,7 +1042,7 @@ def all_in(e, secs=1.0): return [k for k in get(e, 'AXChildren') or [] if isinst
 def first_words(e, deep=4):  # of a row: what stands in its first cell that says anything
     role, value, title, kids = several(e, ('AXRole', 'AXValue', 'AXTitle', 'AXChildren')) or (None,) * 4
     return role in ('AXStaticText', 'AXTextField') and tidy(value) or tidy(title) or next((t for k in (kids or ())[:6] if deep and (t := first_words(k, deep - 1))), '')
-def named_in(e, secs=1.5, most=6000):  # [(element, its name)]: all that lies in a long list, seen or not
+def named_in(e, secs=1.5, most=6000, want=''):  # [(element, its name)]: all that lies in a long list, seen or not
     end = time.monotonic() + secs; out = []
     for k in (get(e, 'AXRows') or all_in(e))[:most]:
         if time.monotonic() > end: break

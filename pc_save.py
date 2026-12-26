@@ -65,6 +65,8 @@ def field_for(items, title=''):
 FOLDER = re.compile(r'\b(folder|directory|location|path|save in|ordner|verzeichnis|dossier|carpeta|cartella|pasta|map)\b|\u6587\u4ef6\u5939|\u76ee\u5f55|\u4f4d\u7f6e|\u8cc7\u6599\u593e|\u30d5\u30a9\u30eb\u30c0', re.I)
 def folder_for(items, field):  # a field of its own for the folder, with a whole path in it: then the name alone goes into the other one. Audacity 3
     return next((c for c in items if c is not field and c['role'] in ('textfield', 'combobox') and not {'disabled', 'readonly'} & set(c.get('states') or []) and FOLDER.search(bare(c.get('name'))) and re.match(r'(/|~|[a-z]:[\\/]|\\\\)', str(c.get('value') or ''), re.I)), None)
+def went_in(shows, path, name, stem):  # is it this file that the field names now? The name alone does as well, also without its ending. But GTK itself puts a name into that field once it has read the folder, and then the path stands behind that one: notes.txt/home/ann/plan.pdf
+    return shows.endswith((name, stem)) and (shows == path or not shows.endswith(path))
 def only_writes(items, field):  # no list of kinds, and a name of the program's own kind stands there, Diagram1.dia: whatever ending is typed, that is what it writes. A text is a text under every name, and what is exported goes by the ending
     m = re.search(r'\w\.(\w{2,9})$', str(field.get('value') or '')); x = m[1].lower() if m else ''
     return '' if x in MADE | PLAIN or any(list_of_kinds(c) and not only_sifts(c) for c in items) else x

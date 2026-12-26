@@ -88,6 +88,7 @@ check('in the windows of Windows: neither the heading of the column "Type" nor t
 f_ = lambda r, n, v='', *s: {'role': r, 'name': n, 'value': v, 'states': list(s)}
 name_ = f_('textfield', 'File Name:', 'untitled.wav'); folder_ = f_('textfield', 'Folder:', '/home/ann/Music')
 check('a field of its own for the folder: only one that can be written in, and holds a whole path', [V.folder_for(x, name_) is folder_ for x in ([name_, folder_], [name_, f_('textfield', 'Folder:', '/home/ann', 'readonly')], [name_, f_('combobox', 'Folder:', 'Music')], [name_, f_('textfield', 'Comment', '/home/ann')])] == [True, False, False, False])
+check('the field names this file, and nothing that the window has put before it meanwhile', [V.went_in(x, '/tmp/out/plan.txt', 'plan.txt', 'plan') for x in ('/tmp/out/plan.txt', 'plan.txt', 'plan', 'up.sh/tmp/out/plan.txt', '/home/ann/up.sh/tmp/out/plan.txt', 'untitled.txt')] == [True, True, True, False, False, False])
 rows = [(x.split(' > ')[-1], x.split(' > ')[:-1]) for x in 'File > Save Project > Save Project|File > Save Project > Save Project As...|File > Save Project > Backup Project...|File > Export Audio...|File > Export Other > Export Labels...|File > Export Other > Export MIDI...'.split('|')]
 check('a sound is not saved as a project', [V.ways(rows, e)[0][-1] for e in ('wav', 'mp3', 'ogg')] == ['Export Audio...'] * 3 and not any('Project' in w[-1] for e in ('wav', 'mp3') for w in V.ways(rows, e)), str([V.ways(rows, e) for e in ('wav', 'mp3')]))
 

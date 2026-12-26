@@ -40,6 +40,9 @@ class Desk(G.Bell):  # the bell of pc_gnome, rung by the script in KWin, and the
     def __init__(s):
         s.orders, s.waits, s.free, s.n, s.lock, s.up = [], {}, None, 0, threading.Lock(), threading.Event(); threading.Thread.__init__(s, name='bell', daemon=True); s.rings, s.open = G.RINGS, {}; s.tick = s.board = 0
         s.b = S.Bus(os.environ.get('DBUS_SESSION_BUS_ADDRESS') or f'unix:path={RUN}/bus'); s.late = time.monotonic() + 15; s.start(); ask_ = lambda path, iface, *c: S.session().ask([(KWIN, path, iface, *c)], 3)[0]
+        try: s.move_in(ask_)
+        except OSError: s.b.k.shutdown(socket.SHUT_RDWR); raise  # its line and its thread go with it
+    def move_in(s, ask_):
         for f in RUN.glob('pc-kwin-*.js'):  # what a pc has left there that is not running any more
             if not S.alive(int(f.stem.split('-')[2])): ask_('/Scripting', 'org.kde.kwin.Scripting', 'unloadScript', 's', (f.stem,)); f.unlink(missing_ok=True)
         f = RUN / f'pc-kwin-{os.getpid()}.js'; f.write_text(SCRIPT.replace('NAME', s.b.name)); ask_('/Scripting', 'org.kde.kwin.Scripting', 'unloadScript', 's', (f.stem,)); r = ask_('/Scripting', 'org.kde.kwin.Scripting', 'loadScript', 'ss', (str(f), f.stem))
@@ -81,7 +84,9 @@ class Desk(G.Bell):  # the bell of pc_gnome, rung by the script in KWin, and the
 class Way(threading.Thread):
     def __init__(s):
         super().__init__(name='way', daemon=True); p = os.environ.get('WAYLAND_DISPLAY') or 'wayland-0'; s.k = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); s.k.connect(p if p[0] == '/' else str(RUN / p)); s.n, s.old, s.on, s.has, s.lock, s.no = 1, [], {1: s.own}, {}, threading.RLock(), None
-        s.registry = s.call(1, 1, 'n', on=s.offered); s.start(); s.sync()
+        s.registry = s.call(1, 1, 'n', on=s.offered); s.start()
+        try: s.sync()
+        except OSError: s.end(); raise
     def own(s, op, body, fds):  # of the display: 0 an error, 1 a number that is free again
         if op == 0: s.no = body[12:].rstrip(b'\0').decode('utf-8', 'replace')
         else: n = struct.unpack('<I', body)[0]; s.on.pop(n, None); s.old.append(n)
@@ -128,7 +133,11 @@ class Way(threading.Thread):
 WAY = [None]
 def way():
     with S.ONCE:
-        if not WAY[0]: w = Way(); Hands(w); WAY[0] = w
+        if not WAY[0]:
+            w = Way()
+            try: Hands(w)
+            except OSError: w.end(); raise
+            WAY[0] = w
         return WAY[0]
 class Hands:  # mouse, keys, and what the person does with them
     def __init__(s, w):
@@ -173,8 +182,10 @@ class Board:  # the clipboard. The same words as those of the keeper in pc_linux
     def fetch(s, name, secs=1.0):
         if s.has: return s.things.get(name)
         if name not in s.kinds(): return None
-        r, w = os.pipe(); s.w.call(s.now, 0, 'sh', name, w); os.close(w); out, end = [], time.monotonic() + secs
+        r, w = os.pipe(); out, end = [], time.monotonic() + secs
         try:
+            try: s.w.call(s.now, 0, 'sh', name, w)
+            finally: os.close(w)
             while select.select([r], [], [], max(0, end - time.monotonic()))[0]:
                 if not (d := os.read(r, 1 << 16)): return b''.join(out)
                 out.append(d)
