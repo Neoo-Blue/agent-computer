@@ -79,6 +79,8 @@ class Mind:
             except (OSError, ValueError): s.q.put((time.perf_counter(), 'stop', 'the model has gone'))
     @property
     def busy(s): return s.asked > s.ended
+    @property
+    def more(s): return any(x[1] == 'line' for x in list(s.q.queue))   # lines that nobody has taken yet
     def say(s, text, picture=None):
         """PICTURE: a JPEG. Only one turn at a time, so that every line belongs to the question it answers."""
         if s.busy:

@@ -187,7 +187,9 @@ def slice_():
 def windows(): return {w['id']: w for w in json.loads(subprocess.run([PY, '-c', 'import json,sys;sys.path.insert(0,sys.argv[1]);import pc_eyes as E;print(json.dumps(E.windows()))', str(CODE or HERE.parent)], capture_output=True, encoding='utf-8').stdout or '[]')}
 def shut(had):   # only what has come up since: closed as a person closes it, what is not saved is thrown away
     for i, w in windows().items():
-        if i not in had: subprocess.run([*PC, 'close', i, 'discard'], capture_output=True, timeout=40)
+        if i not in had:
+            r = subprocess.run([*PC, 'close', i, 'discard'], capture_output=True, encoding='utf-8', errors='replace', timeout=40)
+            if i in windows(): print(f'     still open: {i} {w["title"]!r}: {(r.stdout + r.stderr).strip()[:200]}', flush=True)
 def do(sentence):
     t = time.perf_counter()
     if OLD: r = subprocess.run(['claude', '-p', sentence, '--model', 'opus', '--effort', 'low', '--allowedTools', 'Bash(pc *)', 'Skill', '--permission-prompts', 'none', '--no-session-persistence'], capture_output=True, encoding='utf-8', errors='replace', timeout=420, env={k: v for k, v in os.environ.items() if not k.startswith(('CLAUDE', 'ANTHROPIC'))}, stdin=subprocess.DEVNULL)

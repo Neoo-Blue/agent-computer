@@ -23,6 +23,7 @@ def pc(controls, painted=(), title='Window', app='some.exe', owner=0):   # CONTR
     exec(code, g); vars(p).update(g); ask = lambda q, *yes: (p.asked.append(' '.join(q.split())), 'No')[1]; p.ask = g['ask'] = ask; p.NAT = True; p.E, p.H, p.GOING, p.CLAIMED, p.OF, p.LEFT, p.PORT = E, H, [], {}, {}, {}, 0
     vars(p).update(windows=lambda: [w], tree=lambda w: [dict(n) for n in nodes], reads=lambda w, t=None: g['words'](Pic(painted)), labelled=lambda t, q: t, blocks=lambda w: False, main_of=lambda w: w, popups=lambda *a: 0, nap=lambda s: time.sleep(.001), told_by=lambda *a: True, latin_off=none, smaller=none, own_press=do('press'), fill_=do('fill'), chosen=do('pick'), opened=do('open'), start_apps=lambda: [], a_terminal=lambda w: app == 'terminal.exe', PLAYING=[False], OPENED={}, by_sight=do('press'), piece=lambda l, t, b, h: Pic(painted).crop((l, t, l + b, t + h))); return p
 class Mind:
+    more = False
     busy = False
     def __init__(s, lines): s.lines = lines; s.heard = []
     def say(s, text, pic=None): s.heard.append(text); s.out = [('line', l) for l in (s.lines if len(s.heard) == 1 else ['done "x"'])] + [('end', '')]

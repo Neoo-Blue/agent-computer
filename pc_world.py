@@ -14,7 +14,7 @@ ROLES = {'button': 'button', 'menubutton': 'button', 'splitbutton': 'button', 's
 
 class World(Asks):
     def __init__(s, P, job=''):
-        s.P, s.E, s.H = P, P.E, P.H; s.job = job; s.raw = {}; s.pics = {}; s.load = {}; s.naps = {}; s.seen = None; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.boxes = {}; s.play = {}; s.due = {}; s.reel = None; s.read_ = {}
+        s.P, s.E, s.H = P, P.E, P.H; s.job = job; s.raw = {}; s.pics = {}; s.load = {}; s.naps = {}; s.seen = None; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.boxes = {}; s.cost = {}; s.play = {}; s.due = {}; s.reel = None; s.read_ = {}
         s.H.EYE[1] = max(s.H.EYE[1], 9); s.H.hear(lambda: s.on[0] or any(j.alive for j in P.GOING)); s.before = {w['id'] for w in P.windows()}; s.work = {}; s.heard = time.monotonic(); s.went_on = True
     def now(s): return time.perf_counter()
     def nap(s, secs):
@@ -72,15 +72,18 @@ class World(Asks):
     def arrived(s, r):
         """Questions reach a window before the click or the key that still lies in its queue: asked at once, it would tell how it was before, and do nothing of what it was told until it has answered."""
         if time.time() - s.H.LAST[0] < .3: s.H.taken(r['hwnd'], .15)
-    def things(s, w, words=False):
+    def things(s, w, words=False, told=None):
         """All that can be used or read in a window: its controls, those of a menu that hangs open, and with WORDS what stands in its picture and no control tells. WORDS may be what is looked for: then it is read only in
-        the languages that are needed for that."""
+        the languages that are needed for that. TOLD: its controls, when they have only just been read."""
+        if told is not None: return told + s.written(w, told, words if isinstance(words, str) and w.kind != 'dialog' else None)
         r = s.raw[w.id]; out = []; s.arrived(r); pops = [h for h in s.E.popups(r['pid']) if h != r['hwnd']]
         for h in pops[:3]:
             try: out += [s.thing(n, True) for n in s.P.labelled(s.E.tree(h, secs=1.0), 'menu') if n['role'] in ROLES and 'offscreen' not in (n.get('states') or [])]
             except (s.E.Eyes, s.P.Fail): pass
+        at = time.perf_counter()
         try: t = s.P.tree(r)
         except s.P.Fail as e: t = []; w.busy = e.code in ('TIMEOUT', 'APP_UNRESPONSIVE')
+        s.cost[w.id] = time.perf_counter() - at
         X, Y, W_, H_ = w.box; page = max((n for n in t if n['role'] == 'document' and re.match(r'https?://', str(n.get('value') or ''))), key=lambda n: n['bounds']['width'] * n['bounds']['height'], default=None); s.pages[w.id] = re.sub(r'^https?://([^/:?#]+).*$', r'\1', page['value'], flags=re.S) if page else ''
         s.boxes[w.id] = [((int(b['x']), int(b['y']), int(b['width']), int(b['height'])), n.get('name') or '') for n in t if n['role'] == 'dialog' and 'offscreen' not in (n.get('states') or []) and (b := n.get('bounds') or {}).get('width')]
         for n in t:
@@ -249,7 +252,7 @@ class World(Asks):
             if left and n % 3 == (1 if s.went_on else 0): seen = [bare(x) for t in s.things(w) for x in (t.name, t.value) if x]
             left = [t for t in left if not any(same(t, x) for x in seen)]
             if not left: return ''
-            if has is None and s.changed(w, was) and s.painted(r, texts): return ''   # nobody tells what stands there, and no answer will come, however long one waits: but it can be read
+            if (has is None or s.cost.get(w.id, 0) > .3) and s.changed(w, was) and s.painted(r, texts): return ''   # nobody tells what stands there, and no answer will come, however long one waits: but it can be read
             if time.perf_counter() > end or n > 4 and has is None and not seen: break
             s.nap(.02 if n < 3 else .05)
         if s.painted(r, texts): return ''

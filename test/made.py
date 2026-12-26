@@ -32,7 +32,7 @@ class Computer:
     def nap(s, secs): s.pass_(secs)
     def windows(s): s.pass_(.001); return [T.Window(p.id, p.title, p.program, p.kind, (0, 0, 800, 600), None, p.busy) for p in s.panes]
     def pane(s, w): return next((p for p in s.panes if w is not None and p.id == w.id), None)
-    def things(s, w, words=False):
+    def things(s, w, words=False, told=None):
         s.pass_(.12 if words else .03); p = s.pane(w); out = []
         for t in p.things if p else []:
             if t.read and not words: continue
@@ -48,7 +48,7 @@ class Computer:
     def settle(s, w, secs): s.pass_(secs)
     def spoken(s, w, x, y): return x, y
     def named(s, job): return next((n for n in s.programs if f'in {n}' in job), None) if s.knows else None
-    knows = False; touched = 0; secrets = ()
+    knows = False; touched = 0; secrets = (); cost = {}
     def hidden(s): return {x for x in s.secrets if len(x) > 2}
     def reveal(s, w, name): return False
     def start(s, windows): f = windows[0] if windows else None; return f, s.things(f) if f else []
@@ -117,6 +117,8 @@ class Writer:
             if kind == 'end': s.busy = False
             return kind, what
         return None
+    @property
+    def more(s): return any(x[1] == 'line' for x in s.out)
     def cut(s):
         if s.busy: s.cuts += 1; s.out = [x for x in s.out if x[0] <= s.c.t and x[1] == 'line']; s.busy = False
     def close(s): pass
