@@ -190,19 +190,19 @@ These numbers come from other computers than the rest of this page, and nobody s
 |---|---|
 | X11 | Ubuntu 22.04 with the desktop Xfce, on a rented virtual computer with 4 cores, 8 GB and no graphics card |
 | GNOME | Ubuntu 26.04 with GNOME 50 on Wayland, in a container on such a computer, with the desktop's own window for saving as everybody has it. The older GNOME 46 and 42 have [a table of their own](#older-versions-of-gnome) |
-| KDE | Ubuntu 26.04 with KDE Plasma 6.6 on Wayland, on one of GitHub's computers |
-| Mac | GitHub's computers: macOS 15 and 26 with an Apple chip, macOS 15 with an Intel processor. Reading a word from a picture takes 1 to 3.4 s there, and 0.1 to 0.5 s on a real Mac with an M1 |
+| KDE | Ubuntu 26.04 with KDE Plasma 6.6 on Wayland, on one of GitHub's computers. They are not all equally fast: the same six jobs took 5.3 s on average in one round and 7.7 s in the last |
+| Mac | GitHub's computers: macOS 15 and 26 with an Apple chip, macOS 15 with an Intel processor. Reading a word from a picture takes 1 to 3.4 s there, and 0.1 to 0.5 s on a real Mac with an M1. The numbers for macOS 26 are one round older than all others here: for the last one GitHub had no such computer free |
 
 **How far it reaches**
 
 | | X11 | GNOME | KDE | Mac |
 |---|---|---|---|---|
-| The exam of basic skills, without what only Windows has ([test/basics.py](../test/basics.py)) | 66 of 67, in 62 s | 65 of 65, in 86 s | 65 of 65, in 63 s | 67 of 67 on macOS 15 (101 s), on macOS 26 (130 s) and with Intel (176 s) |
-| Files saved in kinds that a person would ask for ([test/saves.py](../test/saves.py)) | 52 of 52 in 20 programs, 2.5 s each | 19 of 19 in 7 programs, 3.1 s each | 15 of 15 in 6 programs, 2.8 s each | not tried |
+| The exam of basic skills, without what only Windows has ([test/basics.py](../test/basics.py)) | 66 of 67, in 68 s | 65 of 65, in 77 s | 65 of 65, in 61 s | 67 of 67 on macOS 15 (101 s), on macOS 26 (130 s) and with Intel (171 s) |
+| Files saved in kinds that a person would ask for ([test/saves.py](../test/saves.py)) | 52 of 52 in 20 programs, 2.6 s each | 19 of 19 in 7 programs, 2.9 s each | 15 of 15 in 6 programs, 2.9 s each | not tried |
 | Work that needs an administrator ([test/admin.py](../test/admin.py)): a disk formatted, a package, a new person, the time zone, a process ended, a file of the system, a printer | 7 of 7, 6.3 s each | not tried | not tried | a process ended in Activity Monitor |
 
 - **X11, the one that is wrong:** the taskbar of Xfce tells nothing about its buttons there. `pc` reads it from the picture.
-- **A folder with 300 files:** a file manager shows some twenty of them, and most tell `pc` only of those. Choosing one by its name takes, as icons and as a list: 0.9 to 1.4 s for both on X11 (Thunar), 0.4 to 0.5 and 0.6 to 0.7 s on GNOME 42, 1.9 to 3.0 and 1.8 to 2.7 s on GNOME 46, 0.7 to 2.4 and 2.3 to 5.3 s on GNOME 50, 0.6 to 0.8 s for both on KDE, 1.9 to 7.5 and 0.7 to 3.0 s on the Macs. Thunar tells of no file at all while it shows icons. There `pc` types the name.
+- **A folder with 300 files:** a file manager shows some twenty of them, and most tell `pc` only of those. Choosing one by its name takes, as icons and as a list: 0.9 to 1.5 s for both on X11 (Thunar), 0.4 to 0.5 and 0.5 to 0.6 s on GNOME 42, 2.4 to 3.7 and 2.3 to 3.7 s on GNOME 46, 0.7 to 2.2 and 1.4 to 3.6 s on GNOME 50, 0.6 to 0.8 s for both on KDE, 2.0 to 4.7 and 1.0 to 2.2 s on the Macs. Thunar tells of no file at all while it shows icons. There `pc` types the name.
 - **Copying with the mouse on macOS 26:** a file dragged with ctrl held was moved now and then instead of copied. The Finder looks at the keys only when it deals with what was dropped, a moment after the mouse was let go. `pc` holds them until then. After that 36 of 36 were right.
 - **The window for saving on GNOME 47 and later:** since then the desktop itself puts it up for every newer program, and it takes no path in the field for the name. `pc` goes to the folder first, as a person does it with ctrl+l. The older numbers for GNOME were taken without that window.
 
@@ -210,18 +210,18 @@ These numbers come from other computers than the rest of this page, and nobody s
 
 | Program | The job | X11 | GNOME | KDE |
 |---|---|---|---|---|
-| GIMP | a picture made, filled and exported | 4.3 s, 552, 5.7 s | 7.0 s, 566, 10.8 s | 6.6 s, 566, 9.3 s |
-| Inkscape | a rectangle drawn with the mouse | 2.3 s, 704, 5.5 s | 4.6 s, 714, 7.6 s | 4.4 s, 713, 8.2 s |
-| Audacity | a tone made and saved as WAV | 5.6 s, 244, 10.9 s | 2.6 s, 246, 5.9 s | 4.0 s, 245, 6.4 s |
-| Gnumeric | a table with a sum | 1.1 s, 212, 2.4 s | 1.3 s, 216, 2.5 s | 1.7 s, 216, 2.4 s |
-| Kate | two lines written and saved | 1.5 s, 265, 1.7 s | 0.7 s, 360, 1.6 s | 0.9 s, 360, 1.9 s |
-| Geany | a word replaced in three lines | 1.2 s, 313, 3.5 s | not tried | 2.0 s, 329, 3.5 s |
-| DB Browser for SQLite | a line added to a database | 1.0 s, 83, 1.0 s | not tried | not tried |
-| Meld | two files made equal | 1.8 s, 34, 1.6 s | not tried | not tried |
+| GIMP | a picture made, filled and exported | 5.7 s, 571, 5.9 s | 7.2 s, 583, 12.0 s | 8.1 s, 583, 13.2 s |
+| Inkscape | a rectangle drawn with the mouse | 2.8 s, 704, 5.7 s | 4.4 s, 714, 6.7 s | 6.7 s, 714, 14.1 s |
+| Audacity | a tone made and saved as WAV | 7.8 s, 244, 10.9 s | 2.7 s, 246, 5.9 s | 4.8 s, 245, 7.0 s |
+| Gnumeric | a table with a sum | 1.2 s, 225, 2.5 s | 1.2 s, 227, 2.6 s | 3.0 s, 227, 3.2 s |
+| Kate | two lines written and saved | 2.5 s, 265, 1.8 s | 0.7 s, 360, 1.5 s | 2.6 s, 360, 3.8 s |
+| Geany | a word replaced in three lines | 1.4 s, 313, 3.7 s | not tried | 4.3 s, 329, 5.0 s |
+| DB Browser for SQLite | a line added to a database | 1.1 s, 83, 1.1 s | not tried | not tried |
+| Meld | two files made equal | 2.3 s, 34, 2.1 s | not tried | not tried |
 | LibreOffice Calc ¹ | a table with a sum and a pie chart, also as PDF | 11.4 s | 7 s, 652, 11.8 s | not tried |
 | LibreOffice Impress ¹ | three slides, one with a list | 6.6 s | 5 s, 599, 7.2 s | not tried |
 
-In each field stands when the program was known, how many commands were found, and when the whole job was done. On average a program was known after 2.3 s on X11, 3.2 s on GNOME and 3.3 s on KDE, a whole job done after 4.0, 5.7 and 5.3 s, and one step of it took 0.46, 0.62 and 0.53 s.
+In each field stands when the program was known, how many commands were found, and when the whole job was done. On X11 every program came fresh from the disk this time, as after switching the computer on. On average a program was known after 3.1 s on X11, 3.2 s on GNOME and 4.9 s on KDE, a whole job done after 4.2, 5.7 and 7.7 s, and one step of it took 0.48, 0.62 and 0.77 s.
 
 ¹ This job began with the program open already.
 
@@ -233,28 +233,28 @@ The same exams on the two Ubuntu versions before, also on Wayland and in contain
 
 | | GNOME 46 (Ubuntu 24.04) | GNOME 42 (Ubuntu 22.04) |
 |---|---|---|
-| The exam of basic skills | 65 of 65, in 99 s | 65 of 65, in 64 s |
-| Files saved | 19 of 19 in 7 programs, 2.5 s each | 19 of 19 in 7 programs, 2.7 s each |
-| GIMP 2.10 | 3.0 s, 553, 3.6 s | 4.8 s, 552, 4.9 s |
-| Gnumeric | 1.0 s, 216, 2.5 s | 1.4 s, 212, 2.6 s |
-| Kate | 1.0 s, 311, 1.9 s | 1.4 s, 268, 2.2 s |
-| Inkscape | 3.0 s, 694, 6.6 s | 3.1 s, 694, 6.5 s |
-| Audacity | 2.3 s, 246, 7.1 s | 2.7 s, 244, 8.6 s |
+| The exam of basic skills | 65 of 65, in 111 s | 65 of 65, in 57 s |
+| Files saved | 19 of 19 in 7 programs, 2.9 s each | 19 of 19 in 7 programs, 2.7 s each |
+| GIMP 2.10 | 3.2 s, 572, 3.8 s | 4.5 s, 571, 4.6 s |
+| Gnumeric | 1.0 s, 227, 2.4 s | 1.3 s, 225, 2.6 s |
+| Kate | 0.9 s, 311, 1.8 s | 1.3 s, 268, 2.2 s |
+| Inkscape | 2.9 s, 695, 5.8 s | 2.9 s, 695, 6.8 s |
+| Audacity | 2.5 s, 246, 6.8 s | 3.0 s, 244, 8.5 s |
 
 | Program on the Mac | Known after: macOS 26, 15, 15 with Intel | Commands | The job | Job done after |
 |---|---|---:|---|---|
-| TextEdit | 3.3, 2.4, 4.3 s | 154 to 162 | a word replaced in three lines, saved | 7.3, 4.3, 12.5 s |
-| Preview | 4.5, 4.0, 5.4 s | 147, 148 | a picture turned and saved as another kind | 7.9, 6.5, 11.2 s |
-| Calculator | 2.8, 1.5, 2.9 s | 69 to 72 | two numbers multiplied, the result copied | 3.2, 2.0, 4.0 s |
-| Finder | 2.2, 1.4, 1.9 s | 158 | a folder made, a file dragged into it, another one packed | 7.8, 4.8, 5.8 s |
-| System Settings | 7.8, 5.3, 8.1 s | 88 | the dark look, and a Dock that hides itself | 9.9, 10.5, 16.5 s |
-| Disk Utility | 2.9, 1.2, 2.9 s | 93 | a disk image made | 9.9, 4.6, 10.4 s |
-| Activity Monitor | 3.0, 1.1, 1.4 s | 114, 115 | a process found and ended | 4.3, 6.0, 5.8 s |
-| Safari | 13.9, 3.7, 12.1 s |  | a form filled in and sent, on a page nobody has seen | 6.2, 7.7, 10.2 s |
+| TextEdit | 3.3, 2.6, 3.9 s | 154 to 162 | a word replaced in three lines, saved | 7.3, 6.5, 10.4 s |
+| Preview | 4.5, 4.1, 4.4 s | 147, 148 | a picture turned and saved as another kind | 7.9, 6.5, 9.9 s |
+| Calculator | 2.8, 1.7, 3.4 s | 69 to 72 | two numbers multiplied, the result copied | 3.2, 2.7, 3.4 s |
+| Finder | 2.2, 1.5, 2.2 s | 158 | a folder made, a file dragged into it, another one packed | 7.8, 7.3, 6.2 s |
+| System Settings | 7.8, 5.5, 8.3 s | 88 | the dark look, and a Dock that hides itself | 9.9, 7.1, 14.2 s |
+| Disk Utility | 2.9, 2.2, 2.9 s | 93 | a disk image made | 9.9, 7.1, 7.5 s |
+| Activity Monitor | 3.0, 1.4, 2.3 s | 114, 115 | a process found and ended | 4.3, 5.8, 6.0 s |
+| Safari | 13.9, 3.5, 5.0 s |  | a form filled in and sent, on a page nobody has seen | 6.2, 5.7, 9.1 s |
 
-These jobs stand in [test/jobs_mac.py](../test/jobs_mac.py). On average a program was known after 5.0 s on macOS 26, 2.6 s on macOS 15 and 4.9 s with Intel, a job done after 7.1, 5.8 and 9.6 s, and one step of it took 0.86, 0.70 and 1.16 s. These computers do not always work at the same pace: the same disk image on macOS 26 took 5 s in one earlier run and 30 s in another.
+These jobs stand in [test/jobs_mac.py](../test/jobs_mac.py). On average a program was known after 5.0 s on macOS 26, 2.8 s on macOS 15 and 4.0 s with Intel, a job done after 7.1, 6.1 and 8.3 s, and one step of it took 0.86, 0.74 and 1.01 s. These computers do not always work at the same pace: the same disk image on macOS 26 took 5 s in one earlier run and 30 s in another.
 
-A ninth job, a process of the system ended in Activity Monitor that runs as administrator, was done after 10 s on macOS 15 and after 12 s with Intel. On macOS 26 it was done after 11 s in one run. In the last one it failed: the window told nothing of its search field for 20 s.
+A ninth job, a process of the system ended in Activity Monitor that runs as administrator, was done after 10 s on macOS 15, after 8 s with Intel and after 8 s on macOS 26. In the round before it had failed on macOS 26: the list of all processes took more time than there was, and so the window never told of its search field. Long lists are read by what can be seen of them now.
 
 Of all other programs that come with a Mac, 32 were opened for the first time on macOS 15 and on macOS 26 and 21 with Intel. All but one were learned, half of them within 4 to 9 s, the slowest after 22 s.
 
@@ -269,6 +269,8 @@ Of all other programs that come with a Mac, 32 were opened for the first time on
 | LibreOffice Impress | a few slides | 122 s | 58 s |
 | Inkscape | a logo, a badge or a road sign, as PNG | 256 s | 159, 106 s |
 | Audacity | a tone, later a jingle of three notes | 80 s | 52 s |
+| Pinta | a ring and a word drawn into a picture | 102 s | |
+| Xournal++ | a PDF form filled in, a word marked, exported | 90 s | |
 
 ¹ This agent read a note that was too close to its own job. It was made general before the last run.
 
