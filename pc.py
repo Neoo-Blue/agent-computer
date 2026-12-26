@@ -2111,10 +2111,10 @@ def rolled(w, n):  # a list that says where each of its entries lies and goes to
             except Fail: return None
             one = abs(b[a] - was[a]) / abs(k)
     return None if off(b, 'y') or off(b, 'x') else {**n, 'bounds': b, 'states': [q for q in n.get('states') or [] if q != 'offscreen']}
-def bring_in(w, n):  # into sight. GTK 3 does that by giving it the cursor, and then only this one is chosen: whoever adds to what is chosen goes there with the wheel, or along the bar
-    if ADDS[0] and getattr(H.S, 'kit', lambda h: '')(w['hwnd']) in ('gtk', 'GAIL'):
-        all_, q = [clean(c['name']) for c in E.far(w['hwnd']) if c['role'] == n['role']], clean(n['name'])
-        if rolled(w, n) or slid(w, lambda: (m := exact(w, n['name'], n['role'])) and (w, m), n['name'], all_.index(q) / max(1, len(all_) - 1) if q in all_ else None): return
+def bring_in(w, n):  # into sight. GTK 3 does that by giving it the cursor, and then only this one is chosen: whoever adds to what is chosen goes there with the wheel, or along the bar. So does everybody for an icon (6) in GNOME's older Files, which says yes to it and stays where it is
+    if not WIN and not MAC and ('6' in ([n['cls']] if n.get('cls') else [c.get('cls') for c in tree(w)]) or ADDS[0] and H.S.kit(w['hwnd']) in ('gtk', 'GAIL')):  # what E.far tells is no more than a name, and called a cell whatever it is
+        all_, q = [clean(c['name']) for c in E.far(w['hwnd']) or tree(w) if c['role'] == n['role']], clean(n['name'])
+        if rolled(w, n) or slid(w, lambda: (m := exact(w, n['name'], n['role'] if n.get('cls') else None)) and 'offscreen' not in (m.get('states') or []) and (w, m), n['name'], all_.index(q) / max(1, len(all_) - 1) if q in all_ else None): return
     E.act(n['ref_id'], 'show')
 def further(w, name, role=None):  # further down in a long list: brought into sight, as if somebody had scrolled there
     n = pick([c for c in E.far(w['hwnd']) if fits(role, c)], name)
@@ -4139,7 +4139,7 @@ def place_of(app, name, secs=3):  # where on the screen that is: a point X,Y in 
         n = one_of(app, w, n, n['name'], nth)  # which of two rows of that name is asked here as well: what is pulled somewhere else has left its place
     if n['role'] == 'word': return w, (int(b['x'] + n['at'][0]), int(b['y'] + n['at'][1])), n
     if 'offscreen' in (n.get('states') or []) or n.get('ref_id') and not n.get('hwnd') and cut_away(n.get('bounds') or {}, b):
-        try: E.act(n['ref_id'], 'show'); H.settle(.03, .5); n = {**n, 'bounds': E.where(n['ref_id'])}
+        try: bring_in(w, n); H.settle(.03, .5); n = {**n, 'bounds': E.where(n['ref_id'])}
         except Fail: n = n if WIN else rolled(w, n) or {**n, 'bounds': E.where(n['ref_id'])}
     if not WIN and not MAC and n.get('ref_id') and not n.get('hwnd') and n['role'] in (*ROWS, 'cell') and n.get('bounds'): n = whole(w, n)
     r = n.get('bounds') or {}
