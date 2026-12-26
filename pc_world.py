@@ -492,7 +492,8 @@ class World(Asks):
                     said = ' '.join(q['name'] for q in s.P.words(s.P.piece(l, t, max(8, r_ - l), max(8, b - t)), '') if not q.get('part')); m = re.search(r'-?\d[\d,. ]*', re.sub(r'(?<!\w)[\dOo.,]+(?!\w)', lambda q: q[0].replace('O', '0').replace('o', '0'), said)); s.read_[area] = time.perf_counter(), int(re.sub(r'\D', '', m[0]) or 0) if m else s.read_.get(area, (0, None))[1]
                 except Exception: s.read_[area] = time.perf_counter(), s.read_.get(area, (0, None))[1]
                 finally: s.read_['busy'] = False
-            threading.Thread(target=read, daemon=True).start()
+            q = threading.Thread(target=read, daemon=True); q.start()
+            if not at: q.join(.6); v = s.read_.get(area, (0, None))[1]   # the first time it is waited for
         return v
     def film(s, w):
         """How it looks now, and the last seconds as a row of small pictures."""
@@ -520,11 +521,13 @@ def work(P, job):
     asked = time.perf_counter(); import json, pc_orders, pc_task, pc_think, pc_ways
     P.SENT[0] = False; P.LEFT.clear(); heard = [] if os.environ.get('PC_TASK_LOG') else None; mind = pc_think.Mind(pc_orders.GUIDE, note=str(P.ROOT / 'plan'))
     if heard is not None:
-        say = mind.say; mind.say = lambda text, picture=None: (heard.append(dict(at=time.perf_counter(), told=text, pictures=0 if picture is None else 1 if isinstance(picture, bytes) else len(picture))), say(text, picture))[1]
+        say, nxt = mind.say, mind.next; mind.say = lambda text, picture=None: (heard.append(dict(at=time.perf_counter(), told=text, pictures=0 if picture is None else 1 if isinstance(picture, bytes) else len(picture), wrote=[])), say(text, picture))[1]
+        def next_(secs=None): x = nxt(secs); x and x[0] == 'line' and heard and heard[-1]['wrote'].append(x[1]); return x
+        mind.next = next_
     task = None
     try: task = pc_task.Task(job, World(P, job), mind, lambda t: print(t, flush=True), pc_ways.Ways(str(P.ROOT / 'ways'))); task.asked_at = asked; out = task.run()
     finally:   # also when it is broken off in the middle: then the record says how far it came
-        mind.close(); task and kept(P, task.hush(job), task.out, mind, [dict(h, told=task.hush(h['told'])) for h in heard or ()], task.trace if heard else ())
+        mind.close(); task and kept(P, task.hush(job), task.out, mind, [dict(h, told=task.hush(h['told']), wrote=task.hush('\n'.join(h['wrote']))) for h in heard or ()], task.trace if heard else ())
     r = pc_task.report(out); n = lambda v: '-' if v is None else f'{v:.1f} s'
     print(('' if out.done else 'NOT DONE: ') + out.said); print(f'({n(r["seconds"])} in all; the first movement after {n(r["first"])}, {r["acts"]} movements, {n(r["middle"])} between two of them in the middle, the longest standstill {n(r["still"])}' + (f' ({r["still_for"]})' if r['still_for'] else '') + f'; {r["wrong"]} put right, the model was asked {r["turns"]} times' + (f'; {n(r["person"])} waited for you' if r['person'] else '') + ')')
     return 0 if out.done else 1

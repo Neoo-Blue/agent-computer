@@ -445,7 +445,7 @@ class Task:
                     if kind == 'stop': raise Stop(what)
                     if not told: s.take(what) if kind == 'line' else s.block is not None and s.take('end')   # written in one go with this program: it waits until that has ended
                     elif block is not None and (kind == 'end' or what.strip() == 'end' or what.rstrip() == 'go on'):   # the last line may have been forgotten
-                        try: old, p = p, make('\n'.join(block)); said.clear(); born = now
+                        try: old, p = p, make('\n'.join(block)); p.names = {k: old.names[k] for k in old.own if k in old.names}; said.clear(); born = now   # it goes on with what the last one has noted
                         except R.Unclear as e: bad, due = f'WRONG: the new program cannot be used, the one before it goes on. {e}\n', 0
                         block = None
                     elif kind == 'end': pass

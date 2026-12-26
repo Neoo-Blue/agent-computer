@@ -277,7 +277,7 @@ balls = blobs((255, 255, 255), (0, 40, 960, 550))
 bars = blobs((0, 224, 224))
 if balls and bars: steer(balls[0].x - bars[0].x, "left", "right", 8)
 end
-It is plain Python without import, def or class. Names keep their value; once: is done only at the start. It can use:
+It is plain Python without import, def or class. Names keep their value, also when a better program takes its place; once: is done only at its start. It can use:
 blobs((r, g, b), area, least=20)   things of this colour, the largest first. Each has x, y (its middle), w, h, left, right, top, bottom, vx, vy (points a second)
 moving(area, least=20)             things that have just moved, the same
 at(x, y)                           the colour there
