@@ -421,7 +421,7 @@ class World(Asks):
     def fill(s, x, text):
         r = s.raw[s.home]; s.bar = None   # the keyboard goes to another field, and that is meant
         if x.secret or x.role == 'text' and SECRET.search(x.name): s.things(s.home_()); s.may_sign_in(s.home_())   # what lies beside a word is not known before it is clicked. And the address is asked for anew: since the window was read last a click may have led to another website
-        if s.P.a_terminal(r): s.typed_ += text   # what is filled in there is a command as well (sure)
+        if x.role != 'place' and s.P.a_terminal(r): s.typed_ += text   # what is filled in there is a command as well (sure). At a place it is typed, and counted there
         if x.role == 'text': return s.beside(x, text)
         if x.ref is None: s.click(x, 'click'); s.H.settle(.03, .4); s.H.press(r['hwnd'], 'ctrl+a'); return s.type([('text', text)])   # which looks at what has the cursor there: it may be a password
         n = x.ref
@@ -567,7 +567,7 @@ class World(Asks):
                     if no := s.leaves([*s.H.DOWN, k]): raise R.Halt(no)
                     now = time.perf_counter(); named = {'return': 'enter'}.get(k, k)
                     if named.split('+')[-1] in ('enter', 'space', 'delete') and now - calm.get(k, -9) > 2:   # where the cursor is changes slowly
-                        if no := s.alone(w, s.by_key(named, w, lambda: s.things(w))): raise R.Halt(f'{named} would press "{no[:60]}"{SAYS}')
+                        if no := s.alone(w, s.by_key(named, w, lambda: s.things(w), 0)): raise R.Halt(f'{named} would press "{no[:60]}"{SAYS}')
                         calm[k] = now
                 s.H.hold_down(h, k); s.reel and s.reel.did(k)
             def free(*ks): s.H.let_go(*[s.key(k) for k in ks], of=me) if ks else s.H.let_go(of=me)

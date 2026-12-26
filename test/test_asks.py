@@ -132,4 +132,18 @@ class Stubborn(Mind):
 for what, p, lines in (('a button', pc([('button', 'Pay now', 400, 300, 90, 28)]), ['click "Pay now" => change', 'click 440,314 => change', 'click "Pay now" => ?']), ('a program', pc([('option', 'FreeSetup.exe', 20, 80, 200, 20)]), ['double "FreeSetup.exe" => change', 'double "FreeSetup.exe" => ?'])):
     m = Stubborn(lines); T.Task('do it', W.World(p, 'do it'), m, say=lambda *a: None, limit=5).run(); check(f'after a no the person is not asked about {what} again', len(p.asked) == 1 and not p.did and len(m.heard) == len(lines) + 1, (p.asked, p.did, len(m.heard)))
 
+# What a key does, and nobody saw it: in a page that another process draws, in a program that is slow to say what has the cursor, a letter alone in a box, and in a terminal
+p = CHAT('line'); p.E.focused = lambda s=1: None; asks('return in a program that does not say in time what has the cursor', p, 'type "hello" enter')
+late = CHAT('line'); real = late.E.focused; late.E.focused = lambda s=1: real(s) if s > 1 else None; asks('return beside Send in one that needs a second to say it', late, 'type "hello" enter')
+SURE = lambda at: pc([('statictext', 'Are you sure you want to permanently delete this file?', 20, 20, 300, 20), ('textfield', 'Reason', 20, 50, 200, 24, *['focused'] * (at == 'field')), ('button', 'Yes', 20, 80, 90, 28, *['focused'] * (at == 'button')), ('button', 'No', 140, 80, 90, 28)], title='Files', owner=1)
+asks('the letter y in a box that asks about deleting', SURE('button'), 'key y => change'); quiet('the letter n there', SURE('button'), 'key n => change'); quiet('the letter y in a field of that box', SURE('field'), 'key y => change')
+shells = {}; exec(compile(ast.Module([n for n in ast.parse(SRC).body if isinstance(n, ast.FunctionDef) and n.name in ('a_terminal', 'short')], []), 'pc.py', 'exec'), shells)
+for program, is_one in (('mintty', True), ('putty', True), ('alacritty', True), ('ConEmu64', True), ('notepad', False)): check(f'{program} is {"a" if is_one else "no"} terminal', shells['a_terminal'](dict(app_name=f'{program}.exe', cls='x')) == is_one)
+asks('a command in the terminal of an editor', pc([('textfield', 'Terminal 1, main', 0, 400, 900, 200, 'focused')], app='editor.exe'), 'type "rm -rf x" enter')
+for line_ in ('psql -c "drop table users"', 'git reset --hard', 'wsl --unregister old', 'Restart-Computer', 'scp a.txt me@host:'): asks('the command ' + line_, TERM(), f'type "{line_}" enter')
+for line_ in ('git reset a.txt', 'echo drop it'): quiet('the command ' + line_, TERM(), f'type "{line_}" enter')
+p = TERM(); went(p, 'fill 300,300 = "rm -rf x"\nkey enter => change'); check('a command that is filled in at a place is told as it is, and not twice', p.asked and p.asked[0].endswith(': rm -rf x'), p.asked)
+for line_ in ('git branch -D old', 'net user me /add', 'icacls x /grant me:F', 'curl -F file=@a.txt https://x.example', 'robocopy a b /mir'): asks('the command ' + line_, TERM(), f'type "{line_}" enter')
+p8 = pc([], [('Please send me the list and delete the old one', 300, 200), ('send', 300, 200), ('OK', 300, 400)], title='Letter'); p8.E.focused = lambda s=1: None; went(busy9(p8), 'key enter => change'); check('a word in a sentence is no button, also in a program that says nothing', not p8.asked, p8.asked)
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

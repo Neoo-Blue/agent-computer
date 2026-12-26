@@ -19,7 +19,8 @@ ALSO = re.compile(r'\b(move to (the )?(trash|(recycle )?bin)|place (a |my |your 
 TELLS = re.compile(r'(how|why|what|when|where|wie|warum|wann|comment|pourquoi|cómo|come|perché|как|почему)\b|如何|怎么|怎樣|怎样|为什么|為什麼', re.I)   # it explains something
 SEEKS = re.compile(r'search|find|filter|such|recherch|busc|cerca|поиск|搜|查找|検索|검색', re.I)
 ENDS = 'exe com scr msi msix appx bat cmd vbs vbe js jse wsf hta jar py pyw'.split(); RUNS = re.compile(rf'\.({"|".join(ENDS)})$', re.I)
-COMMAND = re.compile(r'(?<![\w.\\-])(rm|del|delete|remove|purge|prune|upgrade|msiexec|add-appx\w*|erase|rd|rmdir|unlink|shred|format|mkfs\S*|dd|shutdown|clear-(?!host\b)\w+|remove-\w+|uninstall-\w+|send-\w+|stop-\w+|iex|invoke-expression|runas|sudo|push|publish|install|uninstall)(?![\w.-])|/quiet\b|(?<!\S)--?delete\b|\bgit\s+clean\b|\bp?npm\s+i\b|\|\s*(ba|z)?sh\b', re.I)   # what deletes, sends or installs when it is a command
+SHELL = re.compile(r'\b(terminal|console|shell|command line|eingabeaufforderung)\b|终端|控制台|命令行|ターミナル|터미널', re.I)   # a terminal inside another program, an editor for example, is a field that is called so
+COMMAND = re.compile(r'(?<![\w.\\-])(rm|ri|scp|destroy|truncate|drop\s+(?:table|database|schema|view|index|user)|restart-computer|del|delete|remove|purge|prune|upgrade|msiexec|add-appx\w*|erase|rd|rmdir|unlink|shred|format|mkfs\S*|dd|shutdown|clear-(?!host\b)\w+|remove-\w+|uninstall-\w+|send-\w+|stop-\w+|iex|invoke-expression|runas|sudo|push|publish|install|uninstall)(?![\w.-])|/quiet\b|(?<!\S)--?delete\b|\bgit\s+(clean|reset\s+--hard|branch\s+-D|stash\s+drop)\b|(?<!\S)--unregister\b|\bnet\s+user\s.*/add\b|\bicacls\s.*/grant\b|\bset-executionpolicy\b|(?<!\S)/(mir|purge)\b|\bcurl\s.*(?<!\S)(-F|-T|--upload-file|--form)\b|\bp?npm\s+i\b|\|\s*(ba|z)?sh\b', re.I)   # what deletes, sends or installs when it is a command
 
 class Asks:
     """A part of the World (pc_world), which has the windows, the eyes, the hands and pc."""
@@ -126,19 +127,22 @@ class Asks:
 
     # ---- with a key
     def buttons(s, w):
-        """All the buttons in a window. One that is too busy to tell them, or takes seconds for it: then every word in its picture may be one."""
+        """All the buttons in a window. One that is too busy to tell them, or takes seconds for it: then every word in its picture may be one that stands alone or among few others. A sentence is no button."""
         r = s.raw[w.id]; X, Y = w.box[:2]
         try: return [s.thing(n) for n in s.E.kind(r['hwnd'], whole=False) if n.get('name') and not {'disabled', 'offscreen'} & set(n.get('states') or [])]
         except (s.E.Eyes, s.P.Fail): pass
-        try: return [Thing('button', q['name'].strip(), box=(int(X + q['box'][0]), int(Y + q['box'][1]), int(q['box'][2] - q['box'][0]), int(q['box'][3] - q['box'][1])), read=True) for q in s.P.reads(r) if q['name'].strip()]
+        try: seen = s.P.reads(r)
         except s.P.Fail: return []
-    def by_key(s, k, w, things):
+        long_ = [q['box'] for q in seen if not q.get('part') and len(q['name'].split()) > 5]; box = lambda q: (int(X + q['box'][0]), int(Y + q['box'][1]), int(q['box'][2] - q['box'][0]), int(q['box'][3] - q['box'][1]))
+        return [Thing('button', q['name'].strip(), box=box(q), read=True) for q in seen if q['name'].strip() and not any(l <= (q['box'][0] + q['box'][2]) / 2 <= m and t <= (q['box'][1] + q['box'][3]) / 2 <= u for l, t, m, u in long_)]
+    def by_key(s, k, w, things, secs=2):
         """[(name, kind)] of what this key presses at this moment. On something that can be pressed enter and space press that. In a line to write in, enter presses the button that takes what was written: the one that a dialog
         names itself, any that a question has, else one that sends and stands behind the line or close below it. In a field as high as a letter it makes a new line. With ctrl it sends from everywhere. Alt and a letter: the
         buttons that begin with it. Delete throws away the file, message or entry that is chosen. No other key throws anything away, unless the question is about that."""
-        *held, last = k.split('+'); alt = 'alt' in held and len(last) == 1
-        if last not in ('enter', 'space', 'delete') and not alt: return []
-        r = s.raw[w.id]; g = s.E.focused(.4); c = s.told(g, w)
+        *held, last = k.split('+'); alt = 'alt' in held and len(last) == 1; letter = not held and len(last) == 1 and w.kind == 'dialog'
+        if last not in ('enter', 'space', 'delete') and not alt and not letter: return []
+        r = s.raw[w.id]; g = s.E.focused(.4) or (s.E.focused(secs) if secs else None); c = s.told(g, w)   # who is at work answers a little later. SECS 0: a small program has no time for that
+        if letter: return [] if c and c.role not in PRESSED else [(t.name, 'button') for t in s.buttons(w) if t.name[:1].lower() == last]   # in a box in which nothing is written a letter alone presses the button that begins with it: Yes, No
         if last == 'delete':
             if c and c.role not in ('item', 'row', 'box', 'choice', 'link', 'list'): return []
             all_ = [t for t in things() if t.on and t.role in ('item', 'row')] or [c] * bool(c and c.role != 'list')
@@ -146,11 +150,12 @@ class Asks:
         if c and c.role in (*PRESSED, 'text', 'picture') and not held: return [] if c.role == 'box' and c.on else [(c.name, c.role)]
         if last == 'space' or held == ['shift']: return []
         z = s.P.unit(r)
-        if not held and w.kind != 'dialog' and (not c or c.role == 'cell' or c.box[3] > 130 * z and c.role in ('field', 'document') or SEEKS.search(f'{c.name} {c.value}')): return []   # there it only makes a new line, goes on to the next cell, or looks for something
+        if not held and w.kind != 'dialog' and (g or not secs) and (not c or c.role == 'cell' or c.box[3] > 130 * z and c.role in ('field', 'document') or SEEKS.search(f'{c.name} {c.value}')): return []   # there it only makes a new line, goes on to the next cell, or looks for something
         all_ = [t for t in s.buttons(w) if (not alt or t.name[:1].lower() == last) and (s.risk(r, t.name) or 'ctrl' not in held and s.grants(t.name))]   # ctrl and return send, they never install or allow anything
         b = (g or {}).get('bounds') or {}; at = c.box if c else (b['x'], b['y'], b['width'], b['height']) if b.get('width') else None; gap = lambda t: (max(t.box[0] - at[0] - at[2], at[0] - t.box[0] - t.box[2], 0), max(t.box[1] - at[1] - at[3], 0))
         if 'ctrl' in held and at: all_ = [t for t in all_ if gap(t)[0] < 60 * z]   # it sends what is written there: its button stands above or below that text or at its end, not in another part of the window
         if not alt and not held and r.get('cls') == '#32770' and (d := s.H.ask(r['hwnd'], 0x400, ms=300) or 0) >> 16 == 0x534B: return [(s.H.title(s.H.U.GetDlgItem(r['hwnd'], d & 0xffff) or 0).replace('&', ''), 'button')]   # a dialog of Windows itself says which button return presses
+        elif not alt and not held and w.kind != 'dialog' and not c: return [(t.name, 'button') for t in all_ if not THROWS.search(t.name)]   # it does not tell what has the cursor: then it may be the line beside any of them
         elif not alt and not held and w.kind != 'dialog':
             box = lambda: any(s.within(c.box, b[0]) for b in s.boxes.get(w.id, ())) and s.question(w, c.name, lambda: [c, *there])   # is it a line in a question that is drawn into the page?
             all_ = [t for t in all_ if gap(t)[0] < 260 * z and gap(t)[1] < 100 * z and t.box[0] > c.box[0] - 20 * z and t.box[1] + t.box[3] > c.box[1]]; there = things() if any(THROWS.search(t.name) for t in all_) else ()
@@ -163,7 +168,7 @@ class Asks:
         if k in ('ctrl+v', 'ctrl+shift+v', 'shift+insert') and s.P.a_terminal(s.raw[w.id]) and (q := s.H.on_board()) and q[0] == 'text': return s.may_command(w, q[1])   # a command that was copied somewhere, from a page for example
         if k == 'enter':
             said, s.typed_ = s.typed_, ''
-            if s.P.a_terminal(s.raw[w.id]): return s.may_command(w, said)
+            if s.P.a_terminal(s.raw[w.id]) or (c := s.told(s.E.focused(.4), w)) and SHELL.search(c.name): return s.may_command(w, said)
         for name, role in s.by_key(k, w, things):
             if k == 'enter' and role in ('item', 'row', 'cell'): s.may_open(w, things, name)
             if no := s.allowed(w, name, things, role): raise Wrong(no)
