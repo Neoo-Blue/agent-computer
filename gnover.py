@@ -16,4 +16,8 @@ def fronts(h, *a, **k):
     try: r = front(h, *a, **k); out('front', h and h % 1000, '->', r and r % 1000, 'S.front', S.front() % 1000); return r
     except pc.Fail as x: out('front', h, 'Fail', x); raise
 H.front = fronts; app = 'gnome-text-editor'
+send_ = S.send
+def sent(events):
+    e = list(events); out('send', len(e), e[:2], e[-1:], 'pointer', S.pointer()); return send_(e)
+S.send = sent
 quiet('open', app); time.sleep(1.5); quiet('type', app, 'Good morning'); time.sleep(.5); quiet('click', app, 'Save As...'); time.sleep(1.5); out([(w['app_name'], w['title']) for w in pc.windows()])

@@ -6,8 +6,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: ["26.04"]
-        part: [over1, over2, over3, over4]
+        include: [{ system: "26.04", part: over1 }, { system: "26.04", part: over2 }, { system: "26.04", part: portal }, { system: "24.04", part: portal }]
     name: "${{ matrix.system }} ${{ matrix.part }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 30
