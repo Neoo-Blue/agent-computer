@@ -5,7 +5,7 @@ def check(what, ok, more=''): (ok or bad.append(what)); print('ok   ' if ok else
 class Fail(Exception): pass
 page = T.Window('w-1', 'Page', 'x', box=(0, 0, 800, 600))
 def world(**k):
-    w = W.World.__new__(W.World); w.home = 'w-1'; w.raw = {'w-1': dict(id='w-1', hwnd=1, pid=9, title='Page', app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600))}; w.pages = {}; w.boxes = {}; w.cost = {}; w.born = {}; w.sought = {}; w.touched = 0.0; w.legible = set(); w.went_on = True; w.titled = {}; w.arrived = lambda r: None; w.home_ = lambda: page; w.load = {}; w.work = {}; w.reel = None; w.said = []; w.__dict__.update(k); [setattr(w.H, n, f) for n, f in (('pointer', lambda: None), ('floats', lambda h: False)) if hasattr(w, 'H') and not hasattr(w.H, n)]; hasattr(w, 'P') and hasattr(w.P, 'reads') and not hasattr(w.P, 'again_read') and setattr(w.P, 'again_read', lambda *a: []); [setattr(w.P, n, f) for n, f in (('LAST_KEY', [0, '', None]), ('takes_place', lambda *a: False), ('CALLED', [0, set()]), ('windows', lambda: [])) if hasattr(w, 'P') and not hasattr(w.P, n)]; return w
+    w = W.World.__new__(W.World); w.home = 'w-1'; w.raw = {'w-1': dict(id='w-1', hwnd=1, pid=9, title='Page', app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600))}; w.pages = {}; w.boxes = {}; w.cost = {}; w.born = {}; w.sought = {}; w.touched = 0.0; w.legible = set(); w.went_on = True; w.titled = {}; w.tip = None; w.arrived = lambda r: None; w.home_ = lambda: page; w.load = {}; w.work = {}; w.reel = None; w.said = []; w.__dict__.update(k); [setattr(w.H, n, f) for n, f in (('pointer', lambda: None), ('floats', lambda h: False)) if hasattr(w, 'H') and not hasattr(w.H, n)]; hasattr(w, 'P') and hasattr(w.P, 'reads') and not hasattr(w.P, 'again_read') and setattr(w.P, 'again_read', lambda *a: []); [setattr(w.P, n, f) for n, f in (('LAST_KEY', [0, '', None]), ('takes_place', lambda *a: False), ('CALLED', [0, set()]), ('windows', lambda: [])) if hasattr(w, 'P') and not hasattr(w.P, n)]; return w
 
 # 2. A button of a page, or enter, is pressed three times when the answer takes longer than a second
 did.clear()
@@ -82,7 +82,7 @@ check('a program that tells nothing of its text', w.typed(page, ['tea'], None) =
 did.clear()
 def leaf(role, name, x, y, b, value=None): return dict(role=role, name=name, value=value, states=[], bounds=dict(x=x, y=y, width=b, height=18), available_actions=[], ref_id='u1', pid=9, hwnd=1)
 nodes = [dict(leaf('document', 'Tools', 0, 0, 800, 'https://www.tools.example/x'), bounds=dict(x=0, y=0, width=800, height=600)), leaf('statictext', 'Thank you, ', 10, 40, 80), leaf('statictext', 'Mira', 90, 40, 30), leaf('statictext', '!', 120, 40, 6), leaf('statictext', 'Price', 400, 40, 40), leaf('link', 'Download now', 10, 80, 120, 'https://ads.elsewhere.test/get'), leaf('statictext', 'Download', 12, 81, 60), leaf('link', 'Manual', 10, 120, 60, 'https://docs.tools.example/m')]
-w = world(P=N(Fail=Fail, tree=lambda r: nodes), E=N(Eyes=Fail, popups=lambda pid: []), arrived=lambda r: None); got = w.things(page); check('a line in several pieces is one text, and words on a link are not told twice', [t.name for t in got] == ['Tools', 'Thank you, Mira!', 'Price', 'Download now', 'Manual'], str([t.name for t in got]))
+w = world(P=N(Fail=Fail, tree=lambda r: nodes), E=N(Eyes=Fail, popups=lambda pid: [], hints=lambda pid: []), arrived=lambda r: None); got = w.things(page); check('a line in several pieces is one text, and words on a link are not told twice', [t.name for t in got] == ['Tools', 'Thank you, Mira!', 'Price', 'Download now', 'Manual'], str([t.name for t in got]))
 k = T.Task('x', w, None); k.front = page; w.spoken = lambda w, x, y: (x, y); k.number(got, page); check('a link that leads to another website says so, one to the same does not', k.line(got[3]).endswith('-> ads.elsewhere.test') and '->' not in k.line(got[4]) and 'http' not in k.line(got[4]), k.line(got[3]) + k.line(got[4]))
 w.want = lambda q, yes, no, *a: did.append(q); w.job = 'Sign in on tools.example as anna'; w.may_sign_in(page); check('a password for the site that the job names', did == [], str(did)); w.job = 'Look at my tools'; w.may_sign_in(page); w.job = 'Sign in on tolls.example'; w.may_sign_in(page); check('for any other one the person is asked', len(did) == 1, str(did))
 
@@ -100,7 +100,7 @@ check('what moves all the time is no news, and that it stands still at last is',
 
 # 19. A word in a longer line is pressed where it stands, and not in the middle of the line. Pieces of a page that stand close together, and a line that was read off the picture
 did.clear(); nodes = [leaf('statictext', 'Reply', 100, 300, 34), leaf('statictext', 'Share', 146, 300, 36), leaf('statictext', 'Report', 194, 300, 40)]
-w = world(P=N(Fail=Fail, tree=lambda r: nodes, reads=lambda r, want=None: [dict(name='文件 编辑 查看', box=(20, 40, 140, 58), bits=[('文件', 20, 40, 34, 18), ('编辑', 62, 40, 34, 18), ('查看', 106, 40, 34, 18)])]), H=N(front=lambda h: h, click=lambda h, x, y, *a: did.append((x, y))), E=N(Eyes=Fail, popups=lambda pid: [], PRESSED=['']))
+w = world(P=N(Fail=Fail, tree=lambda r: nodes, reads=lambda r, want=None: [dict(name='文件 编辑 查看', box=(20, 40, 140, 58), bits=[('文件', 20, 40, 34, 18), ('编辑', 62, 40, 34, 18), ('查看', 106, 40, 34, 18)])]), H=N(front=lambda h: h, click=lambda h, x, y, *a: did.append((x, y))), E=N(Eyes=Fail, popups=lambda pid: [], hints=lambda pid: [], PRESSED=['']))
 k = T.Task('x', w, None); k.front = page; there = w.things(page, True)
 for name in ('Reply', 'Report', '文件'): x = k.one(O.Target(name), (), there); w.click(x, 'click'); did[-1] += x.name,
 check('the word that is meant is pressed, and asked about by its own name', did == [(117, 309, 'Reply'), (214, 309, 'Report'), (37, 49, '文件')], str(did))
@@ -129,14 +129,14 @@ for calm9, least9, most9 in ((True, 0, 1.3), (False, 4.5, 6)):
 # Newer programs go on working for a third of a second after they were read. That counted as work of their own, so they were read again, and what did not come was called missing after five seconds and not after one
 for busy9 in (False, True):
     born9 = read9 = time.perf_counter(); saw9 = []
-    w = world(P=N(Fail=Fail, tree=lambda r: [], nap=time.sleep), E=N(popups=lambda pid: [], Eyes=Fail), H=N(worked=lambda p: time.perf_counter() - born9 if busy9 else min(time.perf_counter() - read9, .35), hung=lambda h: False, please_wait=lambda: False), naps={}, family=lambda pid: (9,), person=lambda: None); w.seen = w.raw['w-1']
+    w = world(P=N(Fail=Fail, tree=lambda r: [], nap=time.sleep), E=N(popups=lambda pid: [], hints=lambda pid: [], Eyes=Fail), H=N(worked=lambda p: time.perf_counter() - born9 if busy9 else min(time.perf_counter() - read9, .35), hung=lambda h: False, please_wait=lambda: False), naps={}, family=lambda pid: (9,), person=lambda: None); w.seen = w.raw['w-1']
     w.things(page); read9 = time.perf_counter()
     while time.perf_counter() - read9 < .9: w.nap(.03); saw9.append(w.settled(page))
     check(f'a program that {"is at work" if busy9 else "only works because it was read"} is {"seen to be, a moment after it was read" if busy9 else "at rest"}', (not saw9[-1]) if busy9 else all(saw9), saw9)
 
 # A large document needs a second to look for one name, and was asked anew all the time: nothing else could be done meanwhile, not even look at the picture in which it stood long ago
 for slow9 in (.15, .001):
-    asked9 = []; w = world(P=N(Fail=Fail), E=N(popups=lambda pid: [], find=lambda h, n, secs: (asked9.append(n), time.sleep(slow9), [])[2], Eyes=Fail)); w.quick(page, 'Saved'); w.quick(page, 'Saved'); w.quick(page, 'Title'); one9 = len(asked9); time.sleep(5 * slow9); w.quick(page, 'Saved')
+    asked9 = []; w = world(P=N(Fail=Fail), E=N(popups=lambda pid: [], hints=lambda pid: [], find=lambda h, n, secs: (asked9.append(n), time.sleep(slow9), [])[2], Eyes=Fail)); w.quick(page, 'Saved'); w.quick(page, 'Saved'); w.quick(page, 'Title'); one9 = len(asked9); time.sleep(5 * slow9); w.quick(page, 'Saved')
     slow9 > .1 or check('a window that answers at once is no slow one', w.cost.get('w-1', 0) < .3, w.cost)
     check(f'a name that takes {slow9} s to look for is {"not asked for again at once" if slow9 > .1 else "asked for each time"}, another one is, and later it is again', (one9, len(asked9)) == ((2, 3) if slow9 > .1 else (3, 4)), (one9, len(asked9)))
 
@@ -169,7 +169,7 @@ check('keys that stay in a text, and others', [bool(W.STAYS.fullmatch(k)) for k 
 
 # How long a program has been at work without a pause: what it does because it was read does not count, and a reading in between does not make a new beginning of it
 for busy9 in (False, True):
-    t9 = time.perf_counter(); on9 = [busy9]; w = world(P=N(Fail=Fail, tree=lambda r: [], nap=time.sleep), E=N(popups=lambda pid: [], Eyes=Fail), H=N(worked=lambda p: time.perf_counter() - t9 if on9[0] else 0, hung=lambda h: False, please_wait=lambda: False), naps={}, family=lambda pid: (9,), person=lambda: None); w.seen = w.raw['w-1']
+    t9 = time.perf_counter(); on9 = [busy9]; w = world(P=N(Fail=Fail, tree=lambda r: [], nap=time.sleep), E=N(popups=lambda pid: [], hints=lambda pid: [], Eyes=Fail), H=N(worked=lambda p: time.perf_counter() - t9 if on9[0] else 0, hung=lambda h: False, please_wait=lambda: False), naps={}, family=lambda pid: (9,), person=lambda: None); w.seen = w.raw['w-1']
     while time.perf_counter() - t9 < .5: w.nap(.03)
     w.things(page); t8 = time.perf_counter()
     while time.perf_counter() - t8 < .5: w.nap(.03)
@@ -337,7 +337,10 @@ if os.name != 'nt':
     w.loaded(); one['title'] = '* New Document'; w.windows(); w.loaded(); quiet = list(did); one['title'] = 'other.txt'; w.windows(); w.loaded(); w.loaded(); check('keys wait until a file that has just been opened stands in its window. Once, and not because a text was changed', (quiet, did) == ([], [.3]), (quiet, did))
     # On a Mac the menus of a program lie at the top of the screen, outside its window. What lies outside it otherwise belongs to nobody who looks
     n = lambda role, name, y: dict(role=role, name=name, ref_id=name, pid=9, hwnd=1, bounds=dict(x=117, y=y, width=42, height=24), states=[], available_actions=['Press']); its = [n('menuitem', 'File', -40), n('menu', 'Edit', -40), n('menu', '', -40), n('button', 'Far', -40), n('button', 'Near', 40)]
-    w = world(P=N(Fail=Fail, tree=lambda r: its), E=N(Eyes=Fail, popups=lambda pid: [], find=lambda h, name, secs: [x for x in its if x['name'] == name]), arrived=lambda r: None); got = [t.name for t in w.things(page)], [len(w.quick(page, x)) for x in ('File', 'Edit', 'Far', 'Near')]; check('the menus of a program are found where they lie, also outside its window', got == (['File', 'Edit', 'Near'], [1, 1, 0, 1]), got)
+    w = world(P=N(Fail=Fail, tree=lambda r: its), E=N(Eyes=Fail, popups=lambda pid: [], hints=lambda pid: [], find=lambda h, name, secs: [x for x in its if x['name'] == name]), arrived=lambda r: None); got = [t.name for t in w.things(page)], [len(w.quick(page, x)) for x in ('File', 'Edit', 'Far', 'Near')]; check('the menus of a program are found where they lie, also outside its window', got == (['File', 'Edit', 'Near'], [1, 1, 0, 1]), got)
+    # What a button explains of itself was read from the screen, and that took longer than anything else the hands do: 2 to 8 seconds
+    at9 = [0, 0]; w = world(P=N(Fail=Fail, tree=lambda r: its[-1:]), H=N(front=lambda h: h, glide=lambda x, y: at9.__setitem__(slice(None), (x, y)), S=N(pointer=lambda: tuple(at9))), E=N(Eyes=Fail, popups=lambda pid: [], hints=lambda pid: [], at=lambda x, y: None, explains=lambda ref: 'counts how often'), arrived=lambda r: None, mid=lambda x: (130, 50)); near = w.things(page)[0]
+    w.click(near, 'hover'); got = [[t.name for t in w.things(page)]]; at9[:] = 400, 300; got.append([t.name for t in w.things(page)]); w.E.hints = lambda pid: [7]; w.E.tree = lambda h, secs: [n('tooltip', 'Save (Ctrl+S)', 60)]; got.append([t.name for t in w.things(page)]); check('what the pointer rests on says what it is for, as long as it lies there, or its little window does', got == [['Near', 'counts how often'], ['Near'], ['Save (Ctrl+S)', 'Near']], got)
 
 # A program showed a title only a second and a half after it was typed: it was called missing, and typed a second time
 for late9, want in ((1.6, True), (9, False)):

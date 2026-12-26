@@ -72,12 +72,18 @@ def _handle(hwnd):  # 123 or 'w-123'
 INTERACTIVE = {'button', 'cell', 'checkbox', 'combobox', 'incrementor', 'link', 'listbox', 'menubutton', 'menuitem', 'option', 'radiobutton', 'slider', 'switch', 'tab', 'textfield', 'treeitem', 'menu'}
 MEMORY = re.compile(r' - [^-]{4,30} - [\d.,]+ [KMG]B$')  # Chrome says behind the name of a tab how much memory it takes
 KEYS_BEHIND = re.compile(r'(.*\S)\s+((?:(?:Ctrl|Strg|Alt|Shift|Umschalt|Meta)\+)+[^\s+]+|F\d\d?|Del|Ins|Esc|Backspace|PgUp|PgDown)$')
+KEY_TOLD = re.compile(r'(?:^|\n)\s*Shortcut(?: keys?)?:\s*([^\n]{1,24})|[(\[]((?:(?:Ctrl|Strg|Alt|Shift|Umschalt|Super|Meta)\+)+\S|(?:(?:Ctrl|Strg|Alt|Shift|Umschalt|Super|Meta)\+)*(?:[A-Z]|[^\w\s()\[\]]|\d|F\d\d?|Space|Home|End|Tab|Page[_ ]?(?:Up|Down)|Ins(?:ert)?|Del(?:ete)?|Esc(?:ape)?|Backspace|Return|Enter))(?:, [^()\n]{1,24})?[)\]]\s*(?:$|\n)')  # how the explanation of a tool names its keys
 KEYS_IN = re.compile(r'(.*\w)\s*[(\[]((?:(?:Ctrl|Strg|Alt|Shift|Umschalt|Super)\+)+[^\s+]+|F\d\d?|Del(?:ete)?|Esc(?:ape)?|Backspace)[)\]]$')  # New tab (Ctrl+T)
 def _finish(n, full):  # what only this side knows: which shortcut stands in the name, and the words that pc expects
     if n['role'] == 'tab' and n['name']: n['name'] = MEMORY.sub('', n['name'])
     if n['role'] == 'menuitem' and (m := KEYS_BEHIND.match(n['name'] or '')) or n['role'] in ('button', 'switch', 'menubutton') and (m := KEYS_IN.match(n['name'] or '')): n['name'] = m[1]; full and n.update(keys=n.get('keys') or m[2])
     if n['role'] == 'switch' and {'collapsed', 'expanded'} & set(n['states']) and n['name'] and (b := n['bounds'])['width'] > 8 * b['height'] > 0: b['width'] = min(b['width'], int((1.5 + .5 * len(n['name'])) * b['height']))  # a part that folds out: only its arrow and its words take a click, not the empty line behind them
+    t = n.pop('says', None)
     if full: n.setdefault('keys', None); n.setdefault('letters', None); n.setdefault('most', None)
+    if full and n['role'] in TOOLS and (t or n['name']):
+        plain = lambda s: re.sub(r'\W+', ' ', s or '').lower().strip(); m = KEY_TOLD.search(t or '') or KEY_TOLD.search(n['name'] or ''); n['keys'] = n['keys'] or m and (m[1] or m[2]); t = re.sub(r'\s+', ' ', KEY_TOLD.sub(' ', t or '')).strip(' .')
+        if n['name'] and t.lower().startswith(n['name'].lower()): t = t[len(n['name']):].strip(' .:')
+        if t and plain(t) not in plain(n['name']): n['says'] = t[:200]  # what it is there for, and how it is used
     return n
 def _useful(n): return n['role'] in INTERACTIVE or bool(set(n['available_actions']) - {'ScrollTo', 'SetFocus', 'Scroll'})
 def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=lambda n: True):
@@ -105,6 +111,7 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
     if len(hidden) < len(bars): got = {e: n for e, n in got.items() if e not in hidden}
     if hasattr(S, 'cut_off') and not menus: S.cut_off(got, under)
     _flow(got, under, off, max(.05, min(1, end - time.monotonic())))
+    if hasattr(S, 'remarks'): _tools(got, under, full)
     for e, n in got.items():
         _whole(e, n, got, under); n.get('by') in got and _called(n, got)
         if n['cls'] == '12' and n['name']:  # the parts of a date. In Chrome each is called "Month Birthday", in Firefox only "Month"
@@ -126,6 +133,25 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
             [n.pop(k, None) for k in ('ifs', 'n', 'by')]; n.update(ref_id=_ref(n.pop('own', e), h) if use or full and n['role'] == 'scrollbar' else None, depth=depth, up=up); out.append(_finish(n, full)); up, depth = len(out) - 1, depth + 1
         stack += [(k, depth, up) for k in reversed(under.get(e, ()))]
     return out
+TOOLS = ('button', 'switch', 'menubutton', 'radiobutton', 'checkbox'); GIVEN = {}  # a control without a name -> how the tool around it is called
+def _tools(got, under, full=False):  # GTK 2 and 3 write what explains a tool on the thing around its button. In GIMP and Gnumeric that is the only name such a button has, and in Pinta it says how the tool is used
+    up = {k: e for e, ks in under.items() for k in ks}; way = {}
+    for e, n in got.items():
+        k = e; ps = []
+        while (not n['name'] or full and not n.get('says')) and n['role'] in TOOLS and n['bounds']['width'] and 'offscreen' not in n['states'] and len(ps) < 3 and (q := up.get(k)) in got and got[q]['role'] == 'group' and got[q]['n'] < 3: ps.append((q, under[q].index(k))); k = q
+        if ps: way[e] = ps
+    if not way: return
+    all_ = list({q for ps in way.values() for q, _ in ps})
+    try: said = dict(zip(all_, S.remarks(all_)))
+    except TimeoutError: return
+    len(GIVEN) > 5000 and GIVEN.clear()
+    for e, ps in way.items():
+        j = next((j for j, (q, _) in enumerate(ps) if said[q]), None)
+        if j is None: continue
+        n = got[e]; a, b = S.headed(said[ps[j][0]]); x, _, y = a.partition(': ')
+        if n['name']: n['says'] = said[ps[j][0]]; continue
+        if y.count(' ') > 1 and len(x) < 40: a, b = x, f'{y}\n{b}'  # Move Tool: Move layers, selections, and other objects
+        n['name'] = GIVEN[e] = f'{a}, more' if any(i for _, i in ps[:j + 1]) else a; n['says'] = b  # the second button of such a tool is the arrow that unfolds the rest of it
 def _called(n, got):  # Audacity 2.4 says of a field that the words one row higher belong to it. What stands neither in its row nor in its column is not its name: then the words right before it are
     a, b = n['bounds'], got[n['by']]['bounds']; one = lambda p, q, k, s: p[k] < q[k] + q[s] and q[k] < p[k] + p[s]
     if not a['width'] or not b['width'] or one(a, b, 'y', 'height') or one(a, b, 'x', 'width'): return
@@ -230,7 +256,7 @@ def tree(hwnd, limit=4000, secs=4.0, view='useful', full=False):
     h = _handle(hwnd); start = time.monotonic(); end = start + secs; s = S.win(h)
     if not s: raise Eyes('WINDOW_NOT_FOUND', SAYS['WINDOW_NOT_FOUND'])
     def work():
-        if s.kind in ('menu', 'hint'): return _menu(h, s, limit, end, full)
+        if s.kind in ('menu', 'hint'): return _menu(h, s, limit, end, full) if S.tops(h) or not _hint(s) else Nodes()  # a little explanation has no entries. Not asked in _menu: GNOME finds out by that which of the two it is
         pause = .04
         while True:
             tops = S.tops(h, max(.1, end - time.monotonic())); o = hasattr(S, 'over') and S.over(h); r = _walk([o[0]] if o else tops, h, limit, end, full, view == 'all', keep=lambda n: n['role'] != 'group' or h != getattr(S, 'SHELL', 0))  # what such a dialog covers can neither be read nor pressed
@@ -250,6 +276,7 @@ def _node(e, h, full=False, secs=1.0):
     if not r or not r[0][0]: return None
     n = r[0][0]; [n.pop(k, None) for k in ('ifs', 'n', 'long', 'by')]
     if not n['name'] and n['role'] in ('cell', 'option', 'treeitem') and (t := _walk([e], h, 40, time.monotonic() + secs)): n.update(name=t[0]['name'], value=t[0]['value'])  # it goes by the words in it, as in tree(): a file in the list of GNOME 42
+    if not n['name'] and n['role'] in TOOLS: n['name'] = GIVEN.get(e)
     n.update(ref_id=_ref(e, h), depth=0, up=None); return _finish(n, full)
 def focused(secs=1.0):
     """The control that has the keyboard: a node as in tree(), always with a ref_id, and with pid and hwnd (the window in front). None when nothing has it."""
@@ -398,6 +425,9 @@ def at(x, y, aid=None, secs=1.0):  # the control under a point of the screen, wi
             e = S.parent(e)
     try: return asked(work)
     except Eyes: return None
+def explains(ref_id):  # what comes up when the pointer rests on it, told by its program: nobody has to wait for that, nor to read it from the screen. '' when it does not tell it
+    try: return asked(S.explains, _find(ref_id)[0])
+    except Eyes: return ''
 def now(ref_id, secs=1.0):  # how a control is at this moment, without looking for it again. None when it is gone
     try: e, h = _find(ref_id); return asked(_node, e, h, False, secs)
     except Eyes: return None
