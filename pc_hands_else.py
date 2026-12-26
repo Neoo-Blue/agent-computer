@@ -405,21 +405,28 @@ def insert(h, text):  # straight into an ordinary text field: only Windows has s
 def mark(h): return None
 def says(h): return ''
 def child(x, y): return under(x, y)
+def floats(h): return False
+def pointer(): return None  # so nothing of what follows is ever asked here: which part of a window has the keyboard is not told from outside
+def belongs(a, b): return True
+def give(h): return False
 def holds(h): return None
 def many_lines(h): return False
 def chars(h, text): signs(h, text); return True
 def corrects(): return getattr(S, 'corrects', bool)()  # does the system correct what is typed where the cursor is? Then it is pasted
 def unfolds(h, text, look):  # in a list of files the first sign unfolds a field, for a path or a search. What comes before that is drawn is swallowed. So many signs were typed
-    if len(text) < 2 or not hasattr(S, 'in_line') or text[0] not in '/~' and getattr(S.win(h), 'kind', '') != 'dialog': return 0
+    path = text[:1] in ('/', '~')
+    if not hasattr(S, 'in_line') or not path and (len(text) < 2 or getattr(S.win(h), 'kind', '') != 'dialog'): return 0
     try:
         if S.in_line() is not False: return 0
+        back = path and S.to_files(h)
     except OSError: return 0
-    S.write(text[0], 0, look, lambda: taken(h, 2)); end = time.monotonic() + .4
-    while time.monotonic() < end:
-        try:
-            if S.in_line() is not False: break
-        except OSError: pass  # it is busy with just that
-        time.sleep(.01)
+    for _ in range(1 + bool(back)):  # the first one may only have led back to the folder
+        S.write(text[0], 0, look, lambda: taken(h, 2)); end = time.monotonic() + .4
+        while time.monotonic() < end:
+            try:
+                if S.in_line() is not False: return 0 if back and (f := S.focused()[0]) and not S.text(f) else 1  # and then the field may be empty
+            except OSError: pass  # it is busy with just that
+            time.sleep(.01)
     return 1
 def signs(h, text, gap=0):  # typed as signs, not as keys: the same on every keyboard and with every input method
     text = text.replace('\r\n', '\n')

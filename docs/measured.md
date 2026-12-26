@@ -11,6 +11,8 @@ A lot else was running on that laptop, and it was often short of memory. The sam
 - [A program it has never seen](#a-program-it-has-never-seen)
 - [A real agent, its thinking included](#a-real-agent-its-thinking-included)
 - [Does a smaller model make it quicker?](#does-a-smaller-model-make-it-quicker)
+- [A website it has never seen](#a-website-it-has-never-seen)
+- [A game it has never played](#a-game-it-has-never-played)
 - [Whole jobs and single skills](#whole-jobs-and-single-skills)
 - [How long a step takes](#how-long-a-step-takes)
 - [Programs that run as administrator](#programs-that-run-as-administrator)
@@ -123,6 +125,78 @@ What the two stumbled over was put right on the same day. Measured with the tool
 
 **Behind something that takes long** nobody has to notice that it is over: the next steps are sent along at once. In PrusaSlicer the model was loaded, sliced and saved in one call, in 15 s with Opus and 20 s with Haiku. In the films `pc` went on 0.3 and 1.6 s after the slicing was done; the longer pause that could be seen there, 12.5 s, was the model looking and thinking.
 
+## A website it has never seen
+
+Twenty-seven jobs on twenty-six websites, on 25 December 2026, each by a fresh agent (Claude Opus 5.6, effort low), with `pc` knowing nothing of the website. The time runs from the request to the answer, all thinking included. In between `pc` was improved, so the rounds are not of the same version.
+
+| Round | Website and job | Time |
+|---|---|---:|
+| 1 | mermaid.live: a diagram as SVG | 31 s |
+| | sqliteonline.com: a sum over a table as CSV | 49 s |
+| | piskelapp.com: a drawing of single points as PNG | 64 s |
+| | SVG-Edit: a drawing as SVG | 79 s ¹ |
+| 2 | regex101.com: an expression tried out | 25 s |
+| | kleki.com: a picture painted, as PNG | 63 s |
+| | vectorpea.com: a shape as SVG | 77 s |
+| 3 | timeanddate.com: days between two dates | 26 s |
+| | jasondavies.com: a word cloud as SVG | 55 s |
+| | jsoneditoronline.org: a list sorted, as JSON | 57 s |
+| | onlinegantt.com: a plan of three tasks | 88 s |
+| 4 | CyberChef: a text turned twice, as a file | 19 s |
+| | tldraw.com: two boxes and an arrow as SVG | 30 s |
+| | dillinger.io: a page of Markdown as HTML | 31 s |
+| | rawgraphs.io: a bar chart as SVG | 63 s |
+| | **From here on with `save(path)` and pictures of the page in its own size** | |
+| 5 | tableconvert.com: a table as Markdown | 16 s |
+| | carbon.now.sh: a picture of code as SVG | 19 s |
+| | diagrams.net: a flow chart as SVG | 40 s |
+| | sketch.io: a circle and a line as PNG | 52 s |
+| 6 | Google Maps: a way on foot | 13 s |
+| | ikea.com: the three cheapest floor lamps | 18 s |
+| | photopea.com: a word in a picture as PNG | 39 s |
+| | excalidraw.com: a triangle of circles as PNG | 78 s ² |
+| 7 | desmos.com: two graphs as PNG | 17 s |
+| | excalidraw.com once more | 40 s |
+| | qrcode-monkey.com: a QR code as PNG | 41 s |
+| | tablesgenerator.com: a table as LaTeX | not done ³ |
+
+¹ About 15 s of it because the address in the request was wrong. ² About 35 s of it by a mistake of that version: the website could not hand its file over. Mended before round 7. ³ It wanted to press *Remove* for a column too many. `pc` asked the person at the computer, nobody was there, and it stopped.
+
+- **Within a minute:** nine of fifteen in the first four rounds, ten of twelve in the last three. In the middle 55 s before, 39 s after.
+- **What was made was looked at** or checked in the file: all of it was right.
+- **What took the time** in the first rounds: finding where a website saves, waiting for the file and putting it into its place (six of eight jobs), and places read off a picture that was smaller than the page (three of eight).
+
+`save(path)` alone, without an agent, on seventeen of these websites right after they were opened: the file was there after 0.2 to 3.6 s, in the middle after 1.0 s, on all seventeen.
+
+## A game it has never played
+
+Fourteen times a game on a website, on the same day, each by a fresh agent (Claude Opus 5.6, effort low), with `pc` knowing nothing of the game. Each was asked for as many points as it could get in about a minute of play. *Played after* is the time from the request until something played well, *in all* the time to the answer, the minute of play included.
+
+| Round | Game | Played after | In all | The game showed | Played by |
+|---|---|---:|---:|---|---|
+| 1 | a running dinosaur (chromedino.com) | 69 s | 145 s | 713 points | a program the agent wrote |
+| | Pong (ponggame.org) | 166 s | 267 s | won 10 to 0 | the same |
+| | Breakout (jakesgordon.com) | 45 s | 128 s | 2,550 points | the same |
+| | 2048 (play2048.co) | 65 s | 140 s | 5,384 points | the same |
+| 2 | Pong (jakesgordon.com) | 50 s | 135 s | 1 to 1 | a program the agent wrote |
+| | the dinosaur (elgoog.im) | 75 s | 154 s | 779 points | the same |
+| | Snake (playsnake.org) | 70 s | 160 s | 1,290 points | the same |
+| | Space Invaders (freeinvaders.org) | 57 s | 137 s | 2,270 points | the same |
+| | **From here on with players that find their own figure** | | | | |
+| 3 | Pong (jakesgordon.com) | 17 s | 82 s | 1 to 6 ¹ | `pc play .. paddle` |
+| | the dinosaur (elgoog.im) | 11 s | 87 s | 382 points | `pc play .. runner` |
+| | Breakout (jakesgordon.com) | 16 s | 90 s | 4,325 points | `pc play .. paddle` |
+| | Snake (patorjk.com) | 64 s | 227 s | 61 long ² | a program the agent wrote |
+| 4 | Pong (jakesgordon.com) | 17 s | 83 s | 1 to 0 | `pc play .. paddle` |
+| | Snake (patorjk.com) | 14 s | 79 s | 56 long, still alive | `pc play .. snake` |
+
+¹ It lost sight of the ball behind the net, whose dashes look just like it. Mended before round 4. ² The player of `pc` was too slow for a field that fills the whole page. Mended before round 4.
+
+- **Without a program of its own:** the five games of the last two rounds in which a player of `pc` played were being played 11 to 17 s after the request. In the first two rounds it had taken 45 to 166 s.
+- **Not better in everything:** with the dinosaur the agents' own programs got further (713 and 779 points) than the player (382).
+- **Only three kinds of game** have such a player: a paddle, a runner, a snake. For all others the agent still writes its own program, or `pc` finds out by itself what follows the keys, which works for simple games only.
+- **In made-up games** of the same kinds ([test/test_reflex.py](../test/test_reflex.py)), six different ones each: the paddle lost less than one ball in 45 s, the runner fell less than once in a minute, the snake ate about 30 in a minute and did not run into anything.
+
 ## Whole jobs and single skills
 
 **Thirty whole jobs in a row** ([test/bench.py](../test/bench.py)), each from the empty screen to the finished result: 30 of 30 right in the last run, with 459 s of work in `pc`, about 15 s each, while the laptop was busy. The run before it, in the morning of the same day, also had all thirty right, in 402 s. The quickest one with all right took 297 s, the day before. Others, while `pc` was being built, had 25 to 29 right.
@@ -184,89 +258,79 @@ This runs on GitHub's Windows Server with every change. On a laptop with Windows
 
 ## Linux and Mac
 
-These numbers come from other computers than the rest of this page, and nobody sat at any of them. **On a Linux computer or a Mac that is used every day nothing was tried yet.** The times are of 24 to 26 December 2026, single runs unless something else is said.
+These numbers come from other computers than the rest of this page, and nobody sat at any of them. **On a Linux computer or a Mac that is used every day nothing was tried yet.** The times are of 24 and 25 December 2026, single runs unless something else is said.
 
 | Name in the tables | What it was |
 |---|---|
 | X11 | Ubuntu 22.04 with the desktop Xfce, on a rented virtual computer with 4 cores, 8 GB and no graphics card |
-| GNOME | Ubuntu 26.04 with GNOME 50 on Wayland, in a container on such a computer, with the desktop's own window for saving as everybody has it. The older GNOME 46 and 42 have [a table of their own](#older-versions-of-gnome) |
-| KDE | Ubuntu 26.04 with KDE Plasma 6.6 on Wayland, on one of GitHub's computers |
-| Mac | GitHub's computers: macOS 15 and 26 with an Apple chip, macOS 15 with an Intel processor. Reading a word from a picture takes 1 to 3.4 s there, and 0.1 to 0.5 s on a real Mac with an M1 |
+| GNOME | Ubuntu 26.04 with GNOME 50 on Wayland, in a container on such a computer. The older GNOME 46 and 42 have [a table of their own](#older-versions-of-gnome) |
+| Mac | GitHub's computers: macOS 15 and 26 with an Apple chip, macOS 15 with an Intel processor |
 
 **How far it reaches**
 
-| | X11 | GNOME | KDE | Mac |
-|---|---|---|---|---|
-| The exam of basic skills, without what only Windows has ([test/basics.py](../test/basics.py)) | 66 of 67, in 62 s | 65 of 65, in 87 s | 65 of 65, in 69 s | 67 of 67 on macOS 15 (112 s), on macOS 26 (126 s) and with Intel (213 s) |
-| Files saved in kinds that a person would ask for ([test/saves.py](../test/saves.py)) | 52 of 52 in 20 programs, 2.5 s each | 19 of 19 in 7 programs, 2.9 s each | 15 of 15 in 6 programs, 3.4 s each | not tried |
-| Work that needs an administrator ([test/admin.py](../test/admin.py)): a disk formatted, a package, a new person, the time zone, a process ended, a file of the system, a printer | 7 of 7, 6.3 s each | not tried | not tried | a process ended in Activity Monitor |
+| | X11 | GNOME | Mac |
+|---|---|---|---|
+| The exam of basic skills, without what only Windows has ([test/basics.py](../test/basics.py)) | 55 of 56, in 41 s | 54 of 54, in 40 s | 56 of 56 on macOS 15, with both chips. On macOS 26 once 53, then twice 56 |
+| Files saved in kinds that a person would ask for ([test/saves.py](../test/saves.py)) | 52 of 52 in 20 programs, 2.9 s each | 35 of 35 in 13 programs, 2.9 s each | not tried |
+| Work that needs an administrator ([test/admin.py](../test/admin.py)): a disk formatted, a package, a new person, the time zone, a process ended, a file of the system, a printer | 7 of 7, 6.3 s each | not tried | a process ended in Activity Monitor: 8 of 10 |
 
 - **X11, the one that is wrong:** the taskbar of Xfce tells nothing about its buttons there. `pc` reads it from the picture.
-- **A folder with 300 files:** a file manager shows some twenty of them, and most tell `pc` only of those. Choosing one by its name takes, as icons and as a list: 0.9 to 1.4 s for both on X11 (Thunar), 0.5 and 0.6 to 0.7 s on GNOME 42, 1.8 and 1.5 to 2.4 s on GNOME 46, 0.7 to 2.3 and 1.9 to 4.6 s on GNOME 50, 0.9 and 0.6 to 0.8 s on KDE, 2.2 to 7.1 and 1.0 to 2.9 s on the Macs. Thunar tells of no file at all while it shows icons. There `pc` types the name.
-- **Copying with the mouse on macOS 26:** a file dragged with ctrl held was moved now and then instead of copied. The Finder looks at the keys only when it deals with what was dropped, a moment after the mouse was let go. `pc` holds them until then. After that 36 of 36 were right.
-- **The window for saving on GNOME 47 and later:** since then the desktop itself puts it up for every newer program, and it takes no path in the field for the name. `pc` goes to the folder first, as a person does it with ctrl+l. The older numbers for GNOME were taken without that window.
+- **macOS 26, the time with 53:** a file dragged with ctrl held was moved instead of copied, and `pc` said it was right. That happened once in about 35 tries. The cause is not found.
 
 **A program it has never seen.** As in the [table for Windows](#a-program-it-has-never-seen), by the tool alone: what `pc` knew of the menus was thrown away, and every program showed what it shows somebody who starts it for the first time. Then came a whole job, from the start of the program to the finished file ([test/jobs.py](../test/jobs.py)). The proof is what stands in the file.
 
-| Program | The job | X11 | GNOME | KDE |
-|---|---|---|---|---|
-| GIMP | a picture made, filled and exported | 4.3 s, 552, 5.7 s | 10.0 s, 566, 13.7 s | 9.1 s, 566, 15.2 s |
-| Inkscape | a rectangle drawn with the mouse | 2.3 s, 704, 5.5 s | 6.3 s, 714, 9.3 s | 5.5 s, 713, 10.0 s |
-| Audacity | a tone made and saved as WAV | 5.6 s, 244, 10.9 s | 3.0 s, 246, 6.4 s | 4.9 s, 245, 7.3 s |
-| Gnumeric | a table with a sum | 1.1 s, 212, 2.4 s | 1.5 s, 216, 2.9 s | 2.1 s, 216, 3.1 s |
-| Kate | two lines written and saved | 1.5 s, 265, 1.7 s | 0.8 s, 360, 1.8 s | 1.0 s, 360, 2.4 s |
-| Geany | a word replaced in three lines | 1.2 s, 313, 3.5 s | not tried | 5.5 s, 329, 4.6 s |
-| DB Browser for SQLite | a line added to a database | 1.0 s, 83, 1.0 s | not tried | not tried |
-| Meld | two files made equal | 1.8 s, 34, 1.6 s | not tried | not tried |
-| LibreOffice Calc ¹ | a table with a sum and a pie chart, also as PDF | 11.4 s | 7 s, 652, 11.8 s | not tried |
-| LibreOffice Impress ¹ | three slides, one with a list | 6.6 s | 5 s, 599, 7.2 s | not tried |
-
-In each field stands when the program was known, how many commands were found, and when the whole job was done. On average a program was known after 2.3 s on X11, 4.3 s on GNOME and 4.7 s on KDE, a whole job done after 4.0, 6.8 and 7.1 s, and one step of it took 0.46, 0.74 and 0.70 s.
+| Program | The job | X11: known after | Commands | Job done after | GNOME: known after | Commands | Job done after |
+|---|---|---:|---:|---:|---:|---:|---:|
+| GIMP | a picture made, filled and exported | 6.2 s | 544 | 5.3 s | 9.6 s | 566 | 13.1 s |
+| Inkscape | a rectangle drawn with the mouse | 3.5 s | 704 | 6.3 s | 7.5 s | 714 | 9.9 s |
+| Audacity | a tone made and saved as WAV | 6.4 s | 244 | 11.7 s | 3.1 s | 246 | 6.6 s |
+| Gnumeric | a table with a sum | 1.6 s | 212 | 2.7 s | 0.8 s | 215 | 3.2 s |
+| Kate | two lines written and saved | 2.0 s | 265 | 2.1 s | 1.0 s | 360 | 1.8 s |
+| Geany | a word replaced in three lines | 1.9 s | 313 | 4.6 s | | | |
+| DB Browser for SQLite | a line added to a database | 1.2 s | 83 | 1.1 s | | | |
+| Meld | two files made equal | 2.0 s | 34 | 1.8 s | | | |
+| LibreOffice Calc ¹ | a table with a sum and a pie chart, also as PDF | | | 11.4 s | 7 s | 652 | 11.8 s |
+| LibreOffice Impress ¹ | three slides, one with a list | | | 6.6 s | 5 s | 599 | 7.2 s |
 
 ¹ This job began with the program open already.
 
-The programs are not of the same age everywhere: GIMP is 2.10 on X11 and 3.2 on GNOME and KDE. GNOME's own programs hide their commands behind a button. Settings, Text Editor, Files, Calculator and System Monitor were known after 1.8 to 6.2 s.
+The programs of the two systems are not of the same age: GIMP is 2.10 on X11 and 3.2 on GNOME. GNOME's own programs hide their commands behind a button. Settings, Text Editor, Files, Calculator and System Monitor were known after 1.8 to 6.2 s.
 
 ### Older versions of GNOME
 
-The same exams on the two Ubuntu versions before, also on Wayland and in containers. Behind each program stands the same as above.
+The same exams on the two Ubuntu versions before, also on Wayland and in containers. Behind each program stands when it was known, how many commands were found, and when the whole job was done.
 
 | | GNOME 46 (Ubuntu 24.04) | GNOME 42 (Ubuntu 22.04) |
 |---|---|---|
-| The exam of basic skills | 65 of 65, in 92 s | 65 of 65, in 56 s |
-| Files saved | 19 of 19 in 7 programs, 2.2 s each | 19 of 19 in 7 programs, 2.5 s each |
-| GIMP 2.10 | 3.7 s, 553, 4.0 s | 3.2 s, 552, 3.7 s |
-| Gnumeric | 1.1 s, 216, 2.7 s | 1.0 s, 212, 2.2 s |
-| Kate | 1.1 s, 311, 2.0 s | 1.1 s, 268, 1.8 s |
-| Inkscape | 3.4 s, 694, 7.2 s | 2.0 s, 694, 4.6 s |
-| Audacity | 2.7 s, 246, 7.4 s | 4.2 s, 244, 9.4 s |
+| The exam of basic skills | 54 of 54, in 48 s | 54 of 54, in 40 s |
+| Files saved | 19 of 19 in 7 programs, 2.6 s each | 10 of 10 in 4 programs, 2.3 s each |
+| GIMP 2.10 | 4.1 s, 553, 5.7 s | 5.8 s, 552, 5.6 s |
+| Gnumeric | 1.3 s, 216, 2.8 s | 1.3 s, 212, 2.3 s |
+| Kate | 1.6 s, 311, 2.2 s | 2.2 s, 268, 2.3 s |
+| Inkscape | 4.0 s, 694, 7.6 s | not installed there |
+| Audacity | 5.4 s, 246, 7.9 s | not installed there |
 
 | Program on the Mac | Known after: macOS 26, 15, 15 with Intel | Commands | The job | Job done after |
 |---|---|---:|---|---|
-| TextEdit | 2.8, 2.3, 5.3 s | 154 to 162 | a word replaced in three lines, saved | 6.9, 6.9, 12.6 s |
-| Preview | 4.4, 4.2, 4.8 s | 147, 148 | a picture turned and saved as another kind | 8.6, 7.7, 15.9 s |
-| Calculator | 2.7, 1.5, 4.8 s | 69 to 72 | two numbers multiplied, the result copied | 3.7, 2.4, 4.7 s |
-| Finder | 2.1, 1.3, 4.6 s | 158 | a folder made, a file dragged into it, another one packed | 6.4, 4.4, 10.6 s |
-| System Settings | 6.5, 5.9, 10.0 s | 88 | the dark look, and a Dock that hides itself | 11.8, 7.5, 16.7 s |
-| Disk Utility | 2.4, 1.6, 3.3 s | 92, 93 | a disk image made | 30.3, 4.1, 16.5 s |
-| Activity Monitor | 1.5, 1.0, 6.0 s | 114, 115 | a process found and ended | 6.7, 6.2, 11.2 s |
-| Safari | 10.5, 5.2, 8.2 s |  | a form filled in and sent, on a page nobody has seen | 5.6, 4.1, 10.9 s |
+| TextEdit | 3.5, 3.1, 9.0 s | 174 | a word replaced in three lines, saved | 7.9, 6.5, 10.9 s |
+| Preview | 5.7, 5.7, 8.4 s | 158 | a picture turned and saved as another kind | 7.8, 8.2, 14.0 s |
+| Calculator | 4.5, 3.6, 6.6 s | 81 | two numbers multiplied, the result copied | 3.5, 3.4, 8.3 s |
+| Finder | 3.6, 2.4, 3.0 s | 152 | a folder made, a file dragged into it, another one packed | 9.0, 5.7, 10.0 s |
+| System Settings | 8.1, 6.2, 12.4 s | 102 | the dark look, and a Dock that hides itself | 16.9, 7.7, 20.6 s |
+| Disk Utility | 3.1, 2.8, 6.1 s | 101 | a disk image made | 21.6, 6.5, 12.1 s |
+| Activity Monitor | 2.6, 2.4, 5.1 s | 122 | a process found and ended | 5.9, 5.6, 10.9 s |
 
-These jobs stand in [test/jobs_mac.py](../test/jobs_mac.py). On average a program was known after 3.9 s on macOS 26, 2.8 s on macOS 15 and 5.7 s with Intel, a job done after 10.1, 6.0 and 12.3 s, and one step of it took 1.26, 0.75 and 1.53 s. These computers do not always work at the same pace: the same disk image on macOS 26 took 11 s in an earlier run.
-
-Of all other programs that come with a Mac, 32 were opened for the first time on macOS 15 and on macOS 26 and 21 with Intel. All but one were learned, half of them within 4 to 9 s, the slowest after 22 s.
+These jobs stand in [test/jobs_mac.py](../test/jobs_mac.py). Of all other programs that come with a Mac, 32 were opened for the first time on macOS 15 and on macOS 26 and 21 with Intel. All but one were learned, half of them within 4 to 9 s, the slowest after 22 s.
 
 **An agent, its thinking included.** A fresh agent (Claude Code) got one sentence on X11, in a home as on the first day. Later ones got other sentences of the same kind, while `pc` was being improved. The time runs from its start to its answer, and every result was looked at.
 
 | Program | Job | First time | Later runs, in their order |
 |---|---|---:|---|
-| LibreOffice Writer | a notice with a table, later a sign-up sheet | 221 s | 93, 79, 99 s |
+| LibreOffice Writer | a notice with a table | 221 s | 93, 79 s |
 | GIMP | a banner with words, as PNG | 174 s | 114, 98, 49 ¹, 47 s |
 | LibreOffice Calc | what was spent in a week, with a chart, also as PDF | 142 s | 104 s |
 | Gnumeric | sales of four months with a sum and a chart | 141 s | 88 s |
 | LibreOffice Impress | a few slides | 122 s | 58 s |
-| Inkscape | a logo, a badge or a road sign, as PNG | 256 s | 159, 106 s |
-| Audacity | a tone, later a jingle of three notes | 80 s | 52 s |
 
 ¹ This agent read a note that was too close to its own job. It was made general before the last run.
 
@@ -276,9 +340,8 @@ So the goal, a program mastered within 30 to 60 seconds, is met by the tool. A w
 
 **Not tried:**
 
-- GNOME and KDE on a real computer, with a graphics card, a second screen or enlarged displays. GNOME 43 to 45 and 47 to 49, and KDE Plasma 6.0 to 6.5.
+- GNOME on a real computer, with a graphics card, a second screen or enlarged displays, and its versions 43 to 45 and 47 to 49.
 - KDE Plasma, Cinnamon, MATE and other desktops on X11. Single programs of KDE were.
-- Other desktops on Wayland, such as Sway and Hyprland. `pc` cannot use them yet, and says so. On KDE Plasma 5 the session "Plasma (X11)" has to be chosen when signing in.
 - macOS 13 and 14, macOS 26 with an Intel processor.
 - Several screens, enlarged displays, and languages other than English.
 
@@ -324,7 +387,7 @@ The first five are 960 x 576: the screen, and below it a strip with what is bein
 How far Windows 10, ARM, Mac and Linux are stands [on the front page](../README.md#where-it-runs).
 
 - **There is only one mouse.** `pc` works with the real mouse and keyboard, so you and it get in each other's way when both work at the same time. Pages in its own browser are the exception. What the agent has sent ahead with `pc then` stops as soon as you touch mouse or keyboard.
-- **A locked screen** cannot be controlled, nor the question Windows itself asks before a program gets administrator rights. Neither can a Linux desktop on Wayland, except GNOME and KDE Plasma 6.
+- **A locked screen** cannot be controlled, nor the question Windows itself asks before a program gets administrator rights. Neither can a Linux desktop on Wayland, except GNOME.
 - **Games are not mastered.** The players that are built in find their way, but they do not know what a door, a key or an exit is. The model has to tell them.
 - **Other agents than Claude Code** get the report and the path of a picture, not the picture itself, unless they use `pc mcp`.
 - **`pc admin on`** has never been tried on a computer that somebody uses every day.

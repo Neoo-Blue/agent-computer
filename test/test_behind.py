@@ -56,8 +56,12 @@ HE.MAC, HE.S, keys, at, text = True, S, [], ['name', 1], {'name': 'photo', 'fold
 S.win = lambda h: types.SimpleNamespace(kind=h); told = []; S.write = lambda t, *a: told.append(t); HE.is_front = lambda h: True; HE.locked = lambda: False; HE.shut = lambda *a: None; HE.loose = lambda: []; HE.send = lambda *a: None
 def in_line(): told.append('?'); r = said.pop(0); return r
 def typed(h, text, *a): told.clear(); said[:] = a; HE.signs(h, text); return ''.join(told)
-said = []; S.in_line = in_line; got = typed('dialog', '/a/b.txt', False, False, False, True), typed('window', '/a/b.txt', False, True), typed('window', 'milk'), typed('dialog', 'milk', True), typed('dialog', 'x'), typed('window', '~/a', None)
-check('a path typed into a list of files: the first sign unfolds a field, and the rest waits until that is drawn', got == ('?/???a/b.txt', '?/?a/b.txt', 'milk', '?milk', 'x', '?~/a'), str(got)); del S.in_line; told = []
+said = []; S.in_line = in_line; S.to_files = lambda h: False; got = typed('dialog', '/a/b.txt', False, False, False, True), typed('window', '/a/b.txt', False, True), typed('window', 'milk'), typed('dialog', 'milk', True), typed('dialog', 'x'), typed('window', '~/a', None)
+check('a path typed into a list of files: the first sign unfolds a field, and the rest waits until that is drawn', got == ('?/???a/b.txt', '?/?a/b.txt', 'milk', '?milk', 'x', '?~/a'), str(got))
+S.to_files = lambda h: told.append('>') or True; S.focused = lambda: (5, 1); S.text = lambda f: held
+def back(n, field, text='/a/b.txt'): global held; held = field; S.in_line = lambda: sum(len(x) == 1 and x in '/m' for x in told) >= n; told.clear(); HE.signs('dialog', text); return ''.join(told)
+got = back(1, ''), back(2, '/'), back(1, '/'), back(1, '', 'milk'), back(1, '', '/'), back(2, '/', '/'); check('what was used last in GTK 2: from the list of files a / leads back, and only the second one may bring the field. What that has swallowed is typed again', got == ('>//a/b.txt', '>//a/b.txt', '>/a/b.txt', 'milk', '>//', '>//'), str(got)); del S.focused
+del S.in_line, S.to_files, S.text; told = []
 def ripe(h):
     told.append(h); r = said.pop(0)
     if r: raise r

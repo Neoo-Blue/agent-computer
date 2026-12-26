@@ -7,11 +7,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: window, run: "basics controls mouse keys drops windows system", apt: "" }
-          - { part: files, run: "basics files crowd pages", apt: "" }
-          - { part: jobs, run: "jobs Kate Gnumeric Inkscape", apt: "inkscape" }
-          - { part: jobs2, run: "jobs GIMP Audacity Geany", apt: "gimp audacity geany" }
-          - { part: saves, run: "saves gimp inkscape gnumeric kate mousepad okular", apt: "gimp inkscape" }
+          - { part: core, run: "core all", apt: "" }
     name: "${{ matrix.part }}"
     runs-on: ubuntu-26.04
     timeout-minutes: 25
