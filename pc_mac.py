@@ -815,7 +815,7 @@ SUB = {'AXSwitch': 'switch', 'AXToggle': 'switch', 'AXTabButton': 'tab', 'AXOutl
 FOLDS = 'button link menubutton combobox treeitem row option cell column tab checkbox switch'.split()
 NAMES = {'AXCloseButton': 'Close', 'AXMinimizeButton': 'Minimize', 'AXZoomButton': 'Maximize', 'AXFullScreenButton': 'Maximize', 'AXIncrementArrow': 'More', 'AXDecrementArrow': 'Less'}  # what says nothing of itself
 BASE_ = tuple('AX' + n for n in 'Role Subrole Title Description Value Position Size Enabled Focused Selected Expanded Children Identifier PlaceholderValue TitleUIElement Help DOMIdentifier Required ElementBusy'.split())
-PEEKED = {}  # what was already asked on the way, for a moment
+PEEKED = {}  # what was already asked on the way down, for the levels below in the same reading. Whoever asks anew (tops, or a look at one thing alone) gets nothing from it: the list may have moved in between, and a drag took the file that had come to that place
 def raw(e, keep=False):
     if v := PEEKED.pop(e, None):
         if time.monotonic() - v[0] < 1.5:
@@ -831,16 +831,22 @@ CAME = {}  # a control -> where it was found
 def both(a, b): x, y = max(a[0], b[0]), max(a[1], b[1]); return x, y, max(0, min(a[0] + a[2], b[0] + b[2]) - x), max(0, min(a[1] + a[3], b[1] + b[3]) - y)
 CLIPS = ('AXScrollArea', 'AXWebArea', 'AXWindow', 'AXSheet')
 def open_side(b): return b[0], b[1], b[2] + 4000, b[3] + 4000  # what a window that is too small cuts off at its right and at its lower edge cannot be scrolled to: a larger window shows it
+COLUMNS = ('AXOutline', 'AXTable')
+def titles(e, clip, child=None):  # (the bar with the titles of the columns, what of CLIP can be seen below it). It lies over the list of a program: what has moved under it can neither be seen nor reached, though the list still tells its place. The Finder says of the bar that it is 0 high, and of the titles in it the truth
+    z = get(e, 'AXHeader')
+    if not isinstance(z, El) or z == child: return z, clip
+    low = max((b[1] + b[3] for k in (z, *(get(z, 'AXChildren') or ())[:1]) if (b := box(k))), default=0); return z, (clip[0], low, clip[2], clip[1] + clip[3] - low) if clip[1] < low < clip[1] + clip[3] else clip
 def whence(e):  # for one that was not found from above, or some time ago
     f = CAME.get(e)
     if f and time.monotonic() - f.at < 2: return f
     clip, role, chosen, u = open_side(screen()), '', False, e
     for i in range(25):
-        u = get(u, 'AXParent')
+        below, u = u, get(u, 'AXParent')
         if not u: break
-        v = several(u, ('AXRole', 'AXSubrole', 'AXPosition', 'AXSize', 'AXSelected')) or [None] * 5
+        v = several(u, ('AXRole', 'AXSubrole', 'AXPosition', 'AXSize', 'AXSelected', 'AXDOMIdentifier')) or [None] * 6
         if not i: role, chosen = kind_(v[0], v[1]), v[0] == 'AXRow' and v[4] is True
         if v[0] in CLIPS and v[2] and v[3]: clip = both(clip, (*v[2], *v[3]) if v[0] in CLIPS[:2] else open_side((*v[2], *v[3])))
+        if v[0] in COLUMNS and v[5] is None: clip = titles(u, clip, below)[1]
         if v[0] in ('AXWindow', 'AXSheet', 'AXApplication', 'AXMenuBar'): break
     f = CAME[e] = From(role, clip, chosen, ''); return f
 def kind_(role, sub): return SUB.get(sub) or ROLE.get(role, 'unknown')
@@ -874,7 +880,7 @@ def date_words():  # what Safari calls these parts, for each language: {its word
 SOME = 300
 def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
     """What these elements are: [(node or None, [what lies in it])]. A node has the words of pc; what has no size is left out, but for MENUS."""
-    end = time.monotonic() + secs; patience(min(secs, 1.5)); out = []
+    end = time.monotonic() + secs; patience(min(secs, 1.5)); out = []; len(es) == 1 and PEEKED.clear()
     for e in es:
         if time.monotonic() > end: out.append((None, [])); continue
         try: out.append(tell(e, full, menus))
@@ -923,7 +929,8 @@ def tell(e, full, menus):
     if role == 'AXDisclosureTriangle': fold = bool(num)
     unfolds = open_ if isinstance(open_, bool) and k in FOLDS and (open_ or k == 'combobox' or truly_has(e, 'AXExpanded')) else fold
     if k == 'menuitem' and (z := next((q[6] for x in kids if (q := raw(x, True)) and q[0] == 'AXMenu'), None)): unfolds = z[0] > 0
-    for s, yes in (('disabled', on is False and k not in ('statictext', 'group', 'window', 'dialog', 'document', 'image', 'separator', 'list', 'scrollbar', 'toolbar')), ('secure', secret), ('offscreen', nowhere or not bar_ and min(both(box_, clip)[2:]) < 1), ('focused', focus is True), ('required', need is True), ('checked', k in ('checkbox', 'switch', 'radiobutton') and num == 1), ('indeterminate', k == 'checkbox' and num == 2), ('expanded', unfolds is True), ('collapsed', unfolds is False), ('selected', chosen is True and k != 'menuitem' or k == 'tab' and num == 1 or k == 'cell' and f.chosen), ('readonly', k == 'textfield' and not edit), ('busy', busy is True), ('haspopup', k == 'menubutton')): yes and states.append(s)
+    seen = (box_[0], box_[1] + box_[3] // 2, box_[2], 1) if dom is None and k in ('treeitem', 'option', 'row', 'cell') else box_  # an entry of a list is taken at its middle: where the titles or the edge leave only a strip of it, it has to be brought into sight first
+    for s, yes in (('disabled', on is False and k not in ('statictext', 'group', 'window', 'dialog', 'document', 'image', 'separator', 'list', 'scrollbar', 'toolbar')), ('secure', secret), ('offscreen', nowhere or not bar_ and min(both(seen, clip)[2:]) < 1), ('focused', focus is True), ('required', need is True), ('checked', k in ('checkbox', 'switch', 'radiobutton') and num == 1), ('indeterminate', k == 'checkbox' and num == 2), ('expanded', unfolds is True), ('collapsed', unfolds is False), ('selected', chosen is True and k != 'menuitem' or k == 'tab' and num == 1 or k == 'cell' and f.chosen), ('readonly', k == 'textfield' and not edit), ('busy', busy is True), ('haspopup', k == 'menubutton')): yes and states.append(s)
     if k in ('window', 'dialog') and get(e, 'AXModal') is True: states.append('modal')
     if k == 'menuitem' and role == 'AXMenuItem':
         z = several(e, ('AXMenuItemMarkChar', 'AXMenuItemCmdChar', 'AXMenuItemCmdModifiers', 'AXMenuItemCmdVirtualKey', 'AXMenuItemCmdGlyph')) or [None] * 5
@@ -945,8 +952,10 @@ def tell(e, full, menus):
     node = {'role': k, 'name': name[:2048] or None, 'value': text_[:2048] or None, 'states': states, 'bounds': dict(zip(('x', 'y', 'width', 'height'), box_)) if not nowhere else {'x': 0, 'y': 0, 'width': 0, 'height': 0}, 'available_actions': can, 'aid': 'RootWebArea' if role == 'AXWebArea' or hollow else tidy(dom) or tidy(aid) or None, 'cls': '49' if role == 'AXScrollArea' else '12' if parts else cls_, 'ifs': (), 'n': len(kids), **more}
     if k in ('statictext', 'slider', 'progressbar', 'scrollbar', 'separator') and role != 'AXHeading' or k == 'button' and len(kids) > 8 or k == 'combobox' and not menus or k == 'textfield' and role == 'AXTextField' and dom is not None and not any((raw(q, True) or [''])[0] in ('AXIncrementor', 'AXButton', 'AXDateField') for q in kids[:3]): kids = []
     if len(kids) > SOME: node['long'] = True
-    inner = both(f.clip, box_ if role in CLIPS[:2] else open_side(box_)) if role in CLIPS and not nowhere else f.clip; piece = text_ if k == 'textfield' else f.text; len(CAME) > 60000 and CAME.clear()
+    inner = both(f.clip, box_ if role in CLIPS[:2] else open_side(box_)) if role in CLIPS and not nowhere else f.clip; piece = text_ if k == 'textfield' else f.text; len(CAME) > 60000 and CAME.clear(); head = None
+    if role in COLUMNS and dom is None: head, inner = titles(e, inner)
     for q in kids[:SOME]: CAME[q] = From(k, inner, k in ('row', 'option', 'treeitem') and chosen is True, piece)
+    if head: CAME[head] = From(k, f.clip, False, '')
     return node, kids
 def shortcut(sign, mods, virtual, glyph):  # as it is pressed: Cmd+Shift+S
     names = {51: 'Backspace', 117: 'Delete', 36: 'Return', 48: 'Tab', 53: 'Escape', 49: 'Space', 123: 'Left', 124: 'Right', 125: 'Down', 126: 'Up', 115: 'Home', 119: 'End', 116: 'PageUp', 121: 'PageDown', **{CODES[f'f{i}']: f'F{i}' for i in range(1, 21)}}; k = names.get(virtual) or ('Space' if sign == ' ' else tidy(sign).upper()); m = mods if isinstance(mods, int) else 0
@@ -983,7 +992,7 @@ PAGES = {}  # a window of a program built on Chromium -> the title under which i
 def page_in(e, deep=0):  # a dozen questions
     r = get(e, 'AXRole'); return r == 'AXWebArea' or deep < 15 and r not in ('AXToolbar', 'AXTabGroup', 'AXButton', 'AXTextField', 'AXPopUpButton', 'AXMenuBar') and any(page_in(k, deep + 1) for k in get(e, 'AXChildren') or [])
 def tops(h, secs=2.0):  # the control that is this window, and the menu bar of its program behind it
-    s = win(h)
+    s = win(h); PEEKED.clear()
     if not s: return []
     patience(min(secs, 1.0))
     if h >= BARE: m = get(app(s.pid), 'AXMenuBar'); return [m] if m else []
@@ -1038,16 +1047,22 @@ def in_sight(e, off, secs):  # of a list with very many entries those that can b
             if time.monotonic() > end: break
             b = box(k); hit_ = bool(b) and min(both(b, clip)[2:]) > 0; seen = seen or hit_; hit_ and kids.append(k)
             if seen and b and b[1] > clip[1] + clip[3] and len(kids) > 5: break  # they lie one below the other
-    f = whence(e); k = kind_(*(several(e, ('AXRole', 'AXSubrole')) or (None, None))[:2]); b = box(e); inner = both(f.clip, b) if b else f.clip
+    f = whence(e); v = several(e, ('AXRole', 'AXSubrole', 'AXDOMIdentifier')) or (None,) * 3; k = kind_(*v[:2]); b = box(e); inner = both(f.clip, b) if b else f.clip; head = None
+    if v[0] in COLUMNS and v[2] is None: head, inner = titles(e, inner)
     for q in kids: CAME[q] = From(k, inner, False, '')
+    if head and head not in kids: kids = [head, *kids]
+    if head: CAME[head] = From(k, f.clip, False, '')
     return kids
 def all_in(e, secs=1.0): return [k for k in get(e, 'AXChildren') or [] if isinstance(k, El)]  # also of a long one, of which look() shows only what is in sight
 def first_words(e, deep=4):  # of a row: what stands in its first cell that says anything
     role, value, title, kids = several(e, ('AXRole', 'AXValue', 'AXTitle', 'AXChildren')) or (None,) * 4
     return role in ('AXStaticText', 'AXTextField') and tidy(value) or tidy(title) or next((t for k in (kids or ())[:6] if deep and (t := first_words(k, deep - 1))), '')
-def named_in(e, secs=1.5, most=6000, want=''):  # [(element, its name)]: all that lies in a long list, seen or not
-    end = time.monotonic() + secs; out = []
-    for k in (get(e, 'AXRows') or all_in(e))[:most]:
+def named_in(e, secs=1.5, most=6000, want=''):  # [(element, its name)]: all that lies in a long list, seen or not. Each name costs up to 7 ms, and most lists are in order: there WANT is found by halving the way, and what stands beside it is not read
+    end = time.monotonic() + secs; out = []; rows = (get(e, 'AXRows') or all_in(e))[:most]; low, high = 0, len(rows); key = lambda t: [int(q) if i % 2 else q for i, q in enumerate(re.split(r'(\d+)', t.lower()))]
+    while want and high - low > 4:
+        m = (low + high) // 2; low, high = (m, high) if key(first_words(rows[m])) < key(want) else (low, m + 1)
+    if want and (near := [(k, n) for k in rows[low:high + 2] if want.lower() in ((n := first_words(k)).lower(), n.lower().rpartition('.')[0])]): return near
+    for k in rows:
         if time.monotonic() > end: break
         if n := first_words(k): out.append((k, n))
     return out
@@ -1179,10 +1194,11 @@ def reveal(e):  # what lies outside of the part that can be seen: the bars of al
         if not u: break
         role, at_, size, *bars = several(u, ('AXRole', 'AXPosition', 'AXSize', 'AXHorizontalScrollBar', 'AXVerticalScrollBar')) or [None] * 5
         if role == 'AXScrollArea' and at_ and size:
+            free = titles(inner, (*at_, *size))[1]
             for i, bar in enumerate(bars):
                 b = box(e)
                 if not b: return done
-                if at_[i] <= b[i] and b[i] + min(b[2 + i], size[i]) <= at_[i] + size[i]: done = True; continue
+                if free[i] <= b[i] and b[i] + min(b[2 + i], size[i]) <= at_[i] + size[i]: done = True; continue
                 v = get(bar, 'AXValue') if isinstance(bar, El) else None
                 if not isinstance(v, (int, float)): return done
                 away = lambda b: b[i] + b[2 + i] / 2 - at_[i] - size[i] / 2; in_ = box(inner); more = in_[2 + i] - size[i] if in_ else 0
