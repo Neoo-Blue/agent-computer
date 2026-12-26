@@ -199,7 +199,7 @@ class Task:
         for good in (lambda x: not x.read, None if t.nth else lambda x: x.enabled, None if t.role else lambda x: x.role != 'text'):
             if good and len(found) > 1: found = [x for x in found if good(x)] or found
         found = [x for x in found if not any(y is not x and plain(y.name) == plain(x.name) and y.box != x.box and s.lies_in(y.box, x.box) for y in found)] or found   # a line inside its own list, both called the same: the inner one
-        if len(found) == 2 and plain(found[0].name) == plain(found[1].name) and s.shares(found[0].box, found[1].box) > .5: found = [min(found, key=lambda x: (x.role not in s.USED[:7], x.box[2] * x.box[3]))]   # and one that lies askew over it: the same thing, told twice
+        if len(found) == 2 and plain(found[0].name) == plain(found[1].name) and s.shares(found[0].box, found[1].box) > .3: found = [min(found, key=lambda x: (x.role not in s.USED[:7], x.box[2] * x.box[3]))]   # and one that lies askew over it: the same thing, told twice
         found.sort(key=lambda x: (x.box[1] // 8, x.box[0]))
         if t.nth: return found[t.nth - 1] if len(found) >= t.nth else None
         if len({(x.box[0] + x.box[2] // 2, x.box[1] + x.box[3] // 2) for x in found}) > 1: raise Wrong(f'{len(found)} things are called {t}: ' + ', '.join(f'{x.number} {x.role} at {",".join(map(str, s.w.spoken(s.front, x.box[0], x.box[1])))}' for x in found[:8]) + '. Say which: its number, "name"#2, or beside "something"')

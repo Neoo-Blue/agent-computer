@@ -266,7 +266,7 @@ drag 100,200 -> 300,250  also from "name" -> "name", and through more points: a 
 wait                     until what stands behind => is there. wait 60 when it may take a minute without a sign
 look                     you get a picture of the window. look "name" or look 300,200: that place enlarged
 read                     you get the whole text of the document or page, also what is out of sight. read "field": of that field. read more: the next part
-ask "question"           only when the person has to decide something the job leaves open. They answer yes or no, or one of these: ask "question" "the red one" "the blue one"
+ask "question"           only when the person has to decide something the job leaves open. They answer yes or no, or one of these, five at most: ask "question" "the red one" "the blue one"
 done "answer"            the job is finished. The answer is for the person, in the language of the job
 stop "answer"            it cannot be finished, or the person has said no or not answered: what is ready, and what is missing. Never ask twice
 
@@ -282,7 +282,7 @@ file "path"              this file has just been written
 change                   something in the window looks different. Only for pictures, where nothing else can be told
 ?                        you cannot know. When all your orders are done you are shown what came of them
 no before it means that it must have gone: no window "Save as". Several stand with commas between them.
-type, fill, pick, set and hold are checked by themselves and need no =>. Every click, key, open, wait, scroll, drag and done needs one. Behind done stands what proves the whole job.
+type, fill, pick, set and hold are checked by themselves and need no =>. Every click, key, open, wait, scroll, drag and done needs one. Behind done stands what proves the whole job. What a program changes by itself in what you have typed, a capital at the beginning of a line, other quotation marks, a date in its own form, is no fault, unless the job says that it has to stand there exactly so.
 
 WHEN SOMETHING IS DIFFERENT
 You are told which order went wrong and what is there instead. The orders behind it are on hold. Write only what puts this one right, and then: go on

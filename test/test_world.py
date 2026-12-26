@@ -308,4 +308,19 @@ for where9, want in (('Shell', 'typed, but it went into the window "Shell"'), ('
     w.raw['w-2'] = {**w.raw['w-1'], 'id': 'w-2', 'hwnd': 2, 'title': 'untitled'}; w.raw['w-1']['title'] = 'Shell'; w.home = 'w-2'; w.side = ('w-1', 'as it was'); w.window = lambda r: T.Window(r['id'], r['title'], 'x'); w.changed = lambda v, was: look9[v.id] != was
     check(f'what was typed into a new window and stands in {"the one before it is missed at once" if want else "none of them that can be read is let pass"}', (g9 := w.typed(T.Window('w-2', 'untitled', 'x'), ['total = 5'], 'before')) == want, g9)
 
+# A small window floats above the document that has the keyboard, or a film is kept on top of everything: it was taken for the window to work in
+for rows9, want in (((('w-2', 2, 9, 'Styles'), ('w-1', 1, 9, 'Letter')), ['Letter', 'Styles']), ((('w-7', 7, 70, 'Film'), ('w-1', 1, 9, 'Letter')), ['Letter', 'Film']), ((('w-1', 1, 9, 'Letter'), ('w-7', 7, 70, 'Film')), ['Letter', 'Film'])):
+    w = world(P=N(windows=lambda: [{**r, 'is_focused': r['title'] == 'Letter'} for r in shown9(*rows9)]), H=N()); w.used, w.before = set(), set(); w.host = lambda: (); w.window = lambda r: T.Window(r['id'], r['title'], 'x', 'window'); check(f'the window with the keyboard is the one in front, whatever lies above it: {rows9[0][3]}', [v.title for v in w.windows()] == want, [v.title for v in w.windows()])
+
+# Behind a field and return the text went into that field once more, for the program handed the cursor on only a moment later
+def hands9(leaves, holds='Title', name='Style:'):
+    t0 = time.perf_counter(); w = world(P=N(Fail=Fail, hides=lambda *a: None, a_terminal=lambda r: False), E=N(Eyes=Fail, focused=lambda *a: dict(pid=9, ref_id=1, role='textfield', name=name) if time.perf_counter() - t0 < leaves else dict(pid=9, ref_id=2, role='document', name='Letter'), text_of=lambda *a: holds), H=N(focus=lambda: N(focus=1), cls=lambda h: '', SLOW=('x',), is_front=lambda h: True, taken=lambda *a: None), nap=time.sleep)
+    w.typed_ = ''; w.filled = [T.Thing('field', 'Style:'), 'Title', True]; w.signs = lambda h, text: did.append((round(time.perf_counter() - t0, 1), text)); did.clear()
+    try: w.type([('text', 'Dear Anna')]); return list(did), ''
+    except T.Wrong as e: return list(did), str(e)
+d9, e9 = hands9(.6); check('what is typed behind it waits until the cursor has left that field', len(d9) == 1 and .5 < d9[0][0] < 1.2, (d9, e9))
+d9, e9 = hands9(9); check('and is not typed when it stays there', not d9 and 'still in "Style:"' in e9, (d9, e9))
+d9, e9 = hands9(9, ''); check('a line for messages is empty by then: the next one goes in at once', len(d9) == 1 and d9[0][0] < .3, (d9, e9))
+d9, e9 = hands9(9, name='Size:'); check('and so does the next cell of a table', len(d9) == 1 and d9[0][0] < .3, (d9, e9))
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

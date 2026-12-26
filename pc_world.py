@@ -20,6 +20,7 @@ class World(Asks):
     put = None         # (kind, name) of what had the cursor when the last text was typed
     go = None          # the browser that the job wants, when it names one
     order = ()         # the windows as they lie, the first one in front
+    filled = None      # [what was filled last, with what, has return been pressed there?]
     side = None        # (the window of the same program that lay in front before, how it looked before something was typed)
     echo = 0           # when a window was read last
     rested = True      # had it nothing to do before that?
@@ -86,6 +87,8 @@ class World(Asks):
             s.raw[w['id']] = w; s.born.setdefault(w['id'], time.perf_counter()); out.append(s.window(w))
         home = s.raw.get(s.home); others = [w for w in out if s.H.floats(s.raw[w.id]['hwnd']) and w.id not in s.used and not (home and home['pid'] == s.raw[w.id]['pid'])]   # a badge, a hint, a face in the corner that some other program keeps on top of everything: it never takes the keyboard, so nobody works in it
         for w in others: w.kind = 'note'; out.remove(w); out.append(w)
+        act = next((w for w in out if s.raw[w.id].get('is_focused') and w.kind != 'note'), None)   # the one that has the keyboard is the one in front. Another one may float above it: a small window of the same program, a film that is kept on top
+        if act and act is not out[0]: out.remove(act); out.insert(0, act)
         s.order = [w.id for w in out]; s.seen = s.raw.get(out[0].id) if out else None; return out
     def window(s, w): b = w['bounds']; owner = s.H.U.GetWindow(w['hwnd'], 4) or None; return Window(w['id'], w['title'], s.P.short(w), 'dialog' if owner or s.P.blocks(w) else 'window', (b['x'], b['y'], b['width'], b['height']), owner and f'w-{owner}')
     def home_(s): return s.window(s.raw[s.home])
@@ -386,7 +389,7 @@ class World(Asks):
         elif how == 'hover': s.H.front(r['hwnd']); return s.H.glide(*s.mid(x))
         else: s.P.own_press(how, r, x.ref, more)
         if how != 'right': s.yes = None   # it was pressed: the yes is used up
-        x = s.H.pointer() if how in ('click', 'double') else None; s.bar = x and [s.H.child(*x), None, False, True]
+        s.filled = None; x = s.H.pointer() if how in ('click', 'double') else None; s.bar = x and [s.H.child(*x), None, False, True]
     def mid(s, x):
         """Where a hand takes it. A row of a list where its name stands: whoever pulls at the empty part behind it draws a frame and takes nothing."""
         b = x.box; p = b[0] + int(min(b[2] / 2, 1.7 * b[3]) if x.role in ('item', 'row') and b[2] > 8 * b[3] else b[2] / 2), b[1] + b[3] // 2
@@ -419,7 +422,7 @@ class World(Asks):
             lost += q == p; p = q
     @failed
     def fill(s, x, text):
-        r = s.raw[s.home]; s.bar = None   # the keyboard goes to another field, and that is meant
+        r = s.raw[s.home]; s.bar = None; s.filled = [x, text, False]   # the keyboard goes to another field, and that is meant
         if x.secret or x.role == 'text' and SECRET.search(x.name): s.things(s.home_()); s.may_sign_in(s.home_())   # what lies beside a word is not known before it is clicked. And the address is asked for anew: since the window was read last a click may have led to another website
         if x.role != 'place' and s.P.a_terminal(r): s.typed_ += text   # what is filled in there is a command as well (sure). At a place it is typed, and counted there
         if x.role == 'text': return s.beside(x, text)
@@ -431,6 +434,12 @@ class World(Asks):
             if not s.H.beam(): return s.pick(x, text)
         elif n['role'] == 'combobox' and n.get('ref_id'): n = line   # the line inside it: what is set in the box around it is shown there, and its program never hears of it
         s.P.fill_(r, n, text, s.home, x.name)
+    def still_in(s):
+        """Is the cursor in the field that was filled last, with return behind it, and does that hold the same as then? What is typed next was never meant to stand behind it: most programs hand the cursor on, only a moment later. A line for messages is empty by then."""
+        if not s.filled or not s.filled[2]: return False
+        x, text, _ = s.filled; g = s.E.focused(.4)
+        if not g or g['role'] not in ('textfield', 'searchfield', 'combobox', 'incrementor') or not x.name or plain(g.get('name')) != plain(x.name): return False
+        has = s.E.text_of(g['ref_id'], .5) if g.get('ref_id') else None; return bool(has) and '\n' not in has and plain(has) == plain(text)
     def beside(s, x, text):
         """Only a label is there. What it belongs to lies beside it or below, takes a text or unfolds a list, and has no name of its own. A whole text is never replaced."""
         b, w = x.box, s.home_().box; s.P.by_sight(s.home, text, x.name, at=(b[0] + b[2] // 2 - w[0], b[1] + b[3] // 2 - w[1])); s.yes = None
@@ -450,7 +459,12 @@ class World(Asks):
     def type(s, keys):
         """Texts and keys in turn, as one goes. Signs are sent as signs, so that no input method makes something else of them; a long text goes in at once."""
         r = s.raw[s.home]; h = r['hwnd']; s.back(r); other = next((i for i in s.order if i != s.home and s.raw[i]['pid'] == r['pid']), None) if time.perf_counter() - s.born.get(s.home, 0) < 3 else None; s.side = other and (other, s.glimpse(s.window(s.raw[other])))
-        s.went_on = keys[-1][1] if keys[-1][0] == 'key' else sum(k == 'text' for k, _ in keys) > 1   # is the cursor somewhere else afterwards?
+        if keys[0][0] == 'text' and s.still_in():
+            end = time.perf_counter() + 1.5
+            while (stays := s.still_in()) and time.perf_counter() < end: s.nap(.05)
+            if stays: raise Wrong(f'nothing was typed: the cursor is still in "{s.filled[0].name[:60]}", which holds "{s.filled[1][:60]}"')
+            return s.type(keys) if s.H.is_front(h) else s.elsewhere(keys)
+        s.filled = None; s.went_on = keys[-1][1] if keys[-1][0] == 'key' else sum(k == 'text' for k, _ in keys) > 1   # is the cursor somewhere else afterwards?
         for i, (kind, v) in enumerate(keys):
             if kind == 'key': s.keys([v]); continue
             if i and keys[i - 1][0] == 'key': s.H.settle(.012, .25, True)
@@ -466,10 +480,15 @@ class World(Asks):
                 if s.H.paste(h, v, (lambda: bare(v)[-80:] in bare(s.E.text_of(ref))) if ref and s.E.text_of(ref) is not None else None): continue
             s.signs(h, v)
         if s.bar: s.H.taken(h, 3); f = s.H.focus().focus; s.bar = None if f and not s.H.belongs(f, s.bar[0]) and s.H.cls(f) == s.H.cls(s.bar[0]) else s.bar   # a field that is full hands the keyboard on to the next one of its kind. That is no pane, and nothing goes back
+    def elsewhere(s, keys):
+        """Return has taken the cursor to the window behind the small one that was filled: the text belongs there."""
+        s.filled = None; w = next((w for w in s.windows() if s.H.is_front(s.raw[w.id]['hwnd'])), None)
+        if not w or s.raw[w.id]['pid'] != s.raw[s.home]['pid']: raise Wrong('nothing was typed: the window that was filled last has lost the cursor to another one')
+        s.home = w.id; s.type(keys)
     @failed
     def keys(s, ks):
         """Keys and shortcuts, one after the other. Whether they have done anything is looked at afterwards: a key that got lost is pressed once more by the loop."""
-        r = s.raw[s.home]; h = r['hwnd']; w = s.home_(); s.H.listen(); s.back(r); s.bar = [f, None, False, False] if all(STAYS.fullmatch(k) for k in ks) and (f := s.H.focus().focus) else None   # any other key may be meant to take the cursor elsewhere: ctrl+f unfolds a pane
+        r = s.raw[s.home]; h = r['hwnd']; w = s.home_(); s.H.listen(); s.back(r); s.filled = [*s.filled[:2], True] if s.filled and not s.filled[2] and ks[-1] == 'enter' else None; s.bar = [f, None, False, False] if all(STAYS.fullmatch(k) for k in ks) and (f := s.H.focus().focus) else None   # any other key may be meant to take the cursor elsewhere: ctrl+f unfolds a pane
         for i, k in enumerate(ks):
             if i: s.H.settle(.012, .3, True)
             then = s.touched
