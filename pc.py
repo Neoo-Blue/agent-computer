@@ -5098,8 +5098,8 @@ def in_drawn(w, g, n, row):  # a slide: it tells nothing of its text. The place 
     for i in left: out[i][0] += ', but the text cannot be read in the window: look whether it arrived'
     if not left: PROVEN[:] = (h, g), time.time()
     H.settle(.03, .4); return out
-def where_(e):  # the last lines of our own code before a mistake, for whoever has to mend it
-    import traceback; return [f'{pathlib.Path(q.filename).name}:{q.lineno}' for q in traceback.extract_tb(e.__traceback__)[-3:]]
+def where_(e):  # the last lines of our own code before a mistake, for whoever has to mend it. Of one that calls itself without end, the circle
+    import traceback; f = [f'{pathlib.Path(q.filename).name}:{q.lineno}' for q in traceback.extract_tb(e.__traceback__)]; return [x for x, n in collections.Counter(f).most_common(5) if n > 20] or f[-3:]
 TAKES_APART = {'main', 'step', 'take', 'clip', 'loudness', 'dragged', 'opened_', 'started', 'started_', 'by_admin', 'looked'}  # they read the words of a command one by one: when these run out, some are missing
 def about(c): rows = [m[0] for m in re.finditer(r'(?m)^( *)pc .*(?:\n\1 .*)*', __doc__)]; return '\n'.join(r for r in rows if re.search(rf'(?:pc |\||APP |/){re.escape(c)}\b', r)) or __doc__  # what the help says about this command. Python 3.13 and later take the common indent away
 def broken(e, c):  # what is told when something breaks that is not meant to: words that are missing, or the place in our own code. Never the whole help for a mistake of ours
@@ -7108,7 +7108,7 @@ def serve(up=False):
     while not D.open():  # there is one already. One of another version ends as soon as its work is over
         if time.time() > end: return
         time.sleep(.05)
-    mine = pc_go.state(); last = [time.time()]; calls = {}; own = dict(os.environ); leave = [False]  # CALLS: the lines that are being answered, with the lane of each
+    mine = pc_go.state(); last = [time.time()]; calls = {}; own = dict(os.environ); leave = [False]; loaded = threading.Event()  # CALLS: the lines that are being answered, with the lane of each
     class Out:  # what is printed goes to the one who asked
         encoding = 'utf-8'
         def __init__(s, send, kind): s.send, s.kind = send, kind
@@ -7121,8 +7121,9 @@ def serve(up=False):
         def reconfigure(s, **k): pass
         buffer = property(lambda s: type('Bytes', (), {'write': lambda _, b: s.write(bytes(b).decode('utf-8', 'replace')), 'flush': lambda _: None})())
     def keep():  # ready before anybody asks: the text reader, pictures, the list of programs. And to sleep when there is nothing to do
-        try: import numpy
+        try: import numpy; from PIL import Image
         except Exception: pass
+        loaded.set()
         for e_ in (os.environ, own): e_.pop('OPENBLAS_NUM_THREADS', None) if many is None else e_.update(OPENBLAS_NUM_THREADS=many)  # the programs that are started from here are not to have it
         try: import pc_draw, pc_web; from PIL import Image; words(Image.new('RGB', (200, 60), 'white')); start_apps(); E.focused()  # all parts now, so that none comes from a newer version later
         except Exception: pass
@@ -7181,6 +7182,7 @@ def serve(up=False):
                 end = time.time() + 30; code = b'0'; leave[0] = True; halt('pc was put to sleep')
                 while busy() and time.time() < end: time.sleep(.05)  # not in the middle of somebody's work
                 return
+            loaded.wait(9)  # numpy is loaded by one: of two that do it at the same moment, one gets half of it
             env = {k: v for x in env.decode('utf-8', 'surrogatepass').split('\x1f') if '=' in x[1:] for k, v in [x.split('=', 1)] if k}; env = {**{k: v for k, v in own.items() if k not in ('PC_ONLY', 'PC_POPUPS')}, **{k: v for k, v in env.items() if k in ('PC_ONLY', 'PC_POPUPS')}} if up else env  # the one with rights takes no paths and no programs from others
             if up and a.split(b'\x1f')[0].decode() not in ITS: a = b'nothing'
             l.out, l.err, l.env, l.cwd = Out(send, b'o'), Out(send, b'e'), env, os.environ['SystemRoot'] + r'\System32' if up else cwd.decode('utf-8', 'surrogatepass'); l.agent = asker(env, l.cwd); calls[p] = l; send(b't', b'')  # taken: from here on something may have been done
@@ -7213,7 +7215,10 @@ def serve(up=False):
         except L.Busy:
             try: send(b'e', b'nothing was done: another job has had mouse and keyboard for half a minute without a break. Try again in a moment\n')
             except OSError: pass
-        except (OSError, ValueError, SystemExit): pass
+        except SystemExit: pass
+        except Exception as e:  # what breaks before the command begins, or behind it, is told as well: an empty answer helps nobody. When the one who asked has gone, nobody hears it
+            try: send(b'e', (broken(e, '') + '\n').encode('utf-8', 'replace'))
+            except OSError: pass
         finally:
             calls.pop(p, None); last[0] = time.time()
             if not early[0]:
