@@ -5,7 +5,7 @@ def check(what, ok, more=''): (ok or bad.append(what)); print('ok   ' if ok else
 class Fail(Exception): pass
 page = T.Window('w-1', 'Page', 'x', box=(0, 0, 800, 600))
 def world(**k):
-    w = W.World.__new__(W.World); w.home = 'w-1'; w.raw = {'w-1': dict(id='w-1', hwnd=1, pid=9, title='Page', app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600))}; w.pages = {}; w.boxes = {}; w.cost = {}; w.born = {}; w.sought = {}; w.legible = set(); w.went_on = True; w.arrived = lambda r: None; w.home_ = lambda: page; w.load = {}; w.work = {}; w.reel = None; w.said = []; w.__dict__.update(k); hasattr(w, 'H') and not hasattr(w.H, 'pointer') and setattr(w.H, 'pointer', lambda: None); return w
+    w = W.World.__new__(W.World); w.home = 'w-1'; w.raw = {'w-1': dict(id='w-1', hwnd=1, pid=9, title='Page', app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600))}; w.pages = {}; w.boxes = {}; w.cost = {}; w.born = {}; w.sought = {}; w.legible = set(); w.went_on = True; w.arrived = lambda r: None; w.home_ = lambda: page; w.load = {}; w.work = {}; w.reel = None; w.said = []; w.__dict__.update(k); [setattr(w.H, n, f) for n, f in (('pointer', lambda: None), ('floats', lambda h: False)) if hasattr(w, 'H') and not hasattr(w.H, n)]; hasattr(w, 'P') and hasattr(w.P, 'reads') and not hasattr(w.P, 'again_read') and setattr(w.P, 'again_read', lambda *a: []); return w
 
 # 2. A button of a page, or enter, is pressed three times when the answer takes longer than a second
 did.clear()
@@ -18,7 +18,7 @@ check('the window worked in has closed and another one has come: nobody asks for
 
 # 7. What was typed is called wrong as soon as enter has closed the window or sent the text, and when a cell shows 1.5 for 1.50
 did.clear()
-doc = dict(pid=9, ref_id='u1', role='document', states=[]); w = world(P=N(Fail=Fail, same_number=lambda a, b: (a, b) == ('1.5', '1.50'), told_by=lambda *a: False, reads=lambda *a: []), H=N(is_front=lambda h: False), E=N(focused=lambda *a: doc, text_of=lambda *a: 'what stood there before'), things=lambda w: [], nap=lambda s: None, changed=lambda *a: True)
+doc = dict(pid=9, ref_id='u1', role='document', states=[]); w = world(P=N(Fail=Fail, same_number=lambda a, b: (a, b) == ('1.5', '1.50'), told_by=lambda *a: False, reads=lambda *a: [], again_read=lambda *a: []), H=N(is_front=lambda h: False), E=N(focused=lambda *a: doc, text_of=lambda *a: 'what stood there before'), things=lambda w: [], nap=lambda s: None, changed=lambda *a: True)
 check('the window for saving has closed on enter: the name need not be read in the text behind it', w.typed(page, ['tea.txt'], None) == ''); w.H.is_front = lambda h: True; w.things = lambda w: [T.Thing('cell', 'A1', '1.5')]; check('1.50 in a cell is 1.5', w.typed(page, ['1.50'], None) == '')
 
 # 8. Letters are sent without the pause that the text fields of today's Windows need, and before a new window has the cursor
@@ -36,7 +36,7 @@ row = lambda y: T.Thing('item', 'a.jpg', box=(100, y, 640, 22), ref=dict(role='o
 did.clear()
 def node(role, name, x, y, b, h, *states, **k): return dict(role=role, name=name, states=list(states), bounds=dict(x=x, y=y, width=b, height=h), available_actions=[], ref_id='u1', pid=9, hwnd=1, **k)
 P = N(Fail=Fail, ONCE=set(), SENT=[False], PLAIN={'ok', 'yes'}, clean=str.lower, wanted=lambda: None, ask=N(), YOLO=pathlib.Path('no such file'), short=lambda r: 'x', unit=lambda r: 1, risk=lambda r, n: re.match('Send|Delete', n), own_press=lambda *a: None, THROWN=None, a_terminal=lambda r: False); P.permit = lambda r, n: P.risk(r, n) and (did.append(n), P.ONCE.add(n)); at = [None]; buttons = []
-w = world(P=P, H=N(ask=lambda *a, **k: 0), E=N(Eyes=Fail, focused=lambda *a: at[0], kind=lambda h: buttons)); entry = T.Thing('entry', 'Delete', ref=dict(ref_id='u1')); o = O.read('click "Delete" => no "a"')
+w = world(P=P, H=N(ask=lambda *a, **k: 0), E=N(Eyes=Fail, focused=lambda *a: at[0], kind=lambda h, **k: buttons)); entry = T.Thing('entry', 'Delete', ref=dict(ref_id='u1')); o = O.read('click "Delete" => no "a"')
 w.refused(o, entry, [], page, list); w.refused(o, entry, [], page, list); check('a yes holds until it was really pressed: the question had closed the menu', did == ['Delete'], did); w.click(entry, 'click'); w.refused(o, entry, [], page, list); check('and only for this one press', len(did) == 2, did); did.clear()
 buttons[:] = [node('button', 'Send', 10, 590, 70, 24)]; at[0] = node('textfield', 'Message', 10, 200, 700, 380); w.sure('enter', page, list); check('a new line in a letter does not send it', did == [], did)
 at[0] = node('textfield', 'Message', 10, 560, 700, 26); w.yes = None; w.sure('enter', page, list); check('but return in the one line beside the button that sends is that button', did == ['Send'], did); did.clear()
@@ -115,15 +115,15 @@ did.clear(); w = world(P=N(Fail=Fail), E=N(Eyes=Fail), H=N(wheel=lambda h, x, y,
 
 # A program that tells nothing: once a typed line could be read in its picture, one that cannot be read has not arrived
 path9 = "f = open(r'C:\\Temp\\folder\\of-mine\\squares.txt', 'w')"
-for before, text9, want in ((set(), 'total = 5', True), ({'w-1'}, 'total = 5', False), ({'w-1'}, path9, True), ({'w-1'}, 'https://example.com/a/long/way/to/go?and=back', True), ({'w-1'}, 'see https://example.com/a/long/way/to/go for all the rest of it', False)): w = world(P=N(Fail=Fail, same_number=lambda a, b: False, told_by=lambda *a: False, reads=lambda *a: []), H=N(is_front=lambda h: True), E=N(focused=lambda *a: None, text_of=lambda *a: None), nap=lambda s: time.sleep(.004), changed=lambda *a: True, things=lambda w: [], legible=before, went_on='enter'); check(f'{text9[:30]!r} typed into a program that tells nothing, where a line could {"" if before else "not "}be read before', (w.typed(page, [text9], None) == '') == want)
+for before, text9, want in ((set(), 'total = 5', True), ({'w-1'}, 'total = 5', False), ({'w-1'}, path9, True), ({'w-1'}, 'https://example.com/a/long/way/to/go?and=back', True), ({'w-1'}, 'see https://example.com/a/long/way/to/go for all the rest of it', False)): w = world(P=N(Fail=Fail, same_number=lambda a, b: False, told_by=lambda *a: False, reads=lambda *a: [], again_read=lambda *a: []), H=N(is_front=lambda h: True), E=N(focused=lambda *a: None, text_of=lambda *a: None), nap=lambda s: time.sleep(.004), changed=lambda *a: True, things=lambda w: [], legible=before, went_on='enter'); check(f'{text9[:30]!r} typed into a program that tells nothing, where a line could {"" if before else "not "}be read before', (w.typed(page, [text9], None) == '') == want)
 
 # What was typed is looked for in the picture: in several lines, and a line of signs and paths although some of them were read as others. But not when it came out garbled
-line9 = 'total = sum(n * n for n in range(1, 11))'; w = world(P=N(Fail=Fail, told_by=lambda *a: False, reads=lambda r, t: [dict(name=x) for x in seen9]))
+line9 = 'total = sum(n * n for n in range(1, 11))'; w = world(P=N(Fail=Fail, told_by=lambda *a: False, reads=lambda r, t: [dict(name=x) for x in seen9], again_read=lambda r, t: []))
 for seen9, text9, want in ((['total = sum (n n', 'for', 'n in range (i, II))'], line9, True), (['Why the sea rises', 'and falls'], 'Why the sea rises and falls', True), (['Tea is aade tttttthe vvvves ff one plant.'], 'Tea is made from the leaves of one plant.', False), (['total = 5'], line9, False), (['something else'], 'tea', False), (['See', 'for the rest of the trip'], 'See https://example.com/a/long/way/to/go for the rest of the trip', True), (['海水为什么会涨落', '因为月亮的引力'], '海水为什么会涨落因为月亮的引力', True), (['海水为什么会', '太阳和风'], '海水为什么会涨落因为月亮的引力', False)): check(f'{text9[:24]!r} {"stands" if want else "does not stand"} in {seen9[0][:30]!r}', w.painted({}, [text9]) == want)
 
 # A table, a dialog: there is no document in them, and whoever wanted to read them waited five seconds for one
 for calm9, least9, most9 in ((True, 0, 1.3), (False, 4.5, 6)):
-    w = world(P=N(Fail=Fail, unit=lambda r: 1), E=N(kind=lambda *a: [], Eyes=Fail), nap=time.sleep, settled=lambda w: calm9, things=lambda w: [T.Thing('cell', 'A1', '5', None, True, False, (0, 0, 9, 9), None, False, 0, False), T.Thing('text', 'Sum', None, None, True, False, (0, 9, 9, 9), None, False, 0, False)])
+    w = world(P=N(Fail=Fail, unit=lambda r: 1), E=N(kind=lambda *a, **k: [], Eyes=Fail), nap=time.sleep, settled=lambda w: calm9, things=lambda w: [T.Thing('cell', 'A1', '5', None, True, False, (0, 0, 9, 9), None, False, 0, False), T.Thing('text', 'Sum', None, None, True, False, (0, 9, 9, 9), None, False, 0, False)])
     at9 = time.perf_counter(); got9 = w.text(page); took9 = time.perf_counter() - at9; check(f'a window without a document that is {"at rest" if calm9 else "at work"} is read after {took9:.1f} s', got9 == 'A1 = 5\nSum' and least9 <= took9 <= most9, (got9, took9))
 
 # Newer programs go on working for a third of a second after they were read. That counted as work of their own, so they were read again, and what did not come was called missing after five seconds and not after one
@@ -176,5 +176,41 @@ for busy9 in (False, True):
     on9[0] = True; t9 = t9 if busy9 else time.perf_counter()
     for _ in range(7): w.nap(.03)
     check(f'a program that was {"at work before it was read is so since then" if busy9 else "at rest before it was read has only just begun"}', (w.labours(page) > .9) if busy9 else (w.labours(page) < .45), w.labours(page))
+
+# "Open .. in Microsoft Edge": the address was opened in the usual browser before the model had said a word, and the job was done there
+class Registry:
+    HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER = 1, 2; all = {'Google Chrome': r'"C:\P\chrome.exe"', 'MSEDGE': r'"C:\P\msedge.exe" --x', 'Firefox-3080': r'C:\P\firefox.exe'}; called = {'MSEDGE': 'Microsoft Edge', 'Firefox-3080': 'Mozilla Firefox'}
+    class OpenKey:
+        def __init__(s, root, path): s.root = root
+        def __enter__(s):
+            if s.root == 2: raise OSError('nothing there')
+            return s
+        def __exit__(s, *a): return False
+    QueryInfoKey = lambda k: (3, 0, 0); EnumKey = lambda k, i: list(Registry.all)[i]; QueryValue = lambda k, q: Registry.all[q.split('\\')[0]] if '\\' in q else Registry.called.get(q, q)
+import os; was9 = sys.modules.get('winreg'); sys.modules['winreg'] = Registry; w = world()
+for say9, want in (('Open http://a.example/ in Microsoft Edge and ask for a place', 'msedge.exe'), ('Use Firefox to look up on https://a.example how high it is', 'firefox.exe'), ('\u7528 Edge \u6253\u5f00 https://a.example', 'msedge.exe'), ('Look up on https://a.example how high it is', None), ('Do not use Chrome. Look it up on https://a.example', None), ('In Word write about the edge of the wood', None), ('Open the edge of the picture', None)): os.name == 'nt' and check(f'the browser that is wanted: {say9[:44]}', (g9 := w.browser(say9)) == (want and 'C:\\P\\' + want), g9)
+sys.modules['winreg'] = was9; [did.clear(), setattr(w, 'P', N(PLAYING=[0], OPENED={}, within=lambda a: None, windows=lambda: [], started=lambda a, had: did.append(a)))]; w.used = set()
+for go9 in (None, 'C:\\P\\msedge.exe'): w.go = go9; w.open('https://a.example/')
+check('and every address of the job is opened in it', did == [['https://a.example/'], ['C:\\P\\msedge.exe', 'https://a.example/']], did)
+
+# fill for a list, as a person says it as well: nothing can be typed there, and three seconds went by until that was clear
+for bar9, want in ((True, 'typed'), (False, 'picked')):
+    w = world(P=N(Fail=Fail, a_terminal=lambda r: False, fill_=lambda *a: did.append('typed')), E=N(Eyes=Fail, inside=lambda r: []), H=N(front=lambda h: h, move=lambda *a: a, send=lambda *a: None, beam=lambda: bar9)); w.pick = lambda x, text: did.append('picked'); w.mid = lambda x: (5, 5); did.clear()
+    w.fill(T.Thing('list', 'Day', 'Choose', box=(0, 0, 80, 20), ref=dict(role='combobox', ref_id=1, name='Day')), 'Friday'); check(f'fill for {"a line with proposals writes into it" if bar9 else "a list chooses from it"}', did == [want], did)
+
+import pc_asks; both9 = {n for n in vars(W.World) if callable(getattr(W.World, n)) and not n.startswith('__')} & {n for n in vars(pc_asks.Asks) if not n.startswith('__')}; check('nothing in the screen hides one of the questions', not both9, both9)
+
+# A badge of another program, always on top of everything, came up after an order and was taken for the window that this order had called up: the work went on in it
+def shown9(*rows): return [dict(id=i, hwnd=h, pid=p, title=t, bounds=dict(x=0, y=0, width=9, height=9)) for i, h, p, t in rows]
+w = world(P=N(windows=lambda: shown9(('w-7', 7, 70, 'Badge'), ('w-1', 1, 9, 'Letter'), ('w-2', 2, 9, 'Styles'))), H=N(floats=lambda h: h in (7, 2))); w.used, w.before, w.home = set(), set(), 'w-1'; w.host = lambda: (); w.window = lambda r: T.Window(r['id'], r['title'], 'x', 'window')
+check('what never takes the keyboard and belongs to another program is a mere note, behind all windows', [(v.title, v.kind) for v in w.windows()] == [('Letter', 'window'), ('Styles', 'window'), ('Badge', 'note')] and w.seen['id'] == 'w-1', [(v.title, v.kind) for v in w.windows()])
+w.used.add('w-7'); check('unless the job has opened it', [v.kind for v in w.windows()][0] == 'window')
+
+w = world(P=N(Fail=Fail, told_by=lambda seen, t: t in [x['name'] for x in seen], reads=lambda r, t: [dict(name='Kind')], again_read=lambda r, t: [dict(name='Kind'), dict(name='Height')])); check('a small word that a first look has missed is looked for a second time', w.painted({}, ['Height']) and not w.painted({}, ['Weight']))
+
+# Two texts with a tab between them: the second one is told by the field with the cursor, the first one stands in the picture. Together they were not found in either
+for first9, want in (('Birch', True), ('Beech', False)):
+    w = world(P=N(Fail=Fail, same_number=lambda a, b: False, told_by=lambda seen, t: t in [x['name'] for x in seen], reads=lambda r, t: [dict(name='Birch'), dict(name='l8|')]), H=N(is_front=lambda h: True), E=N(focused=lambda *a: dict(pid=9, ref_id=1, role='cell', name='Height Row 2'), text_of=lambda *a: '18'), nap=lambda s: time.sleep(.004), changed=lambda *a: True, things=lambda w: [])
+    check(f'two texts, one told and one painted: {first9} {"is" if want else "is not"} there', (w.typed(page, [first9, '18'], None) == '') == want)
 
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

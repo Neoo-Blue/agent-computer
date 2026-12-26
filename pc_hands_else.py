@@ -379,6 +379,7 @@ def insert(h, text):  # straight into an ordinary text field: only Windows has s
 def mark(h): return None
 def says(h): return ''
 def child(x, y): return under(x, y)
+def floats(h): return False
 def pointer(): return None  # so nothing of what follows is ever asked here: which part of a window has the keyboard is not told from outside
 def belongs(a, b): return True
 def give(h): return False

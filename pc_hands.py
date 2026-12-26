@@ -502,6 +502,7 @@ def tap(h, c):  # a key without ctrl or alt. It takes its place behind everythin
 def says(h):  # what a control of an ordinary window shows, a date field for example. '' when it does not answer
     b = C.create_unicode_buffer(300); r = C.c_size_t(); return b.value if U.SendMessageTimeoutW(h, 13, 300, C.addressof(b), 2, 400, C.byref(r)) else ''
 def child(x, y): return U.WindowFromPoint(W.POINT(x, y))  # the very control under a point, not the window it lies in
+def floats(h): return bool(U.GetWindowLongW(h, -20) & 0x08000000)  # a window that never takes the keyboard, not even when it is clicked
 def pointer(): p = W.POINT(); return (p.x, p.y) if U.GetCursorPos(C.byref(p)) else None
 def belongs(a, b): return a == b or bool(U.IsChild(a, b)) or bool(U.IsChild(b, a))  # is one of these two parts of a window inside the other?
 def give(h):  # the keyboard back to this part of a window, where its cursor still stands

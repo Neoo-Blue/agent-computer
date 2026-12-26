@@ -80,6 +80,7 @@ class Computer:
     def blind(s, w, things): return False
     def picture(s, w, part=None): return b'picture'
     def film(s, w): return b'picture'
+    def written(s, w, told, want=None, again=False): return []
     def around(s, w, t): return t.box
     def text(s, w, t=None): p = s.pane(w); s.pass_(.05); return t.value if t else next((x.value for x in p.things if x.role == 'document' and x.value), None)
     def open(s, what): s.did.append(('open', what)); s.pass_(.02); s.programs.get(what, lambda: None)()

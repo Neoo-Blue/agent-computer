@@ -5,7 +5,7 @@ moment when it is pressed.
 A small program (pc_react) asks nobody: where such a thing stands it ends, and says that this needs an order."""
 import os, re, time
 import pc_lanes as L
-from pc_task import Wrong, plain
+from pc_task import Thing, Wrong, plain
 
 PRESSED = ('button', 'link', 'entry', 'tab', 'box', 'choice', 'item')
 GRANTS = re.compile(r'\b(allow|grant|authori[sz]e|permit|give (access|control|permission)|trust|install|run anyway|run as administrator|run this (file|program|app|software|script)|enable (content|macros)|zulassen|erlauben|gewähren|installieren|vertrauen|autoriser|accorder|installer|permitir|autorizar|conceder|instalar|consenti|autorizza|installa)\b'
@@ -109,6 +109,13 @@ class Asks:
         return ''
 
     # ---- with a key
+    def buttons(s, w):
+        """All the buttons in a window. One that is too busy to tell them, or takes seconds for it: then every word in its picture may be one."""
+        r = s.raw[w.id]; X, Y = w.box[:2]
+        try: return [s.thing(n) for n in s.E.kind(r['hwnd'], whole=False) if n.get('name') and not {'disabled', 'offscreen'} & set(n.get('states') or [])]
+        except (s.E.Eyes, s.P.Fail): pass
+        try: return [Thing('button', q['name'].strip(), box=(int(X + q['box'][0]), int(Y + q['box'][1]), int(q['box'][2] - q['box'][0]), int(q['box'][3] - q['box'][1])), read=True) for q in s.P.reads(r) if q['name'].strip()]
+        except s.P.Fail: return []
     def by_key(s, k, w, things):
         """[(name, kind)] of what this key presses at this moment. On something that can be pressed enter and space press that. In a line to write in, enter presses the button that takes what was written: the one that a dialog
         names itself, any that a question has, else one that sends and stands behind the line or close below it. In a field as high as a letter it makes a new line. With ctrl it sends from everywhere. Alt and a letter: the
@@ -124,13 +131,11 @@ class Asks:
         if last == 'space' or held == ['shift']: return []
         z = s.P.unit(r)
         if not held and w.kind != 'dialog' and (not c or c.role == 'cell' or c.box[3] > 130 * z and c.role in ('field', 'document') or SEEKS.search(f'{c.name} {c.value}')): return []   # there it only makes a new line, goes on to the next cell, or looks for something
-        try: all_ = [t for n in s.E.kind(r['hwnd']) if n.get('name') and not {'disabled', 'offscreen'} & set(n.get('states') or []) and (t := s.thing(n)) and (s.risk(r, t.name) or 'ctrl' not in held and s.grants(t.name))]   # ctrl and return send, they never install or allow anything
-        except (s.E.Eyes, s.P.Fail): all_ = []
+        all_ = [t for t in s.buttons(w) if (not alt or t.name[:1].lower() == last) and (s.risk(r, t.name) or 'ctrl' not in held and s.grants(t.name))]   # ctrl and return send, they never install or allow anything
         b = (g or {}).get('bounds') or {}; at = c.box if c else (b['x'], b['y'], b['width'], b['height']) if b.get('width') else None; gap = lambda t: (max(t.box[0] - at[0] - at[2], at[0] - t.box[0] - t.box[2], 0), max(t.box[1] - at[1] - at[3], 0))
         if 'ctrl' in held and at: all_ = [t for t in all_ if gap(t)[0] < 60 * z]   # it sends what is written there: its button stands above or below that text or at its end, not in another part of the window
-        if alt: all_ = [t for t in all_ if t.name[:1].lower() == last]
-        elif not held and r.get('cls') == '#32770' and (d := s.H.ask(r['hwnd'], 0x400, ms=300) or 0) >> 16 == 0x534B: return [(s.H.title(s.H.U.GetDlgItem(r['hwnd'], d & 0xffff) or 0).replace('&', ''), 'button')]   # a dialog of Windows itself says which button return presses
-        elif not held and w.kind != 'dialog':
+        if not alt and not held and r.get('cls') == '#32770' and (d := s.H.ask(r['hwnd'], 0x400, ms=300) or 0) >> 16 == 0x534B: return [(s.H.title(s.H.U.GetDlgItem(r['hwnd'], d & 0xffff) or 0).replace('&', ''), 'button')]   # a dialog of Windows itself says which button return presses
+        elif not alt and not held and w.kind != 'dialog':
             box = lambda: any(s.within(c.box, b[0]) for b in s.boxes.get(w.id, ())) and s.question(w, c.name, lambda: [c, *there])   # is it a line in a question that is drawn into the page?
             all_ = [t for t in all_ if gap(t)[0] < 260 * z and gap(t)[1] < 100 * z and t.box[0] > c.box[0] - 20 * z and t.box[1] + t.box[3] > c.box[1]]; there = things() if any(THROWS.search(t.name) for t in all_) else ()
             return [(t.name, 'button') for t in all_ if not THROWS.search(t.name) or THROWS.search(box() or '')]

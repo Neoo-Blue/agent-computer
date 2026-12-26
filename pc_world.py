@@ -17,6 +17,7 @@ WORD = re.compile(r'[\u3040-\u9fff]{1,3}|[^\W_\u3040-\u9fff]+')   # in a script 
 
 class World(Asks):
     put = None         # (kind, name) of what had the cursor when the last text was typed
+    go = None          # the browser that the job wants, when it names one
     echo = 0           # when a window was read last
     rested = True      # had it nothing to do before that?
     cut = False        # was there no time to tell all that is in it?
@@ -80,6 +81,8 @@ class World(Asks):
         for w in ws:
             if w.get('minimized') or w['pid'] in mine and w['id'] in s.before and w['id'] not in s.used: continue   # what has come up during the job is not the window of the caller, even when one program shows both
             s.raw[w['id']] = w; s.born.setdefault(w['id'], time.perf_counter()); out.append(s.window(w))
+        home = s.raw.get(s.home); others = [w for w in out if s.H.floats(s.raw[w.id]['hwnd']) and w.id not in s.used and not (home and home['pid'] == s.raw[w.id]['pid'])]   # a badge, a hint, a face in the corner that some other program keeps on top of everything: it never takes the keyboard, so nobody works in it
+        for w in others: w.kind = 'note'; out.remove(w); out.append(w)
         s.seen = s.raw.get(out[0].id) if out else None; return out
     def window(s, w): b = w['bounds']; owner = s.H.U.GetWindow(w['hwnd'], 4) or None; return Window(w['id'], w['title'], s.P.short(w), 'dialog' if owner or s.P.blocks(w) else 'window', (b['x'], b['y'], b['width'], b['height']), owner and f'w-{owner}')
     def home_(s): return s.window(s.raw[s.home])
@@ -152,9 +155,10 @@ class World(Asks):
         except (s.E.Eyes, s.P.Fail): return None
     @staticmethod
     def within(a, b): return a[0] >= b[0] - 3 and a[1] >= b[1] - 3 and a[0] + a[2] <= b[0] + b[2] + 3 and a[1] + a[3] <= b[1] + b[3] + 3
-    def written(s, w, told, want=None):
+    def written(s, w, told, want=None, again=False):
+        """What stands in its picture and nobody has told. AGAIN: looked at a second time, enlarged differently."""
         r = s.raw[w.id]; X, Y = w.box[:2]; out = []; names = {plain(t.name) for t in told} | {plain(t.value) for t in told}
-        try: lines = s.P.reads(r, want)
+        try: lines = (s.P.again_read if again else s.P.reads)(r, want)
         except s.P.Fail: return []
         for q in lines:
             if q.get('part') or len(q['name'].strip()) < 1 or plain(q['name']) in names: continue
@@ -249,7 +253,7 @@ class World(Asks):
         if t is not None: return of(t.ref) or t.value or t.name
         end = time.perf_counter() + 5; z = s.P.unit(s.raw[w.id])
         while True:   # a field of one line is no document. When there is nothing else a page may still be on its way: that gets a moment, a table or a dialog has none
-            try: pages = [q for n in s.E.kind(s.raw[w.id]['hwnd'], 50030) if (q := s.told(n, w))]
+            try: pages = [q for n in s.E.kind(s.raw[w.id]['hwnd'], 50030, whole=False) if (q := s.told(n, w))]
             except (s.E.Eyes, s.P.Fail): pages = []
             for q in sorted(pages, key=lambda q: -q.box[2] * q.box[3])[:2]:   # asked for alone: a page may take seconds to tell all that is on it
                 if (v := of(q.ref)) and len(v.strip()) > 40: return v
@@ -281,15 +285,30 @@ class World(Asks):
         f = windows[0] if windows else None; return f, s.things(f, secs=.8) if f else []   # the model is told in any case: what is missing it asks for
     BEFORE = r'(?:\b(?:in|into|open|with|using|use|start|launch|run)\s+(?:the\s+)?(?:Windows\s+)?|(?:打开|启动|运行|使用|用|在)\s*)["\u201c]?'
     NOT = re.compile(r"\b(don.?t|do not|not|never|without|nicht|nie|ohne|ne|pas|sans|sin|non|não|senza|не|без)\b[^.;,:!?]{0,25}$|(不要?|别|勿)[^。，；]{0,4}$", re.I)   # in front of it: "do not open Mail"
+    def meant(s, job, n, how='(?i:'):
+        """Where the job says to work in N, or with it. HOW '(?:': written just like that."""
+        return [m for m in re.finditer(f'(?i:{s.BEFORE}){how}{re.escape(n)})' + r'(?![A-Za-z0-9_\u00c0-\u024f-])', job) if not s.NOT.search(job[:m.start()])][:1]   # behind it a Chinese sentence goes on without a gap
+    def browser(s, job):
+        """The one that the job wants, of all that this computer knows as browsers: the file that starts it. None: any."""
+        if os.name != 'nt': return None
+        import winreg as R; found = []
+        for root in (R.HKEY_LOCAL_MACHINE, R.HKEY_CURRENT_USER):
+            try:
+                with R.OpenKey(root, r'SOFTWARE\Clients\StartMenuInternet') as k:
+                    for q in [R.EnumKey(k, i) for i in range(R.QueryInfoKey(k)[0])]:
+                        name = R.QueryValue(k, q) or q; go = re.match(r'\s*"?(.+?\.exe)', R.QueryValue(k, q + r'\shell\open\command'), re.I)
+                        if go: found += [(m.start(), go[1]) for n, how in ((name, '(?i:'), (name.split()[-1], '(?:')) for m in s.meant(job, n, how)]   # its last word is enough: nobody says the name of the maker
+            except OSError: continue
+        return min(found)[1] if found else None
     def named(s, job):
         """What the job itself names as the place to work in: an address, or a program just as the Start menu calls it. None when that is not certain, or when it is open already."""
+        s.go = s.browser(job)
         if (m := re.search(r'https?://[^\s"\u201d,;]+', job)) and not s.NOT.search(job[:m.start()]): return m[0].rstrip('.')
         low = job.casefold(); apps = [a['name'] for a in s.P.start_apps() if len(a['name']) > 2 and not re.search(r'\.(chm|html?|url|txt|pdf|rtf)$', a.get('id') or '', re.I)]
-        behind = lambda n, how='(?i:': [m for m in re.finditer(f'(?i:{s.BEFORE}){how}{re.escape(n)})' + r'(?![A-Za-z0-9_\u00c0-\u024f-])', job) if not s.NOT.search(job[:m.start()])][:1]   # behind it a Chinese sentence goes on without a gap
-        found = [(m.start(), -len(n), n) for n in apps if n.casefold() in low for m in behind(n)]
+        found = [(m.start(), -len(n), n) for n in apps if n.casefold() in low for m in s.meant(job, n)]
         if not found:   # PrusaSlicer for "PrusaSlicer 2.9.3", 7-Zip for "7-Zip File Manager": how it begins, written like that, when only one begins so
             short = collections.defaultdict(set); [short[' '.join(n.split()[:k])].add(n) for n in apps for k in range(1, len(n.split()))]
-            found = [(m.start(), -len(b), *n) for b, n in short.items() if len(n) == 1 and len(b) > 3 and b in job for m in behind(b, '(?:')]
+            found = [(m.start(), -len(b), *n) for b, n in short.items() if len(n) == 1 and len(b) > 3 and b in job for m in s.meant(job, b, '(?:')]
         if not found: return None
         name = min(found)[2]; return None if any(plain(name) == plain(form(w['title'])) for w in s.P.windows()) else name
     def place_of(s, w):
@@ -304,36 +323,34 @@ class World(Asks):
     def hidden(s): return {x for x in s.P.HIDDEN.get(L.me().agent, ()) if len(x) > 2}   # what has gone into fields for passwords
     def typed(s, w, texts, was):
         """'' when what was typed can be read again, or what is the matter. The one field with the cursor is asked first, the whole window only when the cursor has gone on, to the next cell for example."""
-        r = s.raw[w.id]; bare = lambda t: re.sub(r'\s+', '', plain(t)); want = [bare(t) for t in texts if not re.match(r'[=+@-]', t.strip())]; end = time.perf_counter() + 1.2; seen = []; n = 0   # what begins with = is worked out: there its result stands
+        r = s.raw[w.id]; bare = lambda t: re.sub(r'\s+', '', plain(t)); want = {t: bare(t) for t in texts if not re.match(r'[=+@-]', t.strip())}; end = time.perf_counter() + 1.2; seen = []; n = 0; left = want   # what begins with = is worked out: there its result stands
         blind = w.id not in s.legible or any(len(WORD.findall(CHAIN.sub(' ', t))) < 3 for t in texts if CHAIN.search(t))   # nothing that was typed here could be read in the picture so far, or it cannot be: a path, an address
         same = lambda t, x: t in x or s.P.same_number(x, t) or len(x) > 20 and x.endswith('..') and t.startswith(x[:-2])   # 1.50 is 1.5
         while want:
             if w.id != s.home or not s.H.is_front(r['hwnd']): return ''   # the window that was typed into has made way: enter behind a name does that. What stands behind => tells whether it led there
             s.arrived(r); g = s.E.focused(.4); n += 1
             if g and 'secure' in (g.get('states') or []): return ''   # a password never tells what it holds
-            has = s.E.text_of(g['ref_id'], 1.0) if g and g['pid'] == r['pid'] and g.get('ref_id') else None; left = [t for t in want if has is None or not same(t, bare(has))]
+            has = s.E.text_of(g['ref_id'], 1.0) if g and g['pid'] == r['pid'] and g.get('ref_id') else None; left = {t: b for t, b in want.items() if has is None or not same(b, bare(has))}
             if not left: return ''
             slow = s.cost.get(w.id, 0) > .3
-            if (has is None or slow) and s.changed(w, was) and s.painted(r, texts): s.legible.add(w.id); return ''   # nobody tells what stands there, and no answer will come, however long one waits: but it can be read
+            if (has is None or slow) and s.changed(w, was) and s.painted(r, left): s.legible.add(w.id); return ''   # nobody tells what stands there, and no answer will come, however long one waits: but it can be read
             if n % 3 == (2 if s.went_on else 0) and (not slow or time.perf_counter() > end - .3): seen = [bare(x) for t in s.things(w) for x in (t.name, t.value) if x]
-            left = [t for t in left if not any(same(t, x) for x in seen)]
+            left = {t: b for t, b in left.items() if not any(same(b, x) for x in seen)}
             if not left: return ''
             if slow and has is None and n > 1 and blind and s.changed(w, was): return ''   # nor is it worth a second or more to ask for everything in the window
             if s.went_on == 'enter' and (has is None or g['role'] != 'cell' and (g['role'], g.get('name')) != s.put) and blind and s.changed(w, was) and time.perf_counter() > end - .9: return ''   # the return key has taken it away, to where nobody can read it: an address, a message, a line for commands that has closed. Then the cursor is somewhere else, and what stands there says nothing about it. Only a table keeps what was written into the cell before
             if time.perf_counter() > end or n > 4 and has is None and not seen: break
             s.nap(.02 if n < 3 else .05)
-        if s.painted(r, texts): return ''
+        if s.painted(r, left): return ''   # only what no field has told
         return '' if not want or s.changed(w, was) and has is None and blind else 'typed, but it did not arrive as it was' + (f'. There stands now: "{has[-160:]}"' if has else '')
 
     def painted(s, r, texts):
         """Do these texts stand in the picture? In one line, or in several: then their words make up nearly all of their letters. So a sign or a single letter that was read as another does not count for much, a garbled word does."""
-        try:
-            for t in texts:
-                seen = s.P.reads(r, t)
-                if s.P.told_by(seen, t[:60]): continue
-                have = re.sub(r'[\W_]', '', plain(' '.join(q['name'] for q in seen))); ws = WORD.findall(plain(CHAIN.sub(' ', t)))
-                if len(ws) < 3 or sum(len(w) for w in ws if w in have) < .75 * sum(map(len, ws)): return False
-            return True
+        def stands(t, seen):
+            if s.P.told_by(seen, t[:60]): return True
+            have = re.sub(r'[\W_]', '', plain(' '.join(q['name'] for q in seen))); ws = WORD.findall(plain(CHAIN.sub(' ', t)))
+            return len(ws) > 2 and sum(len(w) for w in ws if w in have) >= .75 * sum(map(len, ws))
+        try: return all(any(stands(t, read(r, t)) for read in (s.P.reads, s.P.again_read)) for t in texts)   # what a first look does not find is looked for once more, enlarged differently: a small word in a table
         except s.P.Fail: return False
     def ask(s, question, choices=()):
         """What only the person can decide. None: nobody has answered."""
@@ -392,7 +409,11 @@ class World(Asks):
         if x.role == 'text': return s.beside(x, text)
         if x.ref is None: s.click(x, 'click'); s.H.settle(.03, .4); s.H.press(r['hwnd'], 'ctrl+a'); return s.signs(r['hwnd'], text)
         n = x.ref
-        if n['role'] == 'combobox' and n.get('ref_id'): n = next((c for c in s.E.inside(n['ref_id']) if c['role'] == 'textfield' and 'readonly' not in c['states']), n)   # the line inside it: what is set in the box around it is shown there, and its program never hears of it
+        if n['role'] == 'combobox' and n.get('ref_id') and not (line := next((c for c in s.E.inside(n['ref_id']) if c['role'] == 'textfield' and 'readonly' not in c['states']), None)):   # a list, or a line with proposals? Above a line to write in the pointer is the upright bar
+            s.H.front(r['hwnd']); s.H.send(s.H.move(*s.mid(x))); end = time.perf_counter() + .25
+            while not s.H.beam() and time.perf_counter() < end: time.sleep(.01)
+            if not s.H.beam(): return s.pick(x, text)
+        elif n['role'] == 'combobox' and n.get('ref_id'): n = line   # the line inside it: what is set in the box around it is shown there, and its program never hears of it
         s.P.fill_(r, n, text, s.home, x.name)
     def beside(s, x, text):
         """Only a label is there. What it belongs to lies beside it or below, takes a text or unfolds a list, and has no name of its own. A whole text is never replaced."""
@@ -470,7 +491,7 @@ class World(Asks):
         if os.path.isfile(os.path.expandvars(os.path.expanduser(what))): s.may_run(what)
         was = s.P.PLAYING[0]; s.P.PLAYING[0] = True   # the window is enough: what the next order needs is waited for there
         try:
-            if re.match(r'https?://[^/]', what, re.I): s.P.within(what); s.P.started([what], {w['id'] for w in s.P.windows()})   # an address always opens anew: that a page of the same site lies open somewhere, as pc looks for it otherwise, does not make it the one that is meant
+            if re.match(r'https?://[^/]', what, re.I): s.P.within(what); s.P.started([s.go, what] if s.go else [what], {w['id'] for w in s.P.windows()})   # an address always opens anew: that a page of the same site lies open somewhere, as pc looks for it otherwise, does not make it the one that is meant
             else: s.P.opened([what])
             s.used.add((s.P.OPENED.get(what) or {}).get('id'))   # also one that was there before: now it is meant
         finally: s.P.PLAYING[0] = was

@@ -13,6 +13,7 @@ import pc_orders as O, pc_react as R, pc_ways as W
 
 LEAST = 1.0      # so long nothing at all may happen after an order before it counts as gone wrong
 MOST = 45.0      # and so long it may take at the very most while its program is still at work
+STILL = 8.0      # in front of a screen on which nothing happens nobody waits longer than that, whatever the model has written: it is told so, and may wait on
 STUCK = 6        # so often in a row a step may go wrong before the job is given up
 SHOWN = 220      # so many things of a window the model is told at once
 PIECE = 12000    # and so many signs of a long text
@@ -162,7 +163,7 @@ class Task:
             x = [x for x in things if x.number == t.number]
             if x and s.like.get(t.number, x[0].like) != x[0].like: raise Wrong(f'{t.number} may be another thing by now: others of its kind have come, gone or moved since you were told')
             return x
-        by = lambda name, x: max(alike(name, x.name), alike(name, x.value) if x.role in ('item', 'cell', 'text', 'row') else 0); fits = [(by(t.name, x), x) for x in things]
+        by = lambda name, x: max(alike(name, x.name), alike(name, x.value) if x.role in ('item', 'cell', 'text', 'row') or x.role == 'list' and not x.name else 0); fits = [(by(t.name, x), x) for x in things]
         if not t.beside: best = max((f for f, _ in fits), default=0); return [x for f, x in fits if f and f == best]
         near = [(by(t.beside, x), x) for x in things]; top = max((f for f, _ in near), default=0); near = [x for f, x in near if f and f == top]; good = [(f, x) for f, x in fits if (f or not t.name) and x not in near and (t.name or x.role != 'text')]
         mid = lambda x: (x.box[0] + x.box[2] / 2, x.box[1] + x.box[3] / 2); down = lambda x, n: abs(mid(x)[1] - mid(n)[1]); far = lambda x, n: down(x, n) * 3 + abs(mid(x)[0] - mid(n)[0]) * .2
@@ -178,6 +179,7 @@ class Task:
         for good in (lambda x: not x.read, None if t.nth else lambda x: x.enabled, None if t.role else lambda x: x.role != 'text'):
             if good and len(found) > 1: found = [x for x in found if good(x)] or found
         found = [x for x in found if not any(y is not x and plain(y.name) == plain(x.name) and y.box != x.box and s.lies_in(y.box, x.box) for y in found)] or found   # a line inside its own list, both called the same: the inner one
+        if len(found) == 2 and plain(found[0].name) == plain(found[1].name) and s.shares(found[0].box, found[1].box) > .5: found = [min(found, key=lambda x: (x.role not in s.USED[:7], x.box[2] * x.box[3]))]   # and one that lies askew over it: the same thing, told twice
         found.sort(key=lambda x: (x.box[1] // 8, x.box[0]))
         if t.nth: return found[t.nth - 1] if len(found) >= t.nth else None
         if len({(x.box[0] + x.box[2] // 2, x.box[1] + x.box[3] // 2) for x in found}) > 1: raise Wrong(f'{len(found)} things are called {t}: ' + ', '.join(f'{x.number} {x.role} at {",".join(map(str, s.w.spoken(s.front, x.box[0], x.box[1])))}' for x in found[:8]) + '. Say which: its number, "name"#2, or beside "something"')
@@ -191,6 +193,10 @@ class Task:
         if not runs: return x
         l, u = (min(b[i] for _, b in runs[0]) for i in (0, 1)); r, d = (max(b[i] + b[i + 2] for _, b in runs[0]) for i in (0, 1)); return replace(x, name=said(runs[0]), box=(l, u, r - l, d - u), bits=None)
 
+    @staticmethod
+    def shares(a, b):
+        """How much of the smaller one of two boxes lies on the other one."""
+        w, h = (min(a[i] + a[i + 2], b[i] + b[i + 2]) - max(a[i], b[i]) for i in (0, 1)); return max(w, 0) * max(h, 0) / max(min(a[2] * a[3], b[2] * b[3]), 1)
     @staticmethod
     def lies_in(a, b): return a[0] >= b[0] - 2 and a[1] >= b[1] - 2 and a[0] + a[2] <= b[0] + b[2] + 2 and a[1] + a[3] <= b[1] + b[3] + 2
 
@@ -361,7 +367,13 @@ class Task:
     MAY = {'fill': ('field', 'cell', 'document', 'list', 'slider'), 'pick': ('list', 'button', 'choice', 'tab', 'item', 'field'), 'set': ('box', 'choice', 'entry', 'button', 'item')}
     def step(s, o, a):
         do = o.do; s.w.nap(0)   # has the person taken the mouse, or gone away? In a row that goes well nothing else waits
-        if do == 'wait': s.glance(); s.before = s.was(o); s.see(o, s.before, max(o.amount, 2.5 * LEAST)); return s.moved_on(o, s.before)
+        if do == 'wait':
+            s.glance(); s.before = s.was(o); secs = max(o.amount, 2.5 * LEAST); still = min(secs, 30 if any(id is None and s.w.now() - at < 30 for id, at in s.opened.values()) else STILL)   # a program that was started and has not come up yet shows nothing for longer
+            try: s.see(o, s.before, still, o.amount)
+            except Wrong as e:
+                if still < secs and 'still at work' not in str(e): e = Wrong(f'{e} (nothing has moved for {still:.0f} s. If it may need longer, wait again)'); e.early = True
+                raise e
+            return s.moved_on(o, s.before)
         if do == 'open': return s.open(o, a)
         if do == 'scroll' and o.on and not o.text: return s.into_sight(o, a)
         spot, spots, may = None, [], s.MAY.get(do, ())
@@ -410,7 +422,8 @@ class Task:
         except Wrong:
             if fresh or not here and not re.search(r'[/\\]|\w\.\w', o.text): raise
             s.start(o.text); s.see(o, s.before)
-        s.home = s.front; s.loose = s.before['windows'] if o.open else None; s.opened[plain(o.text)] = s.front and s.front.id, s.w.now(); s.shows[plain(o.text)] = s.front and s.front.title
+        came = w or s.front and (s.front.id != s.before['front'] or s.front.title != s.before['titles'].get(s.front.id)) or any(m.kind != 'open' for m in o.must)   # else it is still on its way, and what lies in front is what lay there before
+        s.home = s.front; s.loose = s.before['windows'] if o.open else None; s.opened[plain(o.text)] = s.front.id if came and s.front else None, s.w.now(); s.shows[plain(o.text)] = s.front and s.front.title
     def start(s, what):
         had = {w.id: w.title for w in s.windows}; s.opened[plain(what)] = None, s.w.now()
         with s.spend('opening'): s.w.open(what)
@@ -444,9 +457,9 @@ class Task:
     def musts(o):
         """What has to be there after an order: what was announced, and a box that was to be ticked or not has to be so."""
         return [m for m in o.must if m.kind != 'open'] + ([O.Must(o.text, on=o.on)] if o.do == 'set' else [])
-    def see(s, o, was, least=LEAST):
-        """Until everything is there that was announced, or it is clear that it does not come. LEAST: so long nothing at all may happen."""
-        t0 = s.w.now(); must = left = s.musts(o); quiet = s.quiet(); told = read = peek = back = -9; called = set(); most = max(MOST, least + 5)   # TOLD, READ: when the window was asked last, and when its picture was read. BACK: the same of the one behind it
+    def see(s, o, was, least=LEAST, most=0):
+        """Until everything is there that was announced, or it is clear that it does not come. LEAST: so long nothing at all may happen. MOST: so long it may take at least while its program is at work."""
+        t0 = s.w.now(); must = left = s.musts(o); quiet = s.quiet(); told = read = peek = back = -9; called = set(); most = max(MOST, least + 5, most)   # TOLD, READ: when the window was asked last, and when its picture was read. BACK: the same of the one behind it
         mine = lambda w, m: (not s.front or w.program != s.front.program) if o.do == 'done' else o.do in ('wait', 'open') or not alike(m.text, was['titles'].get(w.id)) or s.home and w.id in (s.home.id, s.home.owner)   # one that was called that before the order is the person's. And for done none of the same program, for what lies in front of it may be a question
         if o.open and not must: s.w.settle(s.front, .2 if o.do == 'hold' else .6); s.queue or s.mind.busy or s.mind.more or s.look()   # what a key does shows while it is down. And when it goes on at once nobody needs to read it all
         while must:
@@ -473,6 +486,7 @@ class Task:
                 if s.behind(left, was, ' '.join(sought)): break
             if (still > least or gone > most) and told > 0:   # before it is called wrong everything is read once more: only what is truly missing is told
                 s.look(' '.join(sought)); left = [m for m in left if not s.holds(m, was)]   # its picture as well: when it was read last something else was still missing, or it was not there yet
+                if left and sought and s.front: s.things += s.w.written(s.front, s.things, ' '.join(sought), True); s.number(s.things, s.front); left = [m for m in left if not s.holds(m, was)]   # and once more, enlarged differently: a small word in a table
                 if not left or s.behind(left, was, ' '.join(sought)): break
                 raise Wrong('not there: ' + ', '.join(str(m) + (' (an older one is there, and nothing has been written into it)' if m.kind == 'file' and not m.no and s.w.file(m.text) is not None else '') for m in left) + (f', and the program is still at work after {gone:.0f} s' if gone > most else ''))
             s.w.nap(.03)
@@ -668,7 +682,8 @@ class Task:
                     if o.line not in s.well: s.well.add(o.line); s.same.clear()   # something new has gone well: it gets on
                 except Wrong as e:
                     if o.do in ('unclear', 'done'): s.acts[-1].why = s.hush(str(e)); s.acts[-1].ended = s.w.now()
-                    k = s.shown(o), s.hush(str(e))[:80]; s.wrong += 1; s.same[k] += 1; s.say(f'{s.w.now() - s.t0:6.1f}  {k[0]}   <- {s.hush(str(e))[:200]}'); s.failed(o, str(e))
+                    early = getattr(e, 'early', False)   # who only looks up from waiting has done nothing wrong
+                    k = s.shown(o), s.hush(str(e))[:80]; s.wrong += not early; s.same[k] += not early; s.say(f'{s.w.now() - s.t0:6.1f}  {k[0]}   <- {s.hush(str(e))[:200]}'); s.failed(o, str(e))
                     if s.wrong > STUCK or s.same[k] > 2: raise Stop(f'{k[0]} went wrong again and again: {e}')
                     s.hold(); s.talk(f'WRONG: {o.line}\nInstead: {flat(str(e))}'); s.miss = (o, s.before) if s.acts[-1].moved and s.before and str(e).startswith('not there: ') and all(m.kind not in ('change', 'stir', 'open') for m in o.must) else None   # it may only be slow
         except Stop as e: s.out.said = str(e)

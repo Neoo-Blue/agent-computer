@@ -1216,8 +1216,8 @@ def find(hwnd, name, secs=2.0, most=12, by='Name'):
         _open.pop(h, None); r = None
     if r is None: q = name.lower(); return [{**n, 'up': None, 'depth': 0} for n in tree(h) if n['ref_id'] and (n['name' if by == 'Name' else 'aid'] or '').lower() == q][:most]  # taken out of the tree they stand alone
     return _remember(f'find {h}', h, *r)
-def kind(hwnd, number=50000, secs=1.0, most=80):
-    """The controls of one kind in a window, by the number that UI Automation has for it (50000: a button, 50030: a document), without reading the rest of the window."""
+def kind(hwnd, number=50000, secs=1.0, most=80, whole=True):
+    """The controls of one kind in a window, by the number that UI Automation has for it (50000: a button, 50030: a document), without reading the rest of the window. When that is not possible the whole of it is read, which may take seconds; WHOLE False: never."""
     h = _handle(hwnd); app = _program(_pid(h)).lower()
     def work(w):
         w.client(secs)
@@ -1229,6 +1229,7 @@ def kind(hwnd, number=50000, secs=1.0, most=80):
     except Eyes as e:
         if e.code not in ('ACTION_FAILED', 'TIMEOUT'): raise
         r = None
+    if not whole and (r is None or r is LEFT): raise Eyes('TIMEOUT', 'it cannot be asked for its buttons alone')
     return [n for n in tree(h) if n['role'] == ('document' if number == 50030 else 'button')] if r is None or r is LEFT else _remember(f'kind {h}', h, *r)
 def where(ref_id, secs=1.0):
     """Where a control is now."""
