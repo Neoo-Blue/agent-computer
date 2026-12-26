@@ -44,8 +44,10 @@ No program, no website and no kind of game stands in this code by name. [A test]
 Paying, buying, deleting, sending and publishing, by the [rules](../README.md#safety) that `pc` has had all along. New here:
 
 - whatever grants a right or installs something ("Allow", "Install", "Run anyway"), also a bare "Yes" below such a question
+- a password on a website that the job does not name: it goes only to the one that was meant
 - a program or a script that is not installed here and that the job does not name
 - a command in a terminal that deletes, sends or installs something. Other commands are given without a question, as before
+- more words for what has been asked all along: into the trash, uninstall, order, subscribe, publish, also in German, French, Spanish, Italian and Chinese
 
 It counts what is pressed, whichever way: by its name, by a place in the picture, with the return key beside a button that sends, with alt and a letter. The small programs for games press nothing of the kind, they end there. What you have said no to, or not answered, is not done; it is not asked again, and the job ends with what is ready.
 

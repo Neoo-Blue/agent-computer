@@ -32,7 +32,7 @@ class Computer:
     def nap(s, secs): s.pass_(secs)
     def windows(s): s.pass_(.001); return [T.Window(p.id, p.title, p.program, p.kind, (0, 0, 800, 600), None, p.busy) for p in s.panes]
     def pane(s, w): return next((p for p in s.panes if w is not None and p.id == w.id), None)
-    def things(s, w, words=False, told=None):
+    def things(s, w, words=False, told=None, secs=None):
         s.pass_(.12 if words else .03); p = s.pane(w); out = []
         for t in p.things if p else []:
             if t.read and not words: continue
@@ -48,7 +48,10 @@ class Computer:
     def settle(s, w, secs): s.pass_(secs)
     def spoken(s, w, x, y): return x, y
     def named(s, job): return next((n for n in s.programs if f'in {n}' in job), None) if s.knows else None
-    knows = False; touched = 0; secrets = (); cost = {}
+    knows = False; touched = 0; secrets = (); cost = {}; cut = False
+    @property
+    def hits(s): return sum(isinstance(d, str) and d.startswith('press') for d in s.did)
+    def down(s): return False
     def hidden(s): return {x for x in s.secrets if len(x) > 2}
     def reveal(s, w, name): return False
     def start(s, windows): f = windows[0] if windows else None; return f, s.things(f) if f else []
@@ -75,6 +78,7 @@ class Computer:
         return out
     def blind(s, w, things): return False
     def picture(s, w, part=None): return b'picture'
+    def film(s, w): return b'picture'
     def around(s, w, t): return t.box
     def text(s, w, t=None): p = s.pane(w); s.pass_(.05); return t.value if t else next((x.value for x in p.things if x.role == 'document' and x.value), None)
     def open(s, what): s.did.append(('open', what)); s.pass_(.02); s.programs.get(what, lambda: None)()
@@ -87,6 +91,7 @@ class Computer:
         if t.click: t.click()
     def fill(s, x, text): s.did.append(('fill', x.name, text)); s.pass_(.08); x.ref.pane.point(x.ref); x.ref.value = text; s.secrets = (*s.secrets, text) if x.ref.secret else s.secrets
     def pick(s, x, text):
+        if x.role == 'text': raise T.Wrong(f'beside "{x.name}" nothing is to be seen that takes a text or unfolds a list')
         s.did.append(('pick', x.name, text)); s.pass_(.15); x.ref.value = text
     def type(s, keys):
         for k, v in keys:

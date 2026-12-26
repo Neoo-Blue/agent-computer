@@ -12,7 +12,7 @@ class Fail(Exception):  # sent: whether anything had already reached the program
 
 H, LP = C.c_void_p, C.c_ssize_t
 def sig(f, r, *a): f.restype = r; f.argtypes = a
-sig(U.GetForegroundWindow, H); sig(U.GetAncestor, H, H, C.c_uint); sig(U.WindowFromPoint, H, W.POINT); sig(U.IsIconic, W.BOOL, H); sig(U.IsWindow, W.BOOL, H); sig(U.IsWindowVisible, W.BOOL, H); sig(U.IsWindowEnabled, W.BOOL, H)
+sig(U.GetForegroundWindow, H); sig(U.GetAncestor, H, H, C.c_uint); sig(U.WindowFromPoint, H, W.POINT); sig(U.IsChild, W.BOOL, H, H); sig(U.SetFocus, H, H); sig(U.IsIconic, W.BOOL, H); sig(U.IsWindow, W.BOOL, H); sig(U.IsWindowVisible, W.BOOL, H); sig(U.IsWindowEnabled, W.BOOL, H)
 sig(U.ShowWindowAsync, W.BOOL, H, C.c_int); sig(U.SetForegroundWindow, W.BOOL, H); sig(U.BringWindowToTop, W.BOOL, H); sig(U.GetLastActivePopup, H, H); sig(U.GetWindow, H, H, C.c_uint)
 sig(U.GetWindowThreadProcessId, W.DWORD, H, C.POINTER(W.DWORD)); sig(U.AttachThreadInput, W.BOOL, W.DWORD, W.DWORD, W.BOOL); sig(U.GetClassNameW, C.c_int, H, W.LPWSTR, C.c_int); sig(U.GetWindowTextW, C.c_int, H, W.LPWSTR, C.c_int)
 sig(U.SendMessageTimeoutW, LP, H, C.c_uint, C.c_size_t, H, C.c_uint, C.c_uint, C.POINTER(C.c_size_t)); sig(U.GetWindowLongW, C.c_long, H, C.c_int); sig(U.IsHungAppWindow, W.BOOL, H)
@@ -502,6 +502,13 @@ def tap(h, c):  # a key without ctrl or alt. It takes its place behind everythin
 def says(h):  # what a control of an ordinary window shows, a date field for example. '' when it does not answer
     b = C.create_unicode_buffer(300); r = C.c_size_t(); return b.value if U.SendMessageTimeoutW(h, 13, 300, C.addressof(b), 2, 400, C.byref(r)) else ''
 def child(x, y): return U.WindowFromPoint(W.POINT(x, y))  # the very control under a point, not the window it lies in
+def pointer(): p = W.POINT(); return (p.x, p.y) if U.GetCursorPos(C.byref(p)) else None
+def belongs(a, b): return a == b or bool(U.IsChild(a, b)) or bool(U.IsChild(b, a))  # is one of these two parts of a window inside the other?
+def give(h):  # the keyboard back to this part of a window, where its cursor still stands
+    me, other = K.GetCurrentThreadId(), pid(h)[1]; tied = other != me and U.AttachThreadInput(me, other, True)
+    try: U.SetFocus(h)
+    finally: tied and U.AttachThreadInput(me, other, False)
+    return belongs(focus().focus or 0, h)
 def holds(h):  # all the text in an ordinary text field. None: it is too long, a password, or it does not tell
     n = ask(h, 0x0E, ms=200)
     if n is None or n > 200000 or U.GetWindowLongW(h, -16) & 0x20: return None

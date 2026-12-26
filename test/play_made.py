@@ -19,7 +19,7 @@ class Screen:
     def nap(s, secs): time.sleep(secs); s.go()
     def windows(s): return [T.Window('g', 'A game', 'game', 'window', (0, 0, s.g.W * BIG, s.g.H * BIG))]
     def start(s, ws): return ws[0], s.things(ws[0])
-    def things(s, w, words=False, told=None): s.go(); return [T.Thing('text', f'{s.g.word} {s.g.score}', box=(12, 4 if not s.g.below else (s.g.H - 16) * BIG, 200, 40), read=True)]
+    def things(s, w, words=False, told=None, secs=None): s.go(); return [T.Thing('text', f'{s.g.word} {s.g.score}', box=(12, 4 if not s.g.below else (s.g.H - 16) * BIG, 200, 40), read=True)]
     def named(s, job): return None
     def quick(s, w, name): return None
     def holds(s, w, t): return None

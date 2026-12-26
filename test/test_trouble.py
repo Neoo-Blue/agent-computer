@@ -60,7 +60,7 @@ m = pc_think.Mind.__new__(pc_think.Mind); m.q, m.p, m.asked, m.ended, m.cut_at, 
 def seen(c):   # the made-up computer has moving pictures as well
     import numpy as np; born = []; c.grain = lambda w: 1.0; c.film = lambda w: None; c.frame = lambda w, last: (c.pass_(.02), (np.zeros((40, 60, 3), np.uint8), c.t))[1]
     def stop(text=''): raise T.R.Halt(text)
-    c.words = lambda w, eyes, say: dict(now=c.t - (born or born.append(c.t) or born)[0], press=lambda k: c.did.append('press ' + k), stop=stop, say=say); w = c.window('Field'); w.add('picture', 'x'); [w.add('button', n, click=lambda: setattr(w, 'paint', w.paint + 1)) for n in ('Start', 'Again')]; return c
+    c.words = lambda w, eyes, say: dict(now=c.t - (born or born.append(c.t) or born)[0], press=lambda k: c.did.append('press ' + k), stop=stop, say=say, blobs=eyes.blobs); w = c.window('Field'); w.add('picture', 'x'); [w.add('button', n, click=lambda: setattr(w, 'paint', w.paint + 1)) for n in ('Start', 'Again')]; return c
 c = seen(made.Computer()); out, m, r = job(c, lambda n, t: 'react\npress("space")\nif now > 2: stop("over")\nend\nclick "Again" => change\ndone "x" => "Again"' if n == 1 else 'done "x" => "x"', 'play'); check('a program in the middle of other orders runs until it ends itself, and then they follow', out.done and sum(b - a for a, b in out.played) > 1.9 and ('click', 'Again') in c.did, str((out.said, out.played, m.heard[1:])))
 c = seen(made.Computer()); out, m, r = job(c, lambda n, t: 'click "Begin" => change\nreact\nif now > 2: stop("over")\nend\nclick "Again" => change' if n == 1 else 'click "Start" => change\ngo on' if n == 2 else 'done "x" => "Again"', 'play', mind=dict(pace=.001)); check('the end of a turn that was heard while a program ran is not waited for a second time', out.done and out.ended < 60, str((out.said, out.ended)))
 c = seen(made.Computer()); out, m, r = job(c, lambda n, t: 'react\npress("space")' if n == 1 else 'click "Again" => change\ndone "x" => "Again"', 'play'); check('a program whose last line was forgotten runs all the same', 'press space' in c.did, str((out.said, m.heard[1:])))
@@ -82,7 +82,8 @@ out, m, r = job(c, lambda n, t: '\n'.join(f'fill "Name" = "{x}"\nclick "Add" => 
 
 # 8. pick on a button that unfolds a list only presses the button, and is reported as right
 c = made.Computer(); w = c.window('Form'); w.add('button', 'Department', click=lambda: w.add('entry', 'Sales')); out, m, r = job(c, lambda n, t: 'pick "Department" = "Sales"\ndone "x" => "Department"', 'choose'); check('a button that unfolds a list: the entry is chosen, and not only the button pressed', ('pick', 'Department', 'Sales') in c.did, str(c.did))
-c = made.Computer(); w = c.window('Form'); w.add('text', 'Payment'); w.add('choice', 'Invoice', on=False); out, m, r = job(c, lambda n, t: 'pick "Payment" = "Invoice"\ndone "x" => "Payment"' if n == 1 else 'done "Not chosen." => "Payment"', 'choose'); check('and where nothing can be picked the model hears it', out.said == 'Not chosen.' and 'is no list' in m.heard[1], str((out.said, c.did)))
+c = made.Computer(); w = c.window('Form'); w.add('text', 'Payment'); w.add('choice', 'Invoice', on=False); out, m, r = job(c, lambda n, t: 'pick "Payment" = "Invoice"\ndone "x" => "Payment"' if n == 1 else 'done "Not chosen." => "Payment"', 'choose'); check('and where the name of a group is meant, that one of it is pressed', len(m.heard) == 1 and ('click', 'Invoice') in c.did, str((out.said, m.heard[1:], c.did)))
+c = made.Computer(); w = c.window('Form'); w.add('text', 'Payment'); w.add('text', 'Date'); out, m, r = job(c, lambda n, t: 'pick "Payment" = "Invoice"\ndone "x" => "Payment"' if n == 1 else 'done "Not chosen." => "Payment"', 'choose'); check('and where nothing can be picked the model hears it', out.said == 'Not chosen.' and 'nothing is to be seen' in m.heard[1], str((out.said, c.did)))
 
 # 9. The wrong one of several is taken: "name"#2, beside, numbers, and names in other languages
 c = made.Computer(); w = c.window('List'); [w.add('button', 'Edit', click=lambda n=n: c.did.append('EDIT ' + n), enabled=n != 'Anna') for n in ('Anna', 'Berta', 'Clara')]; out, m, r = job(c, lambda n, t: 'click "Edit"#2 => change' if n == 1 else 'done "x" => "Edit"', 'edit Berta'); check('the second one is the second, also when the first is switched off', 'EDIT Berta' in c.did and 'EDIT Clara' not in c.did, str(c.did))
@@ -325,5 +326,56 @@ c = made.Computer(); w = c.window('Letter', 'writer'); w.add('text', 'Saved'); w
 check('but a question that has come up is told, although the words stand in the window behind it', len(m.heard) > 1 and 'could not be saved' in m.heard[1], str((out.said, m.heard[1:], c.did)))
 c = made.Computer(); w = c.window('Letter', 'writer'); w.add('text', 'Saved'); w.add('button', 'Save', click=lambda: c.window('No room', 'writer').add('text', 'It could not be saved.')); out, m, r = job(c, lambda n, t: 'click "Save" => "Saved"\nwait => "Saved"' if n == 1 else 'done "x" => "x"', 'save it')
 check('nor is a new window of the program passed over', len(m.heard) > 1 and 'could not be saved' in m.heard[1], str((out.said, m.heard[1:], c.did)))
+
+# A box that could not be unticked, for an advertisement lay over it, counted as unticked a moment later, and the form was sent with it
+def news(c, late):
+    w = c.window('Members'); b = w.add('box', 'News', on=True); w.lose = 'News'; late and c.after(late, lambda: setattr(b, 'on', False)); w.add('button', 'Add', click=lambda: c.did.append(('ADDED', b.on))); return b
+for late, want in ((None, []), (2.9, [False])):
+    c = made.Computer(); news(c, late); out, m, r = job(c, lambda n, t: 'set "News" off\nclick "Add" => ?' if n == 1 else 'done "x" => "Add"', 'add a member'); got = [x[1] for x in c.did if x[0] == 'ADDED']
+    check(f'a box that {"stays as it was has not come after all" if late is None else "is told a second later has"}', got == want and 'WRONG' in m.heard[1], str((got, out.said, m.heard[1:], c.did)))
+
+# A program that needs two seconds to say where something is, while a pane slides in beside it: what stood in the picture all along was pressed two seconds later, where it had been
+def heavy(c, w, secs=2.0):
+    look0, name0 = c.things, c.quick; c.cost = {w.id: secs}
+    def things(p, words=False, told=None, most=None): told is None and c.pass_(min(secs, most or 99)); c.cut = bool(most) and most < secs; return (told or []) + [x for x in look0(p, words, told) if told is None or x.read]
+    c.things = things; c.quick = lambda p, name: (c.pass_(secs), name0(p, name))[1]
+c = made.Computer(); w = c.window('Slides'); w.add('text', 'Add a title', drawn=True, click=lambda: (c.did.append(('TITLE', round(c.t, 1))), w.add('text', 'Slide 2 of 2', drawn=True))); w.add('button', 'Hidden', click=lambda: c.did.append('HIDDEN')); heavy(c, w)
+out, m, r = job(c, lambda n, t: 'click "Add a title" => "Slide 2 of 2"\nclick "Hidden" => ?' if n == 1 else 'done "x" => "Slide 2 of 2"', 'write'); first9 = (out.acts[0].moved or 99) - out.acts[0].began
+check('in a program that answers slowly what stands in its picture is pressed at once', out.done and len(m.heard) == 2 and first9 < 1.5, str((first9, [(a.order, a.ended) for a in out.acts], out.said, m.heard[1:])))
+check('and what does not stand there is still asked for', 'HIDDEN' in c.did, str((c.did, m.heard[1:])))
+for stays in (False, True):
+    c = made.Computer(); w = c.window('Slides'); x9 = w.add('text', 'Ideas for you', drawn=True); y9 = w.add('button', 'Ideas for you'); w.add('text', 'Close', drawn=True, click=lambda: (w.things.remove(x9), stays or w.things.remove(y9))); heavy(c, w, .8)
+    out, m, r = job(c, lambda n, t: 'click "Close" => no "Ideas for you"' if n == 1 else 'done "x" => "Close"', 'close it'); check(f'there what is to be gone {"counts as gone only when the program does not know it either" if stays else "has gone when it stands neither in the picture nor in what the program tells"}', ('WRONG' in m.heard[1]) == stays, str((m.heard[1:], c.did)))
+
+# pick with a label: what it names is a text, and the list beside it has no name
+c = made.Computer(); w = c.window('Print'); w.add('text', 'Paper'); c.pick = lambda spot, text: c.did.append(('pick', spot.name, text)); out, m, r = job(c, lambda n, t: 'pick "Paper" = "A5" => ?\npick "Paper" = "Paper" => ?' if n == 1 else 'done "x" => "Paper"', 'print it'); check('a list beside a label is chosen from', ('pick', 'Paper', 'A5') in c.did and ('pick', 'Paper', 'Paper') not in c.did and len(m.heard) == 2, str((c.did, m.heard[1:])))
+
+# The model has ended while its last lines were still waiting to be taken, one for each picture: the next question threw them away. Three better programs were lost like that, one after the other, and the one that did nothing went on for a minute
+class Burst(made.Writer):   # all lines at once, and it is not busy any more from that moment on, as the real one
+    busy = property(lambda s: s.end > s.c.t, lambda s, v: None); end = 0
+    def say(s, text, picture=None): super().say(text, picture); s.end = s.out[-1][0]
+def play(answers, limit=60):
+    c = seen(made.Computer()); m = Burst(c, lambda n, t: answers[min(n, len(answers)) - 1], pace=0); T_ = T.Task('play', c, m, say=lambda *a: None, limit=limit); return c, m, T_.run()
+better = 'react\n' + '\n'.join(f'x{i} = {i}' for i in range(12)) + '\nif now > 30: stop("over")\npress("up")'
+c, m, out = play(['react\nif blobs((9, 9, 200)): press("left")\nend', better, 'go on']); check('a better program is taken whole, also when its lines come all at once and the last one is missing', 'press up' in c.did and len(m.heard) > 2 and c.did.index('press up') < 400, str((out.said, m.heard[1:4], c.did[:5])))
+check('and the model is told that the first one has pressed nothing, and which colour was not there', 'It has pressed nothing.' in m.heard[1] and '(9, 9, 200)' in m.heard[1] and 'pressed nothing' not in m.heard[2] and '(9, 9, 200)' not in m.heard[2], str(m.heard[1:3]))
+c, m, out = play(['react\npress("left")\nend', 'click "Again" => change\nclick "Start" => change\nclick "Again" => change\ndone "x" => "Again"']); check('orders that come all at once behind a program are all carried out', out.done and [d[1] for d in c.did if d[0] == 'click'] == ['Again', 'Start', 'Again'], str((out.said, m.heard[1:], c.did[-6:])))
+
+# To look at a program that was at work took five seconds, for it had to tell first what is in it
+for secs9 in (5.0, .5):
+    c = made.Computer(); w = c.window('Slides'); w.add('button', 'New slide', click=lambda: setattr(w, 'paint', w.paint + 1)); heavy(c, w, secs9); at9 = []
+    out, m, r = job(c, lambda n, t: (at9.append(c.t), 'click "New slide" => ?\nlook' if n == 1 else 'click 1 => ?\ndone "x" => ?')[1], 'look at it'); check(f'a look at a program that needs {secs9} s to tell what is in it: {"its picture has to do" if secs9 > 1 else "it is told"}', ('It cannot tell just now' in m.heard[1]) == (secs9 > 1) and (m.pictures[1] == b'picture') and (secs9 < 1 or 'New slide' not in m.heard[1]) and ('click', 'New slide') in c.did, str((at9, m.heard[1:], m.pictures[1:], c.did)))
+
+# The name of the window itself was clicked, to go on in it behind a small one that stays open: that was looked for among its things for seven seconds
+c = made.Computer(); w = c.window('Letter - Writer', 'writer'); w.add('document', 'Text', value='', cursor=True); s9 = c.window('Styles', 'writer'); s9.add('button', 'Title'); out, m, r = job(c, lambda n, t: 'click "Letter - Writer"\ntype "Dear Anna"\ndone "x" => window "Letter"' if n == 1 else 'done "x" => "x"', 'write'); check('to click on the title of a window is to go on in it', out.done and len(m.heard) == 1 and w.things[0].value == 'Dear Anna' and c.t < 6 and not [d for d in c.did if d[0] == 'click'], str((c.t, out.said, m.heard[1:], c.did)))
+c = made.Computer(); w = c.window('Report', 'writer'); w.add('button', 'Report', click=lambda: c.did.append('PRESSED')); out, m, r = job(c, lambda n, t: 'click "Report" => ?' if n == 1 else 'done "x" => "Report"', 'report it'); check('but a button that is called like its window is pressed', 'PRESSED' in c.did, str(c.did))
+# Where it takes seconds to ask for a name its picture is looked at first, also when a window was announced beside the words
+c = made.Computer(); w = c.window('Slides'); w.add('text', 'Next', drawn=True, click=lambda: w.add('text', 'Slide 2', drawn=True)); heavy(c, w, 2.5); out, m, r = job(c, lambda n, t: 'click "Next" => window "Slides", "Slide 2"\ndone "x" => "Slide 2"' if n == 1 else 'done "x" => "Slide 2"', 'go on'); check('words that stand in the picture are found there at once', out.done and out.acts[0].ended - out.acts[0].moved < 1, str([(a.order, a.moved, a.ended) for a in out.acts]))
+
+# A window in which nothing happens any more has been read once: its picture was read again every quarter of a second while something that never came was waited for
+c = made.Computer(); w = c.window('Big'); w.add('button', 'A', click=lambda: setattr(w, 'paint', 1)); reads = []; real6 = c.things; c.things = lambda p, words=False, *a: (words and reads.append(round(c.t, 2)), real6(p, words, *a))[1]; out, m, r = job(c, lambda n, t: 'click "A" => "Never there"' if n == 1 else 'done "x" => "A"', 'x'); check('a picture in which nothing has changed is not read again and again', 1 <= sum(t < 5 for t in reads) <= 3, str(reads))
+
+# What the first program had noted was known to the second one, and no more to the third
+c, m, out = play(['react\nonce: t9 = now\npress("a")\nend', 'react\nx = now - t9\npress("b")\nend', 'react\nif now - t9 > 20: stop("over")\npress("c")\nend', 'go on']); check('a third program still knows what the first one has noted', 'press c' in c.did and not any('NameError' in h for h in m.heard) and any('ended by itself' in h for h in m.heard), str((out.said, m.heard[1:5])))
 
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

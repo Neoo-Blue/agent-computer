@@ -116,7 +116,10 @@ class Program:
             if isinstance(n, ast.FormattedValue) and n.format_spec and any(isinstance(x, ast.FormattedValue) or isinstance(x, ast.Constant) and re.search(r'\d{3}', str(x.value)) for x in ast.walk(n.format_spec)): raise Unclear(f'{where}no such formats')
         s.own |= {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
         return compile(Bounded().visit(tree), '<react>', 'exec')
-    own = frozenset()
+    own = passed = frozenset()
+    def after(s, last):
+        """It goes on with what the last one has noted, and with what that one had from those before it."""
+        s.passed = last.own | last.passed; s.names = {k: last.names[k] for k in s.passed if k in last.names}
     def counted(s, it):
         for x in it:
             s.left -= 1
@@ -127,7 +130,7 @@ class Program:
         s.left -= 1
         if s.left < 0: raise Halt(f'more than {ROUNDS} rounds in one picture: blobs and moving look at all its points in one word')
     def measure(s):
-        for k in s.own: small(s.names.get(k))
+        for k in s.own | s.passed: small(s.names.get(k))
     def run(s, code):
         try: exec(code, s.names)
         except Over: pass
@@ -184,7 +187,7 @@ def pieces(mask, least=1):
 
 class Eyes:
     """What a program sees. All places are points of the picture that the model has seen; SCALE: so many of them is one point of the picture that is looked at, which may be a smaller one."""
-    def __init__(s, scale=1.0): s.scale = scale; s.now = s.then = None; s.t = s.before = 0.0; s.known = {}; s.asked = {}
+    def __init__(s, scale=1.0): s.scale = scale; s.now = s.then = None; s.t = s.before = 0.0; s.known = {}; s.asked = {}; s.looked = {}   # LOOKED: the colours that were looked for, and whether there was ever anything of them
     def take(s, picture, t): s.then, s.before, s.now, s.t = s.now, s.t, picture, t; s.asked = {}
     def cut(s, area):
         H, W = s.now.shape[:2]
@@ -207,7 +210,7 @@ class Eyes:
     def blobs(s, colour, area=None, least=20, near=48):
         key = 'colour', tuple(colour[:3]), area and tuple(area), least, near
         if key not in s.asked: l, t, r, b = s.cut(area); s.asked[key] = s.found(key, within(s.now[t:b, l:r], colour, near), l, t, least)   # the same question twice in one picture costs nothing
-        return list(s.asked[key])
+        s.looked[key[1]] = s.looked.get(key[1]) or bool(s.asked[key]); return list(s.asked[key])
     def moving(s, area=None, least=20, near=30):
         import numpy as np
         if s.then is None or s.then.shape != s.now.shape: return []

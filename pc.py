@@ -3009,12 +3009,14 @@ def dated(app, text, field):  # a field for a date or a time: it has a part for 
         now_ = [int(x) if x.isdigit() else names[clean(x)] for x in re.findall(r'\d+|[^\W\d_]+', shown_()) if x.isdigit() or clean(x) in names]
         if [v % 100 for v in now_[:len(order)]] == [v % 100 for v in order] and (not twelve or half[hh > 11] in shown_()): return 'ok (as keys)'
     raise Fail(f'"{field}" shows {shown_()!r} now, not {text}', sent=True)
-def by_sight(app, text, field, nth=0):
+def by_sight(app, text, field, nth=0, at=None):  # AT: where these words stand in the window, when that is known
     """Fills a field of a program that does not say what it has, because it draws everything itself or is too busy: the words beside the field are read from the picture, and the field is where the pointer turns into the upright bar, to the right of them or below."""
     import numpy as np
     w = window(app); same_ = lambda a: clean(str(a)).rstrip(' :*'); H.front(w['hwnd']); f = same_(field); z = same_words(f)
     def named(seen): b = [x for x in seen if x.get('box')]; return [x for x in b if same_(x['name']) == f] or [x for x in b if not x.get('part') and one_slip(f, x['name']) and (likened(x['name']) == likened(f) or misread(z, same_words(x['name'])))] or [x for x in b if not x.get('part') and same_words(x['name']).startswith(z) and len(z) > 3][:1]
-    q = named(reads(w, field)) or named(again_read(w, field))
+    q = named(reads(w, field)) or named(again_read(w, field)); far_ = lambda x, p: abs(x['at'][0] - p[0]) + abs(x['at'][1] - p[1])
+    q = [x for i, x in enumerate(q) if not any(far_(x, y['at']) < 6 for y in q[:i])]  # a word that is a piece of its line as well was read twice, in the same place
+    if at: q = sorted(q, key=lambda x: far_(x, at))[:1]
     if not q: raise Fail(f'no field called "{field}" in {app}, and it does not stand on the picture either. To type where the cursor is, leave the name away', 'NOT_THERE')
     if len(q) > 1 and not nth: raise Fail(f'"{field}" stands there {len(q)} times: ' + ', '.join(f'"{field}#{i}" at {x["at"][0]},{x["at"][1]}' for i, x in enumerate(q, 1)) + '. Say which one')
     x0, y0, x1, y1 = (int(v) for v in q[max(nth, 1) - 1]['box']); im = np.asarray(look(w)).astype(np.int16).max(2); H_, W_ = im.shape; u = unit(w); mid = (y0 + y1) // 2

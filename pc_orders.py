@@ -172,9 +172,9 @@ def read(line):
     line = AROUND.sub('', line.strip().strip('`').strip()); m = REMARK.search(line); line = line[:m.start()] if m and line[:m.start()].count('"') % 2 == 0 else line; toks = tokens(line)
     if not toks: raise Unclear('an empty line')
     cut = next((i for i, (k, v) in enumerate(toks) if (k, v) == ('arrow', '=>')), None); left = toks if cut is None else toks[:cut]; o = Order('', line, must=[] if cut is None else musts(toks[cut + 1:])); r = Row(left)
-    o.do = do = (r.take('word') or '').lower().rstrip(':')
+    do = (r.take('word') or '').lower().rstrip(':'); o.do = do = {'doubleclick': 'double', 'double-click': 'double', 'rightclick': 'right', 'right-click': 'right'}.get(do, do)
     if do not in VERBS: raise Unclear(f'no such order: {line[:40]}')
-    if do in CLICKS: o.on = target(r)
+    if do in CLICKS: do != 'click' and r.take('word', 'click'); o.on = target(r)
     elif do == 'open':
         o.text = r.take('text') or ''
         while not o.text and r.peek('word'): o.text = (o.text + ' ' + r.take('word')).strip()

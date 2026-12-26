@@ -5,7 +5,7 @@ def check(what, ok, more=''): (ok or bad.append(what)); print('ok   ' if ok else
 class Fail(Exception): pass
 page = T.Window('w-1', 'Page', 'x', box=(0, 0, 800, 600))
 def world(**k):
-    w = W.World.__new__(W.World); w.home = 'w-1'; w.raw = {'w-1': dict(id='w-1', hwnd=1, pid=9, title='Page', app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600))}; w.pages = {}; w.boxes = {}; w.cost = {}; w.born = {}; w.legible = set(); w.went_on = True; w.arrived = lambda r: None; w.home_ = lambda: page; w.load = {}; w.work = {}; w.reel = None; w.said = []; w.__dict__.update(k); return w
+    w = W.World.__new__(W.World); w.home = 'w-1'; w.raw = {'w-1': dict(id='w-1', hwnd=1, pid=9, title='Page', app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600))}; w.pages = {}; w.boxes = {}; w.cost = {}; w.born = {}; w.sought = {}; w.legible = set(); w.went_on = True; w.arrived = lambda r: None; w.home_ = lambda: page; w.load = {}; w.work = {}; w.reel = None; w.said = []; w.__dict__.update(k); hasattr(w, 'H') and not hasattr(w.H, 'pointer') and setattr(w.H, 'pointer', lambda: None); return w
 
 # 2. A button of a page, or enter, is pressed three times when the answer takes longer than a second
 did.clear()
@@ -120,5 +120,46 @@ for before, text9, want in ((set(), 'total = 5', True), ({'w-1'}, 'total = 5', F
 # What was typed is looked for in the picture: in several lines, and a line of signs and paths although some of them were read as others. But not when it came out garbled
 line9 = 'total = sum(n * n for n in range(1, 11))'; w = world(P=N(Fail=Fail, told_by=lambda *a: False, reads=lambda r, t: [dict(name=x) for x in seen9]))
 for seen9, text9, want in ((['total = sum (n n', 'for', 'n in range (i, II))'], line9, True), (['Why the sea rises', 'and falls'], 'Why the sea rises and falls', True), (['Tea is aade tttttthe vvvves ff one plant.'], 'Tea is made from the leaves of one plant.', False), (['total = 5'], line9, False), (['something else'], 'tea', False), (['See', 'for the rest of the trip'], 'See https://example.com/a/long/way/to/go for the rest of the trip', True), (['海水为什么会涨落', '因为月亮的引力'], '海水为什么会涨落因为月亮的引力', True), (['海水为什么会', '太阳和风'], '海水为什么会涨落因为月亮的引力', False)): check(f'{text9[:24]!r} {"stands" if want else "does not stand"} in {seen9[0][:30]!r}', w.painted({}, [text9]) == want)
+
+# A table, a dialog: there is no document in them, and whoever wanted to read them waited five seconds for one
+for calm9, least9, most9 in ((True, 0, 1.3), (False, 4.5, 6)):
+    w = world(P=N(Fail=Fail, unit=lambda r: 1), E=N(kind=lambda *a: [], Eyes=Fail), nap=time.sleep, settled=lambda w: calm9, things=lambda w: [T.Thing('cell', 'A1', '5', None, True, False, (0, 0, 9, 9), None, False, 0, False), T.Thing('text', 'Sum', None, None, True, False, (0, 9, 9, 9), None, False, 0, False)])
+    at9 = time.perf_counter(); got9 = w.text(page); took9 = time.perf_counter() - at9; check(f'a window without a document that is {"at rest" if calm9 else "at work"} is read after {took9:.1f} s', got9 == 'A1 = 5\nSum' and least9 <= took9 <= most9, (got9, took9))
+
+# Newer programs go on working for a third of a second after they were read. That counted as work of their own, so they were read again, and what did not come was called missing after five seconds and not after one
+for busy9 in (False, True):
+    born9 = read9 = time.perf_counter(); saw9 = []
+    w = world(P=N(Fail=Fail, tree=lambda r: [], nap=time.sleep), E=N(popups=lambda pid: [], Eyes=Fail), H=N(worked=lambda p: time.perf_counter() - born9 if busy9 else min(time.perf_counter() - read9, .35), hung=lambda h: False, please_wait=lambda: False), naps={}, family=lambda pid: (9,), person=lambda: None); w.seen = w.raw['w-1']
+    w.things(page); read9 = time.perf_counter()
+    while time.perf_counter() - read9 < .9: w.nap(.03); saw9.append(w.settled(page))
+    check(f'a program that {"is at work" if busy9 else "only works because it was read"} is {"seen to be, a moment after it was read" if busy9 else "at rest"}', (not saw9[-1]) if busy9 else all(saw9), saw9)
+
+# A large document needs a second to look for one name, and was asked anew all the time: nothing else could be done meanwhile, not even look at the picture in which it stood long ago
+for slow9 in (.15, .001):
+    asked9 = []; w = world(P=N(Fail=Fail), E=N(popups=lambda pid: [], find=lambda h, n, secs: (asked9.append(n), time.sleep(slow9), [])[2], Eyes=Fail)); w.quick(page, 'Saved'); w.quick(page, 'Saved'); w.quick(page, 'Title'); one9 = len(asked9); time.sleep(5 * slow9); w.quick(page, 'Saved')
+    check(f'a name that takes {slow9} s to look for is {"not asked for again at once" if slow9 > .1 else "asked for each time"}, another one is, and later it is again', (one9, len(asked9)) == ((2, 3) if slow9 > .1 else (3, 4)), (one9, len(asked9)))
+
+# A label that is only painted, and a list without a name beside it: it was read twice in one place and could not be told apart, and a list beside a label could not be chosen from at all
+for do9 in ('fill', 'pick'):
+    w = world(P=N(Fail=Fail, by_sight=lambda app, text, field, at=None: did.append((text, field, at)), a_terminal=lambda r: False), E=N(Eyes=Fail), allowed=lambda *a: ''); did.clear(); getattr(w, do9)(T.Thing('text', 'Infill:', box=(100, 40, 60, 20), read=True), '30%'); check(f'{do9} with a label goes to what lies beside it, at its own place', did == [('30%', 'Infill:', (130, 50))], did)
+w = world(P=N(Fail=Fail, by_sight=lambda *a, **k: did.append(a), a_terminal=lambda r: False), E=N(Eyes=Fail), allowed=lambda *a: 'the person said no'); did.clear()
+try: w.pick(T.Thing('text', 'Camera', box=(100, 40, 60, 20), read=True), 'Allow'); no9 = ''
+except T.Wrong as e: no9 = str(e)
+check('and what the person has not allowed is not chosen there either', not did and 'no' in no9, (did, no9))
+
+# A pane that unfolds by itself takes the keyboard out of the text that was clicked a moment before: what is typed then went into that pane
+class Hands:   # 1 the window, 2 its page, 21 a piece of that page, 3 the pane, 9 another window
+    hung = please_wait = staticmethod(lambda *a: False); U = N(IsWindowVisible=lambda h: True)
+    def __init__(s, focus, bar, caret): s.f, s.bar, s.caret, s.given = focus, bar, caret, []
+    def focus(s): return N(focus=s.f, caret=s.caret)
+    def beam(s): return s.bar
+    def belongs(s, a, b): return a == b or {a, b} == {2, 21}
+    def root(s, h): return 9 if h == 9 else 1
+    def give(s, h): s.given.append(h); s.f = h
+    def worked(s, p): return 0
+for clicked9, before9, caret9, after9, left9, beam9, want9, what9 in ((True, 21, 0, 3, 0, True, [21], 'goes back to the text that was clicked'), (True, 21, 0, 3, 0, False, [], 'stays where it is when no text was clicked'), (True, 21, 0, 2, 0, True, [], 'stays when it is still there'), (True, 21, 0, 9, 0, True, [], 'is not taken from another window'),
+        (True, 3, 0, 3, 0, True, [], 'is not given to what never had it'), (False, 2, 2, 3, 2, True, [2], 'goes back after a key that stays in the text, when its cursor was left behind'), (False, 2, 2, 3, 3, True, [], 'stays when the key has taken the cursor to the next field'), (False, 2, 0, 3, 0, True, [], 'stays when there was no text')):
+    h9 = Hands(before9, beam9, caret9); w = world(P=N(nap=lambda s: None), H=h9, naps={}, family=lambda pid: (9,), person=lambda: None); w.seen = w.raw['w-1']; w.bar = [2, None, False, clicked9]; w.nap(.01); h9.f = after9; h9.caret = left9; w.back(w.raw['w-1']); check(f'the keyboard {what9}', h9.given == want9, h9.given)
+check('keys that stay in a text, and others', [bool(W.STAYS.fullmatch(k)) for k in ('enter', 'ctrl+enter', 'shift+home', 'ctrl+shift+end', 'backspace', 'tab', 'ctrl+f', 'f6', 'alt+down', 'ctrl+m')] == [True] * 5 + [False] * 5)
 
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))
