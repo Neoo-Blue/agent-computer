@@ -11,7 +11,7 @@ editor2) ls -a /home/mo | tr "\n" " "; for i in 1 2 3 4 5 6 7 8 9 10; do echo "#
 first*) for i in 1 2; do rm -f /tmp/acts.log; echo "##### round $i"; timeout 60 $PY /src/gnpoll.py 25 2> /dev/null > /tmp/poll.txt & timeout 60 $PY /src/test/saves.py editor 2>&1 | cut -c1-420; wait; cat /tmp/poll.txt | sed "s/^/POLL /"; grep -a "" /tmp/acts.log | cut -c1-400 | tail -60; done;;
 portal) timeout 300 $PY /src/gnportal.py gnome-text-editor 2>&1 | cut -c1-420;;
 portal3|slow) timeout 200 $PY -u /src/gnslow.py 2>&1 | cut -c1-420;;
-far2) timeout 200 $PY -u /src/gnbehind.py gnome-text-editor gnome-calculator 2>&1 | cut -c1-1500;;
+far2) timeout 200 $PY -u /src/gnraw.py 2>&1 | cut -c1-1500;;
 over*) timeout 30 $PY /src/gnwatch.py 22 2>&1 & sleep 1.5; timeout 60 $PY /src/gnover.py 2>&1 | cut -c1-420; wait;;
 portal2) timeout 200 $PY /src/gnportal2.py 2>&1 | cut -c1-520;;
 drag3) timeout 300 $PY /src/gndrag.py 2>&1 | cut -c1-420;;
