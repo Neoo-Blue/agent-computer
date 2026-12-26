@@ -2,7 +2,7 @@
 
 What it sees comes from the eyes (P.E) and the camera, what it does goes through the hands (P.H), and what pays, deletes, sends or grants rights is asked of the person first (pc_asks).
 Everything in here holds for every program: none is known by name. Where a program tells nothing of itself, its picture has to do."""
-import os, re, time
+import collections, os, re, time
 from pc_asks import Asks, PRESSED
 from pc_task import Thing, Window, Wrong, Stop, plain
 from pc_ways import form
@@ -215,12 +215,17 @@ class World(Asks):
     def start(s, windows):
         """The window that the job begins with, and what is in it."""
         f = windows[0] if windows else None; return f, s.things(f) if f else []
-    BEFORE = r'(?:\b(?:in|into|open|with|using|use|start|launch|run)\s+(?:the\s+)?|(?:打开|启动|运行|使用|用|在)\s*)["\u201c]?'
+    BEFORE = r'(?:\b(?:in|into|open|with|using|use|start|launch|run)\s+(?:the\s+)?(?:Windows\s+)?|(?:打开|启动|运行|使用|用|在)\s*)["\u201c]?'
     NOT = re.compile(r"\b(don.?t|do not|not|never|without|nicht|nie|ohne|ne|pas|sans|sin|non|não|senza|не|без)\b[^.;,:!?]{0,25}$|(不要?|别|勿)[^。，；]{0,4}$", re.I)   # in front of it: "do not open Mail"
     def named(s, job):
         """What the job itself names as the place to work in: an address, or a program just as the Start menu calls it. None when that is not certain, or when it is open already."""
         if (m := re.search(r'https?://[^\s"\u201d,;]+', job)) and not s.NOT.search(job[:m.start()]): return m[0].rstrip('.')
-        low = job.casefold(); found = [(m.start(), -len(a['name']), a['name']) for a in s.P.start_apps() if len(a['name']) > 2 and a['name'].casefold() in low and (m := re.search(s.BEFORE + re.escape(a['name']) + r'(?![a-z0-9_\u00c0-\u024f-])', job, re.I)) and not s.NOT.search(job[:m.start()])]   # behind it a Chinese sentence goes on without a gap
+        low = job.casefold(); apps = [a['name'] for a in s.P.start_apps() if len(a['name']) > 2 and not re.search(r'\.(chm|html?|url|txt|pdf|rtf)$', a.get('id') or '', re.I)]
+        behind = lambda n, how='(?i:': [m for m in re.finditer(f'(?i:{s.BEFORE}){how}{re.escape(n)})' + r'(?![A-Za-z0-9_\u00c0-\u024f-])', job) if not s.NOT.search(job[:m.start()])][:1]   # behind it a Chinese sentence goes on without a gap
+        found = [(m.start(), -len(n), n) for n in apps if n.casefold() in low for m in behind(n)]
+        if not found:   # PrusaSlicer for "PrusaSlicer 2.9.3", 7-Zip for "7-Zip File Manager": how it begins, written like that, when only one begins so
+            short = collections.defaultdict(set); [short[' '.join(n.split()[:k])].add(n) for n in apps for k in range(1, len(n.split()))]
+            found = [(m.start(), -len(b), *n) for b, n in short.items() if len(n) == 1 and len(b) > 3 and b in job for m in behind(b, '(?:')]
         if not found: return None
         name = min(found)[2]; return None if any(plain(name) == plain(form(w['title'])) for w in s.P.windows()) else name
     def place_of(s, w):
@@ -287,7 +292,19 @@ class World(Asks):
         """At the pace that the place with the cursor can take: newer fields look a sign up later, when the next one may already lie in its place. And a window that has only just come up gets the cursor a moment later."""
         h = s.H.front(h); end = time.perf_counter() + 1
         while (f := s.H.focus().focus) and s.H.root(f) != s.H.root(h) and time.perf_counter() < end: time.sleep(.01)
-        s.H.signs(h, text, .012 if s.H.cls(f or h).lower().startswith(s.H.SLOW) else 0)
+        kind = s.H.cls(f or h).lower()
+        if not kind.startswith(s.H.SLOW): return s.H.signs(h, text)
+        if 'edit' not in kind: return s.H.signs(h, text, .012)
+        at = lambda: s.H.ask(f, 0xB0, ms=200); p = at(); lost = 0   # where the cursor stands, as every classic field tells it: it moves on when a sign has truly arrived, however busy the computer is
+        for i, ch in enumerate(text):
+            if lost > 2 or p in (None, 0xffffffff): return s.H.signs(h, text[i:], .012)   # it does not tell
+            for again in (0, 1):   # one that does not arrive was swallowed, by a window that has pushed itself in front or by a program that was just looking up the word before it: it is sent once more
+                if again and s.H.focus().focus not in (f, None): s.H.front(h)
+                s.H.signs(h, ch); end = time.perf_counter() + (.4 if again else .15)
+                while (q := at()) == p and time.perf_counter() < end: time.sleep(.001)
+                if q != p: break
+            if again and q and p is not None and (q & 0xffff) - (p & 0xffff) == 2 * len(ch.encode('utf-16-le')) // 2: s.H.press(h, 'backspace'); s.H.settle(.02, .2); q = at()   # it had only been slow: now it stands there twice
+            lost += q == p; p = q
     @failed
     def fill(s, x, text):
         r = s.raw[s.home]

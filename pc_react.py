@@ -48,8 +48,8 @@ class Bounded(ast.NodeTransformer):
         s.generic_visit(n); at = dict(lineno=n.lineno, col_offset=n.col_offset, end_lineno=n.lineno, end_col_offset=n.col_offset)
         stop = ast.If(ast.UnaryOp(ast.Not(), n.test, **at), [ast.Break(**at)], [], **at)
         return ast.For(ast.Name('round_', ast.Store(), **at), s.call('_counted', n.test, s.call('_rounds', n.test)), [stop, *n.body], n.orelse, **at)
-PLAIN = dict(_rounds=lambda: iter(int, 1), _counted=None, _times=times, _rest=rest, set=set, dict=dict, tuple=tuple, abs=abs, min=min, max=max, len=len, int=int, float=float, round=round, sorted=sorted, sum=sum, range=few, any=any, all=all, str=str, bool=bool, enumerate=enumerate, zip=zip, list=list, reversed=reversed,
-             sqrt=lambda v: math.sqrt(max(v, 0)), sin=math.sin, cos=math.cos, atan2=math.atan2, hypot=math.hypot, pi=math.pi, None_=None)
+PLAIN = dict(_rounds=lambda: iter(int, 1), _counted=None, _times=times, _rest=rest, set=set, dict=dict, tuple=tuple, abs=abs, min=min, max=max, len=len, int=int, float=float, round=round, sorted=sorted, sum=sum, range=few, any=any, all=all, str=str, bool=bool, enumerate=enumerate, zip=zip, list=list, reversed=reversed, next=next, map=map, filter=filter, divmod=divmod,
+             sqrt=lambda v: math.sqrt(max(v, 0)), sin=math.sin, cos=math.cos, tan=math.tan, atan=math.atan, atan2=math.atan2, hypot=math.hypot, floor=math.floor, ceil=math.ceil, exp=math.exp, pi=math.pi, None_=None)
 
 def parts(text):
     """The program, and what of it is done only once, at its beginning (once: ..)."""
@@ -76,19 +76,23 @@ class Program:
     def checked(s, text):
         tree = ast.parse(text)
         if tree.body: one = ast.parse('for round_ in (0,): pass').body[0]; one.body = tree.body; tree.body = [one]   # so continue and break mean: that is all for this picture
-        calls = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
+        calls = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}; taken = ({n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} | {n.arg for n in ast.walk(tree) if isinstance(n, ast.arg)}) & s.offered
+        for n in ast.walk(tree):   # a name of its own that is a word of the language as well is called something else from here on. Where it is called like a function the word is meant
+            if isinstance(n, ast.Name) and n.id in taken and id(n) not in calls: n.id = f'{n.id}__'.lstrip('_')
+            elif isinstance(n, ast.arg) and n.arg in taken: n.arg = f'{n.arg}__'.lstrip('_')
         for n in ast.walk(tree):
             where = f'line {getattr(n, "lineno", "?")}: '
-            if isinstance(n, ast.arg) and n.arg in s.offered: raise Unclear(f'{where}"{n.arg}" is a word of the language, take another name')
-            if isinstance(n, ast.keyword) and (n.arg is None or n.arg == 'key' and not (isinstance(n.value, ast.Lambda) or isinstance(n.value, ast.Name) and n.value.id in s.offered)): raise Unclear(f'{where}behind key= stands a lambda')   # nothing can call itself: in C that has no end but the end of the process
+            if isinstance(n, ast.keyword) and n.arg == 'key' and isinstance(n.value, ast.Attribute) and n.value.attr in ('get', 'index', 'count'): calls.add(id(n.value)); continue   # the smallest by a table
+            given = n.value if isinstance(n, ast.keyword) and n.arg == 'key' else n.args[0] if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ('map', 'filter') and n.args else None
+            if isinstance(n, ast.keyword) and n.arg is None or given is not None and not (isinstance(given, ast.Lambda) or isinstance(given, ast.Name) and given.id in s.offered): raise Unclear(f'{where}what sorts, and what map and filter use, is a lambda that stands right there')   # nothing can call itself: in C that has no end but the end of the process
             if isinstance(n, ast.AugAssign) and isinstance(n.op, ast.Pow): raise Unclear(f'{where}**= is not allowed')
             if not isinstance(n, NODES): raise Unclear(f'{where}{type(n).__name__.lower()} is not allowed')
             if isinstance(n, ast.Name) and n.id.startswith('_'): raise Unclear(f'{where}no names with _')
-            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store) and n.id in s.offered: raise Unclear(f'{where}"{n.id}" is a word of the language, take another name')
+
             if isinstance(n, ast.Attribute) and id(n) in calls and n.attr in DOES: continue
             if isinstance(n, ast.Attribute) and (n.attr not in HAS or not isinstance(n.ctx, ast.Load)): raise Unclear(f'{where}things have no .{n.attr}, only ' + ', '.join(sorted(HAS)))
             if isinstance(n, ast.Call) and not (isinstance(n.func, ast.Name) and n.func.id in s.offered or isinstance(n.func, ast.Attribute) and n.func.attr in DOES): raise Unclear(f'{where}there is no {ast.unparse(n.func)}()')
-            if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Pow) and not (isinstance(n.right, ast.Constant) and isinstance(n.right.value, (int, float)) and abs(n.right.value) <= 4): raise Unclear(f'{where}** only with a number up to 4 behind it')
+            if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Pow) and not (isinstance(n.right, ast.Constant) and isinstance(n.right.value, (int, float)) and abs(n.right.value) <= (20 if isinstance(n.left, ast.Constant) and isinstance(n.left.value, int) and abs(n.left.value) <= 10 else 4)): raise Unclear(f'{where}** only with a number up to 4 behind it')
             if isinstance(n, ast.Constant) and isinstance(n.value, (bytes, complex)): raise Unclear(f'{where}only numbers and texts')
             if isinstance(n, ast.FormattedValue) and n.format_spec and any(isinstance(x, ast.FormattedValue) or isinstance(x, ast.Constant) and re.search(r'\d{3}', str(x.value)) for x in ast.walk(n.format_spec)): raise Unclear(f'{where}no such formats')
         s.own |= {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}

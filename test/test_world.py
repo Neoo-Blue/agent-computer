@@ -23,8 +23,8 @@ check('the window for saving has closed on enter: the name need not be read in t
 
 # 8. Letters are sent without the pause that the text fields of today's Windows need, and before a new window has the cursor
 did.clear()
-at = [7, 7, 1]; H = N(front=lambda h: h, root=lambda h: h, focus=lambda: N(focus=at.pop(0) if len(at) > 1 else at[0]), cls=lambda h: 'NewerField', SLOW=('newer',), signs=lambda h, t, gap=0: did.append((t, gap)))
-world(P=N(Fail=Fail, hides=None), H=H, E=N(Eyes=Fail, focused=lambda *a: None)).type([('text', 'milk')]); check('letters come at the pace that a newer field can take', did == [('milk', .012)], str(did)); check('and only when the cursor has come into the new window', at == [1], str(at))
+at = [7, 7, 1]; slow = [0, 0, 1, 1, 1]; H = N(front=lambda h: h, root=lambda h: h, focus=lambda: N(focus=at.pop(0) if len(at) > 1 else at[0]), cls=lambda h: 'NewerEdit', SLOW=('newer',), signs=lambda h, t, gap=0: did.append((t, gap)), ask=lambda h, m, ms: len(did) - (len(did) == 2 and slow.pop()))
+world(P=N(Fail=Fail, hides=None), H=H, E=N(Eyes=Fail, focused=lambda *a: None)).type([('text', 'milk')]); check('letters come one after the other in a newer field, each when the last one has arrived', did == [(c, 0) for c in 'milk'] and not slow[1:], str((did, slow))); check('and only when the cursor has come into the new window', at == [1], str(at))
 
 # 9. Words and pictures that a program tells cannot be clicked at all, and a file is pulled by the empty part of its row
 did.clear()
@@ -67,8 +67,8 @@ did.clear()
 w = world(H=N(hung=lambda h: False, please_wait=lambda: False), load={'w-1': .8}, work={'w-1': time.perf_counter() - 9}); check('one that never rests, a film or a game, is not waited for', w.settled(page)); w.work['w-1'] = time.perf_counter() - 1; check('one that has only just begun is', not w.settled(page))
 
 # 15. What the job forbids is started first, and in a Chinese sentence no name is ever found
-w = world(P=N(start_apps=lambda: [dict(name=n) for n in ('Mail', 'Notes', 'Disk Cleanup')], windows=lambda: []))
-for text, want in (("Clean up my desktop, but don't run Disk Cleanup.", None), ('Do not open Mail. Write the list in Notes.', 'Notes'), ('在Notes里写三行字', 'Notes'), ('Open Mail and look for Anna', 'Mail'), ('Open Notes2 for me', None)): check(f'what is opened at once: {text}', w.named(text) == want, str(w.named(text)))
+w = world(P=N(start_apps=lambda: [dict(name=n, id=n + ('.chm' if 'Help' in n else '.exe')) for n in ('Mail', 'Notes', 'Disk Cleanup', 'Zipper Help', 'Zipper File Manager', 'Slicer 2.9.3', 'Paper Mill', 'Paper Cut')], windows=lambda: []))
+for text, want in (("Clean up my desktop, but don't run Disk Cleanup.", None), ('Do not open Mail. Write the list in Notes.', 'Notes'), ('在Notes里写三行字', 'Notes'), ('Open Mail and look for Anna', 'Mail'), ('Open Notes2 for me', None), ('With Zipper pack the folder', 'Zipper File Manager'), ('Open a.stl in Slicer, please', 'Slicer 2.9.3'), ('Use Paper for it', None), ('open the paper mill', 'Paper Mill'), ('with a slicer', None)): check(f'what is opened at once: {text}', w.named(text) == want, str(w.named(text)))
 
 # 16. The hand of the person: seen also when an order took longer than a second, and only what they have pressed may have moved the cursor
 P = N(wanted=lambda: None); H = N(BY_HAND=[], let_go=lambda **k: None); H.by_hand = lambda secs=1: secs > 1.6 and sum(n for at, n in H.BY_HAND if time.monotonic() - at < secs) >= 80

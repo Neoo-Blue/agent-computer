@@ -2,7 +2,7 @@
 
   read(line)     the Order in this line. Raises Unclear when nobody can tell what is meant
   Order          .do (click, type ..), .on (Target), .to, .text, .keys, .points, .must (list of Must), .line (as it was written)
-  Must           .kind (window, words, value, on, off, cursor, file, change, open), .no (it has to be gone), .on, .text
+  Must           .kind (window, words, value, on, off, cursor, file, change, stir, open), .no (it has to be gone), .on, .text
   GUIDE          the same language, told to the model
 
 Nothing here touches the computer, and nothing here knows a program. There are no escape signs, because paths are full of backslashes: a text runs from " to the " behind which
@@ -33,7 +33,7 @@ class Must:
     on: Target = None
     text: str = ''
     def __str__(s):
-        what = {'window': f'window "{s.text}"', 'words': f'"{s.text}"', 'value': f'{s.on} = "{s.text}"', 'on': f'{s.on} on', 'off': f'{s.on} off', 'cursor': f'cursor {s.on}', 'file': f'file "{s.text}"', 'change': 'change', 'open': '?'}[s.kind]
+        what = {'window': f'window "{s.text}"', 'words': f'"{s.text}"', 'value': f'{s.on} = "{s.text}"', 'on': f'{s.on} on', 'off': f'{s.on} off', 'cursor': f'cursor {s.on}', 'file': f'file "{s.text}"', 'change': 'change', 'stir': 'change', 'open': '?'}[s.kind]
         return ('no ' if s.no else '') + what
 
 @dataclass
@@ -54,7 +54,7 @@ class Order:
     def __str__(s): return s.line
 
 CLICKS = ('click', 'double', 'right', 'hover')
-VERBS = CLICKS + ('open', 'type', 'fill', 'pick', 'set', 'key', 'hold', 'scroll', 'drag', 'wait', 'look', 'ask', 'done', 'go', 'react', 'end')
+VERBS = CLICKS + ('open', 'type', 'fill', 'pick', 'set', 'key', 'hold', 'scroll', 'drag', 'wait', 'look', 'ask', 'done', 'stop', 'go', 'react', 'end')
 KEYS = {'enter', 'return', 'tab', 'esc', 'escape', 'space', 'backspace', 'delete', 'del', 'insert', 'home', 'end', 'pageup', 'pagedown', 'up', 'down', 'left', 'right', 'ctrl', 'control', 'alt', 'shift', 'win', 'cmd', 'command', 'option', 'super', 'meta', 'menu', 'apps',
         'printscreen', 'pause', 'capslock', 'numlock', 'scrolllock', 'plus', 'minus', 'comma', 'period'} | {f'f{i}' for i in range(1, 25)}
 SAME = {'return': 'enter', 'escape': 'esc', 'control': 'ctrl', 'del': 'delete', 'command': 'cmd', 'super': 'win', 'meta': 'win', 'page_up': 'pageup', 'page_down': 'pagedown', 'pgup': 'pageup', 'pgdn': 'pagedown', 'arrowup': 'up', 'arrowdown': 'down', 'arrowleft': 'left', 'arrowright': 'right'}
@@ -77,7 +77,7 @@ def quoted(s, i, after):
 TOKEN = re.compile(r'\s*(?:(?P<arrow>=>|->)|(?P<at>-?\d+\s*,\s*-?\d+)(?![\w.])|(?P<nth>#\d+)|(?P<sign>[=,?])|(?P<word>[^\s",=]+))')
 def tokens(s):
     """[(kind, value)]: text, arrow, at, nth, sign, word."""
-    out, i = [], 0; do = s.split(None, 1)[0].lower().rstrip(':') if s.strip() else ''; after = END if do in ('done', 'ask', 'open') else TYPED if do == 'type' else ANY
+    out, i = [], 0; do = s.split(None, 1)[0].lower().rstrip(':') if s.strip() else ''; after = END if do in ('done', 'stop', 'ask', 'open') else TYPED if do == 'type' else ANY
     while s[i:].strip():
         i += len(s[i:]) - len(s[i:].lstrip())
         if s[i] == '"': t, i = quoted(s, i, after); out.append(('text', t)); continue
@@ -209,7 +209,7 @@ def read(line):
         o.points.append(target(r))
         while r.take('arrow', '->') or r.take('word', 'to') or r.peek('at'): o.points.append(target(r))
         if len(o.points) < 2: raise Unclear('drag from where to where?')
-    elif do in ('ask', 'done'):
+    elif do in ('ask', 'done', 'stop'):
         o.text = (r.take('text') or r.rest()).replace('\\"', '"'); r.i = len(r.t)   # \" out of habit
         if not o.text: raise Unclear(f'{do} what?')
     elif do == 'look':
@@ -221,7 +221,8 @@ def read(line):
     if r.peek(): raise Unclear(f'what does "{r.rest()}" mean in {line[:60]}')
     if not o.must and do == 'wait': raise Unclear('wait for what? Behind => stands what has to be there')
     if do == 'done' and not [m for m in o.must if m.kind != 'open']: raise Unclear('done needs => and behind it what proves the job')
-    if not o.must and do in (*CLICKS[:3], 'key', 'drag') or do == 'scroll' and o.text and not o.must: o.must = [Must('change')]   # nothing was announced: then at least something has to look different, or it got lost
+    if not o.must and do in (*CLICKS[:3], 'drag'): o.must = [Must('change')]   # nothing was announced: then at least something has to look different, or it got lost
+    if not o.must and (do == 'key' or do == 'scroll' and o.text): o.must = [Must('stir')]   # a key may well change nothing, when the cursor was at the beginning already: a sign of it is waited for, but none is no fault
     return o
 
 GUIDE = '''You control a computer for a person through a quick pair of hands. You get a job and what is on the screen. You answer with orders, one on each line, and with nothing else: no explanations, no numbers in front, no empty lines.
@@ -243,6 +244,7 @@ wait                     until what stands behind => is there. wait 60 when it m
 look                     you get a picture of the window
 ask "question"           only when the person has to decide something the job leaves open
 done "answer"            the job is finished. The answer is for the person, in the language of the job
+stop "answer"            it cannot be finished, or the person has said no or not answered: what is ready, and what is missing. Never ask twice
 
 A name is what stands on the thing. Two of one name: "Edit"#2, or "Edit" beside "Anna". Without a name: its number in the list, click 12, or a place in the picture, click 412,300. There are no escape signs: a \\ is a \\. A long text is written as several lines, a sentence in each.
 

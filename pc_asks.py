@@ -52,7 +52,7 @@ class Asks:
             if risk: P.permit(r, name)
             else: s.want(f'The AI wants to press "{name[:80]}" in {P.short(r)}.\n\n{r["title"][:160]}', 'Just once', f'"{name}" was not pressed', w)
             s.yes = this, time.perf_counter()
-        except P.Fail as e: return f'nobody has answered the question about "{name}", so it was not done' if getattr(P.ask, 'silent', False) else str(e)
+        except P.Fail as e: return f'the person was asked about "{name}" and has not answered, so it was not done. Do not ask again: stop, and tell them what is ready' if getattr(P.ask, 'silent', False) else str(e)
         except Wrong as e: return str(e)
         finally: s.asked += (d := time.perf_counter() - t) * (d > .5) * bool(risk)
         return ''
@@ -64,7 +64,7 @@ class Asks:
         if w: P.ASKED[w.id] = L.me()
         try: a = P.ask(question, yes)
         finally: s.asked += time.perf_counter() - t; w and P.ASKED.pop(w.id, None)
-        if a != yes: raise Wrong(('nobody has answered the question: ' if getattr(P.ask, 'silent', False) else 'the person did not allow it: ') + instead)
+        if a != yes: raise Wrong(('the person was asked and has not answered: ' if getattr(P.ask, 'silent', False) else 'the person did not allow it: ') + instead + '. Do not ask again, and do not look for another way: stop, and tell them what is ready')
 
     # ---- with the mouse
     def near(s, w, x, y):
@@ -86,7 +86,7 @@ class Asks:
             a, b = spots[0], spots[-1]; end = s.met(w, b)
             if any(P.THROWN.search(n) for n, _ in end): return s.allowed(w, 'Delete ' + (s.met(w, a) or [(str(o.points[0]), '')])[0][0], things)
             if a.role == b.role == 'place' and abs(a.box[0] - b.box[0]) + abs(a.box[1] - b.box[1]) >= 12: return ''   # a line is drawn. One that ends where it began is a click
-            spot, names = b, end + (s.met(w, a) if a.role != 'place' else [])
+            spot, names = b, end   # what is pulled is not pressed: a card "Buy nails" buys nothing. Where it is let go counts
         elif o.do in ('click', 'double', 'set') and o.text != 'off' or o.do == 'right' and spot.role == 'place' or o.do == 'pick' and spot.role not in ('list', 'field') or o.do == 'fill' and spot.ref is None: names = s.met(w, spot)
         else: return ''
         if o.do == 'double' and spot.role in ('item', 'row', 'cell'): s.may_run(spot.name)

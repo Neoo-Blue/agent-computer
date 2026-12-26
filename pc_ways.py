@@ -11,6 +11,7 @@ PLACE: the program, or the website: whose window it is. What was typed is kept o
 import json, os, re, threading, time
 
 STEPS, JOBS, LINES = 400, 40, 60    # so much is kept of one program, and so many lines the model is told at most
+MOVES = 'left|right|up|down|home|end|pageup|pagedown|backspace|delete|space'
 SECRET = re.compile(r'passw|kennwort|passwort|mot de passe|contrase|senha|parola|\bpin\b|密码|口令|パスワード|암호|пароль', re.I)
 
 def form(title, kind='window'):
@@ -49,7 +50,7 @@ class Ways:
         os.remove(t)
     def step(s, place, window, order, came, ok=True, secs=0):
         o = bare(order.split('=>')[0].strip()); came = ' '.join(came.split())   # a line of its own among what is KNOWN could say anything
-        if not place or not o or re.search(r'\d+,\s*\d+|^\w+ \[?\d+\]?$', o): return   # a place in a picture, a number in a list: tomorrow it is something else
+        if not place or not o or re.search(r'\d+,\s*\d+|^\w+ \[?\d+\]?$', o) or re.fullmatch(rf'(key|hold)(\s+(\w+\+)*({MOVES}|[\d.]+s?|x\d+))+', o): return   # a place in a picture, a number in a list: tomorrow it is something else. And that keys move the cursor everybody knows
         with s.lock:
             s.fresh.add(place); b = s.book(place); k = f'{window}|{o}'; e = b['steps'].setdefault(k, dict(window=window, order=o, came='', ok=0, bad=0, secs=0)); e['last'] = round(time.time())
             if ok: e['ok'] += 1; e['came'] = came or e['came']; e['secs'] = round(max(secs, e['secs'] * .7), 1); e.pop('instead', None)
@@ -85,8 +86,7 @@ class Ways:
             if e['came'] and (e['ok'] > e['bad'] or 'instead' not in e): out.setdefault(e['window'], []).append(f'{e["order"]} => {e["came"]}' + (f'   (takes {e["secs"]:.0f} s)' if e['secs'] > 3 else ''))
             elif e['bad'] and 'instead' in e: out.setdefault(e['window'], []).append(f'NOT {e["order"]}' + (f' for {e["aim"]}' if e.get('aim') else '') + f': {e["instead"]}')
         rows = []
-        for w, ls in out.items():
-            rows.append(f'in "{w}":'); rows += ['  ' + l for l in ls]
+        for w, ls in out.items(): rows.append(f'in "{w}":'); rows += ['  ' + l for l in ls[:14]]
         return rows[:most]
     def known(s, sentence, places=()):
         books = s.every(); jobs = {}
@@ -96,7 +96,8 @@ class Ways:
                 if f > .35: jobs[j['job']] = max(jobs.get(j['job'], (0,))[0], f), j
         best = [j for _, j in sorted(jobs.values(), key=lambda x: (-x[0], -x[1]['last']))[:2]]; out = []
         for j in best: out += [f'KNOWN: a job like this went so, in {j["secs"]:.0f} s: {j["job"]}'] + ['  ' + o for o in j['orders'][:LINES]]
-        for p in dict.fromkeys([p for j in best for p in j.get('places', [])] + [p for p in places if p]):
+        named = [b['place'] for b in books if len(b['place']) > 3 and re.search(rf'(?<!\w){re.escape(b["place"].removeprefix("web_"))}(?!\w)', sentence, re.I)]   # the job itself speaks of this program or website
+        for p in dict.fromkeys([p for j in best for p in j.get('places', [])] + named + [p for p in places if p]):
             rows = s.lines(p, LINES - min(len(out), LINES - 15))
             if rows: out += [f'KNOWN of {p}, each step was seen to do this:'] + rows
         return '\n'.join(out)
