@@ -183,9 +183,9 @@ class Task:
         except ValueError: return False
     def missing(s, musts, was, read=True, words=False):
         """Those that are not there yet. What is cheap is asked first, then the program for single things; its whole window is read only when that does not settle it. READ False: not now."""
-        s.glance(); out, open_ = [], []
+        s.glance(); out, open_ = [], []; deep = sum(m.kind not in s.CHEAP for m in musts)
         for m in musts:
-            ok = s.holds(m, was) if m.kind in s.CHEAP else None if words else s.quickly(m)
+            ok = s.holds(m, was) if m.kind in s.CHEAP else None if words or deep > 1 else s.quickly(m)   # one thing is asked for by its name, several are looked for in one reading
             if ok is None: open_.append(m)
             elif not ok: out.append(m)
         if out or not open_: return out + open_ * bool(out)

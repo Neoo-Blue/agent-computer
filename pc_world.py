@@ -14,6 +14,8 @@ PRESSED = ('button', 'link', 'entry', 'tab', 'box', 'choice', 'item')
 GRANTS = re.compile(r'\b(allow|grant|authori[sz]e|permit|give (access|control|permission)|trust|install|run anyway|run as administrator|enable (content|macros)|zulassen|erlauben|gewähren|installieren|vertrauen|autoriser|accorder|installer|permitir|autorizar|conceder|instalar|consenti|autorizza|installa)\b'
                     r'|разрешить|установить|доверять|允许|授权|授予|信任|安装|允許|授權|安裝|許可|インストール|信頼|허용|설치|신뢰', re.I)
 
+GONE = re.compile(r'delet|remov|eras|uninstall|empty|lösch|entfern|deinstall|supprim|effac|désinstall|elimin|borrar|quitar|desinstal|exclu|apag|rimuov|cancell|disinstall|удал|очист|删除|刪除|移除|清空|卸载|削除|삭제|제거', re.I)   # what takes something away. Return never presses such a button in the bar of a window, only the one that a question offers
+
 class World:
     def __init__(s, P):
         s.P, s.E, s.H = P, P.E, P.H; s.raw = {}; s.pics = {}; s.load = {}; s.seen = None; s.views = {}; s.asked = 0.0; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.play = {}; s.due = {}; s.reel = None; s.read_ = {}
@@ -233,6 +235,7 @@ class World:
         """'' when it may be pressed, else why not. A yes holds until it was really pressed once: our question may have closed the menu in which it stood."""
         P = s.P; r = s.says(w, name, things); t = time.perf_counter(); this = P.short(r), name
         if s.yes and s.yes[0] == this and t - s.yes[1] < 60: return ''
+        if (P.risk(r, name) or GRANTS.search(name or '')) and not P.YOLO.exists(): print(f'        (you are asked about "{name[:80]}")', flush=True)
         try:
             P.ONCE.clear(); P.wanted(); P.permit(r, name); s.yes = (this, t) if P.ONCE else None
             if GRANTS.search(name or '') and not P.YOLO.exists():
@@ -269,7 +272,7 @@ class World:
         if c and c.role in ('item', 'row') and 'delete' in keys and (no := s.allowed(w, f'Delete {c.name}', things)): return no
         if 'enter' in keys and not (c and c.role in PRESSED) and not (many and keys['enter'] == 'enter') and (w.kind == 'dialog' or keys['enter'] != 'enter' or not c or c.role in ('field', 'document')):
             far = lambda b: abs(b['x'] + b['width'] / 2 - c.box[0] - c.box[2] / 2) + abs(b['y'] + b['height'] / 2 - c.box[1] - c.box[3] / 2) - (c.box[2] + c.box[3]) / 2 if c else 0
-            try: send = next((n['name'] for n in s.E.kind(r['hwnd']) if n.get('name') and P.risk(r, n['name']) and not {'disabled', 'offscreen'} & set(n.get('states') or []) and (w.kind == 'dialog' or far(n['bounds']) < 260)), None)
+            try: send = next((n['name'] for n in s.E.kind(r['hwnd']) if n.get('name') and P.risk(r, n['name']) and not {'disabled', 'offscreen'} & set(n.get('states') or []) and (w.kind == 'dialog' or not GONE.search(n['name']) and far(n['bounds']) < 260)), None)
             except (s.E.Eyes, P.Fail): send = None
             if send and (no := s.allowed(w, send, things)): return no
         return ''
