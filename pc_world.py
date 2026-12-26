@@ -28,7 +28,7 @@ class World(Asks):
     cut = False        # was there no time to tell all that is in it?
     bar = None         # [the part of the window that was clicked, or that had the keyboard when a key was pressed; the part that has had it since; does a text cursor stand there?; was it a click?]
     def __init__(s, P, job=''):
-        s.P, s.E, s.H = P, P.E, P.H; s.job = job; s.raw = {}; s.pics = {}; s.load = {}; s.naps = {}; s.seen = None; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.boxes = {}; s.cost = {}; s.born = {}; s.sought = {}; s.legible = set(); s.play = {}; s.due = {}; s.reel = None; s.read_ = {}
+        s.P, s.E, s.H = P, P.E, P.H; s.job = job; s.raw = {}; s.pics = {}; s.load = {}; s.naps = {}; s.seen = None; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.boxes = {}; s.cost = {}; s.born = {}; s.sought = {}; s.legible = set(); s.play = {}; s.due = {}; s.reel = None; s.read_ = {}; s.titled = {}
         s.H.EYE[1] = max(s.H.EYE[1], 9); s.H.hear(lambda: s.on[0] or any(j.alive for j in P.GOING)); s.before = {w['id'] for w in P.windows()}; s.work = {}; s.heard = time.monotonic(); s.went_on = True
     def now(s): return time.perf_counter()
     def nap(s, secs):
@@ -85,7 +85,8 @@ class World(Asks):
         out = []; ws = s.P.windows(); mine = s.host()
         for w in ws:
             if w.get('minimized') or w['pid'] in mine and w['id'] in s.before and w['id'] not in s.used: continue   # what has come up during the job is not the window of the caller, even when one program shows both
-            s.raw[w['id']] = w; s.born.setdefault(w['id'], time.perf_counter()); out.append(s.window(w))
+            s.raw[w['id']] = w; s.born.setdefault(w['id'], time.perf_counter()); out.append(s.window(w)); t = w['title'].strip('*\u2022\u25cf ')
+            if s.titled.get(w['id'], ('',))[0] != t: s.titled[w['id']] = t, time.perf_counter()
         home = s.raw.get(s.home); others = [w for w in out if s.H.floats(s.raw[w.id]['hwnd']) and w.id not in s.used and not (home and home['pid'] == s.raw[w.id]['pid'])]   # a badge, a hint, a face in the corner that some other program keeps on top of everything: it never takes the keyboard, so nobody works in it
         for w in others: w.kind = 'note'; out.remove(w); out.append(w)
         act = next((w for w in out if s.raw[w.id].get('is_focused') and w.kind != 'note'), None)   # the one that has the keyboard is the one in front. Another one may float above it: a small window of the same program, a film that is kept on top
@@ -458,13 +459,17 @@ class World(Asks):
             try: s.E.act(x.ref['ref_id'], 'collapse')
             except (s.E.Eyes, s.P.Fail): break
             time.sleep(.03)
+    def loaded(s):
+        """Linux and Mac: a file that has just been opened stands in the title of its window some hundredths of a second before its text is there. What was typed into that gap stood in front of the old text, and ctrl+a had marked nothing."""
+        t, at = s.titled.get(s.home, ('', 0))
+        if os.name != 'nt' and time.perf_counter() - at < .4: s.titled[s.home] = t, 0; s.settle(s.home_(), .3)
     def expects(s, w, text):
         """Is this a whole path, right behind a shortcut such as ctrl+shift+s? Then it is meant for the window that this has called for, and that is waited for."""
         return s.P.called_for(s.raw[w.id], text)
     @failed
     def type(s, keys):
         """Texts and keys in turn, as one goes. Signs are sent as signs, so that no input method makes something else of them; a long text goes in at once."""
-        r = s.raw[s.home]; h = r['hwnd']; s.back(r); other = next((i for i in s.order if i != s.home and s.raw[i]['pid'] == r['pid']), None) if time.perf_counter() - s.born.get(s.home, 0) < 3 else None; s.side = other and (other, s.glimpse(s.window(s.raw[other])))
+        r = s.raw[s.home]; h = r['hwnd']; s.back(r); s.loaded(); other = next((i for i in s.order if i != s.home and s.raw[i]['pid'] == r['pid']), None) if time.perf_counter() - s.born.get(s.home, 0) < 3 else None; s.side = other and (other, s.glimpse(s.window(s.raw[other])))
         if keys[0][0] == 'text' and s.still_in():
             end = time.perf_counter() + 1.5
             while (stays := s.still_in()) and time.perf_counter() < end: s.nap(.05)
@@ -495,7 +500,7 @@ class World(Asks):
     @failed
     def keys(s, ks):
         """Keys and shortcuts, one after the other. Whether they have done anything is looked at afterwards: a key that got lost is pressed once more by the loop."""
-        r = s.raw[s.home]; h = r['hwnd']; w = s.home_(); s.H.listen(); s.back(r); s.filled = [*s.filled[:2], True] if s.filled and not s.filled[2] and ks[-1] == 'enter' else None; s.bar = [f, None, False, False] if all(STAYS.fullmatch(k) for k in ks) and (f := s.H.focus().focus) else None   # any other key may be meant to take the cursor elsewhere: ctrl+f unfolds a pane
+        r = s.raw[s.home]; h = r['hwnd']; w = s.home_(); s.H.listen(); s.back(r); s.loaded(); s.filled = [*s.filled[:2], True] if s.filled and not s.filled[2] and ks[-1] == 'enter' else None; s.bar = [f, None, False, False] if all(STAYS.fullmatch(k) for k in ks) and (f := s.H.focus().focus) else None   # any other key may be meant to take the cursor elsewhere: ctrl+f unfolds a pane
         for i, k in enumerate(ks):
             if i: s.H.settle(.012, .3, True)
             then = s.touched

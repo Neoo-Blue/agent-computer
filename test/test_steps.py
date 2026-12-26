@@ -1234,23 +1234,20 @@ if not pc.WIN:
     r = step('save', 'editor', str(folder_ / 'notes.txt')); check("GTK 4's window for saving: its list of what lies in that folder would take the return key and put a name of its own before the path", (r[:11], e_.value, presses()), ('ok, written', str(folder_ / 'notes.txt'), ['Save'])); H.press, H.S.kit = staticmethod(had[0]), had[1]; had[1] or delattr(H.S, 'kit'); pc.press = nothing_
     class Off(Control):  # a button that is switched off now and then, and called otherwise
         def node(s): return {**super().node(), 'name': s.says() if hasattr(s, 'says') else s.name, 'states': ['disabled'] if s.off() else []}
-    def files_(editor, tried):  # GNOME Files as the window for saving: its field takes a name and no path, ctrl+l opens one for the folder, and that shuts the first. A name that is there already makes Save a Replace, and is asked about in the same window
-        v = Window('editor', 'Save a File', cls='#32770'); v.pid = editor.pid; v.at = v.first = pathlib.Path('/home/ann'); e = Control('textfield', 'File Name', 600, 'Good morning.txt', form=lambda x: tried.append(x) or x); place = Control('textfield', '', 10, '/home/ann')
+    def files_(editor, tried):  # GNOME Files as the window for saving: its field takes a name and no path, and the layer goes to the folder for whoever types one (test_behind). A name that is there already makes Save a Replace, and is asked about in the same window
+        v = Window('editor', 'Save a File', cls='#32770'); v.pid = editor.pid; v.at = v.first = pathlib.Path('/home/ann'); e = Control('textfield', 'File Name', 600, 'Good morning.txt', takes=False)
         def written(): (v.at / e.value).write_bytes(b'Dear all, once more'); v.open = False
         def asked(): v.c = [Control('statictext', f'“{e.value}” already exists in “{v.at.name}”. Saving will replace or overwrite its contents.', 200), Control('button', 'Cancel', 300), Control('button', 'Replace', 340, press=written)]
         back = Off('button', 'Back', 10); back.off = lambda: v.at == v.first; here_ = Off('button', '', 10, x=300); here_.off, here_.says = lambda: False, lambda: v.at.name; go = Off('button', 'Save', 650, press=lambda: asked() if (v.at / e.value).exists() else written()); go.off, go.says = lambda: '/' in e.value, lambda: 'Replace' if (v.at / e.value).exists() else 'Save'; v.c = [back, here_, e, go]
-        def key_(h, c, mine=False):
-            PC.did.append(f'key {c}')
-            if c == 'ctrl+l': shut_ = Off('button', '', 600); shut_.off, shut_.says = lambda: False, lambda: e.value; v.c = [place, shut_, go]; PC.cursor = place
-            elif c == 'return' and PC.cursor is place: v.at = pathlib.Path(place.value); v.c = [back, here_, v.c[1], go]; PC.cursor = None
-        return v, key_
-    w_ = Window('editor', 'Good morning', Control('button', 'Main Menu', 20)); reset(w_); had = H.press, getattr(H.S, 'kit', None); H.S.kit = lambda h: 'GTK'; pc.store(pc.MAPS / 'editor.json', {'lang': pc.tongue_(), 'items': {'save as': ['Save As...', 'menuitem', [['Main Menu', 'switch']], '', '']}}); r = []
-    def opens_(*a, **k): v, H.press = files_(w_, tried_); H.press = staticmethod(H.press); PC.windows.insert(0, v); PC.front = v
+        def insert(g, x): x = pathlib.Path(x); tried.append(str(x)); v.at, e.value = x.parent, x.name; return True
+        return v, insert
+    w_ = Window('editor', 'Good morning', Control('button', 'Main Menu', 20)); reset(w_); had = H.insert, getattr(H.S, 'kit', None); H.S.kit = lambda h: 'GTK'; pc.store(pc.MAPS / 'editor.json', {'lang': pc.tongue_(), 'items': {'save as': ['Save As...', 'menuitem', [['Main Menu', 'switch']], '', '']}}); r = []
+    def opens_(*a, **k): v, put_ = files_(w_, tried_); H.insert = staticmethod(put_); PC.windows.insert(0, v); PC.front = v
     pc.press = opens_
     for n_, over_ in (('list.txt', ()), ('plan.txt', ()), ('old.txt', ('over',))):
-        n_ == 'old.txt' and (folder_ / n_).write_text('from last week'); tried_ = []; PC.did.clear(); x = step('save', 'editor', str(folder_ / n_), *over_); r.append((x[:11], tried_, [d for d in PC.did if d != 'key ctrl+a'], (folder_ / n_).read_text() if (folder_ / n_).exists() else None))
-    check('a window for saving that takes only a name is led to the folder first, and the next time without trying the path; what is there already is written over only when that was said', r, [('ok, written', [str(folder_ / 'list.txt'), 'list.txt'], ['key ctrl+l', 'key return', 'press Save'], 'Dear all, once more'), ('ok, written', ['plan.txt'], ['key ctrl+l', 'key return', 'press Save'], 'Dear all, once more'), ('ok, written', ['old.txt'], ['key ctrl+l', 'key return', 'press Save', 'press Replace'], 'Dear all, once more')])
-    H.press, H.S.kit = staticmethod(had[0]), had[1]; had[1] or delattr(H.S, 'kit'); pc.press = nothing_; pc.NO_PATH.clear()
+        n_ == 'old.txt' and (folder_ / n_).write_text('from last week'); tried_ = []; PC.did.clear(); x = step('save', 'editor', str(folder_ / n_), *over_); r.append((x[:11], tried_, [d for d in PC.did if d.startswith('press S') or d.startswith('press R')], (folder_ / n_).read_text() if (folder_ / n_).exists() else None))
+    check('a window for saving that takes only a name: the whole path is typed there all the same, and the layer goes to the folder. What is there already is written over only when that was said', r, [('ok, written', [str(folder_ / 'list.txt')], ['press Save'], 'Dear all, once more'), ('ok, written', [str(folder_ / 'plan.txt')], ['press Save'], 'Dear all, once more'), ('ok, written', [str(folder_ / 'old.txt')], ['press Save', 'press Replace'], 'Dear all, once more')])
+    H.insert, H.S.kit = staticmethod(had[0]), had[1]; had[1] or delattr(H.S, 'kit'); pc.press = nothing_
     if not pc.MAC:
         def chooses(path):  # GNOME Files as the window for opening: return goes to that file and marks it, and once more return takes it
             e, c = Control('textfield', '', 10, str(path)), Control('cell', path.name, 100); v = Window('nautilus', 'File Upload', e, c, cls='#32770'); reset(v); PC.cursor = e; PC.did.clear(); had = H.press

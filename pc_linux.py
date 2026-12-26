@@ -1296,6 +1296,7 @@ def act(e, what, value=None):  # False: that control cannot do this
     if what == 'focus': return does((*e, COMP, 'GrabFocus', '', ()))
     if what == 'show': return does((*e, COMP, 'ScrollTo', 'u', (6,))) or gtk4(e) and unroll(e) or does((*e, COMP, 'GrabFocus', '', ()))  # GTK 3 knows only the last: what gets the cursor is brought into sight
     if what == 'set':
+        if re.match(r'[~/].*/.', value) and for_name() == e: return False  # it would show the path and refuse it: whoever types it there goes to its folder first (insert)
         try: v = float(value)
         except ValueError: v = None
         if v is not None and ask([get(e, VAL, 'CurrentValue')])[0]:  # a number is more than what is written there: a field of GTK would show the new one and go on working with the old one
