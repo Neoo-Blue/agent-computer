@@ -275,12 +275,14 @@ class Task:
         return still
     USED = ('button', 'link', 'entry', 'tab', 'box', 'choice', 'item', 'list', 'field', 'cell', 'document', 'picture', 'slider')
     def near(s, t, may):
-        """The thing at once, when the program itself finds exactly one of that name which this order can be meant for."""
-        if not t.name or t.nth or t.beside or t.role: return None
-        if s.front.kind == 'dialog' and may[:1] == ('field',) and (c := s.w.cursor(s.front)) and c.role in may and plain(c.name) == plain(t.name): return c   # a dialog has come up with the cursor in this very field: a person writes at once, without looking around
-        x = [x for x in s.w.quick(s.front, t.name) or [] if x.role in (may or s.USED) and x.enabled]
-        try: return s.one(t, may, x) if x else None
+        """The thing at once, when the program itself finds exactly one of that name which this order can be meant for, or the second one, or the one beside something else that it finds as well."""
+        if not t.name or t.role: return None
+        if not t.nth and not t.beside and s.front.kind == 'dialog' and may[:1] == ('field',) and (c := s.w.cursor(s.front)) and c.role in may and plain(c.name) == plain(t.name): return c   # a dialog has come up with the cursor in this very field: a person writes at once, without looking around
+        x = [x for x in s.w.quick(s.front, t.name) or [] if x.role in (may or s.USED) and (x.enabled or t.nth)]; by = s.w.quick(s.front, t.beside) if x and t.beside else []
+        try: it = s.one(t, may, x + (by or [])) if x else None
         except Wrong: return None
+        row = lambda a, b: 2 * abs(a.box[1] + a.box[3] / 2 - b.box[1] - b.box[3] / 2) < max(a.box[3], b.box[3]) + 8
+        return it if it is None or not t.beside or any(row(it, b) for b in by or ()) else None   # elsewhere than in the same row something else may be meant, with a longer name
     def drawn(s):
         """Does the window in front tell hardly anything of itself, no more than the buttons of its frame? Then there is nothing but its picture to go by."""
         return sum(1 for t in s.things if t.name and not t.read) < 4
@@ -479,12 +481,12 @@ class Task:
         return text, pic
     def text(s, o):
         """The whole text of a document, a page or a field, piece by piece. Every line has a sign in front: it was written by others."""
-        if o.text != 'more': spot = s.ready(o.on) if o.on else None; s.reading = s.w.text(s.front, spot) or '', 0
+        if o.text != 'more': s.there(); spot = s.ready(o.on) if o.on else None; s.reading = '\n'.join(l for l in (s.w.text(s.front, spot) or '').replace('\ufffc', '').splitlines() if l.strip()), 0
         t, at = s.reading; s.reading = t, at + PIECE; piece = '\n'.join('| ' + l for l in t[at:at + PIECE].splitlines())
         return f'The text{f" of {o.on}" if o.on else ""}, {len(t)} signs' + (f', from sign {at} on' if at else '') + f':\n{piece}' + ('\n(read more: the next part)' if at + PIECE < len(t) else '') if t else 'There is no text that could be read: look shows it.'
-    def talk(s, head):
-        """Something is there that the model has to know. What waits is told along."""
-        text, pic = s.news(head); s.tell(text + ('\nON HOLD: ' + '\n'.join(o.line for o in s.held[:30]) if s.held else ''), pic)
+    def talk(s, head, screen=True):
+        """Something is there that the model has to know. What waits is told along. SCREEN False: without what is to be seen, which may take long to tell and is not what it wants now."""
+        text, pic = s.news(head) if screen else (head + (f'\nIn front: "{flat(s.front.title)}"' if s.front else ''), None); s.tell(text + ('\nON HOLD: ' + '\n'.join(o.line for o in s.held[:30]) if s.held else ''), pic)
     def begin(s):
         s.glance(); s.old = {w.id for w in s.windows}; first = s.w.named(s.job); known = s.ways.known(s.job, [s.w.place_of(s.front)] if s.front and not first else []) if s.ways else ''
         s.front, s.things = (s.front, []) if first else s.w.start(s.windows); s.home = s.front; s.number(s.things, s.front) if s.front else None; head = '\n'.join(x for x in (f'JOB: {s.job}', known, f'(Being opened at this moment: "{first}". You need not open it.)' if first else '', 'SCREEN', s.screen()) if x)
@@ -567,7 +569,7 @@ class Task:
                 try:
                     if o.do in ('unclear', 'done'): s.acts.append(Act(o.line, s.w.now(), ok=False))   # no movement, but when it has to be put right it counts as well
                     if o.do == 'unclear': raise Wrong(f'cannot be read: {o.text}')
-                    if o.do == 'read': said = s.text(o); s.hold(); s.talk(said); continue
+                    if o.do == 'read': said = s.text(o); s.hold(); s.talk(said, False); continue
                     if o.do == 'look': s.glance(); s.see_it = s.w.around(s.front, s.ready(o.on)); s.hold(); s.talk('Here it is.'); continue
                     if o.do == 'react': s.quick(o.text); s.queue or (s.hold(), s.talk('The program has ended.')); continue
                     if o.do == 'done':

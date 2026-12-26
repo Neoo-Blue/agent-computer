@@ -102,8 +102,10 @@ class World(Asks):
         if not r or not name: return None
         s.arrived(r); X, Y, W_, H_ = w.box; out = []
         for h in [h for h in s.E.popups(r['pid']) if h != r['hwnd']][:3] + [r['hwnd']]:
-            try: out += [s.thing(n) for n in s.E.find(h, name, secs=.6) if n['role'] in ROLES and n.get('ref_id') and 'offscreen' not in (n.get('states') or [])]
+            try: found = s.E.find(h, name, secs=.6)
             except (s.E.Eyes, s.P.Fail): return None
+            if len(found) > 11: return None   # there may be more of them than it tells
+            out += [s.thing(n) for n in found if n['role'] in ROLES and n.get('ref_id') and 'offscreen' not in (n.get('states') or [])]
         return [t for t in out if t.box[2] > 0 and t.box[3] > 0 and t.box[0] < X + W_ and t.box[1] < Y + H_ and t.box[0] + t.box[2] > X and t.box[1] + t.box[3] > Y]
     def reveal(s, w, name):
         """Something of this name that lies out of sight, further down for example: its program brings it into sight itself. False when there is not just one, or when it cannot do that: then the wheel has to do."""
@@ -210,9 +212,13 @@ class World(Asks):
             try: return s.E.text_of(n['ref_id'], 3.0) if n and n.get('ref_id') else None
             except (s.E.Eyes, s.P.Fail): return None
         if t is not None: return of(t.ref) or t.value or t.name
-        there = s.things(w)
-        for q in sorted((q for q in there if q.role in ('document', 'field')), key=lambda q: -q.box[2] * q.box[3]):
-            if (v := of(q.ref)) and len(v.strip()) > 1: return v
+        end = time.perf_counter() + 5; page = s.H.cls(s.raw[w.id]['hwnd']).lower().startswith(('chrome_widgetwin', 'mozilla'))   # a page may still be on its way: until then only the address could be read
+        while True:
+            there = s.things(w)
+            for q in sorted((q for q in there if q.role == 'document' or q.role == 'field' and not page), key=lambda q: -q.box[2] * q.box[3]):
+                if (v := of(q.ref)) and len(v.strip()) > 1: return v
+            if not page or time.perf_counter() > end: break
+            s.nap(.15)
         return '\n'.join(' = '.join(dict.fromkeys(x for x in (q.name, q.value) if x)) for q in there if q.role in ('text', 'cell', 'item', 'row')) or None
     def picture(s, w, part=None):
         """A JPEG of the window, at most 1400 points wide. Places in it are places in the talk with the model (place, spoken). PART: only this piece of it, enlarged."""
