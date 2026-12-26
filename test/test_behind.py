@@ -31,6 +31,7 @@ n = one('button', 'Main Menu'); E._whole(3, n, {4: one('switch', 'Main Menu', 'h
 S.gtk4 = lambda e: True; n = one('option', None); E._whole(3, n, {4: one('group', None), 5: one('statictext', '5 minutes'), 6: one('statictext', 'short')}, {3: [4, 6], 4: [5]}); check('an entry of a list goes by the words in it', n['name'] == '5 minutes, short', str(n))
 S.T, S.FOLDS = tree((0, 'window', 'Settings'), (1, 'switch', 'Blank'), (2, 'group', ''), (3, 'switch', 'Blank'), (1, 'switch', 'Delay'), (2, 'switch', 'Other')), {}; r = [n['name'] for n in E._walk([0], 1, 99, E.time.monotonic() + 9) if n['role'] == 'switch']; check('a switch in a line that is a switch of that name counts once', r == ['Blank', 'Delay', 'Other'], str(r))
 S.T = tree((0, 'window', 'Files'), (1, 'table', 'List View'), (2, 'cell', ''), (3, 'cell', ''), (3, 'cell', 'box'), (2, 'cell', '7 items')); r = [n['name'] for n in E._walk([0], 1, 99, E.time.monotonic() + 9) if n['role'] == 'cell'], E.now(E._ref(2, 1))['name']; check('a cell of a picture and a word goes by the word, also when it is asked alone: else nobody would know it again while its list slides', r == (['box', '7 items'], 'box'), str(r))
+S.T = tree((0, 'window', 'Firefox'), (1, 'combobox', ''), (2, 'menu', 'Choose'), (3, 'menuitem', 'Climbing'), (1, 'list', ''), (2, 'menu', 'Far'), (3, 'menuitem', 'Away')); r = [n['name'] for n in E._walk([0], 1, 99, E.time.monotonic() + 9, menus=[(0, 18, 90, 9)]) if n['role'] == 'menuitem']; check('the open list of a page in Firefox hangs below a combobox of the browser', r == ['Climbing'], str(r))
 at = lambda r, n, x, y, w, h, **more: one(r, n, bounds={'x': x, 'y': y, 'width': w, 'height': h}, **more); got = {1: at('statictext', 'Waveform:', 60, 50, 60, 20), 2: at('combobox', 'Waveform:', 130, 48, 90, 24, by=1), 3: at('statictext', 'Frequency (Hz):', 20, 90, 100, 20), 4: at('textfield', 'Waveform:', 130, 88, 90, 24, by=1), 5: at('textfield', 'Waveform:', 60, 120, 60, 24, by=1), 6: at('textfield', 'Waveform:', 330, 160, 60, 24, by=1)}
 [E._called(n, got) for n in got.values() if 'by' in n]; r = [got[i]['name'] for i in (2, 4, 5, 6)]; check('a field that is said to belong to the words of another row goes by those right before it, one below its words or without any keeps its name', r == ['Waveform:', 'Frequency (Hz):', 'Waveform:', 'Waveform:'], str(r))
 r = [E.in_bar(E._ref(7, 1)), E.in_bar(E._ref(8, 1))]; S.kit = lambda h: 'Gecko'; r.append(E.in_bar(E._ref(7, 1))); check('a field in a bar with tools, but not the one for the address of a browser', r == [True, False, False], str(r))
@@ -45,13 +46,28 @@ r = [over(k) for k in ('word', 'pane', 'note', 'its button', 'the one above', No
 
 W = lambda h, kind, *box: types.SimpleNamespace(h=h, kind=kind, pid=7, box=box, x=box[0], y=box[1], w=box[2], t=box[3]); real = E._walk, S.gtk4  # an open menu that is told as a part of its window, and lies over more than its own entries
 S.stack = lambda: [W(5, 'menu', 40, 100, 200, 90), W(6, 'menu', 60, 300, 90, 20), W(1, 'window', 0, 0, 600, 200), W(8, 'hint', 0, 0, 9, 9)]; S.tops = lambda h, *a: [0] if h == 1 else []; S.owner = lambda h: 1; S.mute = lambda h: h == 6
-rows = [at('window', 'Kate', 0, 0, 600, 200, up=None), at('group', None, 0, 0, 600, 200, up=0), at('menuitem', 'File', 45, 102, 40, 20, up=1), at('menu', None, 40, 100, 200, 90, up=2), at('menuitem', 'New', 42, 104, 190, 24, up=3), at('menuitem', 'Quit', 42, 130, 190, 24, up=3), at('button', 'Output', 50, 160, 60, 20, up=1)]
-E._walk = lambda *a, **k: E.Nodes(dict(n) for n in rows); got = E._menu(5, S.stack()[0], 99, E.time.monotonic() + 9, False); E._walk = real[0]; check('of what lies under an open menu nothing counts as its own', [n['name'] for n in got] == [None, 'New', 'Quit'], str([(n['role'], n['name']) for n in got]))
+rows = [at('window', 'Kate', 0, 0, 600, 200, up=None), at('group', None, 0, 0, 600, 200, up=0), at('menuitem', 'File', 45, 102, 40, 20, up=1), at('menu', None, 40, 100, 200, 90, up=2), at('menuitem', 'New', 42, 104, 190, 24, up=3), at('menuitem', 'Quit', 42, 130, 190, 24, up=3, states=['offscreen']), at('button', 'Output', 50, 160, 60, 20, up=1)]
+E._walk = lambda *a, **k: E.Nodes(dict(n) for n in rows); got = E._menu(5, S.stack()[0], 99, E.time.monotonic() + 9, False); E._walk = real[0]; check('of what lies under an open menu nothing counts as its own, and its own is in sight, also where GTK 2 calls it hidden', [(n['name'], n['states']) for n in got] == [(None, []), ('New', []), ('Quit', [])], str([(n['role'], n['name'], n['states']) for n in got]))
 check('a hint that the desktop takes for a menu is a hint', (E.popups(7), E.hints(7)) == ([5], [6, 8]), str((E.popups(7), E.hints(7)))); del S.mute
 
 S.NAME, S.SENT, S.KNOWN, S.code, S.leave = 'mac', [0], [], lambda n: None, lambda: None
 import pc_hands_else as HE, time  # a whole path in the window for saving of a Mac
-HE.MAC, HE.S, keys, at, text = True, S, [], ['name', 1], {'name': 'photo', 'folder': '/old'}; HE.stuck = lambda h: False; HE.time = types.SimpleNamespace(monotonic=lambda: time.monotonic() * 60, sleep=lambda s: time.sleep(s / 60))
+HE.MAC, HE.S, keys, at, text = True, S, [], ['name', 1], {'name': 'photo', 'folder': '/old'}; HE.stuck = lambda h: False; HE.time = types.SimpleNamespace(monotonic=lambda: time.monotonic() * 60, sleep=lambda s: time.sleep(s / 60), time=time.time)
+S.win = lambda h: types.SimpleNamespace(kind=h); told = []; S.write = lambda t, *a: told.append(t); HE.is_front = lambda h: True; HE.locked = lambda: False; HE.shut = lambda *a: None; HE.loose = lambda: []; HE.send = lambda *a: None
+def in_line(): told.append('?'); r = said.pop(0); return r
+def typed(h, text, *a): told.clear(); said[:] = a; HE.signs(h, text); return ''.join(told)
+said = []; S.in_line = in_line; S.to_files = lambda h: False; got = typed('dialog', '/a/b.txt', False, False, False, True), typed('window', '/a/b.txt', False, True), typed('window', 'milk'), typed('dialog', 'milk', True), typed('dialog', 'x'), typed('window', '~/a', None)
+check('a path typed into a list of files: the first sign unfolds a field, and the rest waits until that is drawn', got == ('?/???a/b.txt', '?/?a/b.txt', 'milk', '?milk', 'x', '?~/a'), str(got))
+S.to_files = lambda h: told.append('>') or True; S.focused = lambda: (5, 1); S.text = lambda f: held
+def back(n, field, text='/a/b.txt'): global held; held = field; S.in_line = lambda: sum(len(x) == 1 and x in '/m' for x in told) >= n; told.clear(); HE.signs('dialog', text); return ''.join(told)
+got = back(1, ''), back(2, '/'), back(1, '/'), back(1, '', 'milk'), back(1, '', '/'), back(2, '/', '/'); check('what was used last in GTK 2: from the list of files a / leads back, and only the second one may bring the field. What that has swallowed is typed again', got == ('>//a/b.txt', '>//a/b.txt', '>/a/b.txt', 'milk', '>//', '>//'), str(got)); del S.focused
+del S.in_line, S.to_files, S.text; told = []
+def ripe(h):
+    told.append(h); r = said.pop(0)
+    if r: raise r
+    return r is not False
+S.ripe = ripe; S.SENT[0] = HE.time.monotonic(); said = [False, TimeoutError('busy'), False, None, False]; HE.ripen('dialog'); n = len(told); HE.ripen('window'); m = len(told); S.SENT[0] -= 9; HE.ripen('dialog')
+check('return waits behind a name until the button it presses is switched on. Not elsewhere than in a dialog, and not when nothing was typed just now', (n, m, len(told)) == (4, 4, 4), str((n, m, len(told)))); del S.ripe
 def press(h, k):
     keys.append(k)
     if k == 'cmd+shift+g' and len(keys) > 1: at[:] = 'folder', 2  # the first one got lost

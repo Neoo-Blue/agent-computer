@@ -184,4 +184,21 @@ def called_(said):
 one_ = lambda k, d: k + b'%010d' % len(d) + d
 for name, said, want in [('it sleeps before it has taken the work', b'', (None, [])), ('another version', one_(b'x', b'other'), (None, [])), ('it ends in the middle', one_(b't', b'') + one_(b'o', b'a'), ('broke off', [b'a'])), ('it has done it', one_(b't', b'') + one_(b'o', b'a') + one_(b'x', b'0'), (0, [b'a']))]: check('a call: ' + name, called_(said), want)
 
+# The hands and the eyes are written twice, for Windows and for the others, and nobody can try both on one computer. So whatever a shared file asks of them is there in both layers. What only one has stands here by its name, and is only used behind a question about the system
+ONLY = {'pc_hands': 'FILES S admin among beyond filled_menus free_rights meant of_root on_path read to_desktop told_in', 'pc_eyes': 'behind caret drawn_in entries entry far in_bar line_in_cell marked page_of put_in shelf untold',
+        'pc_hands_else': 'able hand K.CreateFileW U.GetDlgItem', 'pc_eyes_else': '_pid'}
+def has_(f):  # what stands at the top of a file, and what its classes U and K hold
+    out = set()
+    def tops(body, up=''):
+        for n in body:
+            if isinstance(n, (ast.FunctionDef, ast.ClassDef)): out.add(up + n.name); isinstance(n, ast.ClassDef) and not up and tops(n.body, n.name + '.')
+            elif isinstance(n, (ast.Import, ast.ImportFrom)): out.update(up + (a.asname or a.name).split('.')[0] for a in n.names)
+            else: out.update(up + x.id for x in ast.walk(n) if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)); [tops([x], up) for x in ast.walk(n) if isinstance(x, (ast.FunctionDef, ast.ClassDef, ast.Import, ast.ImportFrom))]
+    tops(ast.parse(f.read_text('utf-8')).body); return out
+root_ = pathlib.Path(m.__file__).parent; shared_ = [p.read_text('utf-8').split('\n') for p in sorted(root_.glob('pc*.py')) if p.stem not in {*ONLY, 'pc_linux', 'pc_mac', 'pc_gnome', 'pc_kde', 'pc_play', 'pc_sight'}]  # in the last two E is something else
+for f, only in ONLY.items():
+    have_ = has_(root_ / (f + '.py')); asked_ = {x if x[0] not in 'UK' or f != 'pc_hands_else' or not x[1] else (f'{x[0]}.{x[1]}', '') for t in shared_ for l in t for x in re.findall(r'(?<![\w.])(?:s\.P\.|s\.|self\.|P\.|pc\.)?' + ('H' if 'hands' in f else 'E') + r'\.([A-Za-z_]\w*)(?:\.([A-Za-z_]\w*))?', l.split('  #')[0])}
+    check(f'{f}: whatever is asked of it is there', sorted({x[0] for x in asked_} - have_ - set(only.split())), [])
+cams_ = [{d.name for n in ast.parse((root_ / f).read_text('utf-8')).body if isinstance(n, ast.ClassDef) and n.name == 'Camera' for d in n.body if isinstance(d, ast.FunctionDef)} for f in ('pc_hands_else.py', 'pc_live.py')]; check('and the camera of both knows the same words', cams_[0], cams_[1])
+
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))

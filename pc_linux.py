@@ -906,7 +906,7 @@ NONE = '/org/a11y/atspi/null'; REG = ('org.a11y.atspi.Registry', '/org/a11y/atsp
 ROLE = {n: r for r, ns in {'unknown': (0, 67, 70, 107, 106), 'statictext': (1, 29, 81, 83, 116, 73, 105, 119, 120, 121, 122, 123, 127, 128, 108, 109), 'dialog': (2, 9, 16, 19, 22), 'image': (3, 26, 27, 80, 100, 13), 'canvas': (6,), 'group': (4, 5, 14, 15, 17, 18, 20, 21, 24, 28, 30, 36, 39, 46, 49, 53, 68, 71, 72, 74, 78, 84, 85, 86, 87, 99, 102, 103, 104, 110, 111, 112, 113, 114, 115, 117, 118, 124, 125, 126, 25), 'checkbox': (7,), 'menuitem': (8, 35, 45, 59), 'column': (10,),
         'combobox': (11,), 'textfield': (12, 40, 76, 77, 79), 'window': (23, 69), 'list': (31,), 'option': (32,), 'menu': (33, 41), 'tab': (37,), 'tablist': (38,), 'progressbar': (42,), 'button': (43,), 'radiobutton': (44,), 'cell': (47, 56, 57, 58), 'scrollbar': (48,), 'separator': (50,), 'slider': (51,), 'incrementor': (52,), 'status': (54, 101), 'table': (55, 66), 'text': (60, 61), 'switch': (62, 130), 'toolbar': (63,), 'tooltip': (64,), 'outline': (65,),
         'application': (75,), 'document': (82, 92, 93, 94, 95, 96, 97), 'link': (88,), 'row': (90,), 'treeitem': (91,), 'listbox': (98,), 'menubutton': (129,), 'menubar': (34,)}.items() for n in ns}
-ACTIVE, ARMED, BUSY, CHECKED, COLLAPSED, DEFUNCT, EDITABLE, ENABLED, EXPANDABLE, EXPANDED, FOCUSABLE, FOCUSED = range(1, 13); MODAL, MULTILINE, MANY, PRESSED, SELECTABLE, SELECTED, SENSITIVE, SHOWING, VISIBLE, MANAGES, MIXED, REQUIRED, CHECKABLE, POPS, READONLY = 16, 17, 18, 20, 22, 23, 24, 25, 30, 31, 32, 33, 41, 42, 43
+ACTIVE, ARMED, BUSY, CHECKED, COLLAPSED, DEFUNCT, EDITABLE, ENABLED, EXPANDABLE, EXPANDED, FOCUSABLE, FOCUSED = range(1, 13); MODAL, MULTILINE, MANY, PRESSED, SELECTABLE, SELECTED, SENSITIVE, SHOWING, VISIBLE, MANAGES, MIXED, REQUIRED, DEFAULT, CHECKABLE, POPS, READONLY = 16, 17, 18, 20, 22, 23, 24, 25, 30, 31, 32, 33, 39, 41, 42, 43
 def bits(v): return (v[0] | v[1] << 32) if v and len(v) > 1 else v[0] if v else 0
 def gtk4(e): return '/a11y/' in e[1] and not e[1].startswith('/org/a11y/')
 def of_qt(e): return (n := e[1].rpartition('/')[2]).isdigit() and int(n) >= 1 << 31  # its numbers begin there
@@ -1067,7 +1067,7 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
         elif not secret and 'Text' in ifs and (k in ('textfield', 'combobox', 'incrementor') or k == 'cell' or not name and k in ('statictext', 'group', 'document', 'link')): want('text', TEXT, 'GetText', 'ii', (0, -1 if k == 'cell' or role in (60, 73) else 2048))
         if 'Value' in ifs and k in ('slider', 'incrementor', 'progressbar', 'scrollbar'): want('value', *get(e, VAL, 'CurrentValue')); full and want('most', *get(e, VAL, 'MaximumValue'))
         if 'Document' in ifs and role in (82, 95): [want('url', A + 'Document', 'GetAttributeValue', 's', (q,)) for q in ('DocURL', 'URI')]  # Firefox calls it so, Chrome the other way
-        if k == 'combobox' and n == 1 and 'Document' in ifs and 'Selection' not in ifs: want('list', ACC, 'GetChildAtIndex', 'i', (0,))  # Chrome: only the list below it tells what is chosen
+        if k == 'combobox' and n == 1 and {'Document', 'Hyperlink'} & ifs and 'Selection' not in ifs: want('list', ACC, 'GetChildAtIndex', 'i', (0,))  # Chrome, and Firefox up to 153: only the list below it tells what is chosen
         if k in ('combobox', 'listbox') and 'Selection' in ifs: want('chosen', SEL, 'GetSelectedChild', 'i', (0,))
         if used and (not name or k in ('textfield', 'combobox')) or full and used or k == 'incrementor' and 'Document' in ifs: want('attrs', ACC, 'GetAttributes', '', ())
         if k == 'combobox' and name and of_qt(e): node['value'] = name; want('labels', ACC, 'GetRelationSet', '', ())  # Qt gives what is chosen for the name. How it is called only the words beside it know
@@ -1234,8 +1234,9 @@ def the_one(ks, b):  # in Qt many say that they have the cursor: the text that h
         if role in (32, 37, 56, 91) and up_ and (q := b.ask([(*up_[0], ACC, 'GetState', '', ())], .5)[0]) and not bits(q[0]) >> FOCUSED & 1: continue
         best.append((4 if role in (40, 60, 61, 79) else 2 if role in (7, 43, 62) else 1 if role in (20, 38, 39, 85) else 3, i, k))
     return max(best)[2] if best else None
+def office(h): return bool(s := win(h)) and s.app.startswith(('libreoffice', 'soffice'))
 def still(e, h, b):  # LibreOffice goes on calling a line focused that the cursor has left for another box of the same slide. The box that is selected now holds the right one
-    if not (s := win(h)) or not s.app.startswith(('libreoffice', 'soffice')): return e
+    if not office(h): return e
     kids = lambda x: [tuple(k) for k in (b.ask([(*x, ACC, 'GetChildren', '', ())], .5)[0] or [[]])[0] if k[1] != NONE]; on = lambda ks, bit: [k for k, v in zip(ks, b.ask([(*k, ACC, 'GetState', '', ()) for k in ks], .5)) if v and bits(v[0]) >> bit & 1]
     role, up_ = b.ask([(*e, ACC, 'GetRole', '', ()), get(e, ACC, 'Parent')], .5)
     if not role or role[0] != 73 or not up_ or up_[0][1] == NONE: return e
@@ -1248,7 +1249,7 @@ def focused():  # (the control with the cursor, its window). As the programs hav
     qt = kit(h) == 'Qt'
     told_by('state-changed:focused', 'active-descendant-changed')
     with line_open() as b:
-        f, level, end, box_, mine = FOCUS[0], [e], time.monotonic() + .8, None, []; item = lambda r: bool(r) and r[0] == 6  # a file in GNOME's older Files goes on saying that it has the cursor when that is in the field for its new name
+        f, level, end, box_, mine = FOCUS[0], [e], time.monotonic() + .8, None, []; item = lambda r: bool(r) and (r[0] == 6 or r[0] in (43, 62) and office(h))  # a file in GNOME's older Files goes on saying that it has the cursor when that is in the field for its new name, and so does a button in LibreOffice's bars that was clicked, though the text has kept it
         if f and f[0] == e[0] and (r := b.ask([(*f, ACC, 'GetState', '', ()), (*f, ACC, 'GetRole', '', ())], .5))[0] and state_of(f, r[0][0]) >> FOCUSED & 1 and state_of(f, r[0][0]) >> SHOWING & 1 and not (f == e) and (not qt or r[1] and r[1][0] in (40, 60, 61, 79)):
             if not item(r[1]): FOCUS[0] = f = still(f, h, b); return cursor_in(f, bits(r[0][0]), b), h
             mine.append(f)
@@ -1317,6 +1318,25 @@ def in_bar(e):  # does this field stand in a bar with tools?
         if not (e := parent(e)): return False
         if (ask([(*e, ACC, 'GetRole', '', ())])[0] or [0])[0] == 63: return True
     return False
+def in_line():  # is the cursor in a field to write in, and is that drawn already? None when nobody tells where it is
+    f = focused(); r = ask([(*f[0], ACC, 'GetState', '', ())], .3)[0] if f and f[0] else None; s = state_of(f[0], r[0]) if r else 0; return bool(s >> EDITABLE & 1 and s >> SHOWING & 1) if s else None
+HOLDS = {2, 16, 19, 20, 22, 23, 39, 69}  # a dialog, a panel: what only holds other things
+def inwards(h, most, through):  # the controls of a window, one level after the other, through all that only holds others: (control, role, states, whether it lies in a split pane)
+    lev = [(e, False) for e in tops(h, .3)]
+    for _ in range(most):
+        r = ask([c for e, _ in lev for c in ((*e, ACC, 'GetRole', '', ()), (*e, ACC, 'GetState', '', ()))], .3); into = []
+        for (e, split), role, st in zip(lev, r[::2], r[1::2]):
+            if role: yield e, role[0], bits(st[0]) if st else 0, split
+            if role and role[0] in through: into.append((e, split or role[0] == 53))
+        lev = [(tuple(k), split) for (_, split), ks in zip(into, ask([(*e, ACC, 'GetChildren', '', ()) for e, _ in into], .3)) if ks for k in ks[0]][:200]
+def ripe(h):  # is the button switched on that the return key presses in this window? None where nobody tells of one, and where return begins a new line
+    if kit(h) not in ('gtk', 'Qt'): return None
+    f = focused()
+    if f and f[0] and (st := ask([(*f[0], ACC, 'GetState', '', ())], .3)[0]) and bits(st[0]) >> MULTILINE & 1: return None
+    return next((bool(s >> SENSITIVE & 1) for _, role, s, _ in inwards(h, 6, HOLDS) if role == 43 and s >> DEFAULT & 1), None)
+def to_files(h):  # GTK 2's window for opening begins with what was used last: no path can be typed there, and the cursor is among the places. From the other one of its two lists, the files, a / leads back
+    if kit(h) != 'GAIL' or getattr(win(h), 'kind', '') != 'dialog': return False
+    t = [e for e, role, s, split in inwards(h, 11, HOLDS | {49, 53}) if role == 55 and split and s >> SHOWING & 1]; return len(t) == 2 and act(t[1], 'focus')
 def insert(e, words): n = ask([get(e, TEXT, 'CaretOffset')])[0]; return bool(n) and bool((ask([(*e, EDIT_, 'InsertText', 'isi', (n[0], words, len(words.encode())))])[0] or [False])[0])
 def caret(e, to=None):  # (how long the text is, where the cursor stands in it), or puts it to another place
     if to is not None: return ask([(*e, TEXT, 'SetCaretOffset', 'i', (to,))])[0]
