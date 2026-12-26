@@ -414,4 +414,10 @@ for seen9 in ('Height', 'Weight'):
 # A list without a name is called by what it shows
 c = made.Computer(); w = c.window('Page'); w.add('text', 'Options'); w.add('list', '', value='Please choose'); out, m, r = job(c, lambda n, t: 'pick "Please choose" = "Option 2"\ndone "x" => "Options"' if n == 1 else 'done "x" => "Options"', 'choose'); check('a list without a name is found by what it shows', len(m.heard) == 1 and w.things[1].value == 'Option 2', str((w.things[1].value, m.heard[1:])))
 
+# A remembered program that does nothing here, for it was made after the start key: four seconds went by before the model heard of it
+for idle9 in (True, False):
+    c = seen(made.Computer()); at9 = []; room9 = pl.Path(tempfile.mkdtemp()); ways9 = pc_ways.Ways(room9); ways9.program = 'if now > 9: stop("over")' if idle9 else 'press("up")\nif now > 9: stop("over")'
+    m = made.Writer(c, lambda n, t: (at9.append(c.t), 'react known' if n == 1 else 'go on')[1]); t9 = T.Task('play', c, m, say=lambda *a: None, limit=30, ways=ways9); ways9.known = lambda *a: ''; t9.run(); shutil.rmtree(room9, True)
+    check(f'a remembered program that {"presses nothing is asked about at once" if idle9 else "plays is left alone for some seconds"}', (at9[1] - at9[0] < 3.2) == idle9, at9[:3])
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

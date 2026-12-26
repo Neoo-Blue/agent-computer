@@ -536,7 +536,7 @@ class Task:
                     elif (what.strip(' `').split() or [''])[0].rstrip(':').lower() in O.VERBS: heard.append(what)   # another order: that ends it
                     else: bad = f'WRONG: "{what[:80]}" is no order. The program goes on.\n'   # a remark, the marks around its lines
                     if kind == 'end' and not bad: due = now + ROUND * calm
-                if not busy and not heard and now > due and beats:
+                if not busy and not heard and beats and (now > due or not told and first == (s.ways and s.ways.program) and now - born > 1.5 and s.w.hits == hits and not s.w.down()):   # a remembered program that presses nothing was made for another moment, or for other colours
                     none = [str(c) for c, had in eyes.looked.items() if not had]; eyes.looked.clear()
                     s.tell(bad + f'It has run for {now - t0:.0f} s, {beats / max(now - t0, .1):.0f} pictures a second.' + ('' if s.w.hits > hits or s.w.down() else ' It has pressed nothing.') + (f' Of {", ".join(none[:6])} there was nothing to be found.' if none else '') + (' It said: ' + ' | '.join(map(str, said[-12:])) if said else '') + '\nHere is how it looks now. A better program, go on, or another order (that ends it).' + ('\nWaiting until it has ended: ' + ' / '.join(o.line for o in s.queue) if s.queue else ''), s.w.film(w)); told = True; said.clear(); bad = ''; due = now + ROUND; hits = s.w.hits
                 if now - s.t0 > s.limit: raise Stop(f'not done after {s.limit:.0f} s')
