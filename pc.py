@@ -6907,14 +6907,15 @@ def serve(up=False):
                 if leave[0]: os._exit(0)
     threading.Thread(target=keep, daemon=True).start(); threading.Thread(target=watch, daemon=True).start(); sys.stdout = sys.stderr = open(os.devnull, 'w', encoding='utf-8'); L.ways()
     while True: threading.Thread(target=attend, args=(D.wait(),), daemon=True).start()
-def wake_one():  # for the next call. Not with rights that only this one terminal was given
-    if NAT and not (RAISED and H.raised_here()) and not os.environ.get('PC_ALONE') and os.environ.get('PC_HANDS') != 'off': subprocess.Popen([sys.executable, str(pathlib.Path(__file__).with_name('pc_go.py')), 'serve'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=str(ROOT), close_fds=True, **({'creationflags': 0x08000000 | 0x200} if WIN else {'start_new_session': True}))
+def may_wake(): return NAT and not (RAISED and H.raised_here()) and not os.environ.get('PC_ALONE') and os.environ.get('PC_HANDS') != 'off'  # not with rights that only this one terminal was given. Where everything runs as administrator there is no difference
+def wake_one():  # for the next call
+    if may_wake(): subprocess.Popen([sys.executable, str(pathlib.Path(__file__).with_name('pc_go.py')), 'serve'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=str(ROOT), close_fds=True, **({'creationflags': 0x08000000 | 0x200} if WIN else {'start_new_session': True}))
 def start(text=None):
     a = sys.argv[1:]
     if a[:1] == ['serve']: return serve(a[1:] == ['admin'])
     if not NAT and a[:1] not in (['update'], ['agent']): daily()
     if os.environ.get('PC_TRACE'): import faulthandler; faulthandler.dump_traceback_later(float(os.environ['PC_TRACE']), exit=True, file=sys.__stderr__)  # for whoever looks for a loop without an end
-    if NAT and a and not RAISED and not os.environ.get('PC_ALONE') and (a[0] in ('play', 'task') or a[0] in ('web', 'do', 'again') and WHOSE.exists() or a[0] == 'py' and re.search(rb'\b(background|player|gather|steer|mind|learn)\(', text if isinstance(text, bytes) else b'')):  # that goes on when the call is over, or has to know the next time which tabs of the person's Chrome were opened here: only one that stays awake can do it
+    if a and (a[0] in ('play', 'task') or a[0] in ('web', 'do', 'again') and WHOSE.exists() or a[0] == 'py' and re.search(rb'\b(background|player|gather|steer|mind|learn)\(', text if isinstance(text, bytes) else b'')) and may_wake():  # that goes on when the call is over, or has to know the next time which tabs of the person's Chrome were opened here: only one that stays awake can do it
         import pc_go as G; wake_one(); end = time.time() + 6
         while time.time() < end:
             if one_ := G.knock(): G.hand_over(one_, a, text)
