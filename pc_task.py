@@ -450,6 +450,7 @@ class Task:
                         block = None
                     elif kind == 'end': pass
                     elif block is not None: block.append(what)
+                    elif what.strip() == 'react known' and s.ways and s.ways.program: old, p = p, make(s.ways.program); said.clear(); born = now; calm = 1
                     elif what.strip() == 'react': block = []; calm = 1
                     elif what.strip(' `.').casefold() != 'go on': heard.append(what)   # another order: that ends it
                     else: calm = min(calm * 1.5, 4)
@@ -510,7 +511,8 @@ class Task:
             o = O.Order('unclear', line.strip(), text=str(e))
         s.wrote = o
         if o.do == 'fill' and o.text and W.SECRET.search(o.on.name): s.secret.add(o.text)   # known by its name, also when the field is never found
-        if o.do == 'react': s.block = []
+        if o.do == 'react' and o.text.strip(' .').lower() == 'known' and s.ways and s.ways.program: s.queue.append(O.Order('react', 'react', text=s.ways.program))
+        elif o.do == 'react': s.block = []
         elif o.do == 'go': s.queue.extend(s.held); s.held = []
         elif o.do != 'end': s.queue.append(o)
     def next(s):

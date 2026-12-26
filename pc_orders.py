@@ -267,7 +267,7 @@ You are told which order went wrong and what is there instead. The orders behind
 The orders on hold are then carried out as they are. If they do not fit any more, write the new ones instead, without go on. Never write the same order again when it has just gone wrong, unless you have changed what stopped it.
 
 WHAT IS KNOWN ALREADY
-Lines under KNOWN were seen on this computer in earlier jobs. Build on them: with them you can write a whole job without stopping. NOT means that it was tried and does not lead there.
+Lines under KNOWN were seen on this computer in earlier jobs. Build on them: with them you can write a whole job without stopping. NOT means that it was tried and does not lead there. react known starts the program that stands there as it is: begin with that where you would only write it once more.
 
 WHERE SOMETHING MOVES BY ITSELF
 In a game or anything else that does not wait for you, single orders are too slow. Try out first what the keys do, with four or five short holds and clicks in a row, each with => ?. You are shown the seconds in small pictures, with the keys below them. Then write a small program between react and end; it runs on every new picture, 30 to 60 times a second, and goes on while you think:

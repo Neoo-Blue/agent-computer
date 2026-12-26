@@ -32,7 +32,7 @@ def like(a, b):
     a, b = words(a), words(b); return k * 2 * len(a & b) / (len(a) + len(b)) if a and b else 0
 
 class Ways:
-    def __init__(s, folder): s.folder = folder; s.lock = threading.Lock(); s.books = {}; s.fresh = set()   # FRESH: of whom something was learned here. Only that is written: another job may have learned something about the others meanwhile
+    def __init__(s, folder): s.program = ''; s.folder = folder; s.lock = threading.Lock(); s.books = {}; s.fresh = set()   # FRESH: of whom something was learned here. Only that is written: another job may have learned something about the others meanwhile
     def file(s, place): return os.path.join(s.folder, re.sub(r'[^\w.-]+', '_', place.casefold())[:80] + '.json')
     def book(s, place):
         if place not in s.books:
@@ -97,7 +97,12 @@ class Ways:
                 f = like(sentence, j['job'])
                 if f > .35: jobs[j['job']] = max(jobs.get(j['job'], (0,))[0], f), j
         top = max((f for f, _ in jobs.values()), default=0); best = [j for f, j in sorted(jobs.values(), key=lambda x: (-x[0], -x[1]['last']))[:2] if f > .75 * top]; out = []
-        for j in best: out += [f'KNOWN: a job like this went so, in {j["secs"]:.0f} s: {j["job"]}'] + ['  ' + l for o in j['orders'][:LINES] for l in o.split('\n')]
+        for j in best:
+            out.append(f'KNOWN: a job like this went so, in {j["secs"]:.0f} s: {j["job"]}')
+            for o in j['orders'][:LINES]:
+                if not o.startswith('react\n'): out.append('  ' + o)
+                elif not s.program: s.program = o[6:].removesuffix('\nend'); out += ['  react known'] + ['  | ' + l for l in s.program.split('\n')]   # it can be started as it is, without being written once more
+                else: out.append('  react (another program)')
         named = [b['place'] for b in books if len(b['place']) > 3 and re.search(rf'(?<!\w){re.escape(b["place"].removeprefix("web_"))}(?!\w)', sentence, re.I)]   # the job itself speaks of this program or website
         for p in dict.fromkeys([p for j in best for p in j.get('places', [])] + named + [p for p in places if p]):
             rows = s.lines(p, LINES - min(len(out), LINES - 15))

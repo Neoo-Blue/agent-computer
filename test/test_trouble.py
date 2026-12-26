@@ -198,8 +198,9 @@ c = made.Computer(); w = c.window('Letter'); w.add('document', 'Text', value='te
 # ---- a game the second time
 c = made.Computer(); w = c.window('Game', 'arcade'); c.grain = lambda w: 1; c.film = c.picture; c.frame = lambda w, last: (c.pass_(.05), (numpy.zeros((40, 40, 3), numpy.uint8), c.t))[1]; c.words = lambda w, eyes, say: dict(now=c.t - 1, press=lambda k: None, stop=stopped)
 def stopped(why='over'): raise T.R.Halt(why)
-room = tempfile.mkdtemp(prefix='pc-task-'); play = 'react\nif now > 12: stop("12 seconds over")\npress("space")\nend'; out, m, r = job(c, lambda n, t: play if n == 1 else 'go on' if 'Here is how' in t else 'done "ok" => window "Game"', 'play the game', ways=pc_ways.Ways(room)); k = pc_ways.Ways(room).known('play the game', ['arcade']); shutil.rmtree(room, ignore_errors=True)
-check('the small program that played well is there the next time', out.done and '  react\n  if now > 12: stop("12 seconds over")\n  press("space")\n  end' in k, k)
+room = tempfile.mkdtemp(prefix='pc-task-'); play = 'react\nif now > 12: stop("12 seconds over")\npress("space")\nend'; out, m, r = job(c, lambda n, t: play if n == 1 else 'go on' if 'Here is how' in t else 'done "ok" => window "Game"', 'play the game', ways=pc_ways.Ways(room)); k = pc_ways.Ways(room).known('play the game', ['arcade'])
+check('the small program that played well is there the next time', out.done and '  react known\n  | if now > 12: stop("12 seconds over")\n  | press("space")' in k, k)
+c.t = 0.0; out, m, r = job(c, lambda n, t: 'react known\ndone "ok" => window "Game"' if n == 1 else 'go on', 'play the game', ways=pc_ways.Ways(room)); shutil.rmtree(room, ignore_errors=True); check('and can be started without being written once more', out.done and 'react known' in m.heard[0] and out.beats > 100, str((out.said, out.beats, m.heard)))
 
 # ---- an answer of several lines
 for ends in ('" => "Lamp"', '"'):
