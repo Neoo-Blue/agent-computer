@@ -6,7 +6,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{ system: "24.04", part: crowd2 }, { system: "26.04", part: crowd2 }]
+        include: [{ system: "26.04", part: editor2 }]
     name: "${{ matrix.system }} ${{ matrix.part }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 30
