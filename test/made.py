@@ -4,10 +4,10 @@
 Its windows can be slow to come, lose a click, be busy, be covered by one that nobody has called."""
 import copy, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
-import pc_task as T
+import pc_task as T, pc_react as R
 
 class Pane:
-    def __init__(s, c, title, program, kind, id): s.c, s.title, s.program, s.kind, s.id = c, title, program, kind, id; s.things = []; s.busy = False; s.keys = {}; s.lose = 0; s.later = False; s.paint = 0
+    def __init__(s, c, title, program, kind, id): s.c, s.title, s.program, s.kind, s.id = c, title, program, kind, id; s.things = []; s.busy = False; s.keys = {}; s.lose = 0; s.later = False; s.paint = 0; s.dumb = False
     def add(s, role, name='', value=None, on=None, click=None, enabled=True, cursor=False, drawn=False, typed=None, secret=False):
         t = T.Thing(role, name, value, on, enabled, cursor, (40, 40 + 30 * len(s.things), 120, 20), None, drawn, 0, secret); t.click = click; t.typed = typed; t.pane = s; s.things.append(t); return t
     def thing(s, name): return next(t for t in s.things if t.name == name)
@@ -44,6 +44,8 @@ class Computer:
     def glimpse(s, w): p = s.pane(w); return p and p.state()
     def changed(s, w, was, but=None): p = s.pane(w); return (p and p.state()) != was
     def mark(s, w): p = s.pane(w); return p and p.state()
+    def sight(s, w): p = s.pane(w); return p and p.paint
+    def another(s, w, was): p = s.pane(w); return bool(p) and p.paint != was   # PAINT: which of its screens a game shows
     def settled(s, w): p = s.pane(w); return p is None or not p.busy
     def labours(s, w): return 0 if s.settled(w) else 99
     def settle(s, w, secs): s.pass_(secs)
@@ -54,6 +56,11 @@ class Computer:
     def hits(s): return sum(isinstance(d, str) and d.startswith('press') for d in s.did)
     def down(s): return False
     def hidden(s): return {x for x in s.secrets if len(x) > 2}
+    def grain(s, w): return 1.0
+    def frame(s, w, after): import numpy as np; s.pass_(.033); return np.zeros((40, 40, 3), np.uint8), s.t   # a game: thirty pictures a second
+    def words(s, w, eyes, say):
+        def stop(why): raise R.Halt(why)
+        return dict(blobs=eyes.blobs, moving=eyes.moving, at=eyes.at, now=s.t, say=say, stop=stop, press=lambda k: s.did.append(f'press {k}'))
     def reveal(s, w, name): return False
     def start(s, windows): f = windows[0] if windows else None; return f, s.things(f) if f else []
     def place_of(s, w): return w.program if w else ''
@@ -81,7 +88,7 @@ class Computer:
             later = next((t for t in p.things if t.name in ('Later', 'Not now')), None)
             if s.rules and p.kind == 'note' and later: s.did.append(('rule', later.name)); s.close(p); s.pass_(.05); out.append(f'A window "{p.title}" came up by itself and was put off.')
         return out
-    def blind(s, w, things): return False
+    def blind(s, w, things): p = s.pane(w); return bool(p) and p.dumb
     def picture(s, w, part=None): return b'picture'
     def film(s, w): return b'picture'
     def written(s, w, told, want=None, again=False): return []

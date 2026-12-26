@@ -7,7 +7,7 @@ replaced by a better one.
 
 The program is written by a model that has just read a screen full of other people's words. So it can do nothing but look at the picture and press what is offered to it: no import, no
 file, no attribute but the few that things and lists have, no loop without an end. No kind of game is known here."""
-import ast, copy, math, re
+import ast, copy, math, re, textwrap, time
 
 class Unclear(ValueError): pass
 class Missing(Unclear):
@@ -24,7 +24,7 @@ NODES = (ast.Module, ast.Expr, ast.Assign, ast.AugAssign, ast.If, ast.For, ast.W
          ast.UnaryOp, ast.USub, ast.UAdd, ast.Not, ast.Compare, ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Is, ast.IsNot, ast.In, ast.NotIn, ast.Call, ast.keyword, ast.IfExp, ast.Name, ast.Load, ast.Store,
          ast.Constant, ast.Tuple, ast.List, ast.Dict, ast.Set, ast.Subscript, ast.Slice, ast.Attribute, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp, ast.comprehension, ast.Lambda, ast.arguments, ast.arg, ast.JoinedStr, ast.FormattedValue,
          ast.NamedExpr, ast.Starred, ast.Return, ast.Delete, ast.Del, ast.BitOr, ast.BitAnd, ast.BitXor)
-ROUNDS, LARGE = 50000, 50000   # so many rounds all loops of one picture may take together, and so much one name may hold
+ROUNDS, LARGE, LONG = 2000000, 50000, .8   # so many rounds all loops of one picture may take together, so much one name may hold, and so many seconds one picture may take: to think about a whole board is worth that, and no hand is held up for longer
 def small(v):
     """What is kept or worked out may not grow beyond all measure."""
     if isinstance(v, int) and v.bit_length() > 2000 or isinstance(v, (str, list, tuple, dict, set)) and len(v) > LARGE: raise Halt('something has grown beyond all measure')
@@ -41,8 +41,8 @@ def few(*a):
     if len(r) > LARGE: raise Halt(f'more than {LARGE} rounds in one picture')
     return r
 def rest(a, b):
-    if isinstance(a, str): raise ValueError('% is only for numbers')
-    return a % b
+    if isinstance(a, str) and re.search(r'%[^a-zA-Z%]*(\*|\d{3})', a): raise ValueError('no such formats')   # "%999999999d" is a text without an end
+    return small(a % b)
 class Bounded(ast.NodeTransformer):
     """Every loop takes its rounds from one purse (Program.counted), whatever is nested in what, and while X: becomes such a loop. A lambda takes one each time it is used. So no program can hold up the hands."""
     def call(s, name, at, *a): return ast.copy_location(ast.Call(ast.copy_location(ast.Name(name, ast.Load()), at), list(a), []), at)
@@ -77,10 +77,26 @@ def parts(text):
     return '\n'.join(l[cut:] if l[:1] == ' ' else l for l in first), '\n'.join(rest)
 
 class Program:
-    def __init__(s, text, words=()):
-        s.text = text; s.names = {}; s.fresh = True; s.offered = set(words) | set(PLAIN); a, b = parts(text); s.helps = s.helpers(f'{a}\n{b}'); s.offered |= s.helps
-        s.first, s.body = s.made(a), s.made(b)
+    def __init__(s, text, words=(), last=None):
+        s.text = text; s.names = {}; s.fresh = True; s.offered = set(words) | set(PLAIN); a, b = parts(text); s.lent = last.lends(f'{a}\n{b}') if last else []; lent = '\n'.join(t for _, t in s.lent); s.helps = s.helpers(f'{lent}\n{a}\n{b}'); s.offered |= s.helps
+        s.lent_, s.first, s.body = s.made('\n'.join(t for f, t in s.lent if f & s.helps)), s.made(a), s.made(b); s.once = a, b
         if not s.body.co_code or not b.strip(): raise Unclear('the program is empty')
+    def lends(s, text):
+        """What a better one that takes its place uses and does not say once more: the helpers, and what was done once at the beginning. [(names, line)], in their order."""
+        names = lambda t, how: {n.id for n in ast.walk(t) if isinstance(n, ast.Name) and isinstance(n.ctx, how)}; inner = lambda t: {x for c in ast.walk(t) if isinstance(c, ast.comprehension) for x in names(c.target, ast.Store)}
+        grown = lambda t: {n.value.id for n in ast.walk(t) if isinstance(n, (ast.Attribute, ast.Subscript)) and isinstance(n.value, ast.Name) and (getattr(n, 'attr', '') in DOES or isinstance(n.ctx, ast.Store))}   # a list that is filled in a line of its own
+        try: new, mine = ast.parse(text), ast.parse('\n'.join([*(t for _, t in s.lent), s.once[0]])).body + [n for n in ast.parse(s.once[1]).body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Lambda)]
+        except (SyntaxError, ValueError, RecursionError, MemoryError): return []   # that is told where it is translated
+        first = {x for n in ast.parse(parts(text)[0]).body for x in names(n, ast.Store)} | {n.targets[0].id for n in ast.walk(new) if isinstance(n, ast.Assign) and isinstance(n.value, ast.Lambda) and isinstance(n.targets[0], ast.Name)}; want, out = names(new, ast.Load) - first, []
+        for n in reversed(mine):
+            has = names(n, ast.Store) - inner(n) | grown(n)
+            if has & want: out.insert(0, (frozenset(has), ast.unparse(n))); want |= names(n, ast.Load) - first
+        return out
+    @property
+    def whole(s):
+        """Its text together with what it has from those before it: so it can be started alone the next time."""
+        if not s.lent: return s.text
+        return '\n'.join(['once:', *('    ' + l for _, t in s.lent for l in t.split('\n')), textwrap.dedent('\n'.join(l for l in s.text.expandtabs(4).split('\n') if not l.strip().startswith('```')))])
     def made(s, text):
         try: return s.checked(text)
         except SyntaxError as e: raise Unclear(f'line {e.lineno}: {e.msg}: {(e.text or "").strip()[:80]}')   # some of them come only when it is translated
@@ -111,7 +127,7 @@ class Program:
 
             if isinstance(n, ast.Attribute) and id(n) in calls and n.attr in DOES: continue
             if isinstance(n, ast.Attribute) and (n.attr not in HAS or not isinstance(n.ctx, ast.Load)): raise Unclear(f'{where}things have no .{n.attr}, only ' + ', '.join(sorted(HAS)))
-            if isinstance(n, ast.Call) and not (isinstance(n.func, ast.Name) and n.func.id in s.offered or isinstance(n.func, ast.Attribute) and n.func.attr in DOES): raise Unclear(f'{where}there is no {ast.unparse(n.func)}()')
+            if isinstance(n, ast.Call) and not (isinstance(n.func, ast.Name) and n.func.id in s.offered or isinstance(n.func, ast.Attribute) and n.func.attr in DOES or isinstance(n.func, ast.Lambda)): raise Unclear(f'{where}there is no {ast.unparse(n.func)}()')   # a lambda that is used on the spot cannot lead back to itself, for what it is given is never called
             if isinstance(n, ast.Constant) and isinstance(n.value, (bytes, complex)): raise Unclear(f'{where}only numbers and texts')
             if isinstance(n, ast.FormattedValue) and n.format_spec and any(isinstance(x, ast.FormattedValue) or isinstance(x, ast.Constant) and re.search(r'\d{3}', str(x.value)) for x in ast.walk(n.format_spec)): raise Unclear(f'{where}no such formats')
         s.own |= {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
@@ -120,26 +136,25 @@ class Program:
     def after(s, last):
         """It goes on with what the last one has noted, and with what that one had from those before it."""
         s.passed = last.own | last.passed; s.names = {k: last.names[k] for k in s.passed if k in last.names}
-    def counted(s, it):
-        for x in it:
-            s.left -= 1
-            if s.left < 0: raise Halt(f'more than {ROUNDS} rounds in one picture: blobs and moving look at all its points in one word')
-            if not s.left % 8: s.measure()
-            yield x
-    def used(s):   # a lambda is worked out once more. It gives nothing, so what stands behind the or counts
+    def used(s):
+        """One round of a loop, or a lambda that is worked out once more. It gives nothing, so what stands behind the or counts."""
         s.left -= 1
-        if s.left < 0: raise Halt(f'more than {ROUNDS} rounds in one picture: blobs and moving look at all its points in one word')
+        if s.left % 8: return
+        s.measure()
+        if s.left < 0 or time.perf_counter() > s.end: raise Halt(f'more than {LONG} seconds of thinking in one picture: spread it over several, a few rounds in each. blobs and moving look at all points in one word')
+    def counted(s, it):
+        for x in it: s.used(); yield x
     def measure(s):
         for k in s.own | s.passed: small(s.names.get(k))
     def run(s, code):
         try: exec(code, s.names)
         except Over: pass
     def step(s, words):
-        s.left = ROUNDS; s.names.update(PLAIN, __builtins__={}, **words, _counted=s.counted, _used=s.used)   # one room for its own names and for what is offered: the offered ones cannot be written over (made)
+        s.left = ROUNDS; s.end = time.perf_counter() + LONG; s.names.update(PLAIN, __builtins__={}, **words, _counted=s.counted, _used=s.used)   # one room for its own names and for what is offered: the offered ones cannot be written over (made)
         try:
             late = False
             if s.fresh:
-                try: s.run(s.first); s.fresh = False
+                try: s.run(s.lent_); s.run(s.first); s.fresh = False
                 except NameError: late = True   # what is done once speaks of something that only the rest of the program finds: then behind it
             s.run(s.body)
             if late: s.run(s.first); s.fresh = False
@@ -182,7 +197,7 @@ def pieces(mask, least=1):
         part = full[a:b, l:r]; n = int(np.count_nonzero(part)) if len(mine) * 16 >= .5 * part.size else int(sum(np.count_nonzero(full[v * 4:v * 4 + 4, u * 4:u * 4 + 4]) for v, u in zip(y, x)))
         if n < least: continue
         rows, cols = np.nonzero(part.any(1))[0], np.nonzero(part.any(0))[0]
-        out.append((l + (cols[0] + cols[-1] + 1) / 2, a + (rows[0] + rows[-1] + 1) / 2, float(cols[-1] - cols[0] + 1), float(rows[-1] - rows[0] + 1), n))
+        out.append((float(l + (cols[0] + cols[-1] + 1) / 2), float(a + (rows[0] + rows[-1] + 1) / 2), float(cols[-1] - cols[0] + 1), float(rows[-1] - rows[0] + 1), n))
     return sorted(out, key=lambda p: -p[4])
 
 class Eyes:
