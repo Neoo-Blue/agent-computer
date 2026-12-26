@@ -17,7 +17,7 @@ def low(h, y0):
         b = b4(c)
         if b[1] + b[3] > y0 and b[3] < 140 and 'offscreen' not in (c.get('states') or []): out('      ', c['depth'], c['role'], repr(c['name'])[:50], b, c['cls'], (c.get('states') or [])[:4])
 def shot(name):
-    try: g = H.region(0, 0, 1280, 800); im = Image.frombytes('RGB', (g[0], g[1]), bytes(g[2]), 'raw', 'BGRX'); im.save(PICS / f'{name}.png')
+    try: im = Image.frombytes('RGB', (1280, 800), bytes(H.region(0, 0, 1280, 800)), 'raw', 'BGRX'); im.save(PICS / f'{name}.png')
     except BaseException as x: out('   no picture', type(x).__name__, str(x)[:200])
 def carry(h, a, g, b, *k, **kk):
     al = kk.get('along'); n = [0]
@@ -25,13 +25,16 @@ def carry(h, a, g, b, *k, **kk):
         n[0] += 1
         if n[0] == 4:
             shot(now_[0] + '-held'); out('   held over', b, 'along says', al and al())
-            low(h, 560)
+            low(h, 600)
+            for x in (380, 400, 425, 500, 560, 613, 700, 800): out('      at', x, b[1], (lambda q: q and (q['role'], q['name'], b4(q)))(E.at(x, b[1])))
         return al and al()
-    kk['along'] = along; out('   carry', a, '->', b); shot(now_[0] + '-before'); r = carry_(h, a, g, b, *k, **kk); shot(now_[0] + '-after'); return r
-H.carry = carry
-shutil.rmtree(f, True); (f / 'box').mkdir(parents=True); (f / 'zz').mkdir(); [(f / n).write_text(n) for n in (*(f'f{i:03}.txt' for i in range(300)), 'f777.txt.bak')]; quiet('open', str(f)); time.sleep(.6)
+    kk['along'] = along; out('   carry', a, '->', b); hits_.clear(); shot(now_[0] + '-before'); r = carry_(h, a, g, b, *k, **kk); shot(now_[0] + '-after'); return r
+H.carry = carry; hits_ = []; HITS = E.hits
+def hits(ref, x, y): v = HITS(ref, x, y); hits_.append((x, y, v)); (v is False) and out('   hits says no at', x, y, (lambda q: q and (q['role'], q['name'], b4(q), q['cls']))(E.at(x, y)), 'pointer', S.pointer()); return v
+E.hits = hits
+shutil.rmtree(f, True); (f / 'box').mkdir(parents=True); (f / 'zz').mkdir(); [(f / n).write_text(n) for n in (*(f'f{i:03}.txt' for i in range(300)), 'f777.txt.bak', 'Minutes of the meeting in March 2026.txt')]; quiet('open', str(f)); time.sleep(.6)
 quiet('key', W, 'ctrl+1'); time.sleep(1.2); inside = lambda: sorted(x.name for d in ('box', 'zz') for x in (f / d).iterdir()); h = pc.window(W)['hwnd']
-for i, (n, to, rest) in enumerate((('f002.txt', 'box', 0), ('f298.txt', 'zz', 0), ('f297.txt', 'zz', 0), ('f296.txt', 'zz', 12), ('f295.txt', 'zz', 12))):
-    time.sleep(rest); now_[0] = f'{i}-{n[:4]}'; quiet('click', W, 'f199.txt' if to == 'box' else 'f101.txt'); t = time.time(); r = quiet('drag', W, n, to); s = time.time() - t; end = time.time() + 2.5
+for i, (n, to) in enumerate((('f002.txt', 'box'), ('f003.txt', 'box'), ('f004.txt', 'box'), ('f005.txt', 'box'), ('f298.txt', 'zz'), ('f297.txt', 'zz'), ('f296.txt', 'zz'))):
+    now_[0] = f'{i}-{n[:4]}'; quiet('click', W, 'f199.txt' if to == 'box' else 'f101.txt'); t = time.time(); r = quiet('drag', W, n, to); s = time.time() - t; end = time.time() + 2.5
     while time.time() < end and n not in inside(): time.sleep(.05)
     out('ok ' if n in inside() else 'BAD', f'{n} to {to} {s:.2f} s', r[:170], inside()); shot(now_[0] + '-end'); quiet('key', W, 'escape')
