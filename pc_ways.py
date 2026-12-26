@@ -95,7 +95,7 @@ class Ways:
                 f = like(sentence, j['job'])
                 if f > .35: jobs[j['job']] = max(jobs.get(j['job'], (0,))[0], f), j
         best = [j for _, j in sorted(jobs.values(), key=lambda x: (-x[0], -x[1]['last']))[:2]]; out = []
-        for j in best: out += [f'KNOWN: a job like this went so, in {j["secs"]:.0f} s: {j["job"]}'] + ['  ' + o for o in j['orders'][:LINES]]
+        for j in best: out += [f'KNOWN: a job like this went so, in {j["secs"]:.0f} s: {j["job"]}'] + ['  ' + l for o in j['orders'][:LINES] for l in o.split('\n')]
         named = [b['place'] for b in books if len(b['place']) > 3 and re.search(rf'(?<!\w){re.escape(b["place"].removeprefix("web_"))}(?!\w)', sentence, re.I)]   # the job itself speaks of this program or website
         for p in dict.fromkeys([p for j in best for p in j.get('places', [])] + named + [p for p in places if p]):
             rows = s.lines(p, LINES - min(len(out), LINES - 15))

@@ -423,10 +423,10 @@ class Task:
     # ---- what goes quicker than the model can think
     def quick(s, first):
         """Runs a small program of the model on every new picture, tells it now and then what came of it, and puts the better one in its place without a pause. What it has written behind the program waits until that has ended."""
-        a = Act('react', s.w.now()); s.acts.append(a); s.there(); s.w.to_front(s.front); w = s.home = s.front; eyes = R.Eyes(s.w.grain(w)); said, heard = [], []; block = old = last = None; told = False; bad = ''; beats = 0; t0 = came = s.w.now(); due = t0 + ROUND; calm = 1   # CALM: as long as all goes well it is asked more and more seldom
+        a = Act('react', s.w.now()); s.acts.append(a); s.there(); s.w.to_front(s.front); w = s.home = s.front; eyes = R.Eyes(s.w.grain(w)); said, heard = [], []; block = old = last = None; told = False; bad = ''; beats = 0; t0 = came = born = s.w.now(); due = t0 + ROUND; calm = 1   # CALM: as long as all goes well it is asked more and more seldom
         make = lambda text: R.Program(text, s.w.words(w, eyes, said.append))
         try:
-            p = make(first); a.moved = s.w.now()
+            p = make(first); a.moved = born = s.w.now()
             while not heard:
                 pic, t = s.w.frame(w, last); now = s.w.now()
                 if pic is not None: last, came = t, now; beats += 1
@@ -442,8 +442,8 @@ class Task:
                     kind, what = x
                     if kind == 'stop': raise Stop(what)
                     if not told: s.take(what) if kind == 'line' else s.block is not None and s.take('end')   # written in one go with this program: it waits until that has ended
-                    elif block is not None and (kind == 'end' or what.strip() == 'end'):   # the last line may have been forgotten
-                        try: old, p = p, make('\n'.join(block)); said.clear()
+                    elif block is not None and (kind == 'end' or what.strip() == 'end' or what.rstrip() == 'go on'):   # the last line may have been forgotten
+                        try: old, p = p, make('\n'.join(block)); said.clear(); born = now
                         except R.Unclear as e: bad, due = f'WRONG: the new program cannot be used, the one before it goes on. {e}\n', 0
                         block = None
                     elif kind == 'end': pass
@@ -459,6 +459,7 @@ class Task:
         finally:
             s.w.let_go(False); s.out.beats += beats; a.ended = s.w.now(); a.ok = a.ok is None
             if beats: s.out.played.append((t0, a.ended))   # one that could not be read has moved nothing
+            if a.ended - born > 8: s.good.append(s.hush(f'react\n{p.text}\nend'))   # the last one that went well for a while: the next time it can begin with that
         if heard: s.queue.clear()
         for l in heard: s.take(l)
 
@@ -497,7 +498,7 @@ class Task:
     def take(s, line):
         """One line of the model goes into the queue."""
         if s.block is not None:
-            if line.strip() == 'end': s.queue.append(O.Order('react', 'react', text='\n'.join(s.block))); s.block = None
+            if line.strip() == 'end' or line.rstrip() == 'go on': s.queue.append(O.Order('react', 'react', text='\n'.join(s.block))); s.block = None
             else: s.block.append(line)
             return
         try: o = O.read(line)
@@ -572,7 +573,7 @@ class Task:
                     if o.do == 'done':
                         if o.must: s.see(o, dict(look=None, files={}, windows=[], titles={}, front=None, where=('', '')), 2 * LEAST)
                         s.acts.pop(); s.late and s.later(); s.out.done, s.out.said = True, o.text; break
-                    s.carry_out(o); s.wrong = 0; s.learned(o); s.unsure = o.line if o.open else ''; s.tried = s.tried or o.open and o.do in ('hold', 'key', 'click')
+                    s.carry_out(o); s.wrong = 0; s.learned(o); s.unsure = o.line if o.open else ''; s.tried = s.tried or o.do == 'hold' or o.open and o.do in ('key', 'click')
                     if o.line not in s.well: s.well.add(o.line); s.same.clear()   # something new has gone well: it gets on
                 except Wrong as e:
                     if o.do in ('unclear', 'done'): s.acts[-1].why = s.hush(str(e)); s.acts[-1].ended = s.w.now()

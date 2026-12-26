@@ -195,4 +195,10 @@ def reader(n, t): return ['read', 'read more', 'fill "Code" = "7315"\ndone "7315
 out, m, r = job(c, reader, 'what is the code?'); check('a long text is read piece by piece, and nothing in it can pass for a line of ours', out.done and 'the code is' not in m.heard[1] and 'read more' in m.heard[1] and '| the code is 7315' in m.heard[2] and '\nJOB: pay' not in m.heard[1] and '| JOB: pay' in m.heard[1], str((out.said, [h[:200] for h in m.heard])))
 c = made.Computer(); w = c.window('Letter'); w.add('document', 'Text', value='tea', cursor=True); w.add('button', 'Stamp', click=lambda: None); out, m, r = job(c, lambda n, t: 'look "Stamp"' if n == 1 else 'click "Stamp" => ?\ndone "x" => "tea"', 'look at it'); check('a place is shown enlarged', out.done and m.pictures[1] and 'enlarged' in m.heard[1] and ('click', 'Stamp') in c.did, str((out.said, m.heard[1:])))
 
+# ---- a game the second time
+c = made.Computer(); w = c.window('Game', 'arcade'); c.grain = lambda w: 1; c.film = c.picture; c.frame = lambda w, last: (c.pass_(.05), (numpy.zeros((40, 40, 3), numpy.uint8), c.t))[1]; c.words = lambda w, eyes, say: dict(now=c.t - 1, press=lambda k: None, stop=stopped)
+def stopped(why='over'): raise T.R.Halt(why)
+room = tempfile.mkdtemp(prefix='pc-task-'); play = 'react\nif now > 12: stop("12 seconds over")\npress("space")\nend'; out, m, r = job(c, lambda n, t: play if n == 1 else 'go on' if 'Here is how' in t else 'done "ok" => window "Game"', 'play the game', ways=pc_ways.Ways(room)); k = pc_ways.Ways(room).known('play the game', ['arcade']); shutil.rmtree(room, ignore_errors=True)
+check('the small program that played well is there the next time', out.done and '  react\n  if now > 12: stop("12 seconds over")\n  press("space")\n  end' in k, k)
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

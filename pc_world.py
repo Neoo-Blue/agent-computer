@@ -128,7 +128,9 @@ class World(Asks):
             l, t, rr, b = q['box']; out.append(Thing('text', q['name'].strip()[:200], box=(int(X + l), int(Y + t), int(rr - l), int(b - t)), read=True))
         return out
     def blind(s, w, things):
-        """Does the program tell so little of what it shows that one has to see it? By how much of its window is taken up by things that say what they are."""
+        """Does the program tell so little of what it shows that one has to see it? By how much of its window is taken up by things that say what they are. A page that has nearly nothing in it draws everything itself."""
+        page = max((t for t in things if t.role == 'document' and re.match(r'\w+://', t.value or '')), key=lambda t: t.box[2] * t.box[3], default=None)
+        if page: return sum(1 for t in things if t is not page and (t.name or t.value) and s.within(t.box, page.box)) < 6
         X, Y, W_, H_ = w.box; n = 24; grid = [[False] * n for _ in range(n)]
         for t in things:
             x, y, b, h = t.box; large = b * h > .3 * W_ * H_

@@ -109,8 +109,14 @@ class Program:
     def step(s, words):
         s.left = ROUNDS; s.names.update(PLAIN, __builtins__={}, **words, _counted=s.counted)   # one room for its own names and for what is offered: the offered ones cannot be written over (made)
         try:
-            if s.fresh: s.fresh = False; exec(s.first, s.names)
-            exec(s.body, s.names); s.measure()
+            late = False
+            if s.fresh:
+                s.fresh = False
+                try: exec(s.first, s.names)
+                except NameError: late = True   # what is done once speaks of something that only the rest of the program finds: then behind it
+            exec(s.body, s.names)
+            if late: exec(s.first, s.names)
+            s.measure()
         except Halt: raise
         except Exception as e:
             line = next((t.tb_lineno for t in reversed(list(_frames(e.__traceback__))) if t.tb_frame.f_code.co_filename == '<react>'), 0); rows = s.text.split('\n')
