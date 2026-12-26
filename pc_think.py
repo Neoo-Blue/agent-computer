@@ -59,7 +59,7 @@ class Mind:
                 u = e.get('usage') or {}; s.turns.append(dict(first=born and born - s.began, whole=now - s.began, read=u.get('cache_read_input_tokens', 0) + u.get('cache_creation_input_tokens', 0) + u.get('input_tokens', 0), wrote=u.get('output_tokens', 0), cut=not live))
                 text = ''; born = None; s.ended += 1
                 if e.get('is_error') and live and e.get('subtype') == 'success': s.q.put((now, 'stop', str(e.get('result') or 'the model gave no answer')))   # not signed in, limit reached, no connection
-                else: s.q.put((now, 'end', 'cut' if not live else e.get('subtype') or ''))
+                elif live: s.q.put((now, 'end', e.get('subtype') or ''))   # nobody waits for the end of a turn that was broken off: coming late it would be taken for the end of the next one
             elif k == 'system' and e.get('subtype') == 'init':
                 if e.get('apiKeySource') not in (None, 'none'): s.q.put((now, 'stop', BILLED))
             elif k == 'rate_limit_event':

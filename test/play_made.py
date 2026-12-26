@@ -23,6 +23,7 @@ class Screen:
     def named(s, job): return None
     def quick(s, w, name): return None
     def holds(s, w, t): return None
+    def cursor(s, w): return None
     def place_of(s, w): return 'game'
     def surprises(s, expected=()): return []
     def refused(s, *a): return ''
@@ -34,7 +35,7 @@ class Screen:
     def settled(s, w): return True
     def settle(s, w, secs): s.hold([], .2)
     def blind(s, w, things): return True
-    def final(s, *a): return True
+    def twice(s, keys): return False
     def waited(s): return 0
     def typed(s, *a): return ''
     def let_go(s, end=True): s.due.clear(); s.play = None; s.lift()

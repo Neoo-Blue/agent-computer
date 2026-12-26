@@ -29,7 +29,7 @@ def like(a, b):
     a, b = words(a), words(b); return 2 * len(a & b) / (len(a) + len(b)) if a and b else 0
 
 class Ways:
-    def __init__(s, folder): s.folder = folder; s.lock = threading.Lock(); s.books = {}
+    def __init__(s, folder): s.folder = folder; s.lock = threading.Lock(); s.books = {}; s.fresh = set()   # FRESH: of whom something was learned here. Only that is written: another job may have learned something about the others meanwhile
     def file(s, place): return os.path.join(s.folder, re.sub(r'[^\w.-]+', '_', place.casefold())[:80] + '.json')
     def book(s, place):
         if place not in s.books:
@@ -51,7 +51,7 @@ class Ways:
         o = bare(order.split('=>')[0].strip())
         if not place or not o or re.search(r'\d+,\s*\d+|^\w+ \[?\d+\]?$', o): return   # a place in a picture, a number in a list: tomorrow it is something else
         with s.lock:
-            b = s.book(place); k = f'{window}|{o}'; e = b['steps'].setdefault(k, dict(window=window, order=o, came='', ok=0, bad=0, secs=0)); e['last'] = round(time.time())
+            s.fresh.add(place); b = s.book(place); k = f'{window}|{o}'; e = b['steps'].setdefault(k, dict(window=window, order=o, came='', ok=0, bad=0, secs=0)); e['last'] = round(time.time())
             if ok: e['ok'] += 1; e['came'] = came or e['came']; e['secs'] = round(max(secs, e['secs'] * .7), 1); e.pop('instead', None)
             else: e['bad'] += 1; e['instead'] = came[:160]; e['aim'] = order.split('=>', 1)[1].strip()[:120] if '=>' in order else ''
             if len(b['steps']) > STEPS:
@@ -60,15 +60,15 @@ class Ways:
     def job(s, sentence, places, orders, secs):
         """ORDERS: the lines that went well, in their order. What stands behind a field for a password is left out."""
         kept = [re.sub(r'=\s*(?!>)".*?"(?=\s*=>|$)', '= ".."', o) if SECRET.search(o.split('=')[0]) else o for o in orders]
+        kept = [re.sub(r'^(click|double|right|hover|fill|pick|set|scroll) \[?\d+\]?(?=\s|$)', r'\1 (a thing without a name)', o) for o in kept]   # its number is another one tomorrow
         with s.lock:
             for place in dict.fromkeys(p for p in places if p):
-                b = s.book(place); same = next((j for j in b['jobs'] if j['job'] == sentence), None); n = (same or {}).get('times', 0) + 1
+                s.fresh.add(place); b = s.book(place); same = next((j for j in b['jobs'] if j['job'] == sentence), None); n = (same or {}).get('times', 0) + 1
                 if same: b['jobs'].remove(same)
                 b['jobs'].append(dict(job=sentence, orders=kept[:120], places=[p for p in dict.fromkeys(places) if p], secs=round(secs, 1), times=n, last=round(time.time()))); b['jobs'] = b['jobs'][-JOBS:]
     def close(s):
         with s.lock:
-            for p in s.books:
-                if s.books[p]['steps'] or s.books[p]['jobs']: s.save(p)
+            for p in s.fresh: s.save(p)
     def every(s):
         try: names = [f for f in os.listdir(s.folder) if f.endswith('.json')]
         except OSError: names = []
@@ -81,7 +81,7 @@ class Ways:
         """What each step in the windows of a program has led to: what worked, and what did not."""
         steps = sorted(s.book(place)['steps'].values(), key=lambda e: (-e['ok'], -e['last'])); out = {}
         for e in steps:
-            if e['ok'] > e['bad'] and e['came']: out.setdefault(e['window'], []).append(f'{e["order"]} => {e["came"]}' + (f'   (takes {e["secs"]:.0f} s)' if e['secs'] > 3 else ''))
+            if e['came'] and (e['ok'] > e['bad'] or 'instead' not in e): out.setdefault(e['window'], []).append(f'{e["order"]} => {e["came"]}' + (f'   (takes {e["secs"]:.0f} s)' if e['secs'] > 3 else ''))
             elif e['bad'] and 'instead' in e: out.setdefault(e['window'], []).append(f'NOT {e["order"]}' + (f' for {e["aim"]}' if e.get('aim') else '') + f': {e["instead"]}')
         rows = []
         for w, ls in out.items():

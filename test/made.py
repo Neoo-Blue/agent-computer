@@ -8,8 +8,8 @@ import pc_task as T
 
 class Pane:
     def __init__(s, c, title, program, kind, id): s.c, s.title, s.program, s.kind, s.id = c, title, program, kind, id; s.things = []; s.busy = False; s.keys = {}; s.lose = 0; s.later = False; s.paint = 0
-    def add(s, role, name='', value=None, on=None, click=None, enabled=True, cursor=False, drawn=False, typed=None):
-        t = T.Thing(role, name, value, on, enabled, cursor, (40, 40 + 30 * len(s.things), 120, 20), None, drawn); t.click = click; t.typed = typed; t.pane = s; s.things.append(t); return t
+    def add(s, role, name='', value=None, on=None, click=None, enabled=True, cursor=False, drawn=False, typed=None, secret=False):
+        t = T.Thing(role, name, value, on, enabled, cursor, (40, 40 + 30 * len(s.things), 120, 20), None, drawn, 0, secret); t.click = click; t.typed = typed; t.pane = s; s.things.append(t); return t
     def thing(s, name): return next(t for t in s.things if t.name == name)
     @property
     def cursor(s): return next((t for t in s.things if t.cursor), None)
@@ -36,10 +36,11 @@ class Computer:
         s.pass_(.12 if words else .03); p = s.pane(w); out = []
         for t in p.things if p else []:
             if t.read and not words: continue
-            c = T.Thing(t.role, t.name, t.value, t.on, t.enabled, t.cursor, t.box, t, t.read); out.append(c)
+            c = T.Thing(t.role, t.name, t.value, t.on, t.enabled, t.cursor, t.box, t, t.read, 0, t.secret); out.append(c)
         return out
-    def quick(s, w, name): s.pass_(.03); p = s.pane(w); return [T.Thing(t.role, t.name, t.value, t.on, t.enabled, t.cursor, t.box, t, False) for t in p.things if not t.read and T.plain(t.name) == T.plain(name)] if p else None
+    def quick(s, w, name): s.pass_(.03); p = s.pane(w); return [T.Thing(t.role, t.name, t.value, t.on, t.enabled, t.cursor, t.box, t, False, 0, t.secret) for t in p.things if not t.read and T.plain(t.name) == T.plain(name)] if p else None
     def holds(s, w, t): return t.ref.value
+    def cursor(s, w): p = s.pane(w); t = p and p.cursor; return T.Thing(t.role, t.name, t.value, t.on, t.enabled, True, t.box, t) if t else None
     def glimpse(s, w): p = s.pane(w); return p and p.state()
     def changed(s, w, was, but=None): p = s.pane(w); return (p and p.state()) != was
     def mark(s, w): p = s.pane(w); return p and p.state()
@@ -50,7 +51,7 @@ class Computer:
     knows = hid = False
     def start(s, windows): f = windows[0] if windows else None; return f, s.things(f) if f else []
     def place_of(s, w): return w.program if w else ''
-    def final(s, o, spot): return False
+    def twice(s, keys): return all(k in ('ctrl+shift+s', 'ctrl+s', 'ctrl+o') for k in keys)
     def waited(s): return 0
     def typed(s, w, texts, was):
         p = s.pane(w); return '' if p is None or all(any(t in (x.value or '') for x in p.things) for t in texts) else 'typed, but it did not arrive'
@@ -86,7 +87,7 @@ class Computer:
         for k, v in keys:
             if k == 'key': s.keys([v]); continue
             s.did.append(('type', v)); s.pass_(.03); t = s.panes[0].cursor if s.panes else None
-            if t is not None: t.value = (t.value or '') + v
+            if t is not None: t.value = (t.value or '') + v; s.hid = s.hid or t.secret
     def keys(s, ks):
         for k in ks:
             s.did.append(('key', k)); s.pass_(.03); p = s.panes[0] if s.panes else None

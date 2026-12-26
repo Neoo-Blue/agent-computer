@@ -55,7 +55,6 @@ class Order:
 
 CLICKS = ('click', 'double', 'right', 'hover')
 VERBS = CLICKS + ('open', 'type', 'fill', 'pick', 'set', 'key', 'hold', 'scroll', 'drag', 'wait', 'look', 'ask', 'done', 'go', 'react', 'end')
-SELF = ('type', 'fill', 'pick', 'set', 'look', 'ask', 'go', 'react', 'end', 'hold')   # these need no =>: they are checked by themselves, or there is nothing to check
 KEYS = {'enter', 'return', 'tab', 'esc', 'escape', 'space', 'backspace', 'delete', 'del', 'insert', 'home', 'end', 'pageup', 'pagedown', 'up', 'down', 'left', 'right', 'ctrl', 'control', 'alt', 'shift', 'win', 'cmd', 'command', 'option', 'super', 'meta', 'menu', 'apps',
         'printscreen', 'pause', 'capslock', 'numlock', 'scrolllock', 'plus', 'minus', 'comma', 'period'} | {f'f{i}' for i in range(1, 25)}
 SAME = {'return': 'enter', 'escape': 'esc', 'control': 'ctrl', 'del': 'delete', 'command': 'cmd', 'super': 'win', 'meta': 'win', 'page_up': 'pageup', 'page_down': 'pagedown', 'pgup': 'pageup', 'pgdn': 'pagedown', 'arrowup': 'up', 'arrowdown': 'down', 'arrowleft': 'left', 'arrowright': 'right'}
@@ -186,6 +185,7 @@ def read(line):
         words = [i for i in range(r.i, len(r.t)) if r.t[i][0] == 'word' and str(r.t[i][1]).lower() in ('on', 'off')]
         if not words: raise Unclear('set "box" on or off')
         r2 = Row([t for t in r.t[r.i:words[-1]] if t != ('sign', '=')]); o.on = target(r2); o.text = r.t[words[-1]][1].lower(); r.i = len(r.t)
+        if r2.peek(): raise Unclear('set takes one box on a line')
     elif do in ('key', 'hold'):
         while r.peek():
             if r.take('sign', ','): continue
@@ -214,9 +214,14 @@ def read(line):
         if not o.text: raise Unclear(f'{do} what?')
     elif do == 'look':
         if r.peek(): o.on = target(r)
-    elif do in ('go', 'wait', 'react', 'end'): o.text = r.rest(); r.i = len(r.t)
+    elif do in ('go', 'wait', 'react', 'end'):
+        o.text = r.rest(); r.i = len(r.t)
+        if do == 'wait' and (m := re.match(r'\d+', o.text)): o.amount = float(m[0])   # so many seconds it may take without a sign
+        if do == 'go' and o.text.strip(' .').lower() not in ('', 'on'): raise Unclear(f'no such order: {line[:40]}')   # a sentence may begin with Go as well
     if r.peek(): raise Unclear(f'what does "{r.rest()}" mean in {line[:60]}')
     if not o.must and do == 'wait': raise Unclear('wait for what? Behind => stands what has to be there')
+    if do == 'done' and not [m for m in o.must if m.kind != 'open']: raise Unclear('done needs => and behind it what proves the job')
+    if not o.must and do in (*CLICKS[:3], 'key', 'drag') or do == 'scroll' and o.text and not o.must: o.must = [Must('change')]   # nothing was announced: then at least something has to look different, or it got lost
     return o
 
 GUIDE = '''You control a computer for a person through a quick pair of hands. You get a job and what is on the screen. You answer with orders, one on each line, and with nothing else: no explanations, no numbers in front, no empty lines.
@@ -234,7 +239,7 @@ key ctrl+s               several in a row: key down down enter
 hold right 1.5           a key held down for so many seconds
 scroll down              also up, left, right, scroll down 5, or until something is in sight: scroll "name"
 drag 100,200 -> 300,250  also from "name" -> "name", and through more points: a line drawn by hand
-wait                     until what stands behind => is there
+wait                     until what stands behind => is there. wait 60 when it may take a minute without a sign
 look                     you get a picture of the window
 ask "question"           only when the person has to decide something the job leaves open
 done "answer"            the job is finished. The answer is for the person, in the language of the job
