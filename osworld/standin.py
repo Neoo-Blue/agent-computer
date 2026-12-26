@@ -3,7 +3,7 @@ tools) and the one of the old way (one sentence for an agent that may use pc).""
 import json, os, pathlib, socket, sys, threading
 def main():
     a = sys.argv[1:]; get = lambda n: a[a.index(n) + 1] if n in a else ''
-    s = socket.create_connection(('127.0.0.1', int(os.environ.get('FAR_PORT', '8766')))); s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1); lock = threading.Lock()
+    s = socket.create_connection((os.environ.get('FAR_HOST', '127.0.0.1'), int(os.environ.get('FAR_PORT', '8766')))); s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1); lock = threading.Lock()
     def say(d):
         with lock: s.sendall((json.dumps(d) + '\n').encode())
     if '--version' in a: print('2.1.358 (Claude Code)'); return
