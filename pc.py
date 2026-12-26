@@ -4347,6 +4347,7 @@ def ready_for(w):  # a window for saving looks first whether there is such a fol
         if not b or any('disabled' not in c['states'] for c in b): return
         nap(.03)
 WRITTEN = TMP / 'written.json'  # the files that pc save has written, and when: over these it may write again
+NO_PATH = set()  # programs whose window for saving takes no path in the field for the name
 def saved(app, path, over=''):  # the document goes into this file: the command for it, the entry in the list of kinds, the name, and what is asked after that. pc_save.py knows what each window wants
     import pc_save as V
     f = pathlib.Path(path).expanduser(); f = f if f.is_absolute() else pathlib.Path.cwd() / f; e = f.suffix[1:].lower(); own = load(WRITTEN, {}); was = f.stat() if f.exists() else None; lost = []; part = []; aside = []
@@ -4354,10 +4355,24 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
     if not f.parent.is_dir(): raise Fail(f'there is no folder {f.parent}. Nothing was done', 'NOT_THERE')
     if was and over != 'over' and own.get(str(f)) != was.st_mtime_ns: raise Fail(f'{f} is there already, {was.st_size:,} bytes from {time.strftime("%Y-%m-%d %H:%M", time.localtime(was.st_mtime))}. Nothing was done. To write over it: save {app} "{f}" over')
     new = lambda: f.is_file() and (x := f.stat()).st_size > 0 and (not was or x.st_mtime_ns != was.st_mtime_ns); w = window(app); top = lambda: next((v for v in matching(app, windows()) if not ONLY_TIPS.match(v['title'])), None) or window(app)  # LibreOffice's tip of the day comes up over the window for the name, and cannot be closed then
+    gtk4 = lambda v: not WIN and getattr(H.S, 'kit', lambda h: '')(v['hwnd']) == 'GTK'
     def kinds(v, c):  # the entries of a list. On Windows it is opened for that, and shut again
         if not WIN: return [x['name'] for x in E.entries(c['ref_id'])]
         try: chosen(v, c, '\u2400', '')
         except Fail as x: return str(x).partition('It has: ')[2].split(' | ') if 'It has: ' in str(x) else []
+    def led(v, c):  # GNOME Files, whose window for saving all programs get since GNOME 47, takes no path in the field for the name: a person goes to the folder first, by ctrl+l. The name goes in before that, for its field is shut as soon as the cursor leaves it. It is there when the bar with that second field shows something else than before: another folder, and a way back
+        typing(v['id'], f.name, c.get('name') or None); to = os.path.normpath(f.parent); first = controls(v); end = time.time() + 9; keyed = went = low = 0
+        bar = lambda cs: [(x['role'], x.get('name'), 'disabled' in (x.get('states') or [])) for x in cs if x['role'] in ('button', 'textfield') and x['bounds']['y'] < low]
+        while time.time() < end:
+            n = E.focused() or {}; there = n.get('role') == 'textfield' and n.get('name') != c.get('name')
+            if went and not there and (now := bar(controls(v))) != bar(first) and not any(x[0] == 'textfield' for x in now): return ''
+            if there and not went:
+                if n.get('value') == to: return ''
+                low = n['bounds']['y'] + n['bounds']['height']; E.act(n['ref_id'], 'set', to)
+                if (E.now(n['ref_id']) or {}).get('value') == to: H.press(v['hwnd'], 'return'); went = 1
+            elif not went and time.time() - keyed > 1: H.press(v['hwnd'], 'ctrl+l'); keyed = time.time()
+            nap(.03, True)
+        raise Fail(f'"{v["title"]}" takes only a name, and did not go to the folder {to}. Nothing was saved', sent=True)
     def named(v, cs, c):  # the kind first: many a list puts its own ending behind the name. What stands in the way of it, or ''
         for x in cs:
             if not V.list_of_kinds(x) or V.fits(x.get('value') or x.get('name'), e): continue
@@ -4370,14 +4385,20 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
             H.settle(.05, .6)
         if (x := V.only_writes(cs, c)) and x != e: return f'it writes only .{x}'
         d = V.folder_for(cs, c)
+        if short(v) in NO_PATH: return led(v, c)
         for _ in range(3):  # until it stands there: the window of KDE puts its own proposal back into the field once it has read the folder
             if d: typing(v['id'], str(f.parent), d['name']); H.settle(.03, .3)
             typing(v['id'], f.name if d else str(f), c.get('name') or None); H.settle(.03, .3); nap(.06)
             its = controls(v); now = V.field_for(its) or {}; at_ = d and V.folder_for(its, now)
-            if V.went_in(clean(now.get('value') or f), *map(clean, (f, f.name, f.stem))) and (not at_ or pathlib.Path(str(at_['value'])).expanduser() == f.parent): return ''
+            if V.went_in(clean(now.get('value') or f), *map(clean, (f, f.name, f.stem))) and (not at_ or pathlib.Path(str(at_['value'])).expanduser() == f.parent):
+                t = time.time()
+                while no_ := not d and gtk4(v) and V.refused(its):  # its button comes on a moment after the name
+                    if time.time() - t > .5: break
+                    nap(.04); its = controls(v)
+                no_ and NO_PATH.add(short(v)); return led(v, c) if no_ else ''
         raise Fail(f'the name does not stay in the field "{c.get("name")}" of "{v["title"]}": "{str(now.get("value"))[:80]}" stands there again. Nothing was saved', sent=True)
     def through(had, way, still=0):  # STILL: no window is on its way, 2: the command has changed nothing at all. from the window for the name to the file. '' when it is written, else why this command was not the right one
-        given = {}; page = None; t1 = time.time(); end = t1 + 25; begun = False; was_ = {}; seen_ = set()
+        given = {}; page = None; t1 = time.time(); end = t1 + 25; begun = False; was_ = {}; seen_ = set(); there_ = lambda cs: any(V.THERE.search(str(c.get('name') or '')) for c in cs)
         def whole(v):  # what is in this window, once it has come up entirely: read half drawn, it had a button to save and no field for a name yet. None: not yet
             try: cs = controls(v)
             except Fail: return None  # it has gone meanwhile
@@ -4396,7 +4417,7 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
                 if (way or still) and q[0] == 'name':
                     d = page = v['id']; way and still < 2 and aside.append((v['id'], V.bare(way[1].split(' > ')[-1])))
                 elif not way and not still or time.time() - t1 > (.8 if still > 1 else 4): return 'no window for a file came up'
-            if not d or v['id'] in given and time.time() - given[v['id']][0] < 1.5: nap(.04, True); continue
+            if not d or v['id'] in given and time.time() - given[v['id']][0] < 1.5 and not (gtk4(v) and not given[v['id']][2] and (cs := whole(v)) and there_(cs)): nap(.04, True); continue  # GTK 4 asks in the same window
             n = given.get(v['id'], (0, 0))[1]; cs = whole(v)
             if way and cs and page != v['id'] not in seen_ and (x := V.all_of(cs)): seen_.add(v['id']); part.append(x['name']); own_press('click', v, x, {}); H.settle(.03, .4)  # a chart is still selected, and that alone would be written: LibreOffice's PDF. Whoever wants that opens the window and chooses it
             q = V.asks(v['title'], cs, begun) if cs else ('wait', '')
@@ -4416,18 +4437,18 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
                         if WIN and v['id'] in had or not any(u['id'] == v['id'] for u in windows()): break
                         all_shut(v); H.press(v['hwnd'], 'escape'); H.settle(.05, .6)
                     return why
-                begun = True; gtk = not WIN and getattr(H.S, 'kit', lambda h: '')(v['hwnd']) == 'GTK'  # GTK 4 unfolds under the field what else is in that folder, and what the pointer happens to lie on is marked there: return would put that name before ours. Its button, pressed without the mouse, does not ask that list
+                begun = True; gtk = gtk4(v)  # GTK 4 unfolds under the field what else is in that folder, and what the pointer happens to lie on is marked there: return would put that name before ours. Its button, pressed without the mouse, does not ask that list
                 if page or gtk or V.folder_for(cs, q[1]):
                     v = top(); t2 = time.time()
                     while (go_ := V.asks(v['title'], controls(v), True))[0] not in ('press', 'over') and time.time() < t2 + 1.5: nap(.05)  # its button comes on a moment after the name
-                    if go_[0] == 'press': E.act(go_[1]['ref_id'], 'press') if gtk else own_press('click', v, go_[1], {})
+                    if go_[0] == 'press' or gtk and go_[0] == 'over' and (was or own.get(str(f))): E.act(go_[1]['ref_id'], 'press') if gtk else own_press('click', v, go_[1], {})
                     elif go_[0] != 'over': take('key', [v['id'], 'return'], 3)
                 else: take('key', [v['id'], 'return'], 3)
             elif q[0] == 'over' and not was and not own.get(str(f)): raise Fail(f'{app} asks: {v["title"]}: another file would be written over. Look at it', sent=True)
             else:
                 if q[0] == 'press' and q[2]: lost.append(q[2])
                 own_press('click', v, q[1], {})
-            given[v['id']] = time.time(), n + 1; H.settle(.05, .6)
+            given[v['id']] = time.time(), n + 1, there_(cs); H.settle(.05, .6)
             if begun: end = max(end, time.time() + 20)
         return 'it did not come to an end' if begun else 'its window asks for no name'
     def lies_open():  # the page for it, beside the document (Inkscape): a field with the place of a file of this kind in it, and a button to write it
