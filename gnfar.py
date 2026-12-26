@@ -1,33 +1,28 @@
-# far files in GNOME's Files, with a trace: what the reference says once the list has moved, and why a click is not made with the mouse
-import contextlib, io, os, pathlib, sys, time
+# what GNOME's Files names at the middle of a file, once its list has moved
+import contextlib, io, os, pathlib, random, sys, time
 sys.path.insert(0, '/src'); os.environ['PC_ALONE'] = '1'
 import pc; H = pc.H; E = pc.E; S = H.S
-LONG = 'Minutes of the meeting in March 2026.txt'
 def quiet(*a):
     f = io.StringIO()
     with contextlib.redirect_stdout(f):
         try: pc.main(list(a))
         except BaseException as x: print(type(x).__name__, str(x)[:200])
     return f.getvalue().replace('\n', ' / ')[:260]
-T0 = [time.time()]; TALK = [False]
-def say(*a):
-    if TALK[0]: print(f'      {time.time() - T0[0]:5.2f}', *a, file=sys.__stdout__, flush=True)
-def named(ref): return (E0(ref) or {}).get('name') if getattr(ref, 'element', None) is not None else None
-def bx(b): return tuple(int(b[k]) for k in ('x', 'y', 'width', 'height')) if isinstance(b, dict) and 'x' in b else None
-def brief(r): return (r.get('name'), bx(r.get('bounds')), r.get('states')) if isinstance(r, dict) and 'bounds' in r else bx(r) or (tuple(brief(x) for x in r) if isinstance(r, tuple) else r if isinstance(r, (int, float, str, bool, type(None))) else type(r).__name__)
-def told(name, f, show):
-    def g(*a, **k):
-        t = time.time()
-        try: r = f(*a, **k)
-        except BaseException as x: say(name, show(a, k), '->', type(x).__name__, str(x)[:90], f'{time.time() - t:.2f} s'); raise
-        say(name, show(a, k), '->', str(brief(r))[:200], f'{time.time() - t:.2f} s'); return r
-    return g
-E0 = E.now; n1 = lambda a, k: brief(a[1])
-E.act = told('act', E.act, lambda a, k: (named(a[0]), *a[1:])); E.where = told('where', E.where, lambda a, k: named(a[0])); E.now = told('now', E.now, lambda a, k: ''); E.hits = told('hits', E.hits, lambda a, k: (named(a[0]), *a[1:])); H.click = told('CLICK', H.click, lambda a, k: a[1:]); H.front = told('front', H.front, lambda a, k: a)
-for f, show in dict(itself=n1, whole=n1, rolled=n1, bring_in=n1, slid=lambda a, k: a[2:], in_reach=lambda a, k: a[2], off_edge=lambda a, k: (bx(a[0]), a[2]), cut_away=lambda a, k: (bx(a[0]), bx(a[1])), exact=lambda a, k: a[1:2]).items(): setattr(pc, f, told(f, getattr(pc, f), show))
-for r in range(2):
-    d = pathlib.Path('/tmp/gnfar') / f'far{time.time_ns() % 10 ** 7}'; (d / 'box').mkdir(parents=True); [(d / n).write_text(n) for n in (*(f'f{i:03}.txt' for i in range(300)), 'f777.txt.bak', LONG)]; W = d.name; quiet('open', str(d)); time.sleep(1.2); w = pc.window(W); h = w['hwnd']
-    for n in ('f250.txt', 'f007.txt', LONG, 'f120.txt', 'f299.txt', 'f004.txt', 'f777.txt.bak', 'f061.txt'):
-        TALK[0] = r == 0; T0[0] = time.time(); f = quiet('click', W, n); s = time.time() - T0[0]; TALK[0] = False; time.sleep(.3)
-        c = [x['name'] for x in E.tree(h, full=True) if x['role'] in ('cell', 'option', 'listitem') and 'selected' in x['states']]; quiet('key', W, 'ctrl+c'); q = quiet('clip'); print('ok ' if n in q and q.count('.txt') == 1 + n.endswith('.bak') * 0 else 'BAD', n, f'{s:.2f} s', c, '|', q[-60:], '|', f[:140], flush=True)
-    quiet('close', W)
+def of(e):
+    if not e: return None
+    r = S.ask([(*e, S.ACC, 'GetRole', '', ()), S.get(e, S.ACC, 'Name'), S.lies(e), S.get(e, S.ACC, 'Parent')], 1); return f'{e[1][-12:]} role {r[0] and r[0][0]} {str(r[1] and r[1][0])[:16]!r} raw {r[2] and tuple(r[2][0])} box {S.box(e)} parent asked {str(r[3] and r[3][0][1])[-8:]} remembered {str(S.parent(e) and S.parent(e)[1])[-8:]}'
+def chain(e, n=4):
+    out = []
+    while e and len(out) < n: out.append(of(e)); e = S.parent(e)
+    return out
+d = pathlib.Path('/tmp/gnfar') / 'far'; (d / 'box').mkdir(parents=True); [(d / n).write_text(n) for n in (f'f{i:03}.txt' for i in range(300))]; quiet('open', str(d)); time.sleep(1.2); w = pc.window('far'); h = w['hwnd']; o = w['bounds']; print('window', o, 'shift', S.shift(h), 'kit', S.kit(h))
+bar = max((c for c in E.tree(h, full=True) if c['role'] == 'scrollbar' and c.get('ref_id')), key=lambda c: c['bounds']['height']); most = float(bar.get('most') or 0); random.seed(5); bad = 0
+for k in range(14):
+    v = random.choice((0, .06, .12, .19, .25, .4, .5, .75, .9, .95)) * most; E.act(bar['ref_id'], 'set', repr(float(round(v))))
+    for wait in (.1, .4, 1.0):
+        time.sleep(wait); files = [c for c in E.tree(h, full=True) if str(c.get('name')).startswith('f') and c.get('ref_id') and 'offscreen' not in c['states'] and c['role'] in (*pc.ROWS, 'cell') and c['bounds']['y'] > o['y'] + 60 and c['bounds']['y'] + c['bounds']['height'] < o['y'] + o['height'] - 10]
+        said = [(c, E.hits(c['ref_id'], int(c['bounds']['x'] + c['bounds']['width'] / 2), int(c['bounds']['y'] + c['bounds']['height'] / 2))) for c in files]; wrong = [c for c, r in said if r is False]
+        print(f'at {v:.0f} after {wait} s: {len(files)} files, hits', *(f'{x}:{sum(r is x for _, r in said)}' for x in (True, None, False)), flush=True)
+        if wrong and bad < 5:
+            bad += 1; c = wrong[0]; b = c['bounds']; x, y = int(b['x'] + b['width'] / 2), int(b['y'] + b['height'] / 2); print('   file', c['name'], b, 'point', (x, y), of(c['ref_id'].element)); print('   named', *chain(S.at(x, y, h)), sep='\n      ')
+quiet('close', 'far')
