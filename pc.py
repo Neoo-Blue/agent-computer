@@ -4361,15 +4361,16 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
         try: chosen(v, c, '\u2400', '')
         except Fail as x: return str(x).partition('It has: ')[2].split(' | ') if 'It has: ' in str(x) else []
     def led(v, c):  # GNOME Files, whose window for saving all programs get since GNOME 47, takes no path in the field for the name: a person goes to the folder first, by ctrl+l. The name goes in before that, for its field is shut as soon as the cursor leaves it. It is there when the bar with that second field shows something else than before: another folder, and a way back
-        typing(v['id'], f.name, c.get('name') or None); to = os.path.normpath(f.parent); first = controls(v); end = time.time() + 9; keyed = went = low = 0
+        typing(v['id'], f.name, c.get('name') or None); to = os.path.normpath(f.parent); first = controls(v); end = time.time() + 9; keyed = put_ = went = low = 0
         bar = lambda cs: [(x['role'], x.get('name'), 'disabled' in (x.get('states') or [])) for x in cs if x['role'] in ('button', 'textfield') and x['bounds']['y'] < low]
         while time.time() < end:
             n = E.focused() or {}; there = n.get('role') == 'textfield' and n.get('name') != c.get('name')
             if went and not there and (now := bar(controls(v))) != bar(first) and not any(x[0] == 'textfield' for x in now): return ''
             if there and not went:
-                if n.get('value') == to: return ''
-                low = n['bounds']['y'] + n['bounds']['height']; E.act(n['ref_id'], 'set', to)
-                if (E.now(n['ref_id']) or {}).get('value') == to: H.press(v['hwnd'], 'return'); went = 1
+                low = n['bounds']['y'] + n['bounds']['height']
+                if n.get('value') != to: E.act(n['ref_id'], 'set', to); put_ = 1
+                elif put_: H.press(v['hwnd'], 'return'); went = 1
+                else: return ''  # it shows that folder already
             elif not went and time.time() - keyed > 1: H.press(v['hwnd'], 'ctrl+l'); keyed = time.time()
             nap(.03, True)
         raise Fail(f'"{v["title"]}" takes only a name, and did not go to the folder {to}. Nothing was saved', sent=True)

@@ -106,7 +106,7 @@ def asks(title, items, named):
     first = lambda rx: next((c for s, c in able if re.fullmatch(rx, s)), None); f = field_for(items, title)
     if named and (b := first(OVER if THERE.search(said) else INSTEAD)): return 'over', b  # GNOME Files writes Replace on its button as soon as a name is there already, and asks only after that
     if named and (b := first(MEANT)): return 'press', b, said
-    if f and not named and any(s in GOES for s, _ in able + [(bare(c.get('name')), c) for c in items if c['role'] == 'button']): return 'name', f
+    if f and not named and any(s in GOES or re.fullmatch(INSTEAD, s) for s, _ in able + [(bare(c.get('name')), c) for c in items if c['role'] == 'button']): return 'name', f
     main = next((c for g in GOES for s, c in able if s == g and not re.search(r'\.\.\.|\u2026', c['name'])), None)  # "Save..." with its dots leads to one more window: Audacity's tags have that beside the OK
     if not named and main and re.match(SAVES, bare(main['name'])): return 'wait', said  # it would go into a file of the name that the program thinks of
     if LESS.search(said) and (b := main or first('yes|ja|oui|s\xed|\u662f')): return 'press', b, said
