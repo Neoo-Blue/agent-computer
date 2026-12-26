@@ -1335,7 +1335,7 @@ def ripe(h):  # is the button switched on that the return key presses in this wi
     if f and f[0] and (st := ask([(*f[0], ACC, 'GetState', '', ())], .3)[0]) and bits(st[0]) >> MULTILINE & 1: return None
     return next((bool(s >> SENSITIVE & 1) for _, role, s, _ in inwards(h, 6, HOLDS) if role == 43 and s >> DEFAULT & 1), None)
 def for_name():  # the field for a name in the window through which all programs save since GNOME 47, that of GNOME's Files: it takes no path. The one for a path lies above the files, this one below them
-    e, h = focused(); s = e and win(h); b = s and s.app == 'nautilus' and s.kind == 'dialog' and in_line() and box(e, shift(h)); return e if b and b[1] > s.y + s.h / 2 else None
+    e, h = focused(); s = e and win(h); b = s and s.app == 'nautilus' and s.kind == 'dialog' and in_line() and box(e, shift(h)); return e if b and b[1] > s.y + s.t / 2 else None
 def to_files(h):  # GTK 2's window for opening begins with what was used last: no path can be typed there, and the cursor is among the places. From the other one of its two lists, the files, a / leads back
     if kit(h) != 'GAIL' or getattr(win(h), 'kind', '') != 'dialog': return False
     t = [e for e, role, s, split in inwards(h, 11, HOLDS | {49, 53}) if role == 55 and split and s >> SHOWING & 1]; return len(t) == 2 and act(t[1], 'focus')

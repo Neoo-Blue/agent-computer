@@ -391,9 +391,12 @@ def opened(of=None, to=None):  # everything as it was before. OF: only what was 
         SHUT.pop(g, None); LOOKED[0] = None; taken(g, .1); back()
 SLOW = ('java', 'sun-awt')  # these look up a typed sign later, when the next one may already lie in its place
 def insert(h, text):  # straight into an ordinary text field: only Windows has such. Here a whole path to save under, where the field takes only a name: to its folder first, then the name alone. On a Mac through the little window that cmd+shift+g opens: typed, the first "/" opens that window and the next signs are lost; pasted or set, the folder stays the old one
-    e = re.match(r'[~/].*/.', text) and '\n' not in text and hasattr(S, 'for_name') and S.for_name(); folder, name = os.path.split(os.path.expanduser(text)); g = [None, 0]
-    if not e: return None
+    path = re.match(r'[~/].*/.', text) and '\n' not in text; e = path and hasattr(S, 'for_name') and S.for_name(); opens = MAC and path and not e and S.opening(h) is not None; whole = os.path.expanduser(text); folder, name = os.path.split(whole.rstrip('/')); g = [None, 0]
+    if not e and not opens: return None
     if not os.path.isdir(folder): raise Fail(f'nothing was typed: there is no folder {folder}')
+    if opens:
+        if not os.path.exists(whole): raise Fail(f'nothing was typed: there is no "{name}" in {folder}')
+        folder = whole  # the window for opening takes all of it the same way, and chooses the file
     def soon(f, secs):
         end = time.monotonic() + secs
         while not (r := f()) and time.monotonic() < end: time.sleep(.03)
@@ -416,10 +419,13 @@ def insert(h, text):  # straight into an ordinary text field: only Windows has s
     def there(k): soon(lambda: not stuck(g[1]), 8); press(g[1], k)  # it looks through the disk while the folder is written, and a slow Mac has no answer in that time
     for _ in range(3):  # Preview loses it for a moment after the kind of file was chosen
         press(h, 'cmd+shift+g')
-        if soon(came, 1.2) or S.for_name() != e: break
+        if soon(came, 1.2) or not opens and S.for_name() != e: break
     if not soon(came, 2): raise Fail('nothing was typed: the window that asks for a folder has not come up', sent=True)
     if S.text(g[0]) != folder and not (S.act(g[0], 'set', folder) and soon(lambda: S.text(g[0]) == folder, .5)): there('cmd+a'); paste(g[1], folder, lambda: S.text(g[0]) == folder); time.sleep(.2)  # it opens with the last folder in it. Pasted over the same one, it had arrived at once by all signs, the old clipboard came back, and that was what got pasted
     there('return')
+    if opens:
+        if not soon(lambda: not S.there(g[1]) and S.opening(h, name), 4): raise Fail(f'it did not go to {whole}: look where it stands', sent=True)
+        return True
     if not soon(lambda: not S.there(g[1]) and S.saves_in(e, folder), 4): raise Fail(f'it did not go to the folder {folder}: look where it stands', sent=True)
     if not S.act(e, 'set', name) or not soon(lambda: S.text(e) in (name, os.path.splitext(name)[0]), 1): raise Fail(f'it went to the folder {folder}, but did not take the name', sent=True)
     return True

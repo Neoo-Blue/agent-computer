@@ -52,7 +52,7 @@ check('a hint that the desktop takes for a menu is a hint', (E.popups(7), E.hint
 
 S.NAME, S.SENT, S.KNOWN, S.code, S.leave = 'mac', [0], [], lambda n: None, lambda: None
 import pc_hands_else as HE, time  # a whole path in the window for saving of a Mac
-HE.MAC, HE.S, keys, at, text = True, S, [], ['name', 1], {'name': 'photo', 'folder': '/old'}; HE.stuck = lambda h: False; HE.time = types.SimpleNamespace(monotonic=lambda: time.monotonic() * 60, sleep=lambda s: time.sleep(s / 60), time=time.time)
+S.opening = lambda h, name='': None; HE.MAC, HE.S, keys, at, text = True, S, [], ['name', 1], {'name': 'photo', 'folder': '/old'}; HE.stuck = lambda h: False; HE.time = types.SimpleNamespace(monotonic=lambda: time.monotonic() * 60, sleep=lambda s: time.sleep(s / 60), time=time.time)
 S.win = lambda h: types.SimpleNamespace(kind=h); told = []; S.write = lambda t, *a: told.append(t); HE.is_front = lambda h: True; HE.locked = lambda: False; HE.shut = lambda *a: None; HE.loose = lambda: []; HE.send = lambda *a: None
 def in_line(): told.append('?'); r = said.pop(0); return r
 def typed(h, text, *a): told.clear(); said[:] = a; HE.signs(h, text); return ''.join(told)
@@ -74,6 +74,10 @@ def press(h, k):
     if k == 'return': at[:] = 'name', 1
 HE.press = press; HE.paste = lambda *a: keys.append('pasted'); S.for_name = lambda: at[0] if at[0] == 'name' else None; S.focused = lambda: tuple(at); S.text = lambda e: text[e]; S.act = lambda e, what, v: text.update({e: v}) or True; S.there = lambda h: h == at[1]; S.saves_in = lambda e, folder: text['folder'] == folder
 d = tempfile.gettempdir(); r = HE.insert(1, d + '/new.png'); check('the way to a folder: a shortcut that got lost is pressed again, and the path is set, not pasted', (r, keys, text) == (True, ['cmd+shift+g', 'cmd+shift+g', 'return'], {'name': 'new.png', 'folder': d}), str((r, keys, text)))
+f_ = pathlib.Path(d) / 'pc to open.txt'; f_.write_text('x'); keys.clear(); at[:] = 'list', 1; had_ = S.for_name; S.for_name = lambda: None; S.opening = lambda h, name='': bool(name) and at[0] != 'folder' and text['folder'] == str(f_) and name == f_.name; r = HE.insert(1, str(f_)); f_.unlink()
+try: no = HE.insert(1, str(f_))
+except HE.Fail as e: no = str(e)
+check('the same in the window for opening, with the file behind the folder. One that is not there is told', (r, keys, text['folder']) == (True, ['cmd+shift+g', 'cmd+shift+g', 'return'], str(f_)) and 'there is no "pc to open.txt"' in str(no), str((r, keys, text, no))); S.for_name = had_; S.opening = lambda h, name='': None
 
 class Files:  # the window of GNOME's Files, as programs save through it: its field for the name takes no path, and is shut as soon as the cursor leaves it
     at, folder, name, path, keys = 'name', '/old', 'proposed.txt', None, []
