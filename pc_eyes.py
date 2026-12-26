@@ -1217,7 +1217,7 @@ def find(hwnd, name, secs=2.0, most=12, by='Name'):
     if r is None: q = name.lower(); return [{**n, 'up': None, 'depth': 0} for n in tree(h) if n['ref_id'] and (n['name' if by == 'Name' else 'aid'] or '').lower() == q][:most]  # taken out of the tree they stand alone
     return _remember(f'find {h}', h, *r)
 def kind(hwnd, number=50000, secs=1.0, most=80):
-    """The controls of one kind in a window, by the number that UI Automation has for it (50000: a button), without reading the rest of the window."""
+    """The controls of one kind in a window, by the number that UI Automation has for it (50000: a button, 50030: a document), without reading the rest of the window."""
     h = _handle(hwnd); app = _program(_pid(h)).lower()
     def work(w):
         w.client(secs)
@@ -1229,7 +1229,7 @@ def kind(hwnd, number=50000, secs=1.0, most=80):
     except Eyes as e:
         if e.code not in ('ACTION_FAILED', 'TIMEOUT'): raise
         r = None
-    return [n for n in tree(h) if n['role'] == 'button'] if r is None or r is LEFT else _remember(f'kind {h}', h, *r)
+    return [n for n in tree(h) if n['role'] == ('document' if number == 50030 else 'button')] if r is None or r is LEFT else _remember(f'kind {h}', h, *r)
 def where(ref_id, secs=1.0):
     """Where a control is now."""
     if isinstance(ref_id, _Row): ref_id.check(); return ref_id.box()

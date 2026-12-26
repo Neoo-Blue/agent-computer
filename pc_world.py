@@ -217,6 +217,10 @@ class World(Asks):
         if t is not None: return of(t.ref) or t.value or t.name
         end = time.perf_counter() + 5; z = s.P.unit(s.raw[w.id])
         while True:   # a field of one line is no document. As long as there is nothing else a page may still be on its way
+            try: pages = [q for n in s.E.kind(s.raw[w.id]['hwnd'], 50030) if (q := s.told(n, w))]
+            except (s.E.Eyes, s.P.Fail): pages = []
+            for q in sorted(pages, key=lambda q: -q.box[2] * q.box[3])[:2]:   # asked for alone: a page may take seconds to tell all that is on it
+                if (v := of(q.ref)) and len(v.strip()) > 40: return v
             there = s.things(w); all_ = sorted((q for q in there if q.role == 'document' or q.role == 'field' and q.box[3] > 80 * z), key=lambda q: -q.box[2] * q.box[3])
             for q in all_:
                 if (v := of(q.ref)) and len(v.strip()) > 1: return v
