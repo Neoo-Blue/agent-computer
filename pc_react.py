@@ -27,6 +27,9 @@ def times(a, b):
     n = max((len(v) for v in (a, b) if isinstance(v, (str, list, tuple))), default=0)
     if n and n * max((v for v in (a, b) if isinstance(v, int)), default=0) > LARGE: raise Halt('something has grown beyond all measure')
     return small(a * b)
+def power(a, b):
+    if isinstance(b, (int, float)) and abs(b) > 64: raise Halt('something has grown beyond all measure')
+    return small(a ** b)
 def few(*a):
     r = range(*a)
     if len(r) > LARGE: raise Halt(f'more than {LARGE} rounds in one picture')
@@ -39,16 +42,17 @@ class Bounded(ast.NodeTransformer):
     def call(s, name, at, *a): return ast.copy_location(ast.Call(ast.copy_location(ast.Name(name, ast.Load()), at), list(a), []), at)
     def counted(s, n): s.generic_visit(n); n.iter = s.call('_counted', n.iter, n.iter); return n
     visit_For = visit_comprehension = counted
-    def visit_BinOp(s, n): s.generic_visit(n); return s.call('_times' if isinstance(n.op, ast.Mult) else '_rest', n, n.left, n.right) if isinstance(n.op, (ast.Mult, ast.Mod)) else n
+    OF = {ast.Mult: '_times', ast.Mod: '_rest', ast.Pow: '_power'}
+    def visit_BinOp(s, n): s.generic_visit(n); return s.call(s.OF[type(n.op)], n, n.left, n.right) if type(n.op) in s.OF else n
     def visit_AugAssign(s, n):   # a *= b as a = a * b
         s.generic_visit(n)
-        if not isinstance(n.op, (ast.Mult, ast.Mod)): return n
-        old = copy.deepcopy(n.target); old.ctx = ast.Load(); return ast.copy_location(ast.Assign([n.target], s.call('_times' if isinstance(n.op, ast.Mult) else '_rest', n, old, n.value)), n)
+        if type(n.op) not in s.OF: return n
+        old = copy.deepcopy(n.target); old.ctx = ast.Load(); return ast.copy_location(ast.Assign([n.target], s.call(s.OF[type(n.op)], n, old, n.value)), n)
     def visit_While(s, n):
         s.generic_visit(n); at = dict(lineno=n.lineno, col_offset=n.col_offset, end_lineno=n.lineno, end_col_offset=n.col_offset)
         stop = ast.If(ast.UnaryOp(ast.Not(), n.test, **at), [ast.Break(**at)], [], **at)
         return ast.For(ast.Name('round_', ast.Store(), **at), s.call('_counted', n.test, s.call('_rounds', n.test)), [stop, *n.body], n.orelse, **at)
-PLAIN = dict(_rounds=lambda: iter(int, 1), _counted=None, _times=times, _rest=rest, set=set, dict=dict, tuple=tuple, abs=abs, min=min, max=max, len=len, int=int, float=float, round=round, sorted=sorted, sum=sum, range=few, any=any, all=all, str=str, bool=bool, enumerate=enumerate, zip=zip, list=list, reversed=reversed, next=next, map=map, filter=filter, divmod=divmod,
+PLAIN = dict(_rounds=lambda: iter(int, 1), _counted=None, _times=times, _rest=rest, _power=power, set=set, dict=dict, tuple=tuple, abs=abs, min=min, max=max, len=len, int=int, float=float, round=round, sorted=sorted, sum=sum, range=few, any=any, all=all, str=str, bool=bool, enumerate=enumerate, zip=zip, list=list, reversed=reversed, next=next, map=map, filter=filter, divmod=divmod,
              sqrt=lambda v: math.sqrt(max(v, 0)), sin=math.sin, cos=math.cos, tan=math.tan, atan=math.atan, atan2=math.atan2, hypot=math.hypot, floor=math.floor, ceil=math.ceil, exp=math.exp, pi=math.pi, None_=None)
 
 def parts(text):
@@ -85,14 +89,13 @@ class Program:
             if isinstance(n, ast.keyword) and n.arg == 'key' and isinstance(n.value, ast.Attribute) and n.value.attr in ('get', 'index', 'count'): calls.add(id(n.value)); continue   # the smallest by a table
             given = n.value if isinstance(n, ast.keyword) and n.arg == 'key' else n.args[0] if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ('map', 'filter') and n.args else None
             if isinstance(n, ast.keyword) and n.arg is None or given is not None and not (isinstance(given, ast.Lambda) or isinstance(given, ast.Name) and given.id in s.offered): raise Unclear(f'{where}what sorts, and what map and filter use, is a lambda that stands right there')   # nothing can call itself: in C that has no end but the end of the process
-            if isinstance(n, ast.AugAssign) and isinstance(n.op, ast.Pow): raise Unclear(f'{where}**= is not allowed')
+
             if not isinstance(n, NODES): raise Unclear(f'{where}{type(n).__name__.lower()} is not allowed')
             if isinstance(n, ast.Name) and n.id.startswith('_'): raise Unclear(f'{where}no names with _')
 
             if isinstance(n, ast.Attribute) and id(n) in calls and n.attr in DOES: continue
             if isinstance(n, ast.Attribute) and (n.attr not in HAS or not isinstance(n.ctx, ast.Load)): raise Unclear(f'{where}things have no .{n.attr}, only ' + ', '.join(sorted(HAS)))
             if isinstance(n, ast.Call) and not (isinstance(n.func, ast.Name) and n.func.id in s.offered or isinstance(n.func, ast.Attribute) and n.func.attr in DOES): raise Unclear(f'{where}there is no {ast.unparse(n.func)}()')
-            if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Pow) and not (isinstance(n.right, ast.Constant) and isinstance(n.right.value, (int, float)) and abs(n.right.value) <= (20 if isinstance(n.left, ast.Constant) and isinstance(n.left.value, int) and abs(n.left.value) <= 10 else 4)): raise Unclear(f'{where}** only with a number up to 4 behind it')
             if isinstance(n, ast.Constant) and isinstance(n.value, (bytes, complex)): raise Unclear(f'{where}only numbers and texts')
             if isinstance(n, ast.FormattedValue) and n.format_spec and any(isinstance(x, ast.FormattedValue) or isinstance(x, ast.Constant) and re.search(r'\d{3}', str(x.value)) for x in ast.walk(n.format_spec)): raise Unclear(f'{where}no such formats')
         s.own |= {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
