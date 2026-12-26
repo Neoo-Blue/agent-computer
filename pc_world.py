@@ -233,12 +233,15 @@ class World(Asks):
         if w is None: return 0
         p = s.shot(w, 2); k = s.pics.get(w.id)
         if p is None: return k['n'] if k else 0
-        if not k or k['pic'].shape != p.shape: s.pics[w.id] = dict(pic=p, heat=np.zeros((p.shape[0] // 8, p.shape[1] // 8), np.float32), n=(k or dict(n=0))['n'] + 1); return s.pics[w.id]['n']
-        c = s.squares(k['pic'], p, 2); k['pic'] = p; hot = k['heat'] > 2.2; k['heat'] *= .85; new = c & ~(k['heat'] > 2.2); k['heat'][c] += 1; k['n'] += bool(new.any() or (hot & ~(k['heat'] > 2.2)).any()); return k['n']   # what has moved all the time and stands still now is news as well: a counter that has come to its end
+        if not k or k['pic'].shape != p.shape: s.pics[w.id] = dict(pic=p, heat=np.zeros((p.shape[0] // 8, p.shape[1] // 8), np.float32), life=0, n=(k or dict(n=0))['n'] + 1); return s.pics[w.id]['n']
+        c = s.squares(k['pic'], p, 2); k['pic'] = p; k['life'] = k['life'] * .9 + bool(c.any()); hot = k['heat'] > 2.2; k['heat'] *= .85; new = c & ~(k['heat'] > 2.2); k['heat'][c] += 1; k['n'] += bool(new.any() or (hot & ~(k['heat'] > 2.2)).any()); return k['n']   # what has moved all the time and stands still now is news as well: a counter that has come to its end
     def sight(s, w): k = s.pics.get(w.id) if w else None; return k and k['pic']   # how it looked when it was last marked
     def another(s, w, was):
         """Is most of what is to be seen another picture than WAS, another page or another screen of a game? What never stands still does not count."""
         k = s.pics.get(w.id); c = s.squares(was, k['pic'], 2) if k else False; return c is None or c is not False and float((c & ~(k['heat'] > 2.2)).mean()) > .5   # None: it has another size now
+    def moves(s, w):
+        """Is there life in it: something that never stands still, or something that wanders, now here, now there? Also a moment after it has come to rest: many a game stops when a life is lost. A clock is none."""
+        k = s.pics.get(w.id) if w else None; return bool(k) and k['life'] > 4
     def settled(s, w):
         r = s.raw.get(w.id) if w else None
         return not r or not s.H.hung(r['hwnd']) and not s.H.please_wait() and (s.load.get(r['id'], 0) < .35 or time.perf_counter() - s.work.get(r['id'], 1e9) > 6)   # one that never rests, a film or a game, is not waited for
@@ -553,12 +556,14 @@ class World(Asks):
         s.H.drag(h, at, steps=max(2, 40 // len(at)))
     @failed
     def open(s, what):
-        if os.path.isfile(os.path.expandvars(os.path.expanduser(what))): s.may_run(what)
+        there = lambda f: os.path.exists(os.path.expandvars(os.path.expanduser(f))); m = None if there(what) else re.fullmatch(r"""([^/\\:"']+?)\s+(["']?)((?:~?/|[A-Za-z]:[\\/]).+?)\2""", what); a = [m[1], m[3]] if m else [what]   # "painter /home/me/cat.png": a program and its file in one
+        if re.match(r'~?/|[A-Za-z]:[\\/]', what) and not there(what): raise Wrong(f'there is no file or folder {what}')   # else it was looked for among the programs
+        if os.path.isfile(os.path.expandvars(os.path.expanduser(a[-1]))): s.may_run(a[-1])
         was = s.P.PLAYING[0]; s.P.PLAYING[0] = True   # the window is enough: what the next order needs is waited for there
         try:
             if re.match(r'https?://[^/]', what, re.I): s.P.within(what); s.P.started([s.go, what] if s.go else [what], {w['id'] for w in s.P.windows()})   # an address always opens anew: that a page of the same site lies open somewhere, as pc looks for it otherwise, does not make it the one that is meant
-            else: s.P.opened([what])
-            s.used.add((s.P.OPENED.get(what) or {}).get('id'))   # also one that was there before: now it is meant
+            else: s.P.opened(a)
+            s.used.add((s.P.OPENED.get(a[0]) or {}).get('id'))   # also one that was there before: now it is meant
         finally: s.P.PLAYING[0] = was
     def let_go(s, end=True):
         s.due.clear(); s.play = {}
@@ -609,7 +614,7 @@ class World(Asks):
                 k = s.key(k); s.due.pop(k, None); s.hits += 1
                 if k not in s.H.DOWN:
                     if k.startswith('mouse'): raise R.Halt('click(x, y) is there for the mouse')
-                    if no := s.leaves([*s.H.DOWN, k]): raise R.Halt(no)
+                    if no := s.leaves([*s.H.DOWN, k]): no in calm or say(f'{k} was left out: {no}'); calm[no] = 1; return   # no game is lost over one key
                     now = time.perf_counter(); named = {'return': 'enter'}.get(k, k)
                     if named.split('+')[-1] in ('enter', 'space', 'delete') and now - calm.get(k, -9) > 2:   # where the cursor is changes slowly
                         if no := s.alone(w, s.by_key(named, w, lambda: s.things(w), 0)): raise R.Halt(f'{named} would press "{no[:60]}"{SAYS}')

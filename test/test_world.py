@@ -97,6 +97,13 @@ def count(w, level=2): p = np.full((150, 200, 3), 240, np.uint8); p[40:56, 40:12
 w = world(pics={}, shot=count); marks = []
 for i in range(40): at[0] = i; marks.append(w.mark(page))
 check('what moves all the time is no news, and that it stands still at last is', marks[8] == marks[19] < marks[39] == marks[34], str(marks))
+def wander(w, level=2): i = min(at[0], 16); x, y = 8 + i * 11 % 170, 16 + i * 8 % 110; p = np.full((150, 200, 3), 20, np.uint8); p[y:y + 8, x:x + 8] = (250, 30, 30); return p
+def tick(w, level=2): p = np.full((150, 200, 3), 20, np.uint8); p[8:24, 8:40] = at[0] // 3 * 60 % 240; return p
+def life(shot):
+    w = world(pics={}, shot=shot); out = []
+    for i in range(40): at[0] = i; w.mark(page); out.append(w.moves(page))
+    return out
+a, b = life(wander), life(tick); check('a figure that wanders is life, here and there and never long in one place, and for a moment after it has stopped too. A clock is none', not a[1] and a[8] and a[16] and a[20] and not a[39] and not any(b), f'{a} {b}')
 
 # 19. A word in a longer line is pressed where it stands, and not in the middle of the line. Pieces of a page that stand close together, and a line that was read off the picture
 did.clear(); nodes = [leaf('statictext', 'Reply', 100, 300, 34), leaf('statictext', 'Share', 146, 300, 36), leaf('statictext', 'Report', 194, 300, 40)]
@@ -191,6 +198,11 @@ import os; was9 = sys.modules.get('winreg'); sys.modules['winreg'] = Registry; w
 for say9, want in (('Open http://a.example/ in Microsoft Edge and ask for a place', 'msedge.exe'), ('Use Firefox to look up on https://a.example how high it is', 'firefox.exe'), ('\u7528 Edge \u6253\u5f00 https://a.example', 'msedge.exe'), ('Look up on https://a.example how high it is', None), ('Do not use Chrome. Look it up on https://a.example', None), ('In Word write about the edge of the wood', None), ('Open the edge of the picture', None)): os.name == 'nt' and check(f'the browser that is wanted: {say9[:44]}', (g9 := w.browser(say9)) == (want and 'C:\\P\\' + want), g9)
 sys.modules['winreg'] = was9; [did.clear(), setattr(w, 'P', N(PLAYING=[0], OPENED={}, within=lambda a: None, windows=lambda: [], started=lambda a, had: did.append(a)))]; w.used = set()
 for go9 in (None, 'C:\\P\\msedge.exe'): w.go = go9; w.open('https://a.example/')
+was9 = did[:]; did.clear(); w.P = N(Fail=Fail, PLAYING=[0], OPENED={}, opened=lambda a: did.append(a)); w.E = N(Eyes=Fail); room9 = str(pathlib.Path(__file__).resolve().parent); [w.open(x) for x in ('gimp "/tmp/a b.png"', 'Some Program C:\\x\\b.png', 'Firefox', room9)]
+check('a program and its file in one order', did == [['gimp', '/tmp/a b.png'], ['Some Program', 'C:\\x\\b.png'], ['Firefox'], [room9]], did); how9 = ''
+try: w.open('/no/such/letter.txt')
+except T.Wrong as e: how9 = str(e)
+check('a file that is not there is said to be missing, and not looked for among the programs', how9 == 'there is no file or folder /no/such/letter.txt', how9); did[:] = was9
 check('and every address of the job is opened in it', did == [['https://a.example/'], ['C:\\P\\msedge.exe', 'https://a.example/']], did)
 
 # fill for a list, as a person says it as well: nothing can be typed there, and three seconds went by until that was clear
@@ -224,6 +236,7 @@ down7 = []; H = N(U=N(IsWindowEnabled=lambda h: True), front=lambda h: None, lis
 H.hold_down = lambda h, *ks: [(H.DOWN.__setitem__(k, 1), down7.append(k)) for k in ks if k not in H.DOWN]; H.let_go = lambda *ks, of=None: [H.DOWN.pop(k, None) for k in ks or list(H.DOWN)]
 w = world(P=N(Fail=Fail), H=H, E=N(Eyes=Fail), person=lambda: None, due={}, play={}, reel=N(saw=lambda *a: None, did=lambda k: None), shot=lambda w, n: np.zeros((300, 400, 3), np.uint8)); eyes7 = N(blobs=None, moving=None, at=None); end7 = time.perf_counter() + .6; up7 = 0
 while time.perf_counter() < end7: w.frame(page, None); w.words(page, eyes7, print)['press']('up'); up7 += not H.DOWN; time.sleep(.012)
+said7 = []; k7 = w.words(page, N(blobs=None, moving=None, at=None), said7.append); H.DOWN.clear(); k7['hold']('up'); k7['hold']('alt'); k7['press']('alt'); check('a key that would leave the window is left out and told once, and the program goes on', list(H.DOWN) == ['up'] and len(said7) == 1 and said7[0].startswith('alt was left out'), (H.DOWN, said7))
 check('a key that a small program presses in every picture goes up in between, and is pressed again', len(down7) >= 4 and up7 >= 4, f'{len(down7)} times down in .6 s, in {up7} pictures up')
 
 # A field for a password that tells no name, with the word beside it: what goes in there by that word was typed on any website, and nobody was asked
