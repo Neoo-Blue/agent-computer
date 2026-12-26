@@ -1,7 +1,10 @@
-sw_vers -productVersion; mkdir -p ~/.pc bin; echo no > ~/.pc/library-auto; ln -sf "$PC" bin/pc; export PATH=$PWD/bin:$PATH
-case $PART in
-list*) perl -e 'alarm 400; exec @ARGV' python -u dragl.py 2>&1 | cut -c1-900; perl -e 'alarm 300; exec @ARGV' python -u finder10.py 2>&1 | grep -v "inside\|^   *[a-z]* AX" | cut -c1-500;;
-head*) perl -e 'alarm 300; exec @ARGV' python -u header.py 2>&1 | cut -c1-1800;;
-copy) perl -e 'alarm 700; exec @ARGV' python -u copydrag.py 2>&1 | cut -c1-900;;
-settings) perl -e 'alarm 700; exec @ARGV' python -u macmix.py settings 2>&1 | cut -c1-1200;;
-esac
+lim() { perl -e 'alarm shift; exec @ARGV' "$@"; echo "   exit $?, second $SECONDS"; }
+one() { n=$1; s=$2; shift 2; t=$SECONDS; perl -e 'alarm shift; exec @ARGV' $s python -u "$@" test/$n.py > log.txt 2>&1; c=$?; echo "== $n: exit $c, $((SECONDS - t)) s: $(grep -c '^ok' log.txt) ok, $(grep -c '^BAD' log.txt) bad; $(tail -1 log.txt | cut -c1-200)"; grep '^BAD' log.txt | cut -c1-500; [ $c != 0 ] && tail -12 log.txt | grep -v '^BAD\|^ok' | cut -c1-400; return 0; }
+uname -m; sw_vers -productVersion; mkdir -p ~/.pc bin; echo no > ~/.pc/library-auto
+echo "== where the time goes"; lim 420 python -u macprof.py 2>&1 | cut -c1-1000
+killall TextEdit Preview "Disk Utility" "Activity Monitor" Safari 2>/dev/null; rm -rf ~/Library/"Saved Application State"/com.apple.TextEdit.savedState
+ln -sf "$PC" bin/pc; export PATH=$PWD/bin:$PATH
+echo "== basics"; defaults write com.apple.dock autohide -bool false; killall Dock; sleep 3; lim 330 python -u test/basics.py
+echo "== jobs"; lim 420 python -u test/jobs_mac.py 2>&1 | cut -c1-600
+one test_steps 320
+for t in rules read inside own awake live save behind; do one test_$t 120; done

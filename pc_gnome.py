@@ -221,6 +221,8 @@ def by_hand(ring, needed):  # the desktop does not say who has moved the mouse: 
 
 # ---- mouse and keys
 def pointer(): return tuple(now()['pointer'])
+def cornered(x, y):  # GNOME's hot corner lies between two edges that let the pointer through only when it goes straight. Leaving it at a slant counts as a push against one, and a push of 100 points opens the overview. After signing in the pointer stands in there
+    return any(0 <= y - b < 99 and min(x - a, a + w - 1 - x) in range(99) for a, b, w, h in now()['screens'])
 DOWN = [0.0]; PRESSED = [0.0]  # when a button went down last, and when that or a key did by the clock on the wall
 def send(events):
     its = [(e[0], S.BUTTON[e[1]], int(e[2])) if e[0] == 'button' else (e[0], int(e[1]), int(e[2])) for e in events]
@@ -231,6 +233,7 @@ def send(events):
             if S.kit(s.h) == 'gtk': time.sleep(max(0, DOWN[0] + .52 - time.monotonic()))
         DOWN[0] = time.monotonic()
     if any(e[0] in ('button', 'key') and e[2] for e in its): PRESSED[0] = time.time()
+    if its and its[0][0] == 'move' and time.monotonic() - S.SENT[0] > .1 and cornered(*pointer()): its.insert(0, ('move', its[0][1], pointer()[1]))
     S.SENT[0] = time.monotonic()
     if not its: return
     SEEN[2] = None

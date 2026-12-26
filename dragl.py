@@ -36,7 +36,7 @@ for r in range(2):
 out('####', good, 'of', all_)
 # the titles of the columns, in a folder with 303 entries: they are told, and a click on one sorts
 d = pathlib.Path('/tmp/md/titles'); (d / 'box').mkdir(parents=True, exist_ok=True); [(d / n).write_text(n) for n in (*(f'f{i:03}.txt' for i in range(300)), LONG)]; quiet('open', str(d)); time.sleep(1.2); quiet('key', 'titles', 'cmd+2'); time.sleep(1.5)
-rows = lambda: [c['name'] for c in E.tree(pc.window('titles')['hwnd']) if c['role'] == 'treeitem' and 'offscreen' not in c['states']][:4]
+rows = lambda: [c['name'] for c in E.tree(pc.window('titles')['hwnd']) if c['role'] == 'treeitem' and 'offscreen' not in c['states'] and (c['name'] in (LONG, 'box') or c['name'].endswith('.txt'))][:4]
 out('titles told', [(c['role'], c['name'], b4(c), c.get('states')) for c in E.tree(pc.window('titles')['hwnd']) if c.get('name') in ('Name', 'Date Modified', 'Size', 'Kind')])
 for w in ('Name', 'Name', 'Date Modified', 'Size', 'Name'):
     had = rows(); t = time.time(); f = quiet('click', 'titles', w); s = time.time() - t; time.sleep(1.2); out('title', w, f'{s:.2f} s', had, '->', rows(), f[:160])
