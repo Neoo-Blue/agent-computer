@@ -191,12 +191,14 @@ def show(h, how):  # big, small, back
     if how == 'small': X.XIconifyWindow(D, h, 0); X.XFlush(D); return
     if how == 'back' and small(h): return bring(h)
     tell(h, '_NET_WM_STATE', int(how == 'big'), atom('_NET_WM_STATE_MAXIMIZED_VERT'), atom('_NET_WM_STATE_MAXIMIZED_HORZ'), 2)
+def meant_at(g, f, a): return a[:2] if g == 10 else (f[0] + (g - 1) % 3 * (f[2] - a[2]) // 2, f[1] + (g - 1) // 3 * (f[3] - a[3]) // 2)  # which point a program means when it speaks of the place of its window: a corner of the frame (F), the first one for most, or that of its inside (A), as with many a Qt program
 def place(h, x, y, w, t):  # what can be seen of it comes there
     for _ in range(3):
         s = win(h)
         if not s or laid_over(h): return
         if abs(s.x - x) + abs(s.y - y) + abs(s.w - w) + abs(s.t - t) < 2: return
-        a = attr(h); f = attr(s.outer) if s.outer != h else a; fx, fy = (f.x, f.y) if s.outer != h else (a.x, a.y); X.XMoveResizeWindow(D, h, fx + x - s.x, fy + y - s.y, max(1, a.w + w - s.w), max(1, a.h + t - s.t)); X.XSync(D, 0); was = s.box; end = time.monotonic() + .25
+        a = attr(h); f = attr(s.outer) if s.outer != h else a; n = prop(h, 'WM_NORMAL_HINTS', 18) or [0]; fx, fy = meant_at(n[17] or 1 if n[0] & 512 and len(n) > 17 else 1, (f.x, f.y, f.w, f.h), (*spot(h)[:2], a.w, a.h)) if s.outer != h else (a.x, a.y)
+        X.XMoveResizeWindow(D, h, fx + x - s.x, fy + y - s.y, max(1, a.w + w - s.w), max(1, a.h + t - s.t)); X.XSync(D, 0); was = s.box; end = time.monotonic() + .25
         while time.monotonic() < end and (s := win(h)) and s.box == was: time.sleep(.01)
         time.sleep(.02)
 def screen(): a = attr(ROOT); SIZE[:] = a.w, a.h; return 0, 0, a.w, a.h

@@ -124,6 +124,7 @@ b.w, b.has, b.offers = types.SimpleNamespace(call=breaks), False, {b.now: ['text
 ses = S.session; S.session = lambda: types.SimpleNamespace(ask=breaks); r += [tried(K.Desk)]; S.session = ses
 until(lambda: left()[0] <= n[0]); lines.pop().close(); check('hands that KWin refuses, a clipboard and a script that fail: nothing of them stays', (r, left()), ([True] * 3, n))
 
+check('a window is put where its frame is to be seen, whichever point its program means', [S.meant_at(g, (95, 31, 210, 234), (100, 60, 200, 200)) for g in (1, 10, 9, 5)], [(95, 31), (100, 60), (105, 65), (100, 48)])
 # ---- all of it together: what pc_linux says from then on
 os.environ['XDG_DATA_HOME'] = D; os.environ['KDE_SESSION_VERSION'] = '6'; its, G.BELL[0] = S.method, None; threading.Thread(target=lambda n=len(LINES): (until(lambda: len(LINES) > n), kwin(LINES[n])), daemon=True).start(); K.take_over()
 check('KDE takes over: the screen, the pointer and the file by which KWin lets pc in', (S.screen(), S.pointer(), 'org_kde_kwin_fake_input' in next(pathlib.Path(D, 'applications').glob('agent-computer-*.desktop')).read_text()), ((0, 0, 1280, 800), (5, 6), True)); check('an input method is switched off as on X11: KWin does not say that there is one', S.method is its, True)
