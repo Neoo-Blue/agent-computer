@@ -191,13 +191,13 @@ These numbers come from other computers than the rest of this page, and nobody s
 | X11 | Ubuntu 22.04 with the desktop Xfce, on a rented virtual computer with 4 cores, 8 GB and no graphics card |
 | GNOME | Ubuntu 26.04 with GNOME 50 on Wayland, in a container on such a computer, with the desktop's own window for saving as everybody has it. The older GNOME 46 and 42 have [a table of their own](#older-versions-of-gnome) |
 | KDE | Ubuntu 26.04 with KDE Plasma 6.6 on Wayland, on one of GitHub's computers. They are not all equally fast: the same six jobs took 5.3 s on average in one round and 7.7 s in the last |
-| Mac | GitHub's computers: macOS 15 and 26 with an Apple chip, macOS 15 with an Intel processor. Reading a word from a picture takes 1 to 3.4 s there, and 0.1 to 0.5 s on a real Mac with an M1. The numbers for macOS 26 are one round older than all others here: for the last one GitHub had no such computer free |
+| Mac | GitHub's computers: macOS 15 and 26 with an Apple chip, macOS 15 with an Intel processor. Reading a word from a picture takes 1 to 3.4 s there, and 0.1 to 0.5 s on a real Mac with an M1 |
 
 **How far it reaches**
 
 | | X11 | GNOME | KDE | Mac |
 |---|---|---|---|---|
-| The exam of basic skills, without what only Windows has ([test/basics.py](../test/basics.py)) | 66 of 67, in 68 s | 65 of 65, in 77 s | 65 of 65, in 61 s | 67 of 67 on macOS 15 (101 s), on macOS 26 (130 s) and with Intel (171 s) |
+| The exam of basic skills, without what only Windows has ([test/basics.py](../test/basics.py)) | 66 of 67, in 68 s | 65 of 65, in 77 s | 65 of 65, in 61 s | 67 of 67 on macOS 15 (101 s), on macOS 26 (114 s) and with Intel (171 s) |
 | Files saved in kinds that a person would ask for ([test/saves.py](../test/saves.py)) | 52 of 52 in 20 programs, 2.6 s each | 19 of 19 in 7 programs, 2.9 s each | 15 of 15 in 6 programs, 2.9 s each | not tried |
 | Work that needs an administrator ([test/admin.py](../test/admin.py)): a disk formatted, a package, a new person, the time zone, a process ended, a file of the system, a printer | 7 of 7, 6.3 s each | not tried | not tried | a process ended in Activity Monitor |
 
@@ -243,18 +243,18 @@ The same exams on the two Ubuntu versions before, also on Wayland and in contain
 
 | Program on the Mac | Known after: macOS 26, 15, 15 with Intel | Commands | The job | Job done after |
 |---|---|---:|---|---|
-| TextEdit | 3.3, 2.6, 3.9 s | 154 to 162 | a word replaced in three lines, saved | 7.3, 6.5, 10.4 s |
-| Preview | 4.5, 4.1, 4.4 s | 147, 148 | a picture turned and saved as another kind | 7.9, 6.5, 9.9 s |
-| Calculator | 2.8, 1.7, 3.4 s | 69 to 72 | two numbers multiplied, the result copied | 3.2, 2.7, 3.4 s |
-| Finder | 2.2, 1.5, 2.2 s | 158 | a folder made, a file dragged into it, another one packed | 7.8, 7.3, 6.2 s |
-| System Settings | 7.8, 5.5, 8.3 s | 88 | the dark look, and a Dock that hides itself | 9.9, 7.1, 14.2 s |
-| Disk Utility | 2.9, 2.2, 2.9 s | 93 | a disk image made | 9.9, 7.1, 7.5 s |
-| Activity Monitor | 3.0, 1.4, 2.3 s | 114, 115 | a process found and ended | 4.3, 5.8, 6.0 s |
-| Safari | 13.9, 3.5, 5.0 s |  | a form filled in and sent, on a page nobody has seen | 6.2, 5.7, 9.1 s |
+| TextEdit | 2.7, 2.6, 3.9 s | 154 to 162 | a word replaced in three lines, saved | 7.1, 6.5, 10.4 s |
+| Preview | 4.3, 4.1, 4.4 s | 147, 148 | a picture turned and saved as another kind | 6.5, 6.5, 9.9 s |
+| Calculator | 1.8, 1.7, 3.4 s | 69 to 72 | two numbers multiplied, the result copied | 2.6, 2.7, 3.4 s |
+| Finder | 2.3, 1.5, 2.2 s | 158 | a folder made, a file dragged into it, another one packed | 8.3, 7.3, 6.2 s |
+| System Settings | 7.4, 5.5, 8.3 s | 88 | the dark look, and a Dock that hides itself | 10.8, 7.1, 14.2 s |
+| Disk Utility | 2.4, 2.2, 2.9 s | 93 | a disk image made | 8.6, 7.1, 7.5 s |
+| Activity Monitor | 1.5, 1.4, 2.3 s | 114, 115 | a process found and ended | 6.9, 5.8, 6.0 s |
+| Safari | 7.5, 3.5, 5.0 s |  | a form filled in and sent, on a page nobody has seen | 4.3, 5.7, 9.1 s |
 
-These jobs stand in [test/jobs_mac.py](../test/jobs_mac.py). On average a program was known after 5.0 s on macOS 26, 2.8 s on macOS 15 and 4.0 s with Intel, a job done after 7.1, 6.1 and 8.3 s, and one step of it took 0.86, 0.74 and 1.01 s. These computers do not always work at the same pace: the same disk image on macOS 26 took 5 s in one earlier run and 30 s in another.
+These jobs stand in [test/jobs_mac.py](../test/jobs_mac.py). On average a program was known after 3.7 s on macOS 26, 2.8 s on macOS 15 and 4.0 s with Intel, a job done after 6.9, 6.1 and 8.3 s, and one step of it took 0.83, 0.74 and 1.01 s. These computers do not always work at the same pace: the same disk image on macOS 26 took 5 s in one earlier run and 30 s in another.
 
-A ninth job, a process of the system ended in Activity Monitor that runs as administrator, was done after 10 s on macOS 15, after 8 s with Intel and after 8 s on macOS 26. In the round before it had failed on macOS 26: the list of all processes took more time than there was, and so the window never told of its search field. Long lists are read by what can be seen of them now.
+A ninth job, a process of the system ended in Activity Monitor that runs as administrator, was done after 10 s on macOS 15, after 8 s with Intel and after 9 s on macOS 26. In an earlier round it had failed on macOS 26: the list of all processes took more time than there was, and so the window never told of its search field. Long lists are read by what can be seen of them now.
 
 Of all other programs that come with a Mac, 32 were opened for the first time on macOS 15 and on macOS 26 and 21 with Intel. All but one were learned, half of them within 4 to 9 s, the slowest after 22 s.
 
