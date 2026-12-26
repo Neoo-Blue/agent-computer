@@ -66,6 +66,25 @@ def invaders(then):
     def tick(): n[0] += 1; [setattr(t, 'name', f'{a} {n[0]}') for t, a in zip(words, names)]; c.after(.1, tick)
     tick(); w.keys['enter'] = lambda: c.after(.9, lambda: then(w)); return job(c, lambda n, t: 'key enter => ?' if n == 1 else 'stop "seen"', 'play')
 out, m, r = invaders(lambda w: None); check('words that are read a little differently off the picture of a game are no new screen', len(m.heard) == 2, str(m.heard[1:]))
+c = made.Computer(); w = c.window('Kapman'); w.add('text', 'Score'); out, m, r = job(c, lambda n, t: 'react\npress("x")\nend' if n == 1 else 'Playing well.\ngo on' if n < 4 else 'done "ok" => "Score"', 'play'); check('a remark beside an order that is understood is no fault', out.done and len(m.heard) == 4 and not any('is no order' in h for h in m.heard), str(m.heard[1:]))
+c = made.Computer(); w = c.window('Kapman'); w.add('text', 'Score'); out, m, r = job(c, lambda n, t: 'react\npress("x")\nend' if n == 1 else 'Playing well.' if n == 2 else 'done "ok" => "Score"', 'play'); check('a remark alone is one', out.done and 'WRONG: "Playing well." is no order' in m.heard[2], str(m.heard[1:]))
+def opens(what, title, want): c = made.Computer(); c.window('Desk'); c.programs[what] = lambda: c.window(title, 'allegro'); out, m, r = job(c, lambda n, t: f'open "{what}" => window "{want}"\ndone "ok" => window "{title}"' if n == 1 else 'stop "seen"', 'play'); return len(m.heard), out.ended
+for what, title, want in (('open-invaders', 'open-invaders', 'Open Invaders'), ('wordwarvi', 'wordwarvi', 'Word War'), ('kobodl', 'Kobo', 'Kobo Deluxe')): check(f'a window that writes its name in another way is the one that was opened: {want}', (r := opens(what, title, want))[0] == 1 and r[1] < 3, r)
+check('but Word is not WordPad', opens('wordproc', 'WordPad', 'Word')[0] == 2)
+def waits(order, late=None):
+    """How long it waits for a word on a screen on which something moves all the time, and what the model is told then. LATE: so long after its screen the word comes."""
+    c = made.Computer(); w = c.window('Invaders'); w.dumb = True; w.add('text', 'Designed for Linux', drawn=True); n = [0]
+    def title(): w.paint = 1; w.things.clear(); w.add('text', 'Press any key', drawn=True); star = w.add('text', 'star', drawn=True); late and c.after(late, lambda: w.add('text', 'Start', drawn=True)); tick(star)
+    def tick(star): n[0] += 1; star.name = f'star {n[0]}'; c.after(.1, lambda: tick(star))
+    c.after(2.5, title); out, m, r = job(c, lambda n, t: order if n == 1 else 'stop "seen"', 'play'); return out.ended, m.heard[1:]
+t, h = waits('wait => "Start"'); check('another screen that says something else is told, and not waited at until its time is over', t < 7 and 'another screen has come' in h[0] and 'Press any key' in h[0], (t, h))
+t, h = waits('wait => "Start"\ndone "ok" => "Start"', 1.2); check('a word that comes a moment after the rest of its screen is waited for', not h, (t, h))
+def lives(alive):
+    """A game that tells its points and lives: one life less is most of what it tells."""
+    c = made.Computer(); w = c.window('Kapman'); w.alive = alive; w.add('entry', 'Game'); told = [w.add('text', 'Lives: 3'), w.add('text', 'Score: 0')]
+    w.keys['left'] = lambda: c.after(.9, lambda: [setattr(t, 'name', n) for t, n in zip(told, ('Lives: 2', 'Score: 40'))]); return job(c, lambda n, t: 'key left => ?' if n == 1 else 'stop "seen"', 'play')[1].heard
+h = lives(True); check('a life less in a game is no new screen: the model is not cut off while it thinks', len(h) == 2, str(h[1:]))
+h = lives(False); check('in a window that stands still as much that is new is one', len(h) == 3 and 'The screen has changed since' in h[2], str(h[1:]))
 def learned(better, limit=900):
     """What the model is told of a game the second time. BETTER: the program that takes the place of the first one, after more than ten seconds."""
     room = tempfile.mkdtemp(prefix='pc-ways-'); play = lambda answer, **k: (c := made.Computer(), w := c.window('Kapman', 'kapman'), w.add('text', 'Score'), job(c, answer, 'Play Kapman for a minute', ways=pc_ways.Ways(room), **k))[-1]
@@ -73,6 +92,15 @@ def learned(better, limit=900):
     one, two = play(first, limit=limit), play(lambda n, t: 'done "ok" => "Score"'); shutil.rmtree(room, ignore_errors=True); return one[0], two[1].heard[0]
 out, t = learned('press("second")\nstop("lost")'); check('a game was lost as soon as a better program had begun: the one before it is known the next time', out.done and 'react known' in t and 'press(k)' in t and 'second' not in t, t)
 out, t = learned('', 30); check('and so is one that was still playing when the time was over', not out.done and 'react known' in t and 'press(k)' in t, out.said + t)
+def cut_off():
+    """The caller has gone while a game was being played. What the model is told the next time."""
+    room = tempfile.mkdtemp(prefix='pc-ways-')
+    def gone(): raise KeyboardInterrupt
+    c = made.Computer(); w = c.window('Kapman', 'kapman'); w.add('text', 'Score'); c.after(15, gone)
+    try: job(c, lambda n, t: 'react\npress("x")\nend' if n == 1 else 'go on', 'Play Kapman for a minute', ways=pc_ways.Ways(room)); return 'it went on'
+    except KeyboardInterrupt: pass
+    c = made.Computer(); w = c.window('Kapman', 'kapman'); w.add('text', 'Score'); t = job(c, lambda n, t: 'done "ok" => "Score"', 'Play Kapman for a minute', ways=pc_ways.Ways(room))[1].heard[0]; shutil.rmtree(room, ignore_errors=True); return t
+t = cut_off(); check('and one that was cut off from outside', 'react known' in t and 'press("x")' in t, t)
 out, m, r = invaders(lambda w: setattr(w, 'paint', 1)); check('another screen of a game is one', len(m.heard) == 3 and 'The screen has changed since' in m.heard[2], str(m.heard[1:]))
 c = made.Computer(); w = c.window('Keys'); w.add('text', 'x'); out, m, r = job(c, lambda n, t: 'hold right 0.3 => ?\nhold left 0.3 => ?\nkey space => ?' if n == 1 else 'done "ok" => "x"', 'try the keys'); check('several tries in a row are made in one go, and shown together', out.done and len(m.heard) == 2 and len([d for d in c.did if d[0] in ('hold', 'key')]) == 3 and 'This came of' in m.heard[1], str((m.heard[1:], c.did)))
 c = made.Computer(); w = c.window('Endless'); w.add('button', 'More', click=lambda: None); out, m, r = job(c, lambda n, t: 'click "Gone" => change', 'never'); check('what goes wrong again and again is given up, and said', not out.done and 'went wrong' in out.said and out.ended < 90, str((out.said, out.ended)))
