@@ -1,7 +1,7 @@
 """Films the screen, and cuts the pictures of the README out of the films: all of one size and in one style.
 
-  film.py record FOLDER [fps=10]             the whole screen in real time, until the file FOLDER/stop appears (Windows)
-  film.py cut OUT.gif SCENES.json [fps=10] [mix=0 colours=128: for pictures like photos, which grow too large otherwise]   960 x 576: the picture, and below it a strip that says what is being done, how much faster the film runs, and the clock of the job
+  film.py record FOLDER [fps=10] [box=x,y,w,h]     the whole screen in real time, or this part of it, until the file FOLDER/stop appears (Windows). A part is much less work, and what lies beside it is not even filmed
+  film.py cut OUT.gif SCENES.json [fps=10] [mix=0 colours=128: for pictures like photos, which grow too large otherwise] [wide=480: for a game, where all of the picture changes all the time]   960 x 576: the picture, and below it a strip that says what is being done, how much faster the film runs, and the clock of the job
   film.py sheet OUT.gif SHEET.jpg [n=20]     pictures out of it side by side, to look through before anybody else sees them
   film.py look FOLDER SHEET.jpg [from=0] [to=..] [n=20] [box=x,y,w,h]     the same with a film
 
@@ -24,7 +24,7 @@ WIDE, HIGH, STRIP = 960, 540, 36; INK, WHITE, BLUE, GREY, TRACK = (13, 17, 28), 
 
 # --- filming
 
-def record(folder, fps=10.0):
+def record(folder, fps=10.0, box=None):
     import ctypes as C, ctypes.wintypes as W, queue, threading, time
     sys.path.insert(0, str(pathlib.Path(__file__).parents[1])); import pc_eyes as E, pc_hands as H, pc_live as L
     what = {'SysTreeView32', 'SHELLDLL_DefView', 'Address Band Root', 'ReBarWindow32'}; each_ = C.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
@@ -32,20 +32,20 @@ def record(folder, fps=10.0):
         got = []
         def each(k, _):
             b = C.create_unicode_buffer(64); H.U.GetClassNameW(W.HWND(k), b, 64)
-            if b.value in what and H.U.IsWindowVisible(W.HWND(k)): r = W.RECT(); H.U.GetWindowRect(W.HWND(k), C.byref(r)); got.append([b.value, r.left, r.top, r.right - r.left, r.bottom - r.top])
+            if b.value in what and H.U.IsWindowVisible(W.HWND(k)): r = W.RECT(); H.U.GetWindowRect(W.HWND(k), C.byref(r)); got.append([b.value, r.left - bx, r.top - by, r.right - r.left, r.bottom - r.top])
             return True
         H.U.EnumChildWindows(W.HWND(h), each_(each), 0); return got
-    d = pathlib.Path(folder); d.mkdir(parents=True, exist_ok=True); (d / 'stop').unlink(missing_ok=True); w, h = H.U.GetSystemMetrics(0), H.U.GetSystemMetrics(1); cam = L.Camera(); q = queue.Queue(40); times, where, seen, last, had = [], [], None, None, None; n = 0
+    d = pathlib.Path(folder); d.mkdir(parents=True, exist_ok=True); (d / 'stop').unlink(missing_ok=True); bx, by, w, h = box or (0, 0, H.U.GetSystemMetrics(0), H.U.GetSystemMetrics(1)); cam = L.Camera(); q = queue.Queue(40); times, where, seen, last, had = [], [], None, None, None; n = 0
     def keep():  # JPEG without loss of colour: a part that stands still comes out the same bit by bit
         while (job := q.get()) is not None: Image.frombuffer('RGB', (w, h), job[1], 'raw', 'BGRX', 0, 1).save(d / f'{job[0]:06d}.jpg', quality=93, subsampling=0)
     ts = [threading.Thread(target=keep) for _ in range(3)]; [t.start() for t in ts]; C.windll.kernel32.SetPriorityClass(W.HANDLE(-1), 0x8000)  # a little above the others: the film may not stutter while something computes
     began = time.time(); a0 = time.perf_counter(); note = lambda: (d / 'film.json').write_text(json.dumps({'began': began, 'times': times, 'windows': where, 'end': time.perf_counter() - a0}), 'utf-8'); told = 0; print('filming', w, h, flush=True)
     while not (d / 'stop').exists():
         t = time.perf_counter() - a0
-        try: p, last = cam.take(0, 0, w, h, after=last, secs=1 / fps)
+        try: p, last = cam.take(bx, by, w, h, after=last, secs=1 / fps)
         except OSError: last = None; time.sleep(.2); continue  # the question of Windows for an administrator, a locked screen
         if p is not None and p != had: q.put((n, p)); times.append(round(time.perf_counter() - a0, 3)); n += 1; had = p
-        now = [(v['cls'], v['title'], [round(v['bounds'][k]) for k in ('x', 'y', 'width', 'height')], private(v['hwnd']) if v['cls'] == '#32770' else []) for v in E.windows() if not v['minimized']]
+        now = [(v['cls'], v['title'], [round(v['bounds'][k]) - d_ for k, d_ in (('x', bx), ('y', by), ('width', 0), ('height', 0))], private(v['hwnd']) if v['cls'] == '#32770' else []) for v in E.windows() if not v['minimized']]
         if now != seen: where.append((round(t, 3), now)); seen = now
         if t - told > 5: note(); told = t
         time.sleep(max(0, 1 / fps - (time.perf_counter() - a0 - t)))
@@ -171,7 +171,8 @@ def look(folder, out, begin=0.0, to=1e9, n=20, box=None, across=4, wide=500):
     beside(ims, out, across); print(len(T), 'pictures', round(f['end']), 's')
 if __name__ == '__main__':
     a = [x for x in sys.argv[1:] if '=' not in x]; o = dict(x.split('=', 1) for x in sys.argv[1:] if '=' in x)
-    if a[:1] == ['record']: record(a[1], float(o.get('fps', 10)))
+    if 'wide' in o: WIDE = int(o['wide']); HIGH = round(WIDE * 9 / 16)
+    if a[:1] == ['record']: record(a[1], float(o.get('fps', 10)), tuple(map(int, o['box'].split(','))) if 'box' in o else None)
     elif a[:1] == ['cut']: cut(a[1], json.loads(pathlib.Path(a[2]).read_text('utf-8')), float(o.get('fps', 10)), int(o.get('threshold', 7)), int(o.get('mix', 14)), int(o.get('colours', 255)))
     elif a[:1] == ['sheet']: sheet(a[1], a[2], int(o.get('n', 20)), int(o.get('across', 4)))
     elif a[:1] == ['look']: look(a[1], a[2], float(o.get('from', 0)), float(o.get('to', 1e9)), int(o.get('n', 20)), tuple(map(int, o['box'].split(','))) if 'box' in o else None, int(o.get('across', 4)), int(o.get('wide', 500)))

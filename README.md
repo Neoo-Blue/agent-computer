@@ -65,7 +65,7 @@ An agent that runs no commands on your computer, such as the chat of the Claude 
 
 ## More films
 
-Each shows a fresh agent that had never done that job, except the race, and nothing was scripted. [What each was told](docs/measured.md#the-films) beside its request stands with the measurements. Click a film to see it large.
+Each shows a fresh agent that had never done that job, except the race and the shooter, and nothing was scripted. [What each was told](docs/measured.md#the-films) beside its request stands with the measurements. Click a film to see it large.
 
 ![A realistic sponge character grows in the open Blender window, from the first shape to the portrait](docs/pori.gif)
 
@@ -81,12 +81,12 @@ Each shows a fresh agent that had never done that job, except the race, and noth
 
 <p align="center">
   <img src="docs/blocks.gif" height="176" alt="A program that the agent has written plays Tetris">
-  <img src="docs/shooter.gif" height="176" alt="A figure walks and shoots in the first level of DOOM">
+  <img src="docs/counter-strike.gif" height="176" alt="A program that the agent has written plays Counter-Strike: Source against five computer players">
   <img src="docs/race.gif" height="176" alt="A car keeps to its road and overtakes in a racing game">
 </p>
 
 - **"Play Tetris for me and get as many lines as you can."** It wrote its own player in eight minutes, lost the first real game at level 29, improved the player, and was stopped in the next one at level 77, after 771 lines.
-- **"Play DOOM in the browser .. and get as far as you can through the first level."** The agent gives the orders; a player that is built into `pc` walks and aims. The figure was walking 31 seconds after the first call. In the next six minutes it got as far as the second big door. At least five soldiers fell, and it died twice.
+- **"Show me how you do in Counter-Strike: Source."** Alone against five of the game's own computer players, set to hard, on a closed server on the same computer: 6 kills and 8 deaths in five minutes, and not one round won. The agent wrote this player in half an hour. A small model that knows people in pictures says where somebody stands, the game's own map says how to walk, and the eyes and hands of `pc` do the rest. It is not part of `pc`, and it is not for games against people.
 - **A racing game, without an agent.** The driver that is built into `pc` finds the road and a free lane in the picture by itself: a lap in 3 minutes 42 seconds. A fresh agent that was asked for one, an hour before, needed 4 minutes 17.
 
 ## Why a model gets further with it
