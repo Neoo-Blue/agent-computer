@@ -27,7 +27,7 @@ def form(title, kind='window'):
 def bare(order):
     """An order without what was written into it."""
     if re.match(r'(type)\b', order): return None
-    return re.sub(r'^((?:fill|pick)\s.*?=\s*)(?!>).*?(?=\s*=>|$)', r'\1".."', order)
+    return re.sub(r'^((?:fill|pick)\s.*?=\s*)(?!>)(?:".*"|.*?(?=\s*=>|$))', r'\1".."', order)   # the keys behind it belong to the step
 def words(s):
     s = re.sub(r'"[^"]*"|\S*[\\/]\S*|\d+', ' ', s.casefold()); out = {w for w in re.findall(r'[^\W\d_]{3,}', s) if w.isascii()}
     for run in re.findall(r'[^\x00-\u2e7f\s]{2,}', s): out |= {run[i:i + 2] for i in range(len(run) - 1)}   # Chinese has no gaps between its words: two signs at a time

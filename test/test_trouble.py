@@ -282,4 +282,36 @@ c = made.Computer(); w = c.window('Invoices'); w.add('cell', 'Status', value='un
 c = made.Computer(); c.files['C:\\my tea.txt'] = -5; w = c.window('my tea.txt - Notes', 'notes'); w.add('document', 'Text', value='Tea'); w.keys['ctrl+s'] = lambda: c.window('Replace?', 'notes', 'dialog').add('button', 'Yes', click=lambda: c.write('C:\\my tea.txt'))
 out, m, r = job(c, lambda n, t: 'key ctrl+s => change\ndone "It is saved." => file "C:\\my tea.txt"' if n == 1 else 'click "Yes" => file "C:\\my tea.txt"\ndone "x" => file "C:\\my tea.txt"', 'save it as C:\\my tea.txt, please'); check('a file that was there before the job is no proof that it was saved', c.files['C:\\my tea.txt'] > 0 and 'an older one is there' in m.heard[1], str((out.said, c.files, m.heard[1:])))
 
+# What cannot be read is written into the document: whatever stood behind a text and was no key became a part of it, the announcement too
+c = made.notes(made.Computer()); out, m, r = job(c, lambda n, t: SAVE.replace('"\nclick "Save"', '" enter') if n == 1 else 'done "x" => "x"'); check('a key behind what goes into a field is pressed after it', out.done and len(m.heard) == 1 and ('fill', 'File name:', 'C:\\tea.txt') in c.did and 'C:\\tea.txt' in c.files, str((out.said, m.heard[1:], c.did)))
+def keys(line):
+    try: o = T.O.read(line); return o.keys if o.do != 'fill' else (o.text, o.keys)
+    except T.O.Unclear: return 'refused'
+for line in ('type "Anna" in "Name"', 'type "North" tabb "120"', 'fill "A" = "x", "B" = "y"', 'click "Save" => window "A" or window "B"'): check(f'two texts and something that is no key are not taken for one text: {line}', keys(line) == 'refused', str(keys(line)))
+for line, want in (('type "Milk", enter, "Bread"', [('text', 'Milk'), ('key', 'enter'), ('text', 'Bread')]), ('type "a" pagedown "b" down x2 del', [('text', 'a'), ('key', 'pagedown'), ('text', 'b'), ('key', 'down'), ('key', 'down'), ('key', 'delete')]), ('type "North" tab 120 enter', [('text', 'North'), ('key', 'tab'), ('text', '120'), ('key', 'enter')]), ('type "a" tab x', [('text', 'a'), ('key', 'tab'), ('key', 'x')]), ('type "He said "no" enter the room"', [('text', 'He said "no" enter the room')]), ('type "print("a", end = "")"', [('text', 'print("a", end = "")')]), ('type "x = "" + y" enter', [('text', 'x = "" + y'), ('key', 'enter')]), ('type "The sum of "a" plus "b"."', [('text', 'The sum of "a" plus "b".')]), ('type "He said ""hi"", twice"', [('text', 'He said "hi", twice')]),
+                   (r'type "print(\"tea\")" enter', [('text', 'print("tea")'), ('key', 'enter')]), (r'type "dir "C:\my files\""', [('text', r'dir "C:\my files\"')]), ('type "print(f" {x}", "y")"', [('text', 'print(f" {x}", "y")')]), ('fill "Amount" = 1,250.00 => "Total"', ('1,250.00', [])), ('fill "Amount" = 12.5, tab x2', ('12.5', ['tab', 'tab'])), ('fill "Way" = Turn left', ('Turn left', []))): check(f'understood as it was meant: {line}', keys(line) == want, str(keys(line)))
+k1 = sign_in('fill "Password" = "blue-7" enter => "Welcome"\ndone "x" => "Welcome"'); check('a password with a key behind it is told nobody', 'blue-7' not in k1 and 'enter => "Welcome"' in k1, k1)
+import time; t0 = time.perf_counter(); [keys(l) for l in ('type "a" ' + 'down ' * 400 + 'zz', 'type "a" ' + 'ctrl+a,' * 400 + 'zz', 'fill "A" = "x"' + ' ' * 400 + 'y"')]; check('a long line is read at once', time.perf_counter() - t0 < 1, time.perf_counter() - t0)
+check('and the key is remembered with the step', pc_ways.bare('fill "Search" = "tea" enter') == 'fill "Search" = ".." enter', pc_ways.bare('fill "Search" = "tea" enter'))
+
+# A running game is broken off for nothing: because one thing is not to be seen in a single picture, or for a line that is no order
+c = seen(made.Computer()); out, m, r = job(c, lambda n, t: 'react\nx = [1][2 < now < 2.4]\npress("space")\nend' if n == 1 else 'click "Again" => change\ndone "x" => "Again"', 'play'); check('a thing that is missing for .4 s: the program goes on, and the model hears of it', out.done and len(m.heard) == 2 and out.played[0][1] - out.played[0][0] > 4 and 'WRONG in some pictures' in m.heard[1] and 'IndexError' in m.heard[1], str((out.said, out.played, m.heard[1:])))
+c = seen(made.Computer()); out, m, r = job(c, lambda n, t: 'react\npress("space")\nx = [][0]\nend' if n == 1 else 'done "x" => "Again"', 'play'); check('one that goes wrong in every picture is ended after a second', out.done and len(m.heard) == 2 and .9 < out.played[0][1] - out.played[0][0] < 1.2 and 'WRONG: react' in m.heard[1], str((out.said, out.played, m.heard[1:])))
+for line in ('# this one is better', '```', 'It follows the ball well.'):
+    c = seen(made.Computer()); out, m, r = job(c, lambda n, t: 'react\npress("space")\nend' if n == 1 else line + '\nreact:\npress("up")\nend' if n == 2 else 'click "Again" => change\ndone "x" => "Again"', 'play'); check(f'a line that is no order does not end it: {line}', out.done and len(out.played) == 1 and 'press up' in c.did and 'is no order' in m.heard[2], str((out.said, out.played, m.heard[1:])))
+check('nobody is told to end a program with stop, for that ends the whole job as not done', 'or go on, or stop.' not in T.O.GUIDE)
+
+# Shortcuts with a comma or a = in them, and with gaps: ctrl went down alone, the second was refused, and of the third + and s were typed into the text
+for line, want in (('key ctrl+, => window "Settings"', ['ctrl+,']), ('key alt+= => change', ['alt+=']), ('key ctrl + s => change', ['ctrl+s']), ('key ctrl+shift + s, tab => change', ['ctrl+shift+s', 'tab']), ('key ctrl+a, delete => change', ['ctrl+a', 'delete']), ('key ctrl++ => change', ['ctrl++']), ('key 5 + 3 => change', ['5', '+', '3']), ('key windows+d spacebar => change', ['win+d', 'space'])):
+    try: x = T.O.read(line).keys
+    except T.O.Unclear as e: x = str(e)
+    check(f'the keys that were meant: {line}', x == want, x)
+
+# What the list of the screen says could not be announced in the same words
+c = made.Computer(); w = c.window('Letter'); w.add('button', 'More', click=lambda: (w.add('entry', 'Replace'), w.add('field', 'Find', value='tea'), w.add('box', 'All', on=True))); out, m, r = job(c, lambda n, t: 'click "More" => entry "Replace", field "Find" = "tea", box "All" on, no button "Undo"\ndone "x" => field "Find"' if n == 1 else 'done "x" => "Find"', 'replace it'); check('a must with the kind of the thing in front, as the screen is told', out.done and len(m.heard) == 1, str((out.said, m.heard[1:])))
+
+# Marks around the orders, a number in front of them, a remark behind them: each was an order that could not be read, and all that follows was put on hold
+c = made.notes(made.Computer()); out, m, r = job(c, lambda n, t: '```\n# the note\n' + '\n'.join(f'{i}. {l}  # step {i}' for i, l in enumerate(SAVE.split('\n'), 1)) + '\n```' if n == 1 else 'go on'); check('orders in a list, between marks, with remarks', out.done and len(m.heard) == 1 and c.doc.value == 'Tea\nIt is made of leaves.', str((out.said, m.heard[1:], c.did)))
+check('a # in a text is no remark', [T.O.read(l).text for l in ('type "Press # now" enter', 'fill "A" = "x # y"', 'done "See # 5 // 6." => "x"')] == ['Press # now', 'x # y', 'See # 5 // 6.'])
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

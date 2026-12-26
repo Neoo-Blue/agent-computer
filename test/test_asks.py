@@ -72,4 +72,7 @@ asks('Ja in a box that empties the bin', pc([('statictext', 'Möchten Sie den Pa
 for line in ('reg delete HKCU\\Software\\X /f', 'schtasks /delete /tn backup /f', 'kubectl delete pod web', 'apt remove tool', 'docker system prune -a', 'rsync -a --delete a/ b/', 'git clean -fd', 'npm i tool', 'winget upgrade --all', 'msiexec /i tool.msi'): asks('the command ' + line, TERM(), f'type "{line}" enter')
 for line in ('cd C:\\Install', 'Clear-Host', 'git log --format=%h', 'dir removed'): quiet('the command ' + line, TERM(), f'type "{line}" enter')
 
+for order in ('fill 300,300 = "rm -rf x"\nkey enter => change', 'fill "Text" = "rm -rf x"\nkey enter => change', 'type "rm" space "-rf x" enter', 'key r m space x enter => change'): did, asked, m = went(TERM(), order); check(f'asks: a command that got into the line in another way, {order.split()[0]}', asked and ('key', 'return') not in did, (did, asked))
+did, asked, m = went(TERM(), 'type "dir" space "x" enter'); check('does not ask: one that only looks, in pieces', ('key', 'return') in did and not asked, (did, asked))
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

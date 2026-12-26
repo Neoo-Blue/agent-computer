@@ -63,4 +63,28 @@ def ended(what, code, why):
     except (R.Halt, R.Unclear) as e: check(what, why in str(e) and time.perf_counter() - t < 1, f'{e}, after {time.perf_counter() - t:.1f} s')
 ended('loops in loops come to an end', 'for a in range(300):\n    for b in range(300):\n        if at(a, b) == (1, 2, 3): c = 1', 'rounds'); ended('a list that grows while it is gone through does as well', 'l = [1]\nfor a in l:\n    if a: l.append(a)', 'rounds'); ended('no number grows without measure', 'n = 7\nfor i in range(12): n = n * n', 'beyond all measure')
 ended('no power without measure', 'n = 9\nn **= 99999999', 'beyond all measure'); ended('nor one of a large number', 'n = 10 ** 60\nn = n ** 60', 'beyond all measure'); ended('no list is made that fills the memory', 'x = [0] * 1000000000', 'beyond all measure'); ended('nor a text', 'x = "%1000000000d" % 5', 'only for numbers'); ended('nor a range', 'x = list(range(1000000000))', 'rounds in one picture'); ended('nor one that doubles', 'l = [1]\nwhile 1: l = l + l', 'beyond all measure')
+p = R.Program('once: l = [1]\nl = l + l\nx = [][0]', WORDS); how = []
+for _ in range(20):
+    try: p.step({})
+    except (R.Halt, R.Unclear) as e: how.append(type(e).__name__)
+check('what goes wrong in every picture may not grow meanwhile', how[0] == 'Missing' and 'Halt' in how, str(how))
+
+def says(code, times=1):
+    said = []; p = R.Program(code, WORDS); [p.step(dict(say=lambda *a: said.append(a), at=lambda x, y: (1, 2, 3), blobs=lambda c: [3, 7], now=0)) for _ in range(times)]; return said
+def told(what, code, want, times=1):
+    try: got = says(code, times)
+    except (R.Unclear, R.Halt) as e: got = str(e)
+    check(what, got == want, got)
+told('a helper is a lambda with a name, and may use another one', 'once: far = lambda a, b: hypot(a - b, 3)\nnear = lambda a, b: far(a, b) < 5\nl = [5, 40, 8]\nsay(len([a for a in l if near(a, 4)]), max(l, key=lambda a: far(a, 8)))', [(1, 40), (1, 40)], 2); told('and may be what sorts', 'off = lambda b: abs(b - 7)\nsay(min(blobs((1, 2, 3)), key=off))', [(7,)])
+for code in ('f = lambda x: f(x)\nf(1)', 'f = lambda x: g(x)\ng = lambda x: f(x)\nf(1)', 'a = lambda x: x\nb = lambda a: a(a)\nb(b)', 'f = lambda x: x\nf = blobs\nf(1)'): refused(code, 'there is no')
+refused('f = lambda x: max([x], key=f)\nsay(max([1], key=f))', 'stands right there'); ended('helpers that call each other twice come to an end', '\n'.join(['f0 = lambda x: x'] + [f'f{i} = lambda x: f{i - 1}(x) + f{i - 1}(x)' for i in range(1, 40)] + ['x = f39(1)']), 'rounds'); ended('and so does what sorts by what sorts', 'x = max(range(9000), key=lambda i: max(range(9000), key=lambda j: j))', 'rounds')
+for what, code, want in (('a name that nobody needs', 'for _ in range(2): r, _, b = at(1, 1)\nsay(r + b)', (4,)), (':= in a question', 'if (l := blobs((1, 2, 3))): say(len(l))', (2,)), ('return: that is all for this picture', 'for b in blobs((1, 2, 3)):\n    if b > 2:\n        say(b)\n        return\nsay("no")', (3,)), ('a star', 'a, *l = [*blobs((1, 2, 3)), 9]\nsay(max(*l))', (9,)), ('del, and sets put together', 'l = [1, 2, 3]\ndel l[0]\nk = {5} | set(l)\nsay(len(k & {2, 5}))', (2,)),
+                         ('all of it a little to the right', '    once: n = 4\n    if n:\n        say(n)', (4,)), ('marks around it', '```python\nn = 4\nsay(n)\n```', (4,)), ('a remark behind once', 'once:  # at the start\n    n = 4\nsay(n)', (4,))):
+    said = []
+    try: R.Program(code, WORDS).step(dict(say=lambda *a: said.append(a), at=lambda x, y: (1, 2, 3), blobs=lambda c: [3, 7]))
+    except R.Unclear as e: said = [str(e)]
+    check(f'plain Python: {what}', said == [want], said)
+p = R.Program('once: round_ = 0\nround_ += 1\nsay(round_)', WORDS); said = []; [p.step(dict(say=said.append)) for _ in range(3)]; check('a name of its own is never written over', said == [1, 2, 3], str(said))
+ended('what returns at once may not grow either', 'l = [1] * 50000\nl = l + l\nreturn', 'beyond all measure')
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

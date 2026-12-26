@@ -10,6 +10,11 @@ file, no attribute but the few that things and lists have, no loop without an en
 import ast, copy, math, re
 
 class Unclear(ValueError): pass
+class Missing(Unclear):
+    """In this one picture something is not there that the program counts on: no thing of that colour, no number. In the next one it may be there again."""
+class Over(Exception):
+    """return: that is all for this picture."""
+def over(): raise Over
 class Halt(Exception):
     """The program says itself that it is over."""
 
@@ -17,7 +22,8 @@ HAS = {'x', 'y', 'w', 'h', 'vx', 'vy', 'n', 'left', 'right', 'top', 'bottom'}   
 DOES = {'append', 'pop', 'extend', 'insert', 'remove', 'sort', 'reverse', 'index', 'count', 'clear', 'copy', 'add', 'discard', 'get', 'items', 'keys', 'values', 'setdefault', 'update'}   # what lists and tables can do
 NODES = (ast.Module, ast.Expr, ast.Assign, ast.AugAssign, ast.If, ast.For, ast.While, ast.Break, ast.Continue, ast.Pass, ast.BoolOp, ast.And, ast.Or, ast.BinOp, ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow,
          ast.UnaryOp, ast.USub, ast.UAdd, ast.Not, ast.Compare, ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Is, ast.IsNot, ast.In, ast.NotIn, ast.Call, ast.keyword, ast.IfExp, ast.Name, ast.Load, ast.Store,
-         ast.Constant, ast.Tuple, ast.List, ast.Dict, ast.Set, ast.Subscript, ast.Slice, ast.Attribute, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp, ast.comprehension, ast.Lambda, ast.arguments, ast.arg, ast.JoinedStr, ast.FormattedValue)
+         ast.Constant, ast.Tuple, ast.List, ast.Dict, ast.Set, ast.Subscript, ast.Slice, ast.Attribute, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp, ast.comprehension, ast.Lambda, ast.arguments, ast.arg, ast.JoinedStr, ast.FormattedValue,
+         ast.NamedExpr, ast.Starred, ast.Return, ast.Delete, ast.Del, ast.BitOr, ast.BitAnd, ast.BitXor)
 ROUNDS, LARGE = 50000, 50000   # so many rounds all loops of one picture may take together, and so much one name may hold
 def small(v):
     """What is kept or worked out may not grow beyond all measure."""
@@ -38,10 +44,12 @@ def rest(a, b):
     if isinstance(a, str): raise ValueError('% is only for numbers')
     return a % b
 class Bounded(ast.NodeTransformer):
-    """Every loop takes its rounds from one purse (Program.counted), whatever is nested in what, and while X: becomes such a loop. So no program can hold up the hands."""
+    """Every loop takes its rounds from one purse (Program.counted), whatever is nested in what, and while X: becomes such a loop. A lambda takes one each time it is used. So no program can hold up the hands."""
     def call(s, name, at, *a): return ast.copy_location(ast.Call(ast.copy_location(ast.Name(name, ast.Load()), at), list(a), []), at)
     def counted(s, n): s.generic_visit(n); n.iter = s.call('_counted', n.iter, n.iter); return n
     visit_For = visit_comprehension = counted
+    def visit_Lambda(s, n): s.generic_visit(n); n.body = ast.copy_location(ast.BoolOp(ast.Or(), [s.call('_used', n.body), n.body]), n.body); return n
+    def visit_Return(s, n): return ast.copy_location(ast.Expr(s.call('_over', n)), n)
     OF = {ast.Mult: '_times', ast.Mod: '_rest', ast.Pow: '_power'}
     def visit_BinOp(s, n): s.generic_visit(n); return s.call(s.OF[type(n.op)], n, n.left, n.right) if type(n.op) in s.OF else n
     def visit_AugAssign(s, n):   # a *= b as a = a * b
@@ -51,36 +59,44 @@ class Bounded(ast.NodeTransformer):
     def visit_While(s, n):
         s.generic_visit(n); at = dict(lineno=n.lineno, col_offset=n.col_offset, end_lineno=n.lineno, end_col_offset=n.col_offset)
         stop = ast.If(ast.UnaryOp(ast.Not(), n.test, **at), [ast.Break(**at)], [], **at)
-        return ast.For(ast.Name('round_', ast.Store(), **at), s.call('_counted', n.test, s.call('_rounds', n.test)), [stop, *n.body], n.orelse, **at)
-PLAIN = dict(_rounds=lambda: iter(int, 1), _counted=None, _times=times, _rest=rest, _power=power, set=set, dict=dict, tuple=tuple, abs=abs, min=min, max=max, len=len, int=int, float=float, round=round, sorted=sorted, sum=sum, range=few, any=any, all=all, str=str, bool=bool, enumerate=enumerate, zip=zip, list=list, reversed=reversed, next=next, map=map, filter=filter, divmod=divmod,
+        return ast.For(ast.Name('_round', ast.Store(), **at), s.call('_counted', n.test, s.call('_rounds', n.test)), [stop, *n.body], n.orelse, **at)
+PLAIN = dict(_over=over, _rounds=lambda: iter(int, 1), _counted=None, _used=None, _times=times, _rest=rest, _power=power, set=set, dict=dict, tuple=tuple, abs=abs, min=min, max=max, len=len, int=int, float=float, round=round, sorted=sorted, sum=sum, range=few, any=any, all=all, str=str, bool=bool, enumerate=enumerate, zip=zip, list=list, reversed=reversed, next=next, map=map, filter=filter, divmod=divmod,
              sqrt=lambda v: math.sqrt(max(v, 0)), sin=math.sin, cos=math.cos, tan=math.tan, atan=math.atan, atan2=math.atan2, hypot=math.hypot, floor=math.floor, ceil=math.ceil, exp=math.exp, pi=math.pi, None_=None)
 
 def parts(text):
     """The program, and what of it is done only once, at its beginning (once: ..)."""
-    first, rest, inside = [], [], False
-    for l in text.expandtabs(4).split('\n'):
-        bare = l.strip()
+    first, rest, inside = [], [], False; rows = ['' if l.strip().startswith('```') else l for l in text.expandtabs(4).split('\n')]; aside = min((len(l) - len(l.lstrip()) for l in rows if l.strip()), default=0)   # the marks around a piece of code are none of it, and all of it may stand a little to the right
+    for l in rows:
+        l = l[aside:]; bare = l.strip()
         if inside and (not bare or l[:1] == ' '): first.append(l); rest.append(''); continue
         inside = False
         if bare.startswith('once:') and l[:1] != ' ':
-            more = bare[5:].strip(); inside = not more; first.append(more); rest.append(''); continue
+            more = re.sub('^#.*', '', bare[5:].strip()); inside = not more; first.append(more); rest.append(''); continue
         first.append(''); rest.append(l)
     body = [l for l in first if l.strip()]; cut = min((len(l) - len(l.lstrip()) for l in body if l[:1] == ' '), default=0)
     return '\n'.join(l[cut:] if l[:1] == ' ' else l for l in first), '\n'.join(rest)
 
 class Program:
     def __init__(s, text, words=()):
-        s.text = text; s.names = {}; s.fresh = True; s.offered = set(words) | set(PLAIN); a, b = parts(text)
+        s.text = text; s.names = {}; s.fresh = True; s.offered = set(words) | set(PLAIN); a, b = parts(text); s.helps = s.helpers(f'{a}\n{b}'); s.offered |= s.helps
         s.first, s.body = s.made(a), s.made(b)
         if not s.body.co_code or not b.strip(): raise Unclear('the program is empty')
     def made(s, text):
         try: return s.checked(text)
         except SyntaxError as e: raise Unclear(f'line {e.lineno}: {e.msg}: {(e.text or "").strip()[:80]}')   # some of them come only when it is translated
         except (RecursionError, MemoryError) as e: raise Unclear(f'too long or too deeply nested: {type(e).__name__}')
+    def helpers(s, text):
+        """Names that never hold anything but a lambda: near = lambda a, b: .. These can be called, as long as none of them leads back to itself, for that would have no end (checked)."""
+        try: all_ = list(ast.walk(ast.parse(text)))
+        except (SyntaxError, ValueError, RecursionError, MemoryError): return set()   # that is told where it is translated
+        own = [(n.targets[0].id, {x.id for x in ast.walk(n.value) if isinstance(x, ast.Name)}) for n in all_ if isinstance(n, ast.Assign) and isinstance(n.value, ast.Lambda) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name)]
+        held = [n.id for n in all_ if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)] + [n.arg for n in all_ if isinstance(n, ast.arg)]; own = [(f, u) for f, u in own if f not in s.offered and held.count(f) == sum(f == g for g, _ in own)]; all_, good = {f for f, _ in own}, set()
+        while new := {f for f in all_ - good if all(u & all_ <= good for g, u in own if g == f)}: good |= new   # first those that use no other one, then those that use only these
+        return good
     def checked(s, text):
         tree = ast.parse(text)
-        if tree.body: one = ast.parse('for round_ in (0,): pass').body[0]; one.body = tree.body; tree.body = [one]   # so continue and break mean: that is all for this picture
-        calls = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}; taken = ({n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} | {n.arg for n in ast.walk(tree) if isinstance(n, ast.arg)}) & s.offered
+        if tree.body: one = ast.parse('for _ in (0,): pass').body[0]; one.body = tree.body; tree.body = [one]   # so continue and break mean: that is all for this picture
+        calls = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}; taken = ({n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)} | {n.arg for n in ast.walk(tree) if isinstance(n, ast.arg)}) & s.offered - s.helps
         for n in ast.walk(tree):   # a name of its own that is a word of the language as well is called something else from here on. Where it is called like a function the word is meant
             if isinstance(n, ast.Name) and n.id in taken and id(n) not in calls: n.id = f'{n.id}__'.lstrip('_')
             elif isinstance(n, ast.arg) and n.arg in taken: n.arg = f'{n.arg}__'.lstrip('_')
@@ -91,7 +107,7 @@ class Program:
             if isinstance(n, ast.keyword) and n.arg is None or given is not None and not (isinstance(given, ast.Lambda) or isinstance(given, ast.Name) and given.id in s.offered): raise Unclear(f'{where}what sorts, and what map and filter use, is a lambda that stands right there')   # nothing can call itself: in C that has no end but the end of the process
 
             if not isinstance(n, NODES): raise Unclear(f'{where}{type(n).__name__.lower()} is not allowed')
-            if isinstance(n, ast.Name) and n.id.startswith('_'): raise Unclear(f'{where}no names with _')
+            if isinstance(n, ast.Name) and n.id.startswith('_') and n.id != '_': raise Unclear(f'{where}no names with _')
 
             if isinstance(n, ast.Attribute) and id(n) in calls and n.attr in DOES: continue
             if isinstance(n, ast.Attribute) and (n.attr not in HAS or not isinstance(n.ctx, ast.Load)): raise Unclear(f'{where}things have no .{n.attr}, only ' + ', '.join(sorted(HAS)))
@@ -107,23 +123,28 @@ class Program:
             if s.left < 0: raise Halt(f'more than {ROUNDS} rounds in one picture: blobs and moving look at all its points in one word')
             if not s.left % 8: s.measure()
             yield x
+    def used(s):   # a lambda is worked out once more. It gives nothing, so what stands behind the or counts
+        s.left -= 1
+        if s.left < 0: raise Halt(f'more than {ROUNDS} rounds in one picture: blobs and moving look at all its points in one word')
     def measure(s):
         for k in s.own: small(s.names.get(k))
+    def run(s, code):
+        try: exec(code, s.names)
+        except Over: pass
     def step(s, words):
-        s.left = ROUNDS; s.names.update(PLAIN, __builtins__={}, **words, _counted=s.counted)   # one room for its own names and for what is offered: the offered ones cannot be written over (made)
+        s.left = ROUNDS; s.names.update(PLAIN, __builtins__={}, **words, _counted=s.counted, _used=s.used)   # one room for its own names and for what is offered: the offered ones cannot be written over (made)
         try:
             late = False
             if s.fresh:
-                s.fresh = False
-                try: exec(s.first, s.names)
+                try: s.run(s.first); s.fresh = False
                 except NameError: late = True   # what is done once speaks of something that only the rest of the program finds: then behind it
-            exec(s.body, s.names)
-            if late: exec(s.first, s.names)
+            s.run(s.body)
+            if late: s.run(s.first); s.fresh = False
             s.measure()
         except Halt: raise
         except Exception as e:
-            line = next((t.tb_lineno for t in reversed(list(_frames(e.__traceback__))) if t.tb_frame.f_code.co_filename == '<react>'), 0); rows = s.text.split('\n')
-            raise Unclear(f'line {line}: {type(e).__name__}: {e}' + (f' in: {rows[line - 1].strip()[:90]}' if 0 < line <= len(rows) else ''))
+            s.measure(); line = next((t.tb_lineno for t in reversed(list(_frames(e.__traceback__))) if t.tb_frame.f_code.co_filename == '<react>'), 0); rows = s.text.split('\n')
+            raise (Unclear if isinstance(e, NameError) and e.name not in s.own else Missing)(f'line {line}: {type(e).__name__}: {e}' + (f' in: {rows[line - 1].strip()[:90]}' if 0 < line <= len(rows) else ''))
 def _frames(t):
     while t: yield t; t = t.tb_next
 

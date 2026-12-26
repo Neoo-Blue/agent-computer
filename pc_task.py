@@ -367,7 +367,7 @@ class Task:
             s.w.to_front(s.front); s.home = s.front; s.before = was = s.was(o); a.moved = a.moved or s.w.now()
             if do in O.CLICKS: s.w.click(spot, do)
             elif do == 'set': s.w.click(spot, 'click')
-            elif do == 'fill': s.secret |= {o.text} if spot.secret and o.text else set(); s.w.fill(spot, o.text)
+            elif do == 'fill': s.secret |= {o.text} if spot.secret and o.text else set(); s.w.fill(spot, o.text); o.keys and s.w.keys(o.keys)
             elif do == 'pick': s.w.pick(spot, o.text) if spot.role in ('list', 'field', 'button') else s.w.click(spot, 'click')
             elif do == 'type': s.w.type(o.keys)
             elif do == 'key': s.w.keys(o.keys)
@@ -454,7 +454,7 @@ class Task:
     # ---- what goes quicker than the model can think
     def quick(s, first):
         """Runs a small program of the model on every new picture, tells it now and then what came of it, and puts the better one in its place without a pause. What it has written behind the program waits until that has ended."""
-        a = Act('react', s.w.now()); s.acts.append(a); s.there(); s.w.to_front(s.front); w = s.home = s.front; eyes = R.Eyes(s.w.grain(w)); said, heard = [], []; block = old = last = None; told = False; bad = ''; beats = 0; t0 = came = born = s.w.now(); due = t0 + ROUND; calm = 1   # CALM: as long as all goes well it is asked more and more seldom
+        a = Act('react', s.w.now()); s.acts.append(a); s.there(); s.w.to_front(s.front); w = s.home = s.front; eyes = R.Eyes(s.w.grain(w)); said, heard = [], []; block = old = last = None; told = False; bad = ''; beats = 0; t0 = came = born = s.w.now(); due = t0 + ROUND; lame = None, 0; calm = 1   # LAME: a program that goes wrong in every picture, and since when. CALM: as long as all goes well it is asked more and more seldom
         make = lambda text: R.Program(text, s.w.words(w, eyes, said.append))
         try:
             p = make(first); a.moved = born = s.w.now()
@@ -464,11 +464,13 @@ class Task:
                 elif last is not None and now - came > .25: pic, t = eyes.now, last + now - came   # the picture stands still, but time goes on: a title page, a move that led nowhere. It may be the program that has to do something before the next one comes
                 if pic is not None:
                     eyes.take(pic, t)
-                    try: p.step(s.w.words(w, eyes, said.append))
+                    try: p.step(s.w.words(w, eyes, said.append)); lame = None, 0
                     except R.Halt as e: s.went.append(f'(The program ended by itself after {now - t0:.0f} s: {e})'); break
                     except R.Unclear as e:   # a new one that goes wrong gives its place back
-                        if old is None: raise
-                        p, old, bad, due = old, None, f'WRONG: the new program went wrong, the one before it goes on. {e}\n', 0
+                        lame = lame if lame[0] is p else (p, now)
+                        if isinstance(e, R.Missing) and now - lame[1] < LEAST: bad = f'WRONG in some pictures, they were left out: {e}\n'   # between two balls there is no ball: for that no game is broken off
+                        elif old is None: raise
+                        else: p, old, bad, due = old, None, f'WRONG: the new program went wrong, the one before it goes on. {e}\n', 0
                 if (x := s.mind.next(0)) is not None:
                     kind, what = x
                     if kind == 'stop': raise Stop(what)
@@ -480,9 +482,10 @@ class Task:
                     elif kind == 'end': pass
                     elif block is not None: block.append(what)
                     elif what.strip() == 'react known' and s.ways and s.ways.program: old, p = p, make(s.ways.program); said.clear(); born = now; calm = 1
-                    elif what.strip() == 'react': block = []; calm = 1
-                    elif what.strip(' `.').casefold() != 'go on': heard.append(what)   # another order: that ends it
-                    else: calm = min(calm * 1.5, 4)
+                    elif what.strip(' `:') == 'react': block = []; calm = 1
+                    elif what.strip(' `.').casefold() == 'go on': calm = min(calm * 1.5, 4)
+                    elif (what.strip(' `').split() or [''])[0].rstrip(':').lower() in O.VERBS: heard.append(what)   # another order: that ends it
+                    else: bad = f'WRONG: "{what[:80]}" is no order. The program goes on.\n'   # a remark, the marks around its lines
                     if kind == 'end' and not bad: due = now + ROUND * calm
                 if not s.mind.busy and now > due and beats:
                     s.tell(bad + f'It has run for {now - t0:.0f} s, {beats / max(now - t0, .1):.0f} pictures a second.' + (' It said: ' + ' | '.join(map(str, said[-12:])) if said else '') + '\nHere is how it looks now. A better program, go on, or another order (that ends it).' + ('\nWaiting until it has ended: ' + ' / '.join(o.line for o in s.queue) if s.queue else ''), s.w.film(w)); told = True; said.clear(); bad = ''; due = now + ROUND
@@ -534,6 +537,7 @@ class Task:
             else: s.block.append(line)
             return
         if s.part is not None: line, s.part = f'{s.part}\n{line}', None
+        elif O.NOTHING.match(line): return
         try: o = O.read(line)
         except O.Unclear as e:
             if 'without an end' in str(e) and re.match(r'(done|stop|ask)\b', line) and line.count('\n') < 60: s.part = line; return   # an answer of several lines goes on in the next one

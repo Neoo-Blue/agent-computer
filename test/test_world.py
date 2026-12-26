@@ -110,4 +110,7 @@ w = world(P=N(Fail=Fail)); did.clear(); w.want = lambda q, yes, no, *a: did.appe
 for host, text in (('login.other.co.uk', 'Sign in on bank.co.uk as anna'), ('other.com.cn', 'Sign in on https://bank.com.cn/login'), ('bank.example', 'Sign in on mybank.example'), ('login.bank.co.uk', 'Sign in on bank.co.uk as anna'), ('accounts.tools.example', 'Sign in on https://mail.tools.example/'), ('192.168.1.1', 'Sign in on http://192.168.1.1/ as admin')): w.pages = {'w-1': host}; w.job = text; w.may_sign_in(page)
 check('the person is asked about any other site', did == ['login.other.co.uk', 'other.com.cn', 'bank.example'], str(did))
 
+# The wheel at a place that the model names in its picture turned at that place of the screen, wherever the window was
+did.clear(); w = world(P=N(Fail=Fail), E=N(Eyes=Fail), H=N(wheel=lambda h, x, y, n, side: did.append((x, y, n)))); w.home_ = lambda: T.Window('w-1', 'Page', 'x', box=(1000, 200, 2800, 2000)); o = O.read('scroll down 5 in 412,300 => ?'); w.scroll(T.Thing('place', box=(*o.on.at, 1, 1)), o.text, o.amount); w.scroll(T.Thing('list', box=(1100, 300, 200, 400)), 'up', 0); check('the wheel turns where the model has said', did == [(1825, 801, -5), (1200, 500, 5)], did)
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

@@ -354,6 +354,7 @@ class World(Asks):
     def fill(s, x, text):
         r = s.raw[s.home]
         if x.secret: s.may_sign_in(s.home_())
+        if s.P.a_terminal(r): s.typed_ += text   # what is filled in there is a command as well (sure)
         if x.ref is None and x.role != 'place': s.P.by_sight(s.home, text, x.name); return   # only its label could be read: the field lies beside it or below, and a whole text is never replaced
         if x.ref is None: s.click(x, 'click'); s.H.settle(.03, .4); s.H.press(r['hwnd'], 'ctrl+a'); return s.signs(r['hwnd'], text)
         n = x.ref
@@ -397,6 +398,7 @@ class World(Asks):
             s.sure(k, w, lambda: s.things(w)); s.yes = None   # what it presses is asked about now, for the keys before it may have moved the cursor
             s.reel and s.reel.did(k); last = k.split('+')[-1]; name = k[:len(k) - len(last)] + {'enter': 'return', 'esc': 'escape'}.get(last, last); s.E.PRESSED[:] = [f'key {name}' if '+' in name or last == 'esc' or re.fullmatch(r'f\d+', last) else '']
             if not s.H.press(h, name, name == 'alt+f4' and s.P.came_up(r)): raise Wrong(f'there is no key called {k}')
+            if (k == 'space' or len(k) == 1) and s.P.a_terminal(r): s.typed_ += ' ' if k == 'space' else k   # and so is what is written key by key
             if last == 'esc' and i + 1 < len(ks): s.H.settle(.05, .4)   # what it closes gives the cursor back only when it has gone
         s.P.latin_off()
     @failed
@@ -413,7 +415,7 @@ class World(Asks):
         finally: s.H.let_go(of=L.me()); s.H.opened(of=L.me())
     @failed
     def scroll(s, x, way, n):
-        r = s.raw[s.home]; b = s.home_().box; X, Y = (x.box[0] + x.box[2] // 2, x.box[1] + x.box[3] // 2) if x else (b[0] + b[2] // 2, b[1] + b[3] * 3 // 5); n = int(n or 5)
+        r = s.raw[s.home]; w = s.home_(); b = w.box; X, Y = s.place(w, x.box) if x and x.role == 'place' else (x.box[0] + x.box[2] // 2, x.box[1] + x.box[3] // 2) if x else (b[0] + b[2] // 2, b[1] + b[3] * 3 // 5); n = int(n or 5)
         s.H.wheel(r['hwnd'], X, Y, {'down': -n, 'up': n, 'left': -n, 'right': n}[way or 'down'], way in ('left', 'right'))
     @staticmethod
     def leaves(ks):
