@@ -314,7 +314,7 @@ def tops(h, secs=2.0):
     if h not in S.TOPS:
         with S.line_open() as b: S.TOPS[h] = next(([k, win(h).pid, 0, 0] for a in S.programs(b, secs).get(win(h).pid, []) for r in b.ask([(*a, S.ACC, 'GetChildren', '', ())], secs) if r for k in map(tuple, r[0]) if k[1] != S.NONE), None)
     return [S.TOPS[h][0]] if S.TOPS[h] else S.TOPS.pop(h) or []
-def at(x, y, h): return None if h == SHELL else AT_(x, y, h)  # it names the first of its layers, which are all as large as the screen: nobody can tell then
+def at(x, y, h, raw=False): return None if h == SHELL else AT_(x, y, h, raw)  # it names the first of its layers, which are all as large as the screen: nobody can tell then
 @functools.cache
 def fills(p):  # the shift of what stands in an open menu of this process, by its first and its last entry: the menu is a window, and together they are as large as it is
     def how(off, r):
