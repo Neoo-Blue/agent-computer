@@ -57,7 +57,9 @@ BOX = {'word': (413, 630, 16, 18), 'entry': (375, 623, 662, 44), 'the one above'
 def over(what, y=645): S.at = lambda *a: what; return E.hits(E._ref('entry', 1), 718, y, 0)
 win_ = getattr(S, 'win', None), S.under; S.under = lambda x, y: 2; r = []
 for kind in ('tool', 'dialog', 'menu'): S.win = lambda h, k=kind: types.SimpleNamespace(h=h, kind=k); r.append(over('word'))
-S.win, S.under = win_; check('another small window of the same program lies over it, such as the list of earlier entries that Firefox unfolds: covered. Of an open menu nobody can tell whether the entry is in it', r == [False, False, None], str(r))
+S.win, S.under = win_; S.unfolded_in = lambda h: [('popup', (700, 640, 90, 30))]; r2 = [over('word'), over('word', 633)]; S.unfolded_in = lambda h: [('list', (700, 640, 90, 30))]; r2.append(over('word')); del S.unfolded_in
+check('another small window of the same program lies over it, such as the list of earlier entries that Firefox unfolds: covered. Of an open menu nobody can tell whether the entry is in it', r == [False, False, None], str(r))
+check('.. on Wayland it is a part of the window, and Firefox alone tells of it. What stands in it is not covered by it', r2 == [False, True, True], str(r2))
 r = [over(k) for k in ('word', 'pane', 'note', 'its button', 'the one above', None)], over('the one above', 614); check('the note that GNOME Files lays over an entry, and the button in it whose box GTK 4 tells too small', r == ([True, True, False, False, None, None], False), str(r)); S.gtk4 = was; del S.parent, S.box, S.at
 
 W = lambda h, kind, *box: types.SimpleNamespace(h=h, kind=kind, pid=7, box=box, x=box[0], y=box[1], w=box[2], t=box[3]); real = E._walk, S.gtk4  # an open menu that is told as a part of its window, and lies over more than its own entries
