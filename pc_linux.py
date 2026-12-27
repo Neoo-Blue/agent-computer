@@ -595,6 +595,25 @@ def file(p):
     try: return os.readlink(f'/proc/{p}/exe').removesuffix(' (deleted)')
     except PermissionError: a = line(p, True); return os.path.realpath(a) if a.startswith('/') else shutil.which(a) or a  # a program of the administrator does not show its file, only how it was called
     except OSError: return ''
+def running(p):
+    """Is a command at work in the terminal of this program, in the one that was typed into last? The terminal itself tells: while it works it stands as the shell has left it, takes whole lines and shows them, and nobody reads one. A prompt, an editor and a pager take single keys, a question reads a line, and one for a password shows nothing of it."""
+    import termios; every = [(n, s) for n in os.listdir('/proc') if n.isdigit() and (s := stat(n))]; last = None
+    def waits(n):
+        try:
+            with open(f'/proc/{n}/wchan') as f: return f.read()
+        except OSError: return ''
+    for n, s in every:
+        if int(s[2]) != p or s[5] == b'0': continue
+        try: to = os.readlink(f'/proc/{n}/fd/0'); at = os.stat(to).st_atime
+        except OSError: continue
+        if to.startswith('/dev/') and (last is None or at > last[0]): last = at, to, s[6]
+    if not last: return False
+    try:
+        f = os.open(last[1], os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)
+        try: how = termios.tcgetattr(f)[3]
+        finally: os.close(f)
+    except (OSError, termios.error): return False
+    return bool(how & termios.ICANON and how & termios.ECHO) and not any(waits(n) in ('wait_woken', 'n_tty_read') for n, s in every if s[3] == last[2])
 def work(p, main=False):  # seconds of work so far, exact to the microsecond where the kernel tells. MAIN: only the thread that has the windows
     try:
         if main: return int(open(f'/proc/{p}/schedstat').read().split()[0]) / 1e9

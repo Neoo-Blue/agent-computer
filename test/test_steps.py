@@ -386,6 +386,23 @@ check('a name that is only close: a second look, but no long one because reading
 box = Control('combobox', 'Size', 10, 'A5'); a4 = Control('option', 'A4', 60, press=lambda: setattr(box, 'value', 'A4')); w = office(box); box.on = lambda: later(.25, lambda: w.c.extend([a4, Control('option', 'A3', 90)]))
 with Slow(w.h, .2) as s_: r = step('type', 'winword', 'A4', 'Size', secs=1)
 check('a list that unfolds late in a program that is slow to read', (r, box.value), ('ok', 'A4'))
+# a menu that is only just unfolding tells its entries before they have a place, and a quick computer is there with its click before that
+late_, asked_ = Control('button', 'Compress to...', 0, x=0, w=0, h=0, press=lambda: PC.windows.insert(0, Window('files.exe', 'Compress', pid=w.pid, b=B(100, 100, 300, 200)))), [0]; w = Window('files.exe', 'Files', late_); reset(w); where_ = E.where
+def unfolds(ref, secs=1.0): asked_[0] += 1; asked_[0] > 5 and late_.b.update(B(10, 40, 200, 30)); return where_(ref, secs)
+E.where = unfolds; r = step('click', 'files', 'Compress to...'); E.where = where_; check('an entry of a menu that is only just unfolding is pressed as soon as it has its place', (r, presses()), ('ok', ['Compress to...']))
+# a list of a program made with Qt takes no cursor from outside, though it says that it has done so, and its keys went into the field that had it. Ten of its entries show, and the one that is wanted is the eleventh
+names_ = [f'Video {i}' for i in range(1, 11)] + ['Audio - MP3', 'Audio - CD']; astray_ = []; from_, kinds_ = Control('textfield', 'Source', 10, 'C:/a.wav'), Control('combobox', 'Profile', 60, names_[0]); rows_ = [Control('option', n, 90 + 13 * i, h=13) for i, n in enumerate(names_[:10])]; w = Window('player.exe', 'Convert', from_, kinds_, cls='Qt5QWindowIcon'); reset(w); PC.cursor = w.cursor = from_
+act_, press_ = E.act, H.press; E.act = lambda ref, what, value=None, secs=2.0: None if what == 'focus' else act_(ref, what, value, secs); kinds_.on = lambda: (w.c.extend(r_ for r_ in rows_ if r_ not in w.c), setattr(PC, 'cursor', kinds_), setattr(w, 'cursor', kinds_))
+def press9(h, *ks):
+    for k in ks:
+        i = names_.index(kinds_.value)
+        if PC.cursor is not kinds_: astray_.append(k)
+        elif rows_[0] in w.c: k in ('escape', 'return') and [w.c.remove(r_) for r_ in rows_]   # open: what is marked in it is not told outside
+        else: kinds_.value = names_[{'home': 0, 'end': len(names_) - 1, 'down': min(i + 1, len(names_) - 1), 'up': max(i - 1, 0)}.get(k, i)]
+H.press = press9
+try: r = pc.chosen(w.row(), kinds_.node(), 'Audio - MP3', 'Profile')
+except Fail as e: r = str(e)
+E.act, H.press = act_, press_; check('a list of Qt that takes no cursor from outside gets it when it is opened and closed again, and then its keys find every entry', (r, kinds_.value, astray_, from_.value), ('ok', 'Audio - MP3', [], 'C:/a.wav'))
 size_, more_, bold_, half_ = Control('textfield', 'Font Size', 10, '10 pt', x=10, w=65), Control('switch', None, 10, x=75, w=30), Control('switch', None, 10, x=140, w=30), Control('option', '10.5 pt', 60); CAN['switch'] = ['Toggle']; w = office(size_, more_, bold_); more_.on = lambda: w.c.extend([half_, Control('option', '12 pt', 90, press=lambda: setattr(size_, 'value', '12 pt'))])
 t_ = time.time()
 try: r = pc.chosen(w.row(), size_.node(), '12 pt', 'Font Size')

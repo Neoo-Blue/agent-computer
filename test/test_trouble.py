@@ -653,8 +653,36 @@ for drawn9 in (False, True):
     c = made.Computer(); c.reading = 2.0; w = c.window('Mail'); x9 = w.add('text', 'Draft from Monday', drawn=drawn9); w.add('button', 'Discard', click=lambda: w.things.remove(x9)); out, m, r = job(c, lambda n, t: 'look\nclick "Discard" => no "Draft from Monday"\ndone "x" => "Discard"' if n == 1 else 'click "Discard" => no "Draft from Monday"\ndone "x" => "Discard"' if n == 2 else 'stop "x"', 'throw it away'); took9 = [round(a.ended - a.moved, 1) for a in out.acts if 'Discard" => no' in a.order]
     check('what only the picture shows has gone when it does not stand there any more' if drawn9 else 'what the program told before has gone when it does not tell it any more: nobody reads the picture for that', out.done and len(took9) == 1 and (took9[0] >= 2 if drawn9 else took9[0] < 1), str((out.said, took9, m.heard[1:])))
 
+# A command in a terminal says nothing for a minute and is at work all the same: who had ordered to wait for half an hour was asked every eight seconds, 46 times in one job. When it has ended without the word that was waited for, that is told at once
+def command_(ends, says, scrolls=False, order='wait 600 => "BUILT"'):
+    c = made.Computer(); w = c.window('Terminal', 'terminal'); t9 = w.add('field', 'Terminal', value='$ make', cursor=True); w.runs = True; c.after(ends, lambda: (setattr(w, 'runs', False), setattr(t9, 'value', t9.value + f'\n{says}\n$ '), setattr(w, 'paint', w.paint + 1)))
+    for i in range(int(ends / 5) if scrolls else 0): c.after(5 * i + 2, lambda: setattr(w, 'paint', w.paint + 1))
+    out, m, r = job(c, lambda n, t: f'{order}\ndone "x" => "BUILT"' if n == 1 else 'stop "It did not work."', 'build it', limit=900); return out.done, len(m.heard), round(out.acts[0].ended - ends)
+got_ = command_(70, 'BUILT'), command_(70, 'BUILT', True), command_(40, 'error 2'), command_(500, 'BUILT')
+check('a command that is still at work is waited for as long as the model has ordered, also when it writes a lot meanwhile. When it has failed, or says nothing for two minutes, that is told', got_[:2] == ((True, 1, 0), (True, 1, 0)) and got_[2][:2] == (False, 2) and got_[2][2] <= 4 and got_[3][:2] == (False, 2) and -385 <= got_[3][2] <= -370, str(got_))
+
+c = made.Computer(); w = c.window('Terminal', 'terminal'); t9 = w.add('field', 'Terminal', value='$ ', cursor=True); start_ = c.keys
+def make_(ks):   # return starts a command that says nothing for six seconds
+    start_(ks)
+    if 'enter' in ks: w.runs = True; c.after(6, lambda: (setattr(w, 'runs', False), setattr(t9, 'value', t9.value + '\nBUILT\n$ ')))
+c.keys = make_; out, m, r = job(c, lambda n, t: 'type "make" enter => "BUILT"\ndone "x" => "BUILT"' if n == 1 else 'stop "It did not come."', 'build it'); check('and what a command is to say is waited for as long as it is at work, also without an order to wait', out.done and len(m.heard) == 1 and out.ended < 9, str((out.said, out.ended, m.heard[1:])))
+c = made.Computer(); w = c.window('Report'); w.add('button', 'Make', click=lambda: c.after(100, lambda: w.add('text', 'Finished'))); out, m, r = job(c, lambda n, t: 'click "Make" => ?\nwait 300 => "Finished"\ndone "x" => "Finished"' if n == 1 else 'wait 300 => "Finished"\ngo on', 'make it'); check('who has seen a still screen and waits on all the same gets more time each time: 100 seconds take no 12 questions', out.done and len(m.heard) <= 4 and out.ended < 125, str((out.said, out.ended, len(m.heard), m.heard[-1:])))
+
 # LibreOffice does not say how its field for the cell is called, and the model knows it all the same: what it announced there was looked for for eight seconds, five times in fifty jobs
 def sheet_(value='A1', more=(), name=''): c = made.Computer(); w = c.window('Budget', 'sheets'); f = w.add('field', name, value=value); [w.add('field', n, value=v) for n, v in (('', '10 pt'), *more)]; w.add('cell', 'B2', value='', click=lambda: setattr(f, 'value', 'B2')); out, m, r = job(c, lambda n, t: 'click "B2" => "Name Box" = "B2"\ndone "x" => "Name Box" = "B2"' if n == 1 else 'stop "x"', 'go to B2'); return out.done, len(m.heard)
 got_ = sheet_(), sheet_(more=(('', 'B2'),)), sheet_(more=(('Name Box', 'A1'),)), sheet_(name='Sheet name'); check('a name that the program does not know, with the value that one field without a name shows: that one is meant. Not when two show it, when something else has that name, or when the field that shows it is called otherwise', got_ == ((True, 1), (False, 2), (False, 2), (False, 2)), str(got_))
+
+# A page that is at work without a pause, and shows the same as before: that something would go was waited for for 45 seconds. What is to come is given more time, and who waits on purpose as much as was ordered
+def restless_(order, comes=None, what='Ready'):
+    c = made.Computer(); w = c.window('Shop', 'browser'); w.add('text', 'Access Denied'); w.busy = True; w.keys['f5'] = lambda: (setattr(w, 'paint', 1), comes and c.after(comes, lambda: (w.things.clear(), w.add('text', what)))); out, m, r = job(c, lambda n, t: f'key f5 => ?\n{order}\ndone "x" => "{what}"' if n == 1 and order.startswith('wait') else f'{order}\ndone "x" => "{what}"' if n == 1 else 'stop "It stays as it is."', 'open it', limit=200)
+    a = next(a for a in out.acts if a.order.split(' ')[0] == order.split(' ')[0] and (a.ok is not None)); return out.done, len(m.heard), round(a.ended - (a.moved or a.began))
+got_ = restless_('key f5 => no "Access Denied"'), restless_('key f5 => no "Access Denied"', 6), restless_('key f5 => "Ready"'), restless_('key f5 => "Ready"', 14)
+check('what is to go and stays is told after some seconds, however busy its program is, and what is to come and does not after twice as many', got_[0][:2] == (False, 2) and got_[0][2] <= 10 and got_[1][:2] == (True, 1) and got_[2][:2] == (False, 2) and got_[2][2] <= 18 and got_[3][:2] == (True, 1), str(got_))
+# A thing that was told by its program and is gone: its picture was read for its number, seconds long, though no picture tells a number
+for drawn9 in (False, True):
+    c = made.Computer(); c.reading = 2.0; w = c.window('Offer'); x9 = w.add('button', 'Not now', drawn=drawn9); [w.add('text', n) for n in ('Welcome', 'Prices', 'Help', 'Contact')[:1 if drawn9 else 4]]; looks9 = []; look9 = c.things; c.things = lambda w, words=False, told=None, secs=None: (looks9.append(bool(words)), look9(w, words, told, secs))[1]
+    out, m, r = job(c, lambda n, t: 'look' if n == 1 and drawn9 else (looks9.clear(), w.things.remove(x9), f'click {re.search(r'(\d+) \w+ "Not now"', t)[1]}\ndone "x" => "Welcome"')[2] if n == 1 + drawn9 else 'stop "It has gone."', 'put it off'); a = out.acts[-1]
+    if not drawn9: check('the number of a thing that has gone: nobody reads the picture for it', out.said == 'It has gone.' and 'there is no' in m.heard[-1] and not any(looks9) and a.ended - a.began < 3, str((out.said, looks9, round(a.ended - a.began, 1), m.heard[-1:])))
+    else: check('and for one that only the picture has told it is read once more', any(looks9) and 'there is no' in m.heard[-1], str((out.said, looks9, m.heard[-1:])))
 
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

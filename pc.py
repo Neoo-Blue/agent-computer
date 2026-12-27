@@ -2966,6 +2966,12 @@ def own_press(verb, w, n, more):  # Windows
         while time.time() < end and not (w := window(w['id']))['bounds']['width']: nap(.01)
         n = next((c for c in tree(w) if c.get('ref_id') and (c['role'], c.get('name')) == (n['role'], n.get('name'))), n); o = w['bounds']; b = n.get('bounds') or {}
     if hands:
+        end = time.time() + .8
+        while not b.get('width') and n.get('ref_id') and time.time() < end:  # a menu that is only just unfolding tells its entries before they have a place
+            try: b = E.where(n['ref_id'])
+            except Fail: break
+            if b.get('width'): n = {**n, 'bounds': b, 'states': [x for x in n.get('states') or [] if x != 'offscreen']}
+            else: nap(.02)
         p = spot_(b)
         if p and not WIN and H.beyond(*p) and H.into_sight(w['hwnd']):  # its window is higher than the screen
             end = time.time() + 1.5; b = {}
@@ -3557,10 +3563,13 @@ def chosen(w, n, text, field):  # Windows: one entry of a drop-down list, and th
             if shows() == first_: break
             H.press(w['hwnd'], 'down'); nap(.02)
         return None
+    def on_it():
+        f = E.focused(); b = (f or {}).get('bounds') or {}; return bool(f) and (f.get('ref_id') == ref or f['role'] == n['role'] and max(abs(b.get('x', -99) - n['bounds']['x']), abs(b.get('y', -99) - n['bounds']['y'])) < 9)
     if hands and n['role'] == 'combobox' and str(w.get('cls')).startswith('Qt') and shows():  # where its open list tells is not where it is drawn
         try:
             H.front(w['hwnd']); E.act(ref, 'focus'); H.settle(.02, .2)
-            if v := by_keys(text): return 'ok' if v == clean(text) else f'ok, it now shows "{v}"'
+            if not on_it(): own_press('click', w, n, {}); entries(.8); H.press(w['hwnd'], 'escape'); H.settle(.03, .4)  # some only say that they have the cursor. Opened and closed again they do
+            if on_it() and (v := by_keys(text)): return 'ok' if v == clean(text) else f'ok, it now shows "{v}"'
         except Fail: pass
     if n['role'] == 'menubutton': permit(w, n.get('name'))
     def arrow(c):  # LibreOffice has its fonts from GTK, and tells of a line to type in and of an arrow right behind it, but not that the two are one list

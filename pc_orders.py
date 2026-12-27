@@ -308,7 +308,7 @@ hold right 1.5           a key held down for so many seconds
 scroll down              also up, left, right, scroll down 5, in one part of the window: scroll down 5 in "list" or in 300,200. Until something is in sight: scroll "name"
 drag 100,200 -> 300,250  also from "name" -> "name", and through more points: a line drawn by hand
 wait                     until what stands behind => is there. wait 60 when it may take a minute without a sign
-look                     you get a picture of the window. look "name" or look 300,200: that place enlarged
+look                     you get a picture of the window, for what no words tell: colours, a drawing, how things are laid out. What => has shown needs no look. look "name" or look 300,200: that place enlarged
 read                     you get the whole text of the document or page, also what is out of sight. read "field": of that field. read more: the next part. The text of a document that has just come up is told to you by itself. Never page through one to read it
 ask "question"           only when the person has to decide something the job leaves open, never whether to go on. They answer yes or no, or one of these, five at most: ask "question" "the red one" "the blue one"
 done "answer"            the job is finished. The answer is for the person, in the language of the job: what they wanted to know, else one short sentence
@@ -332,7 +332,7 @@ WHEN YOU ARE NOT SURE
 Do not stop writing for it. Write down what you would do in each case:
 click "Save" or "Keep"                                 the first of these names that is there. Also with double, right, fill, pick and set
 key ctrl+s => window "Save as" or file "C:\\tea.docx"  one of them is enough
-if window "Tip of the Day" click "Close"               only when that is so, now or a moment later. Else it is left out. Behind if stands what can stand behind =>, and then any order
+if window "Keep the format" key enter                  only when that is so, now or a moment later. Else it is left out. For everything that may come or not: a question after saving, a tip, a second page. Behind if stands what can stand behind =>, and then any order
 A ? is only for what you have to read before you can go on.
 
 WHEN SOMETHING IS DIFFERENT

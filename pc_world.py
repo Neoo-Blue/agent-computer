@@ -30,7 +30,7 @@ class World(Asks, Views):
     eyed = {}          # window -> how many seconds it has taken to read its picture. The same for all jobs
     bar = None         # [the part of the window that was clicked, or that had the keyboard when a key was pressed; the part that has had it since; does a text cursor stand there?; was it a click?]
     def __init__(s, P, job=''):
-        s.P, s.E, s.H = P, P.E, P.H; s.job = job; s.raw = {}; s.pics = {}; s.load = {}; s.naps = {}; s.seen = None; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.boxes = {}; s.cost = {}; s.born = {}; s.sought = {}; s.legible = set(); s.play = {}; s.due = {}; s.reel = None; s.read_ = {}; s.titled = {}; s.tip = None
+        s.P, s.E, s.H = P, P.E, P.H; s.job = job; s.runs = None, 0, False; s.raw = {}; s.pics = {}; s.load = {}; s.naps = {}; s.seen = None; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.boxes = {}; s.cost = {}; s.born = {}; s.sought = {}; s.legible = set(); s.play = {}; s.due = {}; s.reel = None; s.read_ = {}; s.titled = {}; s.tip = None
         s.H.EYE[1] = max(s.H.EYE[1], 9); s.H.hear(lambda: s.on[0] or any(j.alive for j in P.GOING)); s.before = {w['id'] for w in P.windows()}; s.work = {}; s.heard = time.monotonic(); s.went_on = True; L.me().lent = s.lent
     def now(s): return time.perf_counter()
     def nap(s, secs):
@@ -181,6 +181,7 @@ class World(Asks, Views):
     def written(s, w, told, want=None, again=False):
         """What stands in its picture and nobody has told. AGAIN: looked at a second time, enlarged differently."""
         r = s.raw[w.id]; X, Y = w.box[:2]; out = []; names = {plain(t.name) for t in told} | {plain(t.value) for t in told}; t0 = time.perf_counter()
+        if s.eyeing(w) > .5 and any(t.value and t.role in ('field', 'document') and t.box[2] * t.box[3] > .5 * w.box[2] * w.box[3] for t in told) and s.P.a_terminal(r): return []   # a terminal tells every word that stands in it, and to read its picture as well takes a second
         try: lines = (s.P.again_read if again else s.P.reads)(r, want)
         except s.P.Fail: return []
         len(s.eyed) > 200 and s.eyed.clear(); s.eyed[w.id] = max(s.eyed.get(w.id, 0), time.perf_counter() - t0)   # the longest counts: of a picture that has hardly changed only the piece that is new is read
@@ -252,7 +253,9 @@ class World(Asks, Views):
         p = s.shot(w, 2); k = s.pics.get(w.id)
         if p is None: return k['n'] if k else 0
         if not k or k['pic'].shape != p.shape: s.pics[w.id] = dict(pic=p, heat=np.zeros((p.shape[0] // 8, p.shape[1] // 8), np.float32), life=0, n=(k or dict(n=0))['n'] + 1); return s.pics[w.id]['n']
-        c = s.squares(k['pic'], p, 2); k['pic'] = p; k['life'] = k['life'] * .9 + bool(c.any()); hot = k['heat'] > 2.2; k['heat'] *= .85; new = c & ~(k['heat'] > 2.2); k['heat'][c] += 1; k['n'] += bool(new.any() or (hot & ~(k['heat'] > 2.2)).any()); return k['n']   # what has moved all the time and stands still now is news as well: a counter that has come to its end
+        c = s.squares(k['pic'], p, 2); at, was = k.get('turn') or (-9, None); t = time.perf_counter(); blinks = 0 < c.sum() < 5 and t - at < 1.3 and not s.squares(was, p, 2).any()   # something small is again as it was a moment ago: a cursor that is a block, as in a terminal
+        if c.any(): k['turn'] = t, k['pic']
+        k['pic'] = p; k['life'] = k['life'] * .9 + bool(c.any()); hot = k['heat'] > 2.2; k['heat'] *= .85; new = c & ~(k['heat'] > 2.2); k['heat'][c] += 1; k['n'] += bool(new.any() and not blinks or (hot & ~(k['heat'] > 2.2)).any()); return k['n']   # what has moved all the time and stands still now is news as well: a counter that has come to its end
     def sight(s, w): k = s.pics.get(w.id) if w else None; return k and k['pic']   # how it looked when it was last marked
     def another(s, w, was, drawn=False):
         """Is most of the window another picture than WAS, another page or another screen of a game? What never stands still does not count. DRAWN: or most of what is drawn in it. On a black page that is a line of text and nothing else."""
@@ -278,6 +281,12 @@ class World(Asks, Views):
     def barred(s, w):
         """Has a question switched this window off?"""
         r = s.raw.get(w.id) if w else None; return bool(r) and not s.H.U.IsWindowEnabled(r['hwnd'])
+    def running(s, w):
+        """Is a command still at work in this terminal, also when nothing of it shows? Only where the system tells it."""
+        r = s.raw.get(w.id) if w else None; tells = getattr(getattr(s.H, 'S', None), 'running', None); t = time.perf_counter()
+        if not r or not tells or not s.P.a_terminal(r): return False
+        if s.runs[0] != r['pid'] or t - s.runs[1] > .5: s.runs = r['pid'], t, tells(r['pid'])
+        return s.runs[2]
     def labours(s, w):
         """How long it has been at work without a pause."""
         r = s.raw.get(w.id) if w else None

@@ -55,6 +55,7 @@ class Computer:
     def moves(s, w): p = s.pane(w); return bool(p) and p.alive
     def bare(s, w): p = s.pane(w); return bool(p) and p.blank   # BLANK: a page of which nothing has come yet
     def settled(s, w): p = s.pane(w); return p is None or not p.busy
+    def running(s, w): return getattr(s.pane(w), 'runs', False)   # a command that is still at work in a terminal
     def barred(s, w): return getattr(s.pane(w), 'barred', False)   # a question has switched it off
     def labours(s, w): return 0 if s.settled(w) else 99
     def settle(s, w, secs): s.pass_(secs)

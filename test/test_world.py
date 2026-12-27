@@ -53,6 +53,9 @@ w = world(H=N(is_front=lambda h: True, camera=lambda: N(screen=lambda x, y: N(at
 
 # 10c. What is slow? A window that takes longer to tell what is in it than its picture takes to be read. Windows reads one in a tenth of a second, a program of ours on Linux needs seconds for it
 w = world(H=N(), cost={'w-1': .5}); check('where a picture is read at once a window that needs half a second is slow', w.slow(page) and not w.slow(None)); w.H = N(READING=1.5); check('where reading takes a second and a half it is not', not w.slow(page)); w.cost = {'w-1': 2.5}; check('but one that needs longer than that is', w.slow(page))
+said9 = []; shell9 = T.Thing('field', 'Terminal', '$ make\nall is built', box=(0, 60, 800, 540)); reads9 = lambda r, want: said9.append(want) or []
+for what9, eyed9, told9, is9, want9 in (('that tells its text and whose picture takes a second', .9, [shell9], True, 0), ('whose picture is read at once', .1, [shell9], True, 1), ('that does not tell what stands in it', .9, [], True, 1), ('no, an editor: what it draws beside its text it does not tell', .9, [shell9], False, 1)):
+    said9.clear(); world(P=N(Fail=Fail, reads=reads9, again_read=reads9, a_terminal=lambda r: is9), H=N(), eyed={'w-1': eyed9}).written(page, told9, 'built'); check(f'is the picture read of a terminal {what9}?', len(said9) == want9, str(said9))
 def lazily(r, want): time.sleep(.45); return []
 w = world(P=N(Fail=Fail, reads=lazily, again_read=lazily), H=N(), cost={'w-1': .4}); had9 = w.slow(page); w.written(page, []); check('and how long it takes to read this one is measured', had9 and not w.slow(page))
 seen9 = []; doc9 = dict(pid=9, ref_id='u1', role='cell', name='A34', states=[]); w = world(P=N(Fail=Fail, same_number=lambda a, b: False, told_by=lambda *a: False, reads=lambda *a: seen9.append('read') or [], again_read=lambda *a: seen9.append('read') or []), H=N(is_front=lambda h: True, READING=1.5), E=N(focused=lambda *a: doc9, text_of=lambda *a: ''), nap=lambda s: None, changed=lambda *a: True, cost={'w-1': .4}, things=lambda w: seen9.append('asked') or [T.Thing('cell', 'A33', 'Rent')])
@@ -125,6 +128,12 @@ def count(w, level=2): p = np.full((150, 200, 3), 240, np.uint8); p[40:56, 40:12
 w = world(pics={}, shot=count); marks = []
 for i in range(40): at[0] = i; marks.append(w.mark(page))
 check('what moves all the time is no news, and that it stands still at last is', marks[8] == marks[19] < marks[39] == marks[34], str(marks))
+def blink(wide, high, twice=True):   # a cursor that blinks, a block as in many a terminal, or something larger that comes, goes and comes again
+    def shot(w, level=2): p = np.full((150, 200, 3), 20, np.uint8); p[16:16 + high, 24:24 + wide] = 230 if at[0] // 20 % 2 and (twice or at[0] < 40) else 20; return p
+    w = world(pics={}, shot=shot); out = []
+    for i in range(140): at[0] = i; out.append(w.mark(page))
+    return out[-1] - out[0]
+check('a cursor that blinks is news once, also when it is a block, and not each time it comes back. A message that comes, goes and comes again is news every time', (blink(3, 5), blink(60, 12)) == (1, 6), str((blink(3, 5), blink(60, 12))))
 def page_(*boxes): p = np.full((150, 200, 3), 0, np.uint8); p[:7] = 60; p[2:5, 60:90] = 250; [p[y:y + 8, x:x + n].__setitem__((slice(None), slice(None, None, 2)), 250) for x, y, n in boxes]; return p   # a black page with a title above it, and lines of text
 for what7, rows7, bare7 in (('nothing but the bars of a browser: the page is on its way', range(0, 30), True), ('a line of a page below them', range(0, 60), False)):
     pic7 = np.full((200, 300, 3), 250, np.uint8)

@@ -13,7 +13,8 @@ import pc_orders as O, pc_react as R, pc_ways as W
 
 LEAST = 1.0      # so long nothing at all may happen after an order before it counts as gone wrong
 MOST = 45.0      # and so long it may take at the very most while its program is still at work
-STILL = 8.0      # in front of a screen on which nothing happens nobody waits longer than that, whatever the model has written: it is told so, and may wait on
+STILL = 8.0      # in front of a screen on which nothing happens nobody waits longer than that, whatever the model has written: it is told so, and may wait on. Each time it does the patience is three times as long
+SILENT = 120.0   # but a command that is at work in a terminal may say nothing for so long
 STUCK = 6        # so often in a row a step may go wrong before the job is given up
 ALONE = 'Nobody answers questions in this job. What it leaves open you decide yourself, as the person would most likely want it, and at the end you say what you have decided.'
 SHOWN = 220      # so many things of a window the model is told at once
@@ -112,7 +113,7 @@ class Task:
     def __init__(s, job, world, mind, say=print, ways=None, limit=900):
         s.job, s.w, s.mind, s.say, s.ways, s.limit = job, world, mind, say, ways, limit
         s.queue, s.held, s.acts, s.went, s.things, s.windows = collections.deque(), [], [], [], [], []; s.told, s.numbers, s.like, s.last = {}, {}, {}, 0; s.wrong, s.idle, s.same, s.well = 0, 0, collections.Counter(), set()
-        s.front = s.home = s.before = s.ran = s.reached = None; s.had = {}; s.stood = {}; s.follows = True; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = s.lively = False; s.wrote = s.block = s.asked = s.asked_at = s.sight = s.aside = None; s.told_at = 0; s.late_one = None; s.shows = {}; s.reading = '', 0; s.long = None; s.texts = {}; s.mine = []; s.passed = collections.deque(maxlen=12); s.then = set(); s.cleared = -1; s.part = None; s.good, s.places, s.opened = [], [], {}; s.secret = W.secrets(job); s.unsure = ''; s.doing = None; s.slow = None; s.drew = set(); s.looked = collections.Counter(); s.out = Outcome(False, '', s.acts)
+        s.front = s.home = s.before = s.ran = s.reached = None; s.had = {}; s.stood = {}; s.follows = True; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = s.lively = False; s.wrote = s.block = s.asked = s.asked_at = s.sight = s.aside = None; s.told_at = 0; s.late_one = None; s.shows = {}; s.reading = '', 0; s.long = None; s.texts = {}; s.mine = []; s.passed = collections.deque(maxlen=12); s.then = set(); s.cleared = -1; s.part = None; s.good, s.places, s.opened = [], [], {}; s.secret = W.secrets(job); s.unsure = ''; s.doing = None; s.slow = None; s.drew = set(); s.looked = collections.Counter(); s.vain = 0; s.painted = set(); s.out = Outcome(False, '', s.acts)
 
     @contextlib.contextmanager
     def spend(s, what):
@@ -139,7 +140,7 @@ class Task:
         for t in things:
             k = w.id, t.role, plain(t.name); seen[k] += 1; k += (seen[k],)
             if k not in s.numbers: s.last += 1; s.numbers[k] = s.last
-            t.number = s.numbers[k]
+            t.number = s.numbers[k]; t.read and s.painted.add(t.number)
         for t in things: t.like = seen[w.id, t.role, plain(t.name)],   # so many of its kind are there, and between which others it stands: when one comes or goes the others may have changed places, also when there are as many as before (a new mail comes in at the top, the last one falls off)
         for way in (things, things[::-1]):
             last = ''
@@ -348,16 +349,16 @@ class Task:
         return t
     def quiet(s):
         """How long nothing at all has happened: no window came or went, nothing new in the one in front, and its program has nothing to do. A pause between two windows is no end. After some seconds a picture that changes is
-        no sign of work any more: a clock in it goes on for ever. But it stays news (NEWS: when there was some last), for what is waited for may have come with it."""
+        no sign of work any more: a clock in it goes on for ever. But it stays news (NEWS: when there was some last), for what is waited for may have come with it. SEEN: when the last new picture came, whatever its program is doing."""
         t0 = s.w.now(); seen = [None, t0, t0]
         def still():
             now = [w.id for w in s.windows], s.w.mark(s.front); new, work = now != seen[0], not s.w.settled(s.front)
-            if new: seen[2] = s.w.now()
+            if new: seen[2] = still.seen = s.w.now()
             elif work and s.w.now() - seen[2] > 2 and s.w.labours(s.front) < .5: work = False   # a page works for a moment now and then, also a second after it was read. When nothing new has come of it for two seconds, only work without a pause counts
             if new or work: still.news = s.w.now()
             if work or new and (not seen[0] or now[0] != seen[0][0] or s.w.now() - t0 < 3 * LEAST): s.trace.append((s.w.now(), 'other windows' if not seen[0] or now[0] != seen[0][0] else 'another picture' if new else 'at work')); seen[1] = s.w.now()
             seen[0] = now; return s.w.now() - seen[1]
-        still.news = t0; return still
+        still.news = still.seen = t0; return still
     USED = ('button', 'link', 'entry', 'tab', 'box', 'choice', 'item', 'list', 'field', 'cell', 'document', 'picture', 'slider')
     @staticmethod
     def kind_of(t, x):
@@ -409,7 +410,7 @@ class Task:
             s.w.nap(.03)
     def ready(s, t, may=()):
         """Waits until what an order needs is there: orders are written ahead, the window may just be opening."""
-        t0 = s.w.now(); words = False; heard = None; twice = 0; last = peek = -9; far = False; s.glance(); quiet = s.quiet()
+        t0 = s.w.now(); words = False; heard = None; twice = 0; last = peek = -9; far = False; its = bool(t.number) and t.number not in s.painted; s.glance(); quiet = s.quiet()   # ITS: a number that its program has told. No picture tells whether that is still there
         while True:
             s.there()
             if t.at: return s.one(t)
@@ -426,7 +427,7 @@ class Task:
                 still = quiet(); now = s.w.now(); gone = now - t0
             if last > 0 and heard is None and not words and (gone > .3 and (still > .9 * LEAST or gone > 3 or not s.dear()) or still > .1 and s.drawn()): words = f'{t.name} {t.beside}'.strip() or True   # what a program does not tell is read off its picture
             elif still < .12 and gone < 1 or slow and still < .5 * LEAST and gone < 3 or now - last < .25 or last > now - still + .3 and still <= LEAST: s.w.nap(.03); continue   # something is just coming up, and being asked would only hold it up. Or nothing has happened since it was asked
-            f = s.front.id; s.look(words); last = s.w.now()
+            f = s.front.id; s.look(words and not its and words); last = s.w.now()
             if not s.front or s.front.id != f: continue   # another window has come in front just then, and it was that one that was read
             try: x = s.one(t, may); heard = None
             except Wrong as e: x, heard = None, e
@@ -473,14 +474,14 @@ class Task:
                 end = s.w.now() + min(secs, STILL)
                 while s.w.now() < end and [w.id for w in s.windows] == s.before['windows'] and not s.w.changed(s.front, s.before['look']): s.w.nap(.05); s.surprises(); s.glance()
                 s.w.settle(s.front, .6); return s.moved_on(o, s.before)
-            still = min(secs, 30 if any(id is None and s.w.now() - at < 30 for id, at in s.opened.values()) else STILL)   # a program that was started and has not come up yet shows nothing for longer
+            still = min(secs, max(STILL * 3 ** min(s.vain, 4), 30 if any(id is None and s.w.now() - at < 30 for id, at in s.opened.values()) else 0))   # a program that was started and has not come up yet shows nothing for longer. VAIN: so often it has seen the still screen by now, and waits on all the same
             try: s.see(o, s.before, still, o.amount)
             except Wrong as e:
-                seen = str(e).endswith('another screen has come')
-                s.looked[o.line] += seen
-                if seen or still < secs and 'still at work' not in str(e): e = Wrong(f'{e}' if seen else f'{e} (nothing has moved for {still:.0f} s. If it may need longer, wait again)'); e.early = True
+                how = getattr(e, 'how', ''); s.looked[o.line] += how == 'other'
+                if how in ('other', 'silent') or not how and still < secs: e = Wrong(f'{e}' if how == 'other' else f'{e} ({"" if how else f"nothing has moved for {still:.0f} s. "}If it may need longer, wait again)'); e.early = True; s.vain += how != 'other'
                 raise e
-            return s.moved_on(o, s.before)
+            s.vain = 0; return s.moved_on(o, s.before)
+        s.vain = 0
         if do == 'open': return s.open(o, a)
         if do == 'scroll' and o.on and not o.text: return s.into_sight(o, a)
         spot, spots, may = None, [], s.MAY.get(do, ())
@@ -592,7 +593,7 @@ class Task:
         return [m for m in o.must if m.kind != 'open'] + ([O.Must(o.text, on=o.on)] if o.do == 'set' else [O.Must('on', on=o.to)] if o.to else [])
     def see(s, o, was, least=LEAST, most=0):
         """Until everything is there that was announced, or it is clear that it does not come. LEAST: so long nothing at all may happen. MOST: so long it may take at least while its program is at work."""
-        t0 = s.w.now(); must = left = s.musts(o); quiet = s.quiet(); told = read = peek = back = -9; called = set(); most = max(MOST, least + 5, most); first, new = s.w.sight(s.front) if o.do == 'wait' and s.front else None, 0   # NEW: since then most of the window is another picture than when the waiting began. TOLD, READ: when the window was asked last, and when its picture was read. BACK: the same of the one behind it
+        t0 = s.w.now(); must = left = s.musts(o); quiet = s.quiet(); told = read = peek = back = -9; called = set(); ran = None, 0; most = max(MOST, least + 5, most); first, new = s.w.sight(s.front) if o.do == 'wait' and s.front else None, 0   # NEW: since then most of the window is another picture than when the waiting began. TOLD, READ: when the window was asked last, and when its picture was read. BACK: the same of the one behind it
         page = plain(o.text) if o.do == 'open' and '://' in o.text else s.paged() if o.do == 'wait' else ''; came = lambda: page and s.opened.get(page, (None,))[0]   # the window in which an address was opened by this order or right before it
         mine = lambda w, m: (not s.front or w.program != s.front.program) if o.do == 'done' else w.id not in s.old or came() in ('', None, w.id) if o.do in ('wait', 'open') else not alike(m.text, was['titles'].get(w.id)) or s.home and w.id in (s.home.id, s.home.owner)   # one that was called that before the order is the person's. And for done none of the same program, for what lies in front of it may be a question
         if o.open and not must: s.w.settle(s.front, .2 if o.do == 'hold' else .6); s.queue or s.mind.busy or s.mind.more or s.look()   # what a key does shows while it is down. And when it goes on at once nobody needs to read it all
@@ -622,11 +623,15 @@ class Task:
                 back = now
                 if s.behind(left, was, ' '.join(sought)): break
             new = (new or now) if first is not None and s.front and s.front.id == was['front'] and s.w.another(s.front, first, True) else 0; other = new and now - new > 2 * LEAST and read > new + .3 and s.looked[o.line] < 3 and all(m.kind == 'words' and not m.no for m in left) and (s.w.blind(s.front, s.things) or s.w.another(s.front, first))   # another screen has come, and says something else: the model knows better what to do with it than to wait on. The title page of a game stood there for six seconds with "press any key" while it was waited for the word "Start". LOOKED: when it has seen three of them and waits on all the same, it is left alone
-            if (still > least or gone > most or other) and told > 0:   # before it is called wrong everything is read once more: only what is truly missing is told
+            runs = all(m.kind in ('words', 'file') for m in s.each(left)) and s.w.running(s.front); ran = (s.front.id, now) if runs else ran; ended = not runs and s.front and s.front.id == ran[0]   # RAN: when a command was at work in this terminal last. It may say nothing for long, but when it has ended nothing comes any more
+            over = now - since > (SILENT if o.do == 'wait' and o.amount > STILL else STILL) if runs else still > min(least, 2.5 * LEAST) and now - ran[1] > LEAST if ended else still > least
+            stays = o.do != 'wait' and not runs and now - quiet.seen > (STILL if all(m.no and m.kind == 'words' for m in left) else 2 * STILL)   # its program is at work without a pause, but nothing comes of it
+            if (over or gone > most or stays or other and not runs) and told > 0:   # before it is called wrong everything is read once more: only what is truly missing is told
                 s.look(' '.join(sought)); left = [m for m in left if not s.holds(m, was)]   # its picture as well: when it was read last something else was still missing, or it was not there yet
                 if left and sought and s.front: s.things += s.w.written(s.front, s.things, ' '.join(sought), True); s.number(s.things, s.front); left = [m for m in left if not s.holds(m, was)]   # and once more, enlarged differently: a small word in a table
                 if not left or s.behind(left, was, ' '.join(sought)): break
-                raise Wrong('not there: ' + ', '.join(str(m) + (' (an older one is there, and nothing has been written into it)' if m.kind == 'file' and not m.no and s.w.file(m.text) is not None else '') for m in left) + (f', and the program is still at work after {gone:.0f} s' if gone > most else ', but another screen has come' if other and still <= least else ''))
+                how = 'work' if gone > most else 'other' if other and not over else 'silent' if runs else 'ended' if ended else 'stays' if stays and not over else ''
+                e = Wrong('not there: ' + ', '.join(str(m) + (' (an older one is there, and nothing has been written into it)' if m.kind == 'file' and not m.no and s.w.file(m.text) is not None else '') for m in left) + {'work': f', and the program is still at work after {gone:.0f} s', 'other': ', but another screen has come', 'silent': f', and the command is still at work, but has written nothing for {now - since:.0f} s', 'ended': ', and the command has ended', 'stays': f'. The program is at work, but nothing new has been drawn for {now - quiet.seen:.0f} s'}.get(how, '')); e.how = how; raise e
             s.w.nap(.03)
         o.must = [next((q for q in m.ways if s.holds(q, was)), m) if m.kind == 'any' else m for m in o.must]   # from here on it is known which of them it was
         if o.do != 'type' or not o.text.strip() or any(m.kind not in ('change', 'stir') for m in must) or not s.front or s.front.id != was['front']: return   # what was announced has come, or return has closed the window: the text itself need not be read any more
