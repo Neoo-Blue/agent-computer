@@ -1,5 +1,5 @@
 """KDE Plasma on Wayland: the two languages pc_kde.py speaks with KWin, tried on stand-ins. Wayland's own, for mouse, keys and the clipboard, and the orders that a script inside KWin comes to fetch. Runs on Linux, on any desktop and on none"""
-import json, os, pathlib, queue, socket, struct, sys, tempfile, threading, time, types
+import contextlib, io, json, os, pathlib, queue, socket, struct, sys, tempfile, threading, time, types
 if sys.platform != 'linux': print('only on Linux'); sys.exit()
 D = tempfile.mkdtemp(); [os.environ.pop(k, None) for k in ('WAYLAND_DISPLAY', 'XDG_SESSION_TYPE')]; os.environ['XDG_RUNTIME_DIR'] = D; sys.path.insert(0, str(pathlib.Path(__file__).parents[1])); bad = 0
 import pc_linux as S, pc_gnome as G, pc_kde as K
@@ -34,6 +34,58 @@ said.clear(); w.hands.send([('move', 100.5, 20), ('button', 1, 1), ('button', 3,
 check('mouse, keys, a sign that lies on no key, and the wheel, down and to the right', [(op, struct.unpack('<ii', b)) for o, op, b in said if o == fake[0]], [(9, (25728, 5120)), (2, (0x110, 1)), (2, (0x111, 0)), (10, (30, 1)), (12, (0x20ac, 1)), (12, (0x20ac, 0)), (3, (0, 2560)), (3, (0, 2560)), (3, (1, 2560))])
 k = K.keeper(); said.clear(); k.lay({'text/plain': b'two words'}); check('what is laid on the clipboard: a new source, its kinds, and that it lies there now', ([(o == k.made, op) for o, op, _ in said][:1], said[1][2][4:14], (said[2][0] == k.dev, struct.unpack('<I', said[2][2])[0] == k.mine)), ([(True, 0)], b'text/plain', (True, True)))
 lines[-1].shutdown(socket.SHUT_RDWR); until(lambda: not K.WAY[0]); check('KWin has cut the line: hands and clipboard get a new one', (K.way() is not w, K.keeper() is not k, K.keeper().w is K.way()), (True, True, True))
+
+# ---- Chrome sleeps until it is asked what only readers ask, and its page comes after its window
+real, calls, w_, none_ = S.page_in, [], types.SimpleNamespace(kind='window', pid=7), [[(':1.9', S.NONE)] * 2]
+S.page_in = lambda e, secs: calls.append(e) or len(calls) > 3; S.awake(w_, 'e', none_, 2); woke = len(calls); S.awake(w_, 'e', [[(':1.9', '/a/1')]], 2); up = len(calls)
+S.page_in = lambda e, secs: calls.append(e); S.awake(w_, 'e', none_, .1); once = len(calls); S.awake(w_, 'e', none_, .1); S.page_in = real; S.NAPS.clear()
+check('what sleeps is looked at until its page is there, what is awake not at all, and what sleeps on is waited for once', (woke, up, once > up, len(calls) == once), (4, 4, True, True))
+check('the question that wakes it is asked with every look at its window', [q[3] for q in S.rouse((':1.9', '/a/1'))], ['GetChildren', 'GetAttributes'])
+
+# ---- the text of a page: a browser writes one sign wherever something lies in a text. Chrome also counts its plain words among what lies there, and Firefox does not
+PAGE = {1: (95, '\ufffc' * 6, [2, 3, 6, 20, 21, 22]), 2: (83, 'K2', []), 3: (73, 'The \ufffc is 8,611 m\ufffc \ufffc.', [30, 4, 31, 5, 35, 36, 32]), 4: (88, 'mountain', [33]), 5: (120, '\ufffc', [34]), 6: (55, None, [7, 8]), 7: (90, '\ufffc\ufffc', [9, 10]), 8: (90, '\ufffc\ufffc', [12, 13]), 9: (56, 'Elevation', []), 10: (56, '\ufffc', [11]),
+        11: (85, '8,611 m', []), 12: (56, 'Listing', []), 13: (56, 'Eight-thousander', []), 20: (40, 'secret', []), 21: (27, None, []), 22: (85, 'def f():\n    return 1', []), 30: (116, 'The ', []), 31: (116, ' is 8,611 m', []), 32: (116, '.', []), 35: (116, ' ', []), 36: (116, 'high', [37], 'inline'), 37: (116, 'high', []), 33: (116, 'mountain', []), 34: (88, '[1]', []), 40: (94, None, [2, 6, 41, 22]), 60: (95, '\ufffc' * 4, [61, 62, 63, 68]), 61: (88, 'Home', [], 'block'), 62: (88, 'Shop', [], 'block'),
+        63: (85, 'High: 8,611\ufffc m', [64], 'flex'), 64: (85, '\ufffca\ufffc', [65, 66, 67], 'inline'), 65: (85, '[', [], 'inline'), 66: (116, 'a', []), 67: (85, ']', [], 'inline'), 68: (31, '\ufffc\ufffc\ufffc', [69, 70, 71], 'block'), 69: (32, 'Read', [], 'inline-block'), 70: (32, 'Edit', [], 'inline-block'), 71: (11, '\ufffc' * 200, [72] * 200, 'inline-block'), 72: (35, 'Norway', []),
+        # a page of which little can be seen: its head, one line of the text, and a bar that belongs to a foot far below. Number 84 lies down there too, and Chrome says that it shows
+        80: (95, None, [81, 83, 88]), 81: (110, None, [82]), 82: (88, None, []), 83: (85, None, [85, 87]), 85: (73, None, [86, 89]), 86: (116, None, []), 87: (73, None, [90]), 88: (85, None, [91, 92, 84]), 89: (88, None, []), 90: (116, None, []), 91: (73, None, []), 92: (85, None, [93]), 93: (43, None, []), 84: (85, None, []), 41: (73, '', []), 50: (92, None, [51]), 51: (55, None, range(1 << 31))}
+def page_(qs, secs=2):
+    def one(q):
+        if q[3] == 'GetMatches': return knows and [[('a', f'/{k}') for k in (81, 82, 83, 85, 89, 92, 93, 84)]]
+        role, text, kids, *laid = PAGE[int(q[1][1:])]; what = q[5][1] if q[3] == 'Get' else q[3]
+        if what == 'GetText': return None if text is None else [text]
+        if what == 'Parent': return [next((('a', f'/{p}') for p, x in PAGE.items() if p >= 80 and int(q[1][1:]) in x[2]), ('a', S.NONE))]
+        if what == 'GetExtents': return [(0, 5000, 90, 20) if q[1] == '/84' else (0, 0, 1000, 700) if q[1] == '/80' else (800, 650, 150, 40)]
+        if what == 'GetChildren': return [[('a', f'/{k}') for k in kids]] if len(kids) < 9 else 1 / 0
+        if what == 'GetAttributes': return [{'display': laid[0], 'tag': 'x'}] if laid else [{}]
+        return [{'GetRole': role, 'GetInterfaces': [S.ACC, *[S.TEXT] * (text is not None)], 'CharacterCount': len(text or ''), 'ChildCount': len(kids)}[what]]
+    return [one(q) for q in qs]
+ask_, S.ask = S.ask, page_; told = 'K2\nThe mountain is 8,611 m[1] high.\nElevation\t8,611 m\nListing\tEight-thousander\ndef f():\n    return 1'
+check('the text of a page is all that stands on it: lines, the cells of a row, what is raised, and no password', S.text(('a', '/1')), told)
+check('a document of paragraphs keeps its empty lines, and what stands in its tables is told too', S.text(('a', '/40')), 'K2\nElevation\t8,611 m\nListing\tEight-thousander\n\ndef f():\n    return 1')
+check('how a page has laid out its parts it says itself: links that stand below each other, a span within a line, and no list of all countries', S.text(('a', '/60')), 'Home\nShop\nHigh: 8,611[a] m\n Read  Edit')
+knows = True; r = S.sees(('a', '/80')); r = {int(k[1][1:]): [int(x[1][1:]) for x in v] for k, v in r.items()}; check('what can be seen of a page: with the words in its lines, with a bar that hangs over it and belongs to a part far below, and without what only seems to show', r, {80: [81, 83, 88], 81: [82], 82: [], 83: [85], 85: [86, 89], 86: [], 88: [92], 89: [], 92: [93], 93: []})
+knows = None; check('a program that does not know the question', S.sees(('a', '/80')), None)
+check('a sheet is not asked for its two thousand million cells', S.text(('a', '/50')), None); S.ask = ask_
+
+# ---- what Firefox has unfolded over its page: a part of its window, of which no desktop on Wayland tells
+was_ = {n: getattr(S, n) for n in ('kit', 'tops', 'all_in', 'shift', 'ask')}; on, off = (1 << S.SHOWING, 0), (0, 0); its = {('a', '/1'): (on, (10, 20, 90, 60), {'tag': 'panel'}), ('a', '/2'): (off, (-1, -1, -1, -1), {'tag': 'panel'}), ('a', '/3'): (on, (0, 0, 900, 40), {'tag': 'toolbar'}), ('a', '/4'): (on, (5, 5, 30, 90), {'tag': 'menupopup'})}
+S.kit, S.tops, S.all_in, S.shift, S.ask = lambda h: 'Gecko', lambda h, *a: [('a', '/0')], lambda e, *a: [*its], lambda h: (100, 200), lambda qs, *a: [[its[q[:2]][{'GetState': 0, 'GetExtents': 1, 'GetAttributes': 2}[q[3]]]] for q in qs]
+r = [S.unfolded_in(1)]; S.kit = lambda h: 'Chromium'; r.append(S.unfolded_in(1)); [setattr(S, n, f) for n, f in was_.items()]
+check('what Firefox has unfolded over its page: its open lists and menus, and where they lie on the screen', r, [[(('a', '/1'), (110, 220, 90, 60)), (('a', '/4'), (105, 205, 30, 90))], []])
+
+# ---- a program that tells nothing of its controls: why, and what helps
+was_ = {n: getattr(S, n) for n in ('programs', 'family', 'line_open')}; S.line_open, S.programs, S.family = contextlib.nullcontext, lambda b, *a: {8: ['x']}, lambda p: [p, 8] if p == 3 else [p]
+FILES = {1: ('libQt5Gui.so.5', b'HOME=/root'), 2: ('libQt5Gui.so.5', b'QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1'), 3: ('libatk-bridge-2.0.so.0', b''), 4: ('libatk-bridge-2.0.so.0', b''), 5: ('libSDL2-2.0.so.0', b'')}
+S.open = lambda f, how='r': io.BytesIO(FILES[int(f.split('/')[2])][1]) if how == 'rb' else io.StringIO(FILES[int(f.split('/')[2])][0]); r = [bool(S.silent(p)) for p in FILES]; del S.open; [setattr(S, n, f) for n, f in was_.items()]
+check('one that ran before pc came has to be started again. Not one that pc has started, one that tells by another process of its own, nor a game that draws everything itself', r, [True, False, False, True, False])
+
+# ---- a file goes to its program by gio, which stays until that has come up. KDE has a way of its own
+was_ = {n: getattr(S, n) for n in ('run', 'listening', 'shutil_which')}; desk_ = os.environ.get('XDG_CURRENT_DESKTOP'); ran, f_ = [], os.path.join(D, 'note.txt'); open(f_, 'w').close(); S.run = lambda a, folder=None: ran.append([*a]) or 7; S.listening = lambda: ''; S.shutil_which = lambda n: f'/usr/bin/{n}' if n == 'gio' else None; r = []
+for desk in ('XFCE', 'KDE'): os.environ['XDG_CURRENT_DESKTOP'] = desk; r.append(S.start(f_))
+r.append(S.start('http://127.0.0.1/')); [setattr(S, n, f) for n, f in was_.items()]; os.environ.pop('XDG_CURRENT_DESKTOP'); desk_ and os.environ.__setitem__('XDG_CURRENT_DESKTOP', desk_)
+check('a file is opened by gio, on KDE and for an address by the way of the desktop', (r, ran), ([7, 0, 0], [['/usr/bin/gio', 'open', f_], ['xdg-open', f_], ['xdg-open', 'http://127.0.0.1/']]))
+def ended(code, *a): S.SAID[-5] = '', types.SimpleNamespace(returncode=code, args=[*a], poll=lambda: code); r = S.held_up(-5); S.SAID.pop(-5, None); return r
+check('when it ends it has done its work, unless it says that it could not. Any other program that has ended shows nothing more', [ended(0, 'gio', 'open', 'a.txt'), ended(2, 'gio', 'open', 'a.xyz'), ended(None, 'gio', 'open', 'a.txt'), ended(0, 'viewer', 'a.txt'), ended(None, 'viewer', 'a.txt')], [None, (2, ''), None, (0, ''), None])
 
 # ---- X11: a game may take the whole screen past the window manager. Nobody tells its name, nor that it has the keys
 now_ = {n: getattr(S, n) for n in ('ROOT', 'attr', 'prop', 'tree_of', 'spot', 'owner_told', 'alive', 'of_process', 'fixed', 'bell', 'atom_name')}; size_ = list(S.SIZE); S.SIZE[:] = 1280, 800
