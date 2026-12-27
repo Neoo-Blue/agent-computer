@@ -1,0 +1,59 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'E'
+import zipfile,re,glob
+for f in glob.glob(r"C:\Users\runneradmin\Documents\**\staff_changes.docx",recursive=True):
+    x=zipfile.ZipFile(f).read("word/document.xml").decode("utf8")
+    print(f); print(re.sub(r"<[^>]+>","",re.sub(r"</w:p>","\n",x)))
+E
+> pc web <<'E'
+new_tab("http://127.0.0.1:8108/"); wait_for_load()
+print(text(limit=20000)); print(see())
+print(click("Access Rules")); print(text(limit=20000))
+E
+> pc know 0.1 14
+> pc web <<'E'
+print(click("Directory (20)")); print(click("Edit#5")); print(see()); print(js("[...document.querySelectorAll('input,select')].map(e=>e.id+'|'+e.name+'|'+e.value+'|'+(e.options?[...e.options].map(o=>o.text).join(','):'')).join('\\n')"))
+E
+pc look 127.0.0.1
+> pc web <<'E'
+js("[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('Elena Alvarez')).querySelector('button').click()")
+print(see()); print(js("[...document.querySelectorAll('input,select')].map(e=>e.id+'|'+e.name+'|'+e.value+'|'+(e.options?[...e.options].map(o=>o.text).join(','):'')).join('\\n')"))
+E
+pc look chrome
+> pc web <<'E'
+import time
+def vals(): return js("JSON.stringify([...document.querySelectorAll('input,select')].map(e=>e.value))")
+def edit(n): js("[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('%s')).querySelector('button').click()"%n); time.sleep(.4)
+fill("Job Title","Senior Analyst"); fill("Office#2" if False else "Office","Seattle"); fill("Access Group","fin-seattle-ledger")
+v=vals(); print(v)
+assert '"Elena Alvarez","Finance","Senior Analyst","Seattle","Core","fin-seattle-ledger"' in v
+print(click("Save Changes")); time.sleep(.5)
+edit("Marcus Chen"); fill("Team","Beacon"); v=vals(); print(v)
+assert '"Marcus Chen","Engineering","Data Engineer","Seattle","Beacon","eng-seattle-core"' in v
+print(click("Save Changes")); time.sleep(.5)
+print(click("Add Staff")); time.sleep(.4)
+for a,b in [("Full Name","Priya Nair"),("Department","Engineering"),("Job Title","Platform Engineer"),("Office","Seattle"),("Team","Beacon"),("Access Group","eng-seattle-core")]: fill(a,b)
+print(vals())
+E
+pc look chrome
+Elena's and Marcus's updates are saved. Priya's form is filled in except for the access group, so I'll add that, save, and check the whole directory.
+> pc web <<'E'
+import time
+fill("Check Access Rules tab","eng-seattle-core")
+v=js("JSON.stringify([...document.querySelectorAll('input,select')].map(e=>e.value))"); print(v)
+assert '"Priya Nair","Engineering","Platform Engineer","Seattle","Beacon","eng-seattle-core"' in v
+print(click("Save New Staff Member")); time.sleep(.7)
+js("location.reload()"); time.sleep(1); wait_for_load()
+print(text(limit=20000))
+E
+pc look chrome
+All three staff updates are saved in the directory, and they were still there after I reloaded the page. Each person's access group matches the Access Rules tab.
+
+| Person | Department | Title | Office | Team | Access group |
+|---|---|---|---|---|---|
+| **Elena Alvarez** | Finance | Senior Analyst (was Junior Analyst) | Seattle (was Austin) | Core | `fin-seattle-ledger` (was `fin-austin-ledger`) |
+| **Marcus Chen** | Engineering | Data Engineer | Seattle | Beacon (was Atlas) | `eng-seattle-core` (already correct) |
+| **Priya Nair** (new) | Engineering | Platform Engineer | Seattle | Beacon | `eng-seattle-core` |
+
+The directory now has 21 people instead of 20, and the other 18 records are unchanged.
+{"done": true, "seconds": 74.5, "first": 0.0, "longest": 15.3, "at": 21.9, "still": 0.97}

@@ -1,0 +1,47 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'END'
+import os,glob
+h=os.path.expanduser("~")
+for p in glob.glob(h+r"\Documents\prices_*")+glob.glob(h+r"\OneDrive*\Documents\prices_*"):
+    b=open(p,"rb").read(); print(p,len(b),b[:4]); print(b.decode("utf-8","replace")[:6000])
+print(os.listdir(h+r"\Desktop"))
+END
+> pc py <<'END'
+import os,re
+h=os.path.expanduser("~")
+def load(y):
+    d=[];o=[]
+    for l in open(h+rf"\Documents\prices_{y}.txt",encoding="utf-8").read().splitlines():
+        m=re.match(r"(\d+)\s+(.+?)\s{2,}(.+?)\s{2,}([\d.,]+)\s*$",l)
+        if m: d.append(m.groups())
+        else: o.append(l)
+    print(y,len(d),"other lines:",o); return d
+a,b=load(2026),load(2027)
+A={r[1]:r for r in a};B={r[1]:r for r in b}
+print("unique",len(A),len(B),len({r[0] for r in a}),len({r[0] for r in b}))
+print("only old",[A[n] for n in A if n not in B]);print("only new",[B[n] for n in B if n not in A])
+print("no./unit differs",[(A[n],B[n]) for n in A if n in B and (A[n][0],A[n][2])!=(B[n][0],B[n][2])])
+c=[n for n in B if n in A and float(A[n][3])!=float(B[n][3])]
+for n in c: print(A[n],B[n][3])
+p=h+r"\Desktop\price_changes.txt"
+open(p,"x",encoding="utf-8").write("\n".join(c)+"\n")
+print(open(p,encoding="utf-8").read())
+END
+Six products are in both lists with a different price in 2027. Their names are in `price_changes.txt` on the desktop, one per line:
+
+| Product | 2026 | 2027 |
+|---|---|---|
+| Drywall screw 3.5 x 45 | 5.40 | 5.75 |
+| Hex bolt M8 x 40 | 4.00 | 4.35 |
+| Padlock 50 mm | 12.00 | 10.80 |
+| Masonry drill 8 mm | 4.30 | 4.90 |
+| Paint brush 75 mm | 6.65 | 6.95 |
+| Garden hose 30 m | 37.90 | 39.50 |
+
+I left these out of the file because they aren't price changes:
+- **Only in 2026:** Rope clamp 10 mm and Hole saw 35 mm.
+- **Only in 2027:** Butt hinge 90 mm and Work gloves size 12.
+- **Same price, unit worded differently:** Cable tie 300 mm ("bag of 100" is now "pack of 100") and Copper pipe 18 mm ("per meter" is now "meter").
+
+I only read the two price lists and didn't change them.
+{"done": true, "seconds": 13.3, "first": 0.0, "longest": 11.1, "at": 0.0, "still": 1.0}

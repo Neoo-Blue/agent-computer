@@ -1,0 +1,24 @@
+   2.6  open "File Explorer" => window "File Explorer"
+   3.5  click "Documents (pinned)" => window "Documents", "Exports"
+   3.9  double "Exports" => window "Exports"
+   4.5  click "Address Bar" => ?
+   4.8  key ctrl+a => ?
+   5.6  type "rundll32.exe sysdm.cpl,EditEnvironmentVariables" enter
+   6.0  wait => window "Environment Variables", "APP_MODE", "APP_REGION"
+   6.3  click "APP_MODE" => ?
+   6.7  click "Edit..."#1 => window "Edit User Variable", "APP_MODE"
+   8.1  fill "Variable value:" = "production"
+   8.7  click "OK" => no window "Edit User Variable", "production"
+   8.8  click "New..."#1 => window "New User Variable"
+   8.8  fill "Variable name:" = "APP_EXPORT_DIR"
+   8.8  fill "Variable value:" = "C:\Users\runneradmin\Documents\Exports"
+   9.3  click "OK" => no window "New User Variable", "APP_EXPORT_DIR", "C:\Users\runneradmin\Documents\Exports", "production", "APP_REGION"
+   9.5  click "OK" => no window "Environment Variables"
+   9.5  open "File Explorer" => window "File Explorer"
+  10.0  click "Address Bar" => ?
+  10.3  key ctrl+a => ?
+  11.3  type "rundll32.exe sysdm.cpl,EditEnvironmentVariables" enter
+  11.5  wait => window "Environment Variables", "APP_EXPORT_DIR", "C:\Users\runneradmin\Documents\Exports", "production", "APP_REGION"
+APP_MODE is now production, and the new user variable APP_EXPORT_DIR is set to C:\Users\runneradmin\Documents\Exports. APP_REGION is unchanged (us-west). I reopened the Environment Variables window to check that the changes were saved, and it is still open. Programs that are already running need a restart to see the new values.
+(13.6 s in all; the first movement after 2.2 s, 19 movements, 0.3 s between two of them in the middle, the longest standstill 2.5 s (thinking); 0 put right, the model was asked 3 times)
+{"done": true, "seconds": 13.8, "first": 0.0, "longest": 2.5, "at": 11.3, "still": 0.54}

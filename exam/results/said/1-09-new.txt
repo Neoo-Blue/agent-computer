@@ -1,0 +1,15 @@
+   1.4  wait => "PulseOps"
+   2.3  click "Services" => "Region"
+   4.0  click "Alert Rules" => "Threshold"
+   5.5  click "Edit"#5 => "invoice-pdf", "Save"
+   7.1  fill "Threshold (%)" = "1.5"
+   7.2  set "Enabled" on
+   7.8  click "Save Rule" => no "Edit Rule - invoice-pdf", "1.5%"
+   8.4  click "Edit"#8 => "Edit Rule - session-edge", "Threshold (%)"
+   8.6  fill "Threshold (%)" = "1.5"
+   8.8  set "Enabled" on
+   9.3  click "Save Rule" => no "Edit Rule - session-edge", "1.5%"
+  14.6  done "Two eu-west services have an error rate above 2.0%: invoice-pdf (2.8%) and session-edge (3.4%). For both, the High Error Rate alert rule is now enabled with a threshold of 1.5%. eu-geo-cache is at exactly 2.0%, so I did not count it as above the limit. All other alert rules are unchanged." => "Saved rule for session-edge", "1.5%"   <- not there: "Saved rule for session-edge"
+Two eu-west services have an error rate above 2.0%: invoice-pdf (2.8%) and session-edge (3.4%). For both, the High Error Rate alert rule is now enabled with a threshold of 1.5%. eu-geo-cache is at exactly 2.0%, so I did not count it as above the limit. I left all other alert rules unchanged.
+(16.9 s in all; the first movement after 0.0 s, 11 movements, 0.6 s between two of them in the middle, the longest standstill 8.1 s (thinking); 1 put right, the model was asked 7 times)
+{"done": true, "seconds": 17.1, "first": 0.0, "longest": 7.2, "at": 9.9, "still": 0.93}

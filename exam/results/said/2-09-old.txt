@@ -1,0 +1,53 @@
+> {'skill': 'use-this-computer'}
+> pc know 0.1 4
+> pc web <<'E'
+new_tab("http://127.0.0.1:8109/")
+wait_for_load()
+print(see())
+print(text(limit=20000))
+E
+> pc web <<'E'
+print(click("Services"))
+print(see())
+print(text(limit=20000))
+print(click("Alert Rules"))
+print(see())
+print(text(limit=20000))
+E
+Two services qualify: invoice-pdf (2.8%) and session-edge (3.4%). eu-geo-cache is at exactly 2.0%, so it isn't above the limit. Next I'll open the first rule.
+> pc web <<'E'
+js("""[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('invoice-pdf')&&r.innerText.includes('High Error Rate')).querySelector('button').click()""")
+print(see())
+print(js("document.querySelector('[role=dialog],dialog,.modal,form')?.outerHTML"))
+print(js("document.querySelector('input[type=checkbox]').closest('div').parentElement.outerHTML"))
+E
+> pc web <<'E'
+import time
+def edit():
+    print(js("document.getElementById('em-title').innerText+' / '+document.getElementById('em-sub').innerText"))
+    fill("Threshold (%)", "1.5")
+    if not js("document.getElementById('em-en').checked"): print(click("Enabled"))
+    print(js("document.getElementById('em-thr').value+' '+document.getElementById('em-en').checked"))
+    print(click("Save Rule"))
+    time.sleep(1)
+    print("err:", js("document.getElementById('em-err').innerText"))
+edit()
+js("""[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('session-edge')&&r.innerText.includes('High Error Rate')).querySelector('button').click()""")
+time.sleep(.5)
+edit()
+new_tab("http://127.0.0.1:8109/")
+wait_for_load()
+click("Alert Rules")
+print(text(limit=20000))
+E
+Two eu-west services have an error rate above 2.0%. I turned on the High Error Rate rule for both and set each threshold to 1.5%:
+
+| Service | Error rate | Threshold before | Threshold now | Status before | Status now |
+|---|---|---|---|---|---|
+| invoice-pdf | 2.8% | 5% | 1.5% | Disabled | Enabled |
+| session-edge | 3.4% | 4% | 1.5% | Disabled | Enabled |
+
+I reloaded the page afterwards. Both changes were saved, and all the other alert rules are unchanged, including the High Latency rules for these two services.
+
+eu-geo-cache is also in eu-west, but its error rate shows as exactly 2.0%. That isn't above your limit, so I left its rule off at 3%.
+{"done": true, "seconds": 18.9, "first": 0.0, "longest": 3.3, "at": 8.6, "still": 0.96}

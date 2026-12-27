@@ -1,0 +1,13 @@
+   1.9  open "~/Desktop/july_invoices.pdf" => window "july_invoices"
+   3.7  scroll down 30 in 456,700 => change
+   5.2  scroll up 2 in 456,600 => "3."
+   5.9  open "~/Documents/July_Expenses.xlsx" => window "July_Expenses"
+(closed a popup: Tip of the Day: 1/224, with "Close")
+   9.1  click "OK" => no window "Tip of the Day"   <- there is no "OK" in the window in front
+  10.2  click 308,167 => "D3"
+  11.2  type "842.40" enter down "585" enter "375.50" enter "490" enter
+  13.3  key ctrl+s => ?
+  13.4  click "Use Excel 2007 Format" => file "~/Documents/July_Expenses.xlsx"
+I filled in the Actual amounts in July_Expenses.xlsx from the final invoices and saved the file: Northstar AV 842.40, Alder Floral 375.50 and Summit Lighting 490.00 (replacement invoice; the voided 520.00 one was ignored). Bluebird Shuttle is updated from 540.00 to its revised total of 585.00. The Actual total now comes to 3,762.90 through its existing formula. I did not edit the other rows or the Archive sheet.
+(13.6 s in all; the first movement after 1.2 s, 8 movements, 1.2 s between two of them in the middle, the longest standstill 4.9 s (thinking); 1 put right, the model was asked 8 times)
+{"done": true, "seconds": 13.8, "first": 0.0, "longest": 2.1, "at": 8.1, "still": 0.67}

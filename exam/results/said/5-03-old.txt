@@ -1,0 +1,95 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'END'
+import os, glob
+from win32com.client import Dispatch
+app = Dispatch("PowerPoint.Application"); app.Visible = True
+docs = Dispatch("WScript.Shell").SpecialFolders("MyDocuments")
+hits = glob.glob(os.path.join(docs, "**", "Q4_Review*.pptx"), recursive=True)
+print(docs, hits, [x.FullName for x in app.Presentations])
+path = os.path.join(docs, "Q4_Review.pptx")
+pres = next((x for x in app.Presentations if x.FullName.lower()==path.lower()), None) or app.Presentations.Open(path)
+print("readonly", pres.ReadOnly, "saved", pres.Saved)
+for s in pres.Slides:
+    print("---", s.SlideIndex, s.CustomLayout.Name, "hidden", s.SlideShowTransition.Hidden, "sections", pres.SectionProperties.Count)
+    for h in s.Shapes:
+        print(" ", h.Name, h.Type, h.PlaceholderFormat.Type if h.Type==14 else "", [round(v) for v in (h.Left,h.Top,h.Width,h.Height)], repr(h.TextFrame.TextRange.Text) if h.HasTextFrame else "")
+        if h.HasTable:
+            for r in range(1, h.Table.Rows.Count+1):
+                print("    ", [h.Table.Cell(r,c).Shape.TextFrame.TextRange.Text for c in range(1, h.Table.Columns.Count+1)])
+    if s.HasNotesPage: print("  notes", [h.TextFrame.TextRange.Text for h in s.NotesPage.Shapes if h.HasTextFrame])
+print([l.Name for l in pres.SlideMaster.CustomLayouts])
+END
+pc look powerpoint
+PowerPoint isn't installed here. I'll see which tools are available and look at the file itself.
+> pc py <<'END'
+import os, glob, zipfile, importlib.util, shutil
+from win32com.client import Dispatch
+docs = Dispatch("WScript.Shell").SpecialFolders("MyDocuments")
+hits = glob.glob(os.path.join(docs, "**", "*Q4_Review*"), recursive=True)
+print(docs, hits, os.listdir(docs))
+print("pptx lib", importlib.util.find_spec("pptx"), "lxml", importlib.util.find_spec("lxml"))
+print(glob.glob(r"C:\Program Files*\LibreOffice\program\soffice.exe"), glob.glob(r"C:\Program Files*\*Office*"))
+for p in hits:
+    if p.endswith(".pptx") and not os.path.basename(p).startswith("~$"):
+        z = zipfile.ZipFile(p)
+        for i in z.infolist(): print(i.filename, i.file_size)
+        for n in ["ppt/presentation.xml","ppt/_rels/presentation.xml.rels","[Content_Types].xml","docProps/app.xml"]:
+            if n in z.namelist(): print("==", n, z.read(n).decode()[:5000])
+        for n in sorted(z.namelist()):
+            if n.startswith("ppt/slides/"): print("==", n, z.read(n).decode()[:6000])
+END
+> pc py <<'END'
+import tempfile, xml.dom.minidom as md
+path = os.path.join(docs, "Q4_Review.pptx")
+assert not glob.glob(os.path.join(docs, ".~lock*"))
+z = zipfile.ZipFile(path); infos = z.infolist(); old = {i.filename: z.read(i) for i in infos}; z.close()
+new = dict(old)
+def sub(n, a, b):
+    s = new[n].decode("utf-8"); assert s.count(a) == 1, (n, a, s.count(a)); new[n] = s.replace(a, b).encode("utf-8")
+S = "ppt/slides/slide%d.xml"
+sub(S%1, "Draft - October 2026", "Final - December 2026")
+sub(S%2, "<a:t>TBD</a:t>", "<a:t>1420</a:t>")
+sub(S%3, "<p:sld ", '<p:sld show="0" ')
+new[S%5] = old[S%4]
+sub(S%5, "Key Priorities", "Next Steps")
+sub(S%5, "Reduce shipping lead time by 15 percent", "Approve 2027 budget")
+sub(S%5, "Complete staff safety refresher before January", "Confirm vendor schedule")
+sub(S%5, "<a:p><a:r><a:t>Upgrade barcode scanners in packing bay</a:t></a:r></a:p>", "")
+R = "ppt/slides/_rels/slide%d.xml.rels"; new[R%5] = old[R%4]
+sub("ppt/_rels/presentation.xml.rels", "</Relationships>", '<Relationship Id="rId11" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide5.xml"/></Relationships>')
+sub("ppt/presentation.xml", "</p:sldIdLst>", '<p:sldId id="260" r:id="rId11"/></p:sldIdLst>')
+o4 = '<Override PartName="/ppt/slides/slide4.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>'
+sub("[Content_Types].xml", o4, o4 + o4.replace("slide4", "slide5"))
+tmp = tempfile.mkdtemp(); out = os.path.join(tmp, "Q4_Review.pptx")
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as w:
+    for i in infos: w.writestr(i, new[i.filename], zipfile.ZIP_DEFLATED)
+    for n in (S%5, R%5): w.writestr(n, new[n])
+c = zipfile.ZipFile(out); assert c.testzip() is None
+for n in c.namelist():
+    if n.endswith((".xml", ".rels")): md.parseString(c.read(n))
+c.close()
+shutil.copyfile(out, path)
+c = zipfile.ZipFile(path)
+print("changed:", [n for n in c.namelist() if old.get(n) != c.read(n)])
+c.close(); prin
+Saved. Next I'll render a copy in LibreOffice to check how it looks.
+> pc py <<'END'
+import subprocess
+flt = 'pdf:impress_pdf_Export:{"ExportHiddenSlides":{"type":"boolean","value":"true"}}'
+r = subprocess.run([r"C:\Program Files\LibreOffice\program\soffice.exe", "-env:UserInstallation=file:///" + tmp.replace("\\","/") + "/prof", "--headless", "--convert-to", flt, "--outdir", tmp, out], capture_output=True, text=True, timeout=110)
+print(r.stdout, r.stderr)
+pdf = os.path.join(tmp, "Q4_Review.pdf")
+shutil.copyfile(pdf, os.path.join(tempfile.gettempdir(), "q4check.pdf")); print(tempfile.gettempdir())
+END
+pc look "C:\Users\runneradmin\AppData\Local\Temp\q4check.pdf"
+All four changes are made and saved in `C:\Users\runneradmin\Documents\Q4_Review.pptx`:
+
+- **Slide 1:** the subtitle now reads "Final - December 2026".
+- **Slide 2, Regional Output:** the South row now shows "1420" instead of "TBD".
+- **Slide 3, Legacy Warehouse (Archive):** it is now hidden, so the slide show skips it. It's still in the file.
+- **Slide 5, Next Steps (new, last):** it has two bullets, "Approve 2027 budget" and "Confirm vendor schedule", in the same layout as Key Priorities.
+
+Key Priorities and everything else on the edited slides are unchanged.
+
+PowerPoint isn't installed on this computer, so I edited the file directly. I then checked all five slides by rendering an identical copy in LibreOffice, and they look right. I didn't run the slide show itself. The check left a few temporary files, including `q4check.pdf`, in your Temp folder, and they're safe to delete.
+{"done": true, "seconds": 31.5, "first": 0.0, "longest": 31.5, "at": 0.0, "still": 1.0}

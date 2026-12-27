@@ -1,0 +1,32 @@
+   2.8  open "~/Documents/Q4_Review.pptx" => window "Q4_Review"
+   3.7  click "OK" => no "Did you know?"
+   4.4  double click 630,478 => ?
+   4.7  key ctrl+a => ?
+   5.0  type "Final - December 2026"
+   5.8  key escape escape => ?
+   7.7  double click 630,478 => ?
+   8.3  key home right x6 shift+right => ?
+   8.3  type "-"
+   9.1  key escape escape => ?
+  11.9  click 66,227 => "Slide 2 of 4"
+  12.5  double click 760,479 => ?
+  12.8  key ctrl+a => ?
+  13.5  type "1420"
+  14.3  key escape escape => ?
+  17.8  click 66,300 => "Slide 3 of 4"
+  18.0  click 167,25 => "Hide Slide"
+  18.7  click "Hide Slide" => ?
+  19.9  click 66,374 => "Slide 4 of 4"
+  20.9  key ctrl+m => "Slide 5 of 5"
+  21.5  click "One Box" => no "Double-click to add an Object"
+  22.1  double click 630,173 => ?
+  22.3  type "Next Steps"
+  23.1  key escape escape => ?
+  23.6  double click 412,260 => ?
+  23.9  type "Approve 2027 budget" enter "Confirm vendor schedule"
+  24.7  key escape escape => ?
+  26.1  key ctrl+s => "Use PowerPoint 2007–365 Format"
+  26.2  click "Use PowerPoint 2007–365 Format" => file "~/Documents/Q4_Review.pptx"
+Q4_Review.pptx is edited and saved: the first slide now reads "Final - December 2026", the South row on Regional Output shows 1420, the Legacy Warehouse slide is hidden, and a final slide "Next Steps" with your two lines has been added. I left the other slides as they were.
+(27.3 s in all; the first movement after 1.6 s, 29 movements, 0.4 s between two of them in the middle, the longest standstill 2.5 s (thinking); 0 put right, the model was asked 5 times)
+{"done": true, "seconds": 27.4, "first": 0.0, "longest": 2.2, "at": 14.0, "still": 0.44}

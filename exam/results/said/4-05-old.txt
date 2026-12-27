@@ -1,0 +1,36 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'E'
+import os,zipfile,re,ctypes
+from ctypes import wintypes
+def folder(c):
+    b=ctypes.create_unicode_buffer(260); ctypes.windll.shell32.SHGetFolderPathW(None,c,None,0,b); return b.value
+docs,desk=folder(5),folder(16)
+L=os.path.join(docs,"Letters")
+print(L,desk,os.listdir(desk))
+n=0
+for r,d,f in os.walk(L):
+    print(r,len(f),f[:6])
+    for x in f:
+        p=os.path.join(r,x); n+=1
+        b=open(p,"rb").read()
+        t=b.decode("utf-8","ignore")+b.decode("utf-16-le","ignore")
+        if zipfile.is_zipfile(p):
+            z=zipfile.ZipFile(p)
+            t=" ".join(re.sub(r"<[^>]+>","",z.read(i).decode("utf-8","ignore")) for i in z.namelist() if i.endswith(".xml"))
+        if "40718" in re.sub(r"[\s.,\-]","",t) or "40718" in x: print("HIT",p,len(b),[t[max(0,m.start()-150):m.end()+100] for m in re.finditer("40718",t)])
+print(n)
+E
+> pc py <<'E'
+import shutil,filecmp,os
+s=r"C:\Users\runneradmin\Documents\Letters\2024\letter_2024-08-24.txt"
+d=r"C:\Users\runneradmin\Desktop\letter_2024-08-24.txt"
+assert not os.path.exists(d)
+shutil.copy2(s,d)
+print(filecmp.cmp(s,d,False),os.listdir(os.path.dirname(d)),os.path.exists(s))
+E
+The letter about invoice number 40718 is `letter_2024-08-24.txt`, from the 2024 subfolder. A copy is now on your desktop under the same name, and I checked that it's identical to the original.
+
+It's dated August 24, 2024 and addressed to Mr. Dawson. It apologizes for two shelves that arrived scratched and says the replacement has left the warehouse. It was the only one of the 48 letters that mentions that number.
+
+I only read and copied from the Letters folder, so nothing in it has changed.
+{"done": true, "seconds": 11.8, "first": 0.0, "longest": 10.8, "at": 0.0, "still": 1.0}

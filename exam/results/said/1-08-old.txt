@@ -1,0 +1,86 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'E'
+import zipfile,re,glob,os
+for p in glob.glob(os.path.expanduser(r"~\Documents\**\staff_changes.docx"),recursive=True):
+    print(p)
+    z=zipfile.ZipFile(p)
+    for n in z.namelist():
+        if re.match(r"word/(document|header|footer|comments|footnotes)",n):
+            x=z.read(n).decode()
+            print(n,re.sub(r"<[^>]+>","",re.sub(r"</w:(p|tc)>","\n",x)))
+E
+> pc web <<'E'
+new_tab("http://127.0.0.1:8108/")
+wait_for_load()
+print(see())
+print(text(limit=20000))
+E
+> pc web <<'E'
+print(click("Access Rules"))
+print(text(limit=20000))
+print(click("Add Staff"))
+print(see()); print(text(limit=5000))
+print(js("document.querySelector('form,dialog,[role=dialog],.modal')?.outerHTML"))
+E
+> pc web <<'E'
+for a,b in [("Full Name","Priya Nair"),("Department","Engineering"),("Job Title","Platform Engineer"),("Office","Seattle"),("Team","Beacon"),("Access Group","eng-seattle-core")]:
+    print(fill(a,b))
+print(click("Save New Staff Member"))
+print(text(limit=3000))
+def edit(name, vals):
+    print(click("Directory ("))
+    js("[...document.querySelectorAll('tr')].find(r=>r.cells[0].innerText.trim()=='%s').querySelector('button').click()"%name)
+    print(js("document.querySelector('#e-name').value"))
+    assert js("document.querySelector('#e-name').value")==name
+    for a,b in vals: print(fill(a,b))
+    print(js("[...document.querySelectorAll('.modal input,.modal select')].map(e=>e.value).join('|')"))
+    print(click("Save Changes"))
+    print(js("document.querySelector('#e-err').innerText"))
+edit("Elena Alvarez",[("Job Title","Senior Analyst"),("Office","Seattle"),("Access Group","fin-seattle-ledger")])
+edit("Marcus Chen",[("Team","Beacon")])
+js("location.reload()"); wait_for_load()
+print(text(limit=20000))
+E
+> pc web <<'E'
+print(fill("Check Access Rules tab","eng-seattle-core"))
+print(js("[...document.querySelectorAll('input,select')].map(e=>e.id+'='+e.value).join('|')"))
+print(click("Save New Staff Member"))
+print(text(limit=3000))
+def edit(name, vals):
+    print(click("Directory ("))
+    js("[...document.querySelectorAll('tr')].find(r=>r.cells[0].innerText.trim()=='%s').querySelector('button').click()"%name)
+    assert js("document.querySelector('#e-name').value")==name
+    for i,b in vals: 
+        js("(()=>{let e=document.querySelector('#%s');e.value='%s';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))})()"%(i,b))
+    print(js("[...document.querySelectorAll('.modal input,.modal select')].map(e=>e.value).join('|')"))
+    print(click("Save Changes"))
+    print(js("document.querySelector('#e-err').innerText"))
+edit("Elena Alvarez",[("e-title","Senior Analyst"),("e-office","Seattle"),("e-access","fin-seattle-ledger")])
+edit("Marcus Chen",[("e-team","Beacon")])
+js("location.reload()"); wait_for_load()
+print(text(limit=20000))
+E
+> pc web <<'E'
+def edit(name, vals):
+    js("[...document.querySelectorAll('tr')].find(r=>r.cells[0].innerText.trim()=='%s').querySelector('button').click()"%name)
+    assert js("document.querySelector('#e-name').value")==name
+    for i,b in vals: 
+        js("(()=>{let e=document.querySelector('#%s');e.value='%s';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))})()"%(i,b))
+    print(js("[...document.querySelectorAll('.modal input,.modal select')].map(e=>e.value).join('|')"))
+    click("Save Changes")
+    print("err:",js("document.querySelector('#e-err').innerText"))
+edit("Elena Alvarez",[("e-title","Senior Analyst"),("e-office","Seattle"),("e-access","fin-seattle-ledger")])
+edit("Marcus Chen",[("e-team","Beacon")])
+js("location.reload()"); wait_for_load()
+print(text(limit=20000))
+E
+All three staff updates from the memo are in the directory. I reloaded the page afterwards and they had saved.
+
+| Person | What changed | Access group |
+|---|---|---|
+| **Elena Alvarez** (Finance) | Title is now Senior Analyst and office is now Seattle (was Austin). Still on team Core. | `fin-seattle-ledger` (was `fin-austin-ledger`) |
+| **Marcus Chen** (Engineering) | Team is now Beacon (was Atlas). Title and office are the same. | `eng-seattle-core` (unchanged) |
+| **Priya Nair** (Engineering) | New record: Platform Engineer, Seattle, team Beacon. | `eng-seattle-core` |
+
+Each access group matches the Access Rules tab for that person's department and office. The other 18 staff records are unchanged, and the directory now lists 21 people.
+{"done": true, "seconds": 41.5, "first": 0.0, "longest": 8.1, "at": 28.3, "still": 0.98}

@@ -1,0 +1,47 @@
+> {'skill': 'use-this-computer'}
+> pc web <<'E'
+new_tab("http://127.0.0.1:8109/")
+wait_for_load()
+print(see())
+print(text(limit=8000))
+E
+> pc web <<'E'
+print(click("Services"))
+print(see())
+print(text(limit=8000))
+print(click("Alert Rules"))
+print(see())
+print(text(limit=12000))
+E
+Two services qualify: invoice-pdf (2.8%) and session-edge (3.4%). eu-geo-cache is at exactly 2.0%, so it isn't above the limit.
+> pc web <<'E'
+print(js("[...document.querySelectorAll('tr')].filter(r=>r.innerText.includes('invoice-pdf')&&r.innerText.includes('High Error Rate')&&r.querySelector('button')).map(r=>{r.querySelector('button').click();return r.innerText}).join('|')"))
+print(see())
+print(js("[...document.querySelectorAll('input,select,[role=dialog],dialog')].map(e=>e.outerHTML.slice(0,900)).join('\\n')"))
+E
+pc look web
+> pc web <<'E'
+print(fill("Threshold (%)", "1.5"))
+print(click("Enabled#1") if False else js("(()=>{const c=[...document.querySelectorAll('input[type=checkbox]')].find(e=>e.offsetParent);if(!c.checked)c.click();return c.checked})()"))
+print(click("Save Rule"))
+print(text(limit=3000))
+print(js("[...document.querySelectorAll('tr')].filter(r=>r.innerText.includes('session-edge')&&r.innerText.includes('High Error Rate')&&r.querySelector('button')).map(r=>{r.querySelector('button').click();return r.innerText}).join('|')"))
+print(text(limit=3000))
+E
+pc look chrome
+> pc web <<'E'
+print(fill("Threshold (%)", "1.5"))
+print(js("(()=>{const c=[...document.querySelectorAll('input[type=checkbox]')].find(e=>e.offsetParent);if(!c.checked)c.click();return c.checked})()"))
+print(click("Save Rule"))
+print(text(limit=3000))
+E
+pc look chrome
+Two eu-west services have an error rate above 2.0%. Their High Error Rate rules are now on with a 1.5% threshold, and PulseOps confirmed both saves:
+
+| Service | Error rate | High Error Rate rule before | Now |
+|---|---|---|---|
+| **invoice-pdf** | 2.8% | 5%, disabled | 1.5%, enabled |
+| **session-edge** | 3.4% | 4%, disabled | 1.5%, enabled |
+
+I left out eu-geo-cache because it shows exactly 2.0%, which isn't above your limit. The rules list shows every other alert rule unchanged, including the High Latency rules for these two services.
+{"done": true, "seconds": 19.4, "first": 0.0, "longest": 4.2, "at": 6.0, "still": 0.94}

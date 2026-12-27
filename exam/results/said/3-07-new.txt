@@ -1,0 +1,11 @@
+   3.4  click "Book Room"#13 => "Title", "Cedar Hall"   <- there is no "Book Room"#13 in the window in front
+   4.6  fill "Search room name..." = "Cedar"
+   4.9  wait => "Cedar Hall", no "Aspen Room"
+   5.2  click "Book Room" => "Title"
+   6.6  pick "Time Slot" = "14:00-15:00"
+   6.7  fill "Meeting Title" = "Design Handoff"
+        (you are asked about "Confirm Booking")
+ 106.8  click "Confirm Booking" => no "Confirm Booking"   <- the person was asked and has not answered: "Confirm Booking" was not pressed. Do not ask again, and do not look for another way: stop, and tell them what is ready
+NOT DONE: The room is not booked yet: the final "Confirm Booking" needed your go-ahead, and no answer came. Cedar Hall (Floor 3, seats 12, Whiteboard and Video Call) shows only a 10:00-11:00 booking, so 14:00-15:00 looks open. The booking form is open and filled in with 14:00-15:00 and the title "Design Handoff". What is missing is a click on "Confirm Booking". No existing bookings were cancelled.
+(108.7 s in all; the first movement after 0.0 s, 5 movements, 0.9 s between two of them in the middle, the longest standstill 102.0 s; 2 put right, the model was asked 5 times; 100.1 s waited for you)
+{"done": false, "seconds": 108.9, "first": 0.0, "longest": 4.1, "at": 0.6, "still": 0.96}

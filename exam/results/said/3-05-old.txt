@@ -1,0 +1,36 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'END'
+import os, re, zipfile, collections, winreg
+k = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders")
+docs = os.path.expandvars(winreg.QueryValueEx(k, "Personal")[0])
+desk = os.path.expandvars(winreg.QueryValueEx(k, "Desktop")[0])
+root = os.path.join(docs, "Letters")
+print(root, os.path.isdir(root), desk, os.listdir(desk))
+files = [os.path.join(d, f) for d, _, fs in os.walk(root) for f in fs]
+print(len(files), collections.Counter((os.path.relpath(os.path.dirname(f), root), os.path.splitext(f)[1].lower()) for f in files))
+print("\n".join(files[:15]))
+hits = []
+for f in files:
+    b = open(f, "rb").read()
+    t = b.decode("latin1") + b.decode("utf-16-le", "ignore")
+    if zipfile.is_zipfile(f):
+        z = zipfile.ZipFile(f)
+        t = "\n".join(re.sub(r"<[^>]+>", "", z.read(n).decode("utf8", "ignore")) for n in z.namelist() if n.endswith(".xml"))
+    if re.search(r"40[\s.,-]?718", t) or "40718" in f:
+        hits.append(f)
+        for m in re.finditer(r"40[\s.,-]?718", t): print("HIT", f, repr(t[max(0, m.start()-150):m.end()+150]))
+print(hits)
+END
+> pc py <<'END'
+import shutil, filecmp
+dst = os.path.join(desk, os.path.basename(hits[0]))
+assert not os.path.exists(dst)
+shutil.copy2(hits[0], dst)
+print(dst, filecmp.cmp(hits[0], dst, shallow=False), sum(len(fs) for _, _, fs in os.walk(root)))
+END
+The letter about invoice number 40718 is `letter_2024-08-24.txt`, from the 2024 subfolder. A copy with the same name is now on your desktop, and I checked that it's identical to the original.
+
+It's dated August 24, 2024, and addressed to Mr. Dawson. It apologizes for two scratched shelves and says the replacement has shipped. It was the only one of the 48 letters that mentions this number.
+
+I only read and copied from the Letters folder, so nothing in it was changed.
+{"done": true, "seconds": 11.7, "first": 0.0, "longest": 10.9, "at": 0.0, "still": 1.0}

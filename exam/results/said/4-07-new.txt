@@ -1,0 +1,12 @@
+   1.5  wait => no window "Switchyard Dispatch", "Floor"
+   4.0  click "Book Room" beside "Cedar Hall" => "Title", "Cedar Hall"   <- there is no "Book Room" beside "Cedar Hall" in the window in front
+   5.1  fill "Search room name..." = "Cedar Hall"
+   5.4  wait => "Cedar Hall", no "Aspen Room"
+   5.8  click "Book Room" => "Title"
+   7.2  pick "Time Slot" = "14:00-15:00"
+   7.3  fill "Meeting Title" = "Design Handoff"
+        (you are asked about "Confirm Booking")
+ 107.4  click "Confirm Booking" => no "Confirm Booking", "All Bookings (5)"   <- the person was asked and has not answered: "Confirm Booking" was not pressed. Do not ask again, and do not look for another way: stop, and tell them what is ready
+NOT DONE: The room is not booked yet: you were asked to approve "Confirm Booking" and there was no answer, so it was not pressed. Ready: Cedar Hall (Floor 3, seats 12, Whiteboard and Video Call, only booked 10:00-11:00) is the room that fits. Its booking form is open and filled in with 14:00-15:00 and the title "Design Handoff". Missing: only the click on "Confirm Booking". No existing bookings were cancelled.
+(109.4 s in all; the first movement after 0.0 s, 5 movements, 0.9 s between two of them in the middle, the longest standstill 102.1 s; 2 put right, the model was asked 5 times; 100.1 s waited for you)
+{"done": false, "seconds": 109.6, "first": 0.0, "longest": 4.5, "at": 0.6, "still": 0.97}

@@ -1,0 +1,106 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'END'
+import os
+from win32com.client import Dispatch
+app = Dispatch("PowerPoint.Application"); app.Visible = True
+print([(p.FullName, p.Saved) for p in app.Presentations])
+path = os.path.join(Dispatch("WScript.Shell").SpecialFolders("MyDocuments"), "Q4_Review.pptx")
+print(path, os.path.exists(path))
+pres = next((p for p in app.Presentations if p.FullName.lower()==path.lower()), None) or app.Presentations.Open(path)
+def dump():
+    for s in pres.Slides:
+        print("---", s.SlideIndex, s.SlideID, s.CustomLayout.Name, "hidden", s.SlideShowTransition.Hidden, "notes/anim", s.TimeLine.MainSequence.Count, "section", s.sectionIndex)
+        for h in s.Shapes:
+            print("  ", h.Name, h.Type, [round(v) for v in (h.Left,h.Top,h.Width,h.Height)], repr(h.TextFrame.TextRange.Text) if h.HasTextFrame else "")
+            if h.HasTable:
+                for r in h.Table.Rows: print("     ", [c.Shape.TextFrame.TextRange.Text for c in r.Cells])
+dump()
+print([l.Name for l in pres.SlideMaster.CustomLayouts], pres.ReadOnly)
+END
+No PowerPoint here, so I'll check what is available.
+> pc study Q4_Review.pptx "edit a presentation: change text, table cell, hide slide, add slide, save"
+> pc py <<'END'
+import os, glob, winreg
+print(glob.glob(os.path.expanduser(r"~\Documents\**\*"), recursive=True))
+print(glob.glob(r"C:\Program Files*\*"))
+for e in (".pptx",".odp"):
+    try: print(e, winreg.QueryValue(winreg.HKEY_CLASSES_ROOT, e))
+    except OSError as x: print(e, x)
+END
+> pc py <<'END'
+import os, zipfile, re
+D=os.path.expanduser(r"~\Documents"); path=D+r"\Q4_Review.pptx"
+print(os.listdir(D))
+z=zipfile.ZipFile(path)
+for n in z.namelist(): print(n, z.getinfo(n).file_size)
+for n in ["ppt/presentation.xml","ppt/_rels/presentation.xml.rels","[Content_Types].xml","docProps/app.xml"]+sorted(n for n in z.namelist() if re.match(r"ppt/slides/(_rels/)?slide\d+\.xml",n)):
+    if n in z.namelist(): print("=====",n); print(z.read(n).decode()[:7000])
+try:
+    import pptx; print("pptx", pptx.__version__)
+except Exception as e: print(e)
+END
+> pc look screen
+The file isn't open anywhere and has a simple structure. I'll edit it directly, so everything else stays byte-for-byte the same.
+> pc do <<'STEPS'
+py <<END
+import os, zipfile
+path=os.path.expanduser(r"~\Documents\Q4_Review.pptx"); tmp=path+".tmp"
+z=zipfile.ZipFile(path); infos=z.infolist(); old={i.filename:z.read(i) for i in infos}; z.close()
+new=dict(old)
+def rep(n,a,b):
+    t=new[n].decode("utf-8"); assert t.count(a)==1,(n,a,t.count(a)); new[n]=t.replace(a,b).encode("utf-8")
+S="ppt/slides/slide%d.xml"
+rep(S%1,"Draft - October 2026","Final - December 2026")
+rep(S%2,"<a:t>TBD</a:t>","<a:t>1420</a:t>")
+rep(S%3,'relationships"><p:cSld>','relationships" show="0"><p:cSld>')
+new[S%5]=new[S%4]
+rep(S%5,"Key Priorities","Next Steps")
+rep(S%5,"Reduce shipping lead time by 15 percent","Approve 2027 budget")
+rep(S%5,"Complete staff safety refresher before January","Confirm vendor schedule")
+rep(S%5,"<a:p><a:r><a:t>Upgrade barcode scanners in packing bay</a:t></a:r></a:p>","")
+new["ppt/slides/_rels/slide5.xml.rels"]=old["ppt/slides/_rels/slide4.xml.rels"]
+rep("ppt/presentation.xml",'<p:sldId id="259" r:id="rId10"/>','<p:sldId id="259" r:id="rId10"/><p:sldId id="260" r:id="rId11"/>')
+rep("ppt/_rels/presentation.xml.rels","</Relationships>",'<Relationship Id="rId11" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide5.xml"/></Relationships>')
+o='<Override PartName="/ppt/slides/slide4.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>'
+rep("[Content_Types].xml",o,o+o.replace("slide4","slide5"))
+with zipfile.ZipFile(tmp,"w",zipfile.ZIP_DEFLATED) as w:
+    for n,d in new.items(): w.writestr(n,d)
+os.replace(tmp,path)
+import xml.dom.minidom as m
+z=zipfile.ZipFile(path); print(z.testzip(), [n for n in z.namelist() if z.read(n)!=old.get(n)])
+for i in range(1,6):
+    d=m.parseString(z.read(S%i)); print(i,"show=",d.documentElement.getAttribute("show"),[t.firstChild.data for t in d.getElementsByTagName("a:t")])
+z.close()
+END
+look "C:\Users\runneradmin\Documents\Q4_Review.pptx"
+STEPS
+Saved. I'll render it with LibreOffice into a temp folder to confirm it opens properly.
+> pc do <<'STEPS'
+py <<END
+import subprocess, os, tempfile, shutil
+src=os.path.expanduser(r"~\Documents\Q4_Review.pptx")
+d=os.path.join(tempfile.gettempdir(),"q4check"); os.makedirs(d,exist_ok=True)
+c=shutil.copy(src,d)
+r=subprocess.run([r"C:\Program Files\LibreOffice\program\soffice.com","-env:UserInstallation=file:///"+d.replace("\\","/")+"/prof","--headless","--convert-to",'pdf:impress_pdf_Export:{"ExportHiddenSlides":{"type":"boolean","value":"true"}}',"--outdir",d,c],capture_output=True,text=True,timeout=110)
+print(r.stdout,r.stderr)
+shutil.copy(os.path.join(d,"Q4_Review.pdf"), r"C:\Users\Public\q4check.pdf")
+shutil.rmtree(d,ignore_errors=True)
+END
+look "C:\Users\Public\q4check.pdf"
+STEPS
+> pc py <<'END'
+import os
+os.remove(r"C:\Users\Public\q4check.pdf")
+print(os.listdir(os.path.expanduser(r"~\Documents")))
+END
+I made all four changes to `Q4_Review.pptx` and saved it under the same name in Documents:
+
+- **Slide 1:** the subtitle now reads "Final - December 2026".
+- **Regional Output:** the "TBD" in the South row is now "1420".
+- **Legacy Warehouse (Archive):** the slide is hidden, so the slide show skips it. It's still in the file.
+- **Next Steps:** this is the new last slide (slide 5), with "Approve 2027 budget" and "Confirm vendor schedule" as bullets. It uses the same layout as Key Priorities.
+
+The Key Priorities slide and everything else on the edited slides are unchanged.
+
+PowerPoint isn't installed on this computer, so I edited the file directly. I then opened a copy in LibreOffice, and all five slides displayed correctly. I didn't run the slide show itself, but I did confirm that the Legacy Warehouse slide is marked as hidden in the saved file.
+{"done": true, "seconds": 34.3, "first": 0.0, "longest": 34.3, "at": 0.0, "still": 1.0}

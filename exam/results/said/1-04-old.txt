@@ -1,0 +1,46 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'E'
+import os,glob
+h=os.path.expanduser("~")
+print(os.listdir(h+"/Desktop"), os.listdir(h+"/Documents"))
+for y in ("2026","2027"):
+    b=open(h+f"/Documents/prices_{y}.txt","rb").read()
+    print(y,len(b),b[:4],b.count(b"\n"),b.count(b"\r"))
+    print(ascii(b[:1500]) if len(b)>12000 else b.decode("utf-8","backslashreplace"))
+E
+> pc py <<'E'
+import os,re
+h=os.path.expanduser("~")
+def load(y):
+    d={}
+    for l in open(h+f"/Documents/prices_{y}.txt",encoding="utf-8"):
+        m=re.match(r"(\d{4})  (.{30})(.*?)\s+(\d+\.\d\d)\s*$",l)
+        if m: d[m[1]]=(m[2].strip(),m[3].strip(),m[4])
+    return d
+a,b=load(2026),load(2027)
+print(len(a),len(b),"only old",[a[k] for k in a if k not in b],"only new",[b[k] for k in b if k not in a])
+print("renamed",[(a[k],b[k]) for k in a if k in b and a[k][0]!=b[k][0]])
+c=[k for k in b if k in a and float(a[k][2])!=float(b[k][2])]
+for k in c: print(k,a[k],b[k])
+p=h+"/Desktop/price_changes.txt"
+with open(p,"x",encoding="utf-8",newline="\r\n") as f: f.write("\n".join(b[k][0] for k in c)+"\n")
+print(open(p,"rb").read())
+E
+Six products are in both lists with a different price in 2027. Their names are now in `price_changes.txt` on the desktop, one per line:
+
+| Product | 2026 | 2027 |
+|---|---|---|
+| Drywall screw 3.5 x 45 | 5.40 | 5.75 |
+| Hex bolt M8 x 40 | 4.00 | 4.35 |
+| Padlock 50 mm | 12.00 | 10.80 |
+| Masonry drill 8 mm | 4.30 | 4.90 |
+| Paint brush 75 mm | 6.65 | 6.95 |
+| Garden hose 30 m | 37.90 | 39.50 |
+
+The file holds only the names, and I didn't change either price list.
+
+I left these out because they aren't price changes:
+- **Only in 2026:** Rope clamp 10 mm and Hole saw 35 mm.
+- **Only in 2027:** Butt hinge 90 mm and Work gloves size 12.
+- **Different unit wording, same price:** Cable tie 300 mm went from "bag of 100" to "pack of 100", and Copper pipe 18 mm from "per meter" to "meter".
+{"done": true, "seconds": 14.0, "first": 0.0, "longest": 11.5, "at": 0.0, "still": 1.0}

@@ -1,0 +1,70 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'E'
+import zipfile,re,os,glob
+for p in glob.glob(os.path.expanduser("~/Documents/*")): print(p)
+p=os.path.expanduser("~/Documents/staff_changes.docx")
+x=zipfile.ZipFile(p).read("word/document.xml").decode()
+print(re.sub(r"<[^>]+>","",re.sub(r"</w:p>|</w:tc>","\n",x)))
+E
+> pc web <<'E'
+new_tab("http://127.0.0.1:8108/")
+wait_for_load()
+print(see())
+print(text(limit=20000))
+print(click("Access Rules"))
+print(text(limit=20000))
+E
+> pc know 0.1 3
+Access groups are clear. Opening the forms to see their fields.
+> pc web <<'E'
+print(click("Add Staff"))
+print(see())
+print(js("return [...document.querySelectorAll('input,select,textarea')].map(e=>e.id+'|'+e.type+'|'+(e.labels&&e.labels[0]?e.labels[0].innerText:'')+'|'+e.value+'|'+(e.options?[...e.options].map(o=>o.text).join(','):'')).join('\\n')"))
+click("Directory (20)")
+js("[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('Elena Alvarez')).querySelector('button').click()")
+print(see())
+print(js("return [...document.querySelectorAll('input,select,textarea')].map(e=>e.id+'|'+e.type+'|'+(e.labels&&e.labels[0]?e.labels[0].innerText:'')+'|'+e.value+'|'+(e.options?[...e.options].map(o=>o.text).join(','):'')).join('\\n')"))
+E
+> pc web <<'E'
+fill("Full Name","Priya Nair")
+fill("Department","Engineering")
+fill("Job Title","Platform Engineer")
+fill("Office","Seattle")
+fill("Team","Beacon")
+fill("Check Access Rules tab","eng-seattle-core")
+Q=r"JSON.stringify([...document.querySelectorAll('input,select,textarea')].map(e=>[e.id,e.value,e.placeholder||'']))"
+print(js(Q))
+print(click("Save New Staff Member"))
+print(text(limit=20000))
+print(click("Directory ("))
+js("[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('Elena Alvarez')).querySelector('button').click()")
+print(see())
+print(js(Q))
+E
+> pc web <<'E'
+js("[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('Elena Alvarez')).querySelector('button').click()")
+print(see())
+print(js(r"JSON.stringify([...document.querySelectorAll('input,select,textarea')].map(e=>[e.id,e.value]))"))
+E
+> pc web <<'E'
+S=r"""(()=>{const s=(i,v)=>{const e=document.getElementById(i);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))};%s;return JSON.stringify(['e-name','e-dept','e-title','e-office','e-team','e-access'].map(i=>document.getElementById(i).value))})()"""
+print(js(S % "s('e-title','Senior Analyst');s('e-office','Seattle');s('e-access','fin-seattle-ledger')"))
+print(click("Save Changes")[:300])
+js("[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('Marcus Chen')).querySelector('button').click()")
+print(js(S % "s('e-team','Beacon')"))
+print(click("Save Changes")[:300])
+js("location.reload()")
+wait_for_load()
+wait_for("Tessa Vance")
+print(text(limit=20000))
+E
+All three updates from `staff_changes.docx` are saved in the directory. I reloaded the page afterwards and they were still there.
+
+| Person | What changed | Access group |
+|---|---|---|
+| **Elena Alvarez** (Finance, team Core) | Junior Analyst → Senior Analyst, Austin → Seattle | `fin-austin-ledger` → `fin-seattle-ledger` |
+| **Marcus Chen** (Engineering, Data Engineer, Seattle) | Team Atlas → Beacon | `eng-seattle-core` (unchanged, matches the rule) |
+| **Priya Nair** (new hire) | Added as Platform Engineer, Engineering, Seattle, team Beacon | `eng-seattle-core` |
+
+The access groups match the Access Rules tab for each person's department and office. The other 19 staff records are unchanged, and the directory now lists 21 people.
+{"done": true, "seconds": 32.6, "first": 0.0, "longest": 5.6, "at": 18.3, "still": 0.99}

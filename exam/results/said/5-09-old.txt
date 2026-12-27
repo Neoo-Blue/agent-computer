@@ -1,0 +1,67 @@
+> {'skill': 'use-this-computer'}
+> pc know 0.1 15
+> pc web <<'E'
+new_tab("http://127.0.0.1:8109/")
+wait_for_load()
+print(text(limit=8000))
+print(see())
+E
+> pc web <<'E'
+print(click("Services"))
+print(text(limit=8000)); print(see())
+print(click("Alert Rules"))
+print(text(limit=12000)); print(see())
+E
+> pc web <<'E'
+print(click("Edit#5"))
+print(see())
+print(js("[...document.querySelectorAll('input,select')].filter(e=>e.offsetParent).map(e=>[e.type,e.id,e.value,e.checked].join('|')).join('\\n')"))
+E
+pc look web
+> pc do <<'S'
+click chrome 816,464
+wait chrome still
+look chrome
+S
+> pc do <<'S'
+click chrome 465,548 triple
+type chrome "1.5"
+click chrome 301,587
+look chrome 270,400,392,290
+click chrome 597,647
+wait chrome still
+click chrome 816,602
+wait chrome still
+look chrome
+S
+invoice-pdf is saved. The confirmation banner pushed the table down, so my click opened search-index instead. I'm cancelling that without changes and finding the right row.
+> pc do <<'S'
+click chrome "Cancel"
+wait chrome still
+look chrome
+S
+The banner is gone and search-index is unchanged. Next is session-edge; I'll check the dialog before saving.
+> pc do <<'S'
+click chrome 816,602
+wait chrome "Edit Rule - session-edge"
+click chrome 465,548 triple
+type chrome "1.5"
+click chrome 301,587
+look chrome
+S
+> pc do <<'S'
+click chrome 597,647
+wait chrome still
+look chrome
+S
+Two eu-west services have an error rate above 2.0%, and both now have their High Error Rate rule turned on at 1.5%:
+
+| Service | Error rate | Rule before | Rule now |
+|---|---|---|---|
+| **invoice-pdf** | 2.8% | Disabled, 5% | Enabled, 1.5% |
+| **session-edge** | 3.4% | Disabled, 4% | Enabled, 1.5% |
+
+eu-geo-cache is at exactly 2.0%, which is not above the limit, so I left its rule alone.
+
+The Alert Rules table shows both changes, and all other rules have the same values as before. I opened the search-index rule by mistake along the way, but cancelled without saving.
+{"done": true, "seconds": 60.1, "first": 0.0, "longest": 17.1, "at": 19.4, "still": 0.95}

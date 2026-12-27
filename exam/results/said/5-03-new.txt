@@ -1,0 +1,32 @@
+   2.5  open "~/Documents/Q4_Review.pptx" => window "Q4_Review"
+   3.2  click "OK" => no "Did you know?"
+   3.9  double click 630,478 => ?
+   4.2  key ctrl+a => ?
+   4.5  type "Final - December 2026"
+   4.7  key escape escape => "System"
+   6.9  double click 630,478 => ?
+   7.9  key home right x6 shift+right => ?
+   7.9  type "-"
+   8.6  key escape escape => ?
+  10.2  click 66,227 => "Slide 2 of 4"
+  10.8  double click 760,479 => ?
+  11.1  key ctrl+a => ?
+  12.0  type "1420"
+  12.8  key escape escape => ?
+  16.2  click 66,300 => "Slide 3 of 4"
+  16.4  click 167,25 => "Hide Slide"
+  17.0  click "Hide Slide" => ?
+  18.2  click 66,374 => "Slide 4 of 4"
+  19.2  key ctrl+m => "Slide 5 of 5"
+  19.7  click "One Box" => no "Double-click to add an Object"
+  20.3  double click 630,173 => ?
+  20.5  type "Next Steps"
+  21.3  key escape escape => ?
+  21.9  double click 412,260 => ?
+  22.2  type "Approve 2027 budget" enter "Confirm vendor schedule"
+  22.9  key escape escape => ?
+  24.7  key ctrl+s => "Use PowerPoint 2007–365 Format"
+  24.9  click "Use PowerPoint 2007–365 Format" => file "~/Documents/Q4_Review.pptx"
+Q4_Review.pptx is edited and saved: the first slide now reads "Final - December 2026", the South row on Regional Output shows 1420 instead of TBD, the Legacy Warehouse slide is hidden in the slide show, and a new last slide "Next Steps" holds the lines "Approve 2027 budget" and "Confirm vendor schedule". I did not change the other slides.
+(26.2 s in all; the first movement after 1.4 s, 29 movements, 0.5 s between two of them in the middle, the longest standstill 2.4 s (thinking); 0 put right, the model was asked 4 times)
+{"done": true, "seconds": 26.4, "first": 0.0, "longest": 2.0, "at": 12.6, "still": 0.4}

@@ -1,0 +1,27 @@
+> {'skill': 'use-this-computer'}
+> pc web <<'E'
+new_tab("http://127.0.0.1:8110/")
+wait_for_load()
+print(see())
+print(text(limit=5000))
+print(js("document.documentElement.outerHTML.slice(0,6000)"))
+show(screenshot()) if 'screenshot' in globals() else None
+E
+> pc web <<'E'
+import time
+print(click("Start Shift"))
+for t, ks in [(0,"12"),(11.5,"13"),(21,"12"),(30.5,"13"),(40,"12"),(49.5,"13")]:
+    while js("elapsed") < t: time.sleep(0.2)
+    for k in ks: press_key(k)
+    print(t, js("JSON.stringify([elapsed,switches,delivered,running])"))
+end=time.time()+25
+while js("running") and time.time()<end: time.sleep(0.3)
+print(text(limit=1500))
+print(js("document.getElementById('banner').textContent"))
+E
+The shift is complete: all six trains reached the platform matching their color on the first attempt. The page shows "Delivered: 6 / 6" and "Shift Complete! All 6 trains routed to their matching platforms."
+
+I started the shift with the Start Shift button and switched the junctions with the 1, 2 and 3 keys. To get the timing right, I read the train schedule and the game clock from the page's code, but didn't change anything in the game itself.
+
+The run took about a minute because the trains move in real time. From here on, I'll split slow commands into independent parts and run them side by side where possible, without skipping any checks.
+{"done": true, "seconds": 79.4, "first": 0.0, "longest": 4.4, "at": 0.0, "still": 0.16}

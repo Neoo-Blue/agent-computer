@@ -1,0 +1,43 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'END'
+import os,glob
+h=os.path.expanduser("~")
+print(glob.glob(h+"/Pictures/*"),glob.glob(h+"/Desktop/*"),glob.glob(h+"/OneDrive*"))
+from PIL import Image
+import numpy as np
+im=Image.open(h+"/Pictures/vacation_scan.png");print(im.size,im.mode,im.info)
+a=np.asarray(im.convert("RGB")).astype(int)
+print(a[0,0],a[-1,-1],a[0,-1])
+m=(a.min(2)<235)
+def runs(v):
+    r=[];s=None
+    for i,x in enumerate(list(v)+[False]):
+        if x and s is None:s=i
+        if not x and s is not None:r.append((s,i));s=None
+    return r
+print("rows",runs(m.any(1))[:40]);print("cols",runs(m.any(0))[:40])
+show(im)
+END
+> pc py <<'END'
+n=(a.min(2)<255)
+out=[]
+for name,(x0,x1) in (("lighthouse",(0,673)),("sailboat",(673,1300))):
+    s=n[:,x0:x1]; r=np.where(s.any(1))[0]; c=np.where(s.any(0))[0]
+    box=(int(x0+c[0]),int(r[0]),int(x0+c[-1]+1),int(r[-1]+1))
+    p=os.path.join(h,"Desktop",name+".png")
+    assert not os.path.exists(p)
+    im.crop(box).save(p)
+    q=Image.open(p).convert("RGB"); b=np.asarray(q); out.append(q)
+    print(p,box,q.size,"white edge pixels:",[int((e.min(1)==255).sum()) for e in (b[0],b[-1],b[:,0],b[:,-1])], b[0,0],b[-1,-1])
+w=Image.new("RGB",(sum(q.width for q in out)+60,max(q.height for q in out)+40),(255,0,255))
+x=20
+for q in out: w.paste(q,(x,20)); x+=q.width+20
+show(w)
+END
+Both photos are now on the desktop as separate pictures, cropped right to their edges with no white page left around them:
+
+- **`lighthouse.png`**: 520 × 360 pixels
+- **`sailboat.png`**: 470 × 350 pixels
+
+They have the same size and quality as in the scan. `vacation_scan.png` in Pictures is unchanged.
+{"done": true, "seconds": 12.0, "first": 0.1, "longest": 11.9, "at": 0.1, "still": 0.99}

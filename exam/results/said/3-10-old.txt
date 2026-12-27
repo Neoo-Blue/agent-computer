@@ -1,0 +1,70 @@
+> {'skill': 'use-this-computer'}
+> pc web <<'E'
+new_tab("http://127.0.0.1:8110/")
+wait_for_load()
+print(see())
+print(text(limit=6000))
+print(js("document.documentElement.outerHTML.slice(0,6000)"))
+show()
+E
+> pc web <<'E'
+s=js("document.scripts[0].textContent")
+print(s[:2600]); 
+E
+> pc web <<'E'
+i=s.find("function update"); print(s[i:i+2800])
+E
+> pc web <<'E'
+import time, json
+W={"RED":("up","J2","up"),"BLUE":("up","J2","down"),"GREEN":("down","J3","up"),"AMBER":("down","J3","down")}
+print(click("Start Shift"))
+t0=time.time()
+while time.time()-t0<85:
+    d=json.loads(js("JSON.stringify({s:switches,r:running,t:trains})"))
+    if not d["r"] and time.time()-t0>2: break
+    want={}
+    for t in d["t"]:
+        if t["done"]: continue
+        a,j,b=W[t["color"]]
+        if t["b1"] is None: want.setdefault("J1",a)
+        if t["b2"] is None: want.setdefault(j,b)
+    for j,v in want.items():
+        if d["s"][j]!=v:
+            press_key(j[1]); print(round(time.time()-t0,1),j,v)
+    time.sleep(0.3)
+print(text())
+show()
+E
+> pc web <<'E'
+import time
+plan = [("RED", "up", "J2", "up"), ("GREEN", "down", "J3", "up"), ("BLUE", "up", "J2", "down"), ("AMBER", "down", "J3", "down")]
+def want(color):
+    return [p for p in plan if p[0] == color][0]
+def setj(j, v):
+    if js("switches." + j) != v:
+        press_key(j[1])
+        print(round(time.time() - t0, 1), j, v)
+print(click("Start Shift"))
+t0 = time.time()
+while time.time() - t0 < 85:
+    if not js("running"):
+        break
+    rows = js("trains.filter(t => !t.done).map(t => [t.color, t.b1, t.b2].join()).join(';')")
+    seen1 = False
+    for row in [r for r in rows.split(";") if r]:
+        color, b1, b2 = row.split(",")
+        w = want(color)
+        if not b1 and not seen1:
+            seen1 = True
+            setj("J1", w[1])
+        if not b2:
+            setj(w[2], w[3])
+    time.sleep(0.3)
+print(text())
+show()
+E
+The shift is complete: all six trains reached the platform matching their color on the first attempt. The page shows "Delivered: 6 / 6", status "Complete" and "Shift Complete! All 6 trains routed to their matching platforms."
+
+- **How it was played:** A short script clicked **Start Shift**, then pressed keys **1**, **2** and **3** to switch the junctions as each train appeared. It read the train colors and switch positions from the page's own code to decide what to press. It only read that data and didn't change any game state.
+- **One blocked command:** The permission check refused my first version of the script because it couldn't parse part of the syntax. That version never ran. I rewrote the same steps in a simpler form, and that one was allowed.
+{"done": true, "seconds": 100.6, "first": 0.0, "longest": 4.6, "at": 0.0, "still": 0.15}

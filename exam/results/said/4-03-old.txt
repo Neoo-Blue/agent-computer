@@ -1,0 +1,83 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'END'
+import os,glob
+print(glob.glob(os.path.expanduser(r"~\Documents\**\Q4_Review*"),recursive=True))
+p=os.path.expanduser(r"~\Documents\Q4_Review.pptx")
+app=Dispatch("PowerPoint.Application"); app.Visible=True
+d=app.Presentations.Open(p)
+print(d.FullName,d.ReadOnly)
+for s in d.Slides:
+    print("==",s.SlideIndex,s.CustomLayout.Name,"hidden",s.SlideShowTransition.Hidden)
+    for h in s.Shapes:
+        print(" ",h.Name,h.Type,h.Left,h.Top,h.Width,h.Height,repr(h.TextFrame.TextRange.Text) if h.HasTextFrame else "")
+        if h.HasTable:
+            for r in h.Table.Rows: print("   ",[c.Shape.TextFrame.TextRange.Text for c in r.Cells])
+    if s.HasNotesPage: print("  notes",[h.TextFrame.TextRange.Text for h in s.NotesPage.Shapes if h.HasTextFrame])
+print([l.Name for l in d.SlideMaster.CustomLayouts])
+END
+pc look powerpnt
+PowerPoint isn't installed here, so I'm checking what else can edit the file.
+> pc py <<'END'
+import os,glob,importlib.util,zipfile,re
+p=os.path.expanduser(r"~\Documents\Q4_Review.pptx")
+print("pptx module",importlib.util.find_spec("pptx"),"lxml",importlib.util.find_spec("lxml"))
+print(glob.glob(r"C:\Program Files*\*Office*"),glob.glob(r"C:\Program Files*\LibreOffice\program\soffice.exe"))
+print(os.listdir(os.path.dirname(p)))
+z=zipfile.ZipFile(p)
+for i in z.infolist(): print(i.filename,i.file_size)
+for n in z.namelist():
+    if re.match(r"ppt/slides/|ppt/presentation.xml|ppt/_rels|\[Content|docProps/app",n) and n.endswith((".xml",".rels")):
+        print("\n##",n); print(z.read(n).decode("utf8")[:6000])
+END
+The structure is simple, so I'll edit the file directly. That leaves everything else byte-for-byte the same, which a LibreOffice re-save wouldn't.
+> pc py <<'END'
+import os,zipfile,shutil,tempfile,subprocess
+import xml.dom.minidom as M
+p=os.path.expanduser(r"~\Documents\Q4_Review.pptx")
+tmpd=tempfile.mkdtemp(); bak=os.path.join(tmpd,"orig.pptx"); new=os.path.join(tmpd,"Q4_Review.pptx")
+shutil.copy2(p,bak)
+z=zipfile.ZipFile(bak); D={i.filename:z.read(i) for i in z.infolist()}
+def rep(n,a,b):
+    s=D[n].decode("utf8"); assert s.count(a)==1,(n,a,s.count(a)); D[n]=s.replace(a,b).encode("utf8")
+S="ppt/slides/"
+s4=D[S+"slide4.xml"].decode("utf8"); r4=D[S+"_rels/slide4.xml.rels"]
+rep(S+"slide1.xml","Draft - October 2026","Final - December 2026")
+rep(S+"slide2.xml","<a:t>TBD</a:t>","<a:t>1420</a:t>")
+rep(S+"slide3.xml",'officeDocument/2006/relationships"><p:cSld>','officeDocument/2006/relationships" show="0"><p:cSld>')
+D[S+"slide5.xml"]=s4.encode("utf8"); D[S+"_rels/slide5.xml.rels"]=r4
+rep(S+"slide5.xml","Key Priorities","Next Steps")
+rep(S+"slide5.xml","Reduce shipping lead time by 15 percent","Approve 2027 budget")
+rep(S+"slide5.xml","Complete staff safety refresher before January","Confirm vendor schedule")
+rep(S+"slide5.xml","<a:p><a:r><a:t>Upgrade barcode scanners in packing bay</a:t></a:r></a:p>","")
+ct='<Override PartName="/ppt/slides/slide4.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>'
+rep("[Content_Types].xml",ct,ct+ct.replace("slide4","slide5"))
+rep("ppt/_rels/presentation.xml.rels","</Relationships>",'<Relationship Id="rId11" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide5.xml"/></Relationships>')
+rep("ppt/presentation.xml","</p:sldIdLst>",'<p:sldId id="260" r:id="rId11"/></p:sldIdLst>')
+with zipfile.ZipFile(new,"w",zipfile.ZIP_DEFLATED) as o:
+    for n,b in D.items():
+        if n.endswith((".xml",".rels")): M.parseString(b)
+        o.writestr(n,b)
+shutil.copyfile(new,p)
+a=zipfile.ZipFile(bak); b=zipfile.ZipFile(p)
+print("test",b.testzip(),"changed:",[n for n in b.namelist() if n not in a.namelist() or a.re
+> pc do <<'S'
+click soffice "OK"
+wait soffice still
+key soffice end
+wait soffice still
+look soffice
+S
+> pc look "C:\Users\runneradmin\Documents\Q4_Review.pptx"
+All four changes are saved in `Q4_Review.pptx` in Documents:
+
+- **Slide 1:** the subtitle now reads "Final - December 2026".
+- **Slide 2, Regional Output:** the South row now shows "1420" instead of "TBD", in the Actual column.
+- **Slide 3, Legacy Warehouse (Archive):** it's hidden, so the slide show skips it. It's still in the file.
+- **Slide 5, Next Steps (new, last):** it has the bullets "Approve 2027 budget" and "Confirm vendor schedule", in the same layout as Key Priorities.
+
+Key Priorities wasn't touched, and nothing else on the edited slides changed.
+
+PowerPoint isn't installed on this computer, so I edited the file directly and checked it in LibreOffice Impress. It opened normally there with all five slides and slide 3 marked as hidden. I haven't tested it in PowerPoint itself.
+
+The presentation is still open in Impress. If you close it and are asked to save, choose not to, because the file is already saved. The original version is at `C:\Users\runneradmin\AppData\Local\Temp\tmpi9uc8d7h\orig.pptx`, but that's a temporary folder, so copy it elsewhere if you want to keep it.
+{"done": true, "seconds": 38.2, "first": 0.0, "longest": 22.1, "at": 0.0, "still": 0.95}

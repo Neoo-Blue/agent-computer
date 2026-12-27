@@ -1,0 +1,20 @@
+   3.1  open "~/Pictures/vacation_scan.png" => window "vacation_scan"   <- Windows asks which program should open this kind of file. Choose with pc see openwith, or open the program first and the file from there
+   4.1  click "Paint" => "Paint"
+   4.6  click "Just once" => window "vacation_scan"
+   9.8  click "Selection" => ?   <- there is no "Selection" in the window in front
+  11.4  click 122,72 => ?
+  13.2  drag 83,224 -> 561,555 => "520 × 360"   <- not there: "520 × 360"
+  15.4  key escape => no "521 × 360"
+  16.0  drag 83,224 -> 560,555 => "520 × 360"
+  21.3  click "Crop" => "520 × 360‏px"
+  24.4  key f12 => window "Save As"
+  24.8  fill "File name:" = "%USERPROFILE%\Desktop\lighthouse.png" enter => window "lighthouse", no window "Save As", file "~/Desktop/lighthouse.png"
+  25.1  key ctrl+z => "1300 × 760"
+  25.5  click 122,72 => ?
+  26.5  drag 688,432 -> 1119,753 => "470 × 350"
+  27.0  click "Crop" => "470 × 350‏px470 × 350"
+  28.6  key f12 => window "Save As"
+  29.1  fill "File name:" = "%USERPROFILE%\Desktop\sailboat.png" enter => window "sailboat", no window "Save As", file "~/Desktop/sailboat.png"
+Both photos are now on the desktop without the white page around them: lighthouse.png (520 × 360) and sailboat.png (470 × 350). I did not save anything to vacation_scan.png, so it is as it was.
+(29.8 s in all; the first movement after 1.7 s, 16 movements, 0.6 s between two of them in the middle, the longest standstill 6.8 s (thinking); 3 put right, the model was asked 8 times)
+{"done": true, "seconds": 30.0, "first": 0.0, "longest": 6.3, "at": 4.7, "still": 0.83}

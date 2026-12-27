@@ -1,0 +1,55 @@
+> {'skill': 'use-this-computer'}
+> pc know 0.1 12
+> pc web <<'E'
+new_tab("http://127.0.0.1:8109/")
+wait_for_load()
+print(see())
+print(text(limit=20000))
+E
+> pc web <<'E'
+print(click("Services"))
+print(see())
+print(text(limit=20000))
+print(js("document.querySelector('table')?.outerHTML.slice(0,3000)"))
+print(click("Alert Rules"))
+print(see())
+print(text(limit=20000))
+E
+Targets: invoice-pdf (2.8%) and session-edge (3.4%); eu-geo-cache is exactly 2.0%, so excluded. I'll open the first rule's editor.
+> pc web <<'E'
+js("[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('invoice-pdf')&&r.innerText.includes('High Error Rate')&&r.querySelector('button')).querySelector('button').click()")
+print(see())
+print(js("[...document.querySelectorAll('input,select,button')].filter(e=>e.offsetParent).map(e=>e.outerHTML+' = '+e.value+' '+e.checked).slice(-8).join('\\n')"))
+print(js("document.querySelector('input[type=checkbox]').closest('form,div[class*=modal],dialog')?.outerHTML"))
+E
+pc look web
+> pc web <<'E'
+import time
+def finish():
+    print(fill("Threshold (%)", "1.5"))
+    print(js("(()=>{const c=[...document.querySelectorAll('input[type=checkbox]')].find(e=>e.offsetParent); if(!c.checked)c.click(); return c.checked+' '+c.closest('div').parentElement.innerText})()"))
+    print(click("Save Rule"))
+    time.sleep(1)
+finish()
+js("[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('session-edge')&&r.innerText.includes('High Error Rate')&&r.querySelector('button')).querySelector('button').click()")
+time.sleep(.5)
+finish()
+print(text(limit=20000))
+js("location.reload()")
+time.sleep(1)
+wait_for_load()
+click("Alert Rules")
+print("RELOADED", text(limit=20000))
+E
+pc look chrome
+Two services in eu-west have an error rate above 2.0%. Both now have their High Error Rate rule turned on with a 1.5% threshold:
+
+| Service | Error rate | Rule before | Rule now |
+|---|---|---|---|
+| **invoice-pdf** | 2.8% | 5%, disabled | 1.5%, enabled |
+| **session-edge** | 3.4% | 4%, disabled | 1.5%, enabled |
+
+I reloaded the page and both changes were still there. All other alert rules are unchanged, including the High Latency rules for these two services.
+
+**eu-geo-cache**, also in eu-west, shows exactly 2.0%. That isn't above the limit, so I left its rule alone (3%, disabled).
+{"done": true, "seconds": 47.3, "first": 0.1, "longest": 10.4, "at": 28.4, "still": 0.99}

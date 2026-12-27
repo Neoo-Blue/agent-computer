@@ -1,0 +1,83 @@
+> {'skill': 'use-this-computer'}
+> pc web <<'E'
+new_tab("http://127.0.0.1:8112/")
+wait_for_load()
+print(text(limit=5000))
+print(see())
+print(js("document.body.outerHTML.slice(0,12000)"))
+print(js("[...document.scripts].map(s=>s.src+s.textContent.length).join()"))
+E
+> pc web <<'E'
+import json, itertools
+I=json.loads(js("JSON.stringify(ISLANDS)")); L=json.loads(js("JSON.stringify(LANES)"))
+X=json.loads(js("JSON.stringify(LANES.map((_,i)=>LANES.map((_,j)=>lanesCross(i,j))))"))
+sols=[]
+def rec(i,c,rem):
+    if i==len(L):
+        if any(rem): return
+        s={0}
+        for _ in I:
+            for k,l in enumerate(L):
+                if c[k] and (l["a"] in s or l["b"] in s): s|={l["a"],l["b"]}
+        if len(s)==len(I): sols.append(c)
+        return
+    a,b=L[i]["a"],L[i]["b"]
+    for n in range(3):
+        if n and any(c[j] and X[i][j] for j in range(i)): break
+        if rem[a]<n or rem[b]<n: break
+        r=rem[:]; r[a]-=n; r[b]-=n
+        rec(i+1,c+[n],r)
+rec(0,[],[x["n"] for x in I])
+for s in sols: print([(L[k]["a"],L[k]["b"],n) for k,n in enumerate(s) if n])
+print(js("JSON.stringify(cv.getBoundingClientRect())"))
+E
+pc web --help
+That command was refused because its quoting couldn't be checked automatically. I don't need the code: I worked the solution out by hand. Next I'll check how to click on the canvas.
+> pc web --help
+> pc web <<'E'
+print(js("JSON.stringify(cv.getBoundingClientRect())"))
+E
+> pc web <<'E'
+click_at_xy(112, 67)
+click_at_xy(36, 143)
+click_at_xy(36, 143)
+click_at_xy(416, 67)
+click_at_xy(416, 67)
+click_at_xy(264, 143)
+click_at_xy(264, 143)
+click_at_xy(492, 219)
+click_at_xy(112, 219)
+click_at_xy(112, 219)
+click_at_xy(36, 295)
+click_at_xy(188, 295)
+click_at_xy(416, 295)
+click_at_xy(416, 295)
+click_at_xy(492, 447)
+click_at_xy(492, 447)
+click_at_xy(302, 523)
+click_at_xy(302, 523)
+click_at_xy(454, 523)
+print(text(limit=3000))
+show()
+E
+The Island Bridges puzzle is solved. The page shows "Islands satisfied: 12 / 12" and "Puzzle Solved! Every island count matches and the whole network is connected."
+
+These are the bridges I placed, with rows and columns counted from 0 at the top left:
+
+| From | To | Bridges |
+|---|---|---|
+| (0,0) | (0,3) | 1 |
+| (0,0) | (2,0) | 2 |
+| (0,3) | (0,6) | 2 |
+| (0,3) | (4,3) | 2 |
+| (0,6) | (4,6) | 1 |
+| (2,0) | (2,2) | 2 |
+| (2,0) | (4,0) | 1 |
+| (2,2) | (6,2) | 1 |
+| (2,5) | (6,5) | 2 |
+| (4,6) | (6,6) | 2 |
+| (6,2) | (6,5) | 2 |
+| (6,5) | (6,6) | 1 |
+
+I had planned to run a small solver script, but this session's permission check blocked it. I worked the solution out by hand from the puzzle data in the page source, then clicked the lanes on the board.
+{"done": true, "seconds": 45.0, "first": 0.0, "longest": 31.3, "at": 10.1, "still": 0.99}

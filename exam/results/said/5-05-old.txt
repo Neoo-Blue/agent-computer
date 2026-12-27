@@ -1,0 +1,32 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'END'
+import os, zipfile, re, collections
+home=os.path.expanduser("~")
+for r in (home, os.path.join(home,"OneDrive")):
+    for d in ("Documents","Desktop"): print(os.path.join(r,d), os.path.isdir(os.path.join(r,d)))
+L=os.path.join(home,"Documents","Letters")
+fs=[os.path.join(d,f) for d,_,n in os.walk(L) for f in n]
+print(len(fs), collections.Counter((os.path.relpath(os.path.dirname(f),L),os.path.splitext(f)[1]) for f in fs))
+for f in fs[:40]: print(f, os.path.getsize(f))
+for f in fs:
+    b=open(f,"rb").read(); t=b.decode("utf-8","ignore")+b.decode("utf-16","ignore")
+    if zipfile.is_zipfile(f):
+        z=zipfile.ZipFile(f); t=" ".join(re.sub("<[^>]+>","",z.read(n).decode("utf-8","ignore")) for n in z.namelist() if n.endswith(".xml"))
+    for m in re.finditer(r"40[\s.,\-]?718",t): print("HIT",f,repr(t[max(0,m.start()-150):m.end()+100]))
+END
+pc system
+One single hit. Copying it.
+> pc py <<'END'
+import shutil, os, filecmp
+s=r"C:\Users\runneradmin\Documents\Letters\2024\letter_2024-08-24.txt"
+d=r"C:\Users\runneradmin\Desktop\letter_2024-08-24.txt"
+if os.path.exists(d): print("already exists", filecmp.cmp(s,d,False))
+else:
+    shutil.copy2(s,d); print("copied, identical:", filecmp.cmp(s,d,False), "original there:", os.path.exists(s))
+END
+I found the letter and put a copy on your desktop as `letter_2024-08-24.txt`. I checked that it's identical to the original.
+
+It's the August 24, 2024 letter to Mr. Dawson, saying the replacement for two scratched shelves on invoice number 40718 had shipped. It was the only one of the 48 letters that mentions that number.
+
+The original is still in `Documents\Letters\2024`, and nothing in the Letters folder was changed.
+{"done": true, "seconds": 11.5, "first": 0.0, "longest": 10.7, "at": 0.0, "still": 0.99}

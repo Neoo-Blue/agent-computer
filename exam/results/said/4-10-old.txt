@@ -1,0 +1,66 @@
+> {'skill': 'use-this-computer'}
+> pc web <<'END'
+new_tab("http://127.0.0.1:8110/")
+wait_for_load()
+print(see())
+print(text(limit=5000))
+print(js("document.documentElement.outerHTML.slice(0,6000)"))
+END
+> pc web --help; pc look browser
+> pc web <<'END'
+import time, json
+W={'RED':('up','up'),'BLUE':('up','down'),'GREEN':('down','up'),'AMBER':('down','down')}
+print(click("Start Shift"))
+t0=time.time(); last=None
+while time.time()-t0<85:
+    s=json.loads(js("""JSON.stringify({sw:switches,run:running,el:elapsed,
+      cur:(trains.find(t=>!t.done&&!t.b2)||SCHEDULE.find(i=>!spawnedIds.has(i.id))||{}).color,
+      del:document.getElementById('h-del').textContent,ban:document.getElementById('banner').textContent})"""))
+    if not s['run']: break
+    c=s.get('cur')
+    if c:
+        a,b=W[c]
+        if s['sw']['J1']!=a: press_key("1")
+        k,n=('J2','2') if a=='up' else ('J3','3')
+        if s['sw'][k]!=b: press_key(n)
+    if (c,s['del'])!=last: last=(c,s['del']); print(round(s['el'],1),last)
+    time.sleep(0.25)
+print(s)
+print(text(limit=300))
+END
+pc look chrome
+That command was refused because the checker can't read a quote right after an opening brace. `pc` commands themselves are allowed, so I'll write it without braces, in a form it can check.
+> pc web <<'END'
+import time
+W = dict(RED="up up", BLUE="up down", GREEN="down up", AMBER="down down")
+print(click("Start Shift"))
+t0 = time.time()
+last = None
+while time.time() - t0 < 85:
+    s = js("[running, switches.J1, switches.J2, switches.J3, (trains.find(t => !t.done && !t.b2) || SCHEDULE.find(i => !spawnedIds.has(i.id)) || [null]).color || 'none', document.getElementById('h-del').textContent].join('|')")
+    run, j1, j2, j3, c, d = s.split("|")
+    if run != "true":
+        break
+    if c in W:
+        a, b = W[c].split()
+        if j1 != a:
+            press_key("1")
+        if a == "up" and j2 != b:
+            press_key("2")
+        if a == "down" and j3 != b:
+            press_key("3")
+    if (c, d) != last:
+        last = (c, d)
+        print(round(time.time() - t0, 1), c, d)
+    time.sleep(0.25)
+print(s)
+print(js("document.getElementById('banner').textContent"))
+END
+The shift is complete: all six trains reached the platform matching their color on the first attempt. The game shows 6 / 6 delivered and "Shift Complete! All 6 trains routed to their matching platforms."
+
+I clicked Start Shift, then ran a script that read each train's color from the page and pressed keys 1, 2 and 3 to set the junctions before it arrived. The trains ran in the order red, green, blue, amber, red, green.
+
+My first version of the script was refused by the permission check because of how it was written, and it never ran. I rewrote it in a form the check could read, and that version played the shift.
+
+From here on I'll split slow commands into independent parts and run them side by side, without skipping any checks. This run took about a minute because the last train only leaves the tunnel 48 seconds in.
+{"done": true, "seconds": 96.8, "first": 0.0, "longest": 6.0, "at": 4.4, "still": 0.16}

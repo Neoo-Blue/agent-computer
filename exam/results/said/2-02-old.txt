@@ -1,0 +1,40 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'END'
+import os,glob
+from pathlib import Path
+import subprocess
+h=Path.home()
+print(glob.glob(str(h/'**/vacation_scan*'),recursive=True), os.listdir(h/'Desktop'))
+try:
+    from PIL import Image
+    import numpy as np
+    p=h/'Pictures'/'vacation_scan.png'
+    im=Image.open(p); print(im.size,im.mode,im.info)
+    a=np.asarray(im.convert('RGB')).astype(int)
+    m=(a.min(2)<235)
+    print(a[0,0],a[5,5])
+    def runs(v):
+        d=np.flatnonzero(np.diff(np.r_[0,v.astype(int),0])); return list(zip(d[::2],d[1::2]))
+    print(runs(m.any(0))[:20],runs(m.any(1))[:20])
+except Exception as e: print(repr(e))
+show(im)
+END
+> pc py <<'END'
+out=[]
+for n,x0,x1 in (('lighthouse',84,604),('sailboat',742,1212)):
+    y=runs((a[:,x0:x1].min(2)<250).any(1)); xs=runs((a[:,x0-20:x1+20].min(2)<250).any(0))
+    print(n,y,xs)
+    c=im.crop((x0,int(y[0][0]),x1,int(y[-1][1])))
+    f=h/'Desktop'/(n+'.png'); c.save(f)
+    c=Image.open(f).convert('RGB'); b=np.asarray(c); out.append(c)
+    print(f,c.size,[int((e.min(1)>=250).sum()) for e in (b[0],b[-1],b[:,0],b[:,-1])])
+s=Image.new('RGB',(1040,480),(255,0,255)); s.paste(out[0],(10,10)); s.paste(out[1],(550,10))
+show(s)
+END
+Both photos are now separate pictures on your desktop, cropped right to their edges with none of the white page left:
+
+- `lighthouse.png`: 520 × 360 pixels
+- `sailboat.png`: 470 × 350 pixels
+
+They are the same size and quality as in the scan. `vacation_scan.png` in Pictures is unchanged.
+{"done": true, "seconds": 11.2, "first": 0.0, "longest": 11.2, "at": 0.0, "still": 1.0}

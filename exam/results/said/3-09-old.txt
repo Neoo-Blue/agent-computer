@@ -1,0 +1,45 @@
+> {'skill': 'use-this-computer'}
+> pc know 0.1 6
+> pc web <<'E'
+new_tab("http://127.0.0.1:8109/")
+wait_for_load()
+print(see())
+print(text(limit=20000))
+E
+> pc web <<'E'
+print(click("Services"))
+print(see()); print(text(limit=20000))
+print(click("Alert Rules"))
+print(see()); print(text(limit=20000))
+E
+> pc web <<'E'
+print(js("""[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('invoice-pdf')&&r.innerText.includes('High Error Rate')).querySelector('button').click()"""))
+print(see()); print(js("[...document.querySelectorAll('input')].filter(e=>e.offsetParent).map(e=>e.outerHTML+' '+e.value+' '+e.checked).join('\\n')"))
+E
+pc look browser
+> pc web <<'E'
+print(fill("Threshold (%)", "1.5")); print(fill("Enabled", "on"))
+print(js("document.querySelector('input[type=checkbox]').checked"))
+print(click("Save Rule"))
+print(js("""[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('session-edge')&&r.innerText.includes('High Error Rate')).querySelector('button').click()"""))
+print(there("Edit Rule - session-edge"))
+print(fill("Threshold (%)", "1.5")); print(fill("Enabled", "on"))
+print(js("document.querySelector('input[type=checkbox]').checked"))
+print(click("Save Rule"))
+js("location.reload()")
+wait_for_load()
+print(click("Alert Rules"))
+print(text(limit=20000))
+E
+pc look chrome
+Two services in eu-west have an error rate above 2.0%. Their High Error Rate rules are now on, with the threshold set to 1.5%:
+
+| Service | Error rate | Threshold before | Threshold now | Status before | Status now |
+|---|---|---|---|---|---|
+| **invoice-pdf** | 2.8% | 5% | 1.5% | Disabled | Enabled |
+| **session-edge** | 3.4% | 4% | 1.5% | Disabled | Enabled |
+
+I reloaded the page afterwards and both changes were still there. All other alert rules are unchanged, including the High Latency rules for these two services.
+
+**eu-geo-cache** is also in eu-west, but its error rate is shown as exactly 2.0%. That isn't above your limit, so I left its rule off at 3%.
+{"done": true, "seconds": 31.7, "first": 0.1, "longest": 6.9, "at": 19.1, "still": 0.98}

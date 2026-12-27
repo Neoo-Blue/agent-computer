@@ -1,0 +1,94 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'E'
+import zipfile,re,glob
+for f in glob.glob(r"C:\Users\runneradmin\Documents\**\staff_changes.docx",recursive=True):
+    x=zipfile.ZipFile(f).read("word/document.xml").decode("utf8")
+    print(f); print(re.sub(r"<[^>]+>","",re.sub(r"</w:p>","\n",re.sub(r"</w:tc>"," | ",x))))
+E
+> pc web <<'E'
+new_tab("http://127.0.0.1:8108/")
+wait_for_load()
+print(text(limit=20000))
+print(see())
+print(click("Access Rules"))
+print(text(limit=20000))
+E
+> pc know 0.1 3
+Look at the forms first.
+> pc web <<'E'
+print(click("Add Staff")); print(see())
+print(js("document.querySelector('form')?document.querySelector('form').outerHTML:[...document.querySelectorAll('input,select')].map(e=>e.outerHTML).join('\\n')"))
+print(click("Directory (20)"))
+js("[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('Elena Alvarez')).querySelector('button').click()")
+import time; time.sleep(.7)
+print(see()); print(text(limit=3000)[-1200:])
+E
+> pc web <<'E'
+import time
+print(fill("Full Name","Priya Nair")); print(fill("Department","Engineering")); print(fill("Job Title","Platform Engineer")); print(fill("Office","Seattle")); print(fill("Team","Beacon")); print(fill("Check Access Rules tab","eng-seattle-core"))
+print(see())
+print(click("Save New Staff Member")); time.sleep(.7)
+print(text(limit=3000))
+print(click("Directory ("))
+js("[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('Elena Alvarez')).querySelector('button').click()")
+time.sleep(.7)
+print(see())
+E
+> pc web <<'E'
+import time
+js("[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('Elena Alvarez')).querySelector('button').click()")
+time.sleep(.7)
+print(see())
+print(js("[...document.querySelectorAll('input,select')].map(e=>e.outerHTML+' VALUE='+e.value).join(' ## ')"))
+E
+> pc web <<'E'
+import time
+def edit(name, vals):
+    if name!="Elena Alvarez":
+        js("[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('%s')).querySelector('button').click()"%name); time.sleep(.7)
+    assert js("document.getElementById('e-name').value")==name
+    for k,v in vals.items():
+        js("(()=>{const e=document.getElementById('e-%s');e.value='%s';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}))})()"%(k,v))
+    print(js("['name','dept','title','office','team','access'].map(k=>document.getElementById('e-'+k).value).join('|')"))
+    print(click("Save Changes")[:150]); time.sleep(.7)
+edit("Elena Alvarez",{"title":"Senior Analyst","office":"Seattle","access":"fin-seattle-ledger"})
+edit("Marcus Chen",{"team":"Beacon"})
+js("location.reload()"); time.sleep(1.5)
+print(text(limit=4000))
+E
+That command was refused because the permission check couldn't parse its braces and quotes. I'll use the plain form steps instead, starting with Elena's edit form, which is still open.
+> pc web <<'E'
+print(fill("Title", "Senior Analyst"))
+print(fill("Office", "Seattle"))
+print(fill("Access Group", "fin-seattle-ledger"))
+print(js("[...document.querySelectorAll('[id^=e-]')].map(e=>e.id+'='+e.value).join(' | ')"))
+print(js("[...document.querySelectorAll('[id^=a-]')].map(e=>e.id+'='+e.value).join(' | ')"))
+print(see("Save"))
+E
+> pc web <<'E'
+import time
+print(click("Save Changes")[:200])
+time.sleep(1)
+js("[...document.querySelectorAll('tr')].find(r=>r.innerText.includes('Marcus Chen')).querySelector('button').click()")
+time.sleep(1)
+print(fill("Team", "Beacon"))
+print(js("[...document.querySelectorAll('[id^=e-]')].map(e=>e.id+'='+e.value).join(' | ')"))
+E
+> pc web <<'E'
+import time
+print(click("Save Changes")[:80])
+time.sleep(1)
+print(text(limit=4000))
+E
+All three updates from `staff_changes.docx` are now in the Oakridge Staff Directory. I took each access group from the Access Rules tab and checked the full list afterwards.
+
+| Person | What changed | Record now |
+|---|---|---|
+| **Elena Alvarez** | Promoted and moved from Austin to Seattle, with a new access group | Finance, Senior Analyst, Seattle, team Core, `fin-seattle-ledger` |
+| **Marcus Chen** | Moved from team Atlas to team Beacon | Engineering, Data Engineer, Seattle, team Beacon, `eng-seattle-core` (already correct) |
+| **Priya Nair** | Added as a new hire | Engineering, Platform Engineer, Seattle, team Beacon, `eng-seattle-core` |
+
+The other 18 records are the same as before, and the directory now has 21 people instead of 20.
+
+One of my commands was refused by the permission check before it ran, so it changed nothing. I made Elena's and Marcus's edits through the site's edit form instead.
+{"done": true, "seconds": 67.5, "first": 0.0, "longest": 13.4, "at": 35.5, "still": 0.97}

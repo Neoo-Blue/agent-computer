@@ -1,0 +1,32 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'END'
+import os,glob
+from PIL import Image
+h=os.path.expanduser("~")
+print(glob.glob(h+"/Desktop/*"),glob.glob(h+"/Pictures/*"),glob.glob(h+"/OneDrive*/*"))
+im=Image.open(h+"/Pictures/vacation_scan.png");print(im.size,im.mode,im.info)
+show(im.convert("RGB"))
+END
+> pc py <<'END'
+import numpy as np
+a=np.asarray(im.convert("RGB")).astype(int)
+bg=a[0,0];m=np.abs(a-bg).max(2)>12
+out=[]
+for n,x0,x1 in (("lighthouse",0,670),("sailboat",670,1300)):
+    s=m[:,x0:x1]; r=np.where(s.sum(1)>100)[0]; c=np.where(s.sum(0)>100)[0]
+    b=(int(x0+c[0]),int(r[0]),int(x0+c[-1]+1),int(r[-1]+1))
+    p=h+"/Desktop/"+n+".png"; im.crop(b).save(p)
+    q=Image.open(p).convert("RGB"); e=np.asarray(q)
+    print(n,b,q.size,[k.min(0).tolist()+k.max(0).tolist() for k in (e[0],e[-1],e[:,0],e[:,-1])])
+    rest=m[:,x0:x1].copy(); rest[b[1]:b[3],b[0]-x0:b[2]-x0]=0; print("outside",rest.sum())
+    out.append(q)
+print(bg)
+w=Image.new("RGB",(1100,400),(255,0,255)); w.paste(out[0],(10,10)); w.paste(out[1],(560,10)); show(w)
+END
+Both photos are now separate pictures on your desktop, cropped exactly to their edges with no white page left around them:
+
+- **lighthouse.png**: 520 × 360 pixels
+- **sailboat.png**: 470 × 350 pixels
+
+They're at the same size and quality as in the scan. I didn't change `vacation_scan.png`, which is still in Pictures.
+{"done": true, "seconds": 10.5, "first": 0.1, "longest": 10.4, "at": 0.1, "still": 0.99}

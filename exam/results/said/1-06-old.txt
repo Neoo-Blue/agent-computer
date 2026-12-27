@@ -1,0 +1,36 @@
+> {'skill': 'use-this-computer'}
+> pc system
+> pc py <<'END'
+import winreg, os
+k=winreg.OpenKey(winreg.HKEY_CURRENT_USER,"Environment")
+for i in range(winreg.QueryInfoKey(k)[1]):
+    n,v,t=winreg.EnumValue(k,i)
+    print(n, t, v if n.startswith("APP_") else "(not shown)")
+s=winreg.OpenKey(winreg.HKEY_CURRENT_USER,r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders")
+d=os.path.expandvars(winreg.QueryValueEx(s,"Personal")[0])
+print(d, [e.name for e in os.scandir(d) if e.is_dir()])
+END
+> pc py <<'END'
+import winreg, ctypes
+p=r"C:\Users\runneradmin\Documents\Exports"
+with winreg.OpenKey(winreg.HKEY_CURRENT_USER,"Environment",0,winreg.KEY_ALL_ACCESS) as k:
+    assert winreg.QueryValueEx(k,"APP_MODE")[0]=="staging"
+    winreg.SetValueEx(k,"APP_MODE",0,winreg.REG_SZ,"production")
+    winreg.SetValueEx(k,"APP_EXPORT_DIR",0,winreg.REG_SZ,p)
+r=ctypes.c_size_t()
+print("broadcast",ctypes.windll.user32.SendMessageTimeoutW(ctypes.c_void_p(0xffff),0x1A,ctypes.c_void_p(0),ctypes.c_wchar_p("Environment"),2,5000,ctypes.byref(r)))
+with winreg.OpenKey(winreg.HKEY_CURRENT_USER,"Environment") as k:
+    for i in range(winreg.QueryInfoKey(k)[1]):
+        n,v,t=winreg.EnumValue(k,i)
+        if n.startswith("APP_"): print(n,t,repr(v))
+END
+Your user environment variables are updated, and I read them back to confirm:
+
+| Variable | Value | Status |
+|---|---|---|
+| `APP_MODE` | `production` | changed from `staging` |
+| `APP_EXPORT_DIR` | `C:\Users\runneradmin\Documents\Exports` | new; the folder exists |
+| `APP_REGION` | `us-west` | unchanged |
+
+Programs and terminals that are already open may still have the old values, so restart any that need the new ones.
+{"done": true, "seconds": 11.8, "first": 0.1, "longest": 11.8, "at": 0.1, "still": 0.99}

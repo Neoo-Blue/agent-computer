@@ -1,0 +1,17 @@
+   2.4  open "~/Pictures/vacation_scan.png" => change
+   3.4  click "Paint" => "Paint"
+   4.5  click "Just once" => window "vacation_scan"   <- there is no "Just once" in the window in front
+   6.3  click 122,72 => ?
+   7.8  drag 83,224 -> 560,555 => "520 × 360"
+   8.7  click "Crop" => "520 × 360‏px"
+   9.0  key f12 => window "Save As"
+   9.5  fill "File name:" = "%USERPROFILE%\Desktop\lighthouse.png" enter => window "lighthouse", no window "Save As", file "~/Desktop/lighthouse.png"
+  10.7  key ctrl+z => "1300 × 760"
+  11.3  click 122,72 => "Line up"
+  12.6  drag 688,432 -> 1119,753 => "470 × 350"
+  14.3  click "Crop" => "470 × 350‏px"
+  14.5  key f12 => window "Save As"
+  15.0  fill "File name:" = "%USERPROFILE%\Desktop\sailboat.png" enter => window "sailboat", no window "Save As", file "~/Desktop/sailboat.png"
+Both photos are on the desktop without the white page around them: lighthouse.png (520 × 360) and sailboat.png (470 × 350). I did not save any changes to vacation_scan.png.
+(17.1 s in all; the first movement after 1.8 s, 13 movements, 1.0 s between two of them in the middle, the longest standstill 2.5 s (thinking); 1 put right, the model was asked 3 times)
+{"done": true, "seconds": 17.2, "first": 1.9, "longest": 2.5, "at": 3.5, "still": 0.76}

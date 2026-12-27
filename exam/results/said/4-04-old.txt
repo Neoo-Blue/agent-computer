@@ -1,0 +1,54 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'END'
+import os, winreg
+k = winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders")
+docs = os.path.expandvars(winreg.QueryValueEx(k, "Personal")[0])
+desk = os.path.expandvars(winreg.QueryValueEx(k, "Desktop")[0])
+print(docs, desk, os.listdir(docs), os.listdir(desk))
+raw = {}
+for y in ("2026", "2027"):
+    raw[y] = open(os.path.join(docs, f"prices_{y}.txt"), "rb").read()
+    t = raw[y].decode("utf-8", "replace")
+    print(y, len(raw[y]), raw[y][:60], len(t.splitlines()))
+    print(t[:9000])
+END
+> pc py <<'END'
+import re
+def parse(y):
+    d = {}
+    for l in raw[y].decode("utf-8").splitlines()[5:]:
+        if not l.strip(): continue
+        m = re.match(r"(\d+)\s+(.+?)\s{2,}(.+?)\s+(\d+\.\d\d)\s*$", l)
+        if not m: print("UNPARSED", y, l); continue
+        assert m[2] not in d
+        d[m[2]] = (m[1], m[3], m[4])
+    return d
+a, b = parse("2026"), parse("2027")
+print(len(a), len(b), "removed", [n for n in a if n not in b], "added", [n for n in b if n not in a])
+print("number differs", [n for n in a if n in b and a[n][0] != b[n][0]])
+print("unit differs", [(n, a[n], b[n]) for n in a if n in b and a[n][1] != b[n][1]])
+ch = [n for n in a if n in b and float(a[n][2]) != float(b[n][2])]
+for n in ch: print(n, a[n][2], b[n][2])
+out = os.path.join(desk, "price_changes.txt")
+with open(out, "x", encoding="utf-8", newline="") as f: f.write("\r\n".join(ch) + "\r\n")
+print(open(out, "rb").read())
+for y in raw: print(y, "unchanged", open(os.path.join(docs, f"prices_{y}.txt"), "rb").read() == raw[y])
+END
+Six products are in both lists with a different price in 2027. Their names are in `price_changes.txt` on your desktop, one per line and nothing else:
+
+| Product | 2026 | 2027 |
+|---|---|---|
+| Drywall screw 3.5 x 45 | 5.40 | 5.75 |
+| Hex bolt M8 x 40 | 4.00 | 4.35 |
+| Padlock 50 mm | 12.00 | 10.80 |
+| Masonry drill 8 mm | 4.30 | 4.90 |
+| Paint brush 75 mm | 6.65 | 6.95 |
+| Garden hose 30 m | 37.90 | 39.50 |
+
+These differences are not in the file, because they aren't price changes:
+- **Only in 2026:** Rope clamp 10 mm and Hole saw 35 mm.
+- **Only in 2027:** Butt hinge 90 mm and Work gloves size 12.
+- **Same price, unit worded differently:** Cable tie 300 mm ("bag of 100" is now "pack of 100") and Copper pipe 18 mm ("per meter" is now "meter").
+
+Both price lists are unchanged.
+{"done": true, "seconds": 15.9, "first": 0.1, "longest": 13.2, "at": 0.1, "still": 0.99}

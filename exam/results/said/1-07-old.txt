@@ -1,0 +1,41 @@
+> {'skill': 'use-this-computer'}
+> pc web <<'E'
+new_tab("http://127.0.0.1:8107/")
+wait_for_load()
+print(see())
+print(text(limit=20000))
+E
+Cedar Hall is the only match.
+> pc web <<'E'
+print(click("Book Room#13"))
+print(see())
+print(text(limit=20000)[-1200:])
+E
+> pc web <<'E'
+fill("Search room name...", "Cedar Hall")
+import time; time.sleep(1)
+print(see())
+print(click("Book Room"))
+time.sleep(1)
+print(see())
+print(text(limit=20000)[-1200:])
+E
+> pc web <<'E'
+import time
+fill("Time Slot", "14:00-15:00")
+fill("Meeting Title", "Design Handoff")
+s=str(see()); print(s)
+if "14:00-15:00" in s and "Design Handoff" in s:
+    print(click("Confirm Booking"))
+    time.sleep(1)
+    print(text(limit=20000)[-500:])
+    print(click("All Bookings"))
+    time.sleep(1)
+    print(text(limit=20000))
+E
+I booked **Cedar Hall** on Floor 3 for 14:00-15:00 with the title "Design Handoff". The site confirmed it, and it now appears under All Bookings.
+
+Cedar Hall seats up to 12 and has both a Whiteboard and Video Call. It was the only room that fit: Elm Boardroom and Maple Commons also meet the size and equipment needs, but both are already booked for 14:00-15:00.
+
+The four existing bookings are all still in place.
+{"done": true, "seconds": 26.8, "first": 0.0, "longest": 12.5, "at": 4.5, "still": 1.0}

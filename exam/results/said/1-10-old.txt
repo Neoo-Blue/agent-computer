@@ -1,0 +1,186 @@
+> {'skill': 'use-this-computer'}
+> pc web <<'E'
+new_tab("http://127.0.0.1:8110/"); wait_for_load()
+print(see()); print(text(limit=6000))
+E
+pc look browser
+> pc web <<'E'
+import time
+print(js("document.querySelector('svg,canvas').outerHTML.slice(0,5000)"))
+click("Toggle J1"); click("Toggle J2"); click("Start Shift")
+t0=time.time(); last=None
+while time.time()-t0<14:
+    s=js("document.body.innerText.match(/Delivered[^]*?Status:.*/)[0].replace(/\\n+/g,' | ')")
+    if s!=last: print(round(time.time()-t0,2),s); last=s
+    time.sleep(.05)
+E
+pc look chrome
+> pc web <<'E'
+import time,re
+st={1:'U',2:'U',3:'D'}
+R={'RED':{1:'U',2:'U'},'BLUE':{1:'U',2:'D'},'GREEN':{1:'D',3:'U'},'AMBER':{1:'D',3:'D'}}
+t0=time.time(); last=None
+while time.time()-t0<75:
+    s=" ".join(js("document.body.innerText").split("How to play")[0].split())
+    if s!=last:
+        print(round(time.time()-t0,2),s); last=s
+        m=re.search(r"Next train: (\w+)",s)
+        if m and m[1] in R:
+            for j,d in R[m[1]].items():
+                if st[j]!=d: press_key(str(j)); st[j]=d; print("  toggled",j)
+        if not re.search("Status: Running",s): break
+    time.sleep(.05)
+print(st)
+E
+pc look chrome
+The permission check refused that command because it couldn't parse the quotes after its braces. I'll use a plainer `pc` script with no braces, and first check where the game stands.
+> pc look chrome
+> pc web <<'E'
+import time
+def stat():
+    w = js("document.body.innerText").split("How to play")[0].split()
+    return w[w.index("Delivered:")+1], w[w.index("train:")+1], w[w.index("Status:")+1]
+up = [None, True, True, False]
+seq = ["RED", "BLUE"]
+def want(j, v):
+    if up[j] != v:
+        press_key(str(j))
+        up[j] = v
+        print("  toggled", j)
+def route(c):
+    want(1, c in ("RED", "BLUE"))
+    if c in ("RED", "BLUE"):
+        want(2, c == "RED")
+    else:
+        want(3, c == "GREEN")
+t0 = time.time()
+last = None
+while time.time() - t0 < 80:
+    s = stat()
+    if s != last:
+        print(round(time.time() - t0, 2), s)
+        if last and s[1] != last[1]:
+            seq.append(s[1])
+        last = s
+        if s[2] != "Running":
+            break
+        n = int(s[0])
+        if n < len(seq):
+            route(seq[n])
+    time.sleep(0.05)
+print(seq, up)
+print(js("document.body.innerText")[:300])
+E
+pc look chrome
+> pc web <<'E'
+click("Restart Shift")
+print(text(limit=300))
+E
+pc look chrome
+> pc web <<'E'
+import time
+def stat():
+    w = js("document.body.innerText").split("How to play")[0].split()
+    return w[w.index("Delivered:")+1], w[w.index("train:")+1], w[w.index("Status:")+1]
+up = [None, True, False, False]
+def want(j, v):
+    if up[j] != v:
+        press_key(str(j))
+        up[j] = v
+        print("  ", round(time.time() - t0, 2), "toggled", j)
+def branch(c):
+    if c in ("RED", "BLUE"):
+        want(2, c == "RED")
+    else:
+        want(3, c == "GREEN")
+click("Restart Shift")
+t0 = time.time()
+time.sleep(0.5)
+last = stat()
+print(last)
+jobs = []
+while time.time() - t0 < 100:
+    s = stat()
+    now = time.time()
+    if s != last:
+        print(round(now - t0, 2), s)
+        if s[1] != last[1]:
+            jobs.append((now + 2.5, 1, last[1]))
+            jobs.append((now + 4.5, 2, last[1]))
+        last = s
+        if s[2] != "Running":
+            break
+    for q in list(jobs):
+        if now >= q[0]:
+            jobs.remove(q)
+            if q[1] == 1:
+                want(1, q[2] in ("RED", "BLUE"))
+            else:
+                branch(q[2])
+    time.sleep(0.05)
+print(up)
+print(js("document.body.innerText"))
+E
+pc look chrome
+> pc web <<'E'
+import time
+def stat():
+    w = js("document.body.innerText").split("How to play")[0].split()
+    return w[w.index("Delivered:")+1], w[w.index("train:")+1], w[w.index("Status:")+1]
+up = [None, False, False, True]
+def want(j, v):
+    if up[j] != v:
+        press_key(str(j))
+        up[j] = v
+        print("  ", round(time.time() - t0, 2), "toggled", j)
+def branch(c):
+    if c in ("RED", "BLUE"):
+        want(2, c == "RED")
+    else:
+        want(3, c == "GREEN")
+click("Restart Shift")
+t0 = time.time()
+want(1, True)
+want(2, True)
+time.sleep(0.6)
+last = stat()
+spawn = t0
+count = 1
+print(last)
+jobs = []
+while time.time() - t0 < 85:
+    s = stat()
+    now = time.time()
+    changed = s[1] != last[1]
+    if s != last:
+        print(round(now - t0, 2), s)
+    if s[2] != "Running":
+        break
+    if count < 6 and (changed or now - spawn > 10.8):
+        jobs.append((now + 2.5, 1, last[1]))
+        jobs.append((now + 4.2, 2, last[1]))
+        spawn = now
+        count += 1
+        print("  train", count, last[1])
+    last = s
+    for q in list(jobs):
+        if now >= q[0]:
+            jobs.remove(q)
+            if q[1] == 1:
+                want(1, q[2] in ("RED", "BLUE"))
+            else:
+                branch(q[2])
+    time.sleep(0.05)
+print(up)
+print(js("document.body.innerText")[-120:])
+E
+pc look chrome
+The shift is complete: all six trains reached the platform matching their color. The game shows **6 / 6 delivered** and "Shift Complete! All 6 trains routed to their matching platforms."
+
+- **Order:** the trains came as red, green, blue, amber, red, green, about 10 seconds apart.
+- **Failed attempts:** two earlier shifts failed while I was working out the timing, with a train entering the wrong platform each time. I also restarted once to check whether the junctions reset, and they don't. The completed shift was a fresh restart from 0 / 6.
+- **How I played:** a script read the "Next train" display and switched the junctions with the game's own 1, 2 and 3 keys.
+- **Blocked command:** one of my commands was refused by the permission check because it couldn't parse the quoting. I ran a more simply written version instead, and it went through.
+
+The finished game is still open in Chrome.
+{"done": true, "seconds": 143.3, "first": 0.0, "longest": 4.6, "at": 0.0, "still": 0.16}

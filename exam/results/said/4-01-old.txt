@@ -1,0 +1,112 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'END'
+import os,glob,subprocess,sys
+h=os.path.expanduser("~")
+for d in ("Desktop","Documents"):
+    print(d, os.listdir(os.path.join(h,d)))
+p=os.path.join(h,"Desktop","july_invoices.pdf")
+try:
+    import pypdf
+    for i,g in enumerate(pypdf.PdfReader(p).pages): print("--- page",i+1); print(g.extract_text())
+except Exception as e: print("pdf:",repr(e))
+try:
+    import openpyxl
+    w=openpyxl.load_workbook(os.path.join(h,"Documents","July_Expenses.xlsx"))
+    for s in w:
+        print("==",s.title,s.dimensions,s.sheet_state)
+        for r in s.iter_rows():
+            for c in r:
+                if c.value is not None: print(c.coordinate,repr(c.value),c.number_format, c.comment.text if c.comment else "")
+except Exception as e: print("xlsx:",repr(e))
+END
+> pc do <<'S'
+open "C:\Users\runneradmin\Desktop\july_invoices.pdf"
+wait "july_invoices"
+look screen
+S
+> pc py <<'END'
+import os,zipfile,re
+p=os.path.expanduser(r"~\Documents\July_Expenses.xlsx")
+z=zipfile.ZipFile(p)
+for n in z.namelist():
+    print("##",n)
+    if re.search(r"workbook.xml$|sheet\d+.xml$|sharedStrings|comments|table",n): print(z.read(n).decode("utf8")[:9000])
+END
+> pc do <<'S'
+[msedge]
+click 390,650
+key ctrl+end
+wait still
+look msedge
+S
+> pc do <<'S'
+[msedge]
+scroll up 3
+wait still
+[end]
+open "C:\Users\runneradmin\Documents\July_Expenses.xlsx"
+pause 6
+look screen
+S
+> pc look msedge
+> pc do <<'S'
+[soffice.bin]
+click "OK"
+wait still
+click 345,186
+type "842.40"
+key return
+look soffice.bin
+S
+> pc do <<'S'
+[soffice.bin]
+click 345,219
+type "585"
+key return
+type "375.50"
+key return
+type "490"
+key return
+key ctrl+s
+?wait "Keep Current Format" 4
+?click "Use Excel 2007-365!"
+?click "Keep Current Format"
+wait still
+look soffice.bin
+S
+> pc do <<'S'
+[soffice.bin]
+click "Use Excel 2007 Format"
+wait still
+[end]
+py <<END
+import os,zipfile,re
+p=os.path.expanduser(r"~\Documents\July_Expenses.xlsx")
+print(os.listdir(os.path.dirname(p)))
+z=zipfile.ZipFile(p)
+ss=[re.sub("<[^>]+>","",x) for x in re.findall(r"<si>(.*?)</si>",z.read("xl/sharedStrings.xml").decode(),re.S)]
+for n in ("sheet1","sheet2"):
+    print(n)
+    x=z.read("xl/worksheets/%s.xml"%n).decode()
+    for a,b in re.findall(r"<c ([^>]*[^/])>(.*?)</c>",x,re.S):
+        r=re.search('r="(\w+)"',a).group(1); v=re.search("<v>(.*?)</v>",b); f=re.search("<f[^>]*>(.*?)</f>",b)
+        v=v and v.group(1)
+        print(r, ss[int(v)] if 't="s"' in a else v, f.group(1) if f else "")
+END
+look soffice.bin
+I filled in the three missing Actual amounts, updated Bluebird Shuttle, and saved `July_Expenses.xlsx` in Documents. I read the saved file back to confirm the values.
+
+| Vendor | Actual before | Actual now | Invoice |
+|---|---|---|---|
+| Northstar AV | blank | 842.40 | NS-418 (final) |
+| Bluebird Shuttle | 540 | 585.00 | BB-209R (revised final) |
+| Alder Floral | blank | 375.50 | AF-112 (final) |
+| Summit Lighting | blank | 490.00 | SL-095 (final replacement) |
+
+- **Voided invoice:** I ignored Summit Lighting's SL-090 for $520.00.
+- **Total:** the Actual total is a formula, so it updated by itself from 2,010 to 3,762.90, against a budget of 3,870.
+- **Unchanged:** the values in the Harbor Catering and Elm Street Print rows and on the Archive sheet are the same as before.
+- **Display:** the cells have no currency format, so 842.40 shows as 842.4 and 375.50 as 375.5.
+
+The PDF and the workbook are both still open on the screen.
+{"done": true, "seconds": 53.3, "first": 0.0, "longest": 8.8, "at": 21.2, "still": 0.89}

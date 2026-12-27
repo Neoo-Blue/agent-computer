@@ -1,0 +1,106 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'END'
+import os,glob
+from win32com.client import Dispatch
+print(glob.glob(os.path.expanduser(r"~\Documents\**\*.pptx"),recursive=True))
+app=Dispatch("PowerPoint.Application"); app.Visible=True
+path=os.path.expanduser(r"~\Documents\Q4_Review.pptx")
+p=next((x for x in app.Presentations if x.FullName.lower()==path.lower()),None) or app.Presentations.Open(path)
+print(p.FullName,p.ReadOnly,p.Saved)
+for s in p.Slides:
+    print("==",s.SlideIndex,s.CustomLayout.Name,s.SlideShowTransition.Hidden,s.HasNotesPage)
+    for h in s.Shapes:
+        print(h.Name,h.Type,h.Left,h.Top,h.Width,h.Height,repr(h.TextFrame.TextRange.Text) if h.HasTextFrame else "")
+        if h.HasTable:
+            for r in range(1,h.Table.Rows.Count+1): print([h.Table.Cell(r,c).Shape.TextFrame.TextRange.Text for c in range(1,h.Table.Columns.Count+1)])
+print([l.Name for l in p.SlideMaster.CustomLayouts])
+END
+PowerPoint isn't available here, so I'll check what is.
+> pc py <<'END'
+import os,glob,zipfile,importlib.util,subprocess
+path=os.path.expanduser(r"~\Documents\Q4_Review.pptx")
+print(importlib.util.find_spec("pptx"))
+for b in (r"C:\Program Files",r"C:\Program Files (x86)"): print(os.listdir(b))
+print(glob.glob(os.path.dirname(path)+r"\*"), glob.glob(os.path.dirname(path)+r"\.~lock*"))
+z=zipfile.ZipFile(path)
+for n in z.namelist(): print(n,z.getinfo(n).file_size)
+for n in z.namelist():
+    if n.startswith("ppt/slides/") or n in("ppt/presentation.xml","ppt/_rels/presentation.xml.rels"): print("##",n,z.read(n).decode()[:6000])
+END
+> pc look screen
+The file isn't open anywhere and its structure is simple. I'll edit it directly, which leaves everything else byte-for-byte unchanged, then check it in LibreOffice.
+> pc py <<'END'
+import os,zipfile,shutil,tempfile
+import xml.dom.minidom as md
+z=zipfile.ZipFile(path); infos=z.infolist(); old={i.filename:z.read(i) for i in infos}; z.close()
+new=dict(old)
+def rep(n,a,b):
+    t=new[n].decode("utf-8"); assert t.count(a)==1,(n,a,t.count(a)); new[n]=t.replace(a,b).encode("utf-8")
+S="ppt/slides/slide%d.xml"; R="ppt/slides/_rels/slide%d.xml.rels"
+rep(S%1,"Draft - October 2026","Final - December 2026")
+rep(S%2,"<a:t>TBD</a:t>","<a:t>1420</a:t>")
+rep(S%3,'relationships"><p:cSld>','relationships" show="0"><p:cSld>')
+new[S%5]=old[S%4]; new[R%5]=old[R%4]
+rep(S%5,"Key Priorities","Next Steps")
+rep(S%5,"Reduce shipping lead time by 15 percent","Approve 2027 budget")
+rep(S%5,"Complete staff safety refresher before January","Confirm vendor schedule")
+rep(S%5,"<a:p><a:r><a:t>Upgrade barcode scanners in packing bay</a:t></a:r></a:p>","")
+P="ppt/_rels/presentation.xml.rels"; assert b'"rId11"' not in old[P]
+rep(P,"</Relationships>",'<Relationship Id="rId11" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide5.xml"/></Relationships>')
+rep("ppt/presentation.xml","</p:sldIdLst>",'<p:sldId id="260" r:id="rId11"/></p:sldIdLst>')
+rep("[Content_Types].xml","</Types>",'<Override PartName="/ppt/slides/slide5.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/></Types>')
+for n,d in new.items():
+    if n.endswith((".xml",".rels")): md.parseString(d)
+tmp=os.path.join(tempfile.mkdtemp(),"Q4_Review.pptx")
+with zipfile.ZipFile(tmp,"w",zipfile.ZIP_DEFLATED) as o:
+    for i in infos: o.writestr(i,new[i.filename],zipfile.ZIP_DEFLATED)
+    for n in (S%5,R%5): o.writestr(n,new[n])
+shutil.copyfile(tmp,path)
+c=zipfile.ZipFile(path); print(c.testzip(),[n for n in c.namelist() if old.get(n)!=c.read(n)]); print(c.read(S%5).decode()); c.close()
+END
+> pc look "C:\Users\runneradmin\Documents\Q4_Review.pptx"
+Saved. Now I'll render a copy to check it.
+> pc py <<'END'
+d=os.path.dirname(tmp)
+r=subprocess.run([r"C:\Program Files\LibreOffice\program\soffice.com","-env:UserInstallation=file:///"+d.replace("\\","/")+"/prof","--headless","--convert-to",'pdf:impress_pdf_Export:{"ExportHiddenSlides":{"type":"boolean","value":"true"}}',"--outdir",d,tmp],capture_output=True,text=True,timeout=110)
+print(r.stdout,r.stderr)
+shutil.copyfile(os.path.join(d,"Q4_Review.pdf"),os.path.join(tempfile.gettempdir(),"q4check.pdf"))
+print(os.path.join(tempfile.gettempdir(),"q4check.pdf"))
+END
+pc look "$(pc py <<'END'
+print(os.path.join(tempfile.gettempdir(),"q4check.pdf"))
+END
+)"
+The check was refused because of how I nested one command inside another. I'll just open the saved file with a plain `pc` command instead.
+> pc do <<'STEPS'
+open "C:\Users\runneradmin\Documents\Q4_Review.pptx"
+wait "Q4_Review" 60
+wait soffice still
+look soffice
+STEPS
+Understood. The slow step was my own 60-second wait on the wrong window name, so I'll use short waits. Last check: slides 2 and 5 up close.
+> pc do <<'STEPS'
+[soffice]
+click 73,254
+wait still 5
+[end]
+look soffice
+STEPS
+> pc do <<'STEPS'
+[soffice]
+click 73,502
+wait still 5
+[end]
+look soffice
+STEPS
+All four edits are in `Q4_Review.pptx`, saved in place in Documents. I opened the saved file in LibreOffice to check them:
+
+- **First slide:** the subtitle now reads "Final - December 2026".
+- **Regional Output:** the Actual value in the South row is now 1420 instead of "TBD".
+- **Legacy Warehouse (Archive):** the slide is still in the file but marked hidden, so the slide show skips it.
+- **Next Steps:** this is the new last slide (slide 5), with "Approve 2027 budget" and "Confirm vendor schedule" as bullets. It uses the same layout as Key Priorities.
+
+The Key Priorities slide and the rest of the text and formatting are unchanged.
+
+PowerPoint isn't installed on this computer, so I edited the file directly and haven't tested it in PowerPoint itself. The presentation is still open in LibreOffice with no unsaved changes, so you can just close it.
+{"done": true, "seconds": 101.8, "first": 0.0, "longest": 63.1, "at": 31.0, "still": 0.98}

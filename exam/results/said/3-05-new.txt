@@ -1,0 +1,10 @@
+   2.0  open "~/Documents/Letters" => window "Letters"
+   3.1  fill "Search Letters" = "content:40718" enter => window "Search Results"
+   3.3  wait 60 => "File location"
+   3.8  click "letter_2024-08-24" => "1 item selected"
+   3.8  key ctrl+c => window "File Explorer"
+   4.2  open "~/Desktop" => window "Desktop"
+   5.0  key ctrl+v => "letter_2024-08-24"
+The letter about invoice number 40718 is letter_2024-08-24. A copy with the same name is now on the desktop, and the Letters folder is unchanged.
+(5.2 s in all; the first movement after 1.5 s, 6 movements, 0.4 s between two of them in the middle, the longest standstill 1.5 s (thinking); 0 put right, the model was asked 1 times)
+{"done": true, "seconds": 5.4, "first": 0.0, "longest": 1.5, "at": 0.0, "still": 0.51}

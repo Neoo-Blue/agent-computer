@@ -1,0 +1,31 @@
+   2.7  open "~/Documents/staff_changes.docx" => window "staff_changes"
+   6.5  wait => no "Did you know?"   <- not there: no "Did you know?"
+   7.9  click "OK" => no "Did you know?"
+  10.0  open "http://127.0.0.1:8108/" => window "Oakridge Staff Directory"
+  10.3  click "Access Rules" => "Access Group"
+  11.9  click "Add Staff" => "Full Name"
+  12.1  fill "Full Name" = "Priya Nair"
+  12.4  pick "Department" = "Engineering"
+  12.6  fill "Job Title" = "Platform Engineer"
+  12.8  pick "Office" = "Seattle"
+  13.0  fill "Team" = "Beacon"
+  13.1  fill "Check Access Rules tab" = "eng-seattle-core"
+  13.2  click "Save New Staff Member" => "Directory (21)"
+  13.3  click "Directory (21)" => "Elena Alvarez"
+  13.7  click "Edit" beside "Elena Alvarez" => "Save Changes"
+  15.2  fill "Job Title" = "Senior Analyst"
+  15.8  pick "Office" = "Seattle"
+  17.8  fill "Access Group" = "fin-seattle-ledger"   <- typed, but it did not arrive as it was. Near the end it now reads "...in-ledger ￼ Remove Cancel Save Changes"
+  20.3  click 455,714 => ?
+  20.6  key ctrl+a => ?
+  20.6  type "fin-seattle-ledger"
+  22.7  click "Save Changes" => "Updated Elena Alvarez"
+  23.3  click "Edit" beside "Marcus Chen" => "Edit Marcus Chen"
+  23.7  click 455,648 => ?
+  24.0  key ctrl+a => ?
+  24.0  type "Beacon"
+  24.4  click "Save Changes" => "Updated Marcus Chen"
+  29.0  done "All three staff updates are in the directory. Elena Alvarez is now Senior Analyst in Seattle, still on team Core, with access group fin-seattle-ledger. Marcus Chen moved to team Beacon and keeps eng-seattle-core. Priya Nair was added as Platform Engineer in Engineering, Seattle, team Beacon, with eng-seattle-core. I changed no other staff records." => "Updated Marcus Chen", "Priya Nair", "Senior Analyst"   <- not there: "Updated Marcus Chen"
+All three staff updates are in the directory. Elena Alvarez is now Senior Analyst in Seattle, still on team Core, with access group fin-seattle-ledger. Marcus Chen moved to team Beacon and keeps eng-seattle-core. Priya Nair was added as Platform Engineer in Engineering, Seattle, team Beacon, with eng-seattle-core. I changed no other staff records.
+(30.9 s in all; the first movement after 0.0 s, 27 movements, 0.3 s between two of them in the middle, the longest standstill 6.9 s (thinking); 3 put right, the model was asked 11 times)
+{"done": true, "seconds": 31.1, "first": 0.0, "longest": 4.4, "at": 26.7, "still": 0.75}

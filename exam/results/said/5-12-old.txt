@@ -1,0 +1,26 @@
+> {'skill': 'use-this-computer'}
+> pc web <<'E'
+new_tab("http://127.0.0.1:8112/")
+wait_for_load()
+print(text(limit=4000))
+print(see())
+print(js("document.body.outerHTML.slice(0,15000)"))
+E
+> pc web --help
+> pc web <<'E'
+P=[(0,0),(0,3),(0,6),(2,0),(2,2),(2,5),(4,0),(4,3),(4,6),(6,2),(6,5),(6,6)]
+import json
+js("document.getElementById('cv').scrollIntoView({block:'nearest'})")
+def cl(i):
+    x,y=json.loads(js("(()=>{const r=cv.getBoundingClientRect(),s=r.width/540;return JSON.stringify([r.left+s*%d,r.top+s*%d])})()"%(42+76*P[i][1],42+76*P[i][0])))
+    click_at_xy(x,y)
+for a,b,n in [(0,1,1),(0,3,2),(1,2,2),(1,7,2),(2,8,1),(3,4,2),(3,6,1),(4,9,1),(5,10,2),(8,11,2),(9,10,2),(10,11,1)]:
+    for _ in range(n): cl(a); cl(b)
+wait(0.5)
+print(text())
+show()
+E
+The Island Bridges puzzle is solved. The page shows 12 / 12 islands satisfied and the message "Puzzle Solved! Every island count matches and the whole network is connected."
+
+I read the island layout from the page's source, worked out the bridges, and placed them by clicking the islands on the board. No bridges cross, and no pair has more than two. The solved board is still open in the browser that `pc` controls.
+{"done": true, "seconds": 30.2, "first": 0.0, "longest": 17.2, "at": 10.0, "still": 0.98}

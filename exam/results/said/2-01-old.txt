@@ -1,0 +1,97 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'E'
+import os,glob,subprocess,sys
+h=os.path.expanduser("~")
+print(glob.glob(h+r"\Desktop\*"),glob.glob(h+r"\Documents\*"))
+for m in ("openpyxl","pypdf","fitz","win32com"):
+    try: __import__(m);print(m,"ok")
+    except Exception as e: print(m,e)
+E
+pc do <<'S'
+open "C:\Users\runneradmin\Desktop\july_invoices.pdf"
+wait "july_invoices"
+look "C:\Users\runneradmin\Desktop\july_invoices.pdf"
+S
+> pc do <<'S'
+open "C:\Users\runneradmin\Documents\July_Expenses.xlsx"
+wait "July_Expenses"
+look "July_Expenses"
+S
+> pc do <<'S'
+click soffice "OK"
+wait soffice still
+look soffice
+S
+> pc do <<'S'
+click msedge 460,700
+key msedge ctrl+end
+wait msedge still
+look msedge
+S
+> pc do <<'S'
+scroll msedge up 3
+wait msedge still
+look msedge
+S
+> pc do <<'S'
+click soffice 345,268
+wait soffice still
+look soffice 0,100,600,180
+S
+> pc do <<'S'
+[soffice]
+click 345,186
+type "842.40"
+key return
+click 345,219
+type "585"
+key return
+click 345,235
+type "375.50"
+key return
+click 345,252
+type "490"
+key return
+key ctrl+s
+wait still
+[end]
+look soffice
+S
+The four amounts are entered, and Calc is asking which format to save in. I'm keeping it as .xlsx, then I'll check the saved file.
+> pc do <<'S'
+click soffice "Use Excel 2007 Format"
+wait soffice still
+look soffice
+S
+> pc py <<'E'
+import zipfile,re,os,time
+p=r"C:\Users\runneradmin\Documents\July_Expenses.xlsx"
+print(time.time()-os.path.getmtime(p),"s old")
+z=zipfile.ZipFile(p)
+ss=[re.sub("<[^>]+>","",x) for x in re.findall(r"<si>(.*?)</si>",z.read("xl/sharedStrings.xml").decode(),re.S)]
+print(re.findall(r'<sheet [^>]*>',z.read("xl/workbook.xml").decode()))
+for n in z.namelist():
+    if "worksheets/sheet" in n:
+        print(n)
+        for a,b in re.findall(r'<c ([^>]*[^/])>(.*?)</c>',z.read(n).decode(),re.S):
+            r=re.search(r'r="(\w+)"',a)[1]; v=re.search(r"<v>(.*?)</v>",b); f=re.search(r"<f[^>]*>(.*?)</f>",b)
+            v=v and v[1]
+            print(r, ss[int(v)] if 't="s"' in a else v, f and f[1] or "", end=" | ")
+        print()
+E
+I filled in the missing Actual amounts in `July_Expenses.xlsx`, updated Bluebird Shuttle, and saved the file. I read the saved file back, and the amounts are there.
+
+| Vendor | Actual before | Actual now | Invoice |
+|---|---|---|---|
+| Northstar AV | blank | $842.40 | NS-418 |
+| Bluebird Shuttle | $540.00 | $585.00 | BB-209R (revised final) |
+| Alder Floral | blank | $375.50 | AF-112 |
+| Summit Lighting | blank | $490.00 | SL-095 (replacement) |
+
+- **Voided invoice:** I ignored Summit Lighting's SL-090 for $520.00.
+- **Total:** the Actual total is a formula, so it went from 2010 to 3762.90 by itself. The budget total is 3870.
+- **Left alone:** I didn't edit Harbor Catering, Elm Street Print or the Archive sheet.
+- **Display:** the sheet drops trailing zeros, so 842.40 shows as 842.4 and 375.50 as 375.5. I left the formatting as it was.
+
+The file was saved from LibreOffice Calc in its original .xlsx format. The workbook and the PDF are both still open.
+{"done": true, "seconds": 41.0, "first": 0.0, "longest": 6.9, "at": 11.5, "still": 0.85}

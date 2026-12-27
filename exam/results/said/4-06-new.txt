@@ -1,0 +1,24 @@
+   2.4  open "File Explorer" => window "File Explorer"
+   3.2  click "Documents (pinned)" => window "Documents", "Exports"
+   3.7  double "Exports" => window "Exports"
+   4.3  click "Address Bar" => ?
+   4.6  key ctrl+a => ?
+   5.4  type "rundll32.exe sysdm.cpl,EditEnvironmentVariables" enter
+   5.7  wait => window "Environment Variables", "APP_MODE", "APP_REGION"
+   6.1  click "APP_MODE" => ?
+   6.5  click "Edit..."#1 => window "Edit User Variable", "APP_MODE"
+   6.5  fill "Variable value:" = "production"
+   7.0  click "OK" => no window "Edit User Variable", "production"
+   7.1  click "New..."#1 => window "New User Variable"
+   7.2  fill "Variable name:" = "APP_EXPORT_DIR"
+   7.2  fill "Variable value:" = "C:\Users\runneradmin\Documents\Exports"
+   7.6  click "OK" => no window "New User Variable", "APP_EXPORT_DIR", "C:\Users\runneradmin\Documents\Exports", "production", "APP_REGION"
+   7.8  click "OK" => no window "Environment Variables"
+   7.9  open "File Explorer" => window "File Explorer"
+   8.4  click "Address Bar" => ?
+   8.7  key ctrl+a => ?
+   9.6  type "rundll32.exe sysdm.cpl,EditEnvironmentVariables" enter
+   9.8  wait => window "Environment Variables", "APP_EXPORT_DIR", "C:\Users\runneradmin\Documents\Exports", "production", "APP_REGION"
+APP_MODE is now production, and the new user variable APP_EXPORT_DIR is set to C:\Users\runneradmin\Documents\Exports. I did not change APP_REGION; it is us-west. Programs that are already open need a restart to see the new values.
+(11.7 s in all; the first movement after 2.0 s, 19 movements, 0.3 s between two of them in the middle, the longest standstill 2.3 s (thinking); 0 put right, the model was asked 2 times)
+{"done": true, "seconds": 11.9, "first": 0.0, "longest": 2.2, "at": 9.7, "still": 0.41}

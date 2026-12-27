@@ -1,0 +1,45 @@
+> {'skill': 'use-this-computer'}
+> pc web <<'E'
+new_tab("http://127.0.0.1:8111/")
+wait_for_load()
+print(text(limit=5000))
+print(see())
+print(js("document.documentElement.outerHTML.slice(0,15000)"))
+show()
+E
+> pc web --help
+> pc web <<'E'
+print(js("JSON.stringify([innerWidth,scrollX,devicePixelRatio,document.querySelector('canvas').getBoundingClientRect(),document.querySelector('canvas').width])"))
+E
+> pc web <<'E'
+def m(r,c,k):
+    for _ in range(k):
+        click_at_xy(81.5+58*c, 84+58*r); wait(.15)
+m(1,3,2); m(4,3,2); m(4,5,1)
+print(text())
+print(see())
+show()
+E
+> pc web <<'E'
+click("Go to Level 2"); wait(.5)
+print(text())
+show()
+E
+> pc web <<'E'
+def m(r,c,k):
+    for _ in range(k):
+        click_at_xy(50+58*c, 84+58*r); wait(.15)
+m(0,5,2); m(3,5,1); m(3,1,1); m(6,1,2); m(6,4,1)
+wait(.5)
+print(text())
+show()
+E
+Both levels of Optics Lab are solved, and the page now says "All levels solved! Optics Lab complete."
+
+Rows and columns are counted from 1 at the top left.
+
+| Level | Mirrors used | Prisms lit | `\` mirrors at | `/` mirrors at |
+|---|---|---|---|---|
+| 1 | 3 of 3 | 1 of 1 | row 2 col 4, row 5 col 4 | row 5 col 6 |
+| 2 | 5 of 5 | 2 of 2 | row 1 col 6, row 7 col 2 | row 4 col 6, row 4 col 2, row 7 col 5 |
+{"done": true, "seconds": 44.7, "first": 0.0, "longest": 16.1, "at": 8.1, "still": 0.96}

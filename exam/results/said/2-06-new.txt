@@ -1,0 +1,28 @@
+   1.7  open "File Explorer" => window "File Explorer"
+   2.4  click "Documents (pinned)" => window "Documents", "Exports"
+   2.9  double "Exports" => window "Exports"
+   3.4  key alt+d => ?
+   4.2  type "rundll32.exe sysdm.cpl,EditEnvironmentVariables" enter
+   4.5  wait => window "Environment Variables", "APP_MODE"
+   5.8  click "Edit..."#1 => window "Edit User Variable"
+   5.9  fill "Variable value:" = "production"
+   6.5  click "OK" => no window "Edit User Variable", "production"
+   6.6  click "New..."#1 => window "New User Variable"
+   6.6  fill "Variable name:" = "APP_EXPORT_DIR"
+   6.6  fill "Variable value:" = "C:\Users\runneradmin\Documents\Exports"
+   7.1  click "OK" => no window "New User Variable", "APP_EXPORT_DIR", "C:\Users\runneradmin\Documents\Exports", "production", "us-west"
+   7.3  click "OK" => no window "Environment Variables"
+   7.3  open "File Explorer" => window "File Explorer"
+   7.9  key alt+d => ?
+   9.4  type "rundll32.exe sysdm.cpl,EditEnvironmentVariables" enter   <- typed, but it did not arrive as it was
+  10.8  key alt+d => ?
+  11.1  key ctrl+a => ?
+  12.3  type "rundll32.exe sysdm.cpl,EditEnvironmentVariables"   <- typed, but it did not arrive as it was
+  13.8  click "Address Bar" => ?
+  14.1  key ctrl+a => ?
+  15.7  type "rundll32.exe sysdm.cpl,EditEnvironmentVariables"
+  15.9  key enter => window "Environment Variables"
+  16.2  wait => window "Environment Variables", "APP_EXPORT_DIR", "production", "us-west"
+APP_MODE is now production, and the new user variable APP_EXPORT_DIR is set to C:\Users\runneradmin\Documents\Exports. APP_REGION is still us-west. The Environment Variables window is open so you can see them; programs that are already running need a restart to pick up the changes.
+(16.4 s in all; the first movement after 1.2 s, 23 movements, 0.3 s between two of them in the middle, the longest standstill 2.5 s (checking); 2 put right, the model was asked 5 times)
+{"done": true, "seconds": 16.5, "first": 0.0, "longest": 2.5, "at": 8.0, "still": 0.63}

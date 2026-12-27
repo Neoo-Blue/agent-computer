@@ -1,0 +1,129 @@
+> {'skill': 'use-this-computer'}
+> pc do <<'S'
+open "C:\Users\runneradmin\Desktop\july_invoices.pdf"
+wait july_invoices
+open "C:\Users\runneradmin\Documents\July_Expenses.xlsx"
+wait July_Expenses
+look screen
+S
+> pc py <<'E'
+import os,subprocess,sys
+p=r"C:\Users\runneradmin\Desktop\july_invoices.pdf"
+try:
+    import pypdf
+    for i,g in enumerate(pypdf.PdfReader(p).pages): print("=== page",i+1); print(g.extract_text())
+except Exception as e: print("PDF:",e)
+try:
+    import openpyxl
+    wb=openpyxl.load_workbook(r"C:\Users\runneradmin\Documents\July_Expenses.xlsx")
+    for ws in wb:
+        print("##",ws.title,ws.dimensions,ws.sheet_state)
+        for r in ws.iter_rows():
+            for c in r:
+                if c.value is not None or c.comment: print(c.coordinate,repr(c.value),c.number_format,c.comment.text if c.comment else "")
+except Exception as e: print("XLSX:",e)
+E
+> pc do <<'S'
+click msedge 390,600
+key msedge ctrl+end
+wait msedge still
+look msedge
+S
+> pc do <<'S'
+open "C:\Users\runneradmin\Documents\July_Expenses.xlsx"
+wait 5
+look screen
+S
+> pc py <<'E'
+import zipfile,re
+z=zipfile.ZipFile(r"C:\Users\runneradmin\Documents\July_Expenses.xlsx")
+for n in z.namelist():
+    print("##",n)
+    if re.search(r"sheet\d+\.xml$|sharedStrings|workbook\.xml$|comments|tables/",n): print(z.read(n).decode()[:9000])
+E
+> pc do <<'S'
+scroll msedge up 3
+wait msedge still
+look msedge
+S
+> pc do <<'S'
+click "Tip of the Day" OK
+[July_Expenses]
+click screen 345,187
+type "842.40"
+key return
+click screen 345,219
+type "585"
+key return
+click screen 345,236
+type "375.50"
+key return
+click screen 345,252
+type "490"
+key return
+[end]
+look July_Expenses
+S
+> pc do <<'S'
+[July_Expenses]
+click 345,187
+type "842.40"
+key return
+click 345,219
+type "585"
+key return
+click 345,236
+type "375.50"
+key return
+click 345,252
+type "490"
+key return
+[end]
+look July_Expenses
+S
+All four amounts are in and match the invoices, and the total now comes to 3762.90. Next I'll save the workbook and check the file itself.
+> pc do <<'S'
+key July_Expenses ctrl+s
+wait 2
+?click "Keep Current Format" "Keep Excel 2007-365 Format!"
+?click "Keep" "Keep Word"
+look screen
+S
+LibreOffice is asking which format to save in; I'm keeping it as Excel (.xlsx).
+> pc do <<'S'
+click screen 906,507
+wait July_Expenses still
+look screen
+S
+> pc py <<'E'
+import zipfile,re,os,time
+p=r"C:\Users\runneradmin\Documents\July_Expenses.xlsx"
+print(time.ctime(os.path.getmtime(p)),time.ctime())
+z=zipfile.ZipFile(p)
+ss=[re.sub("<[^>]+>","",x) for x in re.findall(r"<si>(.*?)</si>",z.read("xl/sharedStrings.xml").decode(),re.S)] if "xl/sharedStrings.xml" in z.namelist() else []
+print(re.findall(r'<sheet [^>]*name="([^"]+)"',z.read("xl/workbook.xml").decode()))
+for n in (1,2):
+    print("## sheet",n)
+    for a,b in re.findall(r"<c ([^>]*[^/])>(.*?)</c>",z.read(f"xl/worksheets/sheet{n}.xml").decode(),re.S):
+        r=re.search(r'r="(\w+)"',a)[1]; v=re.search(r"<v>(.*?)</v>",b); f=re.search(r"<f[^>]*>(.*?)</f>",b)
+        v=v and v[1]
+        if 't="s"' in a: v=ss[int(v)]
+        print(r,v,f and f[1],end=" | ")
+    print()
+E
+I filled in the three missing Actual amounts, updated Bluebird Shuttle, and saved `July_Expenses.xlsx`. I then checked the saved file, and the new amounts are there.
+
+| Vendor | Actual before | Actual now | Invoice |
+|---|---|---|---|
+| Northstar AV | blank | 842.40 | #NS-418 (final) |
+| Bluebird Shuttle | 540 | 585.00 | #BB-209R (revised final) |
+| Alder Floral | blank | 375.50 | #AF-112 (final) |
+| Summit Lighting | blank | 490.00 | #SL-095 (replacement, final) |
+
+- **Voided invoice:** I ignored Summit Lighting's #SL-090 for $520.00.
+- **Total:** the Actual total is a formula, so it went from 2,010 to 3,762.90 on its own. The budget total is 3,870.
+- **Unchanged:** the values for Harbor Catering, Elm Street Print and the Archive sheet are the same as before.
+- **Display:** the cells have no currency format, so 842.40 shows as 842.4 and 375.50 as 375.5.
+
+The file was saved from LibreOffice in its original Excel format. The PDF and the workbook are both still open.
+{"done": true, "seconds": 55.3, "first": 0.0, "longest": 12.5, "at": 35.3, "still": 0.89}

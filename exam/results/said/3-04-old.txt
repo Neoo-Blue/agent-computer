@@ -1,0 +1,47 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'END'
+import os,glob
+h=os.path.expanduser("~")
+for f in glob.glob(h+r"\Documents\prices_202*")+glob.glob(h+r"\OneDrive\Documents\prices_202*"):
+    b=open(f,"rb").read()
+    print(f,len(b),b[:4]); print(ascii(b[:200])); print(b.decode("utf-8-sig","replace")[:9000])
+print(os.listdir(h+r"\Desktop"))
+END
+> pc py <<'END'
+import os
+h=os.path.expanduser("~")
+def load(y):
+    d={}
+    for l in open(h+rf"\Documents\prices_{y}.txt",encoding="utf-8-sig").read().splitlines():
+        if l[:4].isdigit():
+            n=l[6:36].strip(); assert n not in d,n
+            d[n]=(l[:4],l[36:].rsplit(None,1)[0].strip(),float(l.split()[-1]))
+    return d
+a,b=load(2026),load(2027)
+print(len(a),len(b))
+print("only old",[(n,a[n]) for n in a if n not in b]); print("only new",[(n,b[n]) for n in b if n not in a])
+print("other diffs",[(n,a[n],b[n]) for n in a if n in b and a[n][:2]!=b[n][:2]])
+c=[n for n in b if n in a and a[n][2]!=b[n][2]]
+for n in c: print(n,a[n][2],b[n][2])
+p=h+r"\Desktop\price_changes.txt"
+with open(p,"x",encoding="utf-8",newline="") as f: f.write("\r\n".join(c)+"\r\n")
+print(open(p,"rb").read())
+END
+Six products are in both lists with a different price in 2027. Their names are now in `price_changes.txt` on the desktop, one per line and nothing else:
+
+| Product | 2026 | 2027 |
+|---|---|---|
+| Drywall screw 3.5 x 45 | 5.40 | 5.75 |
+| Hex bolt M8 x 40 | 4.00 | 4.35 |
+| Padlock 50 mm | 12.00 | 10.80 |
+| Masonry drill 8 mm | 4.30 | 4.90 |
+| Paint brush 75 mm | 6.65 | 6.95 |
+| Garden hose 30 m | 37.90 | 39.50 |
+
+I left out these differences because they aren't price changes on a product in both lists:
+- **Only in 2026:** Rope clamp 10 mm and Hole saw 35 mm.
+- **Only in 2027:** Butt hinge 90 mm and Work gloves size 12.
+- **Only the unit wording changed:** Cable tie 300 mm ("bag of 100" is now "pack of 100") and Copper pipe 18 mm ("per meter" is now "meter").
+
+I only read the two price lists and didn't change them.
+{"done": true, "seconds": 14.6, "first": 0.0, "longest": 12.3, "at": 0.0, "still": 1.0}

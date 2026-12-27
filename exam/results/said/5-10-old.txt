@@ -1,0 +1,46 @@
+> {'skill': 'use-this-computer'}
+> pc web <<'E'
+new_tab("http://127.0.0.1:8110/"); wait_for_load()
+print(text(limit=5000)); print(see())
+print(js("document.documentElement.outerHTML.slice(0,6000)"))
+show()
+E
+> pc web <<'E'
+s=js("document.scripts[document.scripts.length-1].textContent")
+i=s.find("window.addEventListener('keydown'"); print(s[:2600]); print("=====")
+j=s.find("function update("); print(s[j:j+2600])
+E
+> pc web <<'E'
+import time
+click("Start Shift")
+sched=[(0.5,"RED"),(10,"GREEN"),(19.5,"BLUE"),(29,"AMBER"),(38.5,"RED"),(48,"GREEN")]
+want={"RED":{"J1":"up","J2":"up"},"BLUE":{"J1":"up","J2":"down"},"GREEN":{"J1":"down","J3":"up"},"AMBER":{"J1":"down","J3":"down"}}
+for sp,c in sched:
+    while js("elapsed")<sp+2.3: time.sleep(.1)
+    sw=js("({...switches})")
+    for j,v in want[c].items():
+        if sw[j]!=v: press_key(j[1])
+    print(c, js("elapsed"), js("({...switches})"), js("document.getElementById('h-del').textContent"))
+while js("running"): time.sleep(.3)
+print(text(limit=600))
+show()
+E
+> pc web <<'E'
+import time
+click("Start Shift")
+# spawn time, colour, J1, junction behind it, its position
+plan = [(0.5, "RED", "up", "2", "up"), (10, "GREEN", "down", "3", "up"), (19.5, "BLUE", "up", "2", "down"), (29, "AMBER", "down", "3", "down"), (38.5, "RED", "up", "2", "up"), (48, "GREEN", "down", "3", "up")]
+for sp, c, first, key, second in plan:
+    while js("elapsed") < sp + 2.3: time.sleep(0.1)
+    if js("switches.J1") != first: press_key("1")
+    if js("switches.J" + key) != second: press_key(key)
+    print(c, js("elapsed"), js("JSON.stringify(switches)"), js("delivered.length"))
+while js("running"): time.sleep(0.3)
+print(text(limit=600))
+show()
+E
+The shift is complete: all six trains reached the platform matching their color on the first attempt. The game shows "Delivered: 6 / 6", "Status: Complete" and "Shift Complete! All 6 trains routed to their matching platforms."
+
+- **How I played it:** I read the train schedule from the page's source, then ran a script that clicked Start Shift and pressed the `1`, `2` and `3` keys to set the junctions before each train arrived. It read the game's clock and switch positions to time the presses, but changed nothing in the game directly.
+- **One blocked command:** my first version of the script was refused before it ran, because the permission checker couldn't verify some of its punctuation. I rewrote the same steps in a plainer form, and that ran normally.
+{"done": true, "seconds": 104.5, "first": 0.0, "longest": 6.0, "at": 4.5, "still": 0.17}

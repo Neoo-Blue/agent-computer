@@ -1,0 +1,6 @@
+   1.4  wait => "Switchyard Dispatch"
+   2.0  click "Start Shift" => no "Ready"
+  64.9  wait 60 => "6 / 6"
+The shift is complete: all six trains reached the platform matching their color (6 / 6 delivered).
+(65.2 s in all; the first movement after 0.0 s, 3 movements, 1.0 s between two of them in the middle, the longest standstill 7.1 s; 0 put right, the model was asked 6 times)
+{"done": true, "seconds": 65.4, "first": 0.0, "longest": 0.9, "at": 8.9, "still": 0.01}

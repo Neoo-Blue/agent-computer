@@ -1,0 +1,33 @@
+   7.7  key win+r => window "Run"   <- programs, files and addresses are started with open
+   9.5  open "shell:Personal\Exports" => window "Exports"   <- no program called "shell:Personal\Exports" here. Names that come near: File Explorer
+  11.8  open "File Explorer" => window "File Explorer"
+  12.9  key alt+d => ?
+  13.7  type "shell:Personal\Exports" enter
+  16.3  wait => window "Exports"   <- not there: window "Exports"
+  19.0  click "Documents (pinned)" => window "Documents", "Exports"
+  19.3  double "Exports" => window "Exports"
+  19.8  key alt+d => ?
+  22.9  type "rundll32.exe sysdm.cpl,EditEnvironmentVariables" enter
+  23.3  wait => window "Environment Variables", "APP_MODE"
+  23.7  click "APP_MODE" => ?
+  25.5  click 162 => window "Edit User Variable"
+  25.6  fill "Variable value:" = "production"
+  26.0  click "OK" => no window "Edit User Variable", "production"
+  26.1  click "New..."#1 => window "New User Variable"
+  26.3  fill "Variable name:" = "APP_EXPORT_DIR"
+  26.4  fill "Variable value:" = "C:\Users\runneradmin\Documents\Exports"
+  27.0  click "OK" => no window "New User Variable", "APP_EXPORT_DIR", "C:\Users\runneradmin\Documents\Exports", "production", "us-west"
+  27.2  click "OK" => no window "Environment Variables"
+  27.3  open "File Explorer" => window "File Explorer"
+  27.7  key alt+d => ?
+  29.2  type "rundll32.exe sysdm.cpl,EditEnvironmentVariables" enter   <- typed, but it did not arrive as it was
+  33.5  wait => window "Environment Variables", "APP_EXPORT_DIR"   <- not there: window "Environment Variables", "APP_EXPORT_DIR"
+  35.4  click "Address Bar" => ?
+  35.8  key alt+d => ?
+  36.1  key ctrl+a => ?
+  36.7  type "rundll32.exe sysdm.cpl,EditEnvironmentVariables"
+  37.3  key enter => ?
+  37.4  wait => window "Environment Variables", "APP_EXPORT_DIR"
+APP_MODE is now production, and the new user variable APP_EXPORT_DIR is set to C:\Users\runneradmin\Documents\Exports. APP_REGION is still us-west. Programs that are already open need a restart to see the changes.
+(37.6 s in all; the first movement after 7.7 s, 26 movements, 0.4 s between two of them in the middle, the longest standstill 7.7 s (thinking); 5 put right, the model was asked 8 times)
+{"done": true, "seconds": 37.8, "first": 0.0, "longest": 11.3, "at": 0.0, "still": 0.76}

@@ -1,0 +1,23 @@
+   1.6  wait => "Island"
+   5.2  click 38,229 => change
+   5.4  click 38,229 => change
+   5.5  click 113,304 => change
+   5.7  click 113,304 => change
+   6.3  click 38,380 => "Islands satisfied: 2 / 12"
+   6.7  click 151,153 => "Islands satisfied: 3 / 12"
+   6.9  click 378,153 => change
+   7.1  click 378,153 => change
+   7.2  click 264,380 => change
+   7.7  click 264,380 => "Islands satisfied: 5 / 12"
+   8.1  click 491,304 => "Islands satisfied: 6 / 12"
+   8.5  click 491,531 => "Islands satisfied: 6 / 12"
+   8.8  click 491,531 => "Islands satisfied: 7 / 12"
+   9.2  click 453,607 => "Islands satisfied: 8 / 12"
+   9.6  click 189,531 => "Islands satisfied: 9 / 12"
+   9.7  click 302,607 => change
+  10.2  click 302,607 => "Islands satisfied: 10 / 12"
+  10.3  click 416,531 => change
+  10.8  click 416,531 => "12 / 12"
+The Island Bridges puzzle is solved: all 12 of 12 islands have their exact number of bridges, none cross, and all are connected in one group.
+(11.0 s in all; the first movement after 0.0 s, 20 movements, 0.2 s between two of them in the middle, the longest standstill 5.0 s (thinking); 0 put right, the model was asked 2 times)
+{"done": true, "seconds": 11.1, "first": 0.0, "longest": 4.6, "at": 0.5, "still": 0.46}

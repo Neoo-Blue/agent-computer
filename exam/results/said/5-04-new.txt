@@ -1,0 +1,15 @@
+   1.7  open "~/Documents/prices_2026.txt" => window "prices_2026"
+   5.3  key ctrl+end => ?
+   8.3  key pageup => ?
+  10.0  open "~/Documents/prices_2027.txt" => window "prices_2027"
+  12.0  key ctrl+end => ?
+  13.8  key pageup => ?
+  15.5  open "notepad" => window "Untitled"
+  15.7  type "Drywall screw 3.5 x 45" enter "Hex bolt M8 x 40" enter "Padlock 50 mm" enter
+  16.2  type "Masonry drill 8 mm" enter "Paint brush 75 mm" enter "Garden hose 30 m"
+  16.4  key ctrl+s => window "Save as"
+  16.5  fill "File name:" = "%USERPROFILE%\Desktop\price_changes.txt"
+  16.9  key enter => no window "Save as", window "price_changes", file "~/Desktop/price_changes.txt"
+Six products have a different price in the 2027 list: Drywall screw 3.5 x 45, Hex bolt M8 x 40, Padlock 50 mm, Masonry drill 8 mm, Paint brush 75 mm and Garden hose 30 m. Their names are in price_changes.txt on the desktop, one per line. Both price lists are unchanged.
+(17.4 s in all; the first movement after 1.5 s, 12 movements, 1.8 s between two of them in the middle, the longest standstill 3.5 s (thinking); 0 put right, the model was asked 9 times)
+{"done": true, "seconds": 17.5, "first": 0.0, "longest": 3.0, "at": 5.1, "still": 0.87}

@@ -1,0 +1,40 @@
+> {'skill': 'use-this-computer'}
+> pc web <<'E'
+new_tab("http://127.0.0.1:8112/")
+wait_for_load()
+print(text(limit=5000)); print(see())
+print(js("document.documentElement.outerHTML.slice(0,15000)"))
+E
+> pc web --help
+> pc web <<'E'
+import json
+r=json.loads(js("(()=>{const r=cv.getBoundingClientRect();return JSON.stringify([r.left,r.top,r.width/540])})()"))
+# (row, col, orientation, bridges); click 38px past the first island
+for R,C,o,n in [(0,0,'H',1),(0,0,'V',2),(0,3,'H',2),(0,3,'V',2),(0,6,'V',1),(2,0,'H',2),(2,0,'V',1),(2,2,'V',1),(2,5,'V',2),(4,6,'V',2),(6,2,'H',2),(6,5,'H',1)]:
+    x=42+76*C+38*(o=='H'); y=42+76*R+38*(o=='V')
+    for _ in range(n):
+        click_at_xy(r[0]+x*r[2], r[1]+y*r[2]); wait(0.1)
+print(js("JSON.stringify(counts)")); print(text(limit=2000))
+show()
+E
+The Island Bridges puzzle is solved. The page shows 12 of 12 islands satisfied and the banner "Puzzle Solved! Every island count matches and the whole network is connected."
+
+I worked out the solution from the island numbers and placed the bridges by clicking the lanes on the board. The solved board is still open in the browser that `pc` controls.
+
+These are the bridges, with rows and columns counted from 1 at the top left of a 7×7 grid:
+
+| From | To | Bridges |
+|---|---|---|
+| Row 1, col 1 | Row 1, col 4 | 1 |
+| Row 1, col 1 | Row 3, col 1 | 2 |
+| Row 1, col 4 | Row 1, col 7 | 2 |
+| Row 1, col 4 | Row 5, col 4 | 2 |
+| Row 1, col 7 | Row 5, col 7 | 1 |
+| Row 3, col 1 | Row 3, col 3 | 2 |
+| Row 3, col 1 | Row 5, col 1 | 1 |
+| Row 3, col 3 | Row 7, col 3 | 1 |
+| Row 3, col 6 | Row 7, col 6 | 2 |
+| Row 5, col 7 | Row 7, col 7 | 2 |
+| Row 7, col 3 | Row 7, col 6 | 2 |
+| Row 7, col 6 | Row 7, col 7 | 1 |
+{"done": true, "seconds": 22.1, "first": 0.0, "longest": 11.1, "at": 4.0, "still": 0.75}

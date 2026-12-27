@@ -1,0 +1,84 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'END'
+import os,glob,subprocess,sys
+h=os.path.expanduser("~")
+print(glob.glob(h+r"\Desktop\*"),glob.glob(h+r"\Documents\*"))
+os.startfile(h+r"\Desktop\july_invoices.pdf")
+try:
+    import pypdf
+    for p in pypdf.PdfReader(h+r"\Desktop\july_invoices.pdf").pages: print("---",p.extract_text())
+except Exception as e: print(repr(e))
+try:
+    from win32com.client import Dispatch
+    app=Dispatch("Excel.Application"); app.Visible=True
+    wb=app.Workbooks.Open(h+r"\Documents\July_Expenses.xlsx")
+    for s in wb.Worksheets:
+        print("==",s.Name,s.UsedRange.Address,s.Visible,s.ProtectContents)
+        for c in s.UsedRange.Cells:
+            if c.Formula!="": print(c.Address,repr(c.Formula),c.Text,c.NumberFormat, c.Comment.Text() if c.Comment else "")
+except Exception as e: print(repr(e))
+END
+> pc look screen
+Excel isn't installed here, so I'll read the workbook directly and view the PDF itself.
+> pc py <<'END'
+import os,zipfile,re
+h=os.path.expanduser("~")
+z=zipfile.ZipFile(h+r"\Documents\July_Expenses.xlsx")
+for n in z.namelist():
+    print("##",n)
+    if re.search("sheet|shared|workbook.xml$|comment",n): print(z.read(n).decode("utf8")[:9000])
+try:
+    import openpyxl; print("openpyxl ok")
+except Exception as e: print(e)
+END
+> pc look "C:\Users\runneradmin\Desktop\july_invoices.pdf"
+> pc py <<'END'
+import os,zipfile,shutil,glob
+h=os.path.expanduser("~"); f=h+r"\Documents\July_Expenses.xlsx"
+print("locks",glob.glob(h+r"\Documents\*~*"),glob.glob(h+r"\Documents\.~*"))
+S="xl/worksheets/sheet1.xml"
+z=zipfile.ZipFile(f); items=[(i,z.read(i)) for i in z.infolist()]; z.close()
+x=dict((i.filename,d) for i,d in items)[S].decode("utf8")
+def rep(a,b):
+    global x
+    assert x.count(a)==1,(a,x.count(a)); x=x.replace(a,b)
+for r,b,v in((3,850,"842.4"),(6,400,"375.5"),(7,500,"490")):
+    c=f'<c r="C{r}" t="n"><v>{b}</v></c>'
+    rep(c+"</row>",c+f'<c r="D{r}" t="n"><v>{v}</v></c></row>')
+rep('<c r="D5" t="n"><v>540</v></c>','<c r="D5" t="n"><v>585</v></c>')
+rep('<f>SUM(C2:C7)</f><v></v>','<f>SUM(C2:C7)</f><v>3870</v>')
+rep('<f>SUM(D2:D7)</f><v></v>','<f>SUM(D2:D7)</f><v>3762.9</v>')
+t=os.path.join(os.environ["TEMP"],"je_tmp.xlsx")
+with zipfile.ZipFile(t,"w",zipfile.ZIP_DEFLATED) as o:
+    for i,d in items: o.writestr(i,x.encode("utf8") if i.filename==S else d)
+shutil.copyfile(t,f); os.remove(t)
+n=zipfile.ZipFile(f); print(n.testzip(),[i.filename for i,d in items if n.read(i.filename)!=d]); n.close()
+os.startfile(f)
+END
+> pc do <<'S'
+wait "July_Expenses" 60
+look "July_Expenses"
+S
+The PDF I opened earlier is waiting on an app choice. I'll pick Edge, just once, then check the sheet.
+> pc do <<'S'
+click openwith "Just once"
+wait "july_invoices" 30
+wait "July_Expenses" still
+look "July_Expenses"
+S
+I filled in the three missing Actual amounts, updated Bluebird Shuttle, and saved `July_Expenses.xlsx` in Documents.
+
+| Vendor | Actual before | Actual now | Invoice |
+|---|---|---|---|
+| Northstar AV | blank | 842.40 | NS-418 (final) |
+| Bluebird Shuttle | 540 | 585.00 | BB-209R (revised final) |
+| Alder Floral | blank | 375.50 | AF-112 (final) |
+| Summit Lighting | blank | 490.00 | SL-095 (replacement, final) |
+
+- **Voided invoice:** I ignored Summit Lighting's SL-090 ($520.00).
+- **Unchanged:** Harbor Catering, Elm Street Print and the Archive sheet are as they were.
+- **Total row:** its formulas are the same, and Actual now adds up to 3,762.90 against a budget of 3,870.
+- **Display:** the sheet has no currency formatting, so 842.40 shows as 842.4 and 375.50 as 375.5.
+
+Excel isn't installed on this computer, so I edited the file directly and then opened it in LibreOffice to check the amounts. The workbook is still open there, and the invoice PDF is open in Edge.
+{"done": true, "seconds": 58.0, "first": 0.0, "longest": 33.1, "at": 24.9, "still": 0.96}

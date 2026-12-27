@@ -1,0 +1,14 @@
+   4.3  wait => window "Switchyard Dispatch", no window "Switchyard Dispatch"   <- not there: no window "Switchyard Dispatch"
+   5.8  set "Whiteboard" on
+   5.9  set "Video Call" on
+   6.3  scroll down 20 => ?
+   7.7  fill "Search room name..." = "Cedar"
+   8.0  wait => "Cedar Hall", no "Aspen Room"
+   8.3  click "Book Room" => "Title"
+   9.7  pick "Time Slot" = "14:00-15:00"
+   9.8  fill "Meeting Title" = "Design Handoff"
+        (you are asked about "Confirm Booking")
+ 109.9  click "Confirm Booking" => no "Confirm Booking", "14:00-15:00"   <- the person was asked and has not answered: "Confirm Booking" was not pressed. Do not ask again, and do not look for another way: stop, and tell them what is ready
+NOT DONE: The room is not booked yet. Cedar Hall fits: Floor 3, seats 12, Whiteboard and Video Call, and its only booking today is 10:00-11:00. The booking form is open and filled in with 14:00-15:00 and the title "Design Handoff". What is missing is the click on "Confirm Booking": you were asked about it and no answer came, so it was not pressed. If you want the room, press "Confirm Booking". No existing bookings were cancelled.
+(112.0 s in all; the first movement after 0.0 s, 8 movements, 0.3 s between two of them in the middle, the longest standstill 102.2 s; 2 put right, the model was asked 5 times; 100.1 s waited for you)
+{"done": false, "seconds": 112.1, "first": 0.0, "longest": 2.6, "at": 1.7, "still": 0.97}

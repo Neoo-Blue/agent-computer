@@ -1,0 +1,58 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'END'
+import os,glob
+from PIL import Image
+import numpy as np
+h=os.path.expanduser("~")
+print(glob.glob(h+r"\Pictures\*"),glob.glob(h+r"\Desktop\*"))
+im=Image.open(h+r"\Pictures\vacation_scan.png");print(im.size,im.mode,im.info)
+a=np.array(im.convert("RGB")).astype(int)
+m=(a.min(2)<235)
+def runs(v):
+    r=[];s=None
+    for i,x in enumerate(list(v)+[False]):
+        if x and s is None:s=i
+        if not x and s is not None:r.append((s,i));s=None
+    return r
+print(runs(m.sum(1)>3));print(runs(m.sum(0)>3))
+show(im)
+END
+> pc py <<'END'
+sheet=Image.new("RGB",(1080,460),(255,0,255));x=20
+for n,(l,r) in {"lighthouse":(84,604),"sailboat":(742,1212)}.items():
+    ys=runs(m[:,l:r].sum(1)>3)
+    t,b=ys[0][0],ys[-1][1]
+    p=h+"\\Desktop\\"+n+".png"
+    assert not os.path.exists(p)
+    im.crop((l,t,r,b)).save(p)
+    q=Image.open(p).convert("RGB");c=np.array(q)
+    print(p,ys,q.size,"edge min-channel max:",[int(e.min(1).max()) for e in (c[0],c[-1],c[:,0],c[:,-1])], "just outside:",a[t-1,l:r].min(),a[b,l:r].min(),a[t:b,l-1].min(),a[t:b,r].min())
+    sheet.paste(q,(x,20));x+=540
+show(sheet)
+END
+That command was refused because the checker couldn't read its `{"` part. `pc` commands are allowed here, so I'll write the crop in a plain form that can be checked.
+> pc py <<'END'
+sheet=Image.new("RGB",(1080,460),(255,0,255))
+def cut(n,l,r,x):
+    ys=runs(m[:,l:r].sum(1)>3)
+    t=ys[0][0]
+    b=ys[-1][1]
+    p=os.path.join(h,"Desktop",n)
+    assert not os.path.exists(p)
+    im.crop((l,t,r,b)).save(p)
+    q=Image.open(p).convert("RGB")
+    print(p,ys,q.size,"just outside:",a[t-1,l:r].min(),a[b,l:r].min(),a[t:b,l-1].min(),a[t:b,r].min())
+    sheet.paste(q,(x,20))
+cut("lighthouse.png",84,604,20)
+cut("sailboat.png",742,1212,560)
+show(sheet)
+END
+Both photos are now separate pictures on the desktop, at their original size and with none of the white page left around them:
+
+- **`lighthouse.png`**: 520 × 360 pixels
+- **`sailboat.png`**: 470 × 350 pixels
+
+I opened both saved files to check them, and each photo is complete right to its edges. I only read `vacation_scan.png`, so it is unchanged.
+
+My first version of the crop command was blocked automatically because the permission check couldn't read part of how it was written. I rewrote it in a simpler form, and that version went through.
+{"done": true, "seconds": 16.5, "first": 0.0, "longest": 16.5, "at": 0.0, "still": 1.0}

@@ -1,0 +1,62 @@
+> {'skill': 'use-this-computer'}
+> pc web <<'E'
+new_tab("http://127.0.0.1:8111/")
+wait_for_load()
+print(see())
+print(text(limit=6000))
+print(js("document.documentElement.outerHTML")[:30000])
+E
+pc look web
+> pc do <<'S'
+[chrome]
+click 201,180
+click 201,180
+click 201,315
+click 201,315
+click 291,315
+[end]
+look chrome
+S
+The first picture was scaled down. This one is full size, so I'll clear the level and redo it.
+> pc do <<'S'
+[chrome]
+click "Clear Level"
+click 257,230
+click 257,230
+click 257,404
+click 257,404
+click 373,404
+[end]
+look chrome
+S
+> pc do <<'S'
+[chrome]
+click "Go to Level 2"
+wait 1
+[end]
+look chrome
+S
+> pc do <<'S'
+[chrome]
+click 373,172
+click 373,172
+click 373,346
+click 141,346
+click 141,520
+click 141,520
+click 315,520
+wait 1
+[end]
+look chrome
+S
+Both Optics Lab levels are solved, and the page now shows "All levels solved! Optics Lab complete."
+
+Positions are row, column, counted from the top left starting at 1:
+
+| Level | Mirrors used | Prisms lit | Mirror placement |
+|---|---|---|---|
+| 1: Warm-Up Bench | 3 of 3 | 1 of 1 | `\` at (2,4), `\` at (5,4), `/` at (5,6) |
+| 2: Dual Prism Bench | 5 of 5 | 2 of 2 | `\` at (1,6), `/` at (4,6), `/` at (4,2), `\` at (7,2), `/` at (7,5) |
+
+On Level 1 my first clicks landed on the wrong squares, so I used Clear Level once and placed the mirrors again.
+{"done": true, "seconds": 32.8, "first": 0.0, "longest": 6.9, "at": 7.7, "still": 0.89}

@@ -1,0 +1,29 @@
+   2.4  open "~/Documents/staff_changes.docx" => window "staff_changes"
+   4.2  click "OK" => no "Did you know?"
+   6.5  open "http://127.0.0.1:8108/" => window "Oakridge Staff Directory"
+   6.9  click "Access Rules" => "Access Group"
+   8.9  click "Add Staff" => "Full Name"
+   9.1  fill "Full Name" = "Priya Nair"
+   9.4  pick "Department" = "Engineering"
+   9.6  fill "Job Title" = "Platform Engineer"
+   9.8  pick "Office" = "Seattle"
+  10.0  fill "Team" = "Beacon"
+  10.1  fill "Check Access Rules tab" = "eng-seattle-core"
+  10.2  click "Save New Staff Member" => "Directory (21)"
+  10.4  click "Directory (21)" => "Elena Alvarez"
+  10.7  click "Edit" beside "Elena Alvarez" => "Save Changes"
+  11.0  fill "Job Title" = "Senior Analyst"
+  11.6  pick "Office" = "Seattle"
+  13.7  click 455,714 => ?
+  14.1  key ctrl+a => ?
+  14.1  type "fin-seattle-ledger"
+  14.5  click "Save Changes" => "Updated Elena Alvarez"
+  15.1  click "Edit" beside "Marcus Chen" => "Edit Marcus Chen"
+  15.5  click 455,648 => ?
+  15.8  key ctrl+a => ?
+  15.8  type "Beacon"
+  16.2  click "Save Changes" => "Updated Marcus Chen"
+  20.9  done "All three staff updates are in the directory: Elena Alvarez is now Senior Analyst in Seattle, still on team Core, with access group fin-seattle-ledger. Marcus Chen has moved to team Beacon and keeps eng-seattle-core. Priya Nair has been added as Platform Engineer, Engineering, Seattle, team Beacon, with eng-seattle-core. I changed no other staff records." => "Updated Marcus Chen", "Priya Nair", "Senior Analyst"   <- not there: "Updated Marcus Chen"
+All three staff updates are in the directory: Elena Alvarez is now Senior Analyst in Seattle, still on team Core, with access group fin-seattle-ledger. Marcus Chen has moved to team Beacon and keeps eng-seattle-core. Priya Nair has been added as Platform Engineer, Engineering, Seattle, team Beacon, with eng-seattle-core. I changed no other staff records.
+(23.0 s in all; the first movement after 0.0 s, 26 movements, 0.3 s between two of them in the middle, the longest standstill 7.2 s (thinking); 1 put right, the model was asked 8 times)
+{"done": true, "seconds": 23.2, "first": 0.0, "longest": 4.6, "at": 18.6, "still": 0.65}

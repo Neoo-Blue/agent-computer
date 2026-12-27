@@ -1,0 +1,36 @@
+> {'skill': 'use-this-computer'}
+I'll read the current variables and the real Documents location first.
+> pc system
+> pc py <<'END'
+import winreg, os, ctypes
+k=winreg.OpenKey(winreg.HKEY_CURRENT_USER,"Environment")
+for i in range(winreg.QueryInfoKey(k)[1]):
+    n,v,t=winreg.EnumValue(k,i)
+    print(n,"=",repr(v) if n.upper().startswith("APP_") or n.upper()=="PATH" else "(other)",t)
+s=winreg.OpenKey(winreg.HKEY_CURRENT_USER,r"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders")
+d=winreg.QueryValueEx(s,"Personal")[0]
+print(d)
+for e in os.scandir(d): print(e.name, e.is_dir())
+END
+> pc py <<'END'
+import winreg, os, ctypes
+p=r"C:\Users\runneradmin\Documents\Exports"
+assert os.path.isdir(p)
+k=winreg.OpenKey(winreg.HKEY_CURRENT_USER,"Environment",0,winreg.KEY_READ|winreg.KEY_WRITE)
+winreg.SetValueEx(k,"APP_MODE",0,winreg.REG_SZ,"production")
+winreg.SetValueEx(k,"APP_EXPORT_DIR",0,winreg.REG_SZ,p)
+r=ctypes.c_size_t()
+print("broadcast",ctypes.windll.user32.SendMessageTimeoutW(ctypes.c_void_p(0xffff),0x1A,ctypes.c_void_p(0),ctypes.c_wchar_p("Environment"),2,5000,ctypes.byref(r)))
+for i in range(winreg.QueryInfoKey(k)[1]):
+    n,v,t=winreg.EnumValue(k,i); print(n,"=",repr(v),t)
+END
+Both changes are in your Windows user environment variables, and I read them back to confirm:
+
+| Variable | Value | Status |
+|---|---|---|
+| `APP_MODE` | `production` | changed from `staging` |
+| `APP_EXPORT_DIR` | `C:\Users\runneradmin\Documents\Exports` | new; the folder already exists |
+| `APP_REGION` | `us-west` | unchanged |
+
+Programs and terminals that are already open may still have the old values, so restart any that use these variables.
+{"done": true, "seconds": 11.6, "first": 0.0, "longest": 11.5, "at": 0.0, "still": 1.0}

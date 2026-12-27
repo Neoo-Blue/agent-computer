@@ -1,0 +1,19 @@
+> {'skill': 'use-this-computer'}
+> pc system; pc py <<'E'
+import subprocess
+print(subprocess.run(["powershell","-NoProfile","-Command","Get-Item HKCU:\\Environment | Out-String; [Environment]::GetFolderPath('MyDocuments'); Get-ChildItem ([Environment]::GetFolderPath('MyDocuments')) | select FullName,Mode | fl; reg query HKCU\\Environment"],capture_output=True,text=True))
+E
+> pc py <<'E'
+import subprocess
+print(subprocess.run(["powershell","-NoProfile","-Command",r"[Environment]::SetEnvironmentVariable('APP_MODE','production','User'); [Environment]::SetEnvironmentVariable('APP_EXPORT_DIR','C:\Users\runneradmin\Documents\Exports','User'); reg query HKCU\Environment"],capture_output=True,text=True))
+E
+Both changes are made. I read your user variables back afterwards to check them:
+
+| Variable | Value | Change |
+|---|---|---|
+| `APP_MODE` | `production` | was `staging` |
+| `APP_EXPORT_DIR` | `C:\Users\runneradmin\Documents\Exports` | new; the folder already exists |
+| `APP_REGION` | `us-west` | unchanged |
+
+Programs and terminals that are already open still have the old values, so restart them to pick up the new ones.
+{"done": true, "seconds": 10.1, "first": 0.0, "longest": 10.1, "at": 0.0, "still": 1.0}

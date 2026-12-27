@@ -1,0 +1,50 @@
+> {'skill': 'use-this-computer'}
+> pc py <<'E'
+from PIL import Image
+import numpy as np, os
+from pathlib import Path
+h=Path.home()
+p=h/"Pictures"/"vacation_scan.png"
+im=Image.open(p); print(im.size,im.mode,im.info)
+print(os.listdir(h/"Desktop"))
+a=np.asarray(im.convert("RGB")).astype(int)
+m=(a.min(2)<235)
+print(a[:5,:5].tolist())
+def runs(v):
+    r=[];s=None
+    for i,x in enumerate(list(v)+[False]):
+        if x and s is None:s=i
+        if not x and s is not None:r.append((s,i));s=None
+    return r
+print("cols",runs(m.sum(0)>5)[:40]);print("rows",runs(m.sum(1)>5)[:40])
+show(im)
+E
+> pc py <<'E'
+from PIL import Image, ImageOps
+import numpy as np
+from pathlib import Path
+h=Path.home()
+im=Image.open(h/"Pictures"/"vacation_scan.png")
+a=np.asarray(im.convert("RGB")).astype(int)
+m=(a!=255).any(2)
+out=[]
+for n,x0,x1 in(("lighthouse",0,670),("sailboat",670,1300)):
+    ys,xs=np.where(m[:,x0:x1])
+    b=(int(xs.min())+x0,int(ys.min()),int(xs.max())+x0+1,int(ys.max())+1)
+    f=h/"Desktop"/(n+".png")
+    im.crop(b).save(f)
+    c=Image.open(f); d=np.asarray(c.convert("RGB")).astype(int)
+    print(n,b,c.size,"edge min-of-white share",[float((e==255).all(1).mean()) for e in(d[0],d[-1],d[:,0],d[:,-1])], d[0,0],d[-1,-1])
+    out.append(ImageOps.expand(c,12,"magenta"))
+s=Image.new("RGB",(sum(c.width for c in out),max(c.height for c in out)))
+x=0
+for c in out: s.paste(c,(x,0)); x+=c.width
+show(s)
+E
+Both photos are now separate pictures on your desktop, each cropped exactly to its edges with none of the white page left:
+
+- **`lighthouse.png`**: 520 × 360 pixels
+- **`sailboat.png`**: 470 × 350 pixels
+
+They are at the scan's original resolution, and I didn't change `vacation_scan.png` in Pictures.
+{"done": true, "seconds": 11.1, "first": 0.0, "longest": 11.1, "at": 0.0, "still": 1.0}
