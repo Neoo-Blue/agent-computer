@@ -214,9 +214,11 @@ def click(h, x, y, which='left', count=1, hold=(), calm=False):  # CALM: on some
     seen([(x, y)])
 def lies_open(g, x, y): return hangs_on(under(x, y), g)  # is it this very window that can be seen there, or something that hangs on it? Another window of the same program is not
 ASKS = {'dolphin', 'plasmashell'}  # KDE's file manager and its desktop ask at every drop what is to be done with it, unless a key says so
-def carry(h, a, g, b, which='left', hold=(), secs=.3, along=None):  # takes something at A in the window H and puts it down at B in the window G, the way a hand does it: a small pull that says "I am taking it", the way there, a moment over the place until it is ready, and only then the keys and the button. ALONG: where that place is by now
+def carry(h, a, g, b, which='left', hold=(), secs=.3, along=None, sure=None):  # takes something at A in the window H and puts it down at B in the window G, the way a hand does it: a small pull that says "I am taking it", the way there, a moment over the place until it is ready, and only then the keys and the button. ALONG: where that place is by now. SURE: does the same thing still lie at A? Asked when the hand is there, and before it takes anything
     if not hold and which == 'left' and {getattr(S.win(x), 'app', '').lower() for x in (h, g)} <= ASKS: hold = ('shift',)  # it is moved, as everywhere else
-    front(h); apart(*a); send(move(*a)); here(h, *a); settle(.02, .3); k = [HELD[{'ctrl': 'alt', 'shift': 'cmd'}.get(q, q) if MAC else q] for q in hold]; n = max(10, round(secs / .012)); dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6); looks = lambda: MAC and k and (S.shape() or [0])[0]; free = over = looks(); send(move(*a), button(which, 0)); down = []
+    front(h); apart(*a); send(move(*a)); here(h, *a); settle(.02, .3); k = [HELD[{'ctrl': 'alt', 'shift': 'cmd'}.get(q, q) if MAC else q] for q in hold]; n = max(10, round(secs / .012)); dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6); looks = lambda: MAC and k and (S.shape() or [0])[0]; free = over = looks(); down = []
+    if sure and not sure(): raise Fail('its list has moved in the very moment in which it was to be taken, and something else lies there now', 'MOVED')
+    send(move(*a), button(which, 0))
     def keys_():
         for q in k: send(key(q, 0)); down.append(q)
     try:

@@ -26,14 +26,14 @@ key calculator cmd+c
 '''
 def ended(how=''): return f'''
 open "Activity Monitor"{how}
-type "activity monitor" sleep Search
-click "activity monitor" sleep
+type "activity monitor" vm_stat Search
+click "activity monitor" vm_stat
 click "activity monitor" "View > Quit Process"
 click "activity monitor" "Force Quit"
 '''
-def helper(): gone(); subprocess.Popen(['sleep', '98765']); return ended()
-def of_root(): gone(); time.sleep(6); sh('sudo -n sh -c "sleep 98764 > /dev/null 2>&1 &"'); return ended(' admin')  # what has ended stays in that list for five more seconds
-def gone(): sh('pkill -f "^sleep 9876[5]"; sudo -n pkill -f "^sleep 9876[4]"')
+def helper(): gone(); subprocess.Popen(['vm_stat', '98765'], stdout=subprocess.DEVNULL); return ended()  # it writes a line every 27 hours. No "sleep": the system itself has one of those now and then
+def of_root(): gone(); time.sleep(6); sh('sudo -n sh -c "vm_stat 98764 > /dev/null 2>&1 &"'); return ended(' admin')  # what has ended stays in that list for five more seconds
+def gone(): sh('pkill -f "^vm_stat 9876[5]"; sudo -n pkill -f "^vm_stat 9876[4]"')
 def look(): return 'Auto' if sh('defaults read -g AppleInterfaceStyleSwitchesAutomatically') == '1' else sh('defaults read -g AppleInterfaceStyle') or 'Light'
 def dock(): return sh('defaults read com.apple.dock autohide') == '1'
 def order(): SENT.clear(); return f'''
@@ -92,8 +92,8 @@ type "disk utility" "20 MB" "Size:"
 {save_as('"disk utility"', 'Save As:', 'archive')}wait "disk utility" Done 40
 click "disk utility" Done
 ''', lambda: 'ARCHIVE' in sh('ls /Volumes') and 'archive.dmg' in sh('hdiutil info')),
- 'Activity Monitor': ('Activity Monitor', 'activity-monitor', [('Quit Process', 'cmd+alt+q')], helper, lambda: not sh('pgrep -f "^sleep 9876[5]"')),
- 'Activity Monitor as an administrator (needs: pc admin on)': ('Activity Monitor admin', 'activity-monitor', [('Quit Process', 'cmd+alt+q')], of_root, lambda: not sh('pgrep -f "^sleep 9876[4]"')),
+ 'Activity Monitor': ('Activity Monitor', 'activity-monitor', [('Quit Process', 'cmd+alt+q')], helper, lambda: not sh('pgrep -f "^vm_stat 9876[5]"')),
+ 'Activity Monitor as an administrator (needs: pc admin on)': ('Activity Monitor admin', 'activity-monitor', [('Quit Process', 'cmd+alt+q')], of_root, lambda: not sh('pgrep -f "^vm_stat 9876[4]"')),
 }
 if __name__ == '__main__':
     if sys.platform != 'darwin': sys.exit(print('left out: this is for a Mac'))

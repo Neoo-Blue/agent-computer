@@ -363,6 +363,9 @@ def inside(ref_id, secs=1.0, most=80):  # what lies in a control: the line to ty
     try: r = asked(lambda: _walk([e], h, max(most, 200), time.monotonic() + secs, everything=True, menus=True))
     except Eyes: return []
     return [n for n in r if not n['ref_id'] or n['ref_id'].element != e][:most]
+def file_at(ref_id):  # where the file or folder lies for which an entry of a list stands. None: that is not told. Only the Finder does
+    try: return S.file_of(_find(ref_id)[0]) if hasattr(S, 'file_of') else None
+    except (Eyes, TimeoutError): return None
 def shelf(ref_id, other=None):  # what holds a control: the list of a file. With OTHER the nearest that holds both, whichever of them lies deeper: in the Finder every file lies in a small group of its own, and in GNOME's Files the row over the columns lies beside the list
     (e, h), o = _find(ref_id), other and _find(other)[0]
     try:
