@@ -35,6 +35,13 @@ check('mouse, keys, a sign that lies on no key, and the wheel, down and to the r
 k = K.keeper(); said.clear(); k.lay({'text/plain': b'two words'}); check('what is laid on the clipboard: a new source, its kinds, and that it lies there now', ([(o == k.made, op) for o, op, _ in said][:1], said[1][2][4:14], (said[2][0] == k.dev, struct.unpack('<I', said[2][2])[0] == k.mine)), ([(True, 0)], b'text/plain', (True, True)))
 lines[-1].shutdown(socket.SHUT_RDWR); until(lambda: not K.WAY[0]); check('KWin has cut the line: hands and clipboard get a new one', (K.way() is not w, K.keeper() is not k, K.keeper().w is K.way()), (True, True, True))
 
+# ---- Chrome sleeps until it is asked what only readers ask, and its page comes after its window
+real, calls, w_, none_ = S.page_in, [], types.SimpleNamespace(kind='window', pid=7), [[(':1.9', S.NONE)] * 2]
+S.page_in = lambda e, secs: calls.append(e) or len(calls) > 3; S.awake(w_, 'e', none_, 2); woke = len(calls); S.awake(w_, 'e', [[(':1.9', '/a/1')]], 2); up = len(calls)
+S.page_in = lambda e, secs: calls.append(e); S.awake(w_, 'e', none_, .1); once = len(calls); S.awake(w_, 'e', none_, .1); S.page_in = real; S.NAPS.clear()
+check('what sleeps is looked at until its page is there, what is awake not at all, and what sleeps on is waited for once', (woke, up, once > up, len(calls) == once), (4, 4, True, True))
+check('the question that wakes it is asked with every look at its window', [q[3] for q in S.rouse((':1.9', '/a/1'))], ['GetChildren', 'GetAttributes'])
+
 # ---- X11: a game may take the whole screen past the window manager. Nobody tells its name, nor that it has the keys
 now_ = {n: getattr(S, n) for n in ('ROOT', 'attr', 'prop', 'tree_of', 'spot', 'owner_told', 'alive', 'of_process', 'fixed', 'bell', 'atom_name')}; size_ = list(S.SIZE); S.SIZE[:] = 1280, 800
 GAME, PANE, MENU, TEXT, FRAME_, SHADE = 0x2a00001, 0x600020, 0x3200050, 0x3200001, 0x600010, 0x3400001; kids = [FRAME_, PANE, GAME, MENU]
