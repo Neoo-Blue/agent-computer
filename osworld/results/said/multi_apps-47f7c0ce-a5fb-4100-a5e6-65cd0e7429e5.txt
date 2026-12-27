@@ -1,0 +1,26 @@
+   3.1  click "Pause the playback" => ?
+   3.2  key ctrl+t => window "Go to Time"
+   7.4  click 162,58 => ?
+   8.3  key up x3 => ?
+  12.1  click "Go" => no window "Go to Time", "00:08"
+  12.3  click "Video" => "Take Snapshot"
+  12.9  click "Take Snapshot" => ?
+  14.8  key alt+tab => window "Robotic_Workshop_Infographics.pptx"   <- alt+tab is not pressed: it would close this window or leave it
+  16.6  click 1335,14 => window "Robotic_Workshop_Infographics.pptx"
+  21.8  click 76,241 => "Slide 2 of 20"
+  22.2  click "Insert Image..." => window "Image"
+  25.3  click "/home/user/Pictures" => "vlcsnap-2026-12-27-09h26m05s304.png"
+  25.7  click "vlcsnap-2026-12-27-09h26m05s304.png" => ?
+  26.1  click "Open" => no window "Set Background Image"
+  30.4  key ctrl+s => window "Keep"   <- not there: window "Keep"
+  39.3  done "The frame at 00:08 is now the background of slide 2, and the presentation is saved under its old name, Robotic_Workshop_Infographics.pptx. The picture itself is in your Pictures folder as vlcsnap-2026-12-27-09h26m05s304.png. The dark text on that slide is hard to read in places over the photo; I left it as it was." => file "Robotic_Workshop_Infographics.pptx", "Slide 2 of 20"   <- not there: file "Robotic_Workshop_Infographics.pptx"
+  40.8  click "File" => "Save As..."
+  43.6  click "Save" => ?   <- 2 things are called "Save": 238 button at 70,48, 367 entry at 0,219. Say which: its number, "name"#2, or beside "something"
+  45.9  click 367 => ?
+  51.2  wait 5 => ?
+  51.5  click "File" => "Properties..."
+  52.0  click "Properties..." => window "Properties"
+  53.7  click "General" => "Modified:"
+  55.8  click "Cancel" => no window "Properties of"
+The frame at 00:08 is now the background of slide 2, and the presentation is saved on your Desktop as Robotic_Workshop_Infographics.pptx. The picture itself is in your Pictures folder as vlcsnap-2026-12-27-09h26m05s304.png. The dark text on that slide is hard to read in places over the photo; I left it as it was.
+(56.6 s in all; the first movement after 2.1 s, 21 movements, 2.2 s between two of them in the middle, the longest standstill 11.9 s (thinking); 4 put right, the model was asked 18 times)

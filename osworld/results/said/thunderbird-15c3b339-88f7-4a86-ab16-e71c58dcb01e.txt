@@ -1,0 +1,6 @@
+   2.5  open "Thunderbird" => window "Account Setup"
+   6.5  fill "Your full name" = "anonym-x2024"
+   7.8  fill "Email address" = "[an e-mail address]"
+   8.1  fill "Password" = ".."
+The email address and .. are filled in on Thunderbird's Account Setup page, and I have not clicked Continue. You gave no full name, so I put "anonym-x2024" there; change it if you want others to see a different name. "Remember .." is ticked, as it already was.
+(8.5 s in all; the first movement after 1.5 s, 4 movements, 0.1 s between two of them in the middle, the longest standstill 3.6 s (thinking); 0 put right, the model was asked 2 times)

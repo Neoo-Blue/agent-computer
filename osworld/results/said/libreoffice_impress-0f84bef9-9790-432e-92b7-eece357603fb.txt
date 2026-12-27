@@ -1,0 +1,11 @@
+   5.3  key alt+F12 => window "Options"
+   5.7  click "LibreOffice Impress" => ?
+   6.0  key right => ?
+   9.0  click "General"#2 => "Presenter Console"
+   9.0  set "Enable Presenter Console" off
+   9.4  click "OK" => no window "Options"
+   9.6  key alt+F12 => window "Options"
+  10.9  click "General"#2 => "Enable Presenter Console" off   <- there is no "General"#2 in the window in front
+  12.1  click "Cancel" => no window "Options"
+The Presenter Console (the screen with the current and next slide) is now switched off. When you start a slide show, Impress will only use one monitor for the presentation, and the other stays free for other things. I did not start a slide show to test it. You can turn it back on under Tools > Options > LibreOffice Impress > General > Enable Presenter Console. If the presentation opens on the wrong monitor, change it under Slide Show > Slide Show Settings.
+(12.2 s in all; the first movement after 5.2 s, 8 movements, 0.3 s between two of them in the middle, the longest standstill 5.2 s (thinking); 1 put right, the model was asked 3 times)

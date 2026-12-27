@@ -1,0 +1,6 @@
+   4.0  click "Colors" => "Saturation..."
+   4.3  click "Saturation..." => window "Saturation"
+   4.8  fill "Scale" = "1.4" tab
+   5.2  click "OK" => no window "Saturation"
+Your photo's colors are more vibrant now: I raised the saturation to 1.4 times the original in GIMP. The change is in the open image only and has not been saved, so your original file is untouched. To keep it, use File > Export As; to go back, press Ctrl+Z.
+(6.8 s in all; the first movement after 3.8 s, 4 movements, 0.3 s between two of them in the middle, the longest standstill 3.8 s (thinking); 0 put right, the model was asked 2 times)

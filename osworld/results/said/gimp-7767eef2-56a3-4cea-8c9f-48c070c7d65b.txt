@@ -1,0 +1,11 @@
+   2.2  click "Edit" => "Preferences"
+   7.0  click "Preferences" => window "Preferences"
+   7.6  click "Theme" => "Select Theme"
+   8.6  click "Light" => ?
+  10.3  click "OK" => no window "Preferences"
+  15.6  click "Edit" => "Preferences"
+  16.8  click "Preferences" => window "Preferences"
+  18.3  click "Theme" => "Select Theme"
+  20.3  click "OK" => no window "Preferences"
+GIMP's theme is now set to Light. The change was applied right away and saved in the preferences.
+(20.3 s in all; the first movement after 1.9 s, 9 movements, 2.0 s between two of them in the middle, the longest standstill 4.3 s (finding); 0 put right, the model was asked 3 times)

@@ -1,0 +1,12 @@
+  16.1  click "Format" => "Page Style..."
+  17.2  click "Page Style..." => window "Page Style"
+  17.8  click "Sheet" => "Scaling mode"
+  20.0  pick "Scaling mode:" = "Fit print range(s) to width/height"
+  22.4  click "OK" => no window "Page Style"
+  28.2  click "Export Directly as PDF" => window "Export"
+  28.9  key ctrl+a => ?
+  30.0  type "~/Resize_Cells_Fit_Page.pdf" enter
+  30.8  wait => no window "Export", file "~/Resize_Cells_Fit_Page.pdf"
+  31.5  open "~/Resize_Cells_Fit_Page.pdf" => window "Resize_Cells_Fit_Page.pdf"
+The spreadsheet now fits onto one page, and the PDF is in your home directory as Resize_Cells_Fit_Page.pdf. I opened it to check: it has 1 page, with both days' tables side by side. I did this with the page setting that scales the sheet to 1 page wide and 1 page high, so the column widths and row heights themselves are unchanged. That setting is not saved in the spreadsheet yet: press Ctrl+S in Calc if you want to keep it. Your password was not needed.
+(34.4 s in all; the first movement after 13.3 s, 9 movements, 0.7 s between two of them in the middle, the longest standstill 13.3 s (thinking); 0 put right, the model was asked 3 times)

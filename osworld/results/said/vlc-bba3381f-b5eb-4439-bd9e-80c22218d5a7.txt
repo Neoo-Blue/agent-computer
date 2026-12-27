@@ -1,0 +1,9 @@
+   7.1  key ctrl+n => window "Open Media"   <- not there: window "Open Media"
+   8.7  open "vlc" => window "VLC media player"
+   8.7  key ctrl+n => window "Open Media"
+   9.2  type "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8"
+   9.3  key enter => no window "Open Media"
+  10.4  wait 5 => ?
+  28.7  wait 8 => no "00:00"   <- not there: no "00:00"
+The video is now streaming in VLC media player. It is 10 minutes long. VLC's volume is at 0%, so turn it up at the bottom right if you want sound.
+(31.6 s in all; the first movement after 0.5 s, 6 movements, 0.5 s between two of them in the middle, the longest standstill 22.4 s; 2 put right, the model was asked 4 times)

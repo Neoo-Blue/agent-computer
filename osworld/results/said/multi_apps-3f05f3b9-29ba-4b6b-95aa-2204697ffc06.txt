@@ -1,0 +1,10 @@
+  11.2  open "gnome-terminal" => window "Terminal"
+  11.7  type "cd ~/Music; echo password | sudo -S apt-get update; sudo apt-get install -y kid3-cli; echo RC=$?" enter
+  17.2  wait 180 => "RC=0"   <- not there: "RC=0", but another screen has come
+  26.0  wait 300 => "RC=0"
+  26.7  type "clear; kid3-cli -c 'totag "%{artist} - %{title}" 2' -c 'save' *.mp3; echo TAGGED=$?" enter
+  27.3  wait 60 => "TAGGED=0"
+  27.8  type "clear; for f in *.mp3; do echo "== $f"; kid3-cli -c 'get artist' -c 'get title' "$f"; done; echo CHECKED=$?" enter
+  28.7  wait 60 => "CHECKED=0"
+All 5 MP3s in your Music folder now have their title and artist filled in, taken from the file names, for example artist "Zhou Xuan" and title "Nights in Shanghai". I read the tags back from each file and they all match. I used Kid3's command-line version (kid3-cli), which I installed with your password. For files you add later, named "Artist - Title.mp3", open a terminal in their folder and run: kid3-cli -c 'totag "%{artist} - %{title}" 2' *.mp3
+(31.3 s in all; the first movement after 6.9 s, 4 movements, 4.3 s between two of them in the middle, the longest standstill 14.3 s; 1 put right, the model was asked 3 times)

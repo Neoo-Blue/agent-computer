@@ -1,0 +1,9 @@
+   8.7  drag "B2" -> "F5" => "B2:F5"
+   9.5  key ctrl+c => ?
+  10.2  click "B8" => "B8"
+  10.3  key ctrl+shift+v => window "Paste Special"
+  10.4  set "Transpose" on
+  11.2  click "OK" => no window "Paste Special", "B8" = "Student", "C8" = "Class", "D8" = "Subject", "E8" = "Marks", "B12" = "Elijah", "E12" = "30"
+  11.6  key Escape => ?
+The table in B2:F5 is now transposed at B8, filling B8:E12. The original table is unchanged. I have not saved the file yet.
+(11.9 s in all; the first movement after 7.5 s, 7 movements, 0.5 s between two of them in the middle, the longest standstill 7.5 s (thinking); 0 put right, the model was asked 1 times)

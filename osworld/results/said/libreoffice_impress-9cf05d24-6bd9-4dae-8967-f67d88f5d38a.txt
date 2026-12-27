@@ -1,0 +1,8 @@
+   5.6  click 7 => "Slide Properties..."
+   6.1  click "Slide Properties..." => window "Slide Properties"
+   6.2  click "Background" => "Color"
+   6.4  click "Color" => "Hex"
+   6.9  fill "Hex" = "00A933" tab
+   7.6  click "OK" => no window "Slide Properties", "Slide 1 of 2"
+Slide 1 is open and now has a green background; slide 2 is unchanged. I have not saved the file yet, so press Ctrl+S if you want to keep the change.
+(9.1 s in all; the first movement after 5.4 s, 6 movements, 0.2 s between two of them in the middle, the longest standstill 5.4 s (thinking); 0 put right, the model was asked 2 times)

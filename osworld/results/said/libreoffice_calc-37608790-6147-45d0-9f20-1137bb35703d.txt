@@ -1,0 +1,28 @@
+   7.1  click "B2" => "B2"
+   8.4  type "Benedict" tab "Cucumberbach" tab "Manager" enter
+   9.4  type "Blake" tab "Dreary" tab "CEO" enter
+  10.5  type "Bey" tab "Twice" tab "Director" enter
+  11.6  type "Arnold" tab "Shawarma" tab "CFO" enter
+  12.7  type "Clint" tab "Eastwood" tab "Chairman" enter
+  13.8  type "Olivia" tab "Calme" tab "President" enter
+  15.0  type "Parah" tab "Salin" tab "Accountant" enter
+  16.0  type "Elijah" tab "Plastic" tab "Supervisor" enter
+  17.1  type "Tom" tab "Softy" tab "Trainer" enter
+  18.3  type "John" tab "Badman" tab "Auditor" enter
+  19.3  type "Kanye" tab "East" tab "CTO" enter
+  20.5  type "Reese" tab "Withoutaspoon" tab "Analyst" enter
+  21.7  type "Swan" tab "Ronson" tab "Researcher" enter
+  22.9  type "Jonah" tab "Mountain" tab "Founder" enter
+  24.2  type "Jeff" tab "Tunnels" tab "Promoter" enter
+  25.5  type "Keira" tab "Daily" tab "Legal" enter
+  26.6  type "Morgan" tab "Prisoner" tab "Assistant" enter
+  27.9  type "Emma" tab "Stoned" tab "Consultant" enter
+  29.2  type "Leonardo" tab "Dihatric" tab "Copywriter" enter
+  30.5  type "Tom" tab "Drive" tab "Receptionist" enter
+  34.4  type "Selena" tab "Stopmez" tab "Clerk" enter
+  37.2  click "C12" => "C12"
+  37.9  type "East" delete enter
+  42.5  key ctrl+s => window "Keep"   <- not there: window "Keep"
+  44.0  wait => file "Employee_Roles_and_Ranks.xlsx"
+I split all 21 employees (rows 2 to 22) into First Name, Last Name and Rank, and saved the result in Employee_Roles_and_Ranks.xlsx. The original data in column A is unchanged.
+(45.0 s in all; the first movement after 6.7 s, 25 movements, 0.3 s between two of them in the middle, the longest standstill 6.7 s (thinking); 1 put right, the model was asked 5 times)

@@ -1,0 +1,5 @@
+   2.0  click "Bills" => "Bills", "Amazon Web Services"
+   3.3  click "Amazon Web Services" => ?
+   5.2  click "Billing & Cost Management Page" => window "Google Chrome"
+The first link in the Amazon Web Services invoice email ("Billing & Cost Management Page") is now open in a new Chrome tab. It led to the Amazon.com home page, not to an AWS billing page. Your Apple and Google Scholar tabs are still open.
+(19.2 s in all; the first movement after 1.5 s, 3 movements, 1.7 s between two of them in the middle, the longest standstill 14.2 s (thinking); 0 put right, the model was asked 5 times)

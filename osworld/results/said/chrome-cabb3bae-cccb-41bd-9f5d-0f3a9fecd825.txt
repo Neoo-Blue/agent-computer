@@ -1,0 +1,20 @@
+   3.8  key ctrl+t => window "New Tab"
+   7.6  fill "Address and search bar" = "https://www.target.com/s?searchTerm=spider-man+toys+for+kids&sortBy=PriceLow" enter   <- typed, but it did not arrive as it was. Near the end it now reads "...https://www."
+  10.7  open "https://www.target.com/s?searchTerm=spider-man+toys+for+kids&sortBy=PriceLow" => window "Target"
+  24.3  wait 30 => "results"
+  30.2  click "Character" => "Spider-Man"
+  38.3  click 311,85 => no "Show notifications"
+  39.6  click "filter by Spider-Man, unselected" => ?
+  48.2  click "Apply" => no "Search Character"
+  51.0  wait 20 => "results"
+  55.3  click "Filters Menu. 1 applied" => ?
+  60.8  click "Category" => ?
+  63.5  scroll down 5 in 1240,500 => ?
+  66.4  click 1240,520 => ?
+  69.1  click "Toys & Games" => ?
+The Spider-Man toys are open in Chrome, sorted by lowest price, but on Target: Kohl's, which was open in your browser, refused access ("Access Denied"). I filtered to the character Spider-Man and to Toys & Games, which leaves 17 results. The cheapest are:
+- Ty Beanie Baby Spiderman Stuffed Animal, $7.99 (only 4 left at Bedford Park)
+- Disney Spider-Man Mini Kids' Cuddleez Plush, $9.99
+- Monster Jam Spider-Man Truck, 1:64 scale, $16.99 (on sale, regularly $19.99)
+Target's filter isn't perfect: the fourth result is a Wonder Woman helicopter. Nothing was added to the cart.
+(77.8 s in all; the first movement after 3.7 s, 12 movements, 5.2 s between two of them in the middle, the longest standstill 17.9 s; 1 put right, the model was asked 12 times)

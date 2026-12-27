@@ -1,0 +1,39 @@
+  14.4  key ctrl+p => "Destination"
+  14.5  pick "Destination" = "Save as PDF"
+  18.0  click "Save" => window "Save"   <- not there: window "Save"
+  25.2  click "/home/user/Documents" => "Blog"   <- not there: "Blog"
+  27.4  click "Create Folder" => "Folder Name"
+  29.3  type "Blog" enter => ?
+  31.4  fill "Name" = "Thinking about High-Quality Human Data.pdf"
+  32.1  click "Save" => no window "All Files"
+  32.1  wait 60 => file "/home/user/Documents/Blog/Thinking about High-Quality Human Data.pdf"
+  32.4  click "LLM Powered Autonomous Agents | Lil'Log" => window "LLM Powered Autonomous Agents"
+  33.9  key ctrl+p => "Destination"
+  34.3  pick "Destination" = "Save as PDF"
+  37.6  click "Save" => window "All Files"
+  39.6  click "/home/user/Documents" => "Blog"
+  40.6  double "Blog" => "Blog"
+  40.8  fill "Name" = "LLM Powered Autonomous Agents.pdf"
+  41.0  click "Save" => no window "All Files"   <- that control is gone, look again
+  50.6  wait 60 => file "/home/user/Documents/Blog/LLM Powered Autonomous Agents.pdf"   <- not there: file "/home/user/Documents/Blog/LLM Powered Autonomous Agents.pdf" (nothing has moved for 8 s. If it may need longer, wait again)
+  53.0  click "Save" => window "All Files"
+  54.0  click "/home/user/Documents" => "Blog"
+  56.4  double "Blog" => "Thinking about High-Quality Human Data.pdf"
+  56.5  fill "Name" = "LLM Powered Autonomous Agents.pdf"
+  64.1  click 500,250 => "Name" = "LLM Powered Autonomous Agents.pdf"   <- not there: "Name" = "LLM Powered Autonomous Agents.pdf"
+  67.8  fill "Name" = "LLM Powered Autonomous Agents.pdf" enter
+  70.8  wait => no window "All Files"   <- not there: no window "All Files"
+  73.4  click "Cancel" => window "All Files"   <- that control is gone, look again
+  75.2  click 106 => ?
+  75.5  key ctrl+a => ?
+  75.7  type "LLM Powered Autonomous Agents.pdf"
+  79.8  click "Save" => no window "All Files"
+  79.8  wait 60 => file "/home/user/Documents/Blog/LLM Powered Autonomous Agents.pdf"
+  79.9  open "file:///home/user/Documents/Blog/Thinking about High-Quality Human Data.pdf" => window "Thinking about High-Quality Human Data"   <- no program called "file:///home/user/Documents/Blog/Thinking about High-Quality Human Data.pdf" here. Names that come near: none
+  81.8  key ctrl+t => window "New Tab"
+  83.9  type "file:///home/user/Documents/Blog/Thinking%20about%20High-Quality%20Human%20Data.pdf" enter   <- "New Tab - Google Chrome" does not answer right now
+  88.0  fill "Address and search bar" = "file:///home/user/Documents/Blog/Thinking%20about%20High-Quality%20Human%20Data.pdf" enter
+  94.5  wait 20 => "PDF document"
+ 100.7  key ctrl+w => no "Page number"
+Both open blog articles are saved as PDFs in /home/user/Documents/Blog: "Thinking about High-Quality Human Data.pdf" and "LLM Powered Autonomous Agents.pdf". The Blog folder did not exist yet, so I created it.
+(100.7 s in all; the first movement after 7.1 s, 32 movements, 1.6 s between two of them in the middle, the longest standstill 11.7 s; 9 put right, the model was asked 14 times)

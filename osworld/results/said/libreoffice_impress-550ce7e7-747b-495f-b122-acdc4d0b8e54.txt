@@ -1,0 +1,17 @@
+   8.0  double 500,383 => ?
+   8.8  key Home => ?
+   9.2  key shift+Down => ?
+   9.7  key shift+End => ?
+  10.2  click "Format" => "Text"
+  17.7  click "Text" => "Strikethrough"
+  18.5  click "Strikethrough" => change
+  27.1  key ctrl+s => window "Keep Current Format"   <- not there: window "Keep Current Format"
+  31.7  wait 3 => ?
+  36.5  done "On slide 5, I struck through the first two bulleted items, \"Providing another perspective for the clubs and organizations.\" and \"Advocating for student Budget Requests.\", and saved the presentation as .pptx. I counted the bullets as your to-do lines, so the heading \"Finance Meetings:\" is not struck through." => "Strikethrough" on, file "New_Club_Spring_2018_Training.pptx"   <- not there: file "New_Club_Spring_2018_Training.pptx"
+  38.4  key Escape => ?
+  39.0  click "File" => "Save As..."
+  41.5  click "Save" => ?   <- 2 things are called "Save": 99 button at 70,48, 193 entry at 0,219. Say which: its number, "name"#2, or beside "something"
+  43.6  click 193 => ?
+  44.4  wait 3 => ?
+On slide 5, I struck through the first two bulleted items, "Providing another perspective for the clubs and organizations." and "Advocating for student Budget Requests.", and saved the presentation in its .pptx format. I counted the bullets as your to-do lines, so the heading "Finance Meetings:" is not struck through.
+(47.6 s in all; the first movement after 7.0 s, 11 movements, 1.5 s between two of them in the middle, the longest standstill 17.1 s (checking); 3 put right, the model was asked 9 times)

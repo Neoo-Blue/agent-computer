@@ -1,0 +1,16 @@
+  12.8  click "Sheet" => "Insert Sheet at End..."
+  17.5  click "Insert Sheet at End..." => window "Append Sheet"
+  17.6  fill "Name" = "Sheet2"
+  21.0  click "OK" => no window "Append Sheet", "Sheet 2 of 2"
+  21.3  key ctrl+Home => ?
+  23.6  type "Month" tab "Total" enter
+  26.0  type "Jan" tab "=SUM(Sheet1.B2:B11)" enter
+  28.4  type "Feb" tab "=SUM(Sheet1.C2:C11)" enter
+  30.9  type "Mar" tab "=SUM(Sheet1.D2:D11)" enter
+  33.5  type "Apr" tab "=SUM(Sheet1.E2:E11)" enter
+  36.1  type "May" tab "=SUM(Sheet1.F2:F11)" enter
+  38.6  type "Jun" tab "=SUM(Sheet1.G2:G11)" enter
+  40.5  key ctrl+Home => "Month", "Total", "4852", "4243"
+  41.9  key ctrl+s => ?
+The new sheet "Sheet2" now has a table with the headers Month and Total: Jan 4852, Feb 4587, Mar 3943, Apr 3857, May 4677, Jun 4243. The totals are formulas that add up the sales in Sheet1, so they follow if you change those numbers. I also saved SalesRep.xlsx.
+(46.0 s in all; the first movement after 12.4 s, 14 movements, 1.6 s between two of them in the middle, the longest standstill 12.4 s (thinking); 0 put right, the model was asked 4 times)

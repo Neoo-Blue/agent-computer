@@ -1,0 +1,11 @@
+   3.1  open "~/Desktop" => ?
+   5.6  open "~/Desktop/Course Timetable.xlsx" => window "Course Timetable"
+   9.5  click "D5" => ?
+  10.5  type "Lec 2 (12:00-14:00)" enter
+  12.2  key ctrl+s => window "Keep"   <- not there: window "Keep"
+  17.3  click "B2" => ?
+  17.7  click "Clone" => ?
+  18.2  click "D5" => ?
+  18.4  key ctrl+s => file "~/Desktop/Course Timetable.xlsx"
+I added the Wednesday lecture to Course Timetable.xlsx on your Desktop and saved it. It reads "Lec 2 (12:00-14:00)" and has the same yellow formatting as Lec 1. I chose the name "Lec 2" to follow on from Lec 1, so change it if the lecture is called something else.
+(21.1 s in all; the first movement after 2.4 s, 9 movements, 0.4 s between two of them in the middle, the longest standstill 6.5 s (thinking); 1 put right, the model was asked 6 times)

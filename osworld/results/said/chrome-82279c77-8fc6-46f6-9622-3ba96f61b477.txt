@@ -1,0 +1,31 @@
+   4.1  open "https://www.autotrader.com/cars-for-sale/all-cars/electric/new-york-ny?zip=10001&searchRadius=50&maxPrice=50000" => ?
+   7.1  open "https://www.edmunds.com/inventory/srp.html?fueltype=electric&inventorytype=used%2Cnew%2Ccpo&price=0-50000&radius=50&zip=10001" => ?
+  10.3  open "https://www.truecar.com/used-cars-for-sale/listings/fuel-type-electric/price-below-50000/location-new-york-ny/?searchRadius=50" => ?
+  20.5  click "Features" => ?
+  26.2  click "Features" => no "Android Auto"
+  26.8  set "Include non-local listings" off   <- 2 things are called "Include non-local listings": 69 text at 76,76, 71 text at 98,77. Say which: its number, "name"#2, or beside "something"
+  28.5  set 139 off
+  28.8  scroll "Fuel type" => "Fuel type"
+  34.8  click "Fuel type" => "Electric"
+  37.3  fill "ZIP Code" = "10001" enter
+  37.5  wait => "ZIP Code" = "10001"
+  41.5  scroll "Fuel type" => "Fuel type"
+  43.2  click 205 => ?
+  45.4  click 84,664 => ?
+  47.3  wait => "Electric"
+  53.4  wait => no "2024 Porsche Macan"   <- not there: no "2024 Porsche Macan"
+  56.9  set 311 on
+  60.4  wait => no "2024 Porsche Macan"
+I found 826 used electric cars at $50,000 or less within 50 miles of 10001 on TrueCar. The filtered list is open in Chrome. Cars.com, Autotrader and Edmunds all refused access from this computer, so I used TrueCar instead. The search covers used and certified pre-owned (CPO) cars only, not new ones.
+A selection from the first of 28 pages (advertised prices):
+- 2023 Volkswagen ID.4 S: $16,306, 56,717 mi, CPO, St. James NY (44 mi away)
+- 2021 Ford Mustang Mach-E Premium AWD: $19,658, 81,142 mi, Blauvelt NY (22 mi)
+- 2024 Toyota bZ4X XLE AWD: $22,173, 17,151 mi, Great Neck NY (14 mi)
+- 2023 Volvo XC40 Recharge Ultimate: $25,470, 42,662 mi, CPO, Brooklyn NY (6.7 mi)
+- 2024 BMW i4 xDrive40: $30,170, 59,916 mi, CPO, Huntington Station NY (33 mi)
+- 2025 Chevrolet Equinox EV LT2: $32,479, 6,020 mi, 319 mi range, Englewood NJ (9 mi)
+- 2022 Mercedes-Benz EQS 450+: $33,565, 34,673 mi, 350 mi range, Commack NY (39 mi)
+- 2024 Kia EV9 GT-Line AWD: $38,278, 8,281 mi, Riverdale NJ (23 mi)
+- 2026 Volvo EX30 Twin Motor Ultra: $38,955, 392 mi, CPO, New York NY (0.8 mi)
+- 2026 Lexus ES 500e Premium AWD: $44,173, 2,214 mi, Great Neck NY (14 mi)
+(66.1 s in all; the first movement after 2.5 s, 12 movements, 3.4 s between two of them in the middle, the longest standstill 11.2 s (thinking); 2 put right, the model was asked 13 times)

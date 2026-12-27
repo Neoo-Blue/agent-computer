@@ -1,0 +1,8 @@
+   4.9  key alt+e => "Account Settings"
+   5.6  click "Account Settings" => window "Account Settings", "Signature text"   <- 2 things are called "Account Settings": 53 button at 1268,95, 13 entry at 67,347. Say which: its number, "name"#2, or beside "something"
+  10.8  click 13 => window "Account Settings", "Signature text"
+  11.4  click "[an e-mail address]" => "Signature text"   <- 2 things are called "[an e-mail address]": 88 tab at 36,64, 38 item at 34,120. Say which: its number, "name"#2, or beside "something"
+  13.6  click 121 => ?
+  15.4  type "Anonym" enter "XYZ Lab" tab
+The plain text signature for [an e-mail address] is set up in Thunderbird: “Anonym” on the first line and “XYZ Lab” on the second.
+(16.8 s in all; the first movement after 0.3 s, 5 movements, 3.2 s between two of them in the middle, the longest standstill 6.4 s (checking); 2 put right, the model was asked 4 times)

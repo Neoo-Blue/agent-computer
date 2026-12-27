@@ -1,0 +1,4 @@
+   2.0  type "printf '1\n2\n3\n' | sed 's|$|<br/>|' > output.txt; cat output.txt" enter
+   2.2  wait => "3<br/>"
+Each line now ends in <br/>, and the result is saved in output.txt in your home folder: 1<br/>, 2<br/>, 3<br/>, one per line.
+(2.4 s in all; the first movement after 1.6 s, 1 movements, - between two of them in the middle, the longest standstill 1.6 s (thinking); 0 put right, the model was asked 1 times)

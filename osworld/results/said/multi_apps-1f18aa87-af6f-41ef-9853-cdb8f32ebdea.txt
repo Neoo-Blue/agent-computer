@@ -1,0 +1,30 @@
+   1.2  open "Grammar test" => window "Grammar test"   <- no program called "Grammar test" here. Names that come near: Characters, Software & Updates, Printers
+   3.5  open "Files" => window "Home"
+   5.0  double "Desktop"#1 => window "Desktop"
+   6.7  click "Home"#1 => window "Home"
+   7.7  key ctrl+f => ?
+   8.1  type "grammar"
+   9.1  wait => "Grammar test"
+  13.4  open "/home/user/Desktop/Grammar test/Grammer test 1.docx" => window "Grammer test 1"
+  18.2  key ctrl+End => ?
+  21.0  open "/home/user/Desktop/Answer.docx" => window "Answer"
+  25.5  open "/home/user/Desktop/Grammar test/Grammer test 2.docx" => window "Grammer test 2"
+  28.1  key Page_Down => ?
+  29.8  key Page_Down => ?
+  31.8  scroll up 3 => ?
+  34.7  wait => ?
+  37.1  open "/home/user/Desktop/Grammar test/Grammer test 3.docx" => window "Grammer test 3"
+  39.6  key Page_Down => ?
+  40.7  wait => ?
+  43.2  scroll down 3 => ?
+  46.1  wait => ?
+  50.2  open "/home/user/Desktop/Answer.docx" => window "Answer"
+  50.8  key ctrl+End => ?
+  51.2  type enter "aaaaa"
+  55.3  click "Grammar test 2:" => ?   <- there is no "Grammar test 2:" in the window in front
+  57.6  click 480,257 => ?
+  58.0  key End => ?
+  58.5  type enter "baaad"
+  62.7  key ctrl+s => window "Keep"   <- not there: window "Keep"
+I've added the multiple-choice answers for the other two tests to Answer.docx on your Desktop, in the same format as Test 1, and saved it. Grammar test 2 is baaad and Grammar test 3 is aaaaa. As with Test 1, only Part 1 (questions 1–5) is covered, not the fill-in-the-blank, correction or essay parts.
+(65.7 s in all; the first movement after 1.2 s, 23 movements, 2.2 s between two of them in the middle, the longest standstill 7.1 s (thinking); 3 put right, the model was asked 20 times)

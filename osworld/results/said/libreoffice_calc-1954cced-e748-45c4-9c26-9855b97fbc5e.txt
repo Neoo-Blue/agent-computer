@@ -1,0 +1,16 @@
+   9.9  click "A1" => "Invoice No."
+  10.6  click "Pivot Table" => window "Select Source"
+  11.4  key enter => window "Pivot Table Layout"
+  13.2  drag 508,81 -> 108,250 => change
+  13.5  drag 508,81 -> 334,250 => "Sum - Invoice No."
+  13.9  double 334,210 => window "Data Field"
+  14.3  click "Count" => ?
+  16.0  click "OK" => window "Pivot Table Layout", "Count - Invoice No."
+  17.0  click "Source and Destination" => "New sheet"
+  27.7  click "OK" => no window "Pivot Table Layout", "Total Result"
+  30.6  click "Sheet" => "Rename Sheet..."
+  31.2  click "Rename Sheet..." => window "Rename Sheet"
+  31.8  key ctrl+a => ?
+  31.9  type "Sheet2" enter
+The pivot table is in the new sheet Sheet2 and counts how often each Invoice No. appears: 10500: 1, 10501: 4, 10502: 2, 10503: 4, 10504: 2, 10505: 5, 18 in total. I have not saved the file yet; press Ctrl+S if you want to keep the change.
+(35.4 s in all; the first movement after 7.2 s, 14 movements, 1.1 s between two of them in the middle, the longest standstill 7.7 s (checking); 0 put right, the model was asked 7 times)

@@ -1,0 +1,15 @@
+  16.1  key ctrl+home => "Name Box" = "A1"   <- not there: "Name Box" = "A1"
+  17.7  key ctrl+shift+end => ?
+  20.1  key shift+up => ?
+  21.0  key ctrl+c => ?
+  21.7  open "LibreOffice Writer" => window "Untitled 1"
+  22.8  key ctrl+shift+v => window "Paste Special"
+  24.1  click "Rich text formatting (RTF)" => ?   <- there is no "Rich text formatting (RTF)" in the window in front
+  26.4  click "HyperText Markup Language (HTML)" => ?
+  26.9  click "OK" => no window "Paste Special", "MCC 150072"
+  30.3  key ctrl+shift+s => window "Save"
+  30.8  key ctrl+a => ?
+  31.4  type "/home/user/Desktop/price.docx" enter
+  34.8  wait => window "Keep"   <- not there: window "Keep"
+The price list from the current sheet (A1:E15) is now a Writer table, saved as price.docx on your desktop. The fonts, grey row shading, borders and number formats came across. One small difference: the $ sign now sits right next to the amount instead of at the left edge of the cell.
+(37.0 s in all; the first movement after 4.9 s, 11 movements, 0.8 s between two of them in the middle, the longest standstill 12.4 s (checking); 3 put right, the model was asked 6 times)

@@ -1,0 +1,25 @@
+   1.6  open "chrome://extensions" => "Developer mode"   <- no program called "chrome://extensions" here. Names that come near: Screenshot
+   4.5  fill "Address and search bar" = "chrome://extensions" enter
+   5.5  wait => "Developer mode"
+   6.1  set "Developer mode" on
+   6.6  click "Load unpacked" => window "Select"
+   9.7  click 72,147 => change
+  12.6  click "Cancel" => no window "Select the extension directory"
+  13.1  open "Terminal" => window "user"
+  14.9  type "mkdir ~/Desktop/helloExtension && unzip ~/Desktop/helloExtension.zip -d ~/Desktop/helloExtension; find ~/Desktop/helloExtension; find ~/Desktop/helloExtension -name manifest.json -exec cat {} +" enter   <- "user@user-virtual-machine: ~" does not answer right now
+  20.5  open "Terminal" => window "user@user-virtual-machine"   <- "user@user-virtual-machine: ~" does not answer right now
+  23.2  wait 15 => window "user@user-virtual-machine"
+  23.2  key alt+tab => window "user@user-virtual-machine"   <- alt+tab is not pressed: it would close this window or leave it
+  26.1  key ctrl+u => no "anifest"
+  26.5  type "mkdir ~/Desktop/helloExtension"
+  29.0  type " && unzip ~/Desktop/helloExtension.zip -d ~/Desktop/helloExtension" enter
+  29.4  wait 20 => "inflating"
+  29.9  type "find ~/Desktop/helloExtension -name manifest.json" enter
+  30.2  wait => ?
+  32.6  click "Close" => window "Extensions"
+  33.4  click "Load unpacked" => window "Select the extension directory"
+  34.3  key ctrl+l => ?
+  34.7  type "/home/user/Desktop/helloExtension/helloExtension"
+  36.7  click "Select" => no window "Select the extension directory", "Remove"
+Your extension "Hello Extensions" 1.0 is installed and enabled in Chrome. It was a zip file, so I unpacked it to /home/user/Desktop/helloExtension/helloExtension and loaded it from there with Developer mode switched on. Please keep that folder: Chrome runs the extension from it. The sudo password was not needed.
+(39.3 s in all; the first movement after 1.6 s, 19 movements, 1.5 s between two of them in the middle, the longest standstill 5.9 s (thinking); 4 put right, the model was asked 12 times)

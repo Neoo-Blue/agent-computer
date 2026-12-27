@@ -1,0 +1,14 @@
+   2.9  key ctrl+i => window "Media Information"
+   6.9  click "Close" => no window "Current Media Information"
+   7.4  open "gnome-terminal" => window "Terminal"
+   9.2  type "cd /home/user/Desktop && V='Baby Justin Bieber'" enter   <- "user@user-virtual-machine: ~" does not answer right now
+  10.9  wait 10 => "user@user-virtual-machine:~$"
+  12.4  type "cd /home/user/Desktop && V='Baby Justin Bieber'" enter
+  17.1  type "ffmpeg -n -i \"$V.mp4\" -vn -c:a libmp3lame -q:a 2 \"$V.mp3\" || cvlc --no-repeat --no-loop \"$V.mp4\" --sout \"#transcode{vcodec=none,acodec=mp3,ab=192,channels=2,samplerate=44100}:std{access=file,mux=dummy,dst='$V.mp3'}\" vlc://quit; clear; ls -l *.mp3; file *.mp3; echo READY$((40+2))" enter   <- "user@user-virtual-machine: ~/Desktop" does not answer right now
+  22.5  key Home => ?
+  23.3  type "V='Baby Justin Bieber'; "
+  23.6  key End => ?
+  24.2  key Enter => ?
+  30.5  wait 180 => "READY42"
+The song from the video is now an MP3 on your desktop, named "Baby Justin Bieber.mp3" (about 5 MB, stereo). I checked that it is a valid MP3 file, but I haven't listened to it. The original video is unchanged. VLC's volume is at 0%, so turn it up if you play the song there.
+(33.2 s in all; the first movement after 2.6 s, 10 movements, 0.4 s between two of them in the middle, the longest standstill 9.7 s (thinking); 2 put right, the model was asked 7 times)

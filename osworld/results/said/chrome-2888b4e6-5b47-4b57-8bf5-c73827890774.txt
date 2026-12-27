@@ -1,0 +1,38 @@
+  13.8  click "Reload" => no "You don’t have access to this page"
+  19.4  click "Men" => window "Men", no "You don’t have access to this page"
+  32.8  fill "search input" = "men's short sleeve shirts" enter => window "short sleeve shirts", no "You don’t have access to this page"
+  35.4  click "Filter" => ?
+  37.9  click "See more filters" => ?
+  38.4  click "Sleeve Length" => "Short Sleeve"
+  41.1  click 1067,464 => ?
+  43.1  wait => "Sleeve Length"
+  44.0  click "Sleeve Length" => ?
+  44.9  click "Size" => ?
+  47.2  click 1164,601 => no "View 24,900 items"
+  48.2  click "Size" => no "Size Type"   <- no window is open
+  52.3  wait => window "Macy's"   <- not there: window "Macy's"
+  55.4  open "Google Chrome" => window "Google Chrome"
+  56.4  key ctrl+l => ?
+  57.8  type "https://www.macys.com/shop/featured/men's-short-sleeve-shirts?ss=true" enter
+  64.4  wait 30 => window "Short Sleeve Shirts", "Filter"
+  69.7  click "Filter" => "See more filters"
+  73.6  click "See more filters" => "Fabric"
+  74.2  scroll down 20 in 1200,500 => ?
+  76.8  click "Discount Range" => ?
+  77.4  scroll down 20 in 1200,500 => ?
+  82.1  click 1067,559 => no "View 27,231 items"
+  83.0  click "Gender" => ?
+  88.3  click 1067,476 => no "View 1,472 items"
+  90.7  click "Sleeve Length" => ?
+  94.1  click 1067,497 => no "View 1,447 items"
+  95.2  click "Size" => "Size Type"
+ 100.5  click 1164,583 => no "View 1,005 items"
+ 104.5  click 1290,766 => no "Size Type"
+ 107.2  wait 20 => "Results for"
+Macy's is now showing men's short-sleeve shirts in size L at 50% off or more. The list is open in Chrome with the filters Men, Short Sleeve, L and 50% off & more, and Macy's counts 500+ items. The first ones are:
+- Alfani Cotton Luke Short-Sleeve Pocket Shirt: $29.99 (50% off)
+- Tommy Hilfiger Oxford Multi-Gingham Short-Sleeve Shirt: $39.75 (50% off)
+- HUGO Dapolino Logo T-Shirt: $34.50 (50% off)
+- Michael Kors Bubble Knit Polo Shirt: $29.99 - $58.80 (40-69% off)
+The list includes T-shirts and polos as well as button-up shirts. Where a discount is shown as a range, as with the Michael Kors polo, some versions may be under 50% off, so check the price for your colour in L. I used the regular men's size L, not Big & Tall.
+(111.5 s in all; the first movement after 3.0 s, 26 movements, 2.8 s between two of them in the middle, the longest standstill 11.0 s (checking); 2 put right, the model was asked 15 times)

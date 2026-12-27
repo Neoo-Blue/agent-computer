@@ -1,0 +1,21 @@
+   3.1  open "~/Desktop/calculator.py" => window "calculator.py"
+   6.8  key ctrl+Home => ?
+   7.2  key down x5 => ?
+   7.5  key Home => ?
+   7.9  key shift+End => ?
+   8.8  type "                arr[j+1] = arr[j]"
+   8.9  key ctrl+s => file "~/Desktop/calculator.py"
+  17.5  key ctrl+d => no "arr[j+1] = arr[j]"
+  18.2  key ctrl+f => ?
+  19.7  type "# TODO: Replace the value at arr[j+1] with the value at arr[j]" enter   <- "*calculator.py (~/Desktop) - gedit" does not answer right now
+  22.5  wait => "Search" = "# TODO: Replace the value at arr[j+1] with the value at arr[j]"
+  23.1  key Escape => ?
+  23.6  type "arr[j+1] = arr[j]"
+  23.7  key ctrl+s => file "~/Desktop/calculator.py"
+  34.0  open "gnome-terminal" => window "Terminal"
+  34.2  type "cd ~/Desktop" enter
+  35.4  type "sed -i -e 's/^arr\[j+1\] = arr\[j\] *j = i-1/        j = i-1/' -e 's/# TODO: Replace.*/arr[j+1] = arr[j]/' calculator.py" enter
+  36.1  type "python3 calculator.py > log.txt; clear; cat calculator.py log.txt" enter
+  36.1  wait => file "~/Desktop/log.txt"
+I completed the insertion sort in calculator.py by replacing the TODO with arr[j+1] = arr[j], then ran the script. Its output is saved as log.txt on the desktop, next to the script: 5, 6, 11, 12, 13, one number per line. sudo was not needed. gedit may still show the older version of calculator.py; if it does, choose Reload and don't save over the file.
+(38.4 s in all; the first movement after 2.6 s, 17 movements, 0.5 s between two of them in the middle, the longest standstill 6.0 s (thinking); 1 put right, the model was asked 6 times)

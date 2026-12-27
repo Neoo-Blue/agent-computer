@@ -1,0 +1,95 @@
+   7.4  click "Layer" => "Transparency"
+   8.6  click "Transparency" => "Add Alpha Channel"
+  11.0  click "Add Alpha Channel" => no "Add Alpha Channel"
+  12.5  click "Fuzzy Select Tool" => "Fuzzy Select", "Threshold"
+  13.7  set "Antialiasing" off
+  13.8  set "Feather edges" off
+  13.9  set "Diagonal neighbors" off
+  16.3  click 480,215 => change
+  16.5  key Delete => change
+  16.7  key shift+ctrl+e => window "Export Image"
+  22.7  fill "Name:" = "character_gimp.png"
+  23.4  click "Export" => window "Export Image as PNG"
+  23.7  click "Export" => no window "Export Image as PNG", file "/home/user/Desktop/character_gimp.png"
+  28.1  open "gnome-terminal" => window "Terminal"
+  28.5  type "cd ~/Desktop && ls -l && python3 -c 'import PIL; print(PIL.__version__)'" enter
+  28.7  type "cat > extract_character.py << 'EOF'" enter
+  29.3  type "# Repeats the manual GIMP extraction: add alpha, Fuzzy Select on the background, Delete" enter
+  29.4  type "import os" enter
+  29.5  type "from PIL import Image" enter
+  29.7  type "HERE = os.path.dirname(os.path.abspath(__file__))" enter
+  30.0  type "SEED = (71, 66)  # where the background was clicked" enter
+  30.3  type "THRESHOLD = 15  # same as in the Fuzzy Select tool" enter
+  30.6  type "img = Image.open(os.path.join(HERE, 'character.png')).convert('RGBA')" enter
+  30.7  type "w, h = img.size" enter
+  30.7  type "px = img.load()" enter
+  30.8  type "ref = px[SEED]" enter
+  31.0  type "seen = bytearray(w * h)" enter
+  31.2  type "seen[SEED[1] * w + SEED[0]] = 1" enter
+  31.3  type "stack = [SEED]" enter
+  31.3  type "while stack:" enter
+  31.5  type "    x, y = stack.pop()" enter
+  31.6  type "    px[x, y] = (0, 0, 0, 0)" enter
+  32.1  type "    for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):" enter
+  32.5  type "        if 0 <= nx < w and 0 <= ny < h and not seen[ny * w + nx]:" enter
+  32.9  type "            if max(abs(a - b) for a, b in zip(px[nx, ny], ref)) <= THRESHOLD:" enter
+  33.1  type "                seen[ny * w + nx] = 1" enter
+  33.3  type "                stack.append((nx, ny))" enter
+  33.6  type "img.save(os.path.join(HERE, 'character_code.png'))" enter
+  33.6  type "EOF" enter
+  33.7  type "clear; python3 extract_character.py && ls -l && python3 -c 'from PIL import Image as I; a=I.open(\"character_gimp.png\"); b=I.open(\"character_code.png\"); print(a.mode,a.size,b.size); p=list(a.convert(\"RGBA\").getdata()); q=list(b.getdata()); print(\"alpha0\",sum(t[3]==0 for t in p),sum(t[3]==0 for t in q),\"differ\",sum(s!=t and (s[3]>0 or t[3]>0) for s,t in zip(p,q)),\"raw\",sum(s!=t for s,t in zip(p,q)))'" enter
+  36.4  wait 60 => "differ"   <- not there: "differ", but another screen has come
+  38.7  type "clear; cat > /tmp/compare.py << 'EOF'" enter
+  38.9  type "from PIL import Image as I" enter
+  39.3  type "a = I.open('character_gimp.png'); b = I.open('character_code.png')" enter
+  39.4  type "print(a.mode, a.size, b.mode, b.size)" enter
+  39.7  type "p = list(a.convert('RGBA').getdata()); q = list(b.getdata())" enter
+  40.1  type "print('transparent', sum(t[3] == 0 for t in p), sum(t[3] == 0 for t in q))" enter
+  40.5  type "print('visible diff', sum(s != t and (s[3] > 0 or t[3] > 0) for s, t in zip(p, q)))" enter
+  40.9  type "print('raw diff', sum(s != t for s, t in zip(p, q)), 'corner', p[0], q[0])" enter
+  41.0  type "EOF" enter
+  41.1  type "clear; python3 /tmp/compare.py; ls" enter
+  42.0  wait 60 => "corner ("
+  44.4  type "clear; cat >> /tmp/compare.py << 'EOF'" enter
+  44.7  type "o = list(I.open('character.png').convert('RGBA').getdata())" enter
+  44.9  type "d = [i for i in range(len(p)) if p[i] != q[i]]" enter
+  45.7  type "print('alpha diff', sum(p[i][3] != q[i][3] for i in d), 'max', max(max(abs(m - n) for m, n in zip(p[i], q[i])) for i in d))" enter
+  46.5  type "print('gimp changed', sum(p[i][3] > 0 and p[i] != o[i] for i in range(len(p))), 'original', I.open('character.png').mode, I.open('character.png').info.keys())" enter
+  46.9  type "for i in d[::170]: print(i % 1280, i // 1280, 'orig', o[i], 'gimp', p[i], 'code', q[i])" enter
+  47.1  type "print('finished')" enter
+  47.1  type "EOF" enter
+  47.2  type "clear; python3 /tmp/compare.py" enter
+  48.1  wait 60 => "finished"
+  54.3  type "clear; python3 /tmp/compare.py | head -5; file character.png; which djpeg convert ffmpeg gimp; gimp --version; python3 -c 'import numpy, cv2; print(cv2.__version__)'; echo finished" enter
+  55.4  wait 60 => "finished"
+  63.6  type "clear; sed -n '/^w, h/,$p' extract_character.py > /tmp/rest.py; cat > /tmp/head.py << 'EOF'" enter
+  64.1  type "# Repeats the manual GIMP extraction: add alpha, Fuzzy Select on the background, Delete" enter
+  64.3  type "import json, os, shutil, subprocess, tempfile" enter
+  64.4  type "from PIL import Image" enter
+  64.6  type "HERE = os.path.dirname(os.path.abspath(__file__))" enter
+  64.9  type "SEED = (71, 66)  # where the background was clicked" enter
+  65.2  type "THRESHOLD = 15  # same as in the Fuzzy Select tool" enter
+  65.3  type "def load(path):" enter
+  65.8  type "    # character.png is really a JPEG, and GIMP decodes it slightly differently from Pillow." enter
+  66.2  type "    # So GIMP does the decoding if it is there; the selection itself is done below." enter
+  66.5  type "    if not shutil.which('gimp'):" enter
+  66.9  type "        print('GIMP not found, decoding with Pillow: colours may differ slightly')" enter
+  67.2  type "        return Image.open(path).convert('RGBA')" enter
+  67.4  type "    with tempfile.TemporaryDirectory() as tmp:" enter
+  67.8  type "        s, t = json.dumps(path), json.dumps(os.path.join(tmp, 'decoded.png'))" enter
+  68.4  type "        cmd = ('(let* ((i (car (gimp-file-load RUN-NONINTERACTIVE %s %s))) (d (car (gimp-image-get-active-layer i))))'" enter
+  68.8  type "               ' (gimp-file-save RUN-NONINTERACTIVE i d %s %s))') % (s, s, t, t)" enter
+  69.3  type "        subprocess.run(['gimp', '-n', '-i', '-d', '-f', '-b', cmd, '-b', '(gimp-quit 0)'], check=True)" enter
+  69.7  type "        return Image.open(os.path.join(tmp, 'decoded.png')).convert('RGBA')" enter
+  69.9  type "img = load(os.path.join(HERE, 'character.png'))" enter
+  69.9  type "EOF" enter
+  70.7  type "cat /tmp/head.py /tmp/rest.py > extract_character.py; rm character_code.png; clear; python3 extract_character.py; python3 /tmp/compare.py 2>&1 | head -5; ls -l; echo finished" enter
+  76.3  wait 90 => "finished"
+  88.2  open "/home/user/Desktop/character_code.png" => window "character_code"
+The character is extracted both ways, and the two results are identical: a comparison found 0 differing pixels. These files are on your Desktop:
+- character_gimp.png: made by hand in GIMP. I added an alpha channel, clicked the background with Fuzzy Select (threshold 15, no antialiasing or feathering) and deleted it.
+- extract_character.py: the script, which makes the same selection from the same point with the same threshold.
+- character_code.png: the script's output, 1280x1280 with a transparent background.
+character.png is really a JPEG, and GIMP and Python's Pillow library decode it slightly differently. The script therefore has GIMP decode the file in the background, then does the selection itself in Python. Without GIMP it falls back to Pillow; in my test that way, 1705 pixels differed, mostly by tiny colour shifts, with 6 along the selection differing in transparency.
+The edges are hard because antialiasing was off. I did not open or change test.py, which was already on the Desktop. The edited image is still open in GIMP and is not saved as a GIMP project.
+(92.7 s in all; the first movement after 7.2 s, 81 movements, 0.0 s between two of them in the middle, the longest standstill 13.6 s (opening); 1 put right, the model was asked 9 times)

@@ -1,0 +1,10 @@
+   8.3  key ctrl+shift+p => "Type the name of a command to run"
+  13.5  type "Preferences: Configure Display Language" => "Configure Display Language"
+  15.3  key enter => "Select Display Language"
+  16.0  type "Arabic" => ?
+  22.5  wait 5 => ?
+  24.7  key ctrl+a backspace => ?
+  28.0  wait 3 => ?
+  31.0  key escape => no "Select Display Language"
+NOT DONE: VS Code's display language can't be changed to Arabic without an extension, so it is still English and I changed nothing. English is the only language installed. Every other language in VS Code's own list (Configure Display Language) has to be downloaded as a language pack, which is an extension, and Arabic isn't in that list at all.
+(31.0 s in all; the first movement after 2.5 s, 6 movements, 5.7 s between two of them in the middle, the longest standstill 8.9 s (thinking); 0 put right, the model was asked 4 times)

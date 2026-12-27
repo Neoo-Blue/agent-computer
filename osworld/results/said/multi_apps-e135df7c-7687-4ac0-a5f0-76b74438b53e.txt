@@ -1,0 +1,10 @@
+   1.7  key ctrl+shift+s => window "Save"
+   5.7  pick "Excel 2007–365 (.xlsx)" = "HTML Document (Calc) (.html)"
+   5.8  fill "Name" = "annual-enterprise-survey-2021-financial-year-provisional.html"
+   7.7  click "Save" => ?
+   9.8  open "Google Chrome" => window "Google Chrome"
+  10.3  key ctrl+t => window "New Tab"
+  12.1  type "file:///home/user/Desktop/annual-enterprise-survey-2021-financial-year-provisional.html" enter
+  12.4  wait => "Industry_aggregation_NZSIOC", "Total income"
+The spreadsheet is now saved as annual-enterprise-survey-2021-financial-year-provisional.html on your Desktop, and it is open in a new Chrome tab. The original .xlsx file is still there unchanged.
+(12.5 s in all; the first movement after 1.5 s, 7 movements, 0.2 s between two of them in the middle, the longest standstill 3.8 s (thinking); 0 put right, the model was asked 3 times)

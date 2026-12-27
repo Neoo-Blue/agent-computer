@@ -1,0 +1,6 @@
+   6.1  click "Colors" => "Brightness-Contrast"
+   7.1  click "Brightness-Contrast" => window "Brightness-Contrast"
+   8.5  fill "Brightness" = "-40" tab
+   8.9  click "OK" => no window "Brightness-Contrast"
+I toned down the brightness of your photo in GIMP (Brightness set to -40, contrast unchanged). It is open in front of you but not saved or exported yet, so your original file is untouched. If it's too dark or not dark enough, Ctrl+Z undoes it.
+(10.8 s in all; the first movement after 1.9 s, 4 movements, 1.3 s between two of them in the middle, the longest standstill 5.0 s (checking); 0 put right, the model was asked 3 times)

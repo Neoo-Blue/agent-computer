@@ -1,0 +1,8 @@
+   5.8  open "https://www.kayak.com/cars/ZRH/2026-12-28/2027-01-01?sort=price_a" => "Zurich"
+  26.3  wait 60 => no "Loading results", "Large"   <- not there: "Large" (nothing has moved for 8 s. If it may need longer, wait again)
+  30.1  click "Car type" => "Large"
+  32.4  click 732,389 => "See Large cars from" on
+  42.4  click "Apply" => no "127 results"
+  42.5  wait 30 => "Cheapest", "$557"
+The large cars at Zurich Airport (ZRH) from Monday 28 December, noon, to Friday 1 January, noon, are open on KAYAK: 30 results, cheapest first. The first is a Skoda Superb Combi or similar (full-size station wagon, automatic, 5 seats, pick-up at the airport terminal) from $557 in total through Booking.com; cancellation fees apply. Next is a Polestar 2 or similar (fully electric). I used KAYAK because rentalcars.com asked for a check that you are human, which I left alone; it is still open in the first tab. Nothing has been booked.
+(46.3 s in all; the first movement after 4.3 s, 4 movements, 4.3 s between two of them in the middle, the longest standstill 23.4 s; 1 put right, the model was asked 5 times)

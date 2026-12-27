@@ -1,0 +1,8 @@
+   7.4  key ctrl+p => "Destination"
+  12.4  click "More settings" => "Margins"
+  13.6  pick "Margins" = "None"
+  20.8  click "Save" => window "Save"   <- not there: window "Save"
+  24.2  click 80 => "Desktop", "Name" = "LLM Powered Autonomous Agents _ Lil'Log.pdf"
+  25.4  click 108 => no window "All Files", file "/home/user/Desktop/LLM Powered Autonomous Agents _ Lil'Log.pdf"
+The page is saved as a PDF on your Desktop with no margins, under the default name: LLM Powered Autonomous Agents _ Lil'Log.pdf
+(25.5 s in all; the first movement after 1.4 s, 6 movements, 3.6 s between two of them in the middle, the longest standstill 9.8 s (checking); 1 put right, the model was asked 3 times)

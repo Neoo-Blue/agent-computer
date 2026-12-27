@@ -1,0 +1,24 @@
+   6.6  click "I understand" => no "I understand"
+   7.0  pick "Trip Type, Round Trip" = "One Way"
+   8.9  click "Origin, PHX, Phoenix, AZ" => "Origin"
+  10.5  type "JFK"   <- typed, but it did not arrive as it was. There stands now: "SkyMiles"
+  11.8  fill "Origin" = "JFK"
+  12.2  wait => "JFK"
+  15.3  click "JFK New York-Kennedy, NY" => "Origin, JFK"
+  19.3  click 428,200 => "predictive_search_list"   <- not there: "predictive_search_list"
+  21.9  fill "Destination" = "ORD"
+  22.3  wait => "ORD Chicago"
+  25.4  click "ORD Chicago" => no "Destination"   <- not there: no "Destination"
+  26.8  click "Flight Date Field, DepartDate" => "December"
+  30.9  click "December 28, 2026" => ?
+  31.7  click "Done" => no "January 2027"
+  35.2  click "Find Flights" => no "Find Flights"
+  41.0  wait 60 => "ORD", "Nonstop"
+I found Delta flights from JFK to Chicago O'Hare for Monday, Dec 28, 2026, one way for 1 passenger. Delta's calendar marked Dec 27 as today, so I took tomorrow as Dec 28; if you meant Sunday the 27th, the search needs to be run again.
+Nonstop flights:
+- DL5793, 9:59 am to 12:00 pm (3h 1m): Main $399, Comfort $409, First $469, 1 left at each price
+- DL5333, 3:45 pm to 5:45 pm (3h): Main $218, Comfort $273, First $609
+- DL5030, 7:20 pm to 9:15 pm (2h 55m): Main $218, Comfort $273, First $288
+There are also 11 connecting options, from $228 in Main. The quickest at that price is DL1732/DL2451, 1:00 pm to 4:53 pm (4h 53m).
+I only searched delta.com, so other airlines may have more flights. Nothing has been booked, and the results are open in Chrome.
+(45.8 s in all; the first movement after 2.8 s, 13 movements, 1.8 s between two of them in the middle, the longest standstill 13.9 s (thinking); 3 put right, the model was asked 8 times)

@@ -1,0 +1,24 @@
+  12.7  drag 15,642 -> 15,655 => ?
+  13.8  right 15,655 => "Hide Rows"
+  24.3  click "Hide Rows" => no "19/07/2021", no "03/08/2021"
+  28.7  right 15,574 => "Hide Rows"
+  38.2  click "Hide Rows" => no "02/02/2022"
+  43.2  right 15,533 => "Hide Rows"
+  53.3  click "Hide Rows" => no "21/04/2022"
+  54.2  drag 15,451 -> 15,478 => ?
+  59.0  right 15,465 => "Hide Rows"
+  65.1  click "Hide Rows" => no "27/04/2022", no "17/04/2022", no "28/08/2021"
+  69.6  right 15,396 => "Hide Rows"
+  79.0  click "Hide Rows" => no "01/07/2022"
+  83.5  right 15,369 => "Hide Rows"
+  92.6  click "Hide Rows" => no "30/04/2022"
+  93.3  drag 15,315 -> 15,329 => ?
+  97.7  right 15,329 => "Hide Rows"
+ 103.5  click "Hide Rows" => no "01/09/2021", no "18/11/2021"
+ 107.8  right 15,288 => "Hide Rows"
+ 116.6  click "Hide Rows" => no "15/07/2021"
+ 120.8  right 15,247 => "Hide Rows"
+ 129.6  click "Hide Rows" => no "07/05/2022"
+ 135.8  key ctrl+s => window "Keep Current Format"   <- not there: window "Keep Current Format"
+The 13 rows with N/A (3, 6, 8, 9, 12, 14, 18, 19, 20, 24, 27, 32 and 33) are now hidden, and the file is saved as xlsx under the same name. Nothing was deleted and no filter was used. To bring the rows back, select the whole table by its row numbers, right-click them and choose Show Rows.
+(144.8 s in all; the first movement after 12.2 s, 22 movements, 5.5 s between two of them in the middle, the longest standstill 12.2 s (thinking); 1 put right, the model was asked 6 times)

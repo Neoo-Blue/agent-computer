@@ -1,0 +1,36 @@
+  11.2  click "J2" => ?
+  13.1  type "=B2-C2-D2-F2-G2-H2" enter
+  28.0  type "=B3-C3-D3-F3-G3-H3" enter "=B4-C4-D4-F4-G4-H4" enter "=B5-C5-D5-F5-G5-H5" enter "=B6-C6-D6-F6-G6-H6" enter
+  36.6  type "=B7-C7-D7-F7-G7-H7" enter "=B8-C8-D8-F8-G8-H8" enter "=B9-C9-D9-F9-G9-H9" enter "=B10-C10-D10-F10-G10-H10" enter
+  37.3  wait => "J3" = "47662", "J10" = "43649"
+  46.2  click "Sheet" => "Insert Sheet at End..."
+  47.2  click "Insert Sheet at End..." => window "Append Sheet"
+  47.3  fill "Name" = "Sheet2"
+  51.4  click "OK" => no window "Append Sheet", "Sheet 2 of 2"
+  52.2  click "A1" => ?
+  53.7  type "Year_Profit" enter
+  61.4  type "=Sheet1.A2&"_"&INT(Sheet1.J2)" enter "=Sheet1.A3&"_"&INT(Sheet1.J3)" enter "=Sheet1.A4&"_"&INT(Sheet1.J4)" enter
+  69.0  type "=Sheet1.A5&"_"&INT(Sheet1.J5)" enter "=Sheet1.A6&"_"&INT(Sheet1.J6)" enter "=Sheet1.A7&"_"&INT(Sheet1.J7)" enter
+  76.7  type "=Sheet1.A8&"_"&INT(Sheet1.J8)" enter "=Sheet1.A9&"_"&INT(Sheet1.J9)" enter "=Sheet1.A10&"_"&INT(Sheet1.J10)" enter
+  83.6  wait => "A1" = "Year_Profit", "A2" = "2015_55000", "A3" = "2016_47662", "A10" = "2023_43649"   <- not there: "A1" = "Year_Profit", "A2" = "2015_55000", "A3" = "2016_47662", "A10" = "2023_43649"
+  88.6  click "A1" => ?
+  91.6  type "Year_Profit" enter
+  92.4  click "A2" => ?
+  97.6  type "=Sheet1.A2&"_"&INT(Sheet1.J2)" enter "=Sheet1.A3&"_"&INT(Sheet1.J3)" enter "=Sheet1.A4&"_"&INT(Sheet1.J4)" enter
+  97.6  type "=Sheet1.A5&"_"&INT(Sheet1.J5)" enter "=Sheet1.A6&"_"&INT(Sheet1.J6)" enter "=Sheet1.A7&"_"&INT(Sheet1.J7)" enter   <- nothing was typed: the cursor is on the button "OK", where letters press things
+ 103.3  click "OK" => no "You must enter a valid reference"
+ 103.7  key escape => ?
+ 104.8  click 31 => ?
+ 112.8  type "=Sheet1.A2&"_"&INT(Sheet1.J2)" enter "=Sheet1.A3&"_"&INT(Sheet1.J3)" enter "=Sheet1.A4&"_"&INT(Sheet1.J4)" enter
+ 121.0  type "=Sheet1.A5&"_"&INT(Sheet1.J5)" enter "=Sheet1.A6&"_"&INT(Sheet1.J6)" enter "=Sheet1.A7&"_"&INT(Sheet1.J7)" enter
+ 129.3  type "=Sheet1.A8&"_"&INT(Sheet1.J8)" enter "=Sheet1.A9&"_"&INT(Sheet1.J9)" enter "=Sheet1.A10&"_"&INT(Sheet1.J10)" enter
+ 130.1  wait => "A2" = "2015_55000", "A3" = "2016_47662", "A10" = "2023_43649"
+ 130.2  key ctrl+f3 => window "Manage Names"
+ 134.2  click "Delete" => no "$Sheet2.$A$1"   <- not there: no "$Sheet2.$A$1"
+ 135.6  click "OK" => no window "Manage Names"
+ 136.8  wait => "A1" = "Year_Profit", "A2" = "2015_55000", "A3" = "2016_47662", "A10" = "2023_43649"
+ 143.2  key ctrl+pageup => "Sheet 1 of 2", "A1" = "Year", "J1" = "Gross Profit", "J2" = "55000", "J10" = "43649"
+ 144.8  key ctrl+s => ?
+ 149.1  wait => window "Keep"   <- not there: window "Keep"
+The Gross Profit column (J2:J10) in Sheet1 is filled in: Sales minus returns, discounts and allowances, materials, labor and overhead, from 55000 for 2015 to 43649 for 2023. The new Sheet2 has the heading Year_Profit in A1 and the combined texts below it, from 2015_55000 to 2023_43649. Both are formulas, so they follow any change in the figures. I left the empty Net Sales and Total Cost of Goods Sold columns as they were. The workbook is saved as IncomeStatement2.xlsx.
+(155.2 s in all; the first movement after 10.9 s, 29 movements, 0.7 s between two of them in the middle, the longest standstill 11.9 s (thinking); 4 put right, the model was asked 9 times)

@@ -1,0 +1,13 @@
+   8.0  key ctrl+x => change
+   9.0  key ctrl+v => "Floating Selection"
+  13.8  click "Layer" => "To New Layer"
+  18.0  click "To New Layer" => no "Floating Selection"
+  18.4  click "Layer" => "Crop to Content"
+  18.8  click "Crop to Content" => change
+  21.8  key q => "Align"
+  22.1  click 560,290 => change
+  24.4  pick "Align" = "Image"
+  24.6  click "Align center of target" => change
+  24.7  click "Align middle of target" => change
+The yellow triangle is now exactly in the center of your picture, horizontally and vertically. To do this I turned the floating selection into its own layer and trimmed that layer to the triangle. The change is not saved yet: press Ctrl+S in GIMP to keep it, or Ctrl+Z to undo it.
+(27.3 s in all; the first movement after 7.8 s, 11 movements, 0.7 s between two of them in the middle, the longest standstill 7.8 s (thinking); 0 put right, the model was asked 4 times)

@@ -1,0 +1,7 @@
+   3.0  open "https://store.steampowered.com/app/570/Dota_2/" => window "Dota 2"
+  14.8  scroll "Add all DLC to Cart" => "Add all DLC to Cart"
+  16.4  click "Add all DLC to Cart" => ?
+  16.6  wait => change
+  18.8  open "https://store.steampowered.com/cart/" => "Your Shopping Cart"
+I used "Add all DLC to Cart" on the Dota 2 page. Your cart now holds The Dota 2 Official Soundtrack for $1.99 (80% off $9.99). The only other DLC listed there, The Dota 2 Remixes EP, is free and did not appear in the cart. You are not signed in to Steam, and nothing has been bought.
+(21.9 s in all; the first movement after 1.7 s, 4 movements, 1.8 s between two of them in the middle, the longest standstill 12.0 s; 0 put right, the model was asked 3 times)

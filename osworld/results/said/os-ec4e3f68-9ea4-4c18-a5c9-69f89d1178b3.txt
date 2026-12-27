@@ -1,0 +1,7 @@
+   5.4  open "Terminal" => "$"
+   5.8  type "gsettings get org.gnome.shell favorite-apps" enter
+   6.4  type "gsettings set org.gnome.shell favorite-apps \"$(gsettings get org.gnome.shell favorite-apps | sed \"s/, 'vim.desktop'//; s/'vim.desktop', //\")\"" enter
+   6.6  type "gsettings get org.gnome.shell favorite-apps" enter
+   8.0  wait => "['thunderbird.desktop', 'google-chrome.desktop']"
+Vim has been removed from your favorites. Thunderbird and Google Chrome are still there.
+(8.5 s in all; the first movement after 4.9 s, 4 movements, 0.0 s between two of them in the middle, the longest standstill 4.9 s (thinking); 0 put right, the model was asked 2 times)

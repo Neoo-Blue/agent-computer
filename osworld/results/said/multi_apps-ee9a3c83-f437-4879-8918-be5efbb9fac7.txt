@@ -1,0 +1,4 @@
+   6.1  type "soffice -env:UserInstallation=file:///tmp/lo_convert --headless --convert-to csv --outdir ~/Desktop ~/Desktop/file_example_ODS_5000.ods; ls -l *.csv; head -n 3 *.csv; echo finished=$?" enter
+  10.0  wait 60 => "file_example_ODS_5000.csv", "finished=0"
+The spreadsheet has been converted on the command line while LibreOffice stayed open. The CSV file is on your Desktop: file_example_ODS_5000.csv. I used a separate temporary LibreOffice profile (/tmp/lo_convert), so the running instance did not get in the way.
+(10.2 s in all; the first movement after 4.9 s, 1 movements, - between two of them in the middle, the longest standstill 4.9 s (thinking); 0 put right, the model was asked 1 times)

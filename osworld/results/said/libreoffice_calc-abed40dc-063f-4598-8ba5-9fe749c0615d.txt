@@ -1,0 +1,5 @@
+   6.1  click "D2" => "D2"
+  11.4  type "Keira Daily" enter "50 Dollar Dollar" enter "Jonah Mountain" enter "Jeff Tunnels" enter "Emma Stoned" enter "Morgan Prisoner" enter
+  16.6  key ctrl+s => window "Keep Current Format"   <- not there: window "Keep Current Format"
+The "Unique Names" column now holds the 6 unique names in order of first occurrence: Keira Daily, 50 Dollar Dollar, Jonah Mountain, Jeff Tunnels, Emma Stoned, Morgan Prisoner. No other cells were changed, and the file is saved as xlsx.
+(20.5 s in all; the first movement after 5.7 s, 3 movements, 1.1 s between two of them in the middle, the longest standstill 5.7 s (thinking); 1 put right, the model was asked 5 times)

@@ -1,0 +1,19 @@
+   4.7  key ctrl+p => window "Preferences"
+   4.7  click "All" => window "Advanced Preferences"
+   6.1  click 173,65 => ?
+   6.1  type "Qt"
+   6.1  wait => "Qt"
+   6.2  click "Qt" => "Define the colors of the volume slider"
+   9.5  fill "Define the colors of the volume slider" = "20;20;20;30;30;30;40;40;40;50;50;50"
+   9.8  click "Save" => no window "Preferences"
+   9.9  key ctrl+q => no window "VLC media player"
+  10.1  open "vlc" => window "VLC media player"
+  10.2  key ctrl+p => window "Preferences"
+  10.2  click "All" => window "Advanced Preferences"
+  10.6  click 173,65 => ?
+  10.8  type "Qt"
+  10.8  wait => "Qt"
+  10.8  click "Qt" => "Define the colors of the volume slider" = "20;20;20;30;30;30;40;40;40;50;50;50"
+  11.2  click "Cancel" => no window "Preferences"
+The volume slider in VLC is now set to near-black shades instead of green, yellow and red. I restarted VLC and the setting was kept. The volume is at 0% right now, so the slider looks empty: you will see the dark colour when you turn the volume up. Only the slider's colours were changed, the rest of the VLC window is still light.
+(13.0 s in all; the first movement after 4.6 s, 15 movements, 0.1 s between two of them in the middle, the longest standstill 4.6 s (thinking); 0 put right, the model was asked 4 times)

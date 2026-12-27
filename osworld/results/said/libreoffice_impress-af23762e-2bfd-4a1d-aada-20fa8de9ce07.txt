@@ -1,0 +1,6 @@
+   4.5  click "Slide" => "Summary Slide"   <- 2 things are called "Slide": 7 entry at 191,28, 34 box at 1097,145. Say which: its number, "name"#2, or beside "something"
+   5.6  click 7 => "Summary Slide"
+   6.5  click "Summary Slide" => "of 13"
+  11.8  key ctrl+s => window "Keep Current Format"   <- not there: window "Keep Current Format"
+The summary slide is ready. Impress added it as slide 13, at the end of Forests.pptx, and it lists the titles of your slides from "Forests" to "Homework:". I saved the file under the same name, still as a PowerPoint file. The slide's own title is still empty: "Click to add Title" is only a placeholder and does not show in the slide show. If you add a title, move its box up first, because it overlaps the list.
+(15.0 s in all; the first movement after 5.4 s, 3 movements, 2.2 s between two of them in the middle, the longest standstill 5.4 s (thinking); 2 put right, the model was asked 5 times)

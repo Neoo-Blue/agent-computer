@@ -1,0 +1,42 @@
+  12.3  open "gnome-terminal" => ?
+  12.5  wait => "$"
+  13.9  type "find ~ -name 'references.bib' 2>/dev/null; mkdir -p /tmp/bib; cd /tmp/bib; rm -f all.bib" enter
+  19.8  type "for k in emnlp/YuZYYWLMLYRZR18 acl/YuZYTLLELPCJDPS19 emnlp/YuZELXPLTSLJYSC19 nips/VaswaniSPUJGKP17 naacl/DevlinCLT19 nips/BrownMRSKDNSSAA20; do "
+  21.9  type "curl -sSfL https://dblp.org/rec/conf/$k.bib -o one.bib && { cat one.bib; echo; } >> all.bib || echo FAILED $k; sleep 2; done; "
+  24.7  type "cat -s all.bib | sed '${/^$/d}' > references.new; clear; ls -l ~/Desktop; find ~ -name 'references.bib' 2>/dev/null; grep -A1 -E '^@|^ +title' references.new; grep -c '^@' references.new; echo FINI''SHED" enter
+  36.9  wait 60 => "FINISHED"   <- not there: "FINISHED" (nothing has moved for 8 s. If it may need longer, wait again)
+  41.4  wait 60 => "FINISHED"
+  46.9  type "clear; ls -l ~/Desktop; wc -c ~/Desktop/references.bib one.bib; grep -io '<title>.*</title>' references.new; sed 's/<[^>]*>//g' one.bib | grep -v '^ *$' | cut -c1-150 | tail -n 25; echo CHECK''ED" enter
+  50.2  wait 15 => "CHECKED"
+  54.2  open "https://dblp.org/rec/conf/emnlp/YuZYYWLMLYRZR18.html?view=bibtex" => ?
+  59.5  wait 30 => "Spider"
+  62.1  click "download as .bib file" => ?
+  64.3  open "https://dblp.org/rec/conf/acl/YuZYTLLELPCJDPS19.html?view=bibtex" => ?
+  69.0  wait 30 => "SParC"
+  69.8  click "download as .bib file" => ?
+  71.8  open "https://dblp.org/rec/conf/emnlp/YuZELXPLTSLJYSC19.html?view=bibtex" => ?
+  76.9  wait 30 => "CoSQL"
+  77.6  click "download as .bib file" => ?
+  79.6  open "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.html?view=bibtex" => ?
+  84.6  wait 30 => "Attention is All you Need"
+  90.1  click "download as .bib file" => ?
+  91.9  open "https://dblp.org/rec/conf/naacl/DevlinCLT19.html?view=bibtex" => ?
+  96.6  wait 30 => "BERT"
+ 102.4  click "download as .bib file" => ?
+ 104.6  open "https://dblp.org/rec/conf/nips/BrownMRSKDNSSAA20.html?view=bibtex" => ?
+ 118.6  wait 30 => "Few-Shot Learners"   <- not there: "Few-Shot Learners" (nothing has moved for 8 s. If it may need longer, wait again)
+ 120.8  click "download as .bib file" => ?
+ 121.8  open "gnome-terminal" => ?
+ 122.6  wait => "$"
+ 122.7  type "clear; ls -lt ~/Downloads | head -n 12; ls -l ~/Desktop; wc -c ~/Desktop/references.bib; echo LIS''TED" enter   <- nothing was typed: the cursor is on the button "BrownMRSKDNSSAA20.bib 1,992 B • Done", where letters press things
+ 125.6  open "gnome-terminal" => window "user@user-virtual-machine"
+ 126.9  type "clear; cd ~/Downloads; ls -l ~/Desktop/references.bib; cat ~/Desktop/references.bib; "
+ 134.8  type "for k in YuZYYWLMLYRZR18 YuZYTLLELPCJDPS19 YuZELXPLTSLJYSC19 VaswaniSPUJGKP17 DevlinCLT19 BrownMRSKDNSSAA20; do cat $k.bib; echo; done | awk '/^@/ && n++ {print \"\"} NF' > /tmp/bib/references.new; "
+ 135.9  type "cat /tmp/bib/references.new; grep -c '^@' /tmp/bib/references.new; echo LIS''TED" enter
+ 136.3  wait => "LISTED"
+ 141.6  type "clear; [ -s ~/Desktop/references.bib ] && echo NOTEMPTY || cp /tmp/bib/references.new ~/Desktop/references.bib; ls -l ~/Desktop/references.bib; wc -l ~/Desktop/references.bib; grep -E '^@| title |^$' ~/Desktop/references.bib; echo WRIT''TEN" enter
+ 141.9  wait => "WRITTEN"
+ 147.0  type "clear; echo BLANK=$(grep -c '^$' ~/Desktop/references.bib); f=$(find ~ -name references.docx | head -n 1); unzip -p $f word/document.xml | sed 's/<\/w:p>/\n/g' | sed 's/<[^>]*>//g'; echo; echo DOC''END" enter
+ 148.1  wait => "DOCEND"
+The dblp BibTeX entries of all six papers in your document are now in references.bib on your Desktop, separated by blank lines. All six are the published conference versions, none from arXiv: Spider (EMNLP 2018), SParC (ACL 2019), CoSQL (EMNLP 2019), Attention is All you Need (NIPS 2017), BERT (NAACL 2019) and Language Models are Few-Shot Learners (NeurIPS 2020). The single .bib files I downloaded from dblp are still in your Downloads folder and can be deleted. The sudo password was not needed.
+(150.4 s in all; the first movement after 11.4 s, 26 movements, 2.5 s between two of them in the middle, the longest standstill 19.5 s; 3 put right, the model was asked 11 times)

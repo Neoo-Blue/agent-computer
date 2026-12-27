@@ -1,0 +1,82 @@
+  10.8  wait => "instructor-embedding"
+  13.2  open "https://colab.research.google.com/drive/1P7ivNLMosHyG7XOHmoh7CoqpXryKy3Qt?usp=sharing" => window "Colab"
+  17.8  open "gnome-terminal" => window "Terminal"
+  19.7  type "cd /home/user && git clone https://github.com/xlang-ai/instructor-embedding.git; ls instructor-embedding; cat instructor-embedding/requirements.txt; which conda python3 pip3; python3 --version; df -h /home/user; echo FINI''SHED" enter   <- "user@user-virtual-machine: ~" does not answer right now
+  22.0  key ctrl+c => ?
+  23.6  type "cd /home/user && git clone https://github.com/xlang-ai/instructor-embedding.git; ls instructor-embedding; cat instructor-embedding/requirements.txt; which conda python3 pip3; python3 --version; df -h /home/user; echo FINI''SHED" enter   <- "user@user-virtual-machine: ~" does not answer right now
+  25.2  wait 5 => ?
+  26.7  key enter => "Cloning into"
+  42.3  wait 180 => "FINISHED"
+  46.7  key ctrl+l => ?
+  47.3  type "sudo apt-get install -y python3-venv; echo VENV''DONE" enter
+  48.2  wait 20 => "password for user"
+  48.3  type "password" enter
+  60.0  wait 180 => "VENVDONE"   <- not there: "VENVDONE", but another screen has come
+  73.6  wait 180 => "VENVDONE"   <- not there: "VENVDONE", but another screen has come
+  74.7  wait 180 => "VENVDONE"
+  76.3  type "cd /home/user/instructor-embedding && python3 -m venv .venv && source .venv/bin/activate && pip install --upgrade pip; echo PIP''DONE" enter
+  84.4  wait 120 => "PIPDONE"   <- not there: "PIPDONE", but another screen has come
+  89.4  wait 120 => "PIPDONE"
+  91.8  type "pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu && pip install --no-cache-dir -r requirements.txt && pip install --no-cache-dir -e . ; echo STATUS $? INST''DONE" enter
+ 104.7  wait 900 => "INSTDONE"   <- not there: "INSTDONE", but another screen has come
+ 121.3  wait 900 => "INSTDONE"   <- not there: "INSTDONE" (nothing has moved for 8 s. If it may need longer, wait again)
+ 141.0  wait 900 => "INSTDONE"   <- not there: "INSTDONE" (nothing has moved for 8 s. If it may need longer, wait again)
+ 155.4  wait 900 => "INSTDONE"   <- not there: "INSTDONE", but another screen has come
+ 174.8  wait 900 => "INSTDONE"   <- not there: "INSTDONE" (nothing has moved for 8 s. If it may need longer, wait again)
+ 178.7  wait 900 => "INSTDONE"
+ 180.4  key ctrl+l => ?
+ 180.6  type "python -c "
+ 181.6  type "\"from InstructorEmbedding import INSTRUCTOR; m = INSTRUCTOR('hkunlp/instructor-large'); "
+ 184.8  type "e = m.encode([['Represent the Science title:', '3D ActionSLAM: wearable person tracking in multi-floor environments']]); "
+ 186.0  type "print('SHAPE', e.shape, e[0][:5])\"; echo STATUS $? TEST''DONE; df -h /home/user" enter
+ 199.3  wait 900 => "TESTDONE"
+ 202.5  key ctrl+l => ?
+ 203.4  type "pip list 2>/dev/null | grep -iE 'transformers|hub|torch|numpy'; git status --short; grep -n 'import' InstructorEmbedding/instructor.py; grep -n -A75 'def _load_sbert_model' InstructorEmbedding/instructor.py; echo ======; grep -n -A110 'def _load_sbert_model' .venv/lib/python3.10/site-packages/sentence_transformers/SentenceTransformer.py; echo SHOW''DONE" enter
+ 207.8  wait 30 => "SHOWDONE"
+ 209.2  click "Maximize" => ?
+ 209.8  key ctrl+l => ?
+ 211.4  type "clear; pip list 2>/dev/null | grep -iE 'transformers|hub|torch|numpy'; grep -n -A62 'def _load_sbert_model' InstructorEmbedding/instructor.py | cut -c1-110 | pr -2 -t -l 34 -w 180; echo SHOW''DONE" enter   <- "user@user-virtual-machine: ~/instructor-embedding" does not answer right now
+ 212.8  wait 3 => ?
+ 221.8  key enter => "transformers"
+ 222.2  wait 5 => ?
+ 228.1  key ctrl+l => ?
+ 229.5  type "clear; pip install --no-cache-dir 'sentence-transformers==2.6.1' 2>&1 | tail -4; pip check; echo SWAP''DONE" enter
+ 234.4  wait 120 => "SWAPDONE"
+ 234.7  type "clear; python -c "
+ 235.9  type "\"from InstructorEmbedding import INSTRUCTOR; m = INSTRUCTOR('hkunlp/instructor-large'); "
+ 237.5  type "e = m.encode([['Represent the Science title:', '3D ActionSLAM: wearable person tracking in multi-floor environments']]); "
+ 238.7  type "print('SHAPE', e.shape, e[0][:5])\"; echo STATUS $? TEST''DONE; df -h /home/user" enter
+ 243.5  wait 900 => "TESTDONE"   <- not there: "TESTDONE", but another screen has come
+ 249.5  wait 900 => "TESTDONE"
+ 256.2  key ctrl+l => ?
+ 257.0  type "clear; grep -n 'import\|disabled_tqdm\|snapshot_download' InstructorEmbedding/instructor.py; pip install --no-cache-dir torchvision --index-url https://download.pytorch.org/whl/cpu 2>&1 | tail -2; pip install --no-cache-dir 'sentence-transformers==2.2.2' 'huggingface-hub==0.25.2' 'transformers==4.44.2' 2>&1 | tail -4; pip check; echo SWAP''DONE" enter
+ 274.0  wait 300 => "SWAPDONE"   <- not there: "SWAPDONE" (nothing has moved for 8 s. If it may need longer, wait again)
+ 275.2  wait 300 => "SWAPDONE"
+ 281.2  key ctrl+l => ?
+ 283.1  type "clear; pip install --no-cache-dir 'sentence-transformers==2.6.1' 2>&1 | tail -1; sed -i '538a\            model_path = snapshot_download(**download_kwargs)' InstructorEmbedding/instructor.py; git diff | cat; echo FIX''DONE" enter   <- "user@user-virtual-machine: ~/instructor-embedding" does not answer right now
+ 285.1  wait 3 => ?
+ 286.6  key enter => ?
+ 287.5  wait 120 => "FIXDONE"
+ 287.7  type "python -c "
+ 288.7  type "\"from InstructorEmbedding import INSTRUCTOR; m = INSTRUCTOR('hkunlp/instructor-large'); "
+ 290.1  type "e = m.encode([['Represent the Science title:', '3D ActionSLAM: wearable person tracking in multi-floor environments']]); "
+ 291.4  type "print('SHAPE', e.shape, e[0][:5])\"; echo STATUS $? TEST''DONE; pip check; df -h /home/user" enter
+ 332.7  wait 900 => "TESTDONE"   <- not there: "TESTDONE" (nothing has moved for 8 s. If it may need longer, wait again)
+ 354.0  wait 900 => "TESTDONE"   <- not there: "TESTDONE" (nothing has moved for 8 s. If it may need longer, wait again)
+ 355.5  wait 900 => "TESTDONE"
+ 356.1  wait 5 => ?
+The environment is set up in /home/user/instructor-embedding, and an example from the Colab works: hkunlp/instructor-large loaded and returned a 768-dimensional embedding.
+To use it:
+cd /home/user/instructor-embedding
+source .venv/bin/activate
+Then run the notebook's Python code, starting with: from InstructorEmbedding import INSTRUCTOR
+What I did:
+1. Cloned the repository.
+2. Installed python3-venv with sudo and created a virtual environment in .venv (Python 3.10). Conda was not found, and the README's Python 3.7 is too old for the current requirements.txt.
+3. Installed the CPU version of PyTorch to save disk space, then requirements.txt, then the project itself with pip install -e .
+4. Downloaded the model (about 1.3 GB). About 4.1 GB of disk space is left.
+Two changes were needed, because the current code failed as it stands:
+- sentence-transformers is 2.6.1, although requirements.txt asks for 3.0.1 or later. Version 3.4.1 failed when loading the model. Running pip install -r requirements.txt again would bring that error back; to fix it, run: pip install sentence-transformers==2.6.1. I also set transformers to 4.44.2 and huggingface-hub to 0.25.2.
+- I added one line to InstructorEmbedding/instructor.py (model_path = snapshot_download(**download_kwargs)), because the code never downloaded the model. You can see it with git diff.
+I only tested computing an embedding, not the training or evaluation scripts.
+(361.6 s in all; the first movement after 0.8 s, 38 movements, 1.0 s between two of them in the middle, the longest standstill 88.2 s; 16 put right, the model was asked 30 times)

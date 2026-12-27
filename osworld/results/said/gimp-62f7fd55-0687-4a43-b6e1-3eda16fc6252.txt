@@ -1,0 +1,8 @@
+   2.9  open "gimp" => wait 60 window "GNU Image Manipulation Program"   <- cannot be read: behind => stands something that cannot be checked: wait 60 window "GNU Image Manipulation Program"
+   5.7  open "gimp" => window "GNU Image Manipulation Program"
+   5.8  wait 60 => window "GNU Image Manipulation Program"
+   6.0  key ctrl+o => window "Open Image"
+   7.1  type "/home/user/logo.png" enter
+   7.9  wait 60 => window "logo"
+NOT DONE: It needs an answer that nobody has given: GIMP cannot save a picture as a full SVG: it can only export paths, so /home/user/logo.svg would hold just the outline of the logo, without its colours and shading. Shall I make that outline SVG?
+(110.5 s in all; the first movement after 4.1 s, 3 movements, 0.8 s between two of them in the middle, the longest standstill 103.4 s; 1 put right, the model was asked 3 times; 100.4 s waited for you)
