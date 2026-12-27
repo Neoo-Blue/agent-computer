@@ -1,6 +1,7 @@
 """The way the hand goes: quick, and never quite a straight line. Looked at on paper: nothing is moved or pressed on this screen."""
 import math, pathlib, sys, time, types; sys.stdout.reconfigure(encoding='utf-8')
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent)); import pc_hands as H, pc_live as V, pc_show as S
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent)); import pc_live as V
+WIN = sys.platform == 'win32'; H = __import__('pc_hands' if WIN else 'pc_hands_else')
 bad = []
 def check(what, ok, more=''): (ok or bad.append(what)); print('ok   ' if ok else 'WRONG', what, '' if ok else str(more)[:400])
 def beside(p, a, b): d = math.hypot(b[0] - a[0], b[1] - a[1]); return abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / d   # how far a point lies from the straight line
@@ -19,8 +20,13 @@ class Desk:
     def clear(s, *at): s.did.clear(); s.at = at or s.at
 desk = Desk(); size = {0: 1920, 1: 1080, 76: 0, 77: 0, 78: 1920, 79: 1080, 23: 0}
 U = types.SimpleNamespace(GetSystemMetrics=size.get, GetCursorInfo=desk.cursor, GetCursorPos=desk.pos, GetClipCursor=desk.clipped, GetDoubleClickTime=lambda: 0, GetForegroundWindow=lambda: 'window', GetWindowLongW=lambda *a: 0)
-H.U = U; H.send = desk.send; H.move = lambda x, y: ('to', x, y); H.button = lambda b, i: ('up' if i else 'down', b); H.key = lambda k, up, l: ('key', k, up); H.under = desk.under; H.root = lambda h: h; H.front = lambda h, *a: h; H.is_front = lambda h: True; H.here = lambda h, x, y: None; H.inside = lambda h, x, y: False
+if WIN: H.U = U
+H.send = desk.send; H.move = lambda x, y: ('to', x, y); H.button = lambda b, i: ('up' if i else 'down', b); H.key = lambda k, up, l=None: ('key', k, up); H.under = desk.under; H.root = lambda h: h; H.front = lambda h, *a: h; H.is_front = lambda h: True; H.here = lambda h, x, y: None; H.inside = lambda h, x, y: False
 H.settle = lambda *a: 0; H.region = lambda *a: b''; H.lies_open = lambda *a: True; H.taken = lambda *a: True; H.In = lambda kind, e: ('wheel', 0)
+if not WIN:  # there the file of each system is asked, and a button says itself whether it goes down
+    def win(h, kind, l, t, r, b): return types.SimpleNamespace(h=h, kind=kind, x=l, y=t, w=r - l, t=b - t, title=h, cls=h)
+    H.send = lambda *e: desk.send(*[('down' if q[2] else 'up', q[1]) if q[0] == 'button' else q for q in e]); H.family = H.hangs_on = lambda *a: True
+    for n, f in dict(pointer=lambda: desk.at, cursor=lambda: '' if desk.flags else 'none', screen=lambda: (0, 0, 1920, 1080), cornered=lambda x, y: (x, y) == (1, 1), stack=lambda: [win('menu', 'menu', *desk.menu)] if desk.menu else [win('window', 'window', 0, 0, 1920, 1080)], win=lambda h: None, shape=lambda: None, answers=lambda *a: True, one_of_several=lambda *a: False, DOUBLE=0).items(): setattr(H.S, n, f)
 
 # the line itself
 spots = [(x, y) for x in (3, 400, 960, 1500, 1916) for y in (4, 300, 540, 900, 1075)]; pairs = [(a, b) for a in spots for b in spots if math.hypot(a[0] - b[0], a[1] - b[1]) > 15] + [((500, 500), (500 + x, 500 + y)) for x, y in ((16, 0), (0, 18), (-20, 9), (40, 40), (-70, 3))]
@@ -42,7 +48,9 @@ p, _ = went((600, 600), (604, 602), lambda: H.go('window', 604, 602)); check('a 
 desk.menu = 900, 200, 1200, 700; p, _ = went((300, 100), (1000, 400), lambda: H.go('window', 1000, 400)); check('to an entry of a menu that hangs open it goes at once: on a way there another one would open', p == [(1000, 400)], p); desk.menu = None
 desk.flags = 2; check('a pointer that only waits for the mouse to move, as on a computer that has none or after a touch, has been taken by nobody', H.loose_pointer()); p, _ = went((300, 100), (1000, 400), lambda: H.go('window', 1000, 400)); check('and it goes its way', bowed(p, (300, 100), (1000, 400), 10), p)
 desk.flags = 0; check('one that a program has hidden has been taken', not H.loose_pointer()); p, _ = went((300, 100), (1000, 400), lambda: H.go('window', 1000, 400)); check('where a program has hidden the pointer there is no way, for it would turn the view with every piece', p == [(1000, 400)], p)
-desk.flags, desk.cur, desk.clip = 1, 0, (0, 0, 800, 600); p, _ = went((300, 100), (1000, 400), lambda: H.go('window', 1000, 400)); check('nor where it keeps it to itself', p == [(1000, 400)], p)
+desk.flags, desk.cur, desk.clip = 1, 0, (0, 0, 800, 600)
+if WIN: p, _ = went((300, 100), (1000, 400), lambda: H.go('window', 1000, 400)); check('nor where it keeps it to itself', p == [(1000, 400)], p)
+else: p, _ = went((1, 1), (1000, 400), lambda: H.go('window', 1000, 400)); check('nor out of a corner that opens something when it is left at a slant', p == [(1000, 400)], p)
 desk.clip = 0, 0, 1920, 1080; p, _ = went((300, 100), (1000, 400), lambda: H.go('window', 1000, 400)); check('while somebody types the pointer is out of sight too: then it goes its way', bowed(p, (300, 100), (1000, 400), 10), p); desk.cur = 7
 
 # every hand that uses it
@@ -63,13 +71,15 @@ check('to where a line begins it goes in a bow', bowed(a, (200, 900), (500, 500)
 p, _ = went((400, 400), (1200, 500), lambda: H.follow(1200, 500)); check('what a small program points at is reached in a bow', bowed(p, (400, 400), (1200, 500), 5), p); p, secs = went((400, 400), (430, 405), lambda: H.follow(430, 405)); check('and followed without any delay', p == [(430, 405)] and secs < .01, (p, secs))
 flags = iter([0, 0, 0, 1, 1, 1, 1, 1]); shows, H.pointer_shows = H.pointer_shows, lambda: bool(next(flags, 1)); desk.clear(1000, 500); H.wake_pointer(1000, 500); H.pointer_shows = shows; p = desk.ways(); check('and so is a pointer woken that a film has hidden', len(p) > 7 and p[-1] == (1000, 500) and max(beside(q, p[0], p[-1]) for q in p) >= 3 and math.dist(p[0], p[-1]) > 100, p)
 
-# the pointer that is drawn for the person
-def shown(ways, start=(300, 300)):
-    q = S.Pointer.__new__(S.Pointer); q.x, q.y = start; q.way = S.collections.deque(); q.leg = None; q.up = False; q.used = time.monotonic(); q.rung = 0; seen = []; q.show = lambda alpha: seen.append((q.x, q.y)) or 0; q.told(ways, True); end = time.monotonic() + 1
-    while (q.way or q.leg) and time.monotonic() < end: q.step(); time.sleep(.004)
-    return seen
-p = shown([(380, 310)]); check('the drawn pointer goes in a bow, on short ways too', max(beside(q, (300, 300), (380, 310)) for q in p) >= 2 and math.dist(p[-1], (380, 310)) < .1, p[-2:])
-p = shown([(500, 300), (700, 300), (900, 300)]); check('and along a line that has been drawn as it was drawn', max(abs(y - 300) for x, y in p if x >= 500) < .5 and max(abs(y - 300) for x, y in p if x < 500) >= 4, p[-3:])
+# the pointer that is drawn for the person: Windows only, elsewhere it is made in another way
+if WIN:
+    import pc_show as S
+    def shown(ways, start=(300, 300)):
+        q = S.Pointer.__new__(S.Pointer); q.x, q.y = start; q.way = S.collections.deque(); q.leg = None; q.up = False; q.used = time.monotonic(); q.rung = 0; seen = []; q.show = lambda alpha: seen.append((q.x, q.y)) or 0; q.told(ways, True); end = time.monotonic() + 1
+        while (q.way or q.leg) and time.monotonic() < end: q.step(); time.sleep(.004)
+        return seen
+    p = shown([(380, 310)]); check('the drawn pointer goes in a bow, on short ways too', max(beside(q, (300, 300), (380, 310)) for q in p) >= 2 and math.dist(p[-1], (380, 310)) < .1, p[-2:])
+    p = shown([(500, 300), (700, 300), (900, 300)]); check('and along a line that has been drawn as it was drawn', max(abs(y - 300) for x, y in p if x >= 500) < .5 and max(abs(y - 300) for x, y in p if x < 500) >= 4, p[-3:])
 
 # turning a view
 sent = []; v = V.View(None, lambda dx, dy: sent.append((dx, dy)) or [(time.perf_counter(), dx, dy)], 1000); wrong = []

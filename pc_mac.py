@@ -442,6 +442,7 @@ HOLD = threading.Lock(); PRESSED = {}; BUTTONS = {}; AT = [0.0, 0, 0]  # modifie
 FLAG = {55: 0x100008, 54: 0x100010, 56: 0x20002, 60: 0x20004, 58: 0x80020, 61: 0x80040, 59: 0x40001, 62: 0x42000, 63: 0x800000}  # a Mac wants to be told with every key which others are held
 BUTTON = {'left': (0, 1, 2, 6), 'right': (1, 3, 4, 7), 'middle': (2, 25, 26, 27)}
 def pointer(): e = CG.CGEventCreate(None); p = CG.CGEventGetLocation(e); CF.CFRelease(e); return int(p.x), int(p.y)
+def cornered(x, y): return False
 def where_(): return (AT[1], AT[2]) if time.monotonic() - AT[0] < .1 else pointer()
 def post(e, extra=0): CG.CGEventSetFlags(e, functools.reduce(int.__or__, PRESSED.values(), 0x100 | extra)); CG.CGEventPost(0, e); CF.CFRelease(e)
 def moved(x, y, dx=0, dy=0): b = next(iter(BUTTONS), None); e = CG.CGEventCreateMouseEvent(SOURCE, BUTTON[b][3] if b else 5, Point(x, y), BUTTON[b][0] if b else 0); (dx or dy) and (CG.CGEventSetIntegerValueField(e, 4, dx), CG.CGEventSetIntegerValueField(e, 5, dy)); AT[:] = time.monotonic(), x, y; post(e)
