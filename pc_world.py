@@ -66,7 +66,7 @@ class World(Asks):
         """The person has mouse or keyboard: they go first. It goes on when they have let go for a moment. TOUCHED: when they have pressed something, for then the cursor may be somewhere else."""
         s.P.wanted(); now = time.monotonic(); since, s.heard = s.heard, now
         if not s.H.by_hand(min(max(now - since, 1.0), 20)): return False   # since it was looked at last: an order may take longer than a second
-        t = time.perf_counter(); s.H.let_go(of=L.me())
+        t = time.perf_counter(); s.H.let_go(of=L.me()); s.due.clear()
         while s.H.by_hand(1.5): s.P.wanted(); L.aside(time.sleep, .1)
         if any(n >= 100 and at > since - 1 for at, n in list(s.H.BY_HAND)): s.touched = time.perf_counter()
         s.paused += time.perf_counter() - t; s.heard = time.monotonic(); return True
@@ -617,7 +617,7 @@ class World(Asks):
         r = s.raw[w.id]; n = s.level(w); k = 1 << n; cam = s.H.camera()
         if not s.H.U.IsWindowEnabled(r['hwnd']): raise Wrong('a window of its own that wants an answer has come up over it')
         try: s.H.steady() if s.H.DOWN else s.H.is_front(r['hwnd']) or s.H.front(r['hwnd'])
-        except s.P.Fail: s.H.front(r['hwnd'])   # something has pushed itself in front: the keys are up by now, and the window comes back
+        except s.P.Fail: s.due.clear(); s.H.front(r['hwnd'])   # something has pushed itself in front: the keys are up by now, and the window comes back
         try:
             if not cam: raise OSError('no camera')
             x, y, b, h = s.H.frame(r['hwnd']); X, Y, B, H = cam.screen(x + b // 2, y + h // 2).at; l, t, b, h = max(x, X), max(y, Y), (min(x + b, X + B) - max(x, X)) // k * k, (min(y + h, Y + H) - max(y, Y)) // k * k
@@ -647,10 +647,10 @@ class World(Asks):
                         if no := s.alone(w, s.by_key(named, w, lambda: s.things(w), 0)): raise R.Halt(f'{named} would press "{no[:60]}"{SAYS}')
                         calm[k] = now
                 s.H.hold_down(h, k); s.reel and s.reel.did(k)
-            def free(*ks): s.H.let_go(*[s.key(k) for k in ks], of=me) if ks else s.H.let_go(of=me)
+            def free(*ks): ks = [s.key(k) for k in ks]; s.H.let_go(*ks, of=me); s.due.update({k: (time.perf_counter(), True) for k in s.due if not ks or k in ks})   # what was pressed for a while stays up for one picture then, and no longer
             def press(k, secs=.045):   # pressed once more while it is still down from the last time it would never go up: a game that counts each press would see one
                 s.hits += 1
-                if s.key(k) not in s.due: hold(k); s.due[s.key(k)] = time.perf_counter() + min(secs, 5), False
+                if s.key(k) not in s.due: hold(k); s.due[s.key(k)] = time.perf_counter() + min(5, max(0, secs)), False   # in this order something that is no number (0 / 0) counts as 0
             def steer(off, minus, plus, near=8):
                 go, other = (plus, minus) if off > 0 else (minus, plus)
                 if s.key(other) in s.H.DOWN: free(other)

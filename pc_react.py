@@ -27,7 +27,7 @@ NODES = (ast.Module, ast.Expr, ast.Assign, ast.AugAssign, ast.If, ast.For, ast.W
 ROUNDS, LARGE, LONG = 2000000, 50000, .8   # so many rounds all loops of one picture may take together, so much one name may hold, and so many seconds one picture may take: to think about a whole board is worth that, and no hand is held up for longer
 def small(v):
     """What is kept or worked out may not grow beyond all measure."""
-    if isinstance(v, int) and v.bit_length() > 2000 or isinstance(v, (str, list, tuple, dict, set)) and len(v) > LARGE: raise Halt('something has grown beyond all measure')
+    if isinstance(v, int) and v.bit_length() > 2000 or isinstance(v, (str, list, tuple, dict, set, frozenset)) and len(v) > LARGE: raise Halt('something has grown beyond all measure')
     return v
 def times(a, b):
     n = max((len(v) for v in (a, b) if isinstance(v, (str, list, tuple))), default=0)
@@ -44,15 +44,19 @@ def few(*a):
     r = range(*a)
     if len(r) > LARGE: raise Halt(f'more than {LARGE} rounds in one picture')
     return r
-def rest(a, b):
-    if isinstance(a, str) and re.search(r'%[^a-zA-Z%]*(\*|\d{3})', a): raise ValueError('no such formats')   # "%999999999d" is a text without an end
-    return small(a % b)
+def total(them, start=0):
+    if not isinstance(start, (int, float)) and len(start) + sum(map(len, them := list(them))) > LARGE: raise Halt('something has grown beyond all measure')
+    return sum(them, start)
 class Bounded(ast.NodeTransformer):
     """Every loop takes its rounds from one purse (Program.counted), whatever is nested in what, and while X: becomes such a loop. A lambda takes one each time it is used. So no program can hold up the hands."""
     def call(s, name, at, *a): return ast.copy_location(ast.Call(ast.copy_location(ast.Name(name, ast.Load()), at), list(a), []), at)
     def counted(s, n): s.generic_visit(n); n.iter = s.call('_counted', n.iter, n.iter); return n
     visit_For = visit_comprehension = counted
-    def visit_Call(s, n): s.generic_visit(n); return s.call('_joined', n, n.func.value, *n.args) if isinstance(n.func, ast.Attribute) and n.func.attr == 'join' else n
+    def visit_Name(s, n): return ast.copy_location(ast.Name('_str', n.ctx), n) if n.id == 'str' else n
+    def visit_FormattedValue(s, n): s.generic_visit(n); n.value = s.call('_written', n.value, n.value); return n
+    def visit_Call(s, n):
+        if isinstance(n.func, ast.Name) and n.func.id == 'isinstance': n.args[:1] = map(s.visit, n.args[:1]); return n   # there str is a kind of thing
+        s.generic_visit(n); return s.call('_joined', n, n.func.value, *n.args) if isinstance(n.func, ast.Attribute) and n.func.attr == 'join' else n
     def visit_Lambda(s, n): s.generic_visit(n); n.body = ast.copy_location(ast.BoolOp(ast.Or(), [s.call('_used', n.body), n.body]), n.body); return n
     def visit_Return(s, n): return ast.copy_location(ast.Expr(s.call('_over', n)), n)
     OF = {ast.Mult: '_times', ast.Mod: '_rest', ast.Pow: '_power'}
@@ -65,7 +69,7 @@ class Bounded(ast.NodeTransformer):
         s.generic_visit(n); at = dict(lineno=n.lineno, col_offset=n.col_offset, end_lineno=n.lineno, end_col_offset=n.col_offset)
         stop = ast.If(ast.UnaryOp(ast.Not(), n.test, **at), [ast.Break(**at)], [], **at)
         return ast.For(ast.Name('_round', ast.Store(), **at), s.call('_counted', n.test, s.call('_rounds', n.test)), [stop, *n.body], n.orelse, **at)
-PLAIN = dict(_over=over, _joined=joined, _rounds=lambda: iter(int, 1), _counted=None, _used=None, _times=times, _rest=rest, _power=power, pow=power, set=set, frozenset=frozenset, isinstance=isinstance, chr=chr, ord=ord, dict=dict, tuple=tuple, abs=abs, min=min, max=max, len=len, int=int, float=float, round=round, sorted=sorted, sum=sum, range=few, any=any, all=all, str=str, bool=bool, enumerate=enumerate, zip=zip, list=list, reversed=reversed, next=next, map=map, filter=filter, divmod=divmod,
+PLAIN = dict(_over=over, _joined=joined, _rounds=lambda: iter(int, 1), _counted=None, _used=None, _written=None, _str=None, _times=times, _rest=None, _power=power, pow=power, set=set, frozenset=frozenset, isinstance=isinstance, chr=chr, ord=ord, dict=dict, tuple=tuple, abs=abs, min=min, max=max, len=len, int=int, float=float, round=round, sorted=sorted, sum=total, range=few, any=any, all=all, str=str, bool=bool, enumerate=enumerate, zip=zip, list=list, reversed=reversed, next=next, map=map, filter=filter, divmod=divmod,
              sqrt=lambda v: math.sqrt(max(v, 0)), sin=math.sin, cos=math.cos, tan=math.tan, atan=math.atan, atan2=math.atan2, hypot=math.hypot, floor=math.floor, ceil=math.ceil, exp=math.exp, pi=math.pi, None_=None)
 
 def parts(text):
@@ -84,7 +88,7 @@ def parts(text):
 class Program:
     def __init__(s, text, words=(), last=None):
         s.text = text; s.names = {}; s.fresh = True; s.offered = set(words) | set(PLAIN); a, b = parts(text); s.lent = last.lends(a, b) if last else []; lent = '\n'.join(t for _, t, _ in s.lent); s.helps = s.helpers(f'{lent}\n{a}\n{b}'); s.offered |= s.helps
-        s.lent_, s.first, s.body = s.made('\n'.join(t for f, t, _ in s.lent if f & s.helps)), s.made(a), s.made(b); s.once = a, b
+        s.lent_, s.all_, s.first, s.body = s.made('\n'.join(t for f, t, _ in s.lent if f & s.helps)), s.made(lent), s.made(a), s.made(b); s.once = a, b
         if not s.body.co_code or not b.strip(): raise Unclear('the program is empty')
     def lends(s, a, b):
         """What a better one that takes its place (A: done once, B: on every picture) uses and does not say itself: helpers, tables, and what was done once at the beginning. [(names, line, once)], in their order."""
@@ -153,17 +157,31 @@ class Program:
         if s.left < 0 or time.perf_counter() > s.end: raise Halt(f'more than {LONG} seconds of thinking in one picture: spread it over several, a few rounds in each. blobs and moving look at all points in one word')
     def counted(s, it):
         for x in it: s.used(); yield x
-    def measure(s):
+    def written(s, v):
+        """V, when it may be written out: all that stands in it takes a round from the same purse, however deep it lies, and a number none. A short list of the same long text can fill the memory."""
+        todo = [v]
+        while todo:
+            x = todo.pop(); n = len(x) if hasattr(x, '__len__') else 0; s.left -= n
+            if s.left < 0: raise Halt('something has grown beyond all measure')
+            if n and not isinstance(x, str): todo.extend(x); todo.extend(x.values() if isinstance(x, dict) else ())
+        return v
+    def rest(s, a, b):
+        if isinstance(a, str):
+            if re.search(r'%\(|%[^a-zA-Z%]*(\*|\d{3})', a): raise ValueError('no such formats')   # "%999999999d" is a text without an end, and with %(name)s one value can be put in many times
+            s.written(b)
+        return small(a % b)
+    def handed(s, f): return lambda *a, **k: f(*map(s.written, a), **{n: s.written(v) for n, v in k.items()})
+    def measure(s):   # ponytail: what lies inside something else and is doubled there, or compared, is stopped only by the clock. To count it here would cost more than the thinking itself
         for k in s.own | s.passed: small(s.names.get(k))
     def run(s, code):
         try: exec(code, s.names)
         except Over: pass
     def step(s, words):
-        s.left = ROUNDS; s.end = time.perf_counter() + LONG; s.names.update(PLAIN, __builtins__={}, **words, _counted=s.counted, _used=s.used)   # one room for its own names and for what is offered: the offered ones cannot be written over (made)
+        s.left = ROUNDS; s.end = time.perf_counter() + LONG; s.names.update(PLAIN, __builtins__={}, **{k: s.handed(f) if callable(f) else f for k, f in words.items()}, _counted=s.counted, _used=s.used, _written=s.written, _rest=s.rest, _str=lambda *a: str(*map(s.written, a)))   # one room for its own names and for what is offered: the offered ones cannot be written over (made)
         try:
             late = False
             if s.fresh:
-                try: s.run(s.lent_); s.run(s.first); s.fresh = False
+                try: s.run(s.lent_ if s.passed else s.all_); s.run(s.first); s.fresh = False   # one that goes on (after) has the tables as they are by now. In another game they begin anew
                 except NameError: late = True   # what is done once speaks of something that only the rest of the program finds: then behind it
             s.run(s.body)
             if late: s.run(s.first); s.fresh = False

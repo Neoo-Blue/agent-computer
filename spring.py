@@ -14,7 +14,7 @@ EARLY = one(SRC, "if MAC: keys_()", "if MAC: keys_(); t = time.monotonic(); b = 
 SIDE = "        if MAC and time.monotonic() > t0 + LATE: k_ = min(1, 140 / max(1, math.dist(a, b))); send(move(round(b[0] + (a[0] - b[0]) * k_), round(b[1] + (a[1] - b[1]) * k_))); S.answers(g, .1); send(move(*b)); time.sleep(.04)\n"
 def also(src, slower=0): return one(src, "    except BaseException: send(key(code('escape'), 0)", (f"        time.sleep({slower})\n" if slower else '') + SIDE + "    except BaseException: send(key(code('escape'), 0)")
 MORE = lambda src, s: one(src, "    except BaseException: send(key(code('escape'), 0)", f"        time.sleep({s})\n    except BaseException: send(key(code('escape'), 0)")
-H.math, H.LATE = math, .2; WAYS = {'as it was': SRC, 'early and aside': also(EARLY), 'held 1 s more': MORE(SRC, 1), 'held 1 s, then aside': also(EARLY, 1)}; KINDS = ('new window', 'new Finder')
+H.math, H.LATE = math, .2; WAYS = {'as it was': SRC, 'held .4 s more': MORE(SRC, .4), 'held .6 s more': MORE(SRC, .6), 'held .8 s more': MORE(SRC, .8), 'held 1 s more': MORE(SRC, 1)}; KINDS = ('new window',)
 def made(src): ns = H.__dict__; keep = ns['carry']; exec(compile(src, 'carry', 'exec'), ns); f = ns['carry']; ns['carry'] = keep; return f
 CARRY = {k: made(v) for k, v in WAYS.items()}; took = []
 def timed(o, name, what=None):
@@ -37,17 +37,16 @@ H.carry = carry; N = int(os.environ.get('N', 6)); shutil.rmtree('/tmp/spring', T
 for j in range(N):
     for kind in KINDS:
         for n in WAYS:
-            if n.startswith('held') and j > 2: continue
             n_ += 1; d = pathlib.Path('/tmp/spring') / f'spring{n_}way'; (d / 'inner box').mkdir(parents=True); [(d / f'{x}.txt').write_text(x) for x in ('alpha', 'beta', 'gamma', 'delta')]
             if kind == 'new Finder': subprocess.run(['killall', 'Finder'], capture_output=True); time.sleep(3)
             quiet('open', str(d)); end = time.time() + 6
             while d.name not in quiet('see') and time.time() < end: pass
-            way[0] = n; r = quiet('drag', d.name, 'alpha.txt', 'inner box'); end = time.time() + 3; there = d / 'inner box' / 'alpha.txt'
+            way[0] = n; t_ = time.time(); r = quiet('drag', d.name, 'alpha.txt', 'inner box'); t_ = time.time() - t_; end = time.time() + 3; there = d / 'inner box' / 'alpha.txt'
             while not there.exists() and time.time() < end: time.sleep(.05)
-            time.sleep(1); names = [w['title'] for w in pc.windows()]; opened = 'inner box' in names; up = [t for t, *e in T if e[0] == 'button' and not e[2]] or [0]; q = goal[0]
+            time.sleep(1); names = [w['title'] for w in pc.windows()]; left = 'gone back' in r; opened = 'inner box' in names or left; shows = names[0] if names else ''; up = [t for t, *e in T if e[0] == 'button' and not e[2]] or [0]; q = goal[0]
             near = [t for t, *e in T if e[0] == 'move' and math.dist(e[1:3], q) < 32] if q else []; back = [t for t, *e in T if near and t > near[0] and e[0] == 'move' and math.dist(e[1:3], q) >= 32]; over = up[-1] - (min(t for t in near if t > back[-1]) if back else near[0]) if near else 0; first = back[0] - near[0] if back else 0
-            sums.setdefault((kind, n), []).append((opened, there.exists(), over)); inside = [(k, round(b - a, 3)) for k, a, b in took if near and a >= near[0] - .001 and a <= up[-1] and b - a > .02]
+            sums.setdefault((kind, n), []).append((opened, there.exists(), over, shows == d.name, t_)); inside = [(k, round(b - a, 3)) for k, a, b in took if near and a >= near[0] - .001 and a <= up[-1] and b - a > .02]
             out(f'  {j} {kind:11} {n:21} {"OPENED" if opened else "stays shut"} {"moved" if there.exists() else "NOT MOVED"}; over it for {over:.3f} s{f", and {first:.3f} s before the step aside" if back else ""}; slow: {inside}', r[:150])
-            quiet('close', 'inner box' if opened else d.name)
-for n, l in sums.items(): out(f'#### {str(n):44} opened {sum(o for o, *_ in l)} of {len(l)}, moved {sum(m for _, m, _ in l)}, over it {min(t for *_, t in l):.2f} to {max(t for *_, t in l):.2f} s')
+            quiet('close', 'inner box' if 'inner box' in names else d.name)
+for n, l in sums.items(): out(f'#### {str(n):44} opened {sum(x[0] for x in l)} of {len(l)}, moved {sum(x[1] for x in l)}, shows the folder it showed {sum(x[3] for x in l)}, over it {min(x[2] for x in l):.2f} to {max(x[2] for x in l):.2f} s, the drag took {min(x[4] for x in l):.1f} to {max(x[4] for x in l):.1f} s')
 os._exit(0)

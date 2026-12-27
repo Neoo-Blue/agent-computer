@@ -565,7 +565,7 @@ class Task:
     def quick(s, first):
         """Runs a small program of the model on every new picture, tells it now and then what came of it, and puts the better one in its place without a pause. What it has written behind the program waits until that has ended."""
         a = Act('react', s.w.now()); s.acts.append(a); s.there(); s.w.to_front(s.front); s.sized(first); w = s.home = s.front; eyes = R.Eyes(s.w.grain(w)); said, heard = [], []; block = old = last = p = None; told = then = fine = False; bad = odd = ''; beats = 0; t0 = came = born = s.w.now(); due = t0 + ROUND; lame = None, 0; calm = 1; hits = s.w.hits; lasted = None   # LASTED: the last program that played for a while. LAME: a program that goes wrong in every picture, and since when. CALM: as long as all goes well it is asked more and more seldom
-        make = lambda text, last=None: R.Program(text, s.w.words(w, eyes, said.append), last)
+        def make(text, last=None): q = R.Program(text, s.w.words(w, eyes, said.append), last); q.size = w.box[2:]; return q
         try:
             p = make(first, s.ran); a.moved = born = s.w.now()   # one that begins later in the job knows the helpers of the one before as well
             while not heard:
@@ -613,7 +613,7 @@ class Task:
             s.ran = p or s.ran; s.w.let_go(False); s.out.beats += beats; a.ended = s.w.now(); a.ok = a.ok is None; said and s.went.append('(It said: ' + ' | '.join(map(str, said[-12:])) + ')')
             if beats: s.out.played.append((t0, a.ended))   # one that could not be read has moved nothing
             lasted = p if a.ended - born > 8 else lasted   # a better one that has only just begun when the game is lost has shown nothing yet
-            if lasted: s.places.append(s.w.place_of(w)); s.good.append(s.hush('react\n# in a window of {:.0f} x {:.0f}\n'.format(*w.box[2:]) + s.SIZE.sub('', lasted.whole) + '\nend'))   # the next time it can begin with that
+            if lasted: s.places.append(s.w.place_of(w)); s.good.append(s.hush('react\n# in a window of {:.0f} x {:.0f}\n'.format(*lasted.size) + s.SIZE.sub('', lasted.whole) + '\nend'))   # the next time it can begin with that
         if heard: s.queue.clear()
         for l in heard: s.take(l)
 
@@ -714,7 +714,7 @@ class Task:
         s.loose = None
         same = (s.front and s.front.id) == f or nums is None and s.front and s.front.id not in s.old; saw = s.w.mark(s.front)   # NUMS None: it was told that this one is just coming
         if same and (saw == s.saw or s.w.now() - s.known[2] < 3 * s.w.cost.get(s.front and s.front.id, 0)): return   # it looks the same: reading all of it now would only let the first order wait. And where that takes long it is not done for every tick of a clock
-        s.saw = saw; s.look(); now = s.itself(); game = s.lively and s.w.moves(s.front); another = (game or s.w.blind(s.front, s.things)) and s.w.another(s.front, s.sight)   # a game tells nothing, or only its points and lives, which change all the time: there its picture says whether this is another screen
+        s.saw = saw; s.look(); now = s.itself(); game = s.lively and s.w.moves(s.front); another = s.sight is not None and (game or s.w.blind(s.front, s.things)) and s.w.another(s.front, s.sight)   # a game tells nothing, or only its points and lives, which change all the time: there its picture says whether this is another screen
         if has(('window', 'file', 'words', 'value', 'on', 'off')): return s.after_all()
         if same and (nums is None or not another and (game or len(now ^ nums) <= .5 * max(len(now), len(nums), 6))): return
         miss = s.miss; s.talk('The screen has changed since.'); s.miss = miss; s.asked = s.w.now(), times + 1, s.front and s.front.id, s.itself()

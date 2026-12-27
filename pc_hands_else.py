@@ -14,7 +14,7 @@ class U:
     IsWindow = staticmethod(lambda h: S.there(h)); IsWindowVisible = staticmethod(lambda h: S.shown(h)); IsIconic = staticmethod(lambda h: S.small(h)); IsZoomed = staticmethod(lambda h: S.big(h)); GetForegroundWindow = staticmethod(lambda: S.front()); GetDpiForWindow = staticmethod(lambda h: S.DPI)
     GetClipboardSequenceNumber = staticmethod(lambda: S.number()); GetSystemMetrics = staticmethod(lambda i: S.screen()[{76: 0, 77: 1, 78: 2, 79: 3, 0: 2, 1: 3}[i]]); SetForegroundWindow = staticmethod(lambda h: S.bring(h)); GetDesktopWindow = staticmethod(lambda: next((s.h for s in S.stack() if s.kind == 'desktop'), 0))
     @staticmethod
-    def IsWindowEnabled(h): return not any(s.modal and s.owner == h and not s.small for s in S.stack())
+    def IsWindowEnabled(h): return not dialog_over(h)
     @staticmethod
     def FindWindowExW(up, after, c, _):
         if c == 'SHELLDLL_DefView': return up  # the desktop itself, on which the symbols lie
@@ -136,6 +136,15 @@ def hangs_on(f, h):  # does the window F belong to H, over one or more in betwee
         if not f or f == h: return bool(f)
         f = S.owner(f)
     return False
+def dialog_over(h):  # the dialog that has to be answered before the window H takes anything: one that hangs on it, or on a window on which it hangs itself. 0: there is none. Of two that lock each other the upper one counts
+    def up(q): out = [q]; [out.append(o) for _ in range(5) if (o := S.owner(out[-1])) and o not in out]; return out
+    mine = None
+    for s in S.stack():
+        if not s.modal or s.small: continue
+        if s.h == h: return 0
+        mine = mine or up(h)
+        if s.h not in mine and {*mine} & {*up(s.h)}: return s.h
+    return 0
 def is_front(h): f = S.front(); return f == h or cls(h) in EDGE or bool(f and h) and GUEST[0](f, h)
 SHARED = [lambda: False]  # are several at work at the same time?
 TYPED = [0.0]  # until when a window may well be at what was typed last: a screen reader hears of every key first, and gedit then needs 25 thousandths of a second for each
@@ -147,7 +156,7 @@ def front(h, secs=1.2):  # brings the window to the front and proves it
         return h
     if stuck(h, max(1500, 1000 * (TYPED[0] - time.monotonic()))): raise Fail(f'"{title(h)[:60]}" does not answer right now', 'APP_UNRESPONSIVE')
     if S.small(h): S.show(h, 'back')
-    elif not U.IsWindowEnabled(h): h = next((s.h for s in S.stack() if s.modal and hangs_on(s.owner, h)), h)  # a dialog of its own is waiting for an answer
+    elif not U.IsWindowEnabled(h): h = dialog_over(h) or h  # a dialog of its own is waiting for an answer
     if is_front(h): return h
     polite(); end = time.monotonic() + secs; k = 0
     while not is_front(h):
