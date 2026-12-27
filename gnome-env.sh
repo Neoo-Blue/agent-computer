@@ -1,0 +1,1 @@
+. /home/mo/env; export XAUTHORITY=$(ls -t /run/user/1000/.mutter-Xwaylandauth.* 2>/dev/null | head -1) DISPLAY=$(grep -o "public X11 display :[0-9]*" /tmp/shell.txt | grep -o ":.*") PATH=/home/mo/.local/bin:$PATH USER=mo; cd /home/mo
