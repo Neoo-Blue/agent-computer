@@ -3587,6 +3587,14 @@ def choose(w, n, text, field):  # one entry of a drop-down list. Choosing twice 
     if shows(m['name'] if m else text): return f'ok, it now shows "{m["name"] if m else text}"'
     raise Fail(f'"{text}" was not taken by the list {field}')
 def free_text(w, n): return NAT and n['role'] == 'combobox' and 'SetValue' in (n.get('available_actions') or []) and (SYS == 'linux' or re.match(r'Chrome_WidgetWin|Mozilla|Teams|WebView', str(w.get('cls'))))  # a box on a page, or in a program made of pages, that takes any text and offers entries. The lists of Windows say that they can be set too, but hold only what is in them. On Linux only those say it that have a line to type in
+def unfolded(pid, had, secs=.8):  # does a list lie open now, that was just clicked? It tells its entries at once, and its window comes a moment later and grows. Until it stands there, escape would close the window below it
+    end, was, since = time.time() + secs, None, 0
+    while time.time() < end:
+        now = [(h, H.frame(h)) for h in E.popups(pid) if h not in had]
+        if now != was: was, since = now, time.time()
+        elif now and time.time() - since > .07: return True
+        nap(.015, True)
+    return False
 def chosen(w, n, text, field):  # Windows: one entry of a drop-down list, and then what the list shows. Return is never pressed: it would press the main button of the window
     ROWS = ('menuitem', 'option', 'listitem', 'treeitem'); OPEN_ = ROWS if WIN else (*ROWS, 'cell'); ref = n['ref_id']  # GTK 3 unfolds a long list as a table
     def shows():
@@ -3638,7 +3646,9 @@ def chosen(w, n, text, field):  # Windows: one entry of a drop-down list, and th
     if hands and n['role'] == 'combobox' and str(w.get('cls')).startswith('Qt') and shows():  # where its open list tells is not where it is drawn
         try:
             H.front(w['hwnd']); E.act(ref, 'focus'); H.settle(.02, .2)
-            if not on_it(): own_press('click', w, n, {}); entries(.8); H.press(w['hwnd'], 'escape'); H.settle(.03, .4)  # some only say that they have the cursor. Opened and closed again they do
+            if not on_it():  # some only say that they have the cursor. Opened and closed again they do
+                lay = set(E.popups(w['pid'])); own_press('click', w, n, {})
+                if unfolded(w['pid'], lay): H.press(w['hwnd'], 'escape'); H.settle(.03, .4)
             if on_it() and (v := by_keys(text)): return 'ok' if v == clean(text) else f'ok, it now shows "{v}"'
         except Fail: pass
     if n['role'] == 'menubutton': permit(w, n.get('name'))

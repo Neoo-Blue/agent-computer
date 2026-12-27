@@ -398,14 +398,15 @@ def anew(ref, secs=1.0):
     if ref != first_.ref: return where_(ref, secs)
     asked_[0] += 1; asked_[0] == 2 and pop_.c.__setitem__(slice(None), [second_]); return dict(first_.b)
 click_ = H.click; H.click = lambda h, x, y, *a: click_(pop_.h if pop_.open else h, x, y, *a); E.where = anew; r = step('click', 'files', 'Compress to...'); E.where = where_; H.click = click_; del CAN['menuitem']; check('.. and when the program has put a new menu in the place of the first, the entry there is pressed', (r, presses(), getattr(second_, 'hits', 0)), ('ok', ['Compress to...'], 1))
-# a list of a program made with Qt takes no cursor from outside, though it says that it has done so, and its keys went into the field that had it. Ten of its entries show, and the one that is wanted is the eleventh
-names_ = [f'Video {i}' for i in range(1, 11)] + ['Audio - MP3', 'Audio - CD']; astray_ = []; from_, kinds_ = Control('textfield', 'Source', 10, 'C:/a.wav'), Control('combobox', 'Profile', 60, names_[0]); rows_ = [Control('option', n, 90 + 13 * i, h=13) for i, n in enumerate(names_[:10])]; w = Window('player.exe', 'Convert', from_, kinds_, cls='Qt5QWindowIcon'); reset(w); PC.cursor = w.cursor = from_
-act_, press_ = E.act, H.press; E.act = lambda ref, what, value=None, secs=2.0: None if what == 'focus' else act_(ref, what, value, secs); kinds_.on = lambda: (w.c.extend(r_ for r_ in rows_ if r_ not in w.c), setattr(PC, 'cursor', kinds_), setattr(w, 'cursor', kinds_))
+# a list of a program made with Qt takes no cursor from outside, though it says that it has done so, and its keys went into the field that had it. Ten of its entries show, and the one that is wanted is the eleventh. It tells them as soon as it is clicked, its window only comes a moment later, and an escape before that closes the dialog itself
+names_ = [f'Video {i}' for i in range(1, 11)] + ['Audio - MP3', 'Audio - CD']; astray_ = []; from_, kinds_ = Control('textfield', 'Source', 10, 'C:/a.wav'), Control('combobox', 'Profile', 60, names_[0]); rows_ = [Control('option', n, 90 + 13 * i, h=13) for i, n in enumerate(names_[:10])]; w = Window('player.exe', 'Convert', from_, kinds_, cls='Qt5QWindowIcon'); list_ = Window('player.exe', '', pid=w.pid, b=B(10, 90, 200, 130), cls='menu'); list_.open = False; reset(w, list_); PC.front = w; PC.cursor = w.cursor = from_
+act_, press_ = E.act, H.press; E.act = lambda ref, what, value=None, secs=2.0: None if what == 'focus' else act_(ref, what, value, secs); kinds_.on = lambda: (w.c.extend(r_ for r_ in rows_ if r_ not in w.c), setattr(PC, 'cursor', kinds_), setattr(w, 'cursor', kinds_), later(.15, lambda: setattr(list_, 'open', True)))
 def press9(h, *ks):
     for k in ks:
         i = names_.index(kinds_.value)
         if PC.cursor is not kinds_: astray_.append(k)
-        elif rows_[0] in w.c: k in ('escape', 'return') and [w.c.remove(r_) for r_ in rows_]   # open: what is marked in it is not told outside
+        elif rows_[0] in w.c:   # open, or just unfolding: what is marked in it is not told outside
+            if k in ('escape', 'return'): w.open = list_.open; list_.open = False; [w.c.remove(r_) for r_ in rows_]
         else: kinds_.value = names_[{'home': 0, 'end': len(names_) - 1, 'down': min(i + 1, len(names_) - 1), 'up': max(i - 1, 0)}.get(k, i)]
 H.press = press9
 try: r = pc.chosen(w.row(), kinds_.node(), 'Audio - MP3', 'Profile')
