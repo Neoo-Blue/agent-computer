@@ -121,6 +121,8 @@ check('the first turn towards somebody at the edge already ends on him', sent an
 # the own hand reaches in from below. Somebody who stands close by does as well, but the head is where the own eyes are
 def there(*boxes): c = S.Crowd(WIDE); [c.saw(1 + .05 * i, (0, 0), list(boxes)) for i in range(3)]; return c.now(1.12, (0, 0))
 check('the own hand with what it holds is nobody, before the view has ever turned', there((.71, 930, 560, 150, 168)) == [] and there((.6, 760, 575, 120, 153)) == []); check('somebody close by is somebody, though the feet are out of sight', len(there((.6, 500, 380, 240, 348))) == 1); check('and so is somebody far away below the middle', len(there((.6, 900, 520, 30, 80))) == 1)
+check('whoever stands there with his legs apart, or behind a box, is as wide as high and somebody all the same', all(len(there(b)) == 1 for b in ((.76, 1005, 299, 100, 90), (.8, 1022, 300, 99, 98), (.71, 700, 481, 74, 60), (.79, 700, 485, 49, 45)))); check('whoever lies there is not', there((.8, 500, 480, 250, 110)) == [])
+check('a pistol in the own hand is nobody, though it ends a few points above the edge of what is looked at', not any(there(b) for b in ((.71, 1000, 578, 168, 150), (.8, 1000, 575, 164, 154), (.6, 1000, 577, 164, 151), (.47, 1000, 594, 154, 135), (.53, 971, 558, 122, 166))))
 
 # a turn of 60 degrees at a time, in small pieces as they are truly sent, and people all round: they are told where they are, or not at all
 class Steps(Hall):
