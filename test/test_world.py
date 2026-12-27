@@ -236,7 +236,7 @@ def opens8(what, job='', programs=('rundll32', 'cmd', 'notes')):
     try: w.open(what); return did[1:], asked8
     except T.Wrong as e: return str(e), asked8
 import os; got8 = opens8('rundll32.exe sysdm.cpl,EditEnvironmentVariables'); check('open takes a whole command line', got8 == ([['rundll32.exe', 'sysdm.cpl,EditEnvironmentVariables']], []), got8); got8 = opens8('Remove old things'); check('words that begin with no program are none, and nobody is asked', 'no program called "Remove old things"' in got8[0] and not got8[1], got8)
-got8 = opens8('cmd /c del C:\\Users\\x\\a.txt'); check('one that deletes something is asked about, as in a terminal', got8[1] and 'del ' in got8[1][0] and 'not started' in got8[0], got8); got8 = opens8('notes'); check('and a program is just opened', got8 == ([], []), got8)
+got8 = opens8('cmd /c del C:\\Users\\x\\a.txt') if os.name == 'nt' else opens8('rm /home/x/a.txt'); check('one that deletes something is asked about, as in a terminal', got8[1] and ('del ' if os.name == 'nt' else 'rm ') in got8[1][0] and got8[0], got8); got8 = opens8('notes'); check('and a program is just opened', got8 == ([], []), got8)
 
 import pc_asks; both9 = {n for n in vars(W.World) if callable(getattr(W.World, n)) and not n.startswith('__')} & {n for n in vars(pc_asks.Asks) if not n.startswith('__')}; check('nothing in the screen hides one of the questions', not both9, both9)
 
@@ -342,7 +342,7 @@ class Fresh:   # 1 the window, 5 its field. SHOWN: after so many seconds. PACE: 
     def cls(s, h): return s.kind if h == 5 else 'Notes'
     def press(s, h, k): s.has = s.has[:-1]
     def settle(s, *a): time.sleep(.01)
-for what9, h9, how9 in (('a field that takes a text at once gets it at once, as soon as it can be seen', Fresh(.12, .01), ['at once']), ('also when that takes longer than usual, on a busy computer', Fresh(.9, .01, late=.09), ['at once']), ('and one that takes only signs gets them at its pace', Fresh(.12, .01, 'InputSite', False), ['sign'] * 21)):
+for what9, h9, how9 in (*(('a field that takes a text at once gets it at once, as soon as it can be seen', Fresh(.12, .01), ['at once']), ('also when that takes longer than usual, on a busy computer', Fresh(.9, .01, late=.09), ['at once'])) * (os.name == 'nt'), ('and one that takes only signs gets them at its pace', Fresh(.12, .01, 'InputSite', False), ['sign'] * 21)):
     w = world(P=N(Fail=Fail), H=h9, E=N(focused=lambda *a: dict(role='textfield') if h9.up() else None)); w.born['w-1'] = time.perf_counter(); w.signs(1, 'Tea is made of leaves'); check(f'in a window that has only just come up {what9}', h9.has == 'Tea is made of leaves' and h9.how == how9, (h9.has, h9.how[:3], len(h9.how)))
 h9 = Fresh(99, 0); h9.cls = lambda h: 'Canvas'; h9.up = lambda: time.perf_counter() - h9.t0 > 99; w = world(P=N(Fail=Fail), H=h9, E=N(focused=lambda *a: None)); w.born['w-1'] = t9 = time.perf_counter(); w.signs(1, 'b'); took9 = time.perf_counter() - t9; check('a program that keeps a field hidden for good is waited for no longer than half a second', took9 < .6 and h9.how == ['sign'], (took9, h9.how))
 

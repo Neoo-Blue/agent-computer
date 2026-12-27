@@ -691,6 +691,7 @@ def inside_of(p):  # the program in the folder that a Mac calls a program
     try: n = plistlib.load(open(os.path.join(p, 'Contents/Info.plist'), 'rb')).get('CFBundleExecutable') or os.path.basename(p)[:-4]
     except (OSError, ValueError): n = os.path.basename(p)[:-4]
     return os.path.join(p, 'Contents/MacOS', n)
+def behind(i): return ()  # which programs may come up instead of this one: here every app is one itself
 def aimed(i): return (inside_of(i), []) if i.endswith('.app') else (i, [])
 NOT_YET = 'the system has not let it start yet. Before the first start of a program from the internet it looks through it, and it may ask a person: pc see'
 def unproven(p):  # does the system still ask before it lets this program start? It has a mark on everything from the internet, and in it one bit for "somebody has said yes"

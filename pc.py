@@ -5350,7 +5350,8 @@ def target(name, args=()):  # Windows: (what to start, how to tell its window)
     if WIN and '!' in i and args and args[-1] != 'admin': go = Handed(go); go.id = i; return go, lambda w: H.who(w['pid'])[1].split('!')[0].lower() == i.split('!')[0].lower()  # what shows the file may be another app of the same package
     if WIN and '!' in i: return go, lambda w: H.who(w['pid'])[1].lower() == i.lower()
     if e: return go, exe(e[1])
-    return go, lambda w: file and pathlib.PureWindowsPath(file).stem.lower() in (short(w), also_called(w)) or any(near(clean(x), clean(y)) >= 1.5 for x in (hit['name'], name) for y in (w['title'], short(w)) if clean(y))
+    others_ = () if WIN else H.S.behind(i)
+    return go, lambda w: short(w) in others_ or file and pathlib.PureWindowsPath(file).stem.lower() in (short(w), also_called(w)) or any(near(clean(x), clean(y)) >= 1.5 for x in (hit['name'], name) for y in (w['title'], short(w)) if clean(y))
 def opened(a):
     try: return opened_(a)
     finally: FREE[0] = 0
@@ -5498,8 +5499,9 @@ def in_program(app, code):  # pc in blender: a piece of Python that is done insi
 WAITS = {}  # programs that wait for the password of an administrator, which the person has not typed yet: {what was started: its process}
 def a_terminal(w): return short(w) in ('windowsterminal', 'conhost', 'openconsole', 'mintty', 'putty', 'kitty', 'alacritty', 'wezterm-gui', 'conemu', 'conemu64', 'hyper', 'tabby', 'mobaxterm') or w.get('cls') == 'ConsoleWindowClass' or not WIN and bool(SHELLS.search(short(w)) or RUN_LINE.search(short(w)))
 RUN_LINE = re.compile(r'krunner|plasmashell|gnome-shell|appfinder|xfrun|rofi|dmenu|wofi')  # Linux: what comes up with alt+f2 has a line for commands as well
+def namesake(title, f): return bool(re.search(r'(?<!\w)' + re.escape(clean(f.stem)) + r'\.(?!' + re.escape(clean(f.suffix[1:])) + r'(?!\w))[a-z]\w{0,4}(?!\w)', clean(title))) and clean(f.name) not in clean(title)  # does a window show a file of the same name and another kind? That of report.docx is not the one of report.pdf
 def started_(a, before):  # the window is told by its program, never by just being new: something else may come up at the same moment
-    go, fits = target(a[0], a[1:]); t0 = time.time(); EXPECTED[L.me()] = fits, before; guessed = set(); shown_ = next((clean(pathlib.PureWindowsPath(str(x)).stem) for x in a[1:] if re.search(r'\.\w{2,5}$', str(x)) and not str(x).startswith(('/', '-')) and '://' not in str(x)), None)  # the file it is to show: first there is a window that only says that it is opening
+    go, meant_ = target(a[0], a[1:]); t0 = time.time(); file_ = next((pathlib.PurePath(x) for x in map(str, a) if re.search(r'\w\.\w+$', x) and os.path.isfile(os.path.expanduser(x)) and not re.search(r'\.(exe|app)$', x, re.I)), None); fits = lambda w: meant_(w) and not (file_ and w['id'] in before and namesake(w['title'], file_)); EXPECTED[L.me()] = fits, before; guessed = set(); shown_ = next((clean(pathlib.PureWindowsPath(str(x)).stem) for x in a[1:] if re.search(r'\.\w{2,5}$', str(x)) and not str(x).startswith(('/', '-')) and '://' not in str(x)), None)  # the file it is to show: first there is a window that only says that it is opening
     def theirs(w): return foreign(w) if w['id'] in CLAIMED or not fits(w) else False  # another part of the job, or another agent, has started something too
     up = len(a) > 1 and 'admin' in (a[1], a[-1]); a = [a[0], *(a[2:] if a[1] == 'admin' else a[1:-1])] if up else a; plain_ = False  # open NAME admin, open NAME FILE admin
     if up and not RAISED and WIN: return by_admin(['open', *a, 'admin'])
@@ -5525,7 +5527,7 @@ def started_(a, before):  # the window is told by its program, never by just bei
         wanted(); t = time.time() - t0 - rest_; ws = [w for w in windows() if big(w)]; new = [w for w in ws if w['id'] not in before and not theirs(w)]; good = [w for w in new if fits(w) or pid and w['pid'] == pid] or [w for w in new if child(w)]
         if both_: good = [w for w in good if not a_terminal(w)]
         if not good and new and in_console(real_path(str(go))) and not (both_ and t < 15): good = [w for w in new if a_terminal(w)]; guessed |= {w['id'] for w in good}  # cmd has no window of its own: the terminal shows it
-        if not good and t > 3 and not a_file: good = [w for w in new if H.born(w['pid']) > t0 - 1]; guessed |= {w['id'] for w in good}  # another name than expected, but it was born just now. That is not sure enough to be remembered
+        if not good and t > 3 and not a_file: good = [w for w in new if H.born(w['pid']) > t0 - 1] or (new if len(new) == 1 and pid and not WIN and not H.alive(pid) else []); guessed |= {w['id'] for w in good}  # another name than expected, but it was born just now, or what was started has ended and handed over to a program that ran already. That is not sure enough to be remembered
         if not good and a_file and not WIN: good = [w for w in new if H.born(w['pid']) > t0 - 1 and (t > 8 or w.get('cls') == '#32770' and not re.search(r'^(opening|starting|loading)\b', clean(w['title'])))]; guessed |= {w['id'] for w in good}  # what opens a file has a question first: GIMP, how large it is to draw an SVG. What was started here has long ended, so nothing tells whose child it is
         if not WIN and pid and not good and not H.alive(pid) and (c_ := sum(H.cpu(p) for p in {w['pid'] for w in ws if w['id'] in before and fits(w)})) - (rests_ or (0, -1))[1] > .015: rests_ = t, c_
         old = [] if good or t < (8 if pid and H.alive(pid) else 1.2 if not rests_ or t - rests_[0] < .3 else 0) else [w for w in ws if w['id'] in before and fits(w) and not theirs(w) and (not a_file or w['id'] not in fitted or w['is_focused'] and w['id'] != front_ or t > 6)]  # for a file only a window that shows it since now: another one may have the same word in its title

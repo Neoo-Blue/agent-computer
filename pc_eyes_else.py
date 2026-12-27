@@ -451,6 +451,7 @@ def hits(ref_id, x, y, wait=.4):
         u = S.under(x, y)
         if u and S.pid(u) != S.pid(h): return False
         if u != h: return False if u and (s := S.win(u)) and s.kind != 'menu' else None  # a menu on top of it, or in the place of it: nobody can tell. Any other window of this program covers it, such as the list of earlier entries that Firefox unfolds under a field
+        if any(b[0] <= x < b[0] + b[2] and b[1] <= y < b[1] + b[3] and not climbs(e, k, 60) for k, b in getattr(S, 'unfolded_in', lambda h: [])(h)): return False
         f = S.at(x, y, h); new = hasattr(S, 'gtk4') and S.gtk4(e); f = f or new and S.at(x, y, h, True)
         if not f: return None
         if climbs(f, e, 9) or climbs(e, f, 5): return True
