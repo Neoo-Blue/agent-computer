@@ -5,7 +5,7 @@ def check(what, ok, more=''): (ok or bad.append(what)); print('ok   ' if ok else
 class Fail(Exception): pass
 page = T.Window('w-1', 'Page', 'x', box=(0, 0, 800, 600))
 def world(**k):
-    w = W.World.__new__(W.World); w.home = 'w-1'; w.raw = {'w-1': dict(id='w-1', hwnd=1, pid=9, title='Page', app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600))}; w.pages = {}; w.boxes = {}; w.cost = {}; w.born = {}; w.sought = {}; w.touched = 0.0; w.legible = set(); w.went_on = True; w.titled = {}; w.tip = None; w.hints = []; w.put = None; w.arrived = lambda r: None; w.home_ = lambda: page; w.load = {}; w.work = {}; w.reel = None; w.said = []; w.H = N(); w.__dict__.update(k); [setattr(w.H, n, f) for n, f in (('menus', lambda h: []), ('among', lambda k, those: k in those), ('pointer', lambda: None), ('floats', lambda h: False), ('yours', lambda: False), ('unborn', lambda h: False), ('insert', lambda h, t: None), ('mark', lambda h: None), ('taken', lambda *a: None), ('root', lambda h: h)) if not hasattr(w.H, n)]; hasattr(w, 'P') and hasattr(w.P, 'reads') and not hasattr(w.P, 'again_read') and setattr(w.P, 'again_read', lambda *a: []); [setattr(w.P, n, f) for n, f in (('LAST_KEY', [0, '', None]), ('takes_place', lambda *a: False), ('a_terminal', lambda r: False), ('command_of', lambda r, k: ''), ('is_file_of_program', lambda f: False), ('RUN_LINE', re.compile('krunner')), ('short', lambda r: 'x'), ('CALLED', [0, set()]), ('windows', lambda: [])) if hasattr(w, 'P') and not hasattr(w.P, n)]; return w
+    w = W.World.__new__(W.World); w.home = 'w-1'; w.raw = {'w-1': dict(id='w-1', hwnd=1, pid=9, title='Page', app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600))}; w.pages = {}; w.boxes = {}; w.wrote = {}; w.cost = {}; w.born = {}; w.sought = {}; w.touched = 0.0; w.due = {}; w.legible = set(); w.went_on = True; w.titled = {}; w.tip = None; w.hints = []; w.put = None; w.arrived = lambda r: None; w.home_ = lambda: page; w.load = {}; w.work = {}; w.reel = None; w.said = []; w.H = N(S=N(browses=lambda i: False)); w.__dict__.update(k); [setattr(w.H, n, f) for n, f in (('menus', lambda h: []), ('among', lambda k, those: k in those), ('pointer', lambda: None), ('floats', lambda h: False), ('yours', lambda: False), ('unborn', lambda h: False), ('insert', lambda h, t: None), ('mark', lambda h: None), ('taken', lambda *a: None), ('root', lambda h: h)) if not hasattr(w.H, n)]; hasattr(w, 'E') and not hasattr(w.E, 'popups') and setattr(w.E, 'popups', lambda q: []); hasattr(w, 'P') and hasattr(w.P, 'reads') and not hasattr(w.P, 'again_read') and setattr(w.P, 'again_read', lambda *a: []); [setattr(w.P, n, f) for n, f in (('LAST_KEY', [0, '', None]), ('takes_place', lambda *a: False), ('a_terminal', lambda r: False), ('command_of', lambda r, k: ''), ('is_file_of_program', lambda f: False), ('RUN_LINE', re.compile('krunner')), ('short', lambda r: 'x'), ('CALLED', [0, set()]), ('windows', lambda: [])) if hasattr(w, 'P') and not hasattr(w.P, n)]; return w
 
 # 2. A button of a page, or enter, is pressed three times when the answer takes longer than a second
 did.clear()
@@ -28,10 +28,17 @@ world(P=N(Fail=Fail, hides=None), H=H, E=N(Eyes=Fail, focused=lambda *a: None)).
 
 # 9. Words and pictures that a program tells cannot be clicked at all, and a file is pulled by the empty part of its row
 did.clear()
-H = N(front=lambda h: h, click=lambda h, x, y, *a: did.append((x, y)), carry=lambda h, a, g, b: did.append((a, b))); w = world(P=N(Fail=Fail, in_reach=lambda r, n, p: p, own_press=lambda *a: did.append('own_press')), H=H, E=N(Eyes=Fail, PRESSED=['']))
+H = N(front=lambda h: h, click=lambda h, x, y, *a: did.append((x, y)), carry=lambda h, a, g, b, sure=None: did.append((a, b))); w = world(P=N(Fail=Fail, ROWS=('option',), itself=lambda r, n: n, in_reach=lambda r, n, p: p, own_press=lambda *a: did.append('own_press')), H=H, E=N(Eyes=Fail, PRESSED=['']))
 w.click(T.Thing('text', 'Read more', box=(50, 50, 90, 20), ref=dict(role='statictext', name='Read more', ref_id=None)), 'click'); check('words that a program tells without a reference are clicked with the mouse', did == [(95, 60)], str(did))
 did.clear(); w.H.loose_pointer = lambda: False; w.H.is_front = lambda h: True; w.H.button = lambda which, up: (which, up); w.H.send = lambda *a: did.append(a); w.click(T.Thing('place', box=(300, 200, 1, 1)), 'click'); check('where the pointer is gone a click is the button alone: moving the mouse would turn the view', did == [(('left', 0),), (('left', 1),)], did); w.H.loose_pointer = lambda: True; did[:] = [0]
 row = lambda y: T.Thing('item', 'a.jpg', box=(100, y, 640, 22), ref=dict(role='option', name='a.jpg', ref_id='u1')); w.drag([row(100), row(122)]); check('a row is taken where its name stands', did[1:] == [((137, 111), (137, 133))], str(did))
+if sys.platform != 'win32':   # there the list of files is another one
+    lies = {'a.jpg': 300, 'box': 344}; thing = lambda n, y: T.Thing('item', n, box=(100, y, 640, 22), ref=dict(role='option', name=n, ref_id=n, bounds=dict(x=100, y=y, width=640, height=22))); now = lambda n: {**n, 'bounds': {**n['bounds'], 'y': lies[n['name']]}}
+    def carry(h, a, g, b, sure=None):
+        if len(did) < 1: lies.update({k: v - 22 for k, v in lies.items()}); did.append(sure()); raise type('Moved', (Fail,), {'code': 'MOVED'})('something else lies there')   # the list moves up while the hand is on its way
+        did.append((sure(), a, b))
+    did.clear(); w = world(P=N(Fail=Fail, ROWS=('option',), itself=lambda r, n: now(n), lies_still=lambda n: now(n) == n, in_reach=lambda r, n, p: p), H=N(front=lambda h: h, carry=carry), E=N(Eyes=Fail, PRESSED=['']), nap=lambda s: None); w.drag([thing('a.jpg', 322), thing('box', 366)])
+    check('a list that has moved since it was read, and once more while the hand is on its way: what was meant is taken where it lies by then, and put down where the other one lies by then', did == [False, (True, (137, 289), (137, 333))], str(did))
 
 # 10. The question to the person: a yes to an entry of a menu is lost every time, and it is asked for every new line of a letter and for a tick that is taken away
 did.clear()
@@ -49,7 +56,7 @@ at[0] = node('checkbox', 'Send', 10, 60, 20, 20, 'checked'); w.sure('space', pag
 
 # 10b. A window of which nothing is to be seen, the picture of a program that is just starting, ends the order with an error that no one understands
 def lens(x, y, w, h, level=0): return (bytes(w * h * 4 >> 2 * level), 0) if min(w, h) > 0 else (_ for _ in ()).throw(ValueError("box can't be empty"))
-w = world(H=N(is_front=lambda h: True, camera=lambda: N(screen=lambda x, y: N(at=(0, 0, 800, 600)), take=lens)), P=N(Fail=Fail), E=N()); sees = lambda *box: w.shot(T.Window('w-1', 'Page', 'x', box=box)); check('a window of which nothing is on the screen has no picture, and that is no error', [sees(100, 100, 1, 5), sees(-900, 0, 800, 600), sees(0, 700, 80, 60)] == [None] * 3 and sees(790, 590, 40, 40).shape == (5, 5, 3))
+w = world(H=N(is_front=lambda h: True, camera=lambda: N(screen=lambda x, y: N(at=(0, 0, 800, 600)), take=lens)), P=N(Fail=Fail, look=lambda r: (_ for _ in ()).throw(Fail('gone'))), E=N()); sees = lambda *box: w.shot(T.Window('w-1', 'Page', 'x', box=box)); check('a window of which nothing is on the screen has no picture, and that is no error', [sees(100, 100, 1, 5), sees(-900, 0, 800, 600), sees(0, 700, 80, 60)] == [None] * 3 and sees(790, 590, 40, 40).shape == (5, 5, 3))
 
 # 10c. What is slow? A window that takes longer to tell what is in it than its picture takes to be read. Windows reads one in a tenth of a second, a program of ours on Linux needs seconds for it
 w = world(H=N(), cost={'w-1': .5}); check('where a picture is read at once a window that needs half a second is slow', w.slow(page) and not w.slow(None)); w.H = N(READING=1.5); check('where reading takes a second and a half it is not', not w.slow(page)); w.cost = {'w-1': 2.5}; check('but one that needs longer than that is', w.slow(page))
@@ -80,6 +87,15 @@ try: w.frame(page, None); how = ''
 except Exception as e: how = type(e).__name__
 check('a box of its own that wants an answer is told, and does not end the job', how == 'Wrong', how); did.clear(); w.P.piece = lambda *a: None; w.P.words = lambda *a: [dict(name='Score 125')]; w.number(page, (0, 0, 90, 20)); time.sleep(.1); check('the number behind a word with an o in it', w.number(page, (0, 0, 90, 20)) == 125, str(w.read_))
 H.DOWN = {}; check('a quick program goes on without the camera', w.frame(page, None)[0] is not None)
+
+# A window that has only just come up has no size yet: its picture was empty, that broke the step off, and the path behind the shortcut that had called the window up was never typed (GNOME 50)
+def take8(x, y, b, h, after=None, secs=0, level=0):
+    if b < 1 or h < 1: raise ValueError("box can't be empty")
+    return bytes(4 * (b >> level) * (h >> level)), 0
+def eye8(box, drawn=None): return world(P=N(Fail=Fail, look=lambda r: drawn or gone()), H=N(**(H.__dict__ | dict(camera=lambda: N(screen=lambda x, y: N(at=(0, 0, 800, 600)), take=take8), frame=lambda h: box))), E=N(Eyes=Fail, clear=lambda *a: True), person=lambda: None, due={}, reel=N(saw=lambda *a: None))
+from PIL import Image; new8, beyond8 = (T.Window('w-1', 'Save a File', 'files', 'window', box) for box in ((30, 40, 0, 0), (900, 40, 200, 100)))
+check('a window without a size gives no picture and breaks nothing off', eye8((30, 40, 0, 0)).shot(new8) is None and eye8((0, 0, 0, 0)).frame(page, None)[0] is None and eye8(page.box).shot(page, 2) is not None and eye8(page.box).frame(page, None)[0] is not None)
+check('and one that lies beyond the edge draws itself', getattr(eye8(beyond8.box, Image.new('RGB', (200, 100))).shot(beyond8), 'shape', None) == (50, 100, 3))
 
 # 13. A new window of the program in which the agent sits is never seen
 did.clear()
@@ -189,7 +205,7 @@ for busy9 in (False, True):
 
 # A large document needs a second to look for one name, and was asked anew all the time: nothing else could be done meanwhile, not even look at the picture in which it stood long ago
 for slow9 in (.15, .001):
-    asked9 = []; w = world(P=N(Fail=Fail), E=N(popups=lambda pid: [], hints=lambda pid: [], find=lambda h, n, secs: (asked9.append(n), time.sleep(slow9), [])[2], Eyes=Fail)); w.quick(page, 'Saved'); w.quick(page, 'Saved'); w.quick(page, 'Title'); one9 = len(asked9); time.sleep(5 * slow9); w.quick(page, 'Saved')
+    asked9 = []; w = world(P=N(Fail=Fail), E=N(popups=lambda pid: [], hints=lambda pid: [], find=lambda h, n, secs: (asked9.append(n), time.sleep(slow9), [])[2], Eyes=Fail)); t9 = time.perf_counter(); w.quick(page, 'Saved'); t9 = time.perf_counter() - t9; w.quick(page, 'Saved'); w.quick(page, 'Title'); one9 = len(asked9); time.sleep(5 * t9); w.quick(page, 'Saved')   # what it really took: a busy computer sleeps longer than it was told
     slow9 > .1 or check('a window that answers at once is no slow one', w.cost.get('w-1', 0) < .3, w.cost)
     check(f'a name that takes {slow9} s to look for is {"not asked for again at once" if slow9 > .1 else "asked for each time"}, another one is, and later it is again', (one9, len(asked9)) == ((2, 3) if slow9 > .1 else (3, 4)), (one9, len(asked9)))
 
@@ -242,14 +258,21 @@ class Registry:
     QueryInfoKey = lambda k: (3, 0, 0); EnumKey = lambda k, i: list(Registry.all)[i]; QueryValue = lambda k, q: Registry.all[q.split('\\')[0]] if '\\' in q else Registry.called.get(q, q)
 import os; was9 = sys.modules.get('winreg'); sys.modules['winreg'] = Registry; w = world()
 for say9, want in (('Open http://a.example/ in Microsoft Edge and ask for a place', 'msedge.exe'), ('Use Firefox to look up on https://a.example how high it is', 'firefox.exe'), ('\u7528 Edge \u6253\u5f00 https://a.example', 'msedge.exe'), ('Look up on https://a.example how high it is', None), ('Do not use Chrome. Look it up on https://a.example', None), ('In Word write about the edge of the wood', None), ('Open the edge of the picture', None)): os.name == 'nt' and check(f'the browser that is wanted: {say9[:44]}', (g9 := w.browser(say9)) == (want and 'C:\\P\\' + want), g9)
+if os.name != 'nt':   # there the menu of programs tells which ones are browsers
+    menu9 = [dict(name=n, id=n) for n in ('Firefox Web Browser', 'Google Chrome', 'Chrome Remote', 'Files', 'Firefox ESR')]; w.P, w.H = N(start_apps=lambda: menu9), N(S=N(browses=lambda i: i in ('Firefox Web Browser', 'Google Chrome', 'Firefox ESR')), yours=lambda: False)
+    for say9, want in (('Open http://a.example/ in Google Chrome and ask', 'Google Chrome'), ('Use firefox to look up how high it is', 'Firefox Web Browser'), ('Look it up in Chrome', 'Google Chrome'), ('A frame in chrome colours', None), ('Do not use Chrome. Look it up on https://a.example', None), ('Open Files and count them', None), ('\u7528 Chrome \u6253\u5f00 https://a.example', 'Google Chrome')): check(f'the browser that is wanted: {say9[:44]}', (g9 := w.browser(say9)) == want, g9)
 sys.modules['winreg'] = was9; [did.clear(), setattr(w, 'P', N(PLAYING=[0], OPENED={}, within=lambda a: None, windows=lambda: [], started=lambda a, had: did.append(a)))]; w.used = set()
 for go9 in (None, 'C:\\P\\msedge.exe'): w.go = go9; w.open('https://a.example/')
-was9 = did[:]; did.clear(); w.P = N(Fail=Fail, PLAYING=[0], OPENED={}, opened=lambda a: did.append(a)); w.E = N(Eyes=Fail); room9 = str(pathlib.Path(__file__).resolve().parent); [w.open(x) for x in ('gimp "/tmp/a b.png"', 'Some Program C:\\x\\b.png', 'Firefox', room9)]
-check('a program and its file in one order', did == [['gimp', '/tmp/a b.png'], ['Some Program', 'C:\\x\\b.png'], ['Firefox'], [room9]], did); how9 = ''
-try: w.open('/no/such/letter.txt')
+w.open('firefox https://a.example/b')
+was9 = did[:]; did.clear(); w.P = N(Fail=Fail, PLAYING=[0], OPENED={}, opened=lambda a: did.append(a)); w.E = N(Eyes=Fail); room9 = str(pathlib.Path(__file__).resolve().parent); file9, gone9 = ('C:\\tmp\\a b.png', 'C:\\no\\such\\letter.txt') if os.name == 'nt' else ('/tmp/a b.png', '/no/such/letter.txt'); [w.open(x) for x in (f'gimp "{file9}"', 'Some Program C:\\x\\b.png', 'Firefox', room9)]
+check('a program and its file in one order', did == [['gimp', file9], ['Some Program', 'C:\\x\\b.png'], ['Firefox'], [room9]], did); how9 = ''
+try: w.open(gone9)
 except T.Wrong as e: how9 = str(e)
-check('a file that is not there is said to be missing, and not looked for among the programs', how9 == 'there is no file or folder /no/such/letter.txt', how9); did[:] = was9
-check('and every address of the job is opened in it', did == [['https://a.example/'], ['C:\\P\\msedge.exe', 'https://a.example/']], did)
+check('a file that is not there is said to be missing, and not looked for among the programs', how9 == f'there is no file or folder {gone9}', how9); did.clear(); name9 = os.name
+try: os.name = 'nt'; w.open(line9 := 'cmd /c del C:\\Users\\x\\a.txt')
+finally: os.name = name9
+check('on Windows a word of command that begins with a slash is no file', did == [[line9]], did); did[:] = was9
+check('and every address of the job is opened in it', did == [['https://a.example/'], ['C:\\P\\msedge.exe', 'https://a.example/'], ['firefox', 'https://a.example/b']], did)
 
 # fill for a list, as a person says it as well: nothing can be typed there, and three seconds went by until that was clear
 for bar9, want in ((True, 'typed'), (False, 'picked')):
@@ -299,10 +322,27 @@ check('an address that the line shows in another way has arrived, a word that is
 # "if it is too low: press" is true in many pictures in a row. The key went down in the first of them and never up again: of a whole row of flaps, steps or shots the game saw one
 down7 = []; H = N(U=N(IsWindowEnabled=lambda h: True), front=lambda h: None, listen=lambda: None, camera=lambda: None, is_front=lambda h: True, steady=lambda *a: None, DOWN={}, EYE=[None, 9, 0, False])
 H.hold_down = lambda h, *ks: [(H.DOWN.__setitem__(k, 1), down7.append(k)) for k in ks if k not in H.DOWN]; H.let_go = lambda *ks, of=None: [H.DOWN.pop(k, None) for k in ks or list(H.DOWN)]
-w = world(P=N(Fail=Fail), H=H, E=N(Eyes=Fail), person=lambda: None, due={}, play={}, reel=N(saw=lambda *a: None, did=lambda k: None), shot=lambda w, n: np.zeros((300, 400, 3), np.uint8)); eyes7 = N(blobs=None, moving=None, at=None); end7 = time.perf_counter() + .6; up7 = 0
-while time.perf_counter() < end7: w.frame(page, None); w.words(page, eyes7, print)['press']('up'); up7 += not H.DOWN; time.sleep(.012)
+w = world(P=N(Fail=Fail), H=H, E=N(Eyes=Fail), person=lambda: None, due={}, play={}, reel=N(saw=lambda *a: None, did=lambda k: None), shot=lambda w, n: np.zeros((300, 400, 3), np.uint8)); eyes7 = N(blobs=None, moving=None, at=None)
+for nap7 in (.012, .04):   # also where the pictures come slowly it is up in one of them before it goes down again
+    up7 = 0; H.DOWN.clear(); w.due.clear(); down7.clear()
+    for _ in range(round(.6 / nap7)): w.frame(page, None); w.words(page, eyes7, print)['press']('up'); up7 += not H.DOWN; time.sleep(nap7)
+    check(f'a key that a small program presses in every picture goes up in between, and is pressed again: a picture every {nap7} s', len(down7) >= 3 and up7 >= len(down7) - 1, f'{len(down7)} times down in {round(.6 / nap7)} pictures, in {up7} of them up')
+def pictures7(n): [(time.sleep(.012), w.frame(page, None)) for _ in range(n)]
+H.DOWN.clear(); w.due.clear(); k7 = w.words(page, eyes7, print); k7['press']('up', float('nan')); pictures7(1); check('a time that is no number holds no key down', not H.DOWN, H.DOWN)
+pictures7(5); k7['press']('up', 3); k7['free']('up'); k7['press']('up'); check('a key that was let go before its time stays up for a picture', not H.DOWN, H.DOWN); pictures7(5); k7['press']('up'); check('and can be pressed again then', list(H.DOWN) == ['up'], (H.DOWN, w.due))
+pictures7(9); k7['press']('up', 3); k7['free'](); pictures7(5); k7['press']('up'); check('also when all of them were let go', list(H.DOWN) == ['up'], (H.DOWN, w.due))
+pictures7(9); k7['press']('up', 3); hand7 = [True, False]; H.by_hand = lambda s: hand7.pop(0); H.BY_HAND = []; w.heard, w.paused = time.monotonic(), 0.0; w.P.wanted = lambda: None; W.World.person(w); check('and when the person had the mouse in between', not H.DOWN and not w.due, (H.DOWN, w.due))
 said7 = []; k7 = w.words(page, N(blobs=None, moving=None, at=None), said7.append); H.DOWN.clear(); k7['hold']('up'); k7['hold']('alt'); k7['press']('alt'); check('a key that would leave the window is left out and told once, and the program goes on', list(H.DOWN) == ['up'] and len(said7) == 1 and said7[0].startswith('alt was left out'), (H.DOWN, said7))
-check('a key that a small program presses in every picture goes up in between, and is pressed again', len(down7) >= 4 and up7 >= 2, f'{len(down7)} times down in .6 s, in {up7} pictures up')
+
+# Left and then right, tried one after the other, bring a figure back to where it was, and in between something red falls by itself: what looks before and after finds nothing that has changed
+def tried7(obeys):
+    import pc_live as V; w = world(reel=V.Film(), scale=lambda w: 1); at, x, y = time.perf_counter() - 4, 300, 0
+    for k, secs in ((None, .5), ('left', .3), (None, .3), ('right', .3), (None, .3), ('a', .3), (None, .2)):
+        if k: w.tries += ((k, at, at + secs),)
+        for _ in range(round(secs * 20)): x += {'left': -10, 'right': 10}.get(k, 0) * obeys; y = (y + 8) % 300; q = np.full((400, 600, 3), 30, np.uint8); q[340:370, x - 30:x + 30] = 240, 200, 20; q[y:y + 20, 100:120] = 220, 40, 40; w.reel.saw(q, at); at += .05
+    return [w.obeys(N(box=(0, 0, 600, 400))) for _ in range(2)]
+said7 = tried7(1); check('what goes where the keys point is told with its place, and once', re.fullmatch(r'What goes where the keys point: \(2\d\d, \d+, \d+\), \d+ x \d+, now at (29|30)\d,35\d\. left: [56]\d to the left, right: [56]\d to the right\. It did not move with: a\.', said7[0]) and said7[1] == '', said7)
+check('.. and nothing is told when nothing does, whatever moves by itself', tried7(0) == ['', ''], tried7(0))
 
 # A field for a password that tells no name, with the word beside it: what goes in there by that word was typed on any website, and nobody was asked
 for name8, field8 in (('a field of that name', T.Thing('field', 'Password', '', secret=True, ref=dict(role='textfield', name='Password', ref_id='u1'))), ('the word beside a field without a name', T.Thing('text', 'Password:', box=(100, 40, 60, 20)))):
@@ -535,5 +575,10 @@ said9, t9, did9, w = mute(lambda t: after9, name='Commands', has=lambda t: 'tota
 said9, t9, did9, w = mute(lambda t: after9, name='Commands', has='tea'); check('and one that has nothing to do any more is not', said9 == '' and 1.1 < t9 < 1.7 and did9 == ['all'], (said9, t9, did9))
 said9, t9, did9, w = mute(lambda t: after9, name='Commands', has='tea', settled=lambda w: False); check('nor for ever', said9 == '' and t9 < 4.5 and did9 == ['all'], (said9, t9, did9))
 said9, t9, did9, w = mute(lambda t: after9, reading=.1); check('and where that takes no time as well', said9 == '' and t9 < .2 and did9 == ['all'], (said9, t9, did9))
+# The person takes over while half a command stands in a terminal, and gives the computer back. What was typed had been forgotten then, and the return key behind it gave the command without a question
+turns9 = iter((True, False)); w = world(P=N(Fail=Fail), H=N(yours=lambda: next(turns9), let_go=lambda *a, **k: None), typed_='rm -rf x', line_='echo rm -rf x', paused=0.0)
+try: w.lent(N(yours=False, left=lambda: False)); r = 'it went on as if nothing had been'
+except T.Given: r = w.typed_, w.line_
+check('what stood in the line of a shell when the person took over still counts when they give back, with what was pasted into it and without', r == ('rm -rf x', 'echo rm -rf x'), r)
 
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

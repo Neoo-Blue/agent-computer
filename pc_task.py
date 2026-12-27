@@ -457,7 +457,7 @@ class Task:
             if x is not None and (x.enabled or still > 2 * LEAST or gone > MOST): x.read and s.drew.add(s.front.id); return x
             if x is None and heard is None and not far and t.name and s.front:   # further down in its window, for example: then the program brings it into sight
                 far = True
-                if s.w.reveal(s.front, t.name): last = -9; continue
+                if t.beside and s.w.reveal(s.front, t.beside) or s.w.reveal(s.front, t.name): last = -9; continue   # there may be many buttons of that name, and only one row with this one
                 if not words and gone > .3: continue
             if x is None and (still > LEAST and words or gone > MOST): raise heard or Missing(f'there is no {t} in the window in front')
             s.w.nap(.05)
@@ -630,7 +630,7 @@ class Task:
         o = s.queue[0] if s.queue else None; return o is not None and o.do not in (*ENDS, 'look', 'read', 'react') and not any(q.at for t in (o.on, *o.points) if t for q in t.all)
     def see(s, o, was, least=LEAST, most=0):
         """Until everything is there that was announced, or it is clear that it does not come. LEAST: so long nothing at all may happen. MOST: so long it may take at least while its program is at work."""
-        t0 = s.w.now(); must = left = s.musts(o); quiet = s.quiet(); told = read = peek = back = glance = -9; called = set(); ran = None, 0; did = None, 0; most = max(MOST, least + 5, most); first, new = s.w.sight(s.front) if o.do == 'wait' and s.front else None, 0   # NEW: since then most of the window is another picture than when the waiting began. TOLD, READ: when the window was asked last, and when its picture was read. BACK: the same of the one behind it
+        t0 = s.w.now(); must = left = s.musts(o); quiet = s.quiet(); told = read = peek = back = glance = -9; called = set(); ran = None, 0; did = None, 0; most = max(MOST, least + 5, most); first, new = s.w.looked(s.front) if o.do == 'wait' and s.front else None, 0   # NEW: since then most of the window is another picture than when the waiting began. TOLD, READ: when the window was asked last, and when its picture was read. BACK: the same of the one behind it
         page = plain(o.text) if o.do == 'open' and '://' in o.text else s.paged() if o.do == 'wait' else ''; came = lambda: page and s.opened.get(page, (None,))[0]   # the window in which an address was opened by this order or right before it
         mine = lambda w, m: (not s.front or w.program != s.front.program) if o.do == 'done' else w.id not in s.old or came() in ('', None, w.id) if o.do in ('wait', 'open') else not alike(m.text, was['titles'].get(w.id)) or s.home and w.id in (s.home.id, s.home.owner)   # one that was called that before the order is the person's. And for done none of the same program, for what lies in front of it may be a question
         if o.open and not must: s.w.settle(s.front, .2 if o.do == 'hold' else .6, s.goes_on); s.queue or s.mind.busy or s.mind.more or s.look()   # what a key does shows while it is down. And when it goes on at once nobody needs to read it all
@@ -699,7 +699,7 @@ class Task:
     def quick(s, first):
         """Runs a small program of the model on every new picture, tells it now and then what came of it, and puts the better one in its place without a pause. What it has written behind the program waits until that has ended."""
         a = Act('react', s.w.now()); s.acts.append(a); s.there(); s.w.to_front(s.front); s.sized(first); w = s.home = s.front; eyes = R.Eyes(s.w.grain(w)); said, heard = [], []; block = old = last = p = None; told = then = fine = False; bad = odd = ''; beats = 0; held = 0; t0 = came = born = s.w.now(); due = t0 + ROUND; lame = None, 0; calm = 1; hits = s.w.hits; lasted = None   # LASTED: the last program that played for a while. LAME: a program that goes wrong in every picture, and since when. CALM: as long as all goes well it is asked more and more seldom
-        make = lambda text, last=None: R.Program(text, s.w.words(w, eyes, said.append), last)
+        def make(text, last=None): q = R.Program(text, s.w.words(w, eyes, said.append), last); q.size = w.box[2:]; return q
         try:
             p = make(first, s.ran); a.moved = born = s.w.now()   # one that begins later in the job knows the helpers of the one before as well
             while not heard:
@@ -749,13 +749,13 @@ class Task:
             s.ran = p or s.ran; s.w.let_go(False); s.out.beats += beats; a.ended = s.w.now(); a.ok = a.ok is None; said and s.went.append('(It said: ' + ' | '.join(map(str, said[-12:])) + ')')
             if beats: s.out.played.append((t0, a.ended))   # one that could not be read has moved nothing
             lasted = p if a.ended - born > 8 else lasted   # a better one that has only just begun when the game is lost has shown nothing yet
-            if lasted: s.places.append(s.w.place_of(w)); s.good.append(s.hush('react\n# in a window of {:.0f} x {:.0f}\n'.format(*w.box[2:]) + s.SIZE.sub('', lasted.whole) + '\nend'))   # the next time it can begin with that
+            if lasted: s.places.append(s.w.place_of(w)); s.good.append(s.hush('react\n# in a window of {:.0f} x {:.0f}\n'.format(*lasted.size) + s.SIZE.sub('', lasted.whole) + '\nend'))   # the next time it can begin with that
         if heard: s.queue.clear()
         for l in heard: s.take(l)
 
     # ---- the talk with the model
     def tell(s, text, picture=None):
-        s.out.turns += 1; s.miss = s.second = s.block = s.wrote = s.part = s.aside = None; s.told_at = s.w.now(); s.then = {w.id for w in s.windows}; s.mind.say(text, picture); s.asked = s.w.now(), 0, s.front and s.front.id, s.itself(); s.saw = s.w.mark(s.front); s.sight = s.w.sight(s.front)
+        s.out.turns += 1; s.miss = s.second = s.block = s.wrote = s.part = s.aside = None; s.told_at = s.w.now(); s.then = {w.id for w in s.windows}; s.mind.say(text, picture); s.asked = s.w.now(), 0, s.front and s.front.id, s.itself(); s.saw = s.w.mark(s.front); s.sight = s.w.looked(s.front)
         if s.front: len(s.faces) > 50 and s.faces.clear(); s.faces[s.front.id] = s.w.glimpse(s.front)   # how each window looked when the model saw it last
     def just_saved(s):
         """Has the last movement written a file, the one that the window in front shows or one that the job names?"""
@@ -780,6 +780,7 @@ class Task:
         if pic and part: a, b = s.w.spoken(s.front, *part[:2]), s.w.spoken(s.front, part[0] + part[2], part[1] + part[3]); text += f'\nThe picture shows a part of this window, enlarged. Its corner at the top left is {a[0]},{a[1]}, the one at the bottom right {b[0]},{b[1]}.'
         elif pic: text += '\nThe picture shows this window. Places in it are X,Y.' + (' The second one shows the last seconds, with the keys below.' if isinstance(pic, list) and len(pic) > 1 else '')
         if blind and (more := s.w.offer(s.front)): text += '\n' + more
+        if pic and s.lively and (more := s.w.obeys(s.front)): text += '\n' + more
         return text, pic
     def text(s, o):
         """The whole text of a document, a page or a field, piece by piece. Every line has a sign in front: it was written by others."""
@@ -887,7 +888,7 @@ class Task:
         s.loose = None
         same = (s.front and s.front.id) == f or nums is None and s.front and s.front.id not in s.old; saw = s.w.mark(s.front)   # NUMS None: it was told that this one is just coming
         if same and (saw == s.saw or s.w.now() - s.known[2] < 3 * s.w.cost.get(s.front and s.front.id, 0)): return   # it looks the same: reading all of it now would only let the first order wait. And where that takes long it is not done for every tick of a clock
-        s.saw = saw; s.look(); now = s.itself(); game = s.lively and s.w.moves(s.front); another = (game or s.w.blind(s.front, s.things)) and s.w.another(s.front, s.sight)   # a game tells nothing, or only its points and lives, which change all the time: there its picture says whether this is another screen
+        s.saw = saw; s.look(); now = s.itself(); game = s.lively and s.w.moves(s.front); another = s.sight is not None and (game or s.w.blind(s.front, s.things)) and s.w.another(s.front, s.sight)   # a game tells nothing, or only its points and lives, which change all the time: there its picture says whether this is another screen
         if s.stands(('window', 'file', 'words', 'value', 'on', 'off')): return s.after_all()
         if same and (nums is None or not another and (game or len(now ^ nums) <= .5 * max(len(now), len(nums), 6))): return
         miss, look = s.miss, s.second; s.talk('The screen has changed since.'); s.miss, s.second = miss, look; s.asked = s.w.now(), times + 1, s.front and s.front.id, s.itself()

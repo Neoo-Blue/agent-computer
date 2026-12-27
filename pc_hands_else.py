@@ -14,7 +14,7 @@ class U:
     IsWindow = staticmethod(lambda h: S.there(h)); IsWindowVisible = staticmethod(lambda h: S.shown(h)); IsIconic = staticmethod(lambda h: S.small(h)); IsZoomed = staticmethod(lambda h: S.big(h)); GetForegroundWindow = staticmethod(lambda: S.front()); GetDpiForWindow = staticmethod(lambda h: S.DPI)
     GetClipboardSequenceNumber = staticmethod(lambda: S.number()); GetSystemMetrics = staticmethod(lambda i: S.screen()[{76: 0, 77: 1, 78: 2, 79: 3, 0: 2, 1: 3}[i]]); SetForegroundWindow = staticmethod(lambda h: S.bring(h)); GetDesktopWindow = staticmethod(lambda: next((s.h for s in S.stack() if s.kind == 'desktop'), 0))
     @staticmethod
-    def IsWindowEnabled(h): return not any(s.modal and s.owner == h and not s.small for s in S.stack())
+    def IsWindowEnabled(h): return not dialog_over(h)
     @staticmethod
     def FindWindowExW(up, after, c, _):
         if c == 'SHELLDLL_DefView': return up  # the desktop itself, on which the symbols lie
@@ -139,6 +139,15 @@ def hangs_on(f, h):  # does the window F belong to H, over one or more in betwee
         if not f or f == h: return bool(f)
         f = S.owner(f)
     return False
+def dialog_over(h):  # the dialog that has to be answered before the window H takes anything: one that hangs on it, or on a window on which it hangs itself. 0: there is none. Of two that lock each other the upper one counts
+    def up(q): out = [q]; [out.append(o) for _ in range(5) if (o := S.owner(out[-1])) and o not in out]; return out
+    mine = None
+    for s in S.stack():
+        if not s.modal or s.small: continue
+        if s.h == h: return 0
+        mine = mine or up(h)
+        if s.h not in mine and {*mine} & {*up(s.h)}: return s.h
+    return 0
 def is_front(h): f = S.front(); return f == h or cls(h) in EDGE or bool(f and h) and GUEST[0](f, h)
 SHARED = [lambda: False]  # are several at work at the same time?
 TYPED = [0.0]  # until when a window may well be at what was typed last: a screen reader hears of every key first, and gedit then needs 25 thousandths of a second for each
@@ -150,7 +159,7 @@ def front(h, secs=1.2):  # brings the window to the front and proves it
         return h
     if stuck(h, max(1500, 1000 * (TYPED[0] - time.monotonic()))): raise Fail(f'"{title(h)[:60]}" does not answer right now', 'APP_UNRESPONSIVE')
     if S.small(h): S.show(h, 'back')
-    elif not U.IsWindowEnabled(h): h = next((s.h for s in S.stack() if s.modal and hangs_on(s.owner, h)), h)  # a dialog of its own is waiting for an answer
+    elif not U.IsWindowEnabled(h): h = dialog_over(h) or h  # a dialog of its own is waiting for an answer
     if is_front(h): return h
     polite(); end = time.monotonic() + secs; k = 0
     while not is_front(h):
@@ -190,7 +199,7 @@ def apart(x, y):  # two presses on the same spot in quick succession are a doubl
     t, a, b = PRESSED_AT; left = t + S.DOUBLE + .03 - time.monotonic()
     if left > 0 and abs(a - x) < 8 and abs(b - y) < 8: time.sleep(left)
 def clicks(which, count): return [('button', which, d, i + 1) for i in range(count) for d in (True, False)]  # the last number: the how manieth press in a row. A Mac wants to be told
-def click(h, x, y, which='left', count=1, hold=(), calm=False):  # CALM: on something that is only drawn there (a slide show, a game, a map). It looks where the pointer is only now and then, and takes a click that comes and goes in one moment for nothing
+def click(h, x, y, which='left', count=1, hold=(), calm=False, until=None):  # CALM: on something that is only drawn there (a slide show, a game, a map). It looks where the pointer is only now and then, and takes a click that comes and goes in one moment for nothing. UNTIL: the button stays down until that is so, .3 s at most
     h = front(h); k = [HELD[q] for q in hold]
     if not k and hasattr(S, 'bubble') and S.bubble(h): send(key(HELD['shift'], 0), key(HELD['shift'], 1))  # the first key goes to that bubble, whatever is clicked: better this one than the first of a text
     send(move(x, y)); here(h, x, y)
@@ -205,15 +214,23 @@ def click(h, x, y, which='left', count=1, hold=(), calm=False):  # CALM: on some
         finally: send(*([button(which, 1)] if down else []), *[key(q, 1) for q in reversed(k)]); pressed_at(x, y)
         return seen([(x, y)])
     if MAC and not k and which == 'left' and count == 1 and S.one_of_several(h, x, y): press(h, 'ctrl+alt+a'); time.sleep(.05)  # Finder keeps all that is chosen when one of them is clicked
+    if until and not k:
+        send(move(x, y), ('button', which, True, 1)); end = time.monotonic() + .3
+        try:
+            while not until() and time.monotonic() < end: time.sleep(.01)
+        finally: send(('button', which, False, 1)); pressed_at(x, y)
+        return seen([(x, y)])
     if not k: send(move(x, y), *clicks(which, count)); pressed_at(x, y); return seen([(x, y)])
     try: send(*[key(q, 0) for q in k], move(x, y)); time.sleep(.015); send(*clicks(which, count)); pressed_at(x, y); time.sleep(.02); taken(h, .3)  # ctrl stays down until the click has been taken: a slow program looks at it only then
     finally: send(*[key(q, 1) for q in reversed(k)])
     seen([(x, y)])
 def lies_open(g, x, y): return hangs_on(under(x, y), g)  # is it this very window that can be seen there, or something that hangs on it? Another window of the same program is not
 ASKS = {'dolphin', 'plasmashell'}  # KDE's file manager and its desktop ask at every drop what is to be done with it, unless a key says so
-def carry(h, a, g, b, which='left', hold=(), secs=.3, along=None):  # takes something at A in the window H and puts it down at B in the window G, the way a hand does it: a small pull that says "I am taking it", the way there, a moment over the place until it is ready, and only then the keys and the button. ALONG: where that place is by now
+def carry(h, a, g, b, which='left', hold=(), secs=.3, along=None, sure=None):  # takes something at A in the window H and puts it down at B in the window G, the way a hand does it: a small pull that says "I am taking it", the way there, a moment over the place until it is ready, and only then the keys and the button. ALONG: where that place is by now. SURE: does the same thing still lie at A? Asked when the hand is there, and before it takes anything
     if not hold and which == 'left' and {getattr(S.win(x), 'app', '').lower() for x in (h, g)} <= ASKS: hold = ('shift',)  # it is moved, as everywhere else
-    front(h); apart(*a); send(move(*a)); here(h, *a); settle(.02, .3); k = [HELD[{'ctrl': 'alt', 'shift': 'cmd'}.get(q, q) if MAC else q] for q in hold]; n = max(10, round(secs / .012)); dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6); looks = lambda: MAC and k and (S.shape() or [0])[0]; free = over = looks(); send(move(*a), button(which, 0)); down = []
+    front(h); apart(*a); send(move(*a)); here(h, *a); settle(.02, .3); k = [HELD[{'ctrl': 'alt', 'shift': 'cmd'}.get(q, q) if MAC else q] for q in hold]; n = max(10, round(secs / .012)); dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6); looks = lambda: MAC and k and (S.shape() or [0])[0]; free = over = looks(); down = []
+    if sure and not sure(): raise Fail('its list has moved in the very moment in which it was to be taken, and something else lies there now', 'MOVED')
+    send(move(*a), button(which, 0))
     def keys_():
         for q in k: send(key(q, 0)); down.append(q)
     try:
@@ -223,7 +240,7 @@ def carry(h, a, g, b, which='left', hold=(), secs=.3, along=None):  # takes some
         for i in range(1, n + 1): t = i / n; e = t * t * (3 - 2 * t); send(move(round(a[0] + dx + (b[0] - a[0] - dx) * e), round(a[1] + dy + (b[1] - a[1] - dy) * e))); time.sleep(.012)
         if not MAC: keys_()
         i = calm = 0; t0 = time.monotonic()
-        while (i < 2 if MAC else time.monotonic() < t0 + .27) or along and calm < 3 and time.monotonic() < t0 + (.3 if MAC else 2.5):  # a Mac and GNOME's Files open the folder over which something is held for half a second, and a Mac then stays in it: so the clock counts here, also on a busy computer
+        while (i < 2 if MAC else time.monotonic() < t0 + .27) or along and calm < 3 and time.monotonic() < t0 + (.12 if MAC else 2.5):  # a Mac and GNOME's Files open the folder over which something is held for half a second, and a Mac then stays in it: so the clock counts here, also on a busy computer
             if (q := along and along()) and q != b: b = q; calm = 0  # a list slides on by itself while something is held near its edge: after it, as a hand would go
             else: calm += 1
             send(move(b[0] + (i % 2) * 2, b[1])); time.sleep(.03); i += 1

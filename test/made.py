@@ -50,7 +50,7 @@ class Computer:
     def glimpse(s, w): p = s.pane(w); return p and p.state()
     def changed(s, w, was, but=None): p = s.pane(w); return (p and p.state()) != was
     def mark(s, w): p = s.pane(w); return p and p.state()
-    def sight(s, w): p = s.pane(w); return p and p.paint
+    def looked(s, w): p = s.pane(w); return p and p.paint
     def another(s, w, was, drawn=False): p = s.pane(w); return bool(p) and p.paint != was and (drawn or not p.dark)   # PAINT: which of its screens a game shows. DARK: most of the window is black, whatever stands in it
     def moves(s, w): p = s.pane(w); return bool(p) and p.alive
     def bare(s, w): p = s.pane(w); return bool(p) and p.blank   # BLANK: a page of which nothing has come yet
@@ -112,6 +112,7 @@ class Computer:
     def picture(s, w, part=None): return b'picture'
     def film(s, w): return b'picture'
     def offer(s, w): return ''   # what can be done in a window that has taken the mouse
+    def obeys(s, w): return ''
     def written(s, w, told, want=None, again=False): return []
     def second(s, w, told, want): at = s.now() + s.reading; return lambda: s.written(w, told, want, True) if s.now() >= at else None
     def around(s, w, t): return t.box

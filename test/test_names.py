@@ -8,7 +8,7 @@ NAMES = set('''winword excel powerpnt powerpoint outlook onenote msaccess mspub 
  tetris tetromino pong breakout arkanoid solitaire freecell minesweeper sudoku chess checkers reversi mahjong pacman doom quake minecraft roblox asteroids invaders shooter platformer roguelike dinosaur racer paddle'''.split())
 PROSE = {'Word', 'Access', 'Paint', 'Edge', 'Teams', 'Zoom', 'Opera', 'Finder', 'Snake', 'Runner'}  # words of every day too: they count only with a capital in the middle of a text
 OTHER = re.compile(r'(?i)\b[\w-]+\.(?:exe|msc|cpl)\b|\b(?:[a-z0-9-]+\.)+(?:com|org|net|io|tv|gg)\b|微信|钉钉|抖音|淘宝|支付宝|俄罗斯方块|贪吃蛇|扫雷|象棋|数独|打砖块')
-MAY = {'pc_eyes', 'pc_hands', 'pc_live', 'pc_lanes', 'pc_look', 'pc_show'}  # of the old files only these
+MAY = {'pc_eyes', 'pc_hands', 'pc_live', 'pc_lanes', 'pc_look', 'pc_show', 'pc_shell'}  # of the old files only these. And pc_shell, which knows the commands of a shell by name
 SYSTEM = {'#32768', '#32770', 'Shell_TrayWnd', 'Progman', 'WorkerW'}  # windows of Windows itself. Whoever adds one writes down why
 ASKS = re.compile(r"\bcls\(|_class\(|_program\(|\bwho\(|file_of\(|(?:\[|\.get\()'(?:cls|aid|app_name|url|title)'")
 def said(s): return [w for w in re.findall(r'[a-z]+', re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', s).lower()) if w in NAMES] + [m[0] for m in OTHER.finditer(s)] + [m for m in re.findall(r'(?<=[a-z,] )([A-Z][a-z]+)\b', s) if m in PROSE]

@@ -201,7 +201,7 @@ one_ = lambda k, d: k + b'%010d' % len(d) + d
 for name, said, want in [('it sleeps before it has taken the work', b'', (None, [])), ('another version', one_(b'x', b'other'), (None, [])), ('it ends in the middle', one_(b't', b'') + one_(b'o', b'a'), ('broke off', [b'a'])), ('it has done it', one_(b't', b'') + one_(b'o', b'a') + one_(b'x', b'0'), (0, [b'a']))]: check('a call: ' + name, called_(said), want)
 
 # The hands and the eyes are written twice, for Windows and for the others, and nobody can try both on one computer. So whatever a shared file asks of them is there in both layers. What only one has stands here by its name, and is only used behind a question about the system
-ONLY = {'pc_hands': 'FILES S admin among beyond filled_menus free_rights meant of_root on_path read to_desktop told_in', 'pc_eyes': 'behind caret drawn_in entries entry explains far in_bar line_in_cell marked page_of put_in shelf untold',
+ONLY = {'pc_hands': 'FILES S admin among beyond filled_menus free_rights meant of_root on_path read to_desktop told_in', 'pc_eyes': 'behind caret drawn_in entries entry explains far file_at in_bar line_in_cell marked page_of put_in shelf untold',
         'pc_hands_else': 'able hand shortcut K.CreateFileW U.GetDlgItem U.RegisterHotKey U.UnregisterHotKey', 'pc_eyes_else': '_pid'}
 def has_(f):  # what stands at the top of a file, and what its classes U and K hold
     out = set()
@@ -215,6 +215,11 @@ root_ = pathlib.Path(m.__file__).parent; shared_ = [p.read_text('utf-8').split('
 for f, only in ONLY.items():
     have_ = has_(root_ / (f + '.py')); asked_ = {x if x[0] not in 'UK' or f != 'pc_hands_else' or not x[1] else (f'{x[0]}.{x[1]}', '') for t in shared_ for l in t for x in re.findall(r'(?<![\w.])(?:s\.P\.|s\.|self\.|P\.|pc\.)?' + ('H' if 'hands' in f else 'E') + r'\.([A-Za-z_]\w*)(?:\.([A-Za-z_]\w*))?', l.split('  #')[0])}
     check(f'{f}: whatever is asked of it is there', sorted({x[0] for x in asked_} - have_ - set(only.split())), [])
+def own_(f, c):  # what a class calls its own: functions, but for those that only say what another part does for it, and all else that it keeps
+    it = next(n for n in ast.parse((root_ / f).read_text('utf-8')).body if isinstance(n, ast.ClassDef) and n.name == c); does = {n.name for n in it.body if isinstance(n, ast.FunctionDef) and not (len(n.body) == 1 and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant))}
+    return does, {x.id for n in it.body if isinstance(n, ast.Assign) for t in n.targets for x in ast.walk(t) if isinstance(x, ast.Name)} | {x.attr for x in ast.walk(it) if isinstance(x, ast.Attribute) and isinstance(x.ctx, ast.Store) and isinstance(x.value, ast.Name) and x.value.id == 's'}
+parts_ = [own_('pc_world.py', 'World'), own_('pc_asks.py', 'Asks'), own_('pc_view.py', 'Views')]  # the screen of a job is made of three parts, each in a file of its own, and Python lets the word of one take the place of another's without a word: so a view in three dimensions once got a picture where it wanted its eyes
+check('no part of the world has a word that is one of another', sorted({x for i, (does, _) in enumerate(parts_) for j, (d, k) in enumerate(parts_) for x in does & ((d if i < j else set()) | k)}), [])
 cams_ = [{d.name for n in ast.parse((root_ / f).read_text('utf-8')).body if isinstance(n, ast.ClassDef) and n.name == 'Camera' for d in n.body if isinstance(d, ast.FunctionDef)} for f in ('pc_hands_else.py', 'pc_live.py')]; check('and the camera of both knows the same words', cams_[0], cams_[1])
 
 # Some programs tell more once they hear that a screen reader is running. But on GNOME to say so starts one: the computer reads everything aloud, also after the next sign-in

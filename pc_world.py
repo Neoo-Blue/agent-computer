@@ -3,7 +3,8 @@
 What it sees comes from the eyes (P.E) and the camera, what it does goes through the hands (P.H), and what pays, deletes, sends or grants rights is asked of the person first (pc_asks).
 Everything in here holds for every program: none is known by name. Where a program tells nothing of itself, its picture has to do."""
 import collections, os, re, time
-from pc_asks import Asks, COMMAND, PRESSED, SHELL, UNIX
+from pc_asks import Asks, GIVES, PASTING, PRESSED, SHELL, is_heavy
+from pc_shell import RUNS
 from pc_view import Views
 from pc_task import FILES, Given, Thing, Window, Wrong, plain
 from pc_ways import SECRET, form
@@ -47,7 +48,7 @@ class World(Asks, Views):
     lines = {}         # the picture of a list that does not say what it shows -> what stands in it, None as long as that is being read. For all jobs as well
     bar = None         # [the part of the window that was clicked, or that had the keyboard when a key was pressed; the part that has had it since; does a text cursor stand there?; was it a click?]
     def __init__(s, P, job=''):
-        s.P, s.E, s.H = P, P.E, P.H; s.job = job; s.runs = None, 0, False; s.raw = {}; s.pics = {}; s.load = {}; s.naps = {}; s.seen = None; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.boxes = {}; s.cost = {}; s.born = {}; s.sought = {}; s.legible = set(); s.play = {}; s.due = {}; s.reel = None; s.read_ = {}; s.titled = {}; s.tip = None
+        s.P, s.E, s.H = P, P.E, P.H; s.job = job; s.runs = None, 0, False; s.raw = {}; s.pics = {}; s.load = {}; s.naps = {}; s.seen = None; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.boxes = {}; s.wrote = {}; s.cost = {}; s.born = {}; s.sought = {}; s.legible = set(); s.play = {}; s.due = {}; s.reel = None; s.read_ = {}; s.titled = {}; s.tip = None
         s.epoch = time.time(); s.hints = []; s.spots = -9, []; s.nearby = {}; s.sleepy = set()   # for files that are called only by their name
         s.H.EYE[1] = max(s.H.EYE[1], 9); s.H.hear(lambda: s.on[0] or any(j.alive for j in P.GOING)); s.before = {w['id'] for w in P.windows()}; s.work = {}; s.heard = time.monotonic(); s.went_on = True; L.me().lent = s.lent
     def now(s): return time.perf_counter()
@@ -89,12 +90,12 @@ class World(Asks, Views):
             while s.H.yours() and not l.left(): L.aside(time.sleep, .05)
         finally: l.yours = False
         if l.left(): return   # nobody waits for the job any more, and wanted() ends it
-        secs = time.perf_counter() - t; s.paused += secs; s.touched = time.perf_counter(); s.heard = time.monotonic(); s.filled = s.bar = s.yes = s.side = None; s.typed_ = ''; raise Given(secs)
+        secs = time.perf_counter() - t; s.paused += secs; s.touched = time.perf_counter(); s.heard = time.monotonic(); s.filled = s.bar = s.yes = s.side = None; raise Given(secs)   # what was typed into a shell still counts: nobody knows whether they have taken it away
     def person(s):
         """The person has mouse or keyboard: they go first. It goes on when they have let go for a moment. TOUCHED: when they have pressed something, for then the cursor may be somewhere else."""
         s.P.wanted(); now = time.monotonic(); since, s.heard = s.heard, now
         if not s.H.by_hand(min(max(now - since, 1.0), 20)): return False   # since it was looked at last: an order may take longer than a second
-        t = time.perf_counter(); s.H.let_go(of=L.me())
+        t = time.perf_counter(); s.H.let_go(of=L.me()); s.due.clear()
         while s.H.by_hand(1.5): s.P.wanted(); L.aside(time.sleep, .1)
         if any(n >= 100 and at > since - 1 for at, n in list(s.H.BY_HAND)): s.touched = time.perf_counter()
         s.paused += time.perf_counter() - t; s.heard = time.monotonic(); return True
@@ -275,8 +276,8 @@ class World(Asks, Views):
         if cam and (s.H.is_front(r['hwnd']) or s.E.clear(r['hwnd'], True)):
             try:
                 X, Y, B, H = cam.screen(x + b // 2, y + h // 2).at; l, t, rr, q = max(x, X), max(y, Y), min(x + b, X + B), min(y + h, Y + H); b_, h_ = (rr - l) // k * k, (q - t) // k * k
-                if b_ < k or h_ < k: return None   # nothing of it is on the screen, or no more than a line: a program that is just starting
-                raw, _ = cam.take(l, t, b_, h_, level=level); return np.frombuffer(raw, np.uint8).reshape(h_ >> level, b_ >> level, 4)[:, :, :3]
+                if b_ >= k <= h_: raw, _ = cam.take(l, t, b_, h_, level=level); return np.frombuffer(raw, np.uint8).reshape(h_ >> level, b_ >> level, 4)[:, :, :3]
+                if b < k or h < k: return None   # a program that is just starting: its window has no size yet, or is no more than a line. One that lies beyond the edge draws itself
             except OSError: s.H.EYE[2] = time.monotonic() + 20
         try: im = s.P.look(r); return np.asarray(im.resize((max(1, im.width // k), max(1, im.height // k))).convert('RGB'))[:, :, ::-1]
         except (s.P.Fail, ValueError, OSError): return None
@@ -328,7 +329,7 @@ class World(Asks, Views):
         c = s.squares(k['pic'], p, 2); at, was = k.get('turn') or (-9, None); t = time.perf_counter(); blinks = 0 < c.sum() < 5 and t - at < 1.3 and not s.squares(was, p, 2).any()   # something small is again as it was a moment ago: a cursor that is a block, as in a terminal
         if c.any(): k['turn'] = t, k['pic']
         k['pic'] = p; k['life'] = k['life'] * .9 + bool(c.any()); hot = k['heat'] > 2.2; k['heat'] *= .85; new = c & ~(k['heat'] > 2.2); k['heat'][c] += 1; k['n'] += bool(new.any() and not blinks or (hot & ~(k['heat'] > 2.2)).any()); return k['n']   # what has moved all the time and stands still now is news as well: a counter that has come to its end
-    def sight(s, w): k = s.pics.get(w.id) if w else None; return k and k['pic']   # how it looked when it was last marked
+    def looked(s, w): k = s.pics.get(w.id) if w else None; return k and k['pic']   # how it looked when it was last marked
     def another(s, w, was, drawn=False):
         """Is most of the window another picture than WAS, another page or another screen of a game? What never stands still does not count. DRAWN: or most of what is drawn in it. On a black page that is a line of text and nothing else."""
         k = s.pics.get(w.id) if w else None; c = s.squares(was, k['pic'], 2) if k else False
@@ -512,8 +513,14 @@ class World(Asks, Views):
         """Where the job says to work in N, or with it. HOW '(?:': written just like that. Its maker or its kind may stand before it, written large: "in Acme Notes"."""
         return [m for m in re.finditer(f'(?i:{s.BEFORE})(?:[A-Z][\\w.&-]*\\s+){{0,2}}{how}{re.escape(n)})' + r'(?![A-Za-z0-9_\u00c0-\u024f-])', job) if not s.NOT.search(job[:m.start()])][:1]   # behind it a Chinese sentence goes on without a gap
     def browser(s, job):
-        """The one that the job wants, of all that this computer knows as browsers: the file that starts it. None: any."""
-        if os.name != 'nt': return None
+        """The one that the job wants, of all that this computer knows as browsers: what starts it. None: any."""
+        if os.name != 'nt':
+            low = job.casefold(); found = []
+            for a in s.P.start_apps():
+                n = re.sub(r'(\s+(web|browser|esr|beta|stable|nightly))+$', '', a['name'], flags=re.I); last = n.split()[-1] if n.split() else ''   # nobody says the name of the maker, nor of what kind it is
+                m = last and last.casefold() in low and (s.meant(job, a['name']) or s.meant(job, n) or s.meant(job, last, '(?:'))
+                if m and s.H.S.browses(a['id']): found.append((m[0].start(), a['name']))
+            return min(found, key=lambda x: x[0])[1] if found else None   # two at the same place in the job: the first of the menu
         import winreg as R; found = []
         for root in (R.HKEY_LOCAL_MACHINE, R.HKEY_CURRENT_USER):
             try:
@@ -609,7 +616,7 @@ class World(Asks, Views):
     def to_front(s, w):
         r = s.raw[w.id]
         if not s.H.is_front(r['hwnd']): s.H.front(r['hwnd'])
-        if w.id != s.home: s.typed_ = ''   # what was written in another window is no part of a command
+        if w.id != s.home: s.wrote[s.home] = s.typed_, s.line_; s.typed_, s.line_ = s.wrote.get(w.id, ('', ''))   # what was written in another window is no part of a command, and what was written here before still stands here
         s.P.CLAIMED[w.id] = s.P.OF[r['pid']] = L.me(); s.home = w.id; s.used.add(w.id)
     @failed
     def click(s, x, how):
@@ -644,7 +651,7 @@ class World(Asks, Views):
             if time.perf_counter() - t > .06: calm = time.perf_counter()   # it is still at work, or gets no time from a busy computer
             elif hidden and time.perf_counter() - calm > .4: break   # nothing more to do, and the field stays hidden: that is how this program is
         return s.H.focus().focus
-    def at_once(s, f, text):
+    def in_one(s, f, text):
         """The whole text, if this field takes one. What was pressed before is dealt with first: it still lies in the queue, and a text goes past that."""
         if not f or os.name != 'nt': return False   # only Windows has fields that take one from outside
         s.H.taken(f, 2); was = s.H.mark(f); return bool(s.H.insert(f, text)) and (was is None or s.H.mark(f) != was)
@@ -652,7 +659,7 @@ class World(Asks, Views):
         """At the pace that the place with the cursor can take: newer fields look a sign up later, when the next one may already lie in its place. Those of them that take a whole text get it at once."""
         h = s.H.front(h); f = s.ready(h); kind = s.H.cls(f or h).lower()
         if not kind.startswith(s.H.SLOW): return s.H.signs(h, text)
-        if s.at_once(f, text): return
+        if s.in_one(f, text): return
         if 'edit' not in kind:
             for ch in text: s.H.signs(h, ch, .012); s.H.taken(f or h, 2)   # the next one goes out when this one has been taken
             return
@@ -675,7 +682,7 @@ class World(Asks, Views):
     def fill(s, x, text):
         r = s.raw[s.home]; s.bar = None; s.filled = [x, text, False]; s.hints.append(text)   # the keyboard goes to another field, and that is meant
         if x.secret or x.role == 'text' and SECRET.search(x.name): s.things(s.home_()); s.may_sign_in(s.home_())   # what lies beside a word is not known before it is clicked. And the address is asked for anew: since the window was read last a click may have led to another website
-        if x.role != 'place' and s.P.a_terminal(r): s.typed_ += text   # what is filled in there is a command as well (sure). At a place it is typed, and counted there
+        if x.role != 'place' and (s.P.a_terminal(r) or SHELL.search(x.name)): s.typed_ += text; s.line_ += text   # what is filled in there is a command as well (sure). At a place it is typed, and counted there
         if x.role == 'text': return s.beside(x, text)
         if x.ref is None: s.click(x, 'click'); s.H.settle(.03, .4); s.H.press(r['hwnd'], 'ctrl+a'); return s.type([('text', text)])   # which looks at what has the cursor there: it may be a password
         n = x.ref
@@ -733,11 +740,11 @@ class World(Asks, Views):
             if g and 'secure' in (g.get('states') or []): s.things(s.home_()); s.may_sign_in(s.home_())
             if not i and g and s.P.takes_place(r, g, str(g.get('value') or ''), v): s.H.press(s.H.front(h), 'ctrl+a')   # Linux and Mac propose a name of which only the part before the ending is marked: list.txt became /home/new.txt.txt
             s.put = g and (g['role'], g.get('name'))
-            s.typed_ += v
+            s.typed_ += v; s.line_ += v
             slow = s.H.cls(s.H.focus().focus or h).lower().startswith(s.H.SLOW)   # some look a sign up only when the next one may already lie in its place: they get them one by one
             if len(v) > (120 if slow else 300) or getattr(s.H, 'corrects', bool)():   # a Mac makes A new one of a new one, but only where it is typed
                 if os.name != 'nt' and s.H.insert(s.H.front(h), v): continue   # a whole path in a window for files goes to its folder first. Pasted, the folder stays the old one, and the file lies where nobody looks for it
-                if s.at_once(s.H.focus().focus, v): continue
+                if s.in_one(s.H.focus().focus, v): continue
                 ref = g and g.get('ref_id'); bare = lambda t: re.sub(r'\s+', '', t or '')
                 if s.H.paste(h, v, (lambda: bare(v)[-80:] in bare(s.E.text_of(ref))) if ref and s.E.text_of(ref) is not None else None): continue
             s.signs(h, v)
@@ -756,25 +763,25 @@ class World(Asks, Views):
             then = s.touched
             if s.person() and s.touched > then: raise Wrong('the person has used mouse or keyboard meanwhile, the cursor may be somewhere else')   # in the middle of a table that is being typed
             s.sure(k, w, lambda: s.things(w)); s.yes = None   # what it presses is asked about now, for the keys before it may have moved the cursor
-            s.reel and s.reel.did(k); last = k.split('+')[-1]; name = k[:len(k) - len(last)] + {'enter': 'return', 'esc': 'escape'}.get(last, last); s.E.PRESSED[:] = [f'key {name}' if '+' in name or last == 'esc' or re.fullmatch(r'f\d+', last) else '']
+            now = time.perf_counter(); s.reel and s.reel.did(k); s.tries += ((k, now, now + .3),); last = k.split('+')[-1]; name = k[:len(k) - len(last)] + {'enter': 'return', 'esc': 'escape'}.get(last, last); s.E.PRESSED[:] = [f'key {name}' if '+' in name or last == 'esc' or re.fullmatch(r'f\d+', last) else '']
             if os.name != 'nt' and '+' in name: s.P.CALLED[:] = time.time(), {v['id'] for v in s.P.windows()}   # it may call for a window: these were there before (expects)
             if not s.H.press(h, name, name == 'alt+f4' and s.P.came_up(r)): raise Wrong(f'there is no key called {k}')
             s.P.LAST_KEY[:] = time.time(), name, None
-            if (k == 'space' or len(k) == 1) and s.P.a_terminal(r): s.typed_ += ' ' if k == 'space' else k   # and so is what is written key by key
+            s.counts(k)
             if last == 'esc' and i + 1 < len(ks): s.H.settle(.05, .4)   # what it closes gives the cursor back only when it has gone
         s.P.latin_off()
     @failed
     def hold(s, ks, secs):
         r = s.raw[s.home]; w = s.home_(); ks = [s.key(k) for k in ks]
         if no := s.leaves(ks): raise Wrong(no)
-        for k in ks: s.sure({'return': 'enter'}.get(k, k), w, lambda: s.things(w)); s.yes = None
-        end = time.perf_counter() + min(secs, 20)
+        for k in s.at_once(ks): s.sure(k, w, lambda: s.things(w)); s.yes = None; s.counts(k)   # what goes down beside ctrl belongs to it
+        t0 = time.perf_counter(); end = t0 + min(secs, 20)
         try:
             s.H.hold_down(s.H.front(r['hwnd']), *ks); s.reel and [s.reel.did(k) for k in ks]
             while time.perf_counter() < end:
                 time.sleep(min(.02, max(0, end - time.perf_counter()))); s.H.steady(r['hwnd']); s.saw(w)
                 if s.person(): raise Wrong('the person has taken mouse or keyboard, so the key was let go')
-        finally: s.H.let_go(of=L.me()); s.H.opened(of=L.me())
+        finally: s.H.let_go(of=L.me()); s.tries += ((ks[0], t0, time.perf_counter()),) if len(ks) == 1 else (); s.H.opened(of=L.me())
     @failed
     def scroll(s, x, way, n):
         r = s.raw[s.home]; w = s.home_(); b = w.box; X, Y = s.place(w, x.box) if x and x.role == 'place' else (x.box[0] + x.box[2] // 2, x.box[1] + x.box[3] // 2) if x else (b[0] + b[2] // 2, b[1] + b[3] * 3 // 5); n = int(n or 5)
@@ -785,25 +792,34 @@ class World(Asks, Views):
         down = {p for k in ks for p in k.split('+')}; return 'alt and win are not held together with other keys, for that closes or leaves a window: key does shortcuts' if len(down) > 1 and down & {'alt', 'win', 'windows', 'super'} else ''
     @failed
     def drag(s, spots):
-        r = s.raw[s.home]; w = s.home_(); s.bar = None; h = s.H.front(r['hwnd']); at = [s.place(w, x.box) if x.role == 'place' else s.mid(x) for x in spots]
-        if any(x.role != 'place' for x in spots): return s.H.carry(h, at[0], h, at[-1])
+        r = s.raw[s.home]; w = s.home_(); s.bar = None; h = s.H.front(r['hwnd']); rows = [x for x in spots if x.ref and x.ref.get('ref_id') and x.ref['role'] in (*s.P.ROWS, 'cell')] if os.name != 'nt' else []
+        for left in (2, 1, 0):   # a list that has moved since it was read, or moves just now, takes its elements again for other files: what is carried is what was meant, from where it lies by now to where the other one lies by now
+            for x in rows: b = x.ref.get('bounds'); x.ref = s.P.itself(r, x.ref); n = x.ref.get('bounds'); x.box = (x.box[0] + int(n['x'] - b['x']), x.box[1] + int(n['y'] - b['y']), *x.box[2:]) if b and n else x.box
+            at = [s.place(w, x.box) if x.role == 'place' else s.mid(x) for x in spots]
+            if all(x.role == 'place' for x in spots): break
+            try: return s.H.carry(h, at[0], h, at[-1], **({'sure': lambda: s.P.lies_still(spots[0].ref)} if spots[0] in rows else {}))
+            except s.P.Fail as e:
+                if getattr(e, 'code', '') != 'MOVED' or not left: raise
+                time.sleep(.3)
         if len(at) == 2: return s.H.pull(h, *at)
         s.H.go(h, *at[0]); s.H.drag(h, at, steps=max(2, 40 // len(at)))
     @failed
     def open(s, what):
-        s.hints.append(what); there = lambda f: os.path.exists(os.path.expandvars(os.path.expanduser(f))); m = None if there(what) else re.fullmatch(r"""([^/\\:"']+?)\s+(["']?)((?:~/|/(?=[^\s/]+/)|[A-Za-z]:[\\/]).+?)\2""" if os.name == 'nt' else r"""([^/\\:"']+?)\s+(["']?)((?:~?/|[A-Za-z]:[\\/]).+?)\2""", what); a = [m[1], m[3]] if m else [what]   # "painter /home/me/cat.png": a program and its file in one. On Windows /c alone is a switch
-        if re.match(r'~?/|[A-Za-z]:[\\/]', what) and not there(what): raise Wrong(f'there is no file or folder {what}')   # else it was looked for among the programs
-        if os.path.isfile(f := os.path.expandvars(os.path.expanduser(a[-1]))) or f.endswith('.app') and os.path.isdir(f): s.may_run(a[-1])
-        if m and re.fullmatch(r'[\w-]+(\.exe)?', a[0]) and (COMMAND.search(a[0]) or UNIX.search(a[0])) or re.fullmatch(r'(shutdown|reboot|poweroff|halt)(\.exe)?(\s+[-/].*)?', what, re.I): s.may_command(None, ' '.join(a))   # rm /home/me/cat.png is a program and its file as well
+        s.hints.append(what); lead = r'~/|[A-Za-z]:[\\/]' + '|/' * (os.name != 'nt')   # how the place of a file begins. On Windows a slash alone begins a word of command: cmd /c del C:\a.txt was taken for a program and its file, and nobody was asked
+        there = lambda f: os.path.exists(os.path.expandvars(os.path.expanduser(f))); m = None if there(what) else re.fullmatch(rf"""([^/\\:"']+?)\s+(["']?)((?:{lead}|https?://[^/]).+?)\2""", what); a = [m[1], m[3]] if m else [what]   # "painter /home/me/cat.png": a program and its file in one, or a browser and an address
+        if re.match(lead, what) and not there(what): raise Wrong(f'there is no file or folder {what}')   # else it was looked for among the programs
+        reads = lambda f: bool(RUNS.fullmatch(re.split(r'[\\/]', f)[-1].lower().removesuffix('.exe'))); its = bool(m) and reads(a[0])   # it carries out what it is given
+        if (not m or os.name == 'nt' or its) and (os.path.isfile(f := os.path.expandvars(os.path.expanduser(a[-1]))) or f.endswith('.app') and os.path.isdir(f)): s.may_run(a[-1], its)   # a script that is opened in an editor runs nothing
+        if m and re.fullmatch(r'[\w-]+(\.exe)?', a[0]) and is_heavy(a[0]) or re.fullmatch(r'(shutdown|reboot|poweroff|halt)(\.exe)?(\s+[-/].*)?', what, re.I): s.may_command(None, ' '.join(a))   # rm /home/me/cat.png is a program and its file as well
         was = s.P.PLAYING[0]; s.P.PLAYING[0] = True   # the window is enough: what the next order needs is waited for there
         try:
-            if re.match(r'https?://[^/]', what, re.I): s.P.within(what); s.P.started([s.go, what] if s.go else [what], {w['id'] for w in s.P.windows()})   # an address always opens anew: that a page of the same site lies open somewhere, as pc looks for it otherwise, does not make it the one that is meant
+            if re.match(r'https?://[^/]', a[-1], re.I): s.P.within(a[0]); s.P.started([s.go, what] if s.go and not m else a, {w['id'] for w in s.P.windows()})   # an address always opens anew: that a page of the same site lies open somewhere, as pc looks for it otherwise, does not make it the one that is meant
             else:
                 try: s.P.opened(a)
                 except s.P.Fail as e:   # a whole command line, as the window for running something takes it
                     line = s.H.parts(what) if 'no program called' in str(e) else []
                     if len(line) < 2 or line == a or not (os.path.isfile(line[0]) or s.P.on_disk(s.P.clean(line[0]).removesuffix('.exe'))): raise
-                    s.may_start(what, line); s.P.opened(line)
+                    s.may_start(what, line, reads(line[0])); s.P.opened(line)
             s.used.add((s.P.OPENED.get(a[0]) or s.P.OPENED.get(what) or {}).get('id'))   # also one that was there before: now it is meant
         finally: s.P.PLAYING[0] = was
     def let_go(s, end=True):
@@ -835,16 +851,17 @@ class World(Asks, Views):
         """The newest picture, red, green, blue, and when it came. None when nothing new has come within a moment."""
         import numpy as np
         s.person(); s.H.listen(); now = time.perf_counter()
-        for k, t in list(s.due.items()):
-            if now >= t: s.H.let_go(k, of=L.me())
-            if now >= t + .03: del s.due[k]   # until then it stays up: a game that looks at the keys only once in a picture has to see that
+        for k, (t, up) in list(s.due.items()):
+            if up and now >= t + .03: del s.due[k]   # until then it stays up, and for one whole picture however slowly they come: a game that looks at the keys only once in a picture has to see that
+            elif now >= t and not up: s.H.let_go(k, of=L.me()); s.due[k] = t, True
         r = s.raw[w.id]; n = s.level(w); k = 1 << n; cam = s.H.camera()
         if not s.H.U.IsWindowEnabled(r['hwnd']): raise Wrong('a window of its own that wants an answer has come up over it')
         try: s.H.steady() if s.H.DOWN else s.H.is_front(r['hwnd']) or s.H.front(r['hwnd'])
-        except s.P.Fail: s.H.front(r['hwnd'])   # something has pushed itself in front: the keys are up by now, and the window comes back
+        except s.P.Fail: s.due.clear(); s.H.front(r['hwnd'])   # something has pushed itself in front: the keys are up by now, and the window comes back
         try:
             if not cam: raise OSError('no camera')
             x, y, b, h = s.H.frame(r['hwnd']); X, Y, B, H = cam.screen(x + b // 2, y + h // 2).at; l, t, b, h = max(x, X), max(y, Y), (min(x + b, X + B) - max(x, X)) // k * k, (min(y + h, Y + H) - max(y, Y)) // k * k
+            if b < 1 or h < 1: time.sleep(.01); return None, now   # it is going this very moment
             raw, at = cam.take(l, t, b, h, after, .05, n)
             if raw is None: return None, at
             p = np.frombuffer(raw, np.uint8).reshape(h >> n, b >> n, 4)[:, :, 2::-1]
@@ -862,6 +879,7 @@ class World(Asks, Views):
         r = s.raw[w.id]; h = r['hwnd']; me = L.me()
         if s.play.get('eyes') is not eyes:
             calm = {}; SAYS = '. What pays, sends, deletes or grants a right is no work for a program: it is pressed with an order'
+            def order_(said): raise R.Halt(f'that would give the command "{said[:60]}"{SAYS}')
             def hold(k):
                 if s.H.yours(): return   # the person has taken over a moment ago: the next picture tells it
                 k = s.key(k); s.due.pop(k, None); s.hits += 1
@@ -870,15 +888,19 @@ class World(Asks, Views):
                         if s.view_ and s.view_.key[0] == w.id: return   # a menu, a pause: there is something under the pointer now
                         raise R.Halt('click(x, y) is there for the mouse')
                     if no := s.leaves([*s.H.DOWN, k]): no in calm or say(f'{k} was left out: {no}'); calm[no] = 1; return   # no game is lost over one key
-                    now = time.perf_counter(); named = {'return': 'enter'}.get(k, k)
-                    if ('+' in named or named in ('enter', 'space', 'delete', 'backspace')) and now - calm.get(k, -9) > 2:   # where the cursor is changes slowly
-                        if no := s.alone(w, s.by_key(named, w, lambda: s.things(w), 0)): raise R.Halt(f'{named} would press "{no[:60]}"{SAYS}')
-                        calm[k] = now
+                    now = time.perf_counter()
+                    for named in s.at_once([*s.H.DOWN, k])[-1:]:   # with what is held already: ctrl, and then enter, sends
+                        if ('+' in named or named in ('enter', 'space', 'delete', 'backspace')) and now - calm.get(named, -9) > 2:   # where the cursor is changes slowly
+                            if no := s.alone(w, s.by_key(named, w, lambda: s.things(w), 0)): raise R.Halt(f'{named} would press "{no[:60]}"{SAYS}')
+                            calm[named] = now
+                        if named in PASTING and not s.P.YOLO.exists(): s.pasted(named, w, order_)
+                        if named == 'ctrl+c' or GIVES.fullmatch(named) and not s.P.YOLO.exists() and s.weighty(): s.given(named, w, order_)   # and what stands in a terminal does not
+                        s.counts(named)
                 s.H.hold_down(h, k); s.reel and s.reel.did(k)
-            def free(*ks): s.H.let_go(*[s.key(k) for k in ks], of=me) if ks else s.H.let_go(of=me)
+            def free(*ks): ks = [s.key(k) for k in ks]; s.H.let_go(*ks, of=me); s.due.update({k: (time.perf_counter(), True) for k in s.due if not ks or k in ks})   # what was pressed for a while stays up for one picture then, and no longer
             def press(k, secs=.045):   # pressed once more while it is still down from the last time it would never go up: a game that counts each press would see one
                 s.hits += 1
-                if s.key(k) not in s.due: hold(k); s.due[s.key(k)] = time.perf_counter() + min(secs, 5)
+                if s.key(k) not in s.due: hold(k); s.due[s.key(k)] = time.perf_counter() + min(5, max(0, secs)), False   # in this order something that is no number (0 / 0) counts as 0
             def steer(off, minus, plus, near=8):
                 go, other = (plus, minus) if off > 0 else (minus, plus)
                 if s.key(other) in s.H.DOWN: free(other)
@@ -918,6 +940,17 @@ class World(Asks, Views):
         p = s.picture(w); im = s.reel.sheet(secs=5, many=12) if s.reel else None
         if im is None: return p
         f = io.BytesIO(); im.convert('RGB').save(f, 'JPEG', quality=75); return [x for x in (p, f.getvalue()) if x]
+
+    tries, tried_ = (), None   # (key, from, to) of those that an order has pressed, and the last one that was told of
+    def obeys(s, w):
+        """What goes where the keys point that were tried, in words: whoever tries one key after the other and looks then finds everything where it was. '' when nothing does, or nothing new was tried."""
+        import pc_live as V
+        t = s.tries = tuple(q for q in s.tries if q[1] > time.perf_counter() - 60)[-8:]
+        if not s.reel or not t or t[-1] == s.tried_ or sum(k in V.WAYS for k, *_ in t) < 2: return ''
+        s.tried_ = t[-1]; ps = [x for x in [*s.reel.old, *s.reel.pics] if any(a - (e - a) - .1 < x[0] < e + .15 for _, a, e in t)]; ps = [x for x in ps if x[1].shape == ps[-1][1].shape]
+        if len(ps) < 6 or not (o := V.obeys(*zip(*ps), t)): return ''
+        c, at, size, went = o; k = w.box[2] / ps[-1][1].shape[1] / s.scale(w); say = lambda d: ' and '.join(f'{abs(v) * k:.0f} {way[v > 0]}' for v, way in zip(d, (('to the left', 'to the right'), ('up', 'down'))) if abs(v) > .25 * max(map(abs, d)))
+        no = [q for q in dict.fromkeys(q for q, *_ in t) if q not in went]; return f'What goes where the keys point: {c}, {size[0] * k:.0f} x {size[1] * k:.0f}, now at {at[0] * k:.0f},{at[1] * k:.0f}. ' + ', '.join(f'{q}: {say(d)}' for q, d in went.items()) + '.' + (f' It did not move with: {", ".join(no)}.' if no else '')
 
     # what nobody has ordered
     def surprises(s, expected=()):

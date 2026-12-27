@@ -100,6 +100,19 @@ def next_step(text, frozen=0):
 S.answers = answers; got = next_step('x' * 20), next_step('x' * 400), next_step('x' * 20, 99); check('a screen reader hears of every key first: the step after a long text waits until the window has taken it. One that is frozen is told as such', got == (('goes on', .5), ('goes on', 10.0), ('"gedit" does not answer right now', 3.0)), str(got))
 for k, v in kept.items(): setattr(HE, k, v)
 del S.there, S.small, S.write, S.answers
+# a dialog that its window waits for, which has not got the keyboard: after a complaint has been answered, Xfce's window manager gives it to the window below
+def row(h, title, up=0, modal=True, small=False): return types.SimpleNamespace(h=h, title=title, app='pack', pid=7, kind='dialog' if up else 'window', box=(0, 0, 9, 9), small=small, modal=modal and bool(up), owner=up)
+def first(*rows): S.stack = lambda: [*rows]; S.owner = lambda h: next((s.owner for s in rows if s.h == h), 0); r = E.windows(); return r[0]['title'], sum(w['is_focused'] for w in r)
+had_ = HE.cls; HE.cls = lambda h: 'pack'; S.front = lambda: 1; main = row(1, 'letters.zip'); got = first(row(2, 'Add files', 1), main), first(row(3, 'Sorry', 2), row(2, 'Add files', 1), main), first(row(2, 'Find', 1, False), main), first(row(2, 'Add files', 9), main), first(main, row(2, 'Add files', 1, small=True)), first(row(1, 'Add files', 4, False), row(2, 'Sorry', 4), row(4, 'letters.zip')), first(row(1, 'Sorry', 4), row(2, 'Add files', 4), row(4, 'letters.zip'))
+check('a dialog that the window with the keyboard waits for is the one in front, over one in between as well. A box for searching is not, nor what belongs to another window or is put away. One that lies below its brother locks that as well, and of two that lock each other the upper one counts', got == (('Add files', 1), ('Sorry', 1), ('letters.zip', 1), ('letters.zip', 1), ('letters.zip', 1), ('Sorry', 1), ('Sorry', 1)), str(got)); HE.cls = had_
+was_, sent, n = (HE.front, HE.here, HE.send, HE.is_front), [], [0]; HE.front, HE.here, HE.send, HE.is_front = lambda h: h, lambda *a: None, lambda *a: sent.extend((e[2], n[0]) for e in a if e[0] == 'button'), lambda h: True; S.one_of_several = lambda *a: False
+def looks(k): n[0] += 1; return 1 / 0 if k == 'breaks' else n[0] >= k
+def pressed_until(k):
+    sent.clear(); n[0] = 0; t = time.monotonic()
+    try: HE.click(1, 5, 5, until=lambda: looks(k))
+    except ZeroDivisionError: pass
+    return [d for d, _ in sent] == [True, False], sent[1][1], time.monotonic() - t >= .3
+got = pressed_until(3), pressed_until(999), pressed_until('breaks'); check('the button stays down until what it opens is there. When nothing comes, or the question for it fails, it comes up all the same', got[0][:2] == (True, 3) and got[1][::2] == (True, True) and got[2][:2] == (True, 1), str(got)); HE.front, HE.here, HE.send, HE.is_front = was_; del S.one_of_several
 kept = {k: getattr(HE, k) for k in 'S HELD send front here is_front seen MAC taken'.split()}; HE.taken = lambda *a: None; HE.S, HE.HELD, HE.MAC, sent = S, {'shift': 50, 'ctrl': 37}, False, []; HE.send = lambda *e: sent.extend(e); HE.front = lambda h: h; HE.here = lambda *a: None; HE.is_front = lambda h: True; HE.seen = lambda *a: None  # a click into a page
 def clicked(there, *hold): S.bubble = lambda h: there; sent.clear(); HE.click(1, 30, 40, 'left', 1, hold); return [e[0] if e[0] != 'key' else ('key', e[1], bool(e[2])) for e in sent if e[0] != 'move']
 r = clicked(True), clicked(False), clicked(True, 'ctrl')[:1]; check('a bubble of Chromium takes the first key also when a click has closed it: it gets one that does nothing, before the click', r == ([('key', 50, True), ('key', 50, False), 'button', 'button'], ['button', 'button'], [('key', 37, True)]), str(r)); del S.bubble

@@ -187,6 +187,13 @@ try: G.send([('key', 37, 1), ('key', 54, 1), ('key', 54, 0), ('move', 5, 5)]); r
 except TimeoutError: r = 'told'
 check('what was pressed is let go of, and the fault is told', (r, sent_[1:]), ('told', [[['key', 37, 0]]]))
 G.ask, S.kept, S.learn, S.layout = lambda *a, **k: False, lambda: None, lambda: None, lambda ch, plain=False: None; laid = []; S.lay = laid.append
+S.SENT[0] = 0; way_ = []; key_ = lambda ch, plain=False: None if ch > '~' else (9, False, False); G.BY_KEYS, S.layout, G.ask = lambda t, *a: way_.append(('keys', t)), key_, lambda word, sig, t, **k: way_.append((word, t)) or True
+for t_, gap_ in (('Zoe is here', 0), ('Zo\u00eb \u4f60\u597d\tok\n\u20ac 5', 0), ('a\u20ac', .01), ('\u4f60' * 301, 0)): way_.append('|'); G.write(t_, gap_, lambda n: None, lambda: None)
+check('and that counts as done from here: a text was taken for a key of the person, and what stood behind it was not typed', time.monotonic() - S.SENT[0] < 1, True)
+check('a line with signs that lie on no key is handed over as one, only its end and a tab are keys, and never more at once than a program can take', way_, ['|', ('keys', 'Zoe is here'), '|', ('Text', 'Zo\u00eb \u4f60\u597d'), ('keys', '\t'), ('Text', 'ok'), ('keys', '\n'), ('Text', '\u20ac 5'), '|', ('keys', 'a'), ('Text', '\u20ac'), '|', ('Text', '\u4f60' * 300), ('Text', '\u4f60')])
+said_, had_ = [True, False], (S.kept, S.lay, G.send); S.kept, G.send, G.ask = lambda: {'x': b''}, lambda ev: None, lambda word, *a, **k: said_.pop(0); laid_ = []; S.lay = laid_.append; G.write('\u4f60' * 301, 0, lambda n: None, lambda: None); S.kept, S.lay, G.send = had_
+check('of a long one only what a program has not taken is pasted', (laid_[0] == {**S.as_text('\u4f60'), **S.SECRETLY}, laid_[1:]), (True, [{'x': b''}]))
+G.ask, S.layout = lambda *a, **k: False, lambda ch, plain=False: None
 try: G.write('\u20ac', 0, lambda n: None, lambda: False); r = 'nothing'
 except OSError as e: r = str(e)
 G.ask, S.kept, S.lay, S.learn, S.layout = had; had = G.ask, G.now; G.ask = lambda word, *a, **k: sent_.append(json.loads(a[1]))
