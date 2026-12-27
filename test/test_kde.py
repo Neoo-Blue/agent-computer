@@ -67,6 +67,20 @@ knows = True; r = S.sees(('a', '/80')); r = {int(k[1][1:]): [int(x[1][1:]) for x
 knows = None; check('a program that does not know the question', S.sees(('a', '/80')), None)
 check('a sheet is not asked for its two thousand million cells', S.text(('a', '/50')), None); S.ask = ask_
 
+# ---- what Firefox has unfolded over its page: a part of its window, of which no desktop on Wayland tells
+was_ = {n: getattr(S, n) for n in ('kit', 'tops', 'all_in', 'shift', 'ask')}; on, off = (1 << S.SHOWING, 0), (0, 0); its = {('a', '/1'): (on, (10, 20, 90, 60), {'tag': 'panel'}), ('a', '/2'): (off, (-1, -1, -1, -1), {'tag': 'panel'}), ('a', '/3'): (on, (0, 0, 900, 40), {'tag': 'toolbar'}), ('a', '/4'): (on, (5, 5, 30, 90), {'tag': 'menupopup'})}
+S.kit, S.tops, S.all_in, S.shift, S.ask = lambda h: 'Gecko', lambda h, *a: [('a', '/0')], lambda e, *a: [*its], lambda h: (100, 200), lambda qs, *a: [[its[q[:2]][{'GetState': 0, 'GetExtents': 1, 'GetAttributes': 2}[q[3]]]] for q in qs]
+r = [S.unfolded_in(1)]; S.kit = lambda h: 'Chromium'; r.append(S.unfolded_in(1)); [setattr(S, n, f) for n, f in was_.items()]
+check('what Firefox has unfolded over its page: its open lists and menus, and where they lie on the screen', r, [[(('a', '/1'), (110, 220, 90, 60)), (('a', '/4'), (105, 205, 30, 90))], []])
+
+# ---- a file goes to its program by gio, which stays until that has come up. KDE has a way of its own
+was_ = {n: getattr(S, n) for n in ('run', 'listening', 'shutil_which')}; desk_ = os.environ.get('XDG_CURRENT_DESKTOP'); ran, f_ = [], os.path.join(D, 'note.txt'); open(f_, 'w').close(); S.run = lambda a, folder=None: ran.append([*a]) or 7; S.listening = lambda: ''; S.shutil_which = lambda n: f'/usr/bin/{n}' if n == 'gio' else None; r = []
+for desk in ('XFCE', 'KDE'): os.environ['XDG_CURRENT_DESKTOP'] = desk; r.append(S.start(f_))
+r.append(S.start('http://127.0.0.1/')); [setattr(S, n, f) for n, f in was_.items()]; os.environ.pop('XDG_CURRENT_DESKTOP'); desk_ and os.environ.__setitem__('XDG_CURRENT_DESKTOP', desk_)
+check('a file is opened by gio, on KDE and for an address by the way of the desktop', (r, ran), ([7, 0, 0], [['/usr/bin/gio', 'open', f_], ['xdg-open', f_], ['xdg-open', 'http://127.0.0.1/']]))
+def ended(code, *a): S.SAID[-5] = '', types.SimpleNamespace(returncode=code, args=[*a], poll=lambda: code); r = S.held_up(-5); S.SAID.pop(-5, None); return r
+check('when it ends it has done its work, unless it says that it could not. Any other program that has ended shows nothing more', [ended(0, 'gio', 'open', 'a.txt'), ended(2, 'gio', 'open', 'a.xyz'), ended(None, 'gio', 'open', 'a.txt'), ended(0, 'viewer', 'a.txt'), ended(None, 'viewer', 'a.txt')], [None, (2, ''), None, (0, ''), None])
+
 # ---- X11: a game may take the whole screen past the window manager. Nobody tells its name, nor that it has the keys
 now_ = {n: getattr(S, n) for n in ('ROOT', 'attr', 'prop', 'tree_of', 'spot', 'owner_told', 'alive', 'of_process', 'fixed', 'bell', 'atom_name')}; size_ = list(S.SIZE); S.SIZE[:] = 1280, 800
 GAME, PANE, MENU, TEXT, FRAME_, SHADE = 0x2a00001, 0x600020, 0x3200050, 0x3200001, 0x600010, 0x3400001; kids = [FRAME_, PANE, GAME, MENU]
