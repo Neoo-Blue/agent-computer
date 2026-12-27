@@ -494,6 +494,23 @@ for seen9 in ('Height', 'Weight'):
     c = made.Computer(); w = c.window('Table'); w.add('button', 'Add', click=lambda: setattr(w, 'paint', 1)); c.written = lambda p, told, want=None, again=False: [T.Thing('text', seen9, box=(5, 5, 30, 9), read=True)] if again else []
     out, m, r = job(c, lambda n, t: 'click "Add" => "Height"\ndone "x" => "Add"' if n == 1 else 'done "x" => "Add"', 'add it'); check(f'a second look that finds {seen9} {"settles it" if seen9 == "Height" else "does not"}', out.done and (len(m.heard) == 1) == (seen9 == 'Height'), str((out.said, m.heard[1:])))
 
+# That second look takes two seconds on Linux, each time something does not come: the model is asked meanwhile. What it writes waits until that is known, for a step that has gone well is not done a second time
+for seen9, first9 in (('Height', .8), ('Height', 5), ('Weight', .8), ('Weight', 5)):
+    c = made.Computer(); c.reading = 2.0; w = c.window('Table'); b9 = w.add('button', 'Add', click=lambda: setattr(w, 'paint', w.paint + 1)); got9 = [T.Thing('text', seen9, box=(5, 5, 30, 9), read=True)]
+    c.written = lambda p, told, want=None, again=False: (c.pass_(2.0), got9)[1] if again else []; c.second = lambda p, told, want: (lambda at: lambda: got9 if c.t >= at else None)(c.t + 2.0)
+    out, m, r = job(c, lambda n, t: 'click "Add" => "Height"\nclick "Add" => ?\ndone "x" => "Add"' if n == 1 else 'click "Add" => ?\ndone "x" => "Add"', 'add it', mind=dict(first=first9)); a = out.acts[0]; times9 = sum(d == ('click', 'Add') for d in c.did)
+    if seen9 == 'Height': check(f'what the second look finds counts, also when the model has {"begun to write" if first9 < 2 else "not yet written"}: nothing is done twice', out.done and a.ok and times9 == 2, str((out.said, times9, c.did, m.heard[1:])))
+    else: check(f'and what it does not find is put right by what the model has written {"meanwhile" if first9 < 2 else "later"}', out.done and a.ok is False and times9 == 2 and len(m.heard) == 2, str((out.said, times9, m.heard[1:])))
+    check('.. and nobody waits for that look before the model is asked', a.ended - a.moved < 5.2, round(a.ended - a.moved, 1))
+
+# A click on a name that a menu and something else have in common: a menu is meant, for to open one changes nothing, and while one is open nothing beside it can be pressed
+c = made.Computer(); w = c.window('Slides'); w.add('entry', 'Slide', click=lambda: w.add('entry', 'Slide Properties...')); w.add('box', 'Slide', on=False); out, m, r = job(c, lambda n, t: 'click "Slide" => "Slide Properties..."\ndone "x" => "Slide Properties..."' if n == 1 else 'stop "x"', 'the properties'); check('of a menu and a box of one name the menu is opened', out.done and len(m.heard) == 1 and not w.things[1].on, str((out.said, m.heard[1:])))
+c = made.Computer(); w = c.window('Slides'); w.add('entry', 'Slide'); w.add('entry', 'Slide'); w.add('box', 'Slide', on=False); out, m, r = job(c, lambda n, t: 'click "Slide" => ?' if n == 1 else 'stop "x"', 'the properties'); check('.. of two menus none', 'things are called "Slide"' in m.heard[1], str(m.heard[1:]))
+c = made.Computer(); w = c.window('Slides'); w.add('entry', 'Slide'); b9 = w.add('box', 'Slide', on=False); out, m, r = job(c, lambda n, t: 'set "Slide" on\ndone "x" => "Slide" on' if n == 1 else 'stop "x"', 'switch it on'); check('.. and what is to be switched on is the box', out.done and b9.on, str((out.said, m.heard[1:])))
+
+# What a condition costs was counted nowhere: 17 seconds of one job were missing in its own account
+c = made.Computer(); w = c.window('Page'); w.add('text', 'Options'); out, m, r = job(c, lambda n, t: 'if "Cookies" click "Accept" => ?\ndone "x" => "Options"', 'look'); check('the time for a condition stands in the account', out.done and sum(b - a for what, a, b in out.spent if what == 'checking') > .4, str(out.spent))
+
 # A list without a name is called by what it shows
 c = made.Computer(); w = c.window('Page'); w.add('text', 'Options'); w.add('list', '', value='Please choose'); out, m, r = job(c, lambda n, t: 'pick "Please choose" = "Option 2"\ndone "x" => "Options"' if n == 1 else 'done "x" => "Options"', 'choose'); check('a list without a name is found by what it shows', len(m.heard) == 1 and w.things[1].value == 'Option 2', str((w.things[1].value, m.heard[1:])))
 
@@ -653,13 +670,21 @@ for drawn9 in (False, True):
     c = made.Computer(); c.reading = 2.0; w = c.window('Mail'); x9 = w.add('text', 'Draft from Monday', drawn=drawn9); w.add('button', 'Discard', click=lambda: w.things.remove(x9)); out, m, r = job(c, lambda n, t: 'look\nclick "Discard" => no "Draft from Monday"\ndone "x" => "Discard"' if n == 1 else 'click "Discard" => no "Draft from Monday"\ndone "x" => "Discard"' if n == 2 else 'stop "x"', 'throw it away'); took9 = [round(a.ended - a.moved, 1) for a in out.acts if 'Discard" => no' in a.order]
     check('what only the picture shows has gone when it does not stand there any more' if drawn9 else 'what the program told before has gone when it does not tell it any more: nobody reads the picture for that', out.done and len(took9) == 1 and (took9[0] >= 2 if drawn9 else took9[0] < 1), str((out.said, took9, m.heard[1:])))
 
-# A command in a terminal says nothing for a minute and is at work all the same: who had ordered to wait for half an hour was asked every eight seconds, 46 times in one job. When it has ended without the word that was waited for, that is told at once
+# A command in a terminal says nothing for half a minute and is at work all the same: who had ordered to wait for half an hour was asked every eight seconds, 46 times in one job. When it has ended without the word that was waited for, that is told at once
 def command_(ends, says, scrolls=False, order='wait 600 => "BUILT"'):
-    c = made.Computer(); w = c.window('Terminal', 'terminal'); t9 = w.add('field', 'Terminal', value='$ make', cursor=True); w.runs = True; c.after(ends, lambda: (setattr(w, 'runs', False), setattr(t9, 'value', t9.value + f'\n{says}\n$ '), setattr(w, 'paint', w.paint + 1)))
+    c = made.Computer(); w = c.window('Terminal', 'terminal'); t9 = w.add('field', 'Terminal', value='$ make', cursor=True); w.runs = lambda: 1 + c.t; c.after(ends, lambda: (setattr(w, 'runs', False), setattr(t9, 'value', t9.value + f'\n{says}\n$ '), setattr(w, 'paint', w.paint + 1)))
     for i in range(int(ends / 5) if scrolls else 0): c.after(5 * i + 2, lambda: setattr(w, 'paint', w.paint + 1))
     out, m, r = job(c, lambda n, t: f'{order}\ndone "x" => "BUILT"' if n == 1 else 'stop "It did not work."', 'build it', limit=900); return out.done, len(m.heard), round(out.acts[0].ended - ends)
-got_ = command_(70, 'BUILT'), command_(70, 'BUILT', True), command_(40, 'error 2'), command_(500, 'BUILT')
-check('a command that is still at work is waited for as long as the model has ordered, also when it writes a lot meanwhile. When it has failed, or says nothing for two minutes, that is told', got_[:2] == ((True, 1, 0), (True, 1, 0)) and got_[2][:2] == (False, 2) and got_[2][2] <= 4 and got_[3][:2] == (False, 2) and -385 <= got_[3][2] <= -370, str(got_))
+got_ = command_(35, 'BUILT'), command_(300, 'BUILT', True), command_(35, 'error 2')
+check('a command that is still at work is waited for as long as the model has ordered, also when it writes a lot meanwhile. When it has failed that is told', got_[:2] == ((True, 1, 0), (True, 1, 0)) and got_[2][:2] == (False, 2) and got_[2][2] <= 4, str(got_))
+
+# .. but one that hung for good was waited for for two minutes, as patiently as one that works. The model is asked beside the waiting, so it costs nothing to ask early: after a quarter of a minute when it has done nothing at all meanwhile, and three times as late each time it is to go on
+def hangs_(ends, works, answers=lambda n, t: 'stop "It hangs."'):
+    c = made.Computer(); w = c.window('Terminal', 'terminal'); t9 = w.add('field', 'Terminal', value='$ make', cursor=True); w.runs = (lambda: 1 + c.t) if works else (lambda: 1.0); c.after(ends, lambda: (setattr(w, 'runs', False), setattr(t9, 'value', t9.value + '\nBUILT\n$ '), setattr(w, 'paint', w.paint + 1)))
+    out, m, r = job(c, lambda n, t: 'wait 600 => "BUILT"\ndone "x" => "BUILT"' if n == 1 else answers(n, t), 'build it', limit=900); return out.done, len(m.heard), round(out.ended), m.heard[1:]
+got_ = hangs_(500, False), hangs_(500, True), hangs_(400, False, lambda n, t: 'wait 600 => "BUILT"\ngo on'), hangs_(30, True)
+check('one that does nothing at all is told after a quarter of a minute, one that works and is only silent later', got_[0][:2] == (False, 2) and 14 <= got_[0][2] <= 19 and 'has not worked either' in got_[0][3][0] and got_[1][:2] == (False, 2) and 38 <= got_[1][2] <= 50 and 'has not worked' not in got_[1][3][0] and got_[3][:2] == (True, 1), str(got_))
+check('.. and who is told to go on asks less and less often', got_[2][0] and got_[2][1] <= 5 and got_[2][2] <= 403, str(got_[2]))
 
 c = made.Computer(); w = c.window('Terminal', 'terminal'); t9 = w.add('field', 'Terminal', value='$ ', cursor=True); start_ = c.keys
 def make_(ks):   # return starts a command that says nothing for six seconds

@@ -1134,6 +1134,9 @@ def reads(w, want=None, im=None):  # IM: its picture, if it was just taken
     while len(SIGHT) > 4: SIGHT.pop(next(iter(SIGHT)), None)
     return got
 
+def warmed():  # the reader reads one word before anybody asks. A white picture is given back without a look, and on Linux it was still to be loaded, up to fifteen seconds, when it was needed first
+    from PIL import Image, ImageDraw; im = Image.new('RGB', (200, 60), 'white'); ImageDraw.Draw(im).text((20, 20), 'ready', fill='black'); return words(im)
+
 # ---- the person's yes: paying, sending and deleting ask once, unless they already allowed it
 RISKY = re.compile(r"\b(pay|payment|buy|purchase|donate|(place|submit|complete|confirm) (your |the |my )?order|order now|check ?out|subscribe|send|post|publish|tweet|transfer|delete|remove|erase|unsubscribe|uninstall|empty (the )?(trash|(recycle )?bin)"
     r"|(ab)?senden|löschen|entfernen|kaufen|(be)?zahlen|bestellen|überweisen|envoyer|supprimer|acheter|payer|commander|publier|virer|enviar|eliminar|borrar|comprar|pagar|publicar|excluir|apagar|invia|elimina|acquista|paga|pubblica|отправить|удалить|купить|оплатить|заказать)\b"
@@ -7410,7 +7413,7 @@ def serve(up=False):
         except Exception: pass
         loaded.set()
         for e_ in (os.environ, own): e_.pop('OPENBLAS_NUM_THREADS', None) if many is None else e_.update(OPENBLAS_NUM_THREADS=many)  # the programs that are started from here are not to have it
-        try: import pc_draw, pc_web; from PIL import Image; words(Image.new('RGB', (200, 60), 'white')); start_apps(); E.focused()  # all parts now, so that none comes from a newer version later
+        try: import pc_draw, pc_web; warmed(); start_apps(); E.focused()  # all parts now, so that none comes from a newer version later
         except Exception: pass
         try: import pc_world, pc_think, pc_ways
         except Exception: pass

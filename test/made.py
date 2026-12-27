@@ -55,7 +55,7 @@ class Computer:
     def moves(s, w): p = s.pane(w); return bool(p) and p.alive
     def bare(s, w): p = s.pane(w); return bool(p) and p.blank   # BLANK: a page of which nothing has come yet
     def settled(s, w): p = s.pane(w); return p is None or not p.busy
-    def running(s, w): return getattr(s.pane(w), 'runs', False)   # a command that is still at work in a terminal
+    def running(s, w): r = getattr(s.pane(w), 'runs', False); return r() if callable(r) else r   # a command that is still at work in a terminal, and how much it has done so far
     def barred(s, w): return getattr(s.pane(w), 'barred', False)   # a question has switched it off
     def labours(s, w): return 0 if s.settled(w) else 99
     def settle(s, w, secs): s.pass_(secs)
@@ -106,6 +106,7 @@ class Computer:
     def film(s, w): return b'picture'
     def offer(s, w): return ''   # what can be done in a window that has taken the mouse
     def written(s, w, told, want=None, again=False): return []
+    def second(s, w, told, want): at = s.now() + s.reading; return lambda: s.written(w, told, want, True) if s.now() >= at else None
     def around(s, w, t): return t.box
     def text(s, w, t=None): p = s.pane(w); s.pass_(.05); return t.value if t else next((x.value for x in p.things if x.role == 'document' and x.value), None)
     def beginning(s, w, t, most): s.pass_(.01); return (t.ref.value or '')[:most]

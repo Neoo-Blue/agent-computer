@@ -596,7 +596,7 @@ def file(p):
     except PermissionError: a = line(p, True); return os.path.realpath(a) if a.startswith('/') else shutil.which(a) or a  # a program of the administrator does not show its file, only how it was called
     except OSError: return ''
 def running(p):
-    """Is a command at work in the terminal of this program, in the one that was typed into last? The terminal itself tells: while it works it stands as the shell has left it, takes whole lines and shows them, and nobody reads one. A prompt, an editor and a pager take single keys, a question reads a line, and one for a password shows nothing of it."""
+    """Is a command at work in the terminal of this program, in the one that was typed into last? The terminal itself tells: while it works it stands as the shell has left it, takes whole lines and shows them, and nobody reads one. A prompt, an editor and a pager take single keys, a question reads a line, and one for a password shows nothing of it. The answer is how much it has done so far, in seconds of work and megabytes, with all that it has started: what changes nothing about that for long may be waiting for something that never comes."""
     import termios; every = [(n, s) for n in os.listdir('/proc') if n.isdigit() and (s := stat(n))]; last = None
     def waits(n):
         try:
@@ -613,7 +613,10 @@ def running(p):
         try: how = termios.tcgetattr(f)[3]
         finally: os.close(f)
     except (OSError, termios.error): return False
-    return bool(how & termios.ICANON and how & termios.ECHO) and not any(waits(n) in ('wait_woken', 'n_tty_read') for n, s in every if s[3] == last[2])
+    its = {n for n, s in every if s[3] == last[2]}
+    if not how & termios.ICANON or not how & termios.ECHO or any(waits(n) in ('wait_woken', 'n_tty_read') for n in its): return False
+    while more := {n for n, s in every if s[2].decode() in its} - its: its |= more
+    return 1 + sum(work(n) + io(n) / 1e6 for n in its)
 def work(p, main=False):  # seconds of work so far, exact to the microsecond where the kernel tells. MAIN: only the thread that has the windows
     try:
         if main: return int(open(f'/proc/{p}/schedstat').read().split()[0]) / 1e9

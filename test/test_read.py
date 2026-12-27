@@ -15,6 +15,9 @@ for asked, there in (('Settings', 'Settlngs'), ('Import settings', 'lmport settl
     check(f'{asked} is found though it was read as {there}', bool(M.pick_word([line(there)], asked)) and M.told_by([line(there)], asked))
 for read, others, want in (('Joggle Window', [], 'Toggle Window'), ('Open Becent', ['Open Recent'], 'Open Recent'), ('O Lock Interface', [], 'Lock Interface'), ('Save As...', ['5ave As...'], 'Save As...'), ('A new one', [], 'A new one'), ('Brush', [], 'Brush'), ('Bevel', [], 'Bevel')):
     check(f'{read} in a menu is {want}', M.better_read(read, others) == want, M.better_read(read, others))
+# What is to be ready before anybody asks has to be used once: a white picture is given back without a look, and on Linux the reader was still to be loaded, up to fifteen seconds, when it was needed first
+seen9 = []; kept9 = M.words; M.words = lambda im, *a: seen9.append(im.convert('L').getextrema()) or []; M.warmed(); M.words = kept9; check('the reader is made ready with a picture on which something is written', seen9 and seen9[0][0] < 100 and seen9[0][1] > 200, seen9)
+
 WORDS = ['Options', 'Continue', 'New folder', 'Level 12', 'Health 85', 'Save as', 'Press any key', 'Directory:', 'Commit message', 'Cancel', 'Apply', 'Browse']
 def page(size, back=(240, 240, 240), ink=(20, 20, 20)):  # two columns of words, the last ones beside a white field with a frame
     f = pc_look.letters(size) if sys.platform != 'win32' else ImageFont.truetype('segoeui.ttf', size); im = Image.new('RGB', (size * 34, size * 16), back); d = ImageDraw.Draw(im)

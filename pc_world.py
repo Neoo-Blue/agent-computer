@@ -195,11 +195,25 @@ class World(Asks, Views):
     def within(a, b): return a[0] >= b[0] - 3 and a[1] >= b[1] - 3 and a[0] + a[2] <= b[0] + b[2] + 3 and a[1] + a[3] <= b[1] + b[3] + 3
     def written(s, w, told, want=None, again=False):
         """What stands in its picture and nobody has told. AGAIN: looked at a second time, enlarged differently."""
-        r = s.raw[w.id]; X, Y = w.box[:2]; out = []; names = {plain(t.name) for t in told} | {plain(t.value) for t in told}; t0 = time.perf_counter()
+        r = s.raw[w.id]; names = {plain(t.name) for t in told} | {plain(t.value) for t in told}; t0 = time.perf_counter()
         if s.eyeing(w) > .5 and any(t.value and t.role in ('field', 'document') and t.box[2] * t.box[3] > .5 * w.box[2] * w.box[3] for t in told) and s.P.a_terminal(r): return []   # a terminal tells every word that stands in it, and to read its picture as well takes a second
         try: lines = (s.P.again_read if again else s.P.reads)(r, want)
         except s.P.Fail: return []
         len(s.eyed) > 200 and s.eyed.clear(); s.eyed[w.id] = max(s.eyed.get(w.id, 0), time.perf_counter() - t0)   # the longest counts: of a picture that has hardly changed only the piece that is new is read
+        return s.of_picture(w, lines, names)
+    def second(s, w, told, want):
+        """The second look, beside everything else. Gives a function for what it has found: None as long as it is still looking."""
+        import threading; r = s.raw[w.id]; got = []; names = {plain(t.name) for t in told} | {plain(t.value) for t in told}
+        def look(im):
+            try: got.append(s.P.again_read(r, want, im))
+            except Exception: got.append([])   # whoever waits for it is to hear something
+        try: im = s.P.look(r)
+        except (s.P.Fail, s.E.Eyes): return lambda: []
+        threading.Thread(target=look, args=(im,), daemon=True).start(); return lambda: s.of_picture(w, got[0], names) if got else None
+    @staticmethod
+    def of_picture(w, lines, names):
+        """The lines that were read off its picture as things, without those that its program has told already."""
+        X, Y = w.box[:2]; out = []
         for q in lines:
             if q.get('part') or len(q['name'].strip()) < 1 or plain(q['name']) in names: continue
             l, t, rr, b = q['box']; out.append(Thing('text', q['name'].strip()[:200], box=(int(X + l), int(Y + t), int(rr - l), int(b - t)), read=True, bits=[(v, (int(X + x), int(Y + y), int(g), int(h))) for v, x, y, g, h in q.get('bits') or ()]))
