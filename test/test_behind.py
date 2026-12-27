@@ -68,8 +68,18 @@ check('a hint that the desktop takes for a menu is a hint', (E.popups(7), E.hint
 S.win = lambda h: next(s for s in S.stack() if s.h == h); S.mute = lambda h: not E._menu(h, S.win(h), 99, E.time.monotonic() + 9, False); got = [len(E.tree(h)) for h in (6, 8)]; check('whoever looks for entries to find out whether it is only an explanation gets an answer, and does not ask himself again and again', got == [0, 0], str(got)); del S.mute, S.win
 
 S.NAME, S.SENT, S.KNOWN, S.code, S.leave = 'mac', [0], [], lambda n: None, lambda: None
-import pc_hands_else as HE, time  # a whole path in the window for saving of a Mac
-pressed = HE.press
+import pc_hands_else as HE, time
+kept, now, due, waited = {k: getattr(HE, k) for k in 'S time U cls title is_front locked shut loose send insert'.split()}, [0], [0], []; HE.S, HE.time, HE.U, HE.cls, HE.title = S, types.SimpleNamespace(monotonic=lambda: now[0], time=time.time, sleep=lambda s: now.__setitem__(0, now[0] + s)), types.SimpleNamespace(IsWindowEnabled=lambda h: True), lambda h: 'gedit', lambda h: 'gedit'
+HE.is_front, HE.locked, HE.shut, HE.loose, HE.send, HE.insert = lambda h: True, lambda: False, lambda *a: None, lambda: [], lambda *a: None, lambda *a: None; S.there, S.small, S.write = lambda h: True, lambda h: False, lambda t, gap, look, took: due.__setitem__(0, now[0] + .025 * len(t))
+def answers(h, secs): a = now[0]; now[0] = min(a + secs, max(a, due[0])); waited.append(now[0] - a); return now[0] >= due[0]
+def next_step(text, frozen=0):
+    HE.signs(1, text); due[0] += frozen; waited.clear()
+    try: HE.front(1); return 'goes on', round(sum(waited), 1)
+    except HE.Fail as e: return str(e), round(sum(waited), 1)
+S.answers = answers; got = next_step('x' * 20), next_step('x' * 400), next_step('x' * 20, 99); check('a screen reader hears of every key first: the step after a long text waits until the window has taken it. One that is frozen is told as such', got == (('goes on', .5), ('goes on', 10.0), ('"gedit" does not answer right now', 3.0)), str(got))
+for k, v in kept.items(): setattr(HE, k, v)
+del S.there, S.small, S.write, S.answers
+pressed = HE.press  # a whole path in the window for saving of a Mac
 S.opening = lambda h, name='': None; HE.MAC, HE.S, keys, at, text = True, S, [], ['name', 1], {'name': 'photo', 'folder': '/old'}; HE.stuck = lambda h: False; HE.time = types.SimpleNamespace(monotonic=lambda: time.monotonic() * 60, sleep=lambda s: time.sleep(s / 60), time=time.time)
 S.win = lambda h: types.SimpleNamespace(kind=h); told = []; S.write = lambda t, *a: told.append(t); HE.is_front = lambda h: True; HE.locked = lambda: False; HE.shut = lambda *a: None; HE.loose = lambda: []; HE.send = lambda *a: None
 def in_line(): told.append('?'); r = said.pop(0); return r
