@@ -81,6 +81,8 @@ fairly(flat)
 a, b = (rng.integers(40, 215, (40, 46), dtype=np.uint8).repeat(8, 0).repeat(8, 1)[y:y + 240, :360].copy() for y in (40, 40)); wall = rng.integers(40, 215, (40, 46), dtype=np.uint8).repeat(8, 0).repeat(8, 1); up = wall[40:280, :360].copy(), wall[62:302, :360].copy(); held = rng.integers(0, 255, (60, 60), dtype=np.uint8).repeat(3, 0).repeat(3, 1)
 for p in (a, b, *up): p[60:, 90:270] = held   # what is held in the hand stands still in every picture, and has more edges than all the rest
 check('a turn up or down is found although what is held in the hand stands still in the picture', S.V.moved(*up, True) == (0, -22), S.V.moved(*up, True)); check('and nothing is told where the rest does not go together', S.V.moved(a, b, True) == (0, 0), S.V.moved(a, b, True))
+far_ = np.random.default_rng(6).integers(40, 215, (60, 45), dtype=np.uint8).repeat(8, 0).repeat(8, 1); on = far_[100:340], np.concatenate([far_[108:228], far_[206:326]]); got = S.V.nodded(*on), S.V.nodded(*on[::-1]), S.V.nodded(far_[100:340], far_[122:362])   # a step forward: what lies above the middle goes up, what lies below it down
+check('in a game where the mouse walks it has not looked up or down', S.V.moved(*on, True)[1] and got == (0, 0, -22), (got, S.V.moved(*on, True)))
 wide = np.random.default_rng(5).integers(40, 215, (30, 100), dtype=np.uint8).repeat(8, 0).repeat(8, 1); a, b = (wide[:, np.rint((np.arctan((np.arange(360) - 179.5) / 180) + t) * 240 + 400).astype(int)].copy() for t in (0, .2))
 for p in (a, b): p[60:, 90:270] = held
 got = S.V.turned(a, b, (.5,), True); check('nor does it hide a turn to the side', abs(got[0] + 180 * math.tan(.2)) < 4 and got[1] > .5, got[:2])

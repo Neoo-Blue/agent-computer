@@ -164,6 +164,9 @@ def moved(a, b, loose=False):
     if loose and top < .25: return 0, 0
     between = lambda l, r: 0 if l < -.9 or r < -.9 or l - 2 * top + r > -1e-9 else max(-.5, min(.5, .5 * (l - r) / (l - 2 * top + r)))  # and between two points of the rough picture
     return (round((dx + between(fits((dx - 1, dy)), fits((dx + 1, dy)))) * k), round((dy + between(fits((dx, dy - 1)), fits((dx, dy + 1)))) * k)) if k > 1 else (dx, dy)
+def nodded(a, b):
+    """How far a view has turned up or down, in points; 0 when it has not. Then all of it goes the same way. In some games the mouse walks: that brings what lies above the middle up and what lies below it down."""
+    h = len(a) // 2; w, u, v = (moved(a[i], b[i], True)[1] for i in (slice(None), slice(h), slice(h, None))); return w if w and max(u / w, v / w) > .7 and min(u / w, v / w) >= 0 else 0
 def turned(a, b, fs=(.38, .5, .62, .8), loose=False):
     """How far a view has turned to the side from picture A to picture B: (how far what was in the middle has moved to the right, in points; how well that fits, 0 to 1; how far away the picture is, in widths of it: the best of FS; {each of FS: how well it fits}).
     A turn does not push a picture aside, it moves the edges further than the middle: every column is looked for where it has to be then. Bars above and below are left out.
@@ -211,7 +214,7 @@ class View:
         while (t := time.perf_counter() - t0) < .4:
             at, b = s.newest(at); m.append((at - t0, b))
             if t > .1 and len(m) > 3 and off(a, b) > 2 and max(off(m[-1][1], q[1]) for q in m[-4:-1]) < .12 * off(a, b): break  # it has come to rest
-        if dy: how = lambda b: (moved(a[0], b[0], True)[1] * a[1], 1.0, {})
+        if dy: how = lambda b: (nodded(a[0], b[0]) * a[1], 1.0, {})
         else: how = lambda b: s.side(a, b, True)
         got, fit, each = how(m[-1][1]); s.stirs = off(a, m[-1][1])
         if abs(got) > 6 and fit > .3:
@@ -257,7 +260,7 @@ class View:
             if far > .22 * w or min(fit, fit_) < (.4 if far < .03 * w else .3) or abs(got + back) > max(4, far * .25): bad += 1; old = None; n = max(3, n // (5 + bad)); continue  # too far, or something else moves there, above all when it hardly turned and yet does not fit: less again, and never the same sizes as before: the same two pictures would only say the same once more
             if far > .03 * w: votes = {f: c + (far / w) ** 2 * (each.get(f, 0) + each_.get(f, 0)) for f, c in votes.items()}; all_ += 2 * (far / w) ** 2
             if old and far >= .05 * w and got < 0 and abs(far / old[1] * old[0] / n - 1) < .2:  # to the right with the mouse is to the right with the eye, so the picture goes to the left
-                s.votes, s.votes_ = votes, all_; s.elect(); f = s.far * w; k = n / f / math.atan(far / f); up = max(2, round(n * .7)); high, low = s.try_(0, up)[0], s.try_(0, -up)[0]; ky = -2 * up / (high - low) if abs(high) > 6 and abs(high + low) <= max(4, abs(high) / 4) and 1 / 2 < abs(up / high / k) < 2 else 0  # there and back alike, and about as far as to the side: in some games the mouse walks
+                s.votes, s.votes_ = votes, all_; s.elect(); f = s.far * w; k = n / f / math.atan(far / f); up = max(2, round(n * .35)); high, low = s.try_(0, up)[0], s.try_(0, -up)[0]; ky = -2 * up / (high - low) if abs(high) > 6 and abs(high + low) <= max(4, abs(high) / 4) and 1 / 2 < abs(up / high / k) < 2 else 0  # there and back alike, and about as far as to the side: in some games the mouse walks
                 s.k = k, math.copysign(k, ky) if ky and .7 < abs(ky / k) < 1.45 else ky; s.lag = sorted(s.took or [.1])[len(s.took) // 2]; s.delay = max(0, min(s.took or [.1]) - .025), min(max(s.took or [.1]), 2 * s.lag) + .04; return s  # one that came very late says that the computer was busy then, not that this program is slow. nearly every program turns as far up as it does to the side, and that is measured better
             old = n, far; n = round(n * min(5, max(1.7, .11 * w / far)))
         raise OSError('the view does not turn with the mouse')
