@@ -2268,6 +2268,7 @@ def itself(w, n):  # once a list has moved, a reference may stand for another en
     its = [c for c in tree(w) if c['role'] == n['role'] and c.get('ref_id') and clean(c.get('name')) == clean(n.get('name')) and 'offscreen' not in (c.get('states') or [])]
     if len(its) != 1: raise Fail(f'"{n.get("name")}" has gone meanwhile, the program shows something else now', 'STALE_REF')
     return {**n, **its[0]}
+def lies_still(n): m = E.now(n['ref_id']) or {}; return clean(m.get('name')) == clean(n.get('name')) and max(abs(m['bounds'][k] - n['bounds'][k]) for k in 'xy') < 7  # is that still the same entry of the list, and where it was?
 def whole(w, n, bar=None):  # what the edge of a list cuts off, brought into sight as a whole: near that edge a list slides along under everything that is held over it, and what is let go lands beside its goal
     b = n['bounds']; bar = bar or min((c for c in E.tree(w['hwnd'], full=True) if c['role'] == 'scrollbar' and c.get('ref_id') and c['bounds']['height'] > max(80, b['height']) and c['bounds']['x'] >= b['x'] + b['width'] - 12), key=lambda c: c['bounds']['x'], default=None)
     by_wheel = lambda: (r := rolled(w, n), H.settle(.05, .5), itself(w, r or n))[2]
@@ -4289,7 +4290,9 @@ def place_of(app, name, secs=3, again=2):  # where on the screen that is: a poin
     if nth or n['role'] in (ROWS if WIN else (*ROWS, 'cell')) and n.get('ref_id'):
         if NAT and not any(c['role'] == n['role'] and c.get('ref_id') and c.get('win') == n.get('win') and clean(c.get('name')) == clean(n.get('name')) for c in LOOKED_AT): LOOKED_AT.extend({**c, 'win': n.get('win')} for c in tree(w))
         n = one_of(app, w, n, n['name'] if WIN else name, nth)  # which of two rows of that name is asked here as well: what is pulled somewhere else has left its place
-        if not WIN and n.get('ref_id') and again and clean((E.now(n['ref_id']) or {}).get('name')) != clean(n['name']): time.sleep(.3); return place_of(app, asked_, secs, again - 1)  # the list has moved since it was read, and what stood for this file stands for another one now
+        if not WIN and n.get('ref_id'):
+            if clean((c := E.now(n['ref_id']) or {}).get('name')) == clean(n['name']): n = {**n, 'bounds': c['bounds']}
+            elif again: time.sleep(.3); return place_of(app, asked_, secs, again - 1)  # the list has moved since it was read, and what stood for this file stands for another one now
     if n['role'] == 'word': return w, (int(b['x'] + n['at'][0]), int(b['y'] + n['at'][1])), n
     if 'offscreen' in (n.get('states') or []) or n.get('ref_id') and not n.get('hwnd') and cut_away(n.get('bounds') or {}, b):
         try: bring_in(w, n); H.settle(.03, .5); n = itself(w, n)
@@ -4354,10 +4357,9 @@ def carried_over(app, a, other, b, held='', again=True, late=0):  # drag and dro
     left_ = lambda c, a, b: (a != b or not a and 'read' in (c or {})) and not (a and b and a[0] == b[0] and max(abs(a[1] - b[1]), abs(a[2] - b[2])) < 7)  # what is marked or no longer marked is read a hair beside the place it had. A file that cannot be read there any more has left it
     def covered():  # W has been brought to the front: what its frame takes in is covered, also when the list of windows does not say so yet. Only a bar at the edge lies above everything
         x, y, c, t = H.frame(w['hwnd']); return x <= q[0] < x + c and y <= q[1] < y + t and clean(to) not in ('taskbar', 'tray') or not H.lies_open(g['hwnd'], *q)
-    def source(): nonlocal w, p, n, was; w, p, n = place_of(app, a); was = stands(n)
     was = stands(n); g, q, m = goal(); aside_ = ''
     if g['hwnd'] == w['hwnd'] and left_(n, stands(n), was):  # on the way to the one the other has been scrolled out of its place
-        goes = stands(m); source()
+        goes = stands(m); w, p, n = place_of(app, a)
         if left_(m, stands(m), goes): raise Fail(f'"{a}" and "{b}" are never in sight together there, so nothing was carried. ' + (f'With the clipboard: click {app} "{a}", then key {app} {"cmd+c" if MAC else "ctrl+x (for a copy ctrl+c)"}, double {app} "{b}", key {app} {"cmd+alt+v (for a copy cmd+v)" if MAC else "ctrl+v"}' if short(w) in getattr(H, 'FILES', ()) else 'Make the window larger, or cut the one and put it in at the other'), 'APART')
     if THROWN.search(f'{b or ""} {m and m.get("name") or ""}'): permit(w, f'Delete {a}')
     elif m: permit(g, m.get('name'))
@@ -4366,19 +4368,19 @@ def carried_over(app, a, other, b, held='', again=True, late=0):  # drag and dro
         d, v = (w, g) if low else (g, w); x, y, c, t = H.room(v['hwnd']); o = p if low else q if b else (x + c * 3 // 4, y + t // 2); H.front(v['hwnd']); H.BARE[0] = False
         if H.under(*o) == H.root(v['hwnd']): H.lay(v['hwnd'], x + c // 2 if o[0] < x + c // 2 else x, y, c // 2, t); H.settle(.05, .8); aside_ = '. The window was put beside that place for it'
         if not H.lies_open(d['hwnd'], *o): H.front(d['hwnd']); H.front(v['hwnd']); H.BARE[0] = False; H.settle(.05, .8); aside_ += ', all other windows are folded away now'  # something else lay there
-        source(); g, q, m = goal(); q = q if low or b else o; low and beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y'])); end = time.time() + 1  # asked now: a question of ours would bring another window to the front afterwards
+        w, p, n = place_of(app, a); g, q, m = goal(); q = q if low or b else o; low and beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y'])); end = time.time() + 1  # asked now: a question of ours would bring another window to the front afterwards
         while low and not H.is_front(w['hwnd']) and time.time() < end: H.send(H.In(0, H.Either(m=H.MouseIn()))); H.U.SetForegroundWindow(w['hwnd']); time.sleep(.03)  # so it has the cursor and stays below
     elif H.front(w['hwnd']) and g['hwnd'] != w['hwnd'] and (g.get('minimized') or covered()):  # one of them lies over the place in the other: side by side, as a person would put them
         x, y, c, t = H.room(w['hwnd']); o_ = None if g.get('minimized') else H.frame(g['hwnd']); far_ = o_ and q[0] - o_[0]
         if g.get('minimized'): H.U.ShowWindowAsync(H.root(g['hwnd']), 9); time.sleep(.3)
         H.lay(w['hwnd'], x, y, c // 2, t); r_ = H.lay(g['hwnd'], x + c // 2, y, c - c // 2, t)
         if r_[0] + r_[2] > x + c + 4: H.lay(w['hwnd'], x, y, max(c - r_[2], c // 4), t); H.lay(g['hwnd'], x + c - r_[2], y, r_[2], t)  # it does not get as narrow as that, and a part of it would lie beyond the edge of the screen
-        H.front(g['hwnd']); H.front(w['hwnd']); H.settle(.05, .8); source(); g, q, m = goal(); H.front(w['hwnd']); aside_ = '. The two windows were put side by side for that'
+        H.front(g['hwnd']); H.front(w['hwnd']); H.settle(.05, .8); w, p, n = place_of(app, a); g, q, m = goal(); H.front(w['hwnd']); aside_ = '. The two windows were put side by side for that'
         if o_ and covered():  # in the narrow window that place is cut off: it is as large again as it was, and the other one lies over it only where it is not in the way
             b_, h_ = min(o_[2], c), min(o_[3], t); left = c - b_ + far_ - 12; right = c - far_ - 60
             if left >= right: H.lay(g['hwnd'], x + c - b_, y, b_, h_); H.lay(w['hwnd'], x, y, max(min(left, c // 2), 200), t)
             else: H.lay(g['hwnd'], x, y, b_, h_); H.lay(w['hwnd'], x + far_ + 60, y, max(right, 200), t)
-            H.front(g['hwnd']); H.front(w['hwnd']); H.settle(.05, .8); source(); g, q, m = goal(); H.front(w['hwnd'])
+            H.front(g['hwnd']); H.front(w['hwnd']); H.settle(.05, .8); w, p, n = place_of(app, a); g, q, m = goal(); H.front(w['hwnd'])
     n and n.get('ref_id') or beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y'])); which = 'right' if 'right' in held else 'left'  # a control is known by its name, only a place has to be read
     if WIN: H.carry(w['hwnd'], p, g['hwnd'], q, which, hold); return 'ok (with the real mouse)' + aside_
     in_ = [*q]
@@ -4400,9 +4402,8 @@ def carried_over(app, a, other, b, held='', again=True, late=0):  # drag and dro
         try: return lies and (not os.path.lexists(from_) or bool(os.lstat(lies)))
         except FileNotFoundError: return False
         except OSError: return None
-    sure = lambda: not left_(n, (c := stands(n)), was) and clean(c and c[0]) == clean(n['name'])
     was_ = names(); had = {v['id'] for v in windows()}
-    try: H.carry(w['hwnd'], p, g['hwnd'], q, which, hold, along=along, sure=sure if n and n.get('ref_id') and n['role'] in (*ROWS, 'cell') else None); end = time.time() + 2
+    try: H.carry(w['hwnd'], p, g['hwnd'], q, which, hold, along=along, sure=(lambda: lies_still(n)) if n and n.get('ref_id') and n['role'] in (*ROWS, 'cell') else None); end = time.time() + 2
     except Fail as x:
         if x.code != 'MOVED' or late > 2: raise
         time.sleep(.3); return carried_over(app, a, other, b, held, again, late + 1)  # nothing was taken yet: its list has moved in this very moment, and another file lies under the hand
