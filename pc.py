@@ -5161,7 +5161,9 @@ def play(steps, note='', quiet=False):  # QUIET: one of several parts; what is t
                 if k == i - 1 and (t[0] != 'click' or i in twice or not NAT or SENT[0] or risk(window(t[1]), t[2])): raise
                 if k == i - 1: twice.add(i); H.LAST[0] = time.time(); loaded_up(window(t[1]), 5)  # nothing at all came of it, because the program was still busy with what was pressed before: when it is done with that, once more
                 for q in steps[k:i - 1]: step(q, 8, redo)
-                time.sleep(.3); r, role = step(t, 8, redo); r += ' (it was not ready yet: done once more)'
+                time.sleep(.3)
+                if k == i - 1 and COMING[0] and not there_are(COMING[1]) <= COMING[1]: r, role = 'ok (its window took a while)', 'button'  # it did come, only late. Pressed once more it would be switched off by now, or open a second one
+                else: r, role = step(t, 8, redo); r += ' (it was not ready yet: done once more)'
         except Again_: pass
         except Fail as e:
             if maybe and e.code in ('NOT_THERE', 'OFF'): print(f'{i} {"switched off" if e.code == "OFF" else "not there"}, left out: {" ".join(t)[:90]}'); continue
