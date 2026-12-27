@@ -7,7 +7,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: late2, run: "late2", apt: "" }
+          - { part: reader, run: "reader", apt: "" }
     name: "${{ matrix.part }}"
     runs-on: ubuntu-26.04
     timeout-minutes: 25

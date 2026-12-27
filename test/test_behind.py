@@ -74,7 +74,8 @@ S.opening = lambda h, name='': None; HE.MAC, HE.S, keys, at, text = True, S, [],
 S.win = lambda h: types.SimpleNamespace(kind=h); told = []; S.write = lambda t, *a: told.append(t); HE.is_front = lambda h: True; HE.locked = lambda: False; HE.shut = lambda *a: None; HE.loose = lambda: []; HE.send = lambda *a: None
 def in_line(): told.append('?'); r = said.pop(0); return r
 def typed(h, text, *a): told.clear(); said[:] = a; HE.signs(h, text); return ''.join(told)
-said = []; S.in_line = in_line; S.to_files = lambda h: False; got = typed('dialog', '/a/b.txt', False, False, False, True), typed('window', '/a/b.txt', False, True), typed('window', 'milk'), typed('dialog', 'milk', True), typed('dialog', 'x'), typed('window', '~/a', None)
+clock, now = HE.time, [0]; HE.time = types.SimpleNamespace(monotonic=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + max(s, .001)), time=time.time)  # one that only moves on when somebody sleeps
+said = []; S.in_line = in_line; S.to_files = lambda h: False; got = typed('dialog', '/a/b.txt', False, False, False, True), typed('window', '/a/b.txt', False, True), typed('window', 'milk'), typed('dialog', 'milk', True), typed('dialog', 'x'), typed('window', '~/a', None); HE.time = clock
 check('a path typed into a list of files: the first sign unfolds a field, and the rest waits until that is drawn', got == ('?/???a/b.txt', '?/?a/b.txt', 'milk', '?milk', 'x', '?~/a'), str(got))
 S.to_files = lambda h: told.append('>') or True; S.focused = lambda: (5, 1); S.text = lambda f: held
 def back(n, field, text='/a/b.txt'): global held; held = field; S.in_line = lambda: sum(len(x) == 1 and x in '/m' for x in told) >= n; told.clear(); HE.signs('dialog', text); return ''.join(told)
