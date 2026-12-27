@@ -1,5 +1,6 @@
 . /src/gnome-env.sh; export PC=/home/mo/.local/bin/pc PC_PICS=/tmp/pics; PY="$HOME/.pc/py/bin/python -u"; pc library off > /dev/null; pc check | head -12
 case $1 in
+reader) printf '<title>Shop</title><h1>Fruit</h1><p>Three apples</p><button>Buy</button><a href=x>More</a><input aria-label=Name>' > /tmp/shop.html; export QT_QPA_PLATFORM=wayland; timeout 200 $PY /src/reader.py /src 'kate' 'gnome-text-editor' 'google-chrome --ozone-platform=wayland --no-first-run --no-default-browser-check /tmp/shop.html' 'libreoffice --calc --norestore' 'nautilus /src' 2>&1 | cut -c1-420;;
 basics) for p in controls mouse keys drops windows files crowd pages system; do echo "== $p"; timeout 240 $PY /src/test/basics.py $p 2>&1 | cut -c1-700; done;;
 core) export PC_TASK_LOG=1; timeout 600 $PY /src/test/task_play.py --show 2>&1 | cut -c1-420; $PY /src/first.py 1 | cut -c1-260 | head -150;;
 field) timeout 200 $PY /src/webfield.py /src 2>&1 | cut -c1-700;;
@@ -31,4 +32,4 @@ drag3) timeout 300 $PY /src/gndrag.py 2>&1 | cut -c1-420;;
 editor) timeout 400 $PY /src/gnsave.py 2>&1 | cut -c1-420;;
 saves) timeout 900 $PY /src/test/saves.py kate gnumeric inkscape audacity gimp mousepad editor 2>&1 | cut -c1-400;;
 esac
-pc shot | head -1 | xargs -I{} cp {} /tmp/pics/end.png; tail -3 /tmp/shell.txt
+bash /src/reader-state.sh 'after the exam'; pc shot | head -1 | xargs -I{} cp {} /tmp/pics/end.png; tail -3 /tmp/shell.txt

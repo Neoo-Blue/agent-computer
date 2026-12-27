@@ -902,7 +902,7 @@ def line_to(a):
 def listening():  # programs only build up what they tell about their controls when somebody wants it. Said once
     if WHERE[0]: return WHERE[0]
     b = session(); WHERE[0] = b.ask([('org.a11y.Bus', '/org/a11y/bus', 'org.a11y.Bus', 'GetAddress', '', ())], 5)[0][0]
-    for n in ('IsEnabled', 'ScreenReaderEnabled'): b.ask([('org.a11y.Bus', '/org/a11y/bus', 'org.freedesktop.DBus.Properties', 'Set', 'ssv', ('org.a11y.Status', n, ('b', True)))], 2)
+    b.ask([('org.a11y.Bus', '/org/a11y/bus', 'org.freedesktop.DBus.Properties', 'Set', 'ssv', ('org.a11y.Status', 'IsEnabled', ('b', True)))], 2)  # never ScreenReaderEnabled beside it: on GNOME that starts the screen reader, which reads aloud from then on, also after the next sign-in
     if words_of(prop(ROOT, 'AT_SPI_BUS')) != WHERE[0]: X.XChangeProperty(PTR(D), ROOT, atom('AT_SPI_BUS'), 31, 8, 0, WHERE[0].encode(), len(WHERE[0])); X.XFlush(PTR(D))  # a program with the rights of an administrator does not belong to this person's session: here it reads where to tell about its controls. Many desktops leave that out
     return WHERE[0]
 class line_open:  # one of the lines to the programs, for as long as it is needed
@@ -916,9 +916,9 @@ class line_open:  # one of the lines to the programs, for as long as it is neede
 # ---- controls. An element: (which program, which object)
 A = 'org.a11y.atspi.'; ACC, ACT, COMP, TEXT, EDIT_, VAL, SEL, TAB = (A + x for x in ('Accessible', 'Action', 'Component', 'Text', 'EditableText', 'Value', 'Selection', 'Table')); PROPS = 'org.freedesktop.DBus.Properties'
 NONE = '/org/a11y/atspi/null'; REG = ('org.a11y.atspi.Registry', '/org/a11y/atspi/accessible/root')
-ROLE = {n: r for r, ns in {'unknown': (0, 67, 70, 107, 106), 'statictext': (1, 29, 81, 83, 116, 73, 105, 119, 120, 121, 122, 123, 127, 128, 108, 109), 'dialog': (2, 9, 16, 19, 22), 'image': (3, 26, 27, 80, 100, 13), 'canvas': (6,), 'group': (4, 5, 14, 15, 17, 18, 20, 21, 24, 28, 30, 36, 39, 46, 49, 53, 68, 71, 72, 74, 78, 84, 85, 86, 87, 99, 102, 103, 104, 110, 111, 112, 113, 114, 115, 117, 118, 124, 125, 126, 25), 'checkbox': (7,), 'menuitem': (8, 35, 45, 59), 'column': (10,),
+ROLE = {n: r for r, ns in {'unknown': (0, 67, 70, 107, 106), 'statictext': (1, 29, 81, 83, 116, 73, 105, 119, 120, 121, 122, 123, 127, 128, 108, 109), 'dialog': (2, 9, 16, 19, 22), 'image': (3, 26, 27, 80, 100, 13), 'canvas': (6,), 'group': (4, 5, 14, 15, 17, 18, 20, 21, 24, 28, 30, 36, 39, 46, 49, 53, 68, 71, 72, 74, 78, 84, 85, 86, 87, 99, 102, 103, 104, 110, 111, 112, 113, 114, 115, 117, 118, 124, 125, 126, 25, 97), 'checkbox': (7,), 'menuitem': (8, 35, 45, 59), 'column': (10,),
         'combobox': (11,), 'textfield': (12, 40, 76, 77, 79), 'window': (23, 69), 'list': (31,), 'option': (32,), 'menu': (33, 41), 'tab': (37,), 'tablist': (38,), 'progressbar': (42,), 'button': (43,), 'radiobutton': (44,), 'cell': (47, 56, 57, 58), 'scrollbar': (48,), 'separator': (50,), 'slider': (51,), 'incrementor': (52,), 'status': (54, 101), 'table': (55, 66), 'text': (60, 61), 'switch': (62, 130), 'toolbar': (63,), 'tooltip': (64,), 'outline': (65,),
-        'application': (75,), 'document': (82, 92, 93, 94, 95, 96, 97), 'link': (88,), 'row': (90,), 'treeitem': (91,), 'listbox': (98,), 'menubutton': (129,), 'menubar': (34,)}.items() for n in ns}
+        'application': (75,), 'document': (82, 92, 93, 94, 95, 96), 'link': (88,), 'row': (90,), 'treeitem': (91,), 'listbox': (98,), 'menubutton': (129,), 'menubar': (34,)}.items() for n in ns}
 ACTIVE, ARMED, BUSY, CHECKED, COLLAPSED, DEFUNCT, EDITABLE, ENABLED, EXPANDABLE, EXPANDED, FOCUSABLE, FOCUSED = range(1, 13); MODAL, MULTILINE, MANY, PRESSED, SELECTABLE, SELECTED, SENSITIVE, SHOWING, VISIBLE, MANAGES, MIXED, REQUIRED, DEFAULT, CHECKABLE, POPS, READONLY = 16, 17, 18, 20, 22, 23, 24, 25, 30, 31, 32, 33, 39, 41, 42, 43
 def bits(v): return (v[0] | v[1] << 32) if v and len(v) > 1 else v[0] if v else 0
 def gtk4(e): return '/a11y/' in e[1] and not e[1].startswith('/org/a11y/')
@@ -950,26 +950,38 @@ def mute(h):  # GTK 4 shows its little explanations in a window of the same kind
     except (OSError, EOFError, TimeoutError): return False  # it is busy
     len(HINTS) > 200 and HINTS.clear(); HINTS[h] = only, k[1] if k else time.monotonic(); return only
 def presses(h): return kit(h) in ('GAIL', 'Qt')  # may an entry of a closed menu be pressed from outside? GTK 2 and Qt do it when they come to it. GTK 3 does it while it is still answering, and when that opens a dialog it tells nobody anything until the dialog is closed again
+def rouse(e): return (*e, ACC, 'GetChildren', '', ()), (*e, ACC, 'GetAttributes', '', ())  # Chrome, and what is built on it, sleeps: it names what is in a window, but as nothing. The second of these questions wakes it, because only readers ask it
+def page_in(e, secs):
+    level = [e]
+    for _ in range(16):
+        r = ask([q for k in level for q in ((*k, ACC, 'GetRole', '', ()), (*k, ACC, 'GetChildren', '', ()))], secs) if level else []
+        if any(x and ROLE.get(x[0]) == 'document' for x in r[::2]): return True
+        level = [k for x in r[1::2] if x for k in map(tuple, x[0]) if k[1] != NONE]
+    return False
+def awake(s, e, kids, secs):  # KIDS: what it said was in the window E. If it slept, the page comes a few tenths of a second after the rest
+    end = time.monotonic() + min(secs, 3)
+    if s.kind == 'window' and kids and kids[0] and all(k[1] == NONE for k in kids[0]):
+        while not page_in(e, secs) and time.monotonic() < end: time.sleep(.03)
 def tops(h, secs=2.0):  # [the control that is this window]. Several for a menu that says nothing about itself
     s = win(h)
     if not s: return []
     if (k := TOPS.get(h)) and k[1] == s.pid:
-        r = ask([get(k[0], ACC, 'ChildCount'), (*k[0], ACC, 'GetState', '', ())], secs)
-        if r[0] and r[1] and not bits(r[1][0]) >> DEFUNCT & 1: offset(h, s, k[0], secs); return [k[0]]
+        r = ask([get(k[0], ACC, 'ChildCount'), (*k[0], ACC, 'GetState', '', ()), *rouse(k[0])], secs)
+        if r[0] and r[1] and not bits(r[1][0]) >> DEFUNCT & 1: awake(s, k[0], r[2], secs); offset(h, s, k[0], secs); return [k[0]]
         TOPS.pop(h, None)
     with line_open() as b:
         kids = [k for pid in family(s.pid) for a in programs(b, secs).get(pid, []) for r in b.ask([(*a, ACC, 'GetChildren', '', ())], secs) if r for k in map(tuple, r[0]) if k[1] != NONE]
         if not kids: return []
-        r = b.ask([q for k in kids for q in (get(k, ACC, 'Name'), (*k, ACC, 'GetState', '', ()), lies(k), (*k, ACC, 'GetRole', '', ()))], secs); best = []
+        r = b.ask([q for k in kids for q in (get(k, ACC, 'Name'), (*k, ACC, 'GetState', '', ()), lies(k), (*k, ACC, 'GetRole', '', ()), *rouse(k))], secs); best = []
     for i, k in enumerate(kids):
-        name, st, box, role = (x[0] if x else None for x in r[4 * i:4 * i + 4]); st = bits(st)
+        name, st, box, role = (x[0] if x else None for x in r[6 * i:6 * i + 4]); st = bits(st)
         if st >> DEFUNCT & 1: continue
         same = bool(name) and s.kind not in ('menu', 'hint') and (name == s.title or s.title.startswith(name) or name in s.title); b = box or (0, 0, 0, 0); size = b[2] > 0 and abs(b[2] - s.w) < 60 and abs(b[3] - s.t) < 90; fits = size and lies_there(s, k, b)
         best.append((4 * (same and name == s.title) + 2 * same + 7 * fits + size + (st >> SHOWING & 1) + 2 * (st >> ACTIVE & 1) * (front() == h), -i, k, same or size))
     best = [x for x in best if x[3]] or (best if len(best) == 1 and s.kind in ('window', 'dialog') else [])
     if s.kind == 'menu': best = [x for x in best if x[0] > 3]  # it must lie there
     if not (k := max(best)[2] if best else s.kind == 'menu' and (of_qt(kids[0]) and announced(s) or unfolded(s))): return []
-    len(TOPS) > 200 and TOPS.clear(); TOPS[h] = [k, s.pid, 0, 0]; offset(h, s, k, secs)
+    len(TOPS) > 200 and TOPS.clear(); TOPS[h] = [k, s.pid, 0, 0]; k in kids and awake(s, k, r[6 * kids.index(k) + 4], secs); offset(h, s, k, secs)
     if s.kind != 'menu' and ('state-changed:showing',) not in TOLD and kit(h) == 'Qt': told_by('state-changed:showing')
     return [k]
 def announced(s):  # Qt leaves a menu that came with the right button out of what it tells of a window. It only says that it shows it
@@ -1199,6 +1211,19 @@ def in_table(e, b, off, secs):  # the cells of a big table between the first and
     (r0, c0), (r1, c1) = cell(a, 'where') or (0, 0), cell(z, 'where') or (-1, -1)
     if not 0 < (r1 - r0 + 1) * (c1 - c0 + 1) <= 4000: return []
     return [k for v in ask([(*e, TAB, 'GetAccessibleAt', 'ii', (y, x)) for y in range(r0, r1 + 1) for x in range(c0, c1 + 1)], secs) if (k := ok(v))]
+def sees(e):  # of a page only what can be seen now: {the page and every part of it that shows: [what of these lies in it]}. The browser looks through all of the page itself, in hundredths of a second: the Python manual has 25,000 parts, and a hundred of them show. None: it does not know the question
+    of = lambda ks, what: [a and a[0] for a in ask([get(k, ACC, what) if what in ('Parent', 'ChildCount') else (*k, ACC, what, '', ()) for k in ks], 2)]; ups = lambda ks: zip(ks, (p and tuple(p) for p in of(ks, 'Parent')))
+    try:
+        r = ask([(*e, A + 'Collection', 'GetMatches', '(aiia{ss}iaiiasib)uib', (((1 << SHOWING, 0), 1, (), 1, (0, 0, 0, 3 << 116 - 96), 3, (), 1, False), 1, 0, True)), lies(e)], 3)  # all that shows, but for plain words (116): Chrome says so of every word, however far below. The library of Ubuntu 22.04 takes the number after it for that
+        if not r[0] or not r[0][0] or not r[1]: return None
+        up = dict(ups([tuple(x) for x in r[0][0]])); X, Y, W_, H_ = r[1][0]; lone = [k for k, p in up.items() if p != e and p not in up]; todo = []
+        for k, b in zip(lone, ask([lies(k) for k in lone], 2)):
+            x, y, w, h = b[0] if b else (0, 0, 0, 0); todo.append(k) if w > 0 and h > 0 and x < X + W_ and y < Y + H_ and x + w > X and y + h > Y else up.pop(k)
+        while todo := [p for p in {up[k] for k in todo} if p and p[1] != NONE and p != e and p not in up]: up.update(ups(todo))  # what hangs over the page may belong to a part of it that lies far below
+        below = {k: [] for k in (e, *up)}; [below[p].append(k) for k, p in up.items() if p in below]; few = [k for k, n in zip(below, of([*below], 'ChildCount')) if n and 0 < n <= SOME]
+        kids = {k: [tuple(x) for x in c or ()] for k, c in zip(few, of(few, 'GetChildren'))}; rest = [x for ks in kids.values() for x in ks if x not in below]; words = {x for x, a in zip(rest, of(rest, 'GetRole')) if a == 116}
+    except TimeoutError: return None
+    return {**below, **{k: [x for x in ks if x in below or x in words] for k, ks in kids.items()}, **{x: [] for x in words}}
 def in_sight(e, off, secs, rows=60):  # of a list with very many entries those that can be seen: asked by what lies at each place
     b = box(e, off); off = aside(e, off)
     if not b or b[2] < 4 or b[3] < 4: return []
@@ -1291,6 +1316,24 @@ def focused():  # (the control with the cursor, its window). As the programs hav
         if mine and (box_ := the_one(mine, b)): s = b.ask([(*box_, ACC, 'GetState', '', ())], .5)[0]; FOCUS[0] = box_; return cursor_in(box_, bits(s[0]) if s else 0, b), h
         if box_: FOCUS[0] = box_
     return box_, h
+IN_LINE, CELLS = (27, 88, 113, 116, 119, 120, 124, 125, 126, 127), (10, 47, 56, 57, 58)  # a picture, a link, a formula, words, what stands raised: the line goes on after it
+def all_text(e, most=200000, secs=3):  # with what lies in it, as a browser would copy it: a line for each paragraph, a tab between the cells of a row. A page writes one sign wherever something lies in its text. None: there is none
+    level, said, under, end = [e], {}, {}, time.monotonic() + secs
+    while level and len(said) < 50000 and (left := end - time.monotonic()) > 0:
+        try:
+            r = ask([q for k in level for q in ((*k, ACC, 'GetRole', '', ()), (*k, TEXT, 'GetText', 'ii', (0, -1)), get(k, ACC, 'ChildCount'), (*k, ACC, 'GetAttributes', '', ()))], left)
+            for k, a, b, c in zip(level, r[::4], r[1::4], r[3::4]): a = a and a[0]; said[k] = a, b[0] if b and a != 40 else '', dict(c[0] if c else ()).get('display') or ('inline' if a in IN_LINE else 'table-cell' if a in CELLS else '')  # a browser says itself how it has laid out each part
+            level = [k for k, n in zip(level, r[2::4]) if n and 0 < n[0] <= 5000 and said[k][0] not in (11, 40) and (not said[k][1] or '\ufffc' in said[k][1])]; r = ask([(*k, ACC, 'GetChildren', '', ()) for k in level], left)
+        except TimeoutError:
+            if not said: raise
+            break
+        for k, c in zip(level, r): under[k] = [x for x in map(tuple, c[0] if c else ()) if x[1] != NONE and x not in said]
+        level = [*dict.fromkeys(x for k in level for x in under[k])]
+    def put(x): _, t, how = said.get(x, (0, '', '')); return t if how == 'inline' else f' {t} ' if how.startswith('inline') else t.strip() + '\t' if how == 'table-cell' else f'\n{t}\n'
+    for k in reversed(said):  # the deepest first
+        a, t, how = said[k]; ks = under.get(k, ()); p = iter(ks if not t or t.count('\ufffc') == len(ks) else [x for x in ks if x in said and said[x][0] != 116])  # Chrome counts its plain words among them, though no sign stands for them
+        said[k] = a, re.sub('\ufffc', lambda m: put(next(p, None)), t or '\ufffc' * len(ks)), how
+    return re.sub(r'[ \t]*\n(?:[ \t]*\n)*', '\n', said[e][1]).strip('\n').rstrip()[:most] or None
 def text(e, most=200000):  # all the text in it. None: it has none, or keeps it to itself
     r = ask([(*e, ACC, 'GetRole', '', ()), (*e, ACC, 'GetInterfaces', '', ()), get(e, TEXT, 'CharacterCount'), get(e, ACC, 'ChildCount')])
     if not r[0] or r[0][0] == 40: return None
@@ -1299,9 +1342,9 @@ def text(e, most=200000):  # all the text in it. None: it has none, or keeps it 
         n = ask([get(e, SEL, 'NSelectedChildren')])[0]; k = [x[0] for x in ask([(*e, SEL, 'GetSelectedChild', 'i', (i,)) for i in range(min(n[0], 50) if n else 0)]) if x and x[0][1] != NONE]; return ', '.join(x[0] for x in ask([get(tuple(x), ACC, 'Name') for x in k]) if x)
     if not r[1] or TEXT not in r[1][0]:  # a page of paragraphs, each of them a text of its own
         if r[0][0] not in (82, 92, 93, 94, 95, 73, 85, 39) or not r[3]: return None
-        k = [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())])[0] or [[]])[0] if x[1] != NONE][:3000]; p = ask([(*x, TEXT, 'GetText', 'ii', (0, -1)) for x in k], 3); return '\n'.join(x[0] for x in p if x)[:most] if any(p) else None
+        k = [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())])[0] or [[]])[0] if x[1] != NONE][:3000]; p = ask([(*x, TEXT, 'GetText', 'ii', (0, -1)) for x in k], 3); p = [q[0] if q else all_text(x) for x, q in zip(k, p)]; return '\n'.join(x for x in p if x is not None)[:most] if any(x is not None for x in p) else None
     v = ask([(*e, TEXT, 'GetText', 'ii', (0, min(r[2][0], most) if r[2] and r[2][0] >= 0 else -1))], 3)[0]; t = v[0] if v else None
-    if t and '\ufffc' in t and r[3] and r[3][0]: k = [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())])[0] or [[]])[0] if x[1] != NONE]; p = ask([q for x in k for q in ((*x, ACC, 'GetRole', '', ()), (*x, TEXT, 'GetText', 'ii', (0, -1)))], 3); p = iter([v[0] if v else '' for a, v in zip(p[::2], p[1::2]) if a != [116]]); t = re.sub('\ufffc', lambda m: next(p, ''), t)
+    if t and '\ufffc' in t and r[3] and r[3][0] and r[0][0] != 11: t = all_text(e, most) or t
     if t and r[0][0] == 11 and not t.strip('\ufffc'): return None  # a list of Chrome: one sign for each entry
     if not t and VAL in r[1][0] and (n := ask([get(e, VAL, 'CurrentValue')])[0]): return str(int(n[0])) if n[0] == int(n[0]) else repr(round(n[0], 6))  # a slider of a page
     return t

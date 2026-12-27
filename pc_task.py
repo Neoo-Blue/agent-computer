@@ -105,7 +105,7 @@ class Task:
     def __init__(s, job, world, mind, say=print, ways=None, limit=900):
         s.job, s.w, s.mind, s.say, s.ways, s.limit = job, world, mind, say, ways, limit
         s.queue, s.held, s.acts, s.went, s.things, s.windows = collections.deque(), [], [], [], [], []; s.told, s.numbers, s.like, s.last = {}, {}, {}, 0; s.wrong, s.idle, s.same, s.well = 0, 0, collections.Counter(), set()
-        s.front = s.home = s.before = s.ran = None; s.had = {}; s.stood = {}; s.follows = True; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = s.lively = False; s.wrote = s.block = s.asked = s.asked_at = s.sight = s.aside = None; s.told_at = 0; s.late_one = None; s.shows = {}; s.reading = '', 0; s.part = None; s.good, s.places, s.opened = [], [], {}; s.secret = W.secrets(job); s.unsure = ''; s.slow = None; s.looked = collections.Counter(); s.out = Outcome(False, '', s.acts)
+        s.front = s.home = s.before = s.ran = s.reached = None; s.had = {}; s.stood = {}; s.follows = True; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = s.lively = False; s.wrote = s.block = s.asked = s.asked_at = s.sight = s.aside = None; s.told_at = 0; s.late_one = None; s.shows = {}; s.reading = '', 0; s.part = None; s.good, s.places, s.opened = [], [], {}; s.secret = W.secrets(job); s.unsure = ''; s.slow = None; s.looked = collections.Counter(); s.out = Outcome(False, '', s.acts)
 
     @contextlib.contextmanager
     def spend(s, what):
@@ -467,6 +467,14 @@ class Task:
             s.start(o.text); s.see(o, s.before)
         came = w or s.front and (s.front.id != s.before['front'] or s.front.title != s.before['titles'].get(s.front.id)) or any(m.kind != 'open' for m in o.must)   # else it is still on its way, and what lies in front is what lay there before
         s.home = s.front; s.loose = s.before['windows'] if o.open else None; s.opened[plain(o.text)] = s.front.id if came and s.front else None, s.w.now(); s.shows[plain(o.text)] = s.front and s.front.title
+    def paged(s):
+        """The address that was opened right before this. '': the last thing done was something else."""
+        a = next((x for x in reversed(s.acts) if x.ended), None); m = a and re.match(r'open "(\w+://[^"]+)"', a.order); return plain(m[1]) if m else ''
+    def arrived(s):
+        """A page that was just opened is waited for, as it was told: until something is drawn in it and has come to rest."""
+        t0 = s.w.now(); quiet = s.quiet(); s.reached = s.acts[-1]
+        while s.front and s.w.bare(s.front) and quiet() < 2 * LEAST and s.w.now() - t0 < STILL: s.w.nap(.05); s.glance()
+        s.w.settle(s.front, .6)
     def start(s, what):
         had = {w.id: w.title for w in s.windows}; s.opened[plain(what)] = None, s.w.now()
         with s.spend('opening'): s.w.open(what)
@@ -503,7 +511,8 @@ class Task:
     def see(s, o, was, least=LEAST, most=0):
         """Until everything is there that was announced, or it is clear that it does not come. LEAST: so long nothing at all may happen. MOST: so long it may take at least while its program is at work."""
         t0 = s.w.now(); must = left = s.musts(o); quiet = s.quiet(); told = read = peek = back = -9; called = set(); most = max(MOST, least + 5, most); first, new = s.w.sight(s.front) if o.do == 'wait' and s.front else None, 0   # NEW: since then most of the window is another picture than when the waiting began. TOLD, READ: when the window was asked last, and when its picture was read. BACK: the same of the one behind it
-        mine = lambda w, m: (not s.front or w.program != s.front.program) if o.do == 'done' else o.do in ('wait', 'open') or not alike(m.text, was['titles'].get(w.id)) or s.home and w.id in (s.home.id, s.home.owner)   # one that was called that before the order is the person's. And for done none of the same program, for what lies in front of it may be a question
+        page = plain(o.text) if o.do == 'open' and '://' in o.text else s.paged() if o.do == 'wait' else ''; came = lambda: page and s.opened.get(page, (None,))[0]   # the window in which an address was opened by this order or right before it
+        mine = lambda w, m: (not s.front or w.program != s.front.program) if o.do == 'done' else w.id not in s.old or came() in ('', None, w.id) if o.do in ('wait', 'open') else not alike(m.text, was['titles'].get(w.id)) or s.home and w.id in (s.home.id, s.home.owner)   # one that was called that before the order is the person's. And for done none of the same program, for what lies in front of it may be a question
         if o.open and not must: s.w.settle(s.front, .2 if o.do == 'hold' else .6); s.queue or s.mind.busy or s.mind.more or s.look()   # what a key does shows while it is down. And when it goes on at once nobody needs to read it all
         while must:
             still = quiet(); now = s.w.now(); gone, since = now - t0, quiet.news; pause = max(.25, min(gone / 4, gone / 20 + 3 * s.w.cost.get(s.front and s.front.id, 0)))   # SINCE then there was nothing new: what was read later than that need not be read again. PAUSE: to tell all that is in it is work for a program, and the longer it takes already the less a moment counts
@@ -518,6 +527,7 @@ class Task:
             left = s.missing(must, was, full, words, peek > 0); told = s.w.now() if full else told; read = told if words else read   # where it takes long to ask, its picture comes first
             if o.do == 'open' and s.front and (s.front.id not in was['windows'] or s.opened.get(plain(o.text), (0,))[0] == s.front.id): left = [m for m in left if not (m.kind == 'window' and not m.no and loosely(m.text, s.front.title, s.front.program))]   # its window is there, and only writes its name in another way
             if still > LEAST: left = [m for m in left if not (m.kind == 'window' and not m.no and s.front and any(id == s.front.id and alike(m.text, what) for what, (id, _) in s.opened.items()))]   # what was opened under this name is there, and called otherwise: by the folder it shows, by its document
+            if o.do == 'wait' and s.front and came() == s.front.id and (still > .3 or gone > LEAST) and any(m.kind == 'window' and not m.no for m in left) and not s.w.bare(s.front): must = [m for m in must if m.kind != 'window' or m.no]; continue   # nobody can know beforehand what a page is called, nor in which browser it opens. It was the one that happened to stand open, and the page came in another
             if not left or (still > .35 * least or gone > 2 * least) and all(m.kind == 'stir' for m in left): break   # nothing was announced and nothing came of it: a cursor that was at the beginning already. What needs it will tell
             s.surprises(must)
             if still > .3 and (hid := next((n for m in left if not m.no and m.kind not in s.CHEAP and (n := m.text if m.kind == 'words' else m.on.name) and n not in called), None)):   # it may be there, only out of sight: further down, or above when one has scrolled
@@ -636,7 +646,7 @@ class Task:
         text, pic = s.news(head) if screen else (head + (f'\nIn front: "{flat(s.front.title)}"' if s.front else ''), None); s.tell(text + ('\nON HOLD: ' + '\n'.join(o.line for o in s.held[:30]) if s.held else ''), pic); s.asked = s.asked if screen else (*s.asked[:3], None)
     def begin(s):
         s.glance(); s.old = {w.id for w in s.windows}; s.had = {p: s.w.file(p) for p in FILES.findall(s.job)}; first = s.w.named(s.job); known = s.ways.known(s.job, [s.w.place_of(s.front)] if s.front and not first else []) if s.ways else ''
-        s.front, s.things = (s.front, []) if first else s.w.start(s.windows); s.home = s.front; s.number(s.things, s.front) if s.front else None; head = '\n'.join(x for x in (f'JOB: {s.job}', known, f'(Being opened at this moment: "{first}". You need not open it.)' if first else '', 'SCREEN', s.screen()) if x)
+        s.front, s.things = (s.front, []) if first else s.w.start(s.windows); s.home = s.front; s.number(s.things, s.front) if s.front else None; head = '\n'.join(x for x in (f'JOB: {s.job}', known, f'(Being opened at this moment: "{first}"' + (', in the usual browser, whichever that is. You need not open it, nor wait for it: what you write is carried out when it is there.)' if '://' in first else '. You need not open it.)') if first else '', 'SCREEN', s.screen()) if x)
         blind = s.front and not first and s.w.blind(s.front, s.things); s.tell(head, s.w.picture(s.front) if blind else None)
         if first:   # what the job calls by its name is opened while the model still thinks
             a = Act(f'open "{first}"', s.w.now(), s.w.now()); s.acts.append(a); s.loose = list(s.old)
@@ -729,6 +739,7 @@ class Task:
                 if s.w.now() - s.t0 > s.limit: raise Stop(f'not done after {s.limit:.0f} s')
                 o = s.next(); s.idle = s.idle + 1 if o is None or o.do == 'look' else 0
                 if s.idle > STUCK: raise Stop('the model has no more orders, and the job is not done')
+                if not (o and o.do in ('wait', 'open')) and s.paged() and s.acts[-1] is not s.reached: s.arrived()
                 if o is None: s.talk('Went as you wrote.' + (f' This came of {s.unsure}' if s.unsure else '')); s.unsure = ''; continue
                 if o.do == 'look' and not o.on: s.hold(); s.see_it = True; s.talk('Here it is.'); continue
                 if o.do == 'stop': raise Stop(o.text)

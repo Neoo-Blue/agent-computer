@@ -118,7 +118,7 @@ class World(Asks):
             except (s.E.Eyes, s.P.Fail): pass
         at = time.perf_counter()
         s.cut = False
-        try: t = s.P.tree(r) if secs is None else s.P.labelled(raw_ := s.E.tree(r['hwnd'], secs=secs), None); s.cut = secs is not None and getattr(raw_, 'cut', None) == 'time'
+        try: seen = getattr(s.P, 'IN_SIGHT', {}); t = s.P.tree(r, **seen) if secs is None else s.P.labelled(raw_ := s.E.tree(r['hwnd'], secs=secs, **seen), None); s.cut = secs is not None and getattr(raw_, 'cut', None) == 'time'
         except (s.E.Eyes, s.P.Fail) as e: t = []; w.busy = s.cut = getattr(e, 'code', '') in ('TIMEOUT', 'APP_UNRESPONSIVE')
         s.rested = s.load.get(w.id, 0) < .35 and (s.rested or at - s.echo > .4); s.echo = time.perf_counter(); s.cost[w.id] = max(s.echo - at, .7 * s.cost.get(w.id, 0))   # one that took long once will do so again
         X, Y, W_, H_ = w.box; page = max((n for n in t if n['role'] == 'document' and re.match(r'https?://', str(n.get('value') or ''))), key=lambda n: n['bounds']['width'] * n['bounds']['height'], default=None); s.pages[w.id] = re.sub(r'^https?://([^/:?#]+).*$', r'\1', page['value'], flags=re.S) if page else ''
@@ -242,8 +242,12 @@ class World(Asks):
         if c is None or c is False: return c is None   # None: it has another size now
         calm = ~(k['heat'] > 2.2); c = c & calm; n, m = c.shape
         if not drawn or c.mean() > .5: return bool(c.mean() > .5)
-        now, had = (calm & ((q := p[:n * 8, :m * 8].reshape(n, 8, m, 8, -1)).max((1, 3)) - q.min((1, 3)) > 40).any(-1) for p in (k['pic'], was)); c, now, had = (x[1:-1, 1:-1] for x in (c, now, had))   # without its frame, which is always the same
+        now, had = (calm & s.drawn(p) for p in (k['pic'], was)); c, now, had = (x[1:-1, 1:-1] for x in (c, now, had))   # without its frame, which is always the same
         return bool(now.sum() > 3 and c.sum() > .5 * (c | now | had).sum())   # nothing at all is no other screen: the next one is on its way
+    @staticmethod
+    def drawn(p):   # where in a small picture something is drawn: all squares that are not of one colour
+        n, m = p.shape[0] // 8, p.shape[1] // 8; q = p[:n * 8, :m * 8].reshape(n, 8, m, 8, -1); return (q.max((1, 3)) - q.min((1, 3)) > 40).any(-1)
+    def bare(s, w): p = s.shot(w, 2); return p is not None and s.drawn(p)[5:-1, 1:-1].sum() < 4   # a page that is still on its way: nothing is drawn below the bars of its browser
     def moves(s, w):
         """Is there life in it: something that never stands still, or something that wanders, now here, now there? Also a moment after it has come to rest: many a game stops when a life is lost. A clock is none."""
         k = s.pics.get(w.id) if w else None; return bool(k) and k['life'] > 4

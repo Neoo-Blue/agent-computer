@@ -7,7 +7,7 @@ replaced by a better one.
 
 The program is written by a model that has just read a screen full of other people's words. So it can do nothing but look at the picture and press what is offered to it: no import, no
 file, no attribute but the few that things and lists have, no loop without an end. No kind of game is known here."""
-import ast, copy, math, re, textwrap, time
+import ast, collections, copy, math, re, textwrap, time
 
 class Unclear(ValueError): pass
 class Missing(Unclear):
@@ -93,9 +93,13 @@ class Program:
         has = lambda n: names(n, ast.Store) - inner(n) | grown(n); stays = lambda n: isinstance(n, ast.Assign) and (isinstance(n.value, ast.Lambda) or not names(n.value, ast.Load) - inner(n.value))   # the same in every picture: a helper, a table of fixed numbers
         try: once, body, was, had = (ast.parse(t).body for t in (a, b, *s.once))
         except (SyntaxError, ValueError, RecursionError, MemoryError): return []   # that is told where it is translated
-        mine = [(n, o) for _, t, o in s.lent for n in ast.parse(t).body] + [(n, True) for n in was] + [(n, False) for n in had if stays(n)]
-        first = {x for n in [*once, *filter(stays, body)] for x in names(n, ast.Store)}; want = {x for n in once + body for x in names(n, ast.Load)} - first
-        while more := {x for n, _ in mine if has(n) & want for x in names(n, ast.Load)} - first - want: want |= more
+        soon = lambda t: {t.id} if isinstance(t, ast.Name) and isinstance(t.ctx, ast.Load) else set() if isinstance(t, ast.Lambda) else set().union(*map(soon, ast.iter_child_nodes(t)))   # what a line needs as soon as it is done. A lambda needs it only when it is called
+        held = lambda t: [n.id for n in ast.walk(t) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]; sets = collections.Counter(x for t in was + had for x in held(t)); sets.subtract(x for t in was + had for c in ast.walk(t) if isinstance(c, ast.comprehension) for x in held(c.target))
+        mine = [(n, o) for _, t, o in s.lent for n in ast.parse(t).body] + [(n, True) for n in was] + [(n, False) for n in had if stays(n) and all(sets[x] == 1 for x in names(n, ast.Store) - inner(n))]   # step = 4 on its last line is no table, it is where it stands at the moment
+        own, want = {x for n in once + body if stays(n) and isinstance(n.value, ast.Lambda) for x in names(n, ast.Store)}, set()
+        for i, n in enumerate(once + body): want |= soon(n) - own; own |= names(n, ast.Store) if i < len(once) or stays(n) else set()   # its own is what it sets before it reads it
+        need = lambda n: soon(n) | names(n, ast.Load) - own; want |= {x for n in once + body for x in names(n, ast.Load)} - own
+        while more := {x for n, _ in mine if has(n) & want for x in need(n)} - want: want |= more
         return [(frozenset(has(n)), ast.unparse(n), o) for n, o in mine if has(n) & want]
     @property
     def whole(s):
