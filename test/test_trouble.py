@@ -261,6 +261,21 @@ def saves(asks):
 for asks in (False, True):
     c = saves(asks); out, m, r = job(c, two('key ctrl+s => window "Save as" or file "C:\\tea.txt"\nif window "Save as" fill "File name:" = "C:\\tea.txt" enter => file "C:\\tea.txt"\ndone "x" => file "C:\\tea.txt"'), 'save it')
     check(f'either of two things may come: {"a question for the name, and it is answered" if asks else "it is saved at once, and nothing is filled in"}', out.done and len(m.heard) == 1 and any(d[0] == 'fill' for d in c.did if isinstance(d, tuple)) == asks, (out.said, m.heard[1:], c.did))
+def preview(secs=2, slow=0, asks=False):
+    """Slides whose transition is shown at once, for so many SECS, and which let every key fall meanwhile. SLOW: so long it takes to write the file. ASKS: another window comes instead of the file."""
+    c = made.Computer(); w = c.window('Slides'); until = [0]; c.pressed = []
+    def tick(): w.paint += 1; c.t < until[0] and c.after(.1, tick)
+    def play(): until[0] = c.t + secs; tick()
+    def ctrl_s(): c.pressed.append(c.t); c.t < until[0] or c.after(.05 + slow, lambda: c.window('Which kind?', 'slides', 'dialog') if asks else c.write('C:\\slides.odp'))
+    w.add('item', 'Dissolve', click=play); w.keys['ctrl+s'] = ctrl_s; return c
+SAVES = 'click "Dissolve" => ?\nkey ctrl+s => %s\nif window "Keep" click "Keep" => no window "Keep"\ndone "x" => file "C:\\slides.odp"'
+for want in ('window "Keep" or file "C:\\slides.odp" or ?', 'file "C:\\slides.odp"'):
+    c = preview(); out, m, r = job(c, two(SAVES % want), 'save it'); check(f'a key that an animation has swallowed: the file is not there, and is saved once more when all has come to rest ({want[:9]}..)', out.done and len(m.heard) == 1 and len(c.pressed) == 2 and out.ended < 6, (out.ended, c.pressed, m.heard[1:]))
+c = preview(0, .3); out, m, r = job(c, two(SAVES % want), 'save it'); check('a file that is written at once is not saved twice', out.done and len(c.pressed) == 1 and len(m.heard) == 1, (out.ended, c.pressed, m.heard[1:]))
+c = preview(0, 2.5); w = c.panes[0]; saves = w.keys['ctrl+s']; w.keys['ctrl+s'] = lambda: (setattr(w, 'busy', True), c.after(2.6, lambda: setattr(w, 'busy', False)), saves())
+out, m, r = job(c, two(SAVES % 'window "Keep" or file "C:\\slides.odp" or ?'), 'save it'); check('nor one that takes seconds to be written', out.done and len(c.pressed) == 1 and len(m.heard) == 1, (out.ended, c.pressed, m.heard[1:]))
+c = preview(0, 0, True); out, m, r = job(c, two(SAVES % 'window "Keep" or file "C:\\slides.odp" or ?', 'stop "It asks."'), 'save it'); check('nor where another window has come in place of the file', len(c.pressed) == 1 and 'Which kind?' in m.heard[1], (out.ended, c.pressed, m.heard[1:]))
+c = preview(); out, m, r = job(c, two('click "Dissolve" => ?\nkey ctrl+s => ?\ndone "x" => "Dissolve"'), 'save it'); check('nor where nothing was said of a file', len(c.pressed) == 1, (out.ended, c.pressed, m.heard[1:]))
 for late in (.2, .5, None):
     c, w = tip(); late is None or c.after(1.0 + late, lambda: (p := c.window('Tip of the Day', 'sheet', 'dialog')).add('button', 'OK', click=lambda: c.close(p))); out, m, r = job(c, two('click "A1" => ?\nif window "Tip of the Day" click "OK" => no window "Tip of the Day"\ntype "tea"\ndone "x" => window "Sheet"'), 'write tea')
     check(f'a box that may come: {"it is there" if late == .2 else "it comes a moment later" if late else "it does not come"}', out.done and len(m.heard) == 1 and (('click', 'OK') in c.did) == (late is not None) and w.thing('A1').value == 'tea', (out.said, m.heard[1:], c.did))

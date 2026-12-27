@@ -182,4 +182,32 @@ arrow = lambda d, w, h, c: d.polygon([(w - 18, h // 2 - 5), (w - 12, h // 2), (w
 SIGNS = {'a full arrow': (arrow, True), 'an open one': (open_, True), 'nothing': (lambda *a: None, False), 'its keys': (lambda d, w, h, c: d.text((w - 50, 8), 'Ctrl+S', fill=c), False), 'a box': (lambda d, w, h, c: d.rectangle([w - 22, 9, w - 11, 20], outline=c), False),
          'a tick': (lambda d, w, h, c: d.line([(w - 22, 15), (w - 18, 20), (w - 11, 9)], fill=c, width=2), False), 'an arrow that points down': (lambda d, w, h, c: d.polygon([(w - 24, 12), (w - 12, 12), (w - 18, 18)], fill=c), False), 'a long name': (lambda d, w, h, c: d.rectangle([20, 12, w - 8, 18], fill=c), False)}
 wrong = [(k, b) for k, (f, want) in SIGNS.items() for b in (250, 40) if line(f, back=b, ink=60 if b > 99 else 230) != want]; check(f'the arrow at the end of a line, on light and on dark, and {len(SIGNS) - 2} other things that are none', not wrong, str(wrong))
+
+# ---- LibreOffice under GTK: a closed list keeps the keys after a choice, and takes ctrl+s for an S: it chooses the next entry that begins with it, and nothing is saved. Tried on the functions of pc_linux.py, over a window made up here
+import ast, contextlib
+class Bus9:   # {thing: (role, does it say that it has the keys, its box, what lies in it)}
+    def __init__(s, last): s.last, s.given = last, []; s.T = {0: (23, 0, (0, 0, 900, 700), (1, 2)), 1: (63, 0, (0, 30, 900, 30), (3,)), 2: (39, 0, (0, 60, 900, 640), (4, 5)), 3: (62, 1, (10, 32, 20, 20), ()), 4: (39, 0, (0, 60, 600, 640), (6, 11)), 5: (39, 0, (600, 60, 300, 640), (9,)), 6: (49, 0, (100, 60, 500, 640), (7,)),
+                                                              7: (93, 0, (100, 60, 500, 640), (8,)), 8: (39, 1, (200, 90, 80, 80), ()), 9: (39, 0, (610, 90, 200, 24), (10,)), 10: (62, last == 10, (610, 90, 200, 24), ()), 11: (39, 0, (0, 60, 90, 640), (12,)), 12: (82, 0, (0, 60, 90, 640), ())}
+    def ask(s, calls, secs=2):
+        out = []
+        for c in calls:
+            i, what = int(c[1]), c[3]; role, has, box, kids = s.T[i]; prop = c[5][1] if what == 'Get' else ''
+            out.append((role,) if what == 'GetRole' else (1 << 25 | bool(has) << 12,) if what == 'GetState' else ([('a', str(k)) for k in kids],) if what == 'GetChildren' else (len(kids),) if prop == 'ChildCount' else (next((('a', str(k)) for k, v in s.T.items() if i in v[3]), ('a', NONE9)),) if prop == 'Parent' else s.given.append(i) or (True,) if what == 'GrabFocus' else None)
+        return out
+NONE9 = '/org/a11y/atspi/null'; names9 = ('focused', 'in_bar', 'parent', 'inwards', 'page', 'list_keeps'); tree9 = ast.parse((root / 'pc_linux.py').read_text('utf-8')); fun9 = [n for n in tree9.body if isinstance(n, ast.FunctionDef) and n.name in names9]
+def keys9(last, office=True, page=True):   # LAST: which of them the program has told last that it has the keys now. PAGE: a dialog has none. -> who has them, and is that such a list?
+    b = Bus9(last); page or [b.T.pop(i) for i in (6, 7, 8, 11, 12)] and b.T.update({4: (39, 0, (0, 60, 600, 640), ())}); ns = dict(front=lambda: 1, tops=lambda h, *a: [('a', '0')], kit=lambda h: 'gtk', told_by=lambda *a: None, line_open=lambda: contextlib.nullcontext(b), FOCUS=[('a', str(last))], time=E.time, office=lambda h: office, still=lambda e, h, b: e, cursor_in=lambda e, st, b: e, state_of=lambda e, v: v, bits=lambda v: v, ask=b.ask, SOME=300, NONE=NONE9, ACC='acc', COMP='comp', SHOWING=25, FOCUSED=12,
+        get=lambda e, i, n: (*e, 'props', 'Get', 'ss', (i, n)), the_one=lambda ks, b: ks[0], HOLDS={2, 16, 19, 20, 22, 23, 39, 69}, box=lambda e, off=(0, 0): b.T[int(e[1])][2], shift=lambda h: (0, 0), act=lambda e, what, value=None: b.ask([(*e, 'comp', 'GrabFocus', '', ())])[0] == (True,), win=lambda h: types.SimpleNamespace(kind='window'))
+    exec(compile(ast.Module(fun9, []), 'pc_linux', 'exec'), ns); e = ns['focused']()[0]; r = ns['list_keeps'](1) if 'list_keeps' in ns else 'there is no such thing'; return e and int(e[1]), r
+check('a closed list of LibreOffice that has the keys is told as such, though the page says that it has them too', keys9(10) == (10, True), str(keys9(10)))
+check('.. but a button in a bar that was clicked says so without having them', keys9(3) == (8, False), str(keys9(3)))
+check('.. and nothing of it goes for a dialog, where escape would close it, nor for another program', (keys9(10, page=False), keys9(10, False)[1]) == ((10, False), False), str((keys9(10, page=False), keys9(10, False))))
+press9 = next(n for n in ast.parse((root / 'pc_hands_else.py').read_text('utf-8')).body if isinstance(n, ast.FunctionDef) and n.name == 'press')
+def sent9(c, keeps):   # KEEPS: so many times escape until the page has the keys. -> what is pressed
+    out, left = [], [keeps]; code = lambda c: c.split('+')[-1]; held = lambda c: c.split('+')[:-1]
+    def send(*its): out.extend(k for k, up in its if not up); left[0] -= any(k == 'escape' and not up for k, up in its)
+    ns = dict(front=lambda h: h, combo=lambda c: (held(c), code(c)), among=lambda *a: False, NEVER=(), AWAY=(), FILES=(), S=types.SimpleNamespace(win=lambda h: None, number=lambda: 0, SENT=[0], list_keeps=lambda h: left[0] > 0), ripen=lambda h: None, only_shown=lambda h: None, COPIED=[], paints=lambda h: False, shut=lambda *a: None, send=send, loose=lambda: (), key=lambda k, up: (k, up), code=lambda k: k, taken=lambda *a: None, HELD={'ctrl': 'ctrl'}, MAC=False, re=re9, time=E.time)
+    exec(compile(ast.Module([press9], []), 'pc_hands_else', 'exec'), ns); ns['press'](1, c); return out
+import re as re9
+r = [sent9('ctrl+s', 2), sent9('ctrl+s', 1), sent9('ctrl+s', 0), sent9('return', 2), sent9('down', 2)]; check('before a shortcut the page gets the keys back: escape leads out of the list, once to the head of its pane and once more to the page. Never without need, and not before keys that are meant for the list', r == [['escape', 'escape', 'ctrl', 's'], ['escape', 'ctrl', 's'], ['ctrl', 's'], ['return'], ['down']], str(r))
 print('all right' if not bad else f'{len(bad)} wrong: {bad}'); sys.exit(bool(bad))

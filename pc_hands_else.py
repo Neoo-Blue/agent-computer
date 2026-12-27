@@ -386,6 +386,10 @@ def press(h, c, mine=False):  # mine: a window that came up during the work, so 
     m, v = q
     if (m or re.fullmatch(r'f\d\d?|del(ete)?', c.lower())) and (s := S.win(h)) and s.app in FILES: time.sleep(max(0, S.SENT[0] + .13 - time.monotonic()))  # what can be done with marked files is switched on a tenth of a second after the marking: GNOME's Files, and those made from it
     to = c.lower() in ('return', 'enter') and (ripen(h) or only_shown(h))
+    if m and not MAC and HELD['ctrl'] in m and re.search(r'\+[a-z]$', c.lower()):
+        for _ in range(2):  # the first escape leads to the head of its pane, the second one to the page
+            if not S.list_keeps(h): break
+            send(*loose(), key(code('escape'), 0), key(code('escape'), 1)); taken(h, .3)
     if re.fullmatch(r'(ctrl|cmd|command|control)\+(shift\+)?(c|x|insert)', c.lower()): COPIED[:] = S.number(), time.monotonic()
     if not m and paints(h): shut(h); send(*loose(), key(v, 0)); time.sleep(.035); send(key(v, 1)); return True
     m and shut(h); send(*loose(), *[key(x, 0) for x in m], key(v, 0), key(v, 1))

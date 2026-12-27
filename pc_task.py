@@ -528,7 +528,7 @@ class Task:
             if do == 'pick': spot = s.of_group(o, spot)
             if plain(spot.name) != plain(then): raise Wrong(f'the person was asked about "{then}", and there stands "{spot.name}" now: look at it again')
         for again in range(2):
-            s.w.to_front(s.front); s.home = s.front; s.before = was = s.was(o); a.moved = a.moved or s.w.now(); asked = s.w.waited()
+            s.w.to_front(s.front); s.home = s.front; s.before = was = s.was(o); a.moved = a.moved or s.w.now(); asked = s.w.waited(); must = o.must
             if do in O.CLICKS: s.w.click(spot, do)
             elif do == 'set': s.w.click(spot, 'click')
             elif do == 'fill': s.secret |= {o.text} if spot.secret and o.text else set(); s.mine += [plain(o.text)] * (len(o.text) > 3); s.w.fill(spot, o.text); o.keys and s.w.keys(o.keys)
@@ -541,10 +541,10 @@ class Task:
             a.rested = s.w.now(); a.moved = min(a.rested, a.moved + s.w.waited() - asked)   # while a key, a list or a password waited for the person nothing moved
             try:
                 with s.spend('checking'): s.see(o, was)
-                return s.moved_on(o, was)
+                if again or not s.unsaved(o, was, must): return s.moved_on(o, was)
             except Wrong:
-                if again or not s.lost(o, was): raise
-                a.again += 1   # nothing at all has come of it: it got lost on its way, and is done once more
+                if again or not s.lost(o, was) and not s.unsaved(o, was, must): raise
+            a.again += 1; o.must = must   # nothing at all has come of it: it got lost on its way, and is done once more
     def open(s, o, a):
         """A program, a file, an address, or a window that lies open somewhere, by its whole title. What was opened in this job already is fetched to the front, unless it shows something else by now."""
         s.glance(); s.before = s.was(o); here, at = s.opened.get(plain(o.text), (None, -99)); a.moved = s.w.now(); fresh = False; w = next((w for w in s.windows if plain(w.title) == plain(o.text)), None) or here and next((w for w in s.windows if w.id == here and not (re.search(r'[/\\]|\w\.\w', o.text) and all(m.kind == 'open' for m in o.must) and s.shows.get(plain(o.text), w.title) != w.title)), None)   # an address or a file whose window is called otherwise by now, and nothing was announced that would tell
@@ -585,6 +585,17 @@ class Task:
     def lost(s, o, was):
         """May it be done once more? Only what does no harm when it comes twice, scrolling and most shortcuts, and only when nothing at all has changed. Never a click or a text: a server that answers after two seconds shows nothing in the first one."""
         return (o.do == 'scroll' or o.do == 'key' and s.w.twice(o.pressed)) and s.front is not None and s.w.settled(s.front) and [w.id for w in s.windows] == was['windows'] and not s.w.changed(s.front, was['look'])
+    def unsaved(s, o, was, must):
+        """A shortcut was to write a file. The file is not there, and nothing else has come either: the key got lost, for a program that plays an animation lets every key fall. When all has come to rest it is pressed once more: saving twice does no harm. MUST: what was announced."""
+        may = [q for m in must for q in m.all if q.kind != 'open' and not q.no]
+        if o.do != 'key' or not any(q.kind == 'file' for q in may) or not s.w.twice(o.pressed): return False
+        still = s.quiet(True); end = s.w.now() + 3 * LEAST
+        while s.w.now() < end:
+            s.glance()
+            if s.front is None or [w.id for w in s.windows] != was['windows'] or s.just_saved() or any(s.holds(q, was) for q in may): return False
+            if still() > LEAST: return True   # one that is still at work may just be writing it
+            s.w.nap(.05)
+        return False
     def into_sight(s, o, a):
         """Scrolls until the thing is to be seen."""
         s.there(); s.before = s.was(o); way = 'down'; turned = same = 0; at = set()

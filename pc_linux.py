@@ -1385,7 +1385,7 @@ def focused():  # (the control with the cursor, its window). As the programs hav
     with line_open() as b:
         f, level, end, box_, mine = FOCUS[0], [e], time.monotonic() + .8, None, []; item = lambda r: bool(r) and (r[0] == 6 or r[0] in (43, 62) and office(h))  # a file in GNOME's older Files goes on saying that it has the cursor when that is in the field for its new name, and so does a button in LibreOffice's bars that was clicked, though the text has kept it
         if f and f[0] == e[0] and (r := b.ask([(*f, ACC, 'GetState', '', ()), (*f, ACC, 'GetRole', '', ())], .5))[0] and state_of(f, r[0][0]) >> FOCUSED & 1 and state_of(f, r[0][0]) >> SHOWING & 1 and not (f == e) and (not qt or r[1] and r[1][0] in (40, 60, 61, 79)):
-            if not item(r[1]): FOCUS[0] = f = still(f, h, b); return cursor_in(f, bits(r[0][0]), b), h
+            if not item(r[1]) or r[1][0] != 6 and not in_bar(f): FOCUS[0] = f = still(f, h, b); return cursor_in(f, bits(r[0][0]), b), h  # one that stands in no bar has it: a closed list tells itself as a button, and the page goes on saying that it has the cursor
             mine.append(f)
         while level and time.monotonic() < end:
             r = b.ask([q for k in level[:1500] for q in ((*k, ACC, 'GetState', '', ()), get(k, ACC, 'ChildCount'))], 1); go = []
@@ -1482,6 +1482,10 @@ def inwards(h, most, through):  # the controls of a window, one level after the 
             if role: yield e, role[0], bits(st[0]) if st else 0, split
             if role and role[0] in through: into.append((e, split or role[0] == 53))
         lev = [(tuple(k), split) for (_, split), ks in zip(into, ask([(*e, ACC, 'GetChildren', '', ()) for e, _ in into], .3)) if ks for k in ks[0]][:200]
+def page(h):  # LibreOffice: its page, the largest thing in it that calls itself a document
+    its = [(b[2] * b[3], e) for e, role, s, _ in inwards(h, 9, HOLDS | {46, 49}) if role in (82, 92, 93, 94, 95) and s >> SHOWING & 1 and (b := box(e, shift(h)))]; return max(its, default=(0, None))[1]
+def list_keeps(h):  # has a closed list beside the page the keys? In LibreOffice under GTK it keeps them after a choice, and takes ctrl+s for an S: it chooses the next entry that begins with it, and nothing is saved
+    e, w = focused() if office(h) else (None, None); return bool(e and w == h and (ask([(*e, ACC, 'GetRole', '', ())], .3)[0] or [0])[0] == 62 and page(h))
 def ripe(h):  # is the button switched on that the return key presses in this window? None where nobody tells of one, and where return begins a new line
     if kit(h) not in ('gtk', 'Qt'): return None
     f = focused()
