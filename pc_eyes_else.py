@@ -28,6 +28,7 @@ def box(h): s = S.win(h); return _box(s.box if s else (0, 0, 0, 0))
 def windows():
     """The windows a person means: the front one first, then from the top of the stack down."""
     import pc_hands_else as H; front, out = S.front(), []
+    front = H.dialog_over(front) or front  # a dialog that this window waits for: the next answer is for that one, also when the keys still go to the window below. After a complaint has been answered, Xfce gives them back to the wrong one
     for s in S.stack():
         if s.kind not in ('window', 'dialog') and not (s.kind == 'tool' and (s.title or s.h == front)): continue
         out.append({'id': f'w-{s.h}', 'app_name': s.app, 'title': s.title, 'pid': s.pid, 'bounds': _box(s.box), 'is_focused': s.h == front, 'visible': True, 'minimized': s.small, 'accessible': True, 'hwnd': s.h, 'cls': H.cls(s.h)})
