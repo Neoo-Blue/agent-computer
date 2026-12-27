@@ -225,4 +225,16 @@ cams_ = [{d.name for n in ast.parse((root_ / f).read_text('utf-8')).body if isin
 # Some programs tell more once they hear that a screen reader is running. But on GNOME to say so starts one: the computer reads everything aloud, also after the next sign-in
 check('nobody says that a screen reader is running', [f.name for f in sorted(root_.glob('pc*.py')) if re.search(r'''['"]ScreenReaderEnabled''', f.read_text('utf-8'))], [])
 
+# A new version is fetched once a day. A call that puts it in its own place goes on with half of the old and half of the new: the installer of a copy of the repository asked for its agents, and got the release before it instead
+def day_(*a, again=False):  # what one call does, in its order, where nobody stays awake for the next
+    import subprocess as sp; went = []; day = pathlib.Path(os.environ['PC_HOME']) / 'day'; again or day.unlink(True); was = m.once, m.written_down, m.L.ways, m.ROOT, m.LOOKED, m.update, sp.Popen, sys.argv
+    m.once, m.written_down, m.L.ways, m.ROOT, m.LOOKED, m.update, sp.Popen, sys.argv = lambda *x: went.append('the call') or 0, lambda: None, lambda: None, pathlib.Path(m.__file__).parent, day, lambda: went.append('a new version in its own place'), lambda c, **k: went.append(f'one of its own: {c[-1]}'), ['pc', *a]
+    try: m.start()
+    except SystemExit: pass
+    finally: m.once, m.written_down, m.L.ways, m.ROOT, m.LOOKED, m.update, sp.Popen, sys.argv = was
+    return went
+check('a new version is fetched after the call, by one of its own', day_('see'), ['the call', 'one of its own: update'])
+check('once a day', day_('see', again=True), ['the call'])
+check('and not while an installer is at work', [day_('agents'), day_('check')], [['the call']] * 2)
+
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))
