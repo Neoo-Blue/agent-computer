@@ -504,6 +504,9 @@ def opened(of=None, to=None):  # everything as it was before. OF: only what was 
         SHUT.pop(g, None); LOOKED[0] = None; back()
 EDITS = ('edit', 'richedit', 'tedit', 'tmemo', 'windowsforms10.edit', 'windowsforms10.richedit', 'windowsforms10.window.8.richedit')
 SLOW = ('windows.ui.', 'microsoft.ui.', 'inputsite', 'inputnonclient', 'richeditd2dpt', 'applicationframe')  # these look up a typed sign later, when the next one may already lie in its place
+def unborn(h):  # a window that has only just come up: its text field is there and cannot be seen yet, and the window itself still has the cursor. Until it is shown such a field may be emptied once more, and what was put into it is gone
+    if focus().focus not in (h, None): return False
+    got = []; f = C.WINFUNCTYPE(W.BOOL, H, H)(lambda c, _: not (cls(c).lower().startswith(EDITS) and not U.IsWindowVisible(c) and got.append(c) is None)); U.EnumChildWindows(h, f, None); return bool(got)
 def insert(h, text):  # straight into an ordinary text field, in no time, however long. None: that is not one
     c = cls(h).lower()
     if not c.startswith(EDITS) or c == 'richedit60w': return None

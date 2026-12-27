@@ -5,7 +5,7 @@ def check(what, ok, more=''): (ok or bad.append(what)); print('ok   ' if ok else
 class Fail(Exception): pass
 page = T.Window('w-1', 'Page', 'x', box=(0, 0, 800, 600))
 def world(**k):
-    w = W.World.__new__(W.World); w.home = 'w-1'; w.raw = {'w-1': dict(id='w-1', hwnd=1, pid=9, title='Page', app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600))}; w.pages = {}; w.boxes = {}; w.cost = {}; w.born = {}; w.sought = {}; w.touched = 0.0; w.legible = set(); w.went_on = True; w.arrived = lambda r: None; w.home_ = lambda: page; w.load = {}; w.work = {}; w.reel = None; w.said = []; w.H = N(); w.__dict__.update(k); [setattr(w.H, n, f) for n, f in (('pointer', lambda: None), ('floats', lambda h: False), ('yours', lambda: False)) if not hasattr(w.H, n)]; hasattr(w, 'P') and hasattr(w.P, 'reads') and not hasattr(w.P, 'again_read') and setattr(w.P, 'again_read', lambda *a: []); return w
+    w = W.World.__new__(W.World); w.home = 'w-1'; w.raw = {'w-1': dict(id='w-1', hwnd=1, pid=9, title='Page', app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600))}; w.pages = {}; w.boxes = {}; w.cost = {}; w.born = {}; w.sought = {}; w.touched = 0.0; w.legible = set(); w.went_on = True; w.arrived = lambda r: None; w.home_ = lambda: page; w.load = {}; w.work = {}; w.reel = None; w.said = []; w.H = N(); w.__dict__.update(k); [setattr(w.H, n, f) for n, f in (('pointer', lambda: None), ('floats', lambda h: False), ('yours', lambda: False), ('unborn', lambda h: False), ('insert', lambda h, t: None), ('mark', lambda h: None), ('taken', lambda *a: None), ('root', lambda h: h)) if not hasattr(w.H, n)]; hasattr(w, 'P') and hasattr(w.P, 'reads') and not hasattr(w.P, 'again_read') and setattr(w.P, 'again_read', lambda *a: []); return w
 
 # 2. A button of a page, or enter, is pressed three times when the answer takes longer than a second
 did.clear()
@@ -66,6 +66,9 @@ check('a new window of the program in which the agent sits is seen, its own is n
 # 14. 45 s of standstill for every wrong step in a program that never rests
 did.clear()
 w = world(H=N(hung=lambda h: False, please_wait=lambda: False), load={'w-1': .8}, work={'w-1': time.perf_counter() - 9}); check('one that never rests, a film or a game, is not waited for', w.settled(page)); w.work['w-1'] = time.perf_counter() - 1; check('one that has only just begun is', not w.settled(page))
+# An error message had come at once, and it was waited for 45 seconds: the pointer happened to lie over the window behind it, which had never finished loading and showed an hourglass. A window that a question has switched off is not at work, it waits for an answer
+for on9, want9 in ((True, False), (False, True)):
+    w = world(H=N(hung=lambda h: False, please_wait=lambda: True, U=N(IsWindowEnabled=lambda h: on9)), load={'w-1': 0}, work={}); check(f'an hourglass {"means that it is at work" if on9 else "over a window that a question has switched off does not"}', bool(w.settled(page)) is want9 and (w.labours(page) == 0) is want9, (w.settled(page), w.labours(page)))
 
 # 15. What the job forbids is started first, and in a Chinese sentence no name is ever found
 w = world(P=N(start_apps=lambda: [dict(name=n, id=n + ('.chm' if 'Help' in n else '.exe')) for n in ('Mail', 'Notes', 'Disk Cleanup', 'Zipper Help', 'Zipper File Manager', 'Slicer 2.9.3', 'Paper Mill', 'Paper Cut')], windows=lambda: []))
@@ -288,6 +291,34 @@ class Stuck:
     def settle(s, *a): time.sleep(.01)
 for kind9 in ('RichEditD2DPT', 'RichPane'):
     H9 = Stuck(kind9); H9.SLOW = ('richeditd2dpt', 'richpane'); w = world(P=N(Fail=Fail), H=H9, E=N(focused=lambda *a: dict(role='textfield'))); w.signs(1, 'the leaves of one plant'); time.sleep(.55); H9.work(); check(f'a sign that is typed stays that sign in a program that is stuck now and then: {kind9}', H9.text == 'the leaves of one plant', H9.text)
+
+# A window that has only just come up: its field is there, cannot be seen yet, and is emptied once more before it is shown. Until then the window itself has the cursor. What was typed at once was gone ("Tea is made of leaves" left nothing, or "e o"), and as nobody looked again at where the cursor was the rest came at a speed that such a field cannot take
+class Fresh:   # 1 the window, 5 its field. SHOWN: after so many seconds. PACE: so far apart two signs have to be, or the second one is lost. ATONCE: does it take a whole text?
+    SLOW = ('richeditd2dpt', 'inputsite'); U = N(IsWindow=lambda h: True)
+    def __init__(s, shown, pace, kind='RichEditD2DPT', atonce=True, late=0): s.t0, s.shown, s.pace, s.kind, s.atonce, s.late, s.has, s.last, s.how = time.perf_counter(), shown, pace, kind, atonce, late, '', -9, []
+    def up(s): return time.perf_counter() - s.t0 > s.shown
+    def unborn(s, h): return not s.up()
+    def signs(s, h, text, gap=0):
+        for ch in text:
+            now = time.perf_counter(); s.how.append('sign')
+            if s.up() and now - s.last >= s.pace: s.has += ch
+            s.last = now; time.sleep(gap)
+    def insert(s, h, text):
+        if not s.atonce: return None
+        s.how.append('at once')
+        if s.up() and h == 5: s.has += text
+        return True
+    def ask(s, h, m, ms=200): return len(s.has) if m == 0xB0 and s.kind != 'InputSite' else 0
+    def taken(s, h, most=.3): time.sleep(s.late)   # a busy computer lets it wait for its answer
+    def front(s, h): return h
+    def focus(s): return N(focus=5 if s.up() else 1)
+    def root(s, h): return 1
+    def cls(s, h): return s.kind if h == 5 else 'Notes'
+    def press(s, h, k): s.has = s.has[:-1]
+    def settle(s, *a): time.sleep(.01)
+for what9, h9, how9 in (('a field that takes a text at once gets it at once, as soon as it can be seen', Fresh(.12, .01), ['at once']), ('also when that takes longer than usual, on a busy computer', Fresh(.9, .01, late=.09), ['at once']), ('and one that takes only signs gets them at its pace', Fresh(.12, .01, 'InputSite', False), ['sign'] * 21)):
+    w = world(P=N(Fail=Fail), H=h9, E=N(focused=lambda *a: dict(role='textfield') if h9.up() else None)); w.born['w-1'] = time.perf_counter(); w.signs(1, 'Tea is made of leaves'); check(f'in a window that has only just come up {what9}', h9.has == 'Tea is made of leaves' and h9.how == how9, (h9.has, h9.how[:3], len(h9.how)))
+h9 = Fresh(99, 0); h9.cls = lambda h: 'Canvas'; h9.up = lambda: time.perf_counter() - h9.t0 > 99; w = world(P=N(Fail=Fail), H=h9, E=N(focused=lambda *a: None)); w.born['w-1'] = t9 = time.perf_counter(); w.signs(1, 'b'); took9 = time.perf_counter() - t9; check('a program that keeps a field hidden for good is waited for no longer than half a second', took9 < .6 and h9.how == ['sign'], (took9, h9.how))
 
 # In a classic window each field is a window of its own (2: a text, 3: a field). The keys behind a field that was filled went back into the text that had been clicked before it
 class Fields(Hands):

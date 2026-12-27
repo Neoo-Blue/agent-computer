@@ -23,7 +23,7 @@ try:
         ok('an open file cannot be deleted', not gone)
         try: (D / 'CON').write_text('x'); real = (D / 'CON').is_file() and 'CON' in os.listdir(D)
         except OSError: real = False
-        ok('CON as the name of a file: only the newest Windows allows it', not real or sys.getwindowsversion().build >= 26100, 'allowed here' if real else 'not here')
+        ok('CON as the name of a file: no Windows before 11 allows it', not real or sys.getwindowsversion().build >= 22000, 'allowed here' if real else 'not here')   # seen: refused by build 20348, allowed by 22631 and 26100
         for n in ('a?.txt', 'a|.txt', 'a"b.txt'):
             try: (D / n).write_text('x'); real = True
             except OSError: real = False

@@ -240,11 +240,17 @@ class World(Asks, Views):
         c = s.squares(k['pic'], p, 2); k['pic'] = p; hot = k['heat'] > 2.2; k['heat'] *= .85; new = c & ~(k['heat'] > 2.2); k['heat'][c] += 1; k['n'] += bool(new.any() or (hot & ~(k['heat'] > 2.2)).any()); return k['n']   # what has moved all the time and stands still now is news as well: a counter that has come to its end
     def settled(s, w):
         r = s.raw.get(w.id) if w else None
-        return not r or not s.H.hung(r['hwnd']) and not s.H.please_wait() and (s.load.get(r['id'], 0) < .35 or time.perf_counter() - s.work.get(r['id'], 1e9) > 6)   # one that never rests, a film or a game, is not waited for
+        return not r or not s.H.hung(r['hwnd']) and not s.patience(r) and (s.load.get(r['id'], 0) < .35 or time.perf_counter() - s.work.get(r['id'], 1e9) > 6)   # one that never rests, a film or a game, is not waited for
+    def patience(s, r):
+        """Does it ask for patience? Its pointer is an hourglass. But one over a window that a question has switched off says nothing: that window waits for an answer, however long."""
+        return s.H.please_wait() and bool(s.H.U.IsWindowEnabled(r['hwnd']))
+    def barred(s, w):
+        """Has a question switched this window off?"""
+        r = s.raw.get(w.id) if w else None; return bool(r) and not s.H.U.IsWindowEnabled(r['hwnd'])
     def labours(s, w):
         """How long it has been at work without a pause."""
         r = s.raw.get(w.id) if w else None
-        return 0 if not r else 99 if s.H.hung(r['hwnd']) or s.H.please_wait() else 0 if s.load.get(r['id'], 0) < .35 else time.perf_counter() - s.work.get(r['id'], time.perf_counter())
+        return 0 if not r else 99 if s.H.hung(r['hwnd']) or s.patience(r) else 0 if s.load.get(r['id'], 0) < .35 else time.perf_counter() - s.work.get(r['id'], time.perf_counter())
     def settle(s, w, secs):
         end = time.perf_counter() + 1.5 * secs; n = s.mark(w); since = time.perf_counter(); s.saw(w)
         while time.perf_counter() - since < secs * .4 and time.perf_counter() < end:
@@ -411,14 +417,27 @@ class World(Asks, Views):
         """Where a hand takes it. A row of a list where its name stands: whoever pulls at the empty part behind it draws a frame and takes nothing."""
         b = x.box; p = b[0] + int(min(b[2] / 2, 1.7 * b[3]) if x.role in ('item', 'row') and b[2] > 8 * b[3] else b[2] / 2), b[1] + b[3] // 2
         return s.P.in_reach(s.raw[s.home], x.ref, p) if x.ref and x.ref.get('ref_id') else p
-    def signs(s, h, text):
-        """At the pace that the place with the cursor can take: newer fields look a sign up later, when the next one may already lie in its place. And a window that has only just come up gets the cursor a moment later."""
-        h = s.H.front(h); end = time.perf_counter() + 1
+    def ready(s, h):
+        """Where the cursor is, once it has come to rest: a window that has only just come up gets it a moment later, and its field may be emptied once more until it can be seen."""
+        end = time.perf_counter() + 1; age = lambda: time.perf_counter() - s.born.get(s.home, 0)
         while (f := s.H.focus().focus) and s.H.root(f) != s.H.root(h) and time.perf_counter() < end: time.sleep(.01)
-        if time.perf_counter() - s.born.get(s.home, 0) < 3: s.H.taken(h, 3)
-        while time.perf_counter() - s.born.get(s.home, 0) < .4 and not ((g := s.E.focused(.2)) and g['role'] in ROLES): time.sleep(.02)   # and one that does not tell where its cursor is may still have it in the window before
-        kind = s.H.cls(f or h).lower()
+        if age() > 3: return f
+        s.H.taken(h, 3); calm = time.perf_counter()
+        while age() < 5:
+            if not (hidden := s.H.unborn(h)) and (age() > .4 or (g := s.E.focused(.2)) and g['role'] in ROLES): break   # one that does not tell where its cursor is may still have it in the window before
+            t = time.perf_counter(); time.sleep(.01); s.H.taken(h, 1)
+            if time.perf_counter() - t > .06: calm = time.perf_counter()   # it is still at work, or gets no time from a busy computer
+            elif hidden and time.perf_counter() - calm > .4: break   # nothing more to do, and the field stays hidden: that is how this program is
+        return s.H.focus().focus
+    def at_once(s, f, text):
+        """The whole text, if this field takes one. What was pressed before is dealt with first: it still lies in the queue, and a text goes past that."""
+        if not f: return False
+        s.H.taken(f, 2); was = s.H.mark(f); return bool(s.H.insert(f, text)) and (was is None or s.H.mark(f) != was)
+    def signs(s, h, text):
+        """At the pace that the place with the cursor can take: newer fields look a sign up later, when the next one may already lie in its place. Those of them that take a whole text get it at once."""
+        h = s.H.front(h); f = s.ready(h); kind = s.H.cls(f or h).lower()
         if not kind.startswith(s.H.SLOW): return s.H.signs(h, text)
+        if s.at_once(f, text): return
         if 'edit' not in kind:
             for ch in text: s.H.signs(h, ch, .012); s.H.taken(f or h, 2)   # the next one goes out when this one has been taken
             return
@@ -485,6 +504,7 @@ class World(Asks, Views):
         for i, (kind, v) in enumerate(keys):
             if kind == 'key': s.keys([v]); continue
             if i and keys[i - 1][0] == 'key': s.H.settle(.012, .25, True)
+            if not i: s.ready(h)
             g = s.E.focused(.4)
             if g and g['pid'] == r['pid'] and g['role'] in ('button', 'checkbox', 'radiobutton', 'switch', 'menubutton', 'link', 'menuitem'): raise Wrong(f'nothing was typed: the cursor is on the {ROLES[g["role"]]} "{(g.get("name") or "")[:50]}", where letters press things')
             if g: s.P.hides(g, v)   # before the question: after a no it is printed and kept nowhere either
@@ -493,6 +513,7 @@ class World(Asks, Views):
             s.typed_ += v
             slow = s.H.cls(s.H.focus().focus or h).lower().startswith(s.H.SLOW)   # some look a sign up only when the next one may already lie in its place: they get them one by one
             if len(v) > (120 if slow else 300):
+                if s.at_once(s.H.focus().focus, v): continue
                 ref = g and g.get('ref_id'); bare = lambda t: re.sub(r'\s+', '', t or '')
                 if s.H.paste(h, v, (lambda: bare(v)[-80:] in bare(s.E.text_of(ref))) if ref and s.E.text_of(ref) is not None else None): continue
             s.signs(h, v)

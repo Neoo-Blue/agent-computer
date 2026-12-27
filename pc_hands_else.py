@@ -382,6 +382,7 @@ def insert(h, text):  # straight into an ordinary text field: only Windows has s
     if not S.act(e, 'set', name) or not soon(lambda: S.text(e) in (name, os.path.splitext(name)[0]), 1): raise Fail(f'it went to the folder {folder}, but did not take the name', sent=True)
     return True
 def mark(h): return None
+def unborn(h): return False
 def says(h): return ''
 def child(x, y): return under(x, y)
 def floats(h): return False

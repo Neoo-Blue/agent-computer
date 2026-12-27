@@ -51,6 +51,7 @@ class Computer:
     def changed(s, w, was, but=None): p = s.pane(w); return (p and p.state()) != was
     def mark(s, w): p = s.pane(w); return p and p.state()
     def settled(s, w): p = s.pane(w); return p is None or not p.busy
+    def barred(s, w): return getattr(s.pane(w), 'barred', False)   # a question has switched it off
     def labours(s, w): return 0 if s.settled(w) else 99
     def settle(s, w, secs): s.pass_(secs)
     def spoken(s, w, x, y): return x, y
