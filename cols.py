@@ -18,7 +18,7 @@ def deep(e, n=0, most=9):
             u = u and S.get(u, 'AXParent'); u and up.append(f"{S.get(u, 'AXRole')}/{S.get(u, 'AXSubrole')}")
         out('  ' * n, role, S.get(e, 'AXSubrole'), repr(str(v)[:40]) if v is not None else '', '| title', S.get(e, 'AXTitle'), '| said', S.get(e, 'AXDescription'), '| url', S.file_of(e), '| can', S.can_put(e, 'AXValue'), '| selected', S.get(e, 'AXSelected'), '| may be', S.can_put(e, 'AXSelected'), '| at', S.box(e), '| up', ' < '.join(up) if role in ('AXTextField', 'AXList') else '')
     if n < most and role not in ('AXOutline', 'AXToolbar', 'AXMenuBar', 'AXTextField'): [deep(k, n + 1, most) for k in (S.get(e, 'AXChildren') or [])[:60]]
-top = S.get(E._find(E.tree(w['hwnd'])[0]['ref_id'])[0], 'AXRole'); out('begins with', top); e = E._find(E.tree(w['hwnd'])[0]['ref_id'])[0]
+e = next(E._find(c['ref_id'])[0] for c in E.tree(w['hwnd']) if c.get('ref_id'))
 while S.get(e, 'AXRole') != 'AXWindow': e = S.get(e, 'AXParent')
 deep(e)
 out('see:', quiet('see', d.name, most=2500))

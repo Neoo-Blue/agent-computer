@@ -101,7 +101,7 @@ class H:
     def to_desktop(c): return False
     def among(c, those): return c.lower() in those
     def chord(c): PC.did.append(f'chord {c}')
-    def carry(h, a, g, b, which='left', hold=(), secs=.3, along=None): PC.did.append(f'carry {at(win(h), *a).name} to {(at(win(g), *b) or win(g)).name if at(win(g), *b) else win(g).title}' + (' with ' + '+'.join(hold) if hold else ''))
+    def carry(h, a, g, b, which='left', hold=(), secs=.3, along=None, sure=None): PC.did.append(f'carry {at(win(h), *a).name} to {(at(win(g), *b) or win(g)).name if at(win(g), *b) else win(g).title}' + (' with ' + '+'.join(hold) if hold else ''))
     def lies_open(g, x, y): return True
     def room(h): return 0, 0, 1800, 700
     def lay(h, x, y, w, t): v = win(h); dx, dy = x - v.b['x'], y - v.b['y']; [c.b.update(x=c.b['x'] + dx, y=c.b['y'] + dy) for c in v.c]; v.b.update(x=x, y=y, width=w, height=t); PC.did.append(f'{v.title} at {x}'); return x, y, w, t
@@ -1396,7 +1396,7 @@ class Noted(Folder):  # GNOME's Files: a note about the last move lies over the 
     def lies(s, x, y): return bool(s.note) and s.note[0] <= x < s.note[0] + s.note[2] and s.note[1] <= y < s.note[1] + s.note[3]
     def nodes(s): return [*super().nodes(), *([dict(ref_id='open', role='button', name='Open box', value=None, states=[], depth=1, aid=None, available_actions=['Click'], bounds=B(*s.note))] if s.note else [])]
     def hits(s, ref, x, y, wait=0): return False if s.lies(x, y) or s.cell and x >= s.cell and ref[:3] != 'row' else True if 0 <= x < 40 else None  # nobody can tell what lies in the empty part of a row
-    def carry(s, h, a, g, b, *o, along=None):
+    def carry(s, h, a, g, b, *o, along=None, sure=None):
         s.note = s.late or s.note; at = lambda y: next((c['name'] for c in s.rows() if c['bounds']['y'] <= y < c['bounds']['y'] + 30), None); one, (x, y) = at(a[1]), along and along() or b; to = 'the note' if s.lies(x, y) else at(y); s.did.append((one, to)); s.to(s.at + s.slides); s.x = x
         if to == 'box' and s.off: s.off -= 1; s.was, s.names, s.title, s.till = (s.names, s.title), ['x.txt'], 'box', time.time() + .3; return
         if to == 'box': s.stale or s.names.remove(one); s.disk and (shutil.copy if s.stale == 'copy' else os.rename)(s.disk / one, s.disk / 'box' / one)
@@ -1409,6 +1409,9 @@ class Noted(Folder):  # GNOME's Files: a note about the last move lies over the 
         if s.leads and c == 'alt+left':
             if s.deaf: s.deaf -= 1
             else: (s.names, s.title), s.was = s.was, (['old.txt'], 'an older one')
+class Redrawn(Folder):  # a list that is just being drawn anew after a move: for a moment it tells a file twice, first where it was
+    till = 0
+    def nodes(s): r = super().nodes(); s.till = s.till or time.time() + .2; return r if time.time() > s.till else [*({**c, 'ref_id': 'gone', 'bounds': {**c['bounds'], 'y': c['bounds']['y'] + 60}} for c in s.rows() if c['name'] == 'f005.txt'), *r]
 class Shifts(Folder):  # the Finder: after every move each of its elements stands for another file
     def rows(s): return [{**c, 'ref_id': f"c{(int(c['ref_id'][1:]) + s.moves) % 20}"} for c in super().rows()]
 class Goes(Cells):  # the same, but all are told, and one out of sight comes into sight on request
@@ -1461,8 +1464,11 @@ class Icons(Window):  # Xfce's Thunar: it tells nothing of its files, goes where
 if not pc.WIN:
     kept_ = {k: E.__dict__.get(k) for k in ('tree', 'act', 'where', 'now', 'inside', 'shelf', 'focused', 'far')}, {k: H.__dict__.get(k) for k in ('wheel', 'struck', 'carry', 'click', 'FILES')}, pc.reads, pc.again_read
     def folder(names=(), f=None):
-        def carry(h, a, g, b, *o, along=None): one_ = taken(*a); f.slides and f.to(f.at + f.slides); f.did.append((one_, taken(*(along and along() or b)))); f.gone = one_ if f.lets else None
-        f = f or Folder(names); reset(f); f.gone, f.slides, f.lets = None, 0, True; one = lambda ref: next((c for c in [*f.rows(), *f.nodes()] if c['ref_id'] == ref), None); taken = lambda x, y: next((c['name'] for c in f.rows() if c['bounds']['x'] <= x < c['bounds']['x'] + c['bounds']['width'] and c['bounds']['y'] <= y < c['bounds']['y'] + c['bounds']['height']), None); pc.SLID[:] = None, 0
+        def carry(h, a, g, b, *o, along=None, sure=None):
+            if f.first: go_, f.first = f.first, None; go_()  # what happens while the hand is on its way
+            if sure and not sure(): raise Fail('something else lies there now', 'MOVED')
+            one_ = taken(*a); f.slides and f.to(f.at + f.slides); f.did.append((one_, taken(*(along and along() or b)))); f.gone = one_ if f.lets else None
+        f = f or Folder(names); reset(f); f.gone, f.slides, f.lets, f.first = None, 0, True, None; one = lambda ref: next((c for c in [*f.rows(), *f.nodes()] if c['ref_id'] == ref), None); taken = lambda x, y: next((c['name'] for c in f.rows() if c['bounds']['x'] <= x < c['bounds']['x'] + c['bounds']['width'] and c['bounds']['y'] <= y < c['bounds']['y'] + c['bounds']['height']), None); pc.SLID[:] = None, 0
         for k, v in dict(tree=lambda h, *a, **o: Nodes(f.nodes()), act=f.act, where=getattr(f, 'where', lambda ref, secs=1.0: one(ref)['bounds']), now=lambda ref, secs=1.0: None if (c := one(ref)) and c['name'] and c['name'] == f.gone else c, inside=lambda ref, secs=1.0, most=80: f.rows() if ref == 'view' else [], shelf=lambda ref, other=None: 'view' if not pc.MAC or isinstance(f, (Side, Cells)) or other else f'group of {ref}', focused=lambda secs=1.0: {'role': 'group'}, far=getattr(f, 'far', lambda h, secs=2.0, want='': [])).items(): setattr(E, k, staticmethod(v))
         for k, v in dict(wheel=f.wheel, struck=f.type_, carry=carry, click=lambda h, x, y, which='left', count=1, hold=(), calm=False: f.did.append(' '.join(('click', str(taken(x, y)), *hold))), FILES={'nautilus', 'dolphin'}).items(): setattr(H, k, staticmethod(v) if callable(v) else v)
         pc.reads = pc.again_read = getattr(f, 'words', lambda w, want=None, im=None: []); pc.store(pc.MAPS / 'nautilus.json', {'lang': pc.tongue_(), 'items': {'rename': ['Rename...', 'menuitem', [['File', 'menuitem']], '', '']}}); return f
@@ -1511,7 +1517,9 @@ if not pc.WIN:
     for kind_ in (Shifts, Goes): f = folder(files_, kind_(files_)); r = [step(*x)[:2] for x in (('click', 'crowd', 'f299.txt'), ('click', 'crowd', 'f003.txt'), ('click', 'crowd', 'f150.txt'), ('drag', 'crowd', 'f299.txt', 'f290.txt'))]; check('a list that uses its elements again for other files whenever it moves: the name counts, not the reference', (r, [x for x in f.did if isinstance(x, tuple) or 'click' in x]), (['ok'] * 4, ['click f299.txt', 'click f003.txt', 'click f150.txt', ('f299.txt', 'f290.txt')]))
     f = folder(['box', *files_]); r = step('drag', 'crowd', 'f250.txt', 'box'); check('two that are never in sight together: nothing is carried, and that is said', (r[:4], 'never in sight together' in r, [x for x in f.did if isinstance(x, tuple)]), ('STOP', True, []))
     r = step('drag', 'crowd', 'f003.txt', 'box'); check('two that are: the right one goes to the right place', (r[:2], [x for x in f.did if isinstance(x, tuple)]), ('ok', [('f003.txt', 'box')]))
-    hits_ = E.hits; E.hits = staticmethod(lambda *a: False); f.did.clear(); f.gone = None; r = step('click', 'crowd', 'f003.txt'); check('a click chooses a file, and never opens it', (r[:2], 'press' in f.did, 'select' in f.did), ('ok', False, True)); f.takes, f.chosen = False, None; r = step('click', 'crowd', 'f004.txt'); check('.. and when neither the mouse nor anything else has chosen it, that is said', (r[:4], 'is not chosen' in r, 'press' in f.did), ('STOP', True, False)); f.takes = True; f.did.clear(); r = [step('click', 'crowd', 'f004.txt', x)[:4] for x in ('ctrl', 'alt', 'middle')], [x for x in f.did if x in ('press', 'select')]; check('.. and with ctrl or alt held, or the middle button, it is not tried without the mouse', r, (['STOP'] * 3, [])); E.hits = staticmethod(hits_)
+    r = [(f := folder(['box', *files_[:12]], Redrawn(['box', *files_[:12]]))) and (step(*x)[:2], [x for x in f.did if isinstance(x, tuple) or 'click' in x]) for x in (('drag', 'crowd', 'f005.txt', 'box'), ('click', 'crowd', 'f005.txt'))]; check('a list that is just being drawn anew tells a file twice, where it was and where it is: nobody is asked which one is meant, a moment later there is only one', r, [('ok', [('f005.txt', 'box')]), ('ok', ['click f005.txt'])])
+    f = folder(['box', *files_[:12]]); f.first = lambda: f.names.remove('f001.txt'); r = step('drag', 'crowd', 'f003.txt', 'box'); check('the list moves up while the hand is on its way to a file: the next one lies there now, and it is not taken', (r[:2], [x for x in f.did if isinstance(x, tuple)]), ('ok', [('f003.txt', 'box')]))
+    f = folder(['box', *files_]); step('drag', 'crowd', 'f003.txt', 'box'); hits_ = E.hits; E.hits = staticmethod(lambda *a: False); f.did.clear(); f.gone = None; r = step('click', 'crowd', 'f003.txt'); check('a click chooses a file, and never opens it', (r[:2], 'press' in f.did, 'select' in f.did), ('ok', False, True)); f.takes, f.chosen = False, None; r = step('click', 'crowd', 'f004.txt'); check('.. and when neither the mouse nor anything else has chosen it, that is said', (r[:4], 'is not chosen' in r, 'press' in f.did), ('STOP', True, False)); f.takes = True; f.did.clear(); r = [step('click', 'crowd', 'f004.txt', x)[:4] for x in ('ctrl', 'alt', 'middle')], [x for x in f.did if x in ('press', 'select')]; check('.. and with ctrl or alt held, or the middle button, it is not tried without the mouse', r, (['STOP'] * 3, [])); E.hits = staticmethod(hits_)
     f = folder([*files_[:10], 'box', *files_[10:]]); f.slides = 60; r = step('drag', 'crowd', 'f003.txt', 'box'); check('a list slides on by itself while something is held near its edge: it is let go on the folder, where that is by then', (r[:2], [x for x in f.did if isinstance(x, tuple)]), ('ok', [('f003.txt', 'box')]))
     f.slides, f.lets = 0, False; f.did.clear(); r = step('drag', 'crowd', 'f005.txt', 'box'); check('.. and when the file still stands where it was afterwards, that is said', (r[:2], '"f005.txt" still stands where it was' in r, [x for x in f.did if isinstance(x, tuple)]), ('ok', True, [('f005.txt', 'box')]))
     if not pc.MAC:
