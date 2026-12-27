@@ -1,5 +1,5 @@
 """What is only painted has to be read: small type, letters taken for others, a second look in another size. Pictures are made here, nothing is opened or pressed. Needs Windows' own reader for English."""
-import pathlib, sys, time, types; sys.stdout.reconfigure(encoding='utf-8')
+import ast, pathlib, re, sys, threading, time, types; sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent)); import pc as M, pc_look
 from PIL import Image, ImageDraw, ImageFont
 bad = []
@@ -35,6 +35,19 @@ for other in (False, True):
     now = [(g, x, y + 7) for g, x, y in now]; a, part, n = seen9(drawn9(*now), other); check('and when everything has moved, no more than all of it' + how, a == as_(now) and part <= 1 and n <= 5, (part, n))
     rows9 = [(i % 250, 40 + 22 * (i % 60), 20 + 30 * (i // 60)) for i in range(900)]; seen9(Image.new('RGB', (1600, 1000), 'white'), other); dots9 = Image.new('RGB', (1600, 1000), 'white'); [dots9.putpixel((x, y), (0, 0, 0)) for _, x, y in rows9]; t9 = time.time(); seen9(dots9, other); check('hundreds of specks are sorted out in no time' + how, time.time() - t9 < .4, round(time.time() - t9, 2))
 M.words, M.NAT, M.H = kept9
+
+# The reader of Linux keeps what it was told last. After one line had been read without looking for where it stands, every picture after it was read that way too and ended in an error
+class Keeps9:
+    use = dict(use_det=True, use_cls=True, use_rec=True, return_word_box=False)
+    def __call__(s, im, **k):
+        s.use = {**s.use, **k}; t9 = 'Move to end'; at9 = lambda i: [[10 + 40 * i, 5], [40 + 40 * i, 5], [40 + 40 * i, 20], [10 + 40 * i, 20]]
+        return types.SimpleNamespace(txts=[t9], scores=[.99], word_results=[[(w, .99, at9(i)) for i, w in enumerate(t9.split())] if s.use['use_det'] else object()] if s.use['return_word_box'] else None)
+fun9 = {n.name: n for n in ast.parse(pathlib.Path(M.__file__).with_name('pc_linux.py').read_text('utf-8')).body if isinstance(n, ast.FunctionDef) and n.name in ('read', 'one_line')}
+ns9 = dict(READER=[Keeps9()], ONE_READER=threading.Lock(), EAST=M.EAST, re=re); exec(compile(ast.Module([*fun9.values()], []), 'pc_linux', 'exec'), ns9); im9 = Image.new('L', (200, 30), 255); im9.putpixel((5, 5), 0)
+one9 = ns9['read'](im9), ns9['one_line'](im9), ns9['one_line'](im9)
+try: two9 = ns9['read'](im9)
+except TypeError as e: two9 = e
+check('on Linux a picture is read as before after one line has been read', one9[1:] == ('Move to end',) * 2 and one9[0] == two9 and [w[0] for w in one9[0][0]] == ['Move', 'to', 'end'], two9)
 
 # What is to be ready before anybody asks has to be used once: a white picture is given back without a look, and on Linux the reader was still to be loaded, up to fifteen seconds, when it was needed first
 seen9 = []; kept9 = M.words; M.words = lambda im, *a: seen9.append(im.convert('L').getextrema()) or []; M.warmed(); M.words = kept9; check('the reader is made ready with a picture on which something is written', seen9 and seen9[0][0] < 100 and seen9[0][1] > 200, seen9)

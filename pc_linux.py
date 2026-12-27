@@ -815,7 +815,7 @@ def read(g):  # the lines of text in a gray picture, each as [(word, x, y, width
         if not READER:
             import logging; from rapidocr import RapidOCR; logging.getLogger('RapidOCR').setLevel(logging.ERROR)
             READER.append(RapidOCR(params={'Global.log_level': 'error', 'Global.use_cls': False, 'Det.limit_side_len': SHORT, 'EngineConfig.onnxruntime.intra_op_num_threads': min(8, os.cpu_count() or 4)}))
-        a = np.asarray(g); r = READER[0](np.stack([a] * 3, 2), use_cls=False, return_word_box=True)
+        a = np.asarray(g); r = READER[0](np.stack([a] * 3, 2), use_det=True, use_cls=False, use_rec=True, return_word_box=True)  # it keeps what it was told last: every call has to say all of it
     out = []
     for text, bits in zip(r.txts or (), r.word_results or ()):  # with Chinese in a line it tells every letter by itself: they are put together as the text of the line has them
         row, rest = [], [(w, min(p[0] for p in b), min(p[1] for p in b), max(p[0] for p in b), max(p[1] for p in b)) for w, _, b in bits]
@@ -829,7 +829,7 @@ def one_line(g):  # the one line that stands in a gray picture. Nobody looks for
     import numpy as np
     if min(g.size) < 4 or (e := g.getextrema())[1] - e[0] < 12: return ''
     READER or read(g); a = np.asarray(g)  # it is made by the first who reads
-    with ONE_READER: r = READER[0](np.stack([a] * 3, 2), use_det=False, use_cls=False, use_rec=True)
+    with ONE_READER: r = READER[0](np.stack([a] * 3, 2), use_det=False, use_cls=False, use_rec=True, return_word_box=False)
     return next((t.strip() for t, p in zip(r.txts or (), r.scores or ()) if p > .7), '')
 def names_on(): return (session().ask([(BUS, '/org/freedesktop/DBus', BUS, 'ListNames', '', ())], .5)[0] or [[]])[0]
 

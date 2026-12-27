@@ -670,6 +670,13 @@ for drawn9, looks9 in ((False, 1), (True, 1), (False, 0)):   # at the very begin
     c = made.Computer(); c.reading = 2.0; w = c.window('Mail'); x9 = w.add('text', 'Draft from Monday', drawn=drawn9); w.add('button', 'Discard', click=lambda: w.things.remove(x9)); out, m, r = job(c, lambda n, t: 'look' if n == looks9 else 'click "Discard" => no "Draft from Monday"\ndone "x" => "Discard"' if n == looks9 + 1 else 'stop "x"', 'throw it away'); took9 = [round(a.ended - a.moved, 1) for a in out.acts if 'Discard" => no' in a.order]
     check('what only the picture shows has gone when it does not stand there any more' if drawn9 else 'what the program told before has gone when it does not tell it any more: nobody reads the picture for that', out.done and len(took9) == 1 and (took9[0] >= 2 if drawn9 else took9[0] < 1), str((out.said, took9, m.heard[1:])))
 
+# And what stood in a message has gone when the message has. The whole picture of the window behind it was read as proof that it does not stand there, two and a half seconds each time. Unless it was seen there as well
+for behind9 in (False, True):
+    c = made.Computer(); c.reading = 2.0; w = c.window('Sales', 'sheet'); behind9 and w.add('text', 'The range is not valid.', drawn=True)
+    def says9(c=c): d9 = c.window('Error', 'sheet', 'dialog'); d9.add('text', 'The range is not valid.', drawn=True); d9.add('button', 'OK', click=lambda: c.close(d9))
+    w.add('button', 'Chart', click=says9); out, m, r = job(c, lambda n, t: ('wait => "The range is not valid."\n' if behind9 else '') + 'click "Chart" => "The range is not valid"\nclick "OK" => no "The range is not valid"\ndone "x" => "Chart"' if n == 1 else 'stop "x"', 'draw it'); took9 = [round(a.ended - a.moved, 1) for a in out.acts if a.moved and 'OK" => no' in a.order]
+    check('words that were seen in the window behind the message as well are looked for in its picture' if behind9 else 'what stood in a message has gone with it: nobody reads the picture of the window behind it for that', len(took9) == 1 and (took9[0] >= 2 and not out.done if behind9 else took9[0] < 1 and out.done), str((out.said, took9, m.heard[1:])))
+
 # A command in a terminal says nothing for half a minute and is at work all the same: who had ordered to wait for half an hour was asked every eight seconds, 46 times in one job. When it has ended without the word that was waited for, that is told at once
 def command_(ends, says, scrolls=False, order='wait 600 => "BUILT"'):
     c = made.Computer(); w = c.window('Terminal', 'terminal'); t9 = w.add('field', 'Terminal', value='$ make', cursor=True); w.runs = lambda: 1 + c.t; c.after(ends, lambda: (setattr(w, 'runs', False), setattr(t9, 'value', t9.value + f'\n{says}\n$ '), setattr(w, 'paint', w.paint + 1)))
@@ -804,6 +811,17 @@ class Dear(made.Computer):
 for new9, blind9, late9, does9 in (([], False, False, False), (['Keep this format?'], False, False, True), ([], True, True, True), (['Keep this format?'], False, True, True)):   # LATE: it stood there when the model was asked, and only in the picture
     c = Dear(); c.new = new9; w = c.window('Plan', 'writer'); w.dumb = blind9; w.add('document', 'Text', value='Tea', cursor=True); late9 and w.add('text', 'Keep this format?', drawn=True); out, m, r = job(c, lambda n, t: 'type " Milk"\nif "Keep this format" key enter\ntype " Bread"\ndone "x" => "Milk"', 'add milk'); a = {x.order: x for x in out.acts}
     check(f'if "words" in {"a window that tells nothing" if blind9 else "one that tells what is in it"}, {"they are new" if new9 else "nothing is new"}', out.done and (('key', 'enter') in c.did) == does9 and (blind9 or a['type " Bread"'].moved - a['type " Milk"'].moved < 1.5), str((out.said, c.did, [(x.order, x.moved, x.ended) for x in out.acts])))
+
+# The same with a window that was covered by another one when the model was asked: it knows how that one looked before
+c = Dear(); w = c.window('Plan', 'writer'); w.add('document', 'Text', value='Tea', cursor=True)
+def options9(): d9 = c.window('Options', 'writer', 'dialog'); d9.add('button', 'OK', click=lambda: (c.close(d9), w.add('text', 'Ready')))
+w.add('button', 'Options', click=options9); looked9 = c.glimpse(T.Window(w.id)); out, m, r = job(c, lambda n, t: 'click "Options" => window "Options"\nlook' if n == 1 else 'click "OK" => no window "Options"\nif "Keep this format" key enter\ntype " Bread"\ndone "x" => "Ready"', 'add bread'); a = {x.order: x for x in out.acts}
+check('if "words" after a dialog has closed: only what is new in the window behind it is read', out.done and getattr(c, 'asked_', None) == looked9 and a['type " Bread"'].moved - a['click "OK" => no window "Options"'].moved < 1.5, str((out.said, [(x.order, x.moved, x.ended) for x in out.acts])))
+
+# And what is announced behind => stands where the window looks different, most often: there it is looked for first, and all of the picture, three seconds, is only read when it does not stand there
+for new9, says9, tells9 in ((['40.00'], '"40.00"', True), (['40.00'], '"40.00"', False), ([], '"40.00"', True), (['40.00'], '"40.00", no "Wrong"', True)):   # TELLS: more than hardly anything
+    c = Dear(); c.new = new9; w = c.window('Sheet', 'calc'); w.add('cell', 'B2', value='40'); [w.add('button', x) for x in ('Bold', 'Italic', 'Sum')[:3 * tells9]]; w.add('button', 'Two places', click=lambda: w.add('text', '40.00', drawn=True)); out, m, r = job(c, lambda n, t: f'click "Two places" => {says9}\ndone "x" => "B2"' if n == 1 else 'stop "no"', 'two places'); took9 = out.acts[0].ended - out.acts[0].moved
+    check(f'what was announced is read where the window looks different: {says9}, {"it stands there" if new9 else "it stands elsewhere"}', out.done and (took9 < 1 if new9 and 'no' not in says9 else took9 > 3), str((out.said, took9, m.heard[1:])))
 
 # A look before something that is not taken back is there to check it. The world tells what that is (pc_asks): it does not do it, and what was to be seen comes first
 class Careful(made.Computer):
