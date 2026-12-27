@@ -3002,6 +3002,11 @@ def past_no_dialog(w, n):  # a window that waits for a dialog of its own takes n
     while not H.U.IsWindowEnabled(w['hwnd']):  # one that has just been answered may be seen a moment longer
         if time.time() > end: raise Fail(f'"{n.get("name")}" cannot be pressed now: the dialog "{H.title(H.front(w["hwnd"]))[:60]}" is open in front of it. Answer or close it first', 'COVERED')
         nap(.02)
+def put_anew(w, n):  # the File Explorer throws away the menu that it has begun to lay out and puts a new one in its place: the old entry goes on answering, and never gets a place. The new one, or None
+    for h in E.popups(w['pid']):
+        try: like = [c for c in E.find(h, n.get('name') or '') if c['role'] == n['role'] and c.get('ref_id') and c['bounds'].get('width')]
+        except Fail: continue
+        if like: return {**n, **like[0]}
 def own_press(verb, w, n, more):  # Windows
     NAT and not WIN and not MAC and past_no_dialog(w, n)
     E.PRESSED[:] = [clean(n.get('name')), str(n.get('aid') or '').lower()]
@@ -3023,8 +3028,9 @@ def own_press(verb, w, n, more):  # Windows
         end = time.time() + .8
         while not b.get('width') and n.get('ref_id') and time.time() < end:  # a menu that is only just unfolding tells its entries before they have a place
             try: b = E.where(n['ref_id'])
-            except Fail: break
+            except Fail: b = {}
             if b.get('width'): n = {**n, 'bounds': b, 'states': [x for x in n.get('states') or [] if x != 'offscreen']}
+            elif new := put_anew(w, n): n = new; b = n['bounds']
             else: nap(.02)
         p = spot_(b)
         if p and not WIN and H.beyond(*p) and H.into_sight(w['hwnd']):  # its window is higher than the screen
