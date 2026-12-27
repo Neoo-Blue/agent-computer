@@ -29,7 +29,7 @@ def watch(h, f, stop, out_):  # every change of the title, and when the file is 
         time.sleep(.005)
 N = int(os.environ.get('N', 6)); shutil.rmtree('/tmp/spring', True); n = 0; sums = {}
 for j in range(N):
-    for hold in [round(.44 + .01 * i, 2) for i in range(16)]:
+    for hold in [round(.48 + .01 * i, 2) for i in range(9)]:
         n += 1; d = pathlib.Path('/tmp/spring') / f'spring{n}way'; (d / 'inner box').mkdir(parents=True); [(d / f'{x}.txt').write_text(x) for x in ('alpha', 'beta', 'gamma', 'delta')]
         quiet('open', str(d)); end = time.time() + 6
         while d.name not in quiet('see') and time.time() < end: pass

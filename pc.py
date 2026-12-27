@@ -4334,7 +4334,7 @@ def in_reach(w, n, p, still=False):  # something is taken where it can be seen: 
         v = next((x for x in (int(a + (z - a) * k / 24) for k in range(25)) if E.hits(ref, x, q[1])), v)
     return next((x for x in (v + 8, v - 8) if ok(x, p[1])), v), p[1]
 THROWN = re.compile(r'recycle bin|papierkorb|corbeille|papelera|cestino|lixeira|prullenbak|\u56de\u6536\u7ad9|\u3054\u307f\u7bb1|\ud734\uc9c0\ud1b5|\u043a\u043e\u0440\u0437\u0438\u043d|\btrash\b|wastebasket|poubelle|basura|\u5e9f\u7eb8\u7bd3|\u5783\u573e\u6876|\u30b4\u30df\u7bb1' + ('' if WIN else r'|\bbin\b'), re.I)  # a folder called bin is nothing of the kind, and on Windows nothing else has that name
-def carried_over(app, a, other, b, held=''):  # drag and drop: something by its name or place, onto something in the same window or in another program
+def carried_over(app, a, other, b, held='', again=True):  # drag and drop: something by its name or place, onto something in the same window or in another program
     if MAC and (left := LAST_KEY[0] + .8 - time.time()) > 0: nap(left)  # the Finder sorts its list a moment after a new name
     w, p, n = place_of(app, a); to = other or app; hold = [q for q in held.split('+') if q in ('ctrl', 'shift', 'alt')]
     def goal():
@@ -4386,22 +4386,36 @@ def carried_over(app, a, other, b, held=''):  # drag and drop: something by its 
         except Fail: return []
     try: on = stood_ and not MAC and (o := m['ref_id'] if g['hwnd'] == w['hwnd'] and m['role'] == n['role'] and m.get('ref_id') else next((c['ref_id'] for c in tree(w) if c.get('ref_id') and c['role'] == n['role'] and c.get('name') != n['name'] and abs(c['bounds']['x'] - n['bounds']['x']) < 3), None)) and E.shelf(n['ref_id'], o)  # the list it is taken from
     except Fail: pass
+    s = m and short(g) in getattr(H, 'FILES', ()) and (m.get('name') or '').split('. ')[0]; from_, into = (E.file_at(c['ref_id']) if s and c and c.get('ref_id') else None for c in (n, m))
+    lies = from_ and into and into[-4:] != '.app' and os.path.lexists(from_) and os.path.isdir(into) and os.path.join(into, os.path.basename(from_)); lies = None if not lies or os.path.lexists(lies) else lies
+    def came():  # has it arrived? The disk knows it better than the list, which may have missed it. None: nobody can tell
+        try: return lies and (not os.path.lexists(from_) or bool(os.lstat(lies)))
+        except FileNotFoundError: return False
+        except OSError: return None
     was_ = names(); had = {v['id'] for v in windows()}; H.carry(w['hwnd'], p, g['hwnd'], q, which, hold, along=along); end = time.time() + 2
-    but = ''; shows = lambda: next((v['title'] for v in windows() if v['id'] == g['id']), g['title']); s = m and short(g) in getattr(H, 'FILES', ()) and (m.get('name') or '').split('. ')[0]
+    but = ''; shows = lambda: next((v['title'] for v in windows() if v['id'] == g['id']), g['title'])
     while stood_ and there_are(had) <= had:  # what was moved is gone from its place when that is done
         now_ = stands(n); gone = not now_ or now_[0] != stood_[0] and (n['name'] not in was_ or not (l_ := names()) or has_left(n['name'], was_, l_))
         if gone: break
-        if time.time() > end - 1.4 * (gone is None): but = (f'its list has moved on, and the place of "{n["name"]}" is out of sight' if gone is None else f'"{n["name"]}" still stands where it was') + ': look whether it has arrived'; break
+        if time.time() > end - 1.4 * (gone is None or bool(came())):
+            if came(): aside_ += '. It has arrived, though the list still shows it where it was' * (gone is False)
+            else: but = (f'its list has moved on, and the place of "{n["name"]}" is out of sight' if gone is None else f'"{n["name"]}" still stands where it was') + ': look whether it has arrived'
+            break
         time.sleep(.03)
-    if s and shows() != g['title'] and clean(s) in clean(shows()):  # the folder has opened under what was held over it: on a busy computer that took too long. The next step is meant for the one that the window showed
-        while not (come := n and exact(g, n['name'])) and time.time() < end: time.sleep(.05)
-        n_ = 0
-        while (gone := shows() != g['title']) and clean(s) in clean(shows()) and n_ < 3:  # now and then the Finder goes back by itself, and that very key then leads into the folder again. And one that comes while the file is still being put down is lost
-            n_ += 1; H.press(g['hwnd'], 'cmd+[' if MAC else 'alt+left'); end = time.time() + 1
-            while shows() != g['title'] and time.time() < end: time.sleep(.03)
-            time.sleep(.15)
-        if come and not gone: return f'ok (with the real mouse){aside_}. "{s}" opened under it, and the window has gone back'
-        but = f'"{s}" opened under it' + ', and that window shows it now' * gone + ('' if come else f', and "{n and n["name"] or a}" was not seen in it: look whether it has arrived')
+    open_ = lambda: bool(s) and shows() != g['title'] and clean(s) in clean(shows()); come = opened = gone = False; n_ = 0
+    while s:  # on a busy computer the folder opens under what is held over it. When that happens just after the button has come up, the Finder calls the whole thing off, and after half a second it goes back by itself
+        come = came() if lies else open_() and n and exact(g, n['name']) and open_(); come and lies and time.sleep(.04); now_ = open_(); back = opened and not now_; opened = opened or now_
+        if come or back or not (now_ or lies) or time.time() > end or not there_are(had) <= had: break
+        time.sleep(.03)
+    while (gone := open_()) and n_ < 3:  # the next step is meant for the folder that the window showed. A key that comes while the file is still being put down is lost, and one that comes together with the Finder's own way back leads into the other folder again
+        n_ += 1; H.press(g['hwnd'], 'cmd+[' if MAC else 'alt+left'); end = time.time() + 1
+        while shows() != g['title'] and time.time() < end: time.sleep(.03)
+        time.sleep(.15)
+    if opened and come and not gone: aside_ += f'. "{s}" opened under it, and the window has gone back'
+    elif opened: but = f'"{s}" opened under it' + ', and that window shows it now' * gone + ('' if come else f', and "{n and n["name"] or a}" was not seen in it: look whether it has arrived')
+    if came() is False and not gone and there_are(had) <= had:  # it lies where it was, and nobody asks anything: once more, as a hand would
+        if again: return carried_over(app, a, other, b, held, False).replace('mouse)', 'mouse, two tries)', 1)
+        but = f'"{n["name"]}" still stands where it was'
     return f'ok (with the real mouse){aside_}' + (but and ', but ' + but)
 def has_left(name, was, now):  # is NAME gone from its place in a list? WAS and NOW: the names in it as they follow each other. A list may take an element again for another file, so the neighbours have to tell: they stand side by side then. None: that place is out of sight
     i = was.index(name); a, b = set(was[:i]), set(was[i + 1:]); s = ''.join('n' if x == name else 'ab'[x in b] for x in now if x == name or (x in a) != (x in b))
