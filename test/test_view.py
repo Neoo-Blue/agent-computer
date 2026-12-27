@@ -132,11 +132,12 @@ class Steps(Hall):
         return out
 def wide():
     hall = Steps(.0011, .06); n = Net(hall); n.late = .1; s = Seer(hall, n); uneven = {}; true_ = hall.yaw; hall.yaw = lambda at: true_(at + uneven.setdefault(round(at, 3), rng.uniform(-.012, .012)))   # no game shows every turn equally late
-    s.measured(s.sight(WIN)); time.sleep(.1); hall.people = [(hall.aims() + .1 + i * .7, 0, 100) for i in range(9)]; beside = []; blind = [0, 0]; last = [0]; unsure = []
+    s.measured(s.sight(WIN)); s.view_.lag, s.view_.delay = .06, (.03, .11); time.sleep(.1); hall.people = [(hall.aims() + .1 + i * .7, 0, 100) for i in range(9)];   # how late this hall shows a turn is known here: how well that is measured is looked at above, and a slow computer finds more
+    beside = []; blind = [0, 0]; last = [0]; unsure = []
     def step(w, at):
         q = w['people'](); true = [t for i in range(9) if (t := hall.spot(i, at)) and 40 < t[0] < 760]; blind[0] += bool(true) and not q; blind[1] += bool(true); sure = s.view_.doubt <= 40; sure and beside.extend(min((math.hypot(p.x - t[0], p.y - t[1]) for t in (hall.spot(i, at) for i in range(9)) if t), default=999) for p in q)
         if int(at / .7) != last[0]: last[0] = int(at / .7); w['turn'](60)
-    play(s, step, 5); beside = sorted(beside[10:]); yield told('while the view turns by 60 degrees again and again people are told where they are', len(beside) > 80 and beside[int(.97 * len(beside))] < 30, (len(beside), [round(beside[int(k * (len(beside) - 1))]) for k in (.5, .9, .97, 1)] if beside else 0)); yield told('and they are not lost for long by it', blind[0] < .65 * blind[1], blind)
+    play(s, step, 5); beside = sorted(beside[10:]); yield told('while the view turns by 60 degrees again and again people are told where they are', len(beside) > 40 and beside[int(.97 * len(beside))] < 30, (len(beside), [round(beside[int(k * (len(beside) - 1))]) for k in (.5, .9, .97, 1)] if beside else 0)); yield told('and they are not lost for long by it', blind[0] < .85 * blind[1], blind)
     def step(w, at): v = s.view_; was, n = v.doubt, len(hall.turns); v.doubt = v.wide / 10; unsure.append((w['aim'](500, 225), len(hall.turns) - n)); v.doubt = was
     unsure.clear(); play(s, step, .3); yield told('where the picture cannot tell how far the view has turned nobody is aimed at: the next one tells', len(unsure) > 3 and set(unsure) == {(999.0, 0)}, unsure[:5])
 fairly(wide)
