@@ -267,6 +267,10 @@ class Asks:
         """A program or a script that is not installed here and that the job does not name is started only with a yes: many a file from a folder for downloads installs something without another word."""
         f = os.path.abspath(os.path.expandvars(os.path.expanduser(what or ''))); own = [os.environ.get(k) for k in ('ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432', 'SystemRoot')] if os.name == 'nt' else ['/usr', '/bin', '/sbin', '/opt', '/snap', '/nix', '/var/lib/flatpak', '/System', '/Applications']
         if (RUNS.search(what or '') or os.name != 'nt' and s.P.is_file_of_program(pathlib.Path(f))) and os.path.basename(f).casefold() not in s.job.casefold() and not any(d and f.casefold().startswith(d.casefold() + os.sep) for d in own): s.want(f'The AI wants to start this program:\n\n{what[:300]}', 'Just once', f'"{what}" was not started')
+    def may_start(s, what, line):
+        """A whole command line: judged as in a terminal, and the files in it as when they are opened."""
+        if is_heavy(what): s.P.SENT[0] = True; s.want(f'The AI wants to start this:\n\n{what[:300]}', 'Just once', 'it was not started')
+        for f in line: os.path.isfile(f) and s.may_run(f)
     def may_command(s, w, said):
         """A command that deletes, sends or installs is asked about like a button that does."""
         if is_heavy(said): s.P.SENT[0] = True; s.want('The AI wants to give this command' + (f' in "{s.raw[w.id]["title"][:80]}"' if w else '') + f':\n\n{said[:300]}', 'Just once', 'the command was not given')

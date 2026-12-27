@@ -169,6 +169,8 @@ def family(a, b): return a == b or bool(a and b) and (pid(a)[0] == pid(b)[0] or 
 
 # ---- mouse
 def move(x, y): return 'move', x, y
+def go(h, x, y, most=0, least=0): send(move(x, y))  # at once: the bow of a hand is only drawn on Windows so far
+def follow(x, y): send(move(x, y))
 WATCH = [None]  # who wants to know where the hand goes: the pointer that is drawn for the person
 def seen(points, click=True): WATCH[0] and WATCH[0](points, click)
 def button(b, i): return 'button', b, not i

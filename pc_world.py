@@ -5,6 +5,7 @@ Everything in here holds for every program: none is known by name. Where a progr
 import collections, os, re, time
 from pc_asks import Asks, GIVES, PASTING, PRESSED, SHELL, is_heavy
 from pc_shell import RUNS
+from pc_view import Views
 from pc_task import Thing, Window, Wrong, plain
 from pc_ways import SECRET, form
 import pc_lanes as L
@@ -18,7 +19,7 @@ ADDRESS = re.compile(r'https?://[A-Za-z0-9._~:@%\[\]-]+(?:[/?#][^\s"\u201c\u201d
 CHAIN = re.compile(r'[!-~]{25,}')   # a path, an address: readers of pictures leave such a long chain of signs out, so that it is not seen there says nothing
 WORD = re.compile(r'[\u3040-\u9fff]{1,3}|[^\W_\u3040-\u9fff]+')   # in a script without blanks three signs are a word
 
-class World(Asks):
+class World(Asks, Views):
     put = None         # (kind, name) of what had the cursor when the last text was typed
     go = None          # the browser that the job wants, when it names one
     order = ()         # the windows as they lie, the first one in front
@@ -292,6 +293,10 @@ class World(Asks):
             if s.settled(w) and (all_ or time.perf_counter() > end - 4.2) or time.perf_counter() > end: break
             s.nap(.15)
         return '\n'.join(' = '.join(dict.fromkeys(x for x in (q.name, q.value) if x)) for q in there if q.role in ('text', 'cell', 'item', 'row')) or None
+    def beginning(s, w, t, most):
+        """The first MOST signs of the text of one thing, when it can tell them at once. None otherwise: nobody waits for that."""
+        try: return s.E.beginning(t.ref['ref_id'], most) if t.ref and t.ref.get('ref_id') else None
+        except (s.E.Eyes, s.P.Fail): return None
     def picture(s, w, part=None):
         """A JPEG of the window, at most 1400 points wide. Places in it are places in the talk with the model (place, spoken). PART: only this piece of it, enlarged."""
         import io
@@ -352,7 +357,7 @@ class World(Asks):
         """The website when the window shows a page and tells its address, else the program."""
         if w is None: return ''
         page = s.pages.get(w.id); return f'web_{s.P.site(page)}' if page else s.P.short(s.raw[w.id]) if w.id in s.raw else w.program
-    def site(s, w): page = s.pages.get(w.id) if w else ''; return page and f'https://{page}'   # the website that this window shows, '' when it is none
+    def site(s, w): page = s.pages.get(w.id) if w else ''; return page and f'https://{page}'   # the website that this window shows, '' when it is none, None as long as all of it has never been read
     def twice(s, keys):
         """Do these shortcuts do no harm when they come twice?"""
         return not s.P.SENT[0] and all(s.P.ONCE_MORE(k) for k in keys)
@@ -416,6 +421,9 @@ class World(Asks):
         r = s.raw[s.home]; w = s.home_(); more = {'double': {'count': 2}, 'right': {'button': 'right'}}.get(how, {})
         if x.role == 'place' or not x.ref or not x.ref.get('ref_id'):   # mere words, a picture: nothing the program could be asked to press, but the mouse can
             X, Y = s.place(w, x.box) if x.role == 'place' else s.mid(x)
+            if x.role == 'place' and s.taken(w):   # the pointer is gone, and moving the mouse would turn the view: the button alone, for what lies in the middle
+                for _ in range(0 if how == 'hover' else more.get('count', 1)): b = more.get('button', 'left'); s.H.send(s.H.button(b, 0)); time.sleep(.05); s.H.send(s.H.button(b, 1)); time.sleep(.04)
+                s.yes = s.filled = s.bar = None; return
             if how == 'hover': return s.rests(r, X, Y)
             s.E.PRESSED[:] = ['']; s.H.click(r['hwnd'], X, Y, more.get('button', 'left'), more.get('count', 1), (), True)
         elif how == 'hover': return s.rests(r, *s.mid(x), x.ref)
@@ -464,7 +472,7 @@ class World(Asks):
         if x.ref is None: s.click(x, 'click'); s.H.settle(.03, .4); s.H.press(r['hwnd'], 'ctrl+a'); return s.type([('text', text)])   # which looks at what has the cursor there: it may be a password
         n = x.ref
         if n['role'] == 'combobox' and n.get('ref_id') and not (line := next((c for c in s.E.inside(n['ref_id']) if c['role'] == 'textfield' and 'readonly' not in c['states']), None)):   # a list, or a line with proposals? Above a line to write in the pointer is the upright bar
-            s.H.front(r['hwnd']); s.H.send(s.H.move(*s.mid(x))); end = time.perf_counter() + .25
+            s.H.front(r['hwnd']); s.H.go(r['hwnd'], *s.mid(x)); end = time.perf_counter() + .25
             while not s.H.beam() and time.perf_counter() < end: time.sleep(.01)
             if not s.H.beam(): return s.pick(x, text)
         elif n['role'] == 'combobox' and n.get('ref_id'): n = line   # the line inside it: what is set in the box around it is shown there, and its program never hears of it
@@ -577,7 +585,7 @@ class World(Asks):
                 if getattr(e, 'code', '') != 'MOVED' or not left: raise
                 time.sleep(.3)
         if len(at) == 2: return s.H.pull(h, *at)
-        s.H.drag(h, at, steps=max(2, 40 // len(at)))
+        s.H.go(h, *at[0]); s.H.drag(h, at, steps=max(2, 40 // len(at)))
     @failed
     def open(s, what):
         there = lambda f: os.path.exists(os.path.expandvars(os.path.expanduser(f))); m = None if there(what) else re.fullmatch(r"""([^/\\:"']+?)\s+(["']?)((?:~?/|[A-Za-z]:[\\/]|https?://[^/]).+?)\2""", what); a = [m[1], m[3]] if m else [what]   # "painter /home/me/cat.png": a program and its file in one, or a browser and an address
@@ -587,11 +595,16 @@ class World(Asks):
         was = s.P.PLAYING[0]; s.P.PLAYING[0] = True   # the window is enough: what the next order needs is waited for there
         try:
             if re.match(r'https?://[^/]', a[-1], re.I): s.P.within(a[0]); s.P.started([s.go, what] if s.go and not m else a, {w['id'] for w in s.P.windows()})   # an address always opens anew: that a page of the same site lies open somewhere, as pc looks for it otherwise, does not make it the one that is meant
-            else: s.P.opened(a)
+            else:
+                try: s.P.opened(a)
+                except s.P.Fail as e:   # a whole command line, as the window for running something takes it
+                    line = s.H.parts(what) if 'no program called' in str(e) else []
+                    if len(line) < 2 or not (os.path.isfile(line[0]) or s.P.on_disk(s.P.clean(line[0]).removesuffix('.exe'))): raise
+                    s.may_start(what, line); s.P.opened(line)
             s.used.add((s.P.OPENED.get(a[0]) or {}).get('id'))   # also one that was there before: now it is meant
         finally: s.P.PLAYING[0] = was
     def let_go(s, end=True):
-        s.due.clear(); s.play = {}
+        s.due.clear(); s.play = {}; s.eyes_shut()
         try: s.H.let_go(of=L.me()); s.P.latin_off()
         except s.P.Fail: pass
         if end:
@@ -640,6 +653,7 @@ class World(Asks):
             p = p[:, :, ::-1]
         if s.reel is None: import pc_live; s.reel = pc_live.Film()
         s.reel.saw(p, at); return p, at
+    def stand(s): s.H.let_go(of=L.me()); s.due.clear(); time.sleep(.35)
     def words(s, w, eyes, say):
         """What a program may use, by name. The hands are the same as ever; what is pressed for a moment goes up by itself."""
         import pc_react as R
@@ -650,7 +664,9 @@ class World(Asks):
             def hold(k):
                 k = s.key(k); s.due.pop(k, None); s.hits += 1
                 if k not in s.H.DOWN:
-                    if k.startswith('mouse'): raise R.Halt('click(x, y) is there for the mouse')
+                    if k.startswith('mouse') and not s.taken(w):
+                        if s.view_ and s.view_.key[0] == w.id: return   # a menu, a pause: there is something under the pointer now
+                        raise R.Halt('click(x, y) is there for the mouse')
                     if no := s.leaves([*s.H.DOWN, k]): no in calm or say(f'{k} was left out: {no}'); calm[no] = 1; return   # no game is lost over one key
                     now = time.perf_counter()
                     for named in s.at_once([*s.H.DOWN, k])[-1:]:   # with what is held already: ctrl, and then enter, sends
@@ -670,7 +686,7 @@ class World(Asks):
                 if s.key(other) in s.H.DOWN: free(other)
                 if abs(off) > near: s.key(go) in s.H.DOWN or hold(go)
                 elif s.key(go) in s.H.DOWN: free(go)
-            def to(x, y): X, Y = s.place(w, (x, y)); s.H.send(s.H.move(X, Y)); s.hits += 1
+            def to(x, y): s.H.follow(*s.place(w, (x, y))); s.hits += 1
             def click(x, y, button='left'):   # what stands there is read again only when that place looks different
                 s.hits += 1; X, Y = s.place(w, (x, y)); l, t, q, b = eyes.cut((x - 70, y - 16, x + 70, y + 16)); look = eyes.now[t:b, l:q].tobytes(); at = int(x) // 8, int(y) // 8
                 if calm.get(at) != look:
@@ -680,7 +696,7 @@ class World(Asks):
             def number(area): return s.number(w, tuple(int(v) for v in area))
             def stop(text='it is over'): raise R.Halt(str(text))
             s.play = dict(eyes=eyes, born=time.perf_counter(), words=dict(blobs=eyes.blobs, moving=eyes.moving, at=eyes.at, hold=hold, free=free, press=press, steer=steer, to=to, click=click, number=number, say=lambda *a: say(' '.join(map(str, a))[:200]), stop=stop))
-        return {**s.play['words'], 'now': time.perf_counter() - s.play['born']}
+        return {**s.play['words'], **(dict(still=eyes.still, **s.sights(w, eyes)) if s.taken(w) or s.view_ and s.view_.key[0] == w.id else {}), 'now': time.perf_counter() - s.play['born']}
     @staticmethod
     def key(k): return {'enter': 'return', 'esc': 'escape', 'del': 'delete'}.get(str(k).lower(), str(k).lower())
     def number(s, w, area):
