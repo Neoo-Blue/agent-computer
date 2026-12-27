@@ -112,8 +112,9 @@ LISTS = {}
 def several(e, names):  # many properties in one question
     if names not in LISTS: LISTS[names] = CF.CFArrayCreate(None, (PTR * len(names))(*map(cs, names)), len(names), KEEPS)
     v = PTR(); t = time.monotonic(); r = AX.AXUIElementCopyMultipleAttributeValues(e, LISTS[names], 0, byref(v)); return take(v.value) if in_time(r, t) and v.value else None
-def file_of(e):  # the path of the file or folder for which an entry in a list of the Finder stands. In the view as a list the name in its first column tells it
-    for q in (e, *[k for c in (get(e, 'AXChildren') or [])[:1] for k in get(c, 'AXChildren') or []]):
+def file_of(e):  # the path of the file or folder for which an entry in a list of the Finder stands. In the view as a list the name in its first column tells it, in columns the name beside the picture
+    kids = get(e, 'AXChildren') or []
+    for q in (e, *[k for c in kids[:1] for k in get(c, 'AXChildren') or []], *kids[1:2]):
         v = PTR(); AX.AXUIElementCopyAttributeValue(q, cs('AXURL'), byref(v)); u = v.value and CF.CFGetTypeID(v) == CF.CFURLGetTypeID() and CF.CFURLCreateFilePathURL(None, v, None); p = u and CF.CFURLCopyFileSystemPath(u, 0); [CF.CFRelease(x) for x in (v.value, u) if x]
         if p: return take(p)
 def about(e, name, v): q, a, t = cf(v), PTR(), time.monotonic(); r = AX.AXUIElementCopyParameterizedAttributeValue(e, cs(name), q, byref(a)); CF.CFRelease(q); return take(a.value) if in_time(r, t) and a.value else None
@@ -909,6 +910,8 @@ def tell(e, full, menus):
     if role == 'AXList' and not sub and f.role != 'menu' and dom is not None: k = 'listbox'  # <select> with several lines; other lists of a page say what kind they are
     if f.role == 'listbox' and k in ('statictext', 'group', 'row'): k = 'option'; name = name or tidy(value)
     if role == 'AXImage' and chosen is not None and f.role in ('list', 'group', 'listbox', 'outline'): k = 'option'  # a file in a window of the Finder
+    pair = role == 'AXGroup' and f.role == 'list' and dom is None and len(kids) == 2 and (z := raw(kids[1], True)) and z[0] == 'AXTextField' and (raw(kids[0], True) or [''])[0] == 'AXImage'
+    if pair: k, chosen = 'option', z[9]  # and one that it shows in a column
     if role == 'AXRow' and sub != 'AXOutlineRow': k = 'option' if sum(1 for q in kids if (z := raw(q, True)) and z[0] == 'AXCell') == 1 else 'row'
     if role == 'AXCell' and f.role in ('option', 'treeitem'): k = 'group'
     date_ = role == 'AXGroup' and dom is not None and len(kids) > 1 and (z := raw(kids[0], True)) and z[0] == 'AXIncrementor' and (z := several(kids[0], ('AXMaxValue', 'AXValueDescription'))) and z[0] is None and isinstance(z[1], str)
@@ -960,7 +963,7 @@ def tell(e, full, menus):
     if hollow: k = 'document'; add('Click')
     if full and name and help_: more['says'] = tidy(help_)
     node = {'role': k, 'name': name[:2048] or None, 'value': text_[:2048] or None, 'states': states, 'bounds': dict(zip(('x', 'y', 'width', 'height'), box_)) if not nowhere else {'x': 0, 'y': 0, 'width': 0, 'height': 0}, 'available_actions': can, 'aid': 'RootWebArea' if role == 'AXWebArea' or hollow else tidy(dom) or tidy(aid) or None, 'cls': '49' if role == 'AXScrollArea' else '12' if parts else cls_, 'ifs': (), 'n': len(kids), **more}
-    if k in ('statictext', 'slider', 'progressbar', 'scrollbar', 'separator') and role != 'AXHeading' or k == 'button' and len(kids) > 8 or k == 'combobox' and not menus or k == 'textfield' and role == 'AXTextField' and dom is not None and not any((raw(q, True) or [''])[0] in ('AXIncrementor', 'AXButton', 'AXDateField') for q in kids[:3]): kids = []
+    if pair or k in ('statictext', 'slider', 'progressbar', 'scrollbar', 'separator') and role != 'AXHeading' or k == 'button' and len(kids) > 8 or k == 'combobox' and not menus or k == 'textfield' and role == 'AXTextField' and dom is not None and not any((raw(q, True) or [''])[0] in ('AXIncrementor', 'AXButton', 'AXDateField') for q in kids[:3]): kids = []
     if len(kids) > SOME or role in COLUMNS and dom is None and len(kids) * len(get(e, 'AXColumns') or 'x') > SOME: node['long'] = True  # a row of nine columns costs twenty questions: Activity Monitor with the processes of everybody took more time than there was, and its search field was never told
     inner = both(f.clip, box_ if role in CLIPS[:2] else open_side(box_)) if role in CLIPS and not nowhere else f.clip; piece = text_ if k == 'textfield' else f.text; len(CAME) > 60000 and CAME.clear(); head = None
     if role in COLUMNS and dom is None: head, inner = titles(e, inner)
