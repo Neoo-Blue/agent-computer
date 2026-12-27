@@ -49,6 +49,37 @@
    "people": 1,
    "worked": 0,
    "failed": 0
+  },
+  "to-convert-binary-g-code-to-ascii": {
+   "id": "59a9b0c7e1740f9e",
+   "about": "where to find Convert binary G-code to ASCII…: File > Convert",
+   "needs": [],
+   "steps": [
+    [
+     "click",
+     "*",
+     "File"
+    ],
+    [
+     "click",
+     "*",
+     "Convert"
+    ],
+    [
+     "click",
+     "*",
+     "Convert binary G-code to ASCII…"
+    ]
+   ],
+   "roles": [
+    "menuitem",
+    "menuitem",
+    "menuitem"
+   ],
+   "lang": "en",
+   "people": 1,
+   "worked": 0,
+   "failed": 0
   }
  },
  "controls": []

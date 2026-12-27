@@ -65,7 +65,7 @@ curl -fsSL https://github.com/Neoo-Blue/agent-computer/releases/latest/download/
 
 ## 更多动图
 
-除了赛车，每段动图里都是一个全新的 agent：从没做过这件事，也没有人事先替它排好步骤。除了那句要求，它们[还被告知了什么](docs/measured.md#the-films)，都写在实测页里。点击动图可以看大图。
+除了赛车和射击游戏，每段动图里都是一个全新的 agent：从没做过这件事，也没有人事先替它排好步骤。除了那句要求，它们[还被告知了什么](docs/measured.md#the-films)，都写在实测页里。点击动图可以看大图。
 
 ![一个写实的海绵角色在打开的 Blender 窗口里成形，从第一个形状到最后的肖像](docs/pori.gif)
 
@@ -81,12 +81,12 @@ curl -fsSL https://github.com/Neoo-Blue/agent-computer/releases/latest/download/
 
 <p align="center">
   <img src="docs/blocks.gif" height="176" alt="agent 自己写的程序在玩俄罗斯方块">
-  <img src="docs/shooter.gif" height="176" alt="在 DOOM 第一关里行走和射击">
+  <img src="docs/counter-strike.gif" height="176" alt="agent 自己写的程序在 Counter-Strike: Source 里对付五个电脑玩家">
   <img src="docs/race.gif" height="176" alt="赛车游戏里，车保持在路上并超车">
 </p>
 
 - **“帮我玩俄罗斯方块，消的行越多越好。”** 它花八分钟自己写出一个玩俄罗斯方块的程序。正式的第一局打到 29 级输了；它改进程序后，下一局打到 77 级、消了 771 行时被叫停。
-- **“在浏览器里玩 DOOM……在第一关里尽量走远。”** agent 负责下命令，走路和瞄准靠 `pc` 自带的程序。第一次调用后 31 秒角色就走起来了。接下来六分钟走到第二道大门，至少有五个士兵倒下，它自己死了两次。
+- **“让我看看你打 Counter-Strike: Source 打得怎么样。”** 在同一台电脑上开一个不对外的服务器，一个人对游戏自带的五个电脑玩家，难度“困难”：五分钟 6 杀 8 死，一个回合也没赢。打的是 agent 用半小时自己写的程序：一个能在画面里认人的小模型告诉它人在哪里，游戏自带的地图告诉它怎么走，看和动手靠 `pc`。这个程序不属于 `pc`，也不是用来跟真人对打的。
 - **一个赛车游戏。** 这段里没有 agent：`pc` 自带的驾驶程序自己从画面里认出道路和空着的车道。用一行命令启动后，它跑一圈用了 3 分 42 秒。此前一小时，一个全新的 agent 用这个程序较早的版本，应要求跑了一圈，用了 4 分 17 秒。
 
 ## 为什么模型用它能走得更远
@@ -103,7 +103,7 @@ curl -fsSL https://github.com/Neoo-Blue/agent-computer/releases/latest/download/
 - **操作所有程序，都用同一双手。** 程序不提供按钮名称时，就从画面上识别文字。Office、Blender、网页能执行代码，agent 就可以直接写代码，在已经打开的窗口里运行。
 - **不用干等。** 一个程序在加载或保存，就先做另一个。玩游戏时，一个小程序在后台一直玩，随时听模型的命令。
 
-`pc` 里面没有语言模型：思考的是你的 agent。你只跟 agent 说话，[命令](docs/commands.md)是给它用的。
+`pc` 里面没有语言模型：思考的是你的 agent；用 [`pc task`](#一句话做完一整件事) 时，是你的 Claude Code。你只跟 agent 说话，[命令](docs/commands.md)是给它用的。
 
 一次调用长这样：VLC 把一段声音转成 MP3，连启动 VLC 在内 7.8 秒（[test/mastery.py](test/mastery.py)）。每一步都会等到目标出现。
 
@@ -124,6 +124,22 @@ type "C:\work\alarm.mp3" "Destination file"
 click Start
 STEPS
 ```
+
+## 一句话做完一整件事
+
+![说一句话，25 秒后 Excel 里就有了表格和图表，而且已经存好](docs/task.gif)
+
+*真实速度，事先什么都没学过：从发出命令到结束 24.8 秒，含思考时间。保存窗口打开的那一秒多剪掉了。*
+
+`pc task "..."` 接下整件事，自己思考。模型一行一行写出指令，每写完一行就立刻执行。每条指令都写明做完后应该看到什么：当场核对，不对就只改这一步。
+
+| 22 件事，每件只说一句话 | 合计用时 |
+|---|---|
+| **`pc task`**，第一次 | 310&nbsp;秒 |
+| **`pc task`**，第二次，换了内容 | 235&nbsp;秒 |
+| **全新的 agent**，一步一步调用 `pc` | 629&nbsp;秒 |
+
+那次测试做了 52 次，51 次是对的，判断依据是做出来的文件和网页。它用你 Claude Code 的登录来思考，算在你的套餐用量里。**这还是第一个样品：** 在它考赢之前，平常仍然用上面说的做法；要瞄准的快节奏游戏，它现在还打不了。[工作原理和每一项用时（英文）](docs/task.md)
 
 ## 从没见过的程序
 

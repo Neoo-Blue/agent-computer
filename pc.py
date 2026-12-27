@@ -60,7 +60,7 @@
   pc mcp                     the same as a tool server (MCP), for an agent without a shell on this computer: the person adds it to the settings of that agent
   pc check   is everything working
   pc update [on|off]         get the newest version now; it also looks once a day by itself unless that is off"""
-VERSION = '0.3.0'
+VERSION = '0.4.0'
 import atexit, collections, io, json, locale, os, pathlib, re, shlex, subprocess, sys, threading, time, urllib.parse  # what takes long to load (network, comparing words, pictures) is loaded where it is needed
 WIN, MAC = sys.platform == 'win32', sys.platform == 'darwin'
 SYS = 'windows' if WIN else 'mac' if MAC else 'linux'
@@ -7040,12 +7040,9 @@ def update():  # the newest release, by its own installer, which checks every fi
     r = subprocess.run(how, env={**os.environ, 'PC_UPDATE': '1'}, **({'stdin': subprocess.DEVNULL} if WIN else {'input': text_}), capture_output=True, encoding='utf-8', errors='replace', timeout=400, **QUIET)
     if r.returncode: raise Fail('the update did not work, the version before it stays: ' + (r.stderr or r.stdout).strip()[-600:])
     return new
-def daily():  # at the start of a call, never in the middle of one
+def daily():  # by one of its own, when nothing is being done: what puts a new version in its own place goes on with half of the old and half of the new
     if NOUP.exists() or ROOT not in pathlib.Path(__file__).parents or LOOKED.exists() and time.time() - LOOKED.stat().st_mtime < 86400: return
-    LOOKED.touch()
-    try:
-        if new := update(): print(f'(pc is now version {new})', file=sys.stderr)
-    except (Fail, OSError, ValueError, subprocess.SubprocessError): pass  # no network, for example: tomorrow again
+    LOOKED.touch(); subprocess.Popen([sys.executable, __file__, 'update'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **({'creationflags': 0x08000000 | 0x200} if WIN else {'start_new_session': True}))
 def written(p):  # PowerShell writes files in several ways
     try: b = p.read_bytes()
     except OSError as e: raise Fail(f'"{p}" cannot be read: {e.strerror}. Without a file the lines after <<END are taken, and in pc do each step names its program: click APP NAME', 'NOT_THERE')
@@ -7541,7 +7538,7 @@ def serve(up=False):
             if busy(): continue
             if not up and time.time() - last[0] > 25: ask_to_share()
             if time.time() - last[0] > AWAKE or pc_go.state() != mine: written_down(); os._exit(0)
-            if not up and time.time() - last[0] > 60 and not NOUP.exists() and ROOT in pathlib.Path(__file__).parents and (not LOOKED.exists() or time.time() - LOOKED.stat().st_mtime > 86400): LOOKED.touch(); subprocess.Popen([sys.executable, __file__, 'update'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **QUIET)
+            if not up and time.time() - last[0] > 60: daily()
     def halt(why):  # what goes on by itself would keep this one awake for ever
         for j in [j for j in GOING if j.alive]: j.lane.why, j.lane.went, j.lane.since, j.lane.gone = why, time.time(), time.time(), True
     def busy(): return [l for l in list(calls.values()) if not l.gone or time.time() - l.went < 60] + [j for j in GOING if j.alive and (not j.lane.gone or time.time() - j.lane.went < 60)]  # one that hangs in another program for good, and that nobody waits for any more, keeps nothing awake
@@ -7637,7 +7634,6 @@ def wake_one():  # for the next call
 def start(text=None):
     a = sys.argv[1:]
     if a[:1] == ['serve']: return serve(a[1:] == ['admin'])
-    if not NAT and a[:1] not in (['update'], ['agent']): daily()
     if os.environ.get('PC_TRACE'): import faulthandler; faulthandler.dump_traceback_later(float(os.environ['PC_TRACE']), exit=True, file=sys.__stderr__)  # for whoever looks for a loop without an end
     if a and (a[0] in ('play', 'task') or a[0] in ('web', 'do', 'again') and WHOSE.exists() or a[0] == 'py' and re.search(rb'\b(background|player|gather|steer|mind|learn)\(', text if isinstance(text, bytes) else b'')) and may_wake():  # that goes on when the call is over, or has to know the next time which tabs of the person's Chrome were opened here: only one that stays awake can do it
         import pc_go as G; wake_one(); end = time.time() + 6
@@ -7648,7 +7644,10 @@ def start(text=None):
     L.MAIN.agent = asker()
     with L.MAIN: code = once(a, text.decode('utf-8-sig', 'replace') if isinstance(text, bytes) else text)
     if NAT and a and a[0] not in ('update', 'agent', 'agents', 'sleep'): wake_one()
-    written_down(); sys.stdout.flush(); sys.stderr.flush(); sys.exit(code) if not NAT else os._exit(code)
+    written_down(); sys.stdout.flush(); sys.stderr.flush()
+    if NAT: os._exit(code)
+    if a[:1] not in (['update'], ['agent'], ['agents'], ['check']): daily()  # nobody stays awake here who could do it later. The last two are what an installer asks for
+    sys.exit(code)
 L.KEEP += [HINT, BROWSE_, TWICE, DIARY, TRAIL, TAKEN, LED, NAGGED, UNFOLDED, SHOT, IN_PY, SEEN, EVERY, FREE, TIED, PLAYING, LAST_KEY, CALLED, COMING, PENDING, WORD, ONCE, SENT, LEFT, LOOKED_AT, FIRST_ONE, GROWN, PICKED, MEANT, USED, PROVEN, TIRED, OPENED, TABS, CHOSEN, SHOWN, STEPPED, BROUGHT, ADDS, DRAGS, SLID, *([H.LAST, H.PROVEN, E.SAFE] if NAT else [])]  # what belongs to one who works, and not to all
 def asked_there(f):  # does our own question lie there? Then it is waited for
     if H.title(f) != ASKS: return False
