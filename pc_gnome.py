@@ -265,6 +265,7 @@ MODS = (('shift', 1), ('ctrl', 4), ('alt', 8), ('win', 64))
 def held(): m = now(True)['mods']; return {S.code(n) for n, b in MODS if m & b}
 def capsed(): return bool(now()['caps'])
 def grabbed(v, held_): return ask('Kept', 'uu', v, sum(b for n, b in MODS if S.code(n) in held_)) > 0
+def handed_over(text): S.SENT[0] = time.monotonic(); r = ask('Text', 's', text); S.SENT[0] = time.monotonic(); return r  # to the desktop that is something done like a key: untold, it was taken for the person
 def write(text, gap, look, taken):  # signs that are on no key are handed over as an input method does it, and where a program takes none of that, pasted. What stands with them in the line goes the same way: keys and such texts can overtake each other
     S.learn(); n = 0; mixed = not gap and any(S.layout(ch) is None for ch in text)
     for known, part in itertools.groupby(text, lambda ch: ch < ' ' if mixed else S.layout(ch) is not None):
@@ -272,7 +273,7 @@ def write(text, gap, look, taken):  # signs that are on no key are handed over a
         for piece in [part] if known else [part[i:i + 300] for i in range(0, len(part), 300)]:  # a program that is sent more than 4 kB at once loses its desktop
             look(n)
             if known: BY_KEYS(piece, gap, lambda i, n=n: look(n + i), taken)
-            elif taken() or not ask('Text', 's', piece):
+            elif taken() or not handed_over(piece):
                 if (was := S.kept()) is None: raise OSError(f'{n} signs were typed, the next ones lie on no key. They could only be pasted, and what the person has on the clipboard cannot be kept meanwhile')
                 S.lay({**S.as_text(piece), **S.SECRETLY}); c, v = S.code('ctrl'), S.layout('v', True)[0]; send([('key', c, 1), ('key', v, 1), ('key', v, 0), ('key', c, 0)]); taken(); time.sleep(.15); S.lay(was) if was else S.clear()
             n += len(piece)
