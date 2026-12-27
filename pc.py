@@ -614,7 +614,7 @@ def tree(w, page=None, view='useful'):
     return labelled(flat(ad('snapshot', include_bounds=True, max_depth=60, timeout_ms=8000, surface=page, **a)['tree'], []), page)
 def labelled(t, page):
     if NAT and page != 'focused':  # a flat list, each with the place of the box around it
-        for n in t: up = t[n['up']] if n.get('up') is not None else {}; n['inside'] = up['name'] if up.get('role') == 'group' and up.get('name') else up.get('inside', ''); n['on'] = up.get('role') in ('button', 'menubutton', 'switch'); n['entry'] = n['up'] if up.get('role') in ('treeitem', 'option') else up.get('entry')
+        for n in t: up = t[n['up']] if n.get('up') is not None else {}; n['inside'] = up['name'] if up.get('role') == 'group' and up.get('name') else up.get('inside', ''); n['on'] = up.get('role') in ('button', 'menubutton', 'switch'); n['entry'] = n['up'] if up.get('role') in ('treeitem', 'option') else up.get('entry'); n['told'] = n['role'] in ('cell', 'row') or up.get('told', False)  # it stands in a table
         t = [n for n in t if n['role'] not in ('window', 'application') and (n.get('name') or n.get('value') or n.get('ref_id'))]
     says = None
     for i, n in enumerate(t):
@@ -633,6 +633,7 @@ def labelled(t, page):
             mid = b['y'] + b['height'] / 2; top = 0
             for c in says:
                 if c.get('entry') not in (None, n.get('entry')): continue  # what stands in an entry of a list is no label for what lies outside of it: in the Finder a file would be called like the folder on its left
+                if c.get('told') and not n.get('told'): continue  # a table gives names to its own fields: this one lies over it, in a box
                 o = c['bounds']; h = o['height']
                 if o['y'] <= mid <= o['y'] + h and -4 <= (gap := b['x'] - o['x'] - o['width']) < 14 * h or 0 <= mid - o['y'] - h / 2 < .8 * h and -b['width'] < b['x'] - o['x'] - o['width'] < 0 and o['x'] < b['x'] and (gap := 0) == 0: fit = 3 - gap / (14 * h)  # before it, on the same line
                 elif -.3 * h <= (gap := b['y'] - o['y'] - h) < 1.2 * h and o['x'] < b['x'] + b['width'] / 2 and o['x'] + o['width'] > b['x']: fit = 2.9 if abs(o['x'] - b['x']) < 4 and gap < .7 * h else 2 - gap / (2 * h) - abs(o['x'] - b['x']) / 2000  # above it. Close above it and at the same edge is as good as before it: what stands far to the left belongs to another column
@@ -3376,7 +3377,7 @@ def by_sight(app, text, field, nth=0, at=None):  # AT: where these words stand i
     right = (x1 + int(3 * u) + r + int(14 * u), mid) if r is not None else None; below = (x0 + int(20 * u), y1 + int(2 * u) + d + int(12 * u)) if d is not None else None; at_ = None
     b = w['bounds']
     for p in dict.fromkeys(x for x in (right, below, (x1 + int(40 * u), mid), (x0 + int(20 * u), y1 + int(16 * u))) if x and 0 < x[0] < W_ - 4 and 0 < x[1] < H_ - 4):
-        H.send(H.move(int(b['x'] + p[0] * b['width'] / W_), int(b['y'] + p[1] * b['height'] / H_))); time.sleep(.05)
+        H.go(w['hwnd'], int(b['x'] + p[0] * b['width'] / W_), int(b['y'] + p[1] * b['height'] / H_)); time.sleep(.05)
         if H.beam(): at_ = p; break
     beam = bool(at_); at_ = at_ or right or below
     if not at_: raise Fail(f'no field is to be seen beside "{field}"', 'NOT_THERE')
@@ -4456,7 +4457,7 @@ def dragged(app, points):  # drag APP X,Y X,Y ..  drag APP FROM TO [ctrl]  drag 
     if len(p) < 2 or None in p: raise Fail('pc drag APP X,Y X,Y ..: at least two points in the picture of the window; or names: pc drag APP FROM TO, pc drag APP FROM to APP2 [TO]')
     p = [point_in(w, a[0]), *[point_in(w, q, False) for q in a[1:]]]
     if 0 <= p[-1][0] < b['width'] and 0 <= p[-1][1] < b['height']: beside(w, *p[-1])
-    if NAT: H.front(w['hwnd']); at_ = [(int(b['x']) + x, int(b['y']) + y) for x, y in p]; H.pull(w['hwnd'], *at_) if len(p) == 2 else H.drag(w['hwnd'], at_); return 'ok (with the real mouse)'
+    if NAT: H.front(w['hwnd']); at_ = [(int(b['x']) + x, int(b['y']) + y) for x, y in p]; H.pull(w['hwnd'], *at_) if len(p) == 2 else (H.go(w['hwnd'], *at_[0]), H.drag(w['hwnd'], at_)); return 'ok (with the real mouse)'
     for q, r in zip(p, p[1:]): ad('focus_window', headed=True, window_id=w['id']); ad('drag', headed=True, from_xy=f"{int(b['x']) + q[0]},{int(b['y']) + q[1]}", to_xy=f"{int(b['x']) + r[0]},{int(b['y']) + r[1]}")
     return 'ok (with the real mouse)'
 def hovered(app, name, secs='1.2'):  # rests with the pointer on something, as for its explanation or a menu that opens by itself. What came up
@@ -5358,6 +5359,7 @@ def opens_with(f):  # what the program is called that Windows opens such a file 
 def target(name, args=()):  # Windows: (what to start, how to tell its window)
     p = pathlib.Path(name).expanduser(); q = clean(name).removesuffix('.exe'); exe = lambda n: lambda w: n.lower() in (short(w), also_called(w))
     if re.match(r'ms-settings:', name): return name, exe('systemsettings')
+    if WIN and re.match(r'shell:\w', name, re.I): return name, lambda w: short(w) == 'explorer' and w.get('cls') == 'CabinetWClass'  # a folder by the name that Windows has for it: shell:Downloads
     bare_ = not re.search(r'[\\/]', name) and (p.is_dir() or not p.suffix)  # a folder called Paint in the folder where the agent works is not what "open Paint" means
     short_ = lambda m: SYS == 'linux' and pathlib.Path(m['id']).stem.split('.')[-1].lower() == q  # gimp, in the menu the GNU Image Manipulation Program
     if p.exists() and not is_file_of_program(p) and not (bare_ and any(clean(m['name']) == q or short_(m) for m in start_apps())): return str(p.resolve()), lambda w: re.search(r'(?<!\w)' + re.escape(clean(p.stem)) + r'(?!\w)', clean(w['title'])) or short(w) == 'openwith'
@@ -6272,7 +6274,7 @@ def py(code):  # a small program with the same words, for what has to look and a
         """Moves the mouse on by so many points from where it is, as for looking around in a game: exactly so many, however fast. DEGREES: turns the view by that much to the right (less than 0: to the left). For that it goes round once, the first time, in two seconds, and knows it from then on."""
         back_(); h = mine(app)['hwnd']
         if degrees is not None: v = view_(app); dx = degrees / 360 * measured_(v.circle)
-        film_.did(f'turn {dx:.0f},{dy:.0f}'); q = H.turn(h, int(round(dx)), int(round(dy)), secs); v = ROUND.get(h); v and v.went(q)
+        film_.did(f'turn {dx:.0f},{dy:.0f}'); p = V.arc(round(dx), round(dy)); q = [z for x in p for z in H.turn(h, *x, secs / len(p))]; v = ROUND.get(h); v and v.went(q)
         if not any(k.startswith('mouse') for k in H.DOWN) and H.loose_pointer(): once_('free', 'the pointer is free: this window has not taken the mouse, so turn only moves the pointer. Click into it first; after escape a browser lets a page have it again only when a second and a half have passed')
     def learn(app, want=''):
         """Learns a game in a quarter of a minute and plays it from then on, by itself: opens it, gets past its title, finds out which figure goes where the keys or the pointer say, what is good and what is bad; meanwhile it looks up on the web which keys there are. A board is handed over as rows of letters, and whatever it does not understand as a picture. The second time it begins at once.
@@ -6562,7 +6564,7 @@ def py(code):  # a small program with the same words, for what has to look and a
             def hold(s, keys): hold_(app, keys, only=True)
             now = staticmethod(time.perf_counter); wait = staticmethod(wait_)
         g = Y.Gatherer(Tools(), me, good, bad, walls, free, keys, near, fear, slant, wary); return goes_on(g, 'gather')
-    def point_(app, x, y): f = H.frame(mine(app)['hwnd']); H.steady(mine(app)['hwnd']); H.send(H.move(int(f[0] + x), int(f[1] + y)))
+    def point_(app, x, y): f = H.frame(mine(app)['hwnd']); H.steady(mine(app)['hwnd']); H.follow(int(f[0] + x), int(f[1] + y))
     def hands_(app):  # what a player that goes on by itself sees and does in a game: only its field, on a website as well
         class Tools:
             others = -99.0, (); tabs = None; quick = True; field = -9.0; shut = []; small = 1  # SMALL 2: pictures half as large, made by the graphics card
