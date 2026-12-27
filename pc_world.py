@@ -237,7 +237,7 @@ class World(Asks, Views):
         if p is None: return k['n'] if k else 0
         if not k or k['pic'].shape != p.shape: s.pics[w.id] = dict(pic=p, heat=np.zeros((p.shape[0] // 8, p.shape[1] // 8), np.float32), life=0, n=(k or dict(n=0))['n'] + 1); return s.pics[w.id]['n']
         c = s.squares(k['pic'], p, 2); k['pic'] = p; k['life'] = k['life'] * .9 + bool(c.any()); hot = k['heat'] > 2.2; k['heat'] *= .85; new = c & ~(k['heat'] > 2.2); k['heat'][c] += 1; k['n'] += bool(new.any() or (hot & ~(k['heat'] > 2.2)).any()); return k['n']   # what has moved all the time and stands still now is news as well: a counter that has come to its end
-    def sight(s, w): k = s.pics.get(w.id) if w else None; return k and k['pic']   # how it looked when it was last marked
+    def looked(s, w): k = s.pics.get(w.id) if w else None; return k and k['pic']   # how it looked when it was last marked
     def another(s, w, was, drawn=False):
         """Is most of the window another picture than WAS, another page or another screen of a game? What never stands still does not count. DRAWN: or most of what is drawn in it. On a black page that is a line of text and nothing else."""
         k = s.pics.get(w.id); c = s.squares(was, k['pic'], 2) if k else False
@@ -588,9 +588,11 @@ class World(Asks, Views):
         s.H.go(h, *at[0]); s.H.drag(h, at, steps=max(2, 40 // len(at)))
     @failed
     def open(s, what):
-        there = lambda f: os.path.exists(os.path.expandvars(os.path.expanduser(f))); m = None if there(what) else re.fullmatch(r"""([^/\\:"']+?)\s+(["']?)((?:~?/|[A-Za-z]:[\\/]|https?://[^/]).+?)\2""", what); a = [m[1], m[3]] if m else [what]   # "painter /home/me/cat.png": a program and its file in one, or a browser and an address
-        if re.match(r'~?/|[A-Za-z]:[\\/]', what) and not there(what): raise Wrong(f'there is no file or folder {what}')   # else it was looked for among the programs
-        if (not m or os.name == 'nt' or RUNS.fullmatch(a[0].lower())) and (os.path.isfile(f := os.path.expandvars(os.path.expanduser(a[-1]))) or f.endswith('.app') and os.path.isdir(f)): s.may_run(a[-1])   # a script that is opened in an editor runs nothing
+        lead = r'~/|[A-Za-z]:[\\/]' + '|/' * (os.name != 'nt')   # how the place of a file begins. On Windows a slash alone begins a word of command: cmd /c del C:\a.txt was taken for a program and its file, and nobody was asked
+        there = lambda f: os.path.exists(os.path.expandvars(os.path.expanduser(f))); m = None if there(what) else re.fullmatch(rf"""([^/\\:"']+?)\s+(["']?)((?:{lead}|https?://[^/]).+?)\2""", what); a = [m[1], m[3]] if m else [what]   # "painter /home/me/cat.png": a program and its file in one, or a browser and an address
+        if re.match(lead, what) and not there(what): raise Wrong(f'there is no file or folder {what}')   # else it was looked for among the programs
+        reads = bool(m and RUNS.fullmatch(a[0].lower().removesuffix('.exe')))
+        if (not m or os.name == 'nt' or reads) and (os.path.isfile(f := os.path.expandvars(os.path.expanduser(a[-1]))) or f.endswith('.app') and os.path.isdir(f)): s.may_run(a[-1], reads)   # a script that is opened in an editor runs nothing
         if re.fullmatch(r'[\w-]+(\.exe)?', a[0]) and (m or re.match(r'shutdown|reboot|poweroff|halt', a[0], re.I)) and is_heavy(a[0]): s.may_command(None, ' '.join(a))   # rm /home/me/cat.png is a program and its file as well
         was = s.P.PLAYING[0]; s.P.PLAYING[0] = True   # the window is enough: what the next order needs is waited for there
         try:
