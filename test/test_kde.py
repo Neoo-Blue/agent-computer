@@ -35,6 +35,12 @@ check('mouse, keys, a sign that lies on no key, and the wheel, down and to the r
 k = K.keeper(); said.clear(); k.lay({'text/plain': b'two words'}); check('what is laid on the clipboard: a new source, its kinds, and that it lies there now', ([(o == k.made, op) for o, op, _ in said][:1], said[1][2][4:14], (said[2][0] == k.dev, struct.unpack('<I', said[2][2])[0] == k.mine)), ([(True, 0)], b'text/plain', (True, True)))
 lines[-1].shutdown(socket.SHUT_RDWR); until(lambda: not K.WAY[0]); check('KWin has cut the line: hands and clipboard get a new one', (K.way() is not w, K.keeper() is not k, K.keeper().w is K.way()), (True, True, True))
 
+# ---- the menu of Xfce has a "File Manager" that only hands over to the one that the person prefers
+m_ = pathlib.Path(tempfile.mkdtemp()) / 'applications'; m_.mkdir(); had_ = {k: os.environ.get(k) for k in ('XDG_DATA_HOME', 'XDG_DATA_DIRS')}; os.environ.update(XDG_DATA_HOME=str(m_.parent), XDG_DATA_DIRS=str(m_.parent))
+for n, e, c in (('xfce4-file-manager', 'exo-open --launch FileManager %u', 'Utility;X-XFCE;'), ('xfce4-mail-reader', 'exo-open --launch MailReader %u', 'Network;X-XFCE;'), ('shelf', '/opt/shelf/Shelf %F', 'System;FileManager;'), ('post', 'post %u', 'Network;Email;'), ('paint', 'paint', 'Graphics;')): (m_ / f'{n}.desktop').write_text(f'[Desktop Entry]\nType=Application\nName={n}\nExec={e}\nCategories={c}\n')
+check('what may come up instead of an entry that only hands over', [S.behind(str(m_ / f'{n}.desktop')) for n in ('xfce4-file-manager', 'xfce4-mail-reader', 'shelf', 'paint')], [{'shelf'}, {'post'}, set(), set()])
+for k, v in had_.items(): os.environ.pop(k, None) if v is None else os.environ.update({k: v})
+
 # ---- Chrome sleeps until it is asked what only readers ask, and its page comes after its window
 real, calls, w_, none_ = S.page_in, [], types.SimpleNamespace(kind='window', pid=7), [[(':1.9', S.NONE)] * 2]
 S.page_in = lambda e, secs: calls.append(e) or len(calls) > 3; S.awake(w_, 'e', none_, 2); woke = len(calls); S.awake(w_, 'e', [[(':1.9', '/a/1')]], 2); up = len(calls)
