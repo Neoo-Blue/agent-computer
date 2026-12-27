@@ -78,6 +78,12 @@ def flat():
     yield told(f'where nothing moves, and the camera tells only of what has changed, it finds out how the mouse turns the view all the same ({secs:.1f} s)', got and secs < 4 and abs(s.view_.k[0] * .0012 * 300 - 1) < .12, (secs, s.view_.k)); m = len(hall.turns); went = []
     play(s, lambda w, at: went or (w['turn'](90), went.append(1)), 1); yield told('where the mouse does not look up or down a turn to the side goes straight', went and s.view_.k and not s.view_.k[1] and len(hall.turns) > m and not any(q[2] for q in hall.turns[m:]), hall.turns[m:][:6])
 fairly(flat)
+a, b = (rng.integers(40, 215, (40, 46), dtype=np.uint8).repeat(8, 0).repeat(8, 1)[y:y + 240, :360].copy() for y in (40, 40)); wall = rng.integers(40, 215, (40, 46), dtype=np.uint8).repeat(8, 0).repeat(8, 1); up = wall[40:280, :360].copy(), wall[62:302, :360].copy(); held = rng.integers(0, 255, (60, 60), dtype=np.uint8).repeat(3, 0).repeat(3, 1)
+for p in (a, b, *up): p[60:, 90:270] = held   # what is held in the hand stands still in every picture, and has more edges than all the rest
+check('a turn up or down is found although what is held in the hand stands still in the picture', S.V.moved(*up, True) == (0, -22), S.V.moved(*up, True)); check('and nothing is told where the rest does not go together', S.V.moved(a, b, True) == (0, 0), S.V.moved(a, b, True))
+wide = np.random.default_rng(5).integers(40, 215, (30, 100), dtype=np.uint8).repeat(8, 0).repeat(8, 1); a, b = (wide[:, np.rint((np.arctan((np.arange(360) - 179.5) / 180) + t) * 240 + 400).astype(int)].copy() for t in (0, .2))
+for p in (a, b): p[60:, 90:270] = held
+got = S.V.turned(a, b, (.5,), True); check('nor does it hide a turn to the side', abs(got[0] + 180 * math.tan(.2)) < 4 and got[1] > .5, got[:2])
 def odd(n, _):   # with two of the sizes the way back seems shorter, as before a fence: there the same two pictures say the same wrong thing every time
     return (0 if abs(n) < 10 else n * (-.3 if n in (-24, -60) else -.5)), .9, {f: .9 - abs(f - .5) for f in S.V.View.FS}
 v = S.V.View(None, lambda *a: [(0.0, *a)], 800); v.try_, v.stirs, v.until, v.pole = odd, 9, math.inf, False

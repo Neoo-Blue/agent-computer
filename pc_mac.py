@@ -336,6 +336,9 @@ def shut(h):
     if b: return do(b, 'AXPress')
     if e and (s := win(h)) and s.kind in ('dialog', 'tool'): bring(h); k = code('escape'); send([('key', k, 1), ('key', k, 0)])  # one without a button for it, as the sheet that asks for a folder
     return bool(e)
+def core(h):  # the inside of a window, without its title: that reaches as far below the middle of the close button as it begins above it
+    if not (s := win(h)): return None
+    b = (e := same_window(h, s.pid)) and got(e, 'AXCloseButton'); v = b and several(b, ('AXPosition', 'AXSize')); n = round(2 * (v[0][1] + v[1][1] / 2 - s.y)) if v and v[0] and v[1] else 0; n = n if 0 < n < 80 else 0; return s.x, s.y + n, s.w, s.t - n
 def bare(on=True): AX.CoreDockSendNotification(PTR(cs('com.apple.showdesktop.awake')), 0)  # everything out of the way of the desktop, or back again
 SIZES = os.path.join(tempfile.gettempdir(), f'pc-sizes-{os.getuid()}.json')  # how large a window was before it became as large as the screen. The next call of pc is another process
 def sizes(new=None):
