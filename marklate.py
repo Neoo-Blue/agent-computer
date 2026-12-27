@@ -1,6 +1,6 @@
 """words marked by pc when KDE's clipboard puts the last marked text back later than the last key: its process (plasmashell) is held while ctrl+v replaces what was marked, as a busy machine does it now and then. With this tree's pc.py and with oldpc.py. marklate.py CODE ROUNDS WAY.. (new, old)"""
-import sys, os, time, subprocess, re, shutil, pathlib, signal, importlib.util
-REAL = pathlib.Path(importlib.util.find_spec('pc').origin); assert 'site-packages' in str(REAL), REAL  # the command loads what was installed, and not ~/.pc/app
+import sys, os, time, subprocess, re, shutil, pathlib, signal, sysconfig
+REAL = pathlib.Path(sysconfig.get_paths()['purelib']) / 'pc.py'; assert REAL.is_file(), REAL  # the command loads what was installed, and not ~/.pc/app
 CODE, N, WAYS = sys.argv[1], int(sys.argv[2]), sys.argv[3:]; sys.path[:0] = [f'{CODE}/test']; LOG = '/tmp/wl.txt'
 import basics as B
 A = B.A; pc = B.pc; do = B.do; SHELL = [int(p) for p in subprocess.run(['pgrep', '-x', 'plasmashell'], capture_output=True, text=True).stdout.split()]; print('plasmashell:', len(SHELL), 'running')
