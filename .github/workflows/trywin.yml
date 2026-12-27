@@ -1,0 +1,14 @@
+name: trywin
+on: { push: { branches: ["exam-win-tests**"] } }
+jobs:
+  all:
+    strategy: { fail-fast: false, matrix: { part: ["names orders task trouble world asks shell ways react view hand live read own inside", "steps agents mcp system bell draw learn play reflex sight awake web fetch again"] } }
+    runs-on: windows-2025
+    timeout-minutes: 32
+    steps:
+      - uses: actions/checkout@v5
+      - shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1
+      - shell: bash
+        run: |
+          for t in ${{ matrix.part }}; do n=0; s=$SECONDS; ~/.pc/py/Scripts/python.exe test/test_$t.py > out.txt 2>&1 || n=$?; echo "== $t: exit $n, $(grep -c '^ok' out.txt) ok, $((SECONDS - s)) s"; grep -E 'WRONG|BAD |Traceback|Error' out.txt | head -20 | cut -c1-600; [ $n = 0 ] || tail -5 out.txt | cut -c1-600; done
