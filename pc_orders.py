@@ -322,7 +322,7 @@ window "title"           a window or dialog whose title has these words is in fr
 "words"                  these words are to be seen in it
 "field" = "text"         it holds this
 "box" on                 or off
-file "path"              this file has just been written
+file "path"              this file has just been written. Its name alone is enough. SAVED tells you by itself which files have been written, and after which order: look for no other sign of it
 change                   something in the window looks different. Only for pictures, where nothing else can be told
 ?                        you cannot know. When all your orders are done you are shown what came of them
 no before it means that it must have gone: no window "Save as". Several stand with commas between them.

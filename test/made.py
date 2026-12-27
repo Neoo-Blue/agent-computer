@@ -2,7 +2,7 @@
 
   c = Computer(); w = c.window('Notes', program='notes'); w.add('button', 'Save', click=lambda: ...)
 Its windows can be slow to come, lose a click, be busy, be covered by one that nobody has called."""
-import copy, pathlib, sys
+import copy, pathlib, re, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import pc_task as T, pc_react as R
 
@@ -94,6 +94,8 @@ class Computer:
         s.pass_(.01)
     def file(s, path): return s.files.get(path)
     def found(s, name): return []
+    def saves(s, w, named=()): return {p: t for p, t in s.files.items() if t > 0 and (p in named or w is not None and re.split(r'[\\/]', p)[-1] in w.title)}
+    def newer(s, w, was, want, told=()): return None   # to read all of a picture takes no time here
     def write(s, path): s.files[path] = s.t
     def refused(s, o, spot, spots, w, things):
         if spot is not None and spot.name in s.no: s.asked.append(spot.name); return f'the person said no to {spot.name}'

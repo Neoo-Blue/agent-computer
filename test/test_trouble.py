@@ -772,6 +772,39 @@ for order9, titles9, files9, why9 in (
     ('key alt+tab => ?', ['rates.xlsx - Table'], [], 'open "its title" brings a window to the front')):
     c, out, m = named9(order9, titles9, files9); check(f'{order9}, and there is {titles9 + files9}: {why9[:40]}', not out.done and why9 in m.heard[1] and not [d for d in c.did if d[0] in ('front', 'key')], str((c.did, m.heard[1:])))
 
+# After ctrl+s the model looked for a sign that it had been saved, in the bar at the bottom, or saved once more: up to three questions. The file itself tells it
+def plan9(turns, asks=None, slow=.2):
+    c = made.Computer(); w = c.window('plan.odt - Writer', 'writer'); w.add('document', 'Text', value='Tea', cursor=True); path = '/home/me/plan.odt'; c.files[path] = -5
+    def question(): d = c.window('Keep the format?', 'writer', 'dialog'); d.keys['enter'] = lambda: (c.close(d), c.after(.2, lambda: c.write(path)))
+    w.keys['ctrl+s'] = lambda: c.after(asks, question) if asks else c.after(slow, lambda: c.write(path)); out, m, r = job(c, lambda n, t: [*turns, *['stop "no"'] * 9][n - 1], 'add milk to my plan'); return c, out, m, {a.order: a for a in out.acts}
+c, out, m, a = plan9(['type " Milk"\nkey ctrl+s => ?\nlook', 'type " Bread"\nlook', 'done "x" => "Milk"'])
+check('it is told which file was written, and after which order', 'SAVED: "/home/me/plan.odt" has been written, after key ctrl+s' in m.heard[1], str(m.heard[1:])); check('.. once', out.done and 'SAVED' not in m.heard[0] + m.heard[2], str(m.heard[2:]))
+c, out, m, a = plan9(['type " Milk"\nkey ctrl+s => ?\nwait => ?', 'done "x" => "Milk"']); check('wait => ? behind a save ends when the file is written', out.done and a['wait => ?'].ended - a['wait => ?'].began < 1 and 'SAVED' in m.heard[1], str([(x.order, x.began, x.ended) for x in out.acts]))
+c, out, m, a = plan9(['type " Milk"\nwait => ?', 'done "x" => "Milk"']); check('.. and without one it waits as long as before', out.done and a['wait => ?'].ended - a['wait => ?'].began > 2, str([(x.order, x.began, x.ended) for x in out.acts]))
+# What may come after a save, a question about the format, was waited for anew by every if
+two9 = 'type " Milk"\nkey ctrl+s => ?\nif window "Keep" key enter => no window "Keep"\nif window "Replace" key enter => no window "Replace"\ntype " Bread"\ndone "x" => "Milk"'
+c, out, m, a = plan9([two9]); began9 = a['type " Bread"'].moved - a['key ctrl+s => ?'].moved; check('no question comes any more when the file is written: two ifs behind a save', out.done and len(m.heard) == 1 and began9 < .8, str((began9, out.said, [(x.order, x.moved, x.ended) for x in out.acts])))
+c, out, m, a = plan9([two9], slow=99); began9 = a['type " Bread"'].moved - a['key ctrl+s => ?'].moved; check('and the second if does not wait for what the first one has waited for', out.done and began9 < 1.1, str((began9, [(x.order, x.moved, x.ended) for x in out.acts])))
+for asks9 in (.15, .3, .5):
+    c, out, m, a = plan9([two9], asks=asks9); check(f'a question that comes after {asks9} s is answered', out.done and ('key', 'enter') in c.did and c.files['/home/me/plan.odt'] > 0, str((out.said, c.did)))
+# "or ?": the model names what may come, and does not know whether it does. It was true at once, and nobody looked
+for asks9, came9 in ((.3, 'window "Keep"'), (None, 'file "plan.odt"')):
+    c, out, m, a = plan9(['type " Milk"\nkey ctrl+s => window "Keep" or file "plan.odt" or ?\nlook', 'stop "x"'], asks=asks9, slow=.3); o9 = a['key ctrl+s => window "Keep" or file "plan.odt" or ?']; check(f'"or ?" waits a moment for what was named: {came9}', .25 < o9.ended - o9.moved < .6 and ('Keep the format?' if asks9 else 'SAVED') in m.heard[1], str((o9.moved, o9.ended, m.heard[1:])))
+c = made.Computer(); w = c.window('Plan', 'writer'); w.keys['ctrl+s'] = lambda: c.after(.2, lambda: w.add('text', 'All is kept')); out, m, r = job(c, lambda n, t: 'key ctrl+s => "is kept" or ?\ndone "x" => "is kept"' if n == 1 else 'stop "no"', 'keep it'); check('.. also for words, and when they have come it is known', out.done and len(m.heard) == 1, str((out.said, m.heard[1:])))
+c, out, m, a = plan9(['type " Milk"\nkey ctrl+s => window "Keep" or ?\ndone "x" => "Milk"'], slow=99); o9 = a['key ctrl+s => window "Keep" or ?']; check('.. and no longer', out.done and o9.ended - o9.moved < .7, str((o9.moved, o9.ended, out.said, m.heard[1:])))
+
+# "or ?" in a window that needs its time: what had been named before it was asked for its name, and ? has none
+c = made.Computer(); w = c.window('Plan', 'writer'); w.add('document', 'Text', value='Tea'); w.keys['ctrl+l'] = lambda: (setattr(w, 'busy', True), c.after(.9, lambda: setattr(w, 'busy', False)))
+out, m, r = job(c, lambda n, t: 'key ctrl+l => "Milk" or window "Milk" or ?\nlook' if n == 1 else 'stop "x"', 'add milk'); check('"or ?" in a window that is at work', out.acts[0].ok, str((out.acts[0].why, m.heard[1:])))
+
+# if "words": what no control tells was read off the whole picture, 2 to 5 s on Linux. What may have come since the model was asked is only where it looks different
+class Dear(made.Computer):
+    reading = 3.0; new = []
+    def newer(s, w, was, want, told=()): s.asked_ = was; s.pass_(.1); return [T.Thing('text', x, box=(9, 9, 9, 9), read=True) for x in s.new]
+for new9, blind9, late9, does9 in (([], False, False, False), (['Keep this format?'], False, False, True), ([], True, True, True), (['Keep this format?'], False, True, True)):   # LATE: it stood there when the model was asked, and only in the picture
+    c = Dear(); c.new = new9; w = c.window('Plan', 'writer'); w.dumb = blind9; w.add('document', 'Text', value='Tea', cursor=True); late9 and w.add('text', 'Keep this format?', drawn=True); out, m, r = job(c, lambda n, t: 'type " Milk"\nif "Keep this format" key enter\ntype " Bread"\ndone "x" => "Milk"', 'add milk'); a = {x.order: x for x in out.acts}
+    check(f'if "words" in {"a window that tells nothing" if blind9 else "one that tells what is in it"}, {"they are new" if new9 else "nothing is new"}', out.done and (('key', 'enter') in c.did) == does9 and (blind9 or a['type " Bread"'].moved - a['type " Milk"'].moved < 1.5), str((out.said, c.did, [(x.order, x.moved, x.ended) for x in out.acts])))
+
 # A look before something that is not taken back is there to check it. The world tells what that is (pc_asks): it does not do it, and what was to be seen comes first
 class Careful(made.Computer):
     def refused(s, o, spot, *a):

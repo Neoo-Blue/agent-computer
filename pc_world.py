@@ -43,6 +43,7 @@ class World(Asks, Views):
     rested = True      # had it nothing to do before that?
     cut = False        # was there no time to tell all that is in it?
     eyed = {}          # window -> how many seconds it has taken to read its picture. The same for all jobs
+    showing = {}       # window -> (its title, the file that it shows, when that was looked up)
     lines = {}         # the picture of a list that does not say what it shows -> what stands in it, None as long as that is being read. For all jobs as well
     bar = None         # [the part of the window that was clicked, or that had the keyboard when a key was pressed; the part that has had it since; does a text cursor stand there?; was it a click?]
     def __init__(s, P, job=''):
@@ -222,6 +223,14 @@ class World(Asks, Views):
         except s.P.Fail: return []
         len(s.eyed) > 200 and s.eyed.clear(); s.eyed[w.id] = max(s.eyed.get(w.id, 0), time.perf_counter() - t0)   # the longest counts: of a picture that has hardly changed only the piece that is new is read
         return s.of_picture(w, lines, names)
+    def newer(s, w, was, want, told=()):
+        """What stands in those places of its picture that look different from WAS, and is not told by one of these things: TOLD. None: all of it has to be read, for too much is different, or may be read, for that takes no time."""
+        k = w.id, s.mark(w), id(was)
+        if s.newest[0] != k:
+            its = s.parts(w, was, told)
+            try: s.newest = k, None if its is None else s.of_picture(w, [q for b in its for q in s.P.words_in(s.P.look(s.raw[w.id]), b, want)], set())
+            except (s.P.Fail, s.E.Eyes): return None
+        return s.newest[1]
     def second(s, w, told, want):
         """The second look, beside everything else. Gives a function for what it has found: None as long as it is still looking."""
         import threading; r = s.raw[w.id]; got = []; names = {plain(t.name) for t in told} | {plain(t.value) for t in told}
@@ -272,6 +281,8 @@ class World(Asks, Views):
         try: im = s.P.look(r); return np.asarray(im.resize((max(1, im.width // k), max(1, im.height // k))).convert('RGB'))[:, :, ::-1]
         except (s.P.Fail, ValueError, OSError): return None
     glimpse = shot
+    LABELS = ('text', 'button', 'link', 'entry', 'tab', 'item', 'box', 'choice', 'column', 'cell')   # whose name is what stands on it
+    newest = None, None   # (which window, how it looks, compared with what), what is new in it
     @staticmethod
     def squares(a, b, level=1):
         """Which squares of 8 x 8 points look different. A cursor that blinks is a line, two points wide at most, and does not count."""
@@ -292,10 +303,14 @@ class World(Asks, Views):
         c = None if was is None or w is None else s.squares(was, s.shot(w))
         if c is None: return None
         r = s.restless(w, c.shape); return c & ~r if r is not False and r.shape == c.shape else c
-    def parts(s, w, was):
-        """The places of a window that look different from WAS, in its own points, the largest one first. None: all of it has to be read, for too much has changed or nobody can tell what, or may be read, for that takes no time."""
+    def parts(s, w, was, told=()):
+        """The places of a window that look different from WAS, in its own points, the largest one first. None: all of it has to be read, for too much has changed or nobody can tell what, or may be read, for that takes no time. Without those in which one of the things TOLD says itself what stands there."""
         c = s.news(w, was) if s.eyeing(w) > .5 else None; size = lambda b: (b[2] - b[0]) * (b[3] - b[1])
-        if c is None or c.mean() > .3 or c.shape != (int(w.box[3]) // 16, int(w.box[2]) // 16): return None   # one that hangs over the edge of the screen: its picture begins there, and not at its own edge
+        if c is None or c.shape != (int(w.box[3]) // 16, int(w.box[2]) // 16): return None   # one that hangs over the edge of the screen: its picture begins there, and not at its own edge
+        for t in told:
+            if t.read or not (t.name and t.role in s.LABELS or t.value and len(t.value) < 2000 and t.role in ('field', 'document', 'cell', 'list') and not re.match(r'\w+://', t.value)): continue   # of a long text it may tell only the beginning, and the value of a page is its address
+            x, y = t.box[0] - w.box[0], t.box[1] - w.box[1]; c[max(0, y // 16):max(0, -(-(y + t.box[3]) // 16)), max(0, x // 16):max(0, -(-(x + t.box[2]) // 16))] = False
+        if c.mean() > .3: return None
         its = s.P.gather([(l - 30, t - 12, r + 30, u + 12) for l, t, r, u in s.P.places(c, 16)]); return sorted(its, key=size, reverse=True) if sum(map(size, its)) < .3 * w.box[2] * w.box[3] else None
     def changed(s, w, was, but=None):
         """Does it look different from WAS? Without what never stands still, and without the place BUT: a button also looks different when the pointer rests on it."""
@@ -471,6 +486,17 @@ class World(Asks, Views):
     def found(s, name):
         """The files and folders of this name, which was written without saying where, wherever this job can mean it."""
         return [] if re.search(r'[\\/:*?"<>|]', name) else list({os.path.realpath(p): p for p in s.lies(name) if os.path.exists(p)}.values())
+
+    def saves(s, w, named=()):
+        """Those files of NAMED, and the one that window W shows, that have been written since this job began: {path: when, on the clock of now()}."""
+        t = w.title.strip('*\u2022\u25cf ') if w else ''; at = time.perf_counter()
+        if t and ((k := s.showing.get(w.id)) is None or k[0] != t or not k[1] and at - k[2] > 2): s.showing[w.id] = t, s.shown_file(w), at   # looked up once for each title
+        out = {}
+        for p in dict.fromkeys((*named, *(s.showing[w.id][1:2] if t else ()))):
+            try: q = os.stat(os.path.expandvars(os.path.expanduser(p)))
+            except (OSError, ValueError): continue
+            if (m := max(q.st_mtime, q.st_ctime)) > s.epoch: out[p] = time.perf_counter() - time.time() + m
+        return out
 
     # the beginning of a job, and what it is kept under
     def start(s, windows):
