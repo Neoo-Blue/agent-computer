@@ -202,6 +202,23 @@ b.w, b.has, b.offers = types.SimpleNamespace(call=breaks), False, {b.now: ['text
 ses = S.session; S.session = lambda: types.SimpleNamespace(ask=breaks); r += [tried(K.Desk)]; S.session = ses
 until(lambda: left()[0] <= n[0]); lines.pop().close(); check('hands that KWin refuses, a clipboard and a script that fail: nothing of them stays', (r, left()), ([True] * 3, n))
 
+# ---- has a program taken the mouse? KWin does not say so: a picture with the pointer and one without
+import numpy as np
+real_ = K.shot, G.pointer; shows, stirs, n = [True], [False], [0]
+def shot_(h, box, pointer=False):
+    n[0] += 1; p = np.full((48, 48, 4), 40 * n[0] % 250 if stirs[0] else 90, np.uint8)
+    if pointer and shows[0]: p[16:32, 16:26] = 255
+    return p
+def asked_(shown, moving=False): shows[0], stirs[0], K.SIGN[0] = shown, moving, -9.0; return K.loose()
+K.shot, G.pointer = shot_, lambda: (100, 100); r = [asked_(True), asked_(False), asked_(True, True), asked_(True), asked_(False, True)]; n[0] = 0; r += [K.loose(), n[0]]; K.shot, G.pointer = real_
+check('the pointer is to be seen, a program has hidden it, or everything moves there: then what was known before still holds. And it is not asked for every picture', r, [True, False, False, True, True, True, 0])
+real_ = G.now; r = []
+for s_ in (24, 1, 0, -1, None): G.now = lambda: {'sign': s_}; r.append(G.cursor())
+check('GNOME tells how large the picture of the pointer is: none, or one of a single point, is a hidden one', r, ['', 'none', 'none', '', ''])
+its_ = G.win; G.win = lambda h: types.SimpleNamespace(x=100, y=100, w=800, t=637, box=(100, 100, 800, 637)); r = []
+for in_ in ([100, 137, 800, 600], [74, 74, 852, 689], None): G.now = lambda: {'all_': {5: {'in': in_}}}; r.append(G.core(5))
+G.win, G.now = its_, real_; check('the inside of a window: without its title, not with its own shadow, and all of it where nothing is told', r, [(100, 137, 800, 600), (100, 100, 800, 637), (100, 100, 800, 637)])
+
 check('a window is put where its frame is to be seen, whichever point its program means', [S.meant_at(g, (95, 31, 210, 234), (100, 60, 200, 200)) for g in (1, 10, 9, 5)], [(95, 31), (100, 60), (105, 65), (100, 48)])
 # ---- all of it together: what pc_linux says from then on
 os.environ['XDG_DATA_HOME'] = D; os.environ['KDE_SESSION_VERSION'] = '6'; its, G.BELL[0] = S.method, None; threading.Thread(target=lambda n=len(LINES): (until(lambda: len(LINES) > n), kwin(LINES[n])), daemon=True).start(); K.take_over()

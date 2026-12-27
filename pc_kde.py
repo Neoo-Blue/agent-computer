@@ -14,7 +14,7 @@ const box = r => [r.x, r.y, r.width, r.height].map(Math.round), id = w => '' + w
 let heard = Date.now();  // pc speaks every 20 seconds at least. When it has gone nothing is said any more
 const tell = (word, ...more) => { if (Date.now() - heard < 60000) callDBus('NAME', '/pc', 'org.agentcomputer.Desk', word, ...more); };
 const kind = w => w.desktopWindow ? 1 : w.dock ? 2 : w.tooltip ? 11 : w.notification || w.criticalNotification || w.onScreenDisplay ? 14 : w.splash ? 8 : w.dropdownMenu ? 9 : w.popupMenu ? 10 : w.comboBox ? 13 : w.menu ? 6 : w.toolbar ? 5 : w.utility ? 7 : w.modal ? 4 : w.dialog ? 3 : w.popupWindow ? 9 : 0;
-const win = w => { const up = w.transientFor; return {id: id(w), pid: w.pid, title: w.caption, cls: '' + (w.resourceClass || w.resourceName), app: w.desktopFileName || null, kind: kind(w), box: box(w.frameGeometry), all: box(w.bufferGeometry), small: w.minimized, big: w.fullScreen || w.maximizeMode === 3, fixed: !w.resizeable, up: up ? id(up) : '', here: w.onAllDesktops || w.desktops.includes(workspace.currentDesktop), modal: w.modal}; };
+const win = w => { const up = w.transientFor; return {id: id(w), pid: w.pid, title: w.caption, cls: '' + (w.resourceClass || w.resourceName), app: w.desktopFileName || null, kind: kind(w), box: box(w.frameGeometry), in: box(w.clientGeometry), all: box(w.bufferGeometry), small: w.minimized, big: w.fullScreen || w.maximizeMode === 3, fixed: !w.resizeable, up: up ? id(up) : '', here: w.onAllDesktops || w.desktops.includes(workspace.currentDesktop), modal: w.modal}; };
 function act(word, which, how, n) {
     if (word === 'Look') { const f = workspace.activeWindow, s = workspace.virtualScreenSize, p = workspace.cursorPos; return {size: [s.width, s.height], screens: workspace.screens.map(o => box(o.geometry)), rooms: workspace.screens.map(o => box(workspace.clientArea(KWin.MaximizeArea, o, workspace.currentDesktop))), pointer: [Math.round(p.x), Math.round(p.y)], front: f ? id(f) : '', windows: [...workspace.stackingOrder].reverse().filter(w => !w.deleted).map(win)}; }
     const w = workspace.stackingOrder.find(x => id(x) === which); if (!w) return false;
@@ -246,13 +246,13 @@ def learn(again=False):  # which sign lies on which key: KWin gives every progra
     if S.LAY[0] == name and not again: return
     P = C.c_void_p; S.sig(G.XKB.xkb_keymap_new_from_string, P, P, C.c_char_p, C.c_int, C.c_int); G.lays(lambda c: G.XKB.xkb_keymap_new_from_string(c, m, 1, 0), LAYOUT[0]); S.LAY[0] = name
 COUNT = itertools.count(1); PICS = threading.local()
-def shot(h, box):  # a window without its shadow, or a piece of the screen
+def shot(h, box, pointer=False):  # a window without its shadow, or a piece of the screen
     from PIL import Image
     if getattr(PICS, 'b', None) is None: PICS.b = S.Bus(os.environ.get('DBUS_SESSION_BUS_ADDRESS') or f'unix:path={RUN}/bus', fds=True)
     b = PICS.b; r, w = os.pipe(); word, sig, a = ('CaptureWindow', 's', (IDS.get(h, ''),)) if h else ('CaptureArea', 'iiuu', tuple(box)); end = time.monotonic() + 8
     try:
         try:
-            b.n += 1; n = b.n; body = S.pack(sig + 'a{sv}h', (*a, {'include-decoration': ('b', True), 'include-shadow': ('b', False), 'include-cursor': ('b', False), 'native-resolution': ('b', False)}, 0))
+            b.n += 1; n = b.n; body = S.pack(sig + 'a{sv}h', (*a, {'include-decoration': ('b', True), 'include-shadow': ('b', False), 'include-cursor': ('b', pointer), 'native-resolution': ('b', False)}, 0))
             b.k.sendmsg([letter(1, n, [(1, ('o', '/org/kde/KWin/ScreenShot2')), (2, ('s', SHOTS)), (3, ('s', word)), (6, ('s', KWIN)), (9, ('u', 1))], sig + 'a{sv}h', body)], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array('i', [w]))])
         finally: os.close(w)
         while True:
@@ -265,6 +265,15 @@ def shot(h, box):  # a window without its shadow, or a piece of the screen
         return Image.frombuffer('RGBA', (d['width'], d['height']), bytes(out), 'raw', 'BGRA', d['stride'], 1)
     except (EOFError, TimeoutError): PICS.b = None; raise
     finally: os.close(r)
+SIGN = [-9.0, None, True]
+def loose():  # is the pointer to be seen, so that no program has taken the mouse? KWin does not say, but it takes pictures with the pointer and without: where both are the same there is none
+    import numpy as np
+    t = time.monotonic(); p = G.pointer()
+    if t - SIGN[0] < (1 if p == SIGN[1] else .3): return SIGN[2]
+    for _ in range(3):
+        a, b, c = (np.asarray(shot(0, (int(p[0]) - 16, int(p[1]) - 16, 48, 48), k), np.int16)[:, :, :3] for k in (False, True, False)); still = np.abs(a - c).max(2) < 12
+        if still.mean() > .5: SIGN[2] = bool((np.abs(a - b).max(2)[still] > 40).sum() > 12); break  # what moves there by itself says nothing
+    SIGN[:2] = t, p; return SIGN[2]
 def picture(h):
     s = G.win(h)
     if not s or s.small or not s.w or not s.t: return None
@@ -284,7 +293,7 @@ def ready():
     G.bell()
 def missing():
     r = G.now(True); return [*(x for x in WAS_MISSING() if x.startswith(('controls', 'programs made'))), f'KDE Plasma on Wayland, through a script in KWin: ok, {len(r["windows"])} windows']
-WORDS = 'keeper kinds fetch clear leave learn picture missing'.split()
+WORDS = 'keeper kinds fetch clear leave learn picture loose missing'.split()
 def take_over():
     global WAS_MISSING
     WAS_MISSING, method = S.missing, S.method; G.ask, G.ready, G.Bell, G.SHELL, G.shot = ask, ready, Desk, 0, shot; G.take_over()

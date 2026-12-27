@@ -40,11 +40,14 @@ class Desk {
         let a = global.stage.get_actor_at_pos(Clutter.PickMode.REACTIVE, r.x + r.width / 2, r.y + r.height / 2); while (a && !a.meta_window) a = a.get_parent();
         const all = global.get_window_actors(); return a && all.indexOf(a) >= all.indexOf(w.get_compositor_private()) ? t : 11;
     }
+    sign() {  // how wide the pointer's picture is. A program that has taken the mouse shows none, or an empty one of a single point
+        try { const all = global.backend, t = all && all.get_cursor_tracker ? all.get_cursor_tracker() : Meta.CursorTracker.get_for_display(global.display), p = t.get_sprite(); return p ? p.get_width() : 0; } catch (e) { return -1; }
+    }
     Look() {
         const here = global.workspace_manager.get_active_workspace(), all = Shell.WindowTracker.get_default(), M = Main.layoutManager, [x, y, mods] = global.get_pointer(), f = global.display.focus_window, idle = global.backend && global.backend.get_core_idle_monitor ? global.backend.get_core_idle_monitor() : Meta.IdleMonitor.get_core();
         let keys = [], used = null; try { const m = Keyboard.getInputSourceManager(), k = s => [s.type, s.id, s.index]; used = m.currentSource ? k(m.currentSource) : null; keys = Object.values(m.inputSources).map(k); } catch (e) {}
-        return JSON.stringify({made: MADE, size: [global.screen_width, global.screen_height], screens: M.monitors.map(list), rooms: M.monitors.map((m, i) => list(M.getWorkAreaForMonitor(i))), pointer: [x, y], mods, front: f ? f.get_id() : 0, over: Main.overview.visible, modal: Main.modalCount, idle: idle.get_idletime(), caps: this.seat.get_keymap().get_caps_lock_state(), used, keys,
-            windows: global.get_window_actors().map(a => a.meta_window).filter(w => w).reverse().map(w => { const up = w.get_transient_for(), app = all.get_window_app(w); return {h: w.get_id(), pid: w.get_pid(), title: w.get_title(), cls: w.get_wm_class(), app: app ? app.get_id() : null, kind: this.kind(w), box: list(w.get_frame_rect()), all: list(w.get_buffer_rect()), small: w.minimized, big: this.large(w) || w.is_fullscreen(), fixed: !w.allows_resize(), up: up ? up.get_id() : 0, here: w.located_on_workspace(here), x11: w.get_client_type ? w.get_client_type() === 1 : false, modal: w.get_window_type() === 4 || w.is_attached_dialog()}; })});
+        return JSON.stringify({made: MADE, size: [global.screen_width, global.screen_height], screens: M.monitors.map(list), rooms: M.monitors.map((m, i) => list(M.getWorkAreaForMonitor(i))), pointer: [x, y], sign: this.sign(), mods, front: f ? f.get_id() : 0, over: Main.overview.visible, modal: Main.modalCount, idle: idle.get_idletime(), caps: this.seat.get_keymap().get_caps_lock_state(), used, keys,
+            windows: global.get_window_actors().map(a => a.meta_window).filter(w => w).reverse().map(w => { const up = w.get_transient_for(), app = all.get_window_app(w); return {h: w.get_id(), pid: w.get_pid(), title: w.get_title(), cls: w.get_wm_class(), app: app ? app.get_id() : null, kind: this.kind(w), box: list(w.get_frame_rect()), in: list(w.frame_rect_to_client_rect(w.get_frame_rect())), all: list(w.get_buffer_rect()), small: w.minimized, big: this.large(w) || w.is_fullscreen(), fixed: !w.allows_resize(), up: up ? up.get_id() : 0, here: w.located_on_workspace(here), x11: w.get_client_type ? w.get_client_type() === 1 : false, modal: w.get_window_type() === 4 || w.is_attached_dialog()}; })});
     }
     Do(h, what, n) {
         if (what === 'keys') { const s = Keyboard.getInputSourceManager().inputSources[n[0]]; if (s) s.activate(true); return !!s; }
@@ -139,7 +142,9 @@ def big(h): return bool((s := win(h)) and s.big)
 def title(h): return s.title if (s := win(h)) else ''
 def owner(h): return s.owner if (s := win(h)) else 0
 def pid(h): return s.pid if (s := win(h)) else 0
-def core(h): return s.box if (s := win(h)) else None
+def core(h):  # the inside of a window, without the title that the desktop has put above it. What the program itself says is its inside may be larger than the window: with its shadow
+    if not (s := win(h)): return None
+    x, y, w, t = (now()['all_'].get(h) or {}).get('in') or s.box; a, b = max(x, s.x), max(y, s.y); return a, b, min(x + w, s.x + s.w) - a, min(y + t, s.y + s.t) - b
 def front():  # a menu has the keys while it is open, and hangs on the window that is meant
     r = now(); h = r['front']
     if r['over'] or r['modal'] > 0: return SHELL
@@ -281,7 +286,7 @@ def method():  # an input method that would turn letters into signs: the first p
     r = now(); used = r['used']; plain = next((k for k in r['keys'] if k[0] == 'xkb'), None)
     if not used or used[0] == 'xkb' or not plain: return None
     do(0, 'keys', plain[2]); return lambda: do(0, 'keys', used[2])
-def cursor(): return ''  # the desktop does not say what the pointer looks like
+def cursor(): return 'none' if now().get('sign') in (0, 1) else ''  # of what the pointer looks like the desktop tells only the size. ponytail: a program that hides it behind an empty picture of 16 points, as GLFW does through X11, is not told; for that the points of the picture would have to be read
 def handed(h): k = S.KEEPER[0]; return sum(k.taken.values()) if k else 0  # GNOME fetches it for whoever wants it
 
 # ---- pictures

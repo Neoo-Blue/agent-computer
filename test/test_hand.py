@@ -81,6 +81,12 @@ if WIN:
     p = shown([(380, 310)]); check('the drawn pointer goes in a bow, on short ways too', max(beside(q, (300, 300), (380, 310)) for q in p) >= 2 and math.dist(p[-1], (380, 310)) < .1, p[-2:])
     p = shown([(500, 300), (700, 300), (900, 300)]); check('and along a line that has been drawn as it was drawn', max(abs(y - 300) for x, y in p if x >= 500) < .5 and max(abs(y - 300) for x, y in p if x < 500) >= 4, p[-3:])
 
+else:  # where the mouse belongs to the window that the pointer is over, it has to be over the one that is to turn
+    real = H.S, H.steady, H.send, H.time.sleep, H.inside; at = [5, 5]; went_ = []
+    def sent_(e): went_.append(e); at[:] = e[1:] if e[0] != 'by' else at
+    H.S = types.SimpleNamespace(WAYLAND=True, pointer=lambda: tuple(at), win=lambda h: types.SimpleNamespace(box=(100, 100, 800, 600))); H.steady, H.send, H.time.sleep, H.inside = (lambda h: None), sent_, (lambda s: None), lambda h, x, y: 100 <= x < 900; H.turn(1, 90); H.turn(1, 90); H.S.WAYLAND = False; at[:] = 5, 5; H.turn(1, 90); H.S, H.steady, H.send, H.time.sleep, H.inside = real
+    check('on Wayland the pointer goes into the window before that is turned, once, and elsewhere it stays where it is', [e[0] == 'by' or e[1:] for e in went_] == [(500, 400), True, True, True], went_)
+
 # turning a view
 sent = []; v = V.View(None, lambda dx, dy: sent.append((dx, dy)) or [(time.perf_counter(), dx, dy)], 1000); wrong = []
 for dx, dy in [(x, y) for x in (0, 1, -7, 39, 60, -130, 188, -700, 2711, 16000) for y in (0, 3, -45, 200, -900)]:

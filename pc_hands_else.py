@@ -329,12 +329,14 @@ def let_go(*names, of=None):  # these, or everything. OF: only what is held for 
 atexit.register(lambda: DOWN and let_go())
 WENT = [0.0]  # when the mouse was last moved on
 def turn(h, dx, dy=0, secs=0):  # by so many points: looking around in a game, where the pointer itself is hidden. [(when, right, down)] of each piece
-    steady(h); f = frame(h); n = max(1, -(-max(abs(dx), abs(dy)) // max(100, min(f[2], f[3]) // 5)), round(secs / .016)); done = [0, 0]; out = []
+    steady(h); f = frame(h)
+    if getattr(S, 'WAYLAND', 0) and not inside(h, *S.pointer()): send(move(f[0] + f[2] // 2, f[1] + f[3] // 2)); time.sleep(.15)  # there the mouse belongs to the window that the pointer is over, and to no other
+    n = max(1, -(-max(abs(dx), abs(dy)) // max(100, min(f[2], f[3]) // 5)), round(secs / .016)); done = [0, 0]; out = []
     for i in range(1, n + 1):
         time.sleep(max(0, WENT[0] + max(.012, secs / n if i > 1 else 0) - time.perf_counter()))
         x, y = round(dx * i / n) - done[0], round(dy * i / n) - done[1]; done = [done[0] + x, done[1] + y]; send(('by', x, y)); WENT[0] = time.perf_counter(); out.append((WENT[0], x, y))
     return out
-def loose_pointer(): return pointer_shows()  # the pointer is to be seen: no program has taken the mouse
+def loose_pointer(): return S.loose() if hasattr(S, 'loose') else pointer_shows()  # the pointer is to be seen: no program has taken the mouse
 def wheel(h, x, y, clicks, side=False, hold=()):  # SIDE: to the left and right. HOLD: with ctrl held it makes larger and smaller
     h = front(h); go(h, x, y); here(h, x, y); k = [HELD[q] for q in hold]
     try: send(*[key(q, 0) for q in k], ('wheel', clicks if side else 0, 0 if side else clicks)); k and time.sleep(.05)

@@ -138,18 +138,28 @@ def blobs(p, colour=None, near=60, least=12, step=None):
     for i, y in enumerate(ys.tolist()):
         g = got.setdefault(root(i), [0, 0, 0, 9 ** 9, 0, 9 ** 9, 0]); n = B[i] - A[i]; g[0] += n; g[1] += n * (A[i] + B[i] - 1) / 2; g[2] += n * y; g[3] = min(g[3], A[i]); g[4] = max(g[4], B[i]); g[5] = min(g[5], y); g[6] = max(g[6], y + 1)
     return sorted(((round(g[1] / g[0] * k + k / 2), round(g[2] / g[0] * k + k / 2), (g[4] - g[3]) * k, (g[6] - g[5]) * k, g[0] * k * k) for g in got.values() if g[0] * k * k >= least), key=lambda r: -r[4])
-def moved(a, b):
-    """How far what is seen has moved from picture A to picture B: (to the right, down) in points. For finding out what a turn of the mouse does, or how far a page has scrolled."""
+def moved(a, b, loose=False):
+    """How far what is seen has moved from picture A to picture B: (to the right, down) in points. For finding out what a turn of the mouse does, or how far a page has scrolled.
+    LOOSE: what has edges and stands still in both is left out: what is held in the hand, a compass, a cross in the middle. Otherwise that fits best, and nothing seems to move. (0, 0) when the rest does not fit either."""
     import numpy as np
-    k = max(1, round(max(a.shape[:2]) / 250)); u, v = (q.reshape(*q.shape[:2], -1).mean(2, dtype=np.float32) for q in (np.asarray(p)[::k, ::k] for p in (a, b))); h, w = u.shape; soft = np.outer(np.hanning(h), np.hanning(w)).astype(np.float32); near = {(0, 0)}
+    k = max(1, round(max(a.shape[:2]) / 250)); u, v = (q.reshape(*q.shape[:2], -1).mean(2, dtype=np.float32) for q in (np.asarray(p)[::k, ::k] for p in (a, b))); h, w = u.shape; soft = np.outer(np.hanning(h), np.hanning(w)).astype(np.float32); near = {(0, 0)}; on = None
+    if loose: few = lambda m: np.lib.stride_tricks.sliding_window_view(np.pad(m.astype(np.float32), 2), (5, 5)).mean((2, 3)); e = np.abs(np.diff(u, axis=1, append=u[:, -1:])) + np.abs(np.diff(u, axis=0, append=u[-1:])) > 20; on = few(e & (np.abs(u - v) < 10)) <= .6 * few(e); soft = soft * on
     for axis in (1, 0):  # upright edges tell how far to the side, level ones how far up or down. A horizon says nothing about the side, and together they would hide what moves
         x, y = (np.fft.rfft2(np.diff(q, axis=axis, append=q[:, -1:] if axis else q[-1:]) * soft) for q in (u, v)); f = np.conj(x) * y; m = np.abs(f); c = np.fft.irfft2(f / (np.sqrt(m) + 1e-3 * np.sqrt(m.max()) + 1e-9), s=(h, w))
-        for _ in range(2): i, j = np.unravel_index(int(np.argmax(c)), c.shape); near.add((int(j - w if j > w // 2 else j), int(i - h if i > h // 2 else i))); c[max(0, i - 3):i + 4, max(0, j - 3):j + 4] = -9e9
+        for _ in range(4 if loose else 2): i, j = np.unravel_index(int(np.argmax(c)), c.shape); near.add((int(j - w if j > w // 2 else j), int(i - h if i > h // 2 else i))); c[max(0, i - 3):i + 4, max(0, j - 3):j + 4] = -9e9
     def fits(d):  # laid over each other like that, are they the same? What goes right across from edge to edge does not count
         dx, dy = d; n, m = w - abs(dx), h - abs(dy)
         if n < w // 5 or m < h // 5: return -1.0
-        p, q = (z - z.mean(1, keepdims=True) - z.mean(0, keepdims=True) + z.mean() for z in (u[max(0, -dy):max(0, -dy) + m, max(0, -dx):max(0, -dx) + n], v[max(0, dy):max(0, dy) + m, max(0, dx):max(0, dx) + n])); return float((p * q).sum() / (np.sqrt((p * p).sum() * (q * q).sum()) + 1e-6)) * (n * m / w / h) ** .1
-    dx, dy = max(near, key=fits); top = fits((dx, dy)); between = lambda l, r: 0 if l < -.9 or r < -.9 or l - 2 * top + r > -1e-9 else max(-.5, min(.5, .5 * (l - r) / (l - 2 * top + r)))  # and between two points of the rough picture
+        A, B = ((slice(max(0, -y), max(0, -y) + m), slice(max(0, -x), max(0, -x) + n)) for x, y in ((dx, dy), (-dx, -dy)))
+        if loose:
+            g = on[A] & on[B]; many = lambda z, i: (z * g).sum(i, keepdims=True) / (g.sum(i, keepdims=True) + 1e-6); p, q = ((z - many(z, 0)) * g for z in (z - many(z, 1) for z in (u[A], v[B])))
+            if (n := g.sum()) < .1 * w * h: return -1.0
+            m = 1
+        else: p, q = (z - z.mean(1, keepdims=True) - z.mean(0, keepdims=True) + z.mean() for z in (u[A], v[B]))
+        return float((p * q).sum() / (np.sqrt((p * p).sum() * (q * q).sum()) + 1e-6)) * (n * m / w / h) ** .1
+    dx, dy = max(near, key=fits); top = fits((dx, dy))
+    if loose and top < .25: return 0, 0
+    between = lambda l, r: 0 if l < -.9 or r < -.9 or l - 2 * top + r > -1e-9 else max(-.5, min(.5, .5 * (l - r) / (l - 2 * top + r)))  # and between two points of the rough picture
     return (round((dx + between(fits((dx - 1, dy)), fits((dx + 1, dy)))) * k), round((dy + between(fits((dx, dy - 1)), fits((dx, dy + 1)))) * k)) if k > 1 else (dx, dy)
 def turned(a, b, fs=(.38, .5, .62, .8)):
     """How far a view has turned to the side from picture A to picture B: (how far what was in the middle has moved to the right, in points; how well that fits, 0 to 1; how far away the picture is, in widths of it: the best of FS; {each of FS: how well it fits}).
@@ -192,7 +202,7 @@ class View:
         while (t := time.perf_counter() - t0) < .4:
             at, b = s.newest(at); m.append((at - t0, b))
             if t > .1 and len(m) > 3 and off(a, b) > 2 and max(off(m[-1][1], q[1]) for q in m[-4:-1]) < .12 * off(a, b): break  # it has come to rest
-        if dy: how = lambda b: (moved(a[0], b[0])[1] * a[1], 1.0, {})
+        if dy: how = lambda b: (moved(a[0], b[0], True)[1] * a[1], 1.0, {})
         else: how = lambda b: s.side(a, b)
         got, fit, each = how(m[-1][1]); s.stirs = off(a, m[-1][1])
         if abs(got) > 6 and fit > .3:
