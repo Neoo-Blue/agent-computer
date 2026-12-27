@@ -19,9 +19,14 @@ r = step('click', d.name, 'Applications'); t = [v['title'] for v in pc.windows()
 r = step('see', d.name, most=2600); check('the files are told as entries', 'option: ' in r and all(x + ' ' in r for x in ('alpha.txt', 'beta.txt', 'delta.txt', 'gamma.txt', 'inner box')) and 'textfield:  =' not in r and '= alpha.txt' not in r, r)
 step('click', d.name, 'alpha.txt'); step('key', d.name, 'cmd+c'); b = board(); check('one is chosen', 'colway/alpha.txt' in b, b)
 step('drag', d.name, 'beta.txt', 'inner box'); check('one is moved into a folder', (d / 'inner box/beta.txt').exists() and not (d / 'beta.txt').exists(), os.listdir(d))
-step('double', d.name, 'gamma.txt'); time.sleep(1.5); t = [v['title'] for v in pc.windows()]; check('one is opened', any('gamma' in x for x in t), t); step('close', 'gamma.txt'); time.sleep(.6)
+step('double', d.name, 'gamma.txt'); t0 = time.time(); t = []
+while not any('gamma' in x for x in t) and time.time() - t0 < 25: time.sleep(.3); t = [v['title'] for v in pc.windows()]
+check('one is opened', any('gamma' in x for x in t), t); out(f'   its window was there after {time.time() - t0:.1f} s'); step('close', 'gamma.txt'); time.sleep(.6)
 step('click', d.name, 'inner box'); t = [v['title'] for v in pc.windows()]; out('   windows now', t)
 step('open', str(m)); time.sleep(1.5); r = step('see', m.name, most=900)
+w = next(v for v in pc.windows() if v['title'] == m.name); t = time.time(); tr = E.tree(w['hwnd']); out(f'   a whole reading: {time.time() - t:.1f} s, cut {tr.cut}, {len(tr)} entries, {sum(n["role"] == "option" for n in tr)} files, long lists {len(tr.long)}')
+for e in tr.long:
+    t = time.time(); k = S.get(e, 'AXChildren') or []; v = S.get(e, 'AXVisibleChildren'); t1 = time.time(); q = S.in_sight(e, (0, 0), 2); out(f'   a long one: {len(k)} entries, says of {len(v) if v else v} that they can be seen, in sight {len(q)} after {time.time() - t1:.2f} s, box {S.box(e)}')
 step('click', m.name, 'f120.txt'); step('key', m.name, 'cmd+c'); b = board(); check('one far down in a long column is chosen', 'colmany/f120.txt' in b, b)
 step('drag', m.name, 'f131.txt', 'zbox'); check('one far down is moved', (m / 'zbox/f131.txt').exists() and not (m / 'f131.txt').exists())
 step('click', m.name, 'f003.txt'); step('key', m.name, 'cmd+c'); b = board(); check('and back at the top', 'colmany/f003.txt' in b, b)
