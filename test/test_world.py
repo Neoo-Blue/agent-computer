@@ -30,6 +30,7 @@ world(P=N(Fail=Fail, hides=None), H=H, E=N(Eyes=Fail, focused=lambda *a: None)).
 did.clear()
 H = N(front=lambda h: h, click=lambda h, x, y, *a: did.append((x, y)), carry=lambda h, a, g, b, sure=None: did.append((a, b))); w = world(P=N(Fail=Fail, ROWS=('option',), itself=lambda r, n: n, in_reach=lambda r, n, p: p, own_press=lambda *a: did.append('own_press')), H=H, E=N(Eyes=Fail, PRESSED=['']))
 w.click(T.Thing('text', 'Read more', box=(50, 50, 90, 20), ref=dict(role='statictext', name='Read more', ref_id=None)), 'click'); check('words that a program tells without a reference are clicked with the mouse', did == [(95, 60)], str(did))
+did.clear(); w.H.loose_pointer = lambda: False; w.H.is_front = lambda h: True; w.H.button = lambda which, up: (which, up); w.H.send = lambda *a: did.append(a); w.click(T.Thing('place', box=(300, 200, 1, 1)), 'click'); check('where the pointer is gone a click is the button alone: moving the mouse would turn the view', did == [(('left', 0),), (('left', 1),)], did); w.H.loose_pointer = lambda: True; did[:] = [0]
 row = lambda y: T.Thing('item', 'a.jpg', box=(100, y, 640, 22), ref=dict(role='option', name='a.jpg', ref_id='u1')); w.drag([row(100), row(122)]); check('a row is taken where its name stands', did[1:] == [((137, 111), (137, 133))], str(did))
 if sys.platform != 'win32':   # there the list of files is another one
     lies = {'a.jpg': 300, 'box': 344}; thing = lambda n, y: T.Thing('item', n, box=(100, y, 640, 22), ref=dict(role='option', name=n, ref_id=n, bounds=dict(x=100, y=y, width=640, height=22))); now = lambda n: {**n, 'bounds': {**n['bounds'], 'y': lies[n['name']]}}
@@ -240,8 +241,19 @@ check('and every address of the job is opened in it', did == [['https://a.exampl
 
 # fill for a list, as a person says it as well: nothing can be typed there, and three seconds went by until that was clear
 for bar9, want in ((True, 'typed'), (False, 'picked')):
-    w = world(P=N(Fail=Fail, a_terminal=lambda r: False, fill_=lambda *a: did.append('typed')), E=N(Eyes=Fail, inside=lambda r: []), H=N(front=lambda h: h, move=lambda *a: a, send=lambda *a: None, beam=lambda: bar9)); w.pick = lambda x, text: did.append('picked'); w.mid = lambda x: (5, 5); did.clear()
+    w = world(P=N(Fail=Fail, a_terminal=lambda r: False, fill_=lambda *a: did.append('typed')), E=N(Eyes=Fail, inside=lambda r: []), H=N(front=lambda h: h, go=lambda *a: None, beam=lambda: bar9)); w.pick = lambda x, text: did.append('picked'); w.mid = lambda x: (5, 5); did.clear()
     w.fill(T.Thing('list', 'Day', 'Choose', box=(0, 0, 80, 20), ref=dict(role='combobox', ref_id=1, name='Day')), 'Friday'); check(f'fill for {"a line with proposals writes into it" if bar9 else "a list chooses from it"}', did == [want], did)
+
+# open takes what the window for running something takes: a whole command line. Without that the model typed it into the address bar of a folder window, and a job of twelve seconds took thirty-eight
+def opens8(what, job='', programs=('rundll32', 'cmd', 'env', 'notes')):
+    did.clear(); asked8 = []; name8 = lambda t: os.path.basename(t).lower().removesuffix('.exe')
+    def opened8(a): did.append(list(a)); (name8(a[0]) in programs) or (_ for _ in ()).throw(Fail(f'no program called "{a[0]}" here. Names that come near: none'))
+    w = world(job=job, used=set(), go='', P=N(Fail=Fail, PLAYING=[False], OPENED={}, opened=opened8, clean=str.lower, SENT=[False], on_disk=lambda q: q in programs), E=N(Eyes=Fail), H=N(parts=lambda l: l.split(' ')))
+    w.want = lambda q, yes, instead, w=None: (asked8.append(q), (_ for _ in ()).throw(T.Wrong(instead)))
+    try: w.open(what); return did[1:], asked8
+    except T.Wrong as e: return str(e), asked8
+import os; got8 = opens8('rundll32.exe sysdm.cpl,EditEnvironmentVariables'); check('open takes a whole command line', got8 == ([['rundll32.exe', 'sysdm.cpl,EditEnvironmentVariables']], []), got8); got8 = opens8('Remove old things'); check('words that begin with no program are none, and nobody is asked', 'no program called "Remove old things"' in got8[0] and not got8[1], got8)
+got8 = opens8('cmd /c del C:\\Users\\x\\a.txt' if os.name == 'nt' else 'env rm /home/x/a.txt'); check('one that deletes something is asked about, as in a terminal', got8[1] and re.search('del |rm ', got8[1][0]) and 'not started' in got8[0], got8); got8 = opens8('notes'); check('and a program is just opened', got8 == ([], []), got8)
 
 import pc_asks; both9 = {n for n in vars(W.World) if callable(getattr(W.World, n)) and not n.startswith('__')} & {n for n in vars(pc_asks.Asks) if not n.startswith('__')}; check('nothing in the screen hides one of the questions', not both9, both9)
 

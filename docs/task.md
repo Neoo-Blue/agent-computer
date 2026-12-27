@@ -25,7 +25,7 @@ Two halves work at the same time.
 5. **When the screen becomes another one while the model thinks**, it is told at once and thinks anew.
 6. **The work goes on in one window.** What is typed never goes into another one that happens to lie in front, nor to where the cursor is after you have used the mouse yourself.
 7. **A program that answers slowly is looked at first**, as a person does it, and asked only for what its picture does not show. In front of a screen on which nothing happens it never waits longer than eight seconds without telling the model.
-8. **What moves by itself** (a game, a machine to watch) is too quick for single orders. There the model writes a small program that runs on every picture, 20 to 60 times a second, and makes it better while it runs. It knows colours, places, speeds and keys, and nothing else: no files, no network, no other code.
+8. **What moves by itself** (a game, a machine to watch) is too quick for single orders. There the model writes a small program that runs on every picture, 20 to 60 times a second, and makes it better while it runs. It knows colours, places, speeds and keys, and nothing else: no files, no network, no other code. Where a window has taken the mouse, so that moving it turns the view, it can turn the view, aim, and look straight ahead again as well: how far the mouse turns it, and how late that shows, is measured on the view itself, while it stands still. Who is to be seen there is told by a small net that knows people; it does not come with `pc`, and without it that word is missing. It is for games against the computer: unless the job says that it is one, you are asked first.
 9. **What was learned is what happened**: in this window, this step, that came of it. The next time the model gets to read it before it begins, also what did *not* work, and every step is checked again.
 
 No program, no website and no kind of game stands in this code by name. [A test](../test/test_names.py) looks for that.
@@ -36,9 +36,11 @@ No program, no website and no kind of game stands in this code by name. [A test]
 | [pc_orders.py](../pc_orders.py) | the small language of the orders, and how it is told to the model |
 | [pc_think.py](../pc_think.py) | the model |
 | [pc_react.py](../pc_react.py) | the small programs for what moves by itself |
+| [pc_view.py](../pc_view.py) | turning the view, aiming, seeing who is there |
 | [pc_ways.py](../pc_ways.py) | what is remembered |
 | [pc_world.py](../pc_world.py) | the real screen: eyes, hands and camera of `pc` |
 | [pc_asks.py](../pc_asks.py) | what you are asked before it is done |
+| [pc_shell.py](../pc_shell.py) | what a command does that is given in a terminal of Linux or of a Mac |
 
 ## What asks you
 
@@ -47,7 +49,7 @@ Paying, buying, deleting, sending and publishing, by the [rules](../README.md#sa
 - whatever grants a right or installs something ("Allow", "Install", "Run anyway"), also a bare "Yes" below such a question
 - a password on a website that the job does not name: it goes only to the one that was meant
 - a program or a script that is not installed here and that the job does not name
-- a command in a terminal that deletes, sends, installs or grants a right, also one that was copied from somewhere. Other commands are given without a question, as before
+- a command in a terminal that deletes, sends, installs or grants a right, also one that was copied from somewhere. Other commands are given without a question, as before. On Linux and on a Mac the line is taken apart the way the shell does it, and a word counts only where it is an order: `rm old.txt` asks, `echo rm` and `grep -r delete .` do not. What a script does is not looked into, nor a line that comes from the list of earlier ones or is finished with the tab key
 - on Linux and on a Mac also: commands in the line that the desktop puts up with alt+f2, shortcuts by what the menus of that very program call them (cmd+shift+d sends the letter in one program and is harmless in the next), and files that are programs although no ending says so
 - a page that is nothing but a question, such as a sign-in that asks whether a stranger may read what is yours
 - more words for what has been asked all along: into the trash, uninstall, order, subscribe, publish, also in German, French, Spanish, Italian and Chinese
@@ -162,41 +164,44 @@ Never seen before, one run each unless it says otherwise. What was drawn, filled
 
 ### On Linux
 
-The same exam in the programs of another desktop ([test/task_linux.py](../test/task_linux.py)), 26 December 2026: Ubuntu 22.04 with Xfce on a rented computer with four slow cores and no graphics card, where every question to the model takes a way over a second computer. Two rounds, **each of them with an empty memory**, one run each, judged by the file, the page or the clipboard. **All 28 jobs were done right in both rounds.** Without the games, which are played for a minute, a job took 13 s in the middle in the first round and 16 s in the second.
+The same exam in the programs of another desktop ([test/task_linux.py](../test/task_linux.py)), 26 and 27 December 2026: Ubuntu 22.04 with Xfce on a rented computer with four slow cores and no graphics card, where every question to the model takes a way over a second computer. Five rounds, **each of them with an empty memory**, one run each, judged by the file, the page or the clipboard. Between the rounds `pc` was mended, so they are not five tries of the same thing.
 
-| Job | first round | second round |
-|---|---:|---:|
-| a sign copied with the Character Map | 3 s | 7 s |
-| six sentences written while two windows push themselves in front | 4 s | 6 s |
-| a poem in Chinese, asked for in Chinese | 7 s | 5 s |
-| a list written and saved in Mousepad | 7 s | 6 s |
-| a value looked up in "About Xfce" and written into a file | 6 s | 6 s |
-| a picture turned and saved as another kind in Pinta | 10 s | 8 s |
-| two cards pulled into other columns | 8 s | 8 s |
-| a sum from the calculator into a text file | 11 s | 8 s |
-| two facts found in a long report and compared | 11 s | 10 s |
-| three files moved into a new folder | 11 s | 28 s (1) |
-| two people entered into a form on an unknown page, with an advertisement in between | 13 s | 11 s |
-| three decisions found in a text and written into another | 30 s (1) | 11 s |
-| two things set in the file manager | 12 s | 28 s (1) |
-| a colour changed in an Inkscape drawing, exported as a picture | 13 s | 16 s |
-| something bought, up to the question before paying | 13 s | 14 s |
-| a word replaced throughout a text | 15 s | 19 s |
-| a table with sums in LibreOffice Calc | 15 s | 26 s |
-| a photograph made smaller in GIMP | 20 s | 16 s |
-| somebody looked up in a list of 300, the number entered at the end of the page | 17 s | 17 s |
-| two shapes drawn and saved in Pinta | 17 s | 26 s |
-| a tone made in Audacity and exported | 17 s | 18 s |
-| a page in LibreOffice Writer with a title, a sentence and a list | 18 s | 21 s |
-| a folder packed with Xarchiver | 47 s | 18 s |
-| a program written, saved and run in Geany | 18 s | 30 s |
-| three slides in LibreOffice Impress | 28 s | 26 s |
-| an unknown game: things are caught | 77 s | 132 s (2) |
-| an unknown game: things are jumped over | 75 s | 77 s |
-| an unknown game: things are clicked | 69 s | 68 s |
+**28 of 28 were right in each of the first three rounds, 27 of 28 in each of the last two.** What was wrong both times is the archive, and there a doubt remains about the first three rounds as well (3). Without the games, which are played for a minute, a job took 13, 16, 12, 12 and 12 s in the middle. The whole round took 591, 665, 647, 684 and 557 s.
+
+| Job | 1 | 2 | 3 | 4 | 5 |
+|---|---:|---:|---:|---:|---:|
+| a sign copied with the Character Map | 3 s | 7 s | 6 s | 4 s | 3 s |
+| six sentences written while two windows push themselves in front | 4 s | 6 s | 5 s | 5 s | 4 s |
+| a poem in Chinese, asked for in Chinese | 7 s | 5 s | 5 s | 5 s | 5 s |
+| a list written and saved in Mousepad | 7 s | 6 s | 6 s | 6 s | 5 s |
+| a value looked up in "About Xfce" and written into a file | 6 s | 6 s | 7 s | 13 s | 14 s |
+| a picture turned and saved as another kind in Pinta | 10 s | 8 s | 11 s | 9 s | 12 s |
+| two cards pulled into other columns | 8 s | 8 s | 9 s | 8 s | 10 s |
+| a sum from the calculator into a text file | 11 s | 8 s | 9 s | 9 s | 7 s |
+| two facts found in a long report and compared | 11 s | 10 s | 12 s | 9 s | 10 s |
+| two people entered into a form on an unknown page, with an advertisement in between | 13 s | 11 s | 9 s | 10 s | 10 s |
+| three files moved into a new folder | 11 s | 28 s (1) | 10 s | 12 s | 10 s |
+| something bought, up to the question before paying | 13 s | 14 s | 13 s | 11 s | 13 s |
+| a colour changed in an Inkscape drawing, exported as a picture | 13 s | 16 s | 12 s | 13 s | 22 s |
+| three decisions found in a text and written into another | 30 s (1) | 11 s | 10 s | 8 s | 10 s |
+| two things set in the file manager | 12 s | 28 s (1) | 11 s | 12 s | 10 s |
+| a photograph made smaller in GIMP | 20 s | 16 s | 13 s | 14 s | 17 s |
+| somebody looked up in a list of 300, the number entered at the end of the page | 17 s | 17 s | 18 s | 19 s | 19 s |
+| a tone made in Audacity and exported | 17 s | 18 s | 17 s | 18 s | 17 s |
+| a program written, saved and run in Geany | 18 s | 30 s | 12 s | 22 s | 12 s |
+| a page in LibreOffice Writer with a title, a sentence and a list | 18 s | 21 s | 24 s | 19 s | 21 s |
+| a table with sums in LibreOffice Calc | 15 s | 26 s | 19 s | 26 s | 16 s |
+| a word replaced throughout a text | 15 s | 19 s | 26 s | 26 s | 27 s |
+| two shapes drawn and saved in Pinta | 17 s | 26 s | 25 s | 21 s | 18 s |
+| three slides in LibreOffice Impress | 28 s | 26 s | 36 s | 27 s | 30 s |
+| a folder packed with Xarchiver | 47 s | 18 s | 105 s (3) | wrong, 140 s (3) | wrong, 18 s (3) |
+| an unknown game: things are clicked | 69 s | 68 s | 72 s | 71 s | 70 s |
+| an unknown game: things are jumped over | 75 s | 77 s | 75 s | 76 s | 77 s |
+| an unknown game: things are caught | 77 s | 132 s (2) | 72 s | 73 s | 71 s |
 
 (1) Some 20 s of it were lost because `pc` did not see that something had opened: a text that the desktop dropped on the way, the entry "File Manager", which only hands over to a program that runs already, and that program's own settings. All three are mended, with a test each: the entry takes 0.5 s now, the settings 1.1 s.
-(2) It tried the keys of the game one after the other, left and right again, found everything where it had been, and needed 66 s until it knew which of them moved it. In the first round that took 8 s.
+(2) It tried the keys of the game one after the other, left and right again, found everything where it had been, and needed 66 s until it knew which of them moved it. In the first round that took 8 s. Since then it is told what goes where the keys point.
+(3) In Xarchiver the return key adds the folder that is shown, although the path of another one stands in the field. Other programs go to that folder instead. So everything that lay there was packed. In both rounds the model saw it and wanted to take out what was too much, but deleting is asked about, and nobody was there to answer. In the first four rounds the check only looked whether the three files were in the archive, and called the fourth one right. For the first three nobody can tell any more whether anything else was in it. The check is exact now. Six more runs of this job alone: five right, one wrong in the same way.
 
 ### Games that nobody has explained, on Linux
 
@@ -268,19 +273,19 @@ Eight games, each played twice in a row on the same computer and from the same s
 
 ### Its hands and eyes on Linux and on a Mac, without the model
 
-What every job stands on ([test/task_play.py](../test/task_play.py)): twenty small jobs written by hand, in a window with one control of every kind and in the text editor of the system. A box is ticked, an entry is chosen from a menu inside a menu, something is dragged, a button out of sight is brought into sight, an explanation is read under the pointer, a new text is saved under a whole path, another one is opened by its path, changed and saved under a new name over the one that is proposed. 26 December 2026, on rented computers at GitHub.
+What every job stands on ([test/task_play.py](../test/task_play.py)): twenty small jobs written by hand, in a window with one control of every kind and in the text editor of the system. A box is ticked, an entry is chosen from a menu inside a menu, something is dragged, a button out of sight is brought into sight, an explanation is read under the pointer, a new text is saved under a whole path, another one is opened by its path, changed and saved under a new name over the one that is proposed. 27 December 2026, on rented computers at GitHub.
 
 | System | right | in the middle | the longest |
 |---|---:|---:|---:|
-| GNOME 50 (Ubuntu 26.04) | 20 of 20 | 0.8 s | 4.2 s |
-| GNOME 46 (Ubuntu 24.04) | 20 of 20 | 0.7 s | 4.7 s |
-| GNOME 42 (Ubuntu 22.04) | 20 of 20 | 0.8 s | 5.1 s |
-| KDE Plasma 6.6 | 20 of 20 | 0.6 s | 2.8 s |
-| macOS 26 | 20 of 20 | 1.2 s | 12.1 s |
-| macOS 15 | 20 of 20 | 1.2 s | 9.6 s |
-| macOS 15, Intel | 20 of 20 | 2.5 s | 15.0 s |
+| GNOME 50 (Ubuntu 26.04) | 20 of 20 | 0.8 s | 5.2 s |
+| GNOME 46 (Ubuntu 24.04) | 20 of 20 | 0.8 s | 4.9 s |
+| GNOME 42 (Ubuntu 22.04) | 20 of 20 | 0.7 s | 5.0 s |
+| KDE Plasma 6.6 | 20 of 20 | 0.6 s | 2.7 s |
+| macOS 26 | 20 of 20 | 1.1 s | 8.4 s |
+| macOS 15 | 20 of 20 | 1.2 s | 9.9 s |
+| macOS 15, Intel | 20 of 20 | 2.1 s | 15.6 s |
 
-The longest is always the text that is opened, changed and saved under a new name: six movements, two windows for files. **No whole job with the model has run on GNOME, on KDE or on a Mac yet**: no sign-in goes to a rented computer of somebody else.
+The longest is nearly always the text that is opened, changed and saved under a new name: six movements, two windows for files. On GNOME 50 it was the new text that is saved under a whole path. **No whole job with the model has run on GNOME, on KDE or on a Mac yet**: no sign-in goes to a rented computer of somebody else.
 
 <!-- /measured -->
 
@@ -299,5 +304,6 @@ The last line is the same for both: seconds, and what a [watch](../test/task_wat
 ## What it cannot do yet
 
 - Whole jobs have run on Windows and on Linux with Xfce (X11). On GNOME, on KDE and on a Mac only its hands and eyes were tried, without the model.
-- Games that need more than colours, places and speeds: a view in three dimensions, long planning, a world to run and jump through.
+- Play well in a view of three dimensions. It joins, buys, turns, aims and hits since it can turn the view and see who is there, but it does not know its way about: in a shooter, alone against five computer players, from one sentence, three games of three to four minutes brought 2 hits and 7 falls, 1 and 6, 1 and 6. Before it had these words it did not hit anybody there.
+- Games that need long planning, or a world to run and jump through.
 - It needs Claude Code on the computer, signed in.

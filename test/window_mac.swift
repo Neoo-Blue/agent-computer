@@ -1,6 +1,6 @@
 // The window of test/basics.py on a Mac: swiftc window_mac.swift -o window && ./window STATE.json. It writes down how it stands whenever something has changed.
 import AppKit
-let out = CommandLine.arguments[1]; var log: [String] = [], pts = 0, box = ""
+let out = CommandLine.arguments[1]; var log: [String] = [], pts = 0, box = "", way = "", came = ""  // came: the way of the pointer from the end of one line to the beginning of the next
 func words(_ e: NSEvent) -> String {  // cmd stands for what ctrl is elsewhere: pc presses the one when it is asked for the other
     let f = e.modifierFlags; var n = (e.charactersIgnoringModifiers ?? "").uppercased(); if let k = [96: "F5", 97: "F6", 36: "Return", 53: "Escape"][Int(e.keyCode)] { n = k }
     return (["key " + n] + (f.contains(.shift) ? ["Shift"] : []) + (f.contains(.command) ? ["Control"] : [])).joined(separator: ", ")
@@ -15,9 +15,11 @@ class Canvas: NSView {
     override var isFlipped: Bool { true }
     override func draw(_ r: NSRect) { NSColor.white.setFill(); bounds.fill() }  // not r: it may be larger than the view, and then all the others lie under the paint
     func at(_ e: NSEvent) -> String { let p = convert(e.locationInWindow, from: nil); return "\(Int(p.x)),\(Int(p.y))" }
-    override func mouseDown(with e: NSEvent) { pts = 0; box = at(e) }
+    override func updateTrackingAreas() { super.updateTrackingAreas(); trackingAreas.forEach(removeTrackingArea); addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseMoved, .activeAlways], owner: self)) }
+    override func mouseMoved(with e: NSEvent) { way += at(e) + " " }
+    override func mouseDown(with e: NSEvent) { pts = 0; box = at(e); came = way; way = "" }
     override func mouseDragged(with e: NSEvent) { pts += 1 }
-    override func mouseUp(with e: NSEvent) { box += " " + at(e); log.append("line \(pts)") }
+    override func mouseUp(with e: NSEvent) { box += " " + at(e); way = at(e) + " "; log.append("line \(pts)") }
     override func scrollWheel(with e: NSEvent) { if e.scrollingDeltaY != 0 { log.append("wheel \(e.scrollingDeltaY > 0 ? 120 : -120)") } }
 }
 class Card: NSTextField, NSDraggingSource {
@@ -83,7 +85,7 @@ var was = Data()
 Timer.scheduledTimer(withTimeInterval: 0.06, repeats: true) { _ in
     let f = w.frame, o = field.contentView.bounds.origin, m = long.selectedRange(), n = tree.selectedRow >= 0 ? (tree.item(atRow: tree.selectedRow) as? Node)?.name ?? "" : ""
     let now: [String: Any] = ["check": check.state == .on, "small": small.state == .on, "large": large.state == .on, "combo": combo.titleOfSelectedItem ?? "", "num": Int(num.stringValue) ?? -1, "track": Int(track.doubleValue.rounded()), "date": iso.string(from: day.dateValue), "name": name.currentEditor()?.string ?? name.stringValue, "long": long.string, "list": list.selectedRowIndexes.map { boss.colours[$0] }, "node": n, "rome": tree.isItemExpanded(boss.italy),
-        "tab": tabs.indexOfTabViewItem(tabs.selectedTabViewItem!), "log": Array(log.suffix(200)), "box": box, "sx": Int(o.x), "sy": Int(o.y), "state": w.isMiniaturized ? "Minimized" : w.isZoomed ? "Maximized" : "Normal", "at": [Int(f.minX), Int(top - f.maxY), Int(f.width), Int(f.height)], "mark": (long.string as NSString).substring(with: m)]
+        "tab": tabs.indexOfTabViewItem(tabs.selectedTabViewItem!), "log": Array(log.suffix(200)), "box": box, "came": came, "sx": Int(o.x), "sy": Int(o.y), "state": w.isMiniaturized ? "Minimized" : w.isZoomed ? "Maximized" : "Normal", "at": [Int(f.minX), Int(top - f.maxY), Int(f.width), Int(f.height)], "mark": (long.string as NSString).substring(with: m)]
     if let d = try? JSONSerialization.data(withJSONObject: now, options: .sortedKeys), d != was { was = d; try? d.write(to: URL(fileURLWithPath: out), options: .atomic) }
 }
 w.makeKeyAndOrderFront(nil); app.activate(ignoringOtherApps: true); app.run()
