@@ -1,0 +1,67 @@
+{
+ "sequences": {
+  "to-png-picture": {
+   "id": "30bdcc102f4f7405",
+   "about": "where to find PNG picture: File > Save as",
+   "needs": [],
+   "steps": [
+    [
+     "click",
+     "*",
+     "File"
+    ],
+    [
+     "click",
+     "*",
+     "Save as"
+    ],
+    [
+     "click",
+     "*",
+     "PNG picture"
+    ]
+   ],
+   "roles": [
+    "menuitem",
+    "menuitem",
+    "menuitem"
+   ],
+   "lang": "en",
+   "people": 1,
+   "worked": 0,
+   "failed": 0
+  },
+  "to-jpeg-picture": {
+   "id": "a05de66fc168fbd6",
+   "about": "where to find JPEG picture: File > Save as",
+   "needs": [],
+   "steps": [
+    [
+     "click",
+     "*",
+     "File"
+    ],
+    [
+     "click",
+     "*",
+     "Save as"
+    ],
+    [
+     "click",
+     "*",
+     "JPEG picture"
+    ]
+   ],
+   "roles": [
+    "menuitem",
+    "menuitem",
+    "menuitem"
+   ],
+   "lang": "en",
+   "people": 1,
+   "worked": 0,
+   "failed": 0
+  }
+ },
+ "controls": []
+}

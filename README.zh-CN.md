@@ -65,7 +65,7 @@ curl -fsSL https://github.com/Neoo-Blue/agent-computer/releases/latest/download/
 
 ## 更多动图
 
-除了赛车，每段动图里都是一个全新的 agent：从没做过这件事，也没有人事先替它排好步骤。除了那句要求，它们[还被告知了什么](docs/measured.md#the-films)，都写在实测页里。点击动图可以看大图。
+除了赛车和射击游戏，每段动图里都是一个全新的 agent：从没做过这件事，也没有人事先替它排好步骤。除了那句要求，它们[还被告知了什么](docs/measured.md#the-films)，都写在实测页里。点击动图可以看大图。
 
 ![一个写实的海绵角色在打开的 Blender 窗口里成形，从第一个形状到最后的肖像](docs/pori.gif)
 
@@ -81,12 +81,12 @@ curl -fsSL https://github.com/Neoo-Blue/agent-computer/releases/latest/download/
 
 <p align="center">
   <img src="docs/blocks.gif" height="176" alt="agent 自己写的程序在玩俄罗斯方块">
-  <img src="docs/shooter.gif" height="176" alt="在 DOOM 第一关里行走和射击">
+  <img src="docs/counter-strike.gif" height="176" alt="agent 自己写的程序在 Counter-Strike: Source 里对付五个电脑玩家">
   <img src="docs/race.gif" height="176" alt="赛车游戏里，车保持在路上并超车">
 </p>
 
 - **“帮我玩俄罗斯方块，消的行越多越好。”** 它花八分钟自己写出一个玩俄罗斯方块的程序。正式的第一局打到 29 级输了；它改进程序后，下一局打到 77 级、消了 771 行时被叫停。
-- **“在浏览器里玩 DOOM……在第一关里尽量走远。”** agent 负责下命令，走路和瞄准靠 `pc` 自带的程序。第一次调用后 31 秒角色就走起来了。接下来六分钟走到第二道大门，至少有五个士兵倒下，它自己死了两次。
+- **“让我看看你打 Counter-Strike: Source 打得怎么样。”** 在同一台电脑上开一个不对外的服务器，一个人对游戏自带的五个电脑玩家，难度“困难”：五分钟 6 杀 8 死，一个回合也没赢。打的是 agent 用半小时自己写的程序：一个能在画面里认人的小模型告诉它人在哪里，游戏自带的地图告诉它怎么走，看和动手靠 `pc`。这个程序不属于 `pc`，也不是用来跟真人对打的。
 - **一个赛车游戏。** 这段里没有 agent：`pc` 自带的驾驶程序自己从画面里认出道路和空着的车道。用一行命令启动后，它跑一圈用了 3 分 42 秒。此前一小时，一个全新的 agent 用这个程序较早的版本，应要求跑了一圈，用了 4 分 17 秒。
 
 ## 为什么模型用它能走得更远
