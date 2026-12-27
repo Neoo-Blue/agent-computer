@@ -13,7 +13,8 @@ import pc_orders as O, pc_react as R, pc_ways as W
 
 LEAST = 1.0      # so long nothing at all may happen after an order before it counts as gone wrong
 MOST = 45.0      # and so long it may take at the very most while its program is still at work
-STILL = 8.0      # in front of a screen on which nothing happens nobody waits longer than that, whatever the model has written: it is told so, and may wait on. Each time it does the patience is three times as long
+CALM = 4.0       # in front of a screen on which nothing happens nobody waits longer than that, whatever the model has written: it is told so, and may wait on. Each time it does the patience is three times as long. That costs no time when it was only late: it is looked out for while the model thinks (other)
+STILL = 8.0      # so long a program may be at work of which nothing is to be seen
 SILENT = 40.0    # but a command that is at work in a terminal may say nothing for so long,
 IDLE = 15.0      # and for so long when it has done nothing at all meanwhile: it may wait for something that never comes. Each time it is to go on these are three times as long as well
 STUCK = 6        # so often in a row a step may go wrong before the job is given up
@@ -485,10 +486,10 @@ class Task:
         if do == 'wait':
             s.glance(); s.before = s.was(o); secs = max(o.amount, 2.5 * LEAST)
             if o.open and not s.musts(o):   # wait 5 => ?: until anything is different
-                end = s.w.now() + min(secs, STILL)
+                end = s.w.now() + min(secs, CALM)
                 while s.w.now() < end and [w.id for w in s.windows] == s.before['windows'] and not s.w.changed(s.front, s.before['look']) and not s.just_saved(): s.w.nap(.05); s.surprises(); s.glance()
                 s.w.settle(s.front, .6); return s.moved_on(o, s.before)
-            still = min(secs, max(STILL * 3 ** min(s.vain, 4), 30 if any(id is None and s.w.now() - at < 30 for id, at in s.opened.values()) else 0))   # a program that was started and has not come up yet shows nothing for longer. VAIN: so often it has seen the still screen by now, and waits on all the same
+            still = min(secs, max(CALM * 3 ** min(s.vain, 4), 30 if any(id is None and s.w.now() - at < 30 for id, at in s.opened.values()) else 0))   # a program that was started and has not come up yet shows nothing for longer. VAIN: so often it has seen the still screen by now, and waits on all the same
             try: s.see(o, s.before, still, o.amount)
             except Wrong as e:
                 how = getattr(e, 'how', ''); s.looked[o.line] += how == 'other'
@@ -623,12 +624,16 @@ class Task:
     def musts(o):
         """What has to be there after an order: what was announced, and a box that was to be ticked or not has to be so."""
         return [m for m in o.must if m.kind != 'open'] + ([O.Must(o.text, on=o.on)] if o.do == 'set' else [O.Must('on', on=o.to)] if o.to else [])
+    def goes_on(s):
+        """Has the next order been written already, and does it find its way by itself? Then nobody looks at what came of this one, and it is enough that the window has come to rest for a moment. An order for a place in the picture needs the picture that was meant."""
+        if not s.queue and s.mind.more: s.wait(0)
+        o = s.queue[0] if s.queue else None; return o is not None and o.do not in (*ENDS, 'look', 'read', 'react') and not any(q.at for t in (o.on, *o.points) if t for q in t.all)
     def see(s, o, was, least=LEAST, most=0):
         """Until everything is there that was announced, or it is clear that it does not come. LEAST: so long nothing at all may happen. MOST: so long it may take at least while its program is at work."""
         t0 = s.w.now(); must = left = s.musts(o); quiet = s.quiet(); told = read = peek = back = glance = -9; called = set(); ran = None, 0; did = None, 0; most = max(MOST, least + 5, most); first, new = s.w.sight(s.front) if o.do == 'wait' and s.front else None, 0   # NEW: since then most of the window is another picture than when the waiting began. TOLD, READ: when the window was asked last, and when its picture was read. BACK: the same of the one behind it
         page = plain(o.text) if o.do == 'open' and '://' in o.text else s.paged() if o.do == 'wait' else ''; came = lambda: page and s.opened.get(page, (None,))[0]   # the window in which an address was opened by this order or right before it
         mine = lambda w, m: (not s.front or w.program != s.front.program) if o.do == 'done' else w.id not in s.old or came() in ('', None, w.id) if o.do in ('wait', 'open') else not alike(m.text, was['titles'].get(w.id)) or s.home and w.id in (s.home.id, s.home.owner)   # one that was called that before the order is the person's. And for done none of the same program, for what lies in front of it may be a question
-        if o.open and not must: s.w.settle(s.front, .2 if o.do == 'hold' else .6); s.queue or s.mind.busy or s.mind.more or s.look()   # what a key does shows while it is down. And when it goes on at once nobody needs to read it all
+        if o.open and not must: s.w.settle(s.front, .2 if o.do == 'hold' else .6, s.goes_on); s.queue or s.mind.busy or s.mind.more or s.look()   # what a key does shows while it is down. And when it goes on at once nobody needs to read it all
         while must:
             still = quiet(); now = s.w.now(); gone, since = now - t0, quiet.news; pause = max(.25, min(gone / 4, gone / 20 + 3 * s.w.cost.get(s.front and s.front.id, 0)))   # SINCE then there was nothing new: what was read later than that need not be read again. PAUSE: to tell all that is in it is work for a program, and the longer it takes already the less a moment counts
             sought = [f'{m.text} {m.on.name if m.on else ""}' for m in s.each(left) if m.kind in ('words', 'value')]
@@ -865,10 +870,10 @@ class Task:
         s.second = None; s.things += got or []; s.number(s.things, s.front)
         if s.stands(('window', 'file', 'words', 'value', 'on', 'off')): s.after_all(); return True
         return False
-    def may_come(s, o): return bool(s.acts and s.acts[-1].moved and s.before) and all(m.kind not in ('change', 'stir', 'open') for m in o.must)   # can what this order has announced be recognized later as well?
+    def may_come(s, o): return bool(s.acts and (s.acts[-1].moved or o.do == 'wait') and s.before) and all(m.kind not in ('change', 'stir', 'open') for m in o.must)   # can what this order has announced be recognized later as well?
     def stands(s, kinds):
-        """Is that there by now which the last order had announced, and is it of these kinds?"""
-        try: return s.miss and all(m.kind in kinds and not (m.no and m.kind == 'words') and s.holds(m, s.miss[1]) for m in s.musts(s.miss[0]))
+        """Is that there by now which the last order had announced, and is it of these kinds? Words that were to go have gone when their program does not tell them any more. Of what was only painted nobody knows that without reading all of the picture."""
+        try: return s.miss and all(m.kind in kinds and (not (m.no and m.kind == 'words') or s.knew(m.text)) and s.holds(m, s.miss[1]) for m in s.musts(s.miss[0]))
         except Wrong: return False   # what was meant by its number may be another thing by now: that is told like all the rest, and is no reason to end the job
     def other(s):
         """The model is still thinking about a screen that is another one by now: another window has come, or most of what is in it (a page that has loaded). Then it is told at once, three times at most."""
@@ -888,7 +893,7 @@ class Task:
         miss, look = s.miss, s.second; s.talk('The screen has changed since.'); s.miss, s.second = miss, look; s.asked = s.w.now(), times + 1, s.front and s.front.id, s.itself()
     def after_all(s):
         """What was announced has come, while the model still thinks about why it was not there: a page that needs two seconds, a file that is long. Then nothing has to be put right, and what was on hold goes on."""
-        (o, was), a = s.miss, s.acts[-1]; s.mind.cut(); s.miss = s.second = s.asked = None; a.ok, a.why = True, ''; s.moved_on(o, was); s.good[-1:] = [g for g in s.good[-1:] if g.split(' =>')[0] != s.shown(o).split(' =>')[0]]; s.learned(o); s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}   (it has come after all)'); s.went.append(f'({s.shown(o)}: that has come after all, only later.{" What was on hold was carried out." if s.follows else ""})')
+        (o, was), a = s.miss, s.acts[-1]; s.mind.cut(); s.miss = s.second = s.asked = None; s.vain = 0; a.ok, a.why = True, ''; s.moved_on(o, was); s.good[-1:] = [g for g in s.good[-1:] if g.split(' =>')[0] != s.shown(o).split(' =>')[0]]; s.learned(o); s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}   (it has come after all)'); s.went.append(f'({s.shown(o)}: that has come after all, only later.{" What was on hold was carried out." if s.follows else ""})')
         while (x := s.mind.next(0)) is not None:
             if x[0] == 'stop': raise Stop(x[1])
         if s.follows: s.queue.extend(s.held); s.held = []

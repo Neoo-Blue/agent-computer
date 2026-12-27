@@ -363,9 +363,11 @@ class World(Asks, Views):
         """How long it has been at work without a pause."""
         r = s.raw.get(w.id) if w else None
         return 0 if not r else 99 if s.H.hung(r['hwnd']) or s.patience(r) else 0 if s.load.get(r['id'], 0) < .35 else time.perf_counter() - s.work.get(r['id'], time.perf_counter())
-    def settle(s, w, secs):
+    def settle(s, w, secs, sooner=None):
+        """Until it has come to rest. SOONER: is a tenth of a second of that enough?"""
         end = time.perf_counter() + 1.5 * secs; n = s.mark(w); since = time.perf_counter(); s.saw(w)
-        while time.perf_counter() - since < secs * .4 and time.perf_counter() < end:
+        while (still := time.perf_counter() - since) < secs * .4 and time.perf_counter() < end:
+            if still > .1 and sooner and sooner(): return
             s.nap(.03); m = s.mark(w); s.saw(w)
             if m != n or not s.settled(w): n, since = m, time.perf_counter()
     def saw(s, w):

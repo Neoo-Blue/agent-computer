@@ -53,6 +53,19 @@ check('on Linux a picture is read as before after one line has been read', one9[
 seen9 = []; kept9 = M.words; M.words = lambda im, *a: seen9.append(im.convert('L').getextrema()) or []; M.warmed(); M.words = kept9; check('the reader is made ready with a picture on which something is written', seen9 and seen9[0][0] < 100 and seen9[0][1] > 200, seen9)
 
 WORDS = ['Options', 'Continue', 'New folder', 'Level 12', 'Health 85', 'Save as', 'Press any key', 'Directory:', 'Commit message', 'Cancel', 'Apply', 'Browse']
+# A window that has closed never answers the question whether it is alive. Whoever has closed a dialog waited three tenths of a second for that, each time
+gone7, asked7 = [9.0], []; clock7 = types.SimpleNamespace(monotonic=lambda: now7[0]); now7 = [0.0]
+class Event7:
+    def __init__(s): s.at = 9.0
+    def set(s): s.at = now7[0]
+    def is_set(s): return now7[0] >= s.at
+    def wait(s, secs): now7[0] = min(now7[0] + max(secs, 0), max(s.at, now7[0])); return s.is_set()
+fun7 = [n for n in ast.parse(pathlib.Path(M.__file__).with_name('pc_linux.py').read_text('utf-8')).body if isinstance(n, ast.FunctionDef) and n.name == 'answers']
+ns7 = dict(PONG={}, ASKED=[0], atom=str, pings=lambda h: True, bell=lambda: None, there=lambda h: now7[0] < gone7[0], time=clock7, threading=types.SimpleNamespace(Event=Event7)); exec(compile(ast.Module(fun7, []), 'pc_linux', 'exec'), ns7)
+def asks7(gone, after):
+    now7[0], gone7[0] = 0.0, gone; ns7['tell'] = lambda *a, **k: [setattr(e, 'at', after) for e in ns7['PONG'].values()]; r = ns7['answers'](5, .3); return r, round(now7[0], 2), len(ns7['PONG'])
+got7 = asks7(0.05, 9.0), asks7(9.0, 0.1), asks7(9.0, 9.0), asks7(9.0, 0.0); check('a window that closes while it is asked is not waited for any longer, one that is only slow is', got7[0][0] is False and got7[0][1] < .1 and got7[1:] == ((True, .1, 0), (False, .3, 0), (True, 0.0, 0)), str(got7))
+
 def page(size, back=(240, 240, 240), ink=(20, 20, 20)):  # two columns of words, the last ones beside a white field with a frame
     f = pc_look.letters(size) if sys.platform != 'win32' else ImageFont.truetype('segoeui.ttf', size); im = Image.new('RGB', (size * 34, size * 16), back); d = ImageDraw.Draw(im)
     for i, t in enumerate(WORDS): x, y = 12 + i % 2 * size * 17, 10 + i // 2 * round(size * 2.5); d.text((x, y), t, fill=ink, font=f); w = d.textlength(t, font=f); d.rectangle((x + w + 3, y - 1, x + w + size * 5, y + size * 1.5), fill=(255, 255, 255), outline=(120, 120, 120))

@@ -230,10 +230,14 @@ DPI = density()
 PONG = {}; ASKED = [0]
 def pings(h): return atom('_NET_WM_PING') in (prop(h, 'WM_PROTOCOLS', 32) or [])
 DOUBLE = .4  # two presses within this time are a double click
-def answers(h, secs):  # True, False, or None when this program does not know the question
+def answers(h, secs):  # True, False, or None when this program does not know the question. A window that closes now will never answer: nobody waits for that
     if not h or not pings(h): return None if there(h) else False
-    b = bell(); ASKED[0] += 1; n = ASKED[0] & 0xffff | 0x70630000; e = PONG[n] = threading.Event()
-    try: tell(h, 'WM_PROTOCOLS', atom('_NET_WM_PING'), n, h, to=h); return e.wait(secs)
+    b = bell(); ASKED[0] += 1; n = ASKED[0] & 0xffff | 0x70630000; e = PONG[n] = threading.Event(); end = time.monotonic() + secs
+    try:
+        tell(h, 'WM_PROTOCOLS', atom('_NET_WM_PING'), n, h, to=h)
+        while not e.wait(max(0, min(.02, end - time.monotonic()))):
+            if time.monotonic() >= end or not there(h): return e.is_set()
+        return True
     finally: PONG.pop(n, None)
 
 # ---- the bell: X tells by itself when a window appears, moves, goes, comes to the front or changes its name

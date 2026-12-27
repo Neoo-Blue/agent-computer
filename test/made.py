@@ -58,7 +58,9 @@ class Computer:
     def running(s, w): r = getattr(s.pane(w), 'runs', False); return r() if callable(r) else r   # a command that is still at work in a terminal, and how much it has done so far
     def barred(s, w): return getattr(s.pane(w), 'barred', False)   # a question has switched it off
     def labours(s, w): return 0 if s.settled(w) else 99
-    def settle(s, w, secs): s.pass_(secs)
+    def settle(s, w, secs, sooner=None):
+        end = s.t + secs; s.pass_(min(secs, .1))
+        while s.t < end - .001 and not (sooner and sooner()): s.pass_(min(.05, end - s.t))
     def spoken(s, w, x, y): return x, y
     def complete(s, things):   # LATE: what is read off its place on the screen, for nobody tells it
         for t in things: t.value = t.value or getattr(t.ref, 'late', None)
