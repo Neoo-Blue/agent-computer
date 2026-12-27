@@ -364,6 +364,31 @@ def things(ats, pics, pressed):
         b = [r for r in blobs(one, c, 34, least=6, step=1) if r[2] > 2 and r[3] > 2]
         if b and (part > .006 or all(max(abs(x - y) for x, y in zip(c, o['colour'])) > 36 for o in out)): out.append(dict(colour=c, many=len(b), at=b[0][:2], size=(int(np.median([r[2] for r in b])), int(np.median([r[3] for r in b]))), pace=0.0, follows=0.0, part=part))
     return out
+def obeys(ats, pics, pressed):
+    """The one thing that goes where the keys point, told apart from what moves by itself: (its colour, its middle now, its size, {key: how far it went to the right and down}). None when nothing does. PRESSED: [(key, from, to)]"""
+    import numpy as np
+    s = [np.asarray(p).astype(np.int16) for p in pics]; w = s[0].shape[1]; at = lambda t: min(range(len(ats)), key=lambda i: abs(ats[i] - t)); mid = lambda b: (b[0] + b[2] / 2, b[1] + b[3] / 2); found = []; spans = [(k, at(a), at(e + .08), at(a - (e - a))) for k, a, e in pressed]
+    cs = np.array([c for c, part in colours(s[::max(1, len(s) // 8)]) if part < .15], np.int16).reshape(-1, 3); near = lambda q: (np.abs(q[:, None] - cs[None]).max(2) < 34).sum(0)
+    if not len(cs): return None
+    other = [np.abs(s[i] - s[j]).max(2) > 30 for _, i, j, _ in spans]; stirs = [(near(s[i][d]) > 2) & (near(s[j][d]) > 2) if d.mean() < .3 else np.zeros(len(cs), bool) for (_, i, j, _), d in zip(spans, other)]  # a colour of which nothing has left its place and nothing come to another need not be looked for
+    for n, c in enumerate(cs):
+        def where(i):  # the only thing of this colour in that picture. One that has it in several places has them close together
+            b = boxes(np.abs(s[i] - c).max(2) < 34, 1, 0, 2); b = [q for q in b if q[2] * q[3] > .15 * b[0][2] * b[0][3]]
+            if len(b) > 1: l, t = min(q[0] for q in b), min(q[1] for q in b); u = l, t, max(q[0] + q[2] for q in b) - l, max(q[1] + q[3] for q in b) - t; b = [u] if max(u[2:]) < .12 * w else []
+            return b[0] if b else None
+        went, score, last = {}, 0, None
+        for (key, i, j, z), stir in zip(spans, stirs):
+            way = [where(m) for m in sorted({round(i + (j - i) * q / 6) for q in range(7)})] if stir[n] else []
+            if len(way) < 3 or None in way or any(not .6 < x / max(y, 1) < 1.6 for q in way for x, y in zip(q[2:], way[0][2:])): continue
+            m = [mid(q) for q in way]; far = max(m, key=lambda q: math.dist(q, m[0])); d = far[0] - m[0][0], far[1] - m[0][1]; l = math.hypot(*d)
+            if l <= max(3, .012 * w) or max(map(math.dist, m, m[1:])) > .6 * l + 2: continue  # it stood still, or something else of this colour has come up
+            y = where(z); v = tuple(b - a for a, b in zip((m[0][0] - mid(y)[0], m[0][1] - mid(y)[1]) if y else (0, 0), d))
+            if math.hypot(*v) < .5 * l: continue  # it goes that way by itself
+            if key in WAYS: score += 1 if v[0] * WAYS[key][0] + v[1] * WAYS[key][1] > .9 * math.hypot(*v) else -1
+            went[key], last = d, way[-1]
+        if score > 1: found.append((score, len(went), last[2] * last[3], n, last, went))
+    if not found: return None
+    *_, n, b, went = max(found, key=lambda f: f[:4]); return tuple(int(x) for x in cs[n]), mid(b), b[2:], went
 def glide(p, q):
     """How far what is seen has moved to the right: (what is far away, near the horizon; what lies near, on the floor). A turn moves both alike, a step to the side only what is near. None: nothing there to tell by."""
     import numpy as np

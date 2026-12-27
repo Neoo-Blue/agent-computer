@@ -669,6 +669,7 @@ for names_, *how_ in (('calculator', '', ';Calculator;', 'alculat|kcalc'), ('fil
                       ('pdf viewer|pdf reader', 'application/pdf', '', 'document viewer|pdf'), ('mail|email', 'x-scheme-handler/mailto', ';Email;', ''), ('video player|media player', 'video/mp4', ';Player;', ''), ('music player', 'audio/mpeg', ';Player;', ''), ('word processor', 'application/vnd.oasis.opendocument.text', ';WordProcessor;', ''),
                       ('spreadsheet', 'application/vnd.oasis.opendocument.spreadsheet', ';Spreadsheet;', ''), ('presentation program', 'application/vnd.oasis.opendocument.presentation', ';Presentation;', ''), ('screenshot|snipping tool', '', '', 'screenshot'), ('app store|software', '', ';PackageManager;', '^software$')):
     for n_ in names_.split('|'): COMMON[n_] = how_
+def browses(f): e = entry(f); return bool(e) and ';WebBrowser;' in f';{e[5]};'  # is this entry of the menu a browser?
 def meant(q):  # the program of that kind that is used here: (its name, its file). None: nobody calls a kind of program like that, or there is none
     if q not in COMMON: return None
     kind, says, named = COMMON[q]; every = apps(); last = lambda f: os.path.basename(f)

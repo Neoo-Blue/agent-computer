@@ -503,7 +503,7 @@ def shut_advert(w):  # an advertisement that lies over the whole page of pc's ow
     return False
 def own_adverts(t): return asked_page(t, OF_OTHERS) or []  # as adverts(), for a page of pc's own browser: counted from the corner of the page
 def page_corner(w, t):  # where in the window that corner is. None when the page does not answer
-    if not (h_ := asked_page(t, 'innerHeight*devicePixelRatio')): return None
+    if not (h_ := asked_page(t, 'innerHeight*' + ('1' if MAC else 'devicePixelRatio'))): return None
     h = w['hwnd']; f = H.frame(h); r = H.W.RECT(); o = H.W.POINT(); H.U.GetClientRect(H.H(h), H.C.byref(r)); H.U.ClientToScreen(H.H(h), H.C.byref(o)); return o.x - f[0], o.y - f[1] + r.bottom - round(h_)
 def asked_page(t, code, method='Runtime.evaluate', **more):  # one question to a page of pc's own browser, beside whoever is at work in it
     import pc_web as W
@@ -596,15 +596,16 @@ def flat(n, out, inside=''):  # inside: the name of the box around it, for a fie
     if n.get('role') not in ('window', 'application') and (n.get('name') or n.get('value') or n.get('ref_id')): out.append(n); n['inside'] = inside
     for c in n.get('children') or []: flat(c, out, n['name'] if n.get('name') and n['role'] == 'group' else inside)
     return out
-def tree(w, page=None):
+IN_SIGHT = {} if WIN else {'view': 'screen'}  # how a window is asked for what can be seen of it and nothing else: of a long page that takes hundredths of a second, and all of it one or two. On Windows not tried yet
+def tree(w, page=None, view='useful'):
     if NAT and page in (None, 'focused'):
         if not page and mute(w): raise Fail('its controls cannot be read right now', 'TIMEOUT')
         t0 = time.time()
         try:
             if page: return labelled([n] if (n := E.focused()) else [], page)
             if (was := as_before(w)) is not None: return was
-            pic = look(w) if sluggish(w) and not w.get('minimized') else None; got = E.tree(w['hwnd']); cut_ = getattr(got, 'cut', ''); (PARTLY.add if cut_ else PARTLY.discard)(w['id']); r = labelled(got, page); slow_to_tell(w, time.time() - t0); seen_controls(w, r)
-            if pic and not cut_ and len(r) < 1500 and not seen_change(pic, look(w)): s = SLOW.pop(w['hwnd'], None); SLOW[w['hwnd']] = [pic, [dict(n) for n in r], time.time(), (w['bounds']['x'], w['bounds']['y']), s[4] if s and not seen_change(s[0], pic) else t0]; len(SLOW) > 8 and SLOW.pop(next(iter(SLOW)))
+            pic = look(w) if sluggish(w) and not w.get('minimized') else None; got = E.tree(w['hwnd']) if view == 'useful' else E.tree(w['hwnd'], view=view); cut_ = getattr(got, 'cut', ''); (PARTLY.add if cut_ else PARTLY.discard)(w['id']); r = labelled(got, page); slow_to_tell(w, time.time() - t0); seen_controls(w, r)
+            if pic and not cut_ and len(r) < 1500 and (view == 'useful' or not any(n['role'] == 'document' for n in r)) and not seen_change(pic, look(w)): s = SLOW.pop(w['hwnd'], None); SLOW[w['hwnd']] = [pic, [dict(n) for n in r], time.time(), (w['bounds']['x'], w['bounds']['y']), s[4] if s and not seen_change(s[0], pic) else t0]; len(SLOW) > 8 and SLOW.pop(next(iter(SLOW)))
             return r
         except Fail as e:
             if e.code == 'TIMEOUT' and not page and time.time() - t0 > 3: len(MUTE) > 40 and MUTE.clear(); k = w['hwnd'], w['title']; at, n = MUTE.get(k, (0, 0)); MUTE[k] = time.time(), n + 1 if time.time() - at < 90 else 1
@@ -1465,6 +1466,14 @@ def mapped(app, change):  # whatever is learned about a program is written down 
 def shortcut(c):  # what a control says about its keys: ('ctrl+s', 'alt h f d')
     import pc_learn as N
     k = N.combo(c.get('keys') or '') or ''; l = (c.get('letters') or '').strip(); l = l if re.match(r'alt\b', l, re.I) else ''; return k, ' '.join(x for p in l.split(',') for q in p.split() for x in (['alt'] if q.lower() == 'alt' else q.lower())) if ',' in l else N.combo(l) or ''
+def command_of(w, k):  # what a shortcut presses in this program: Send, Move to Trash. By its map, else by its menus as they are now. '' when nobody tells it
+    rows = [(x[0], x[3]) for x in map_of(key_of(w)).get('items', {}).values() if x[3]]
+    if not rows and (at := (w['pid'], w['hwnd'])) not in BOUND:
+        flat = lambda rows: [x for text, below in rows for x in [tuple(text.split('\t', 1))] * ('\t' in text) + flat(below)]
+        try: BOUND[at] = flat(H.menus(w['hwnd']))
+        except (Fail, OSError): BOUND[at] = []
+    return next((n for n, q in rows or BOUND[at] if H.among(k, [q])), '')
+BOUND = {}
 PASS = re.compile(r'polkit|policykit|securityagent|askpass|pinentry|gcr-prompter')  # the programs with which Linux and a Mac ask for a password
 def wants_password(): return not WIN and next((w for w in windows() if PASS.search(short(w))), None)
 def waits_for(q):  # what it is for, in the words of the window itself
@@ -2372,7 +2381,7 @@ def smaller():  # as large as the person had it, and what was folded away for th
     elif NAT and H.BARE[0] and not H.popup_open(): H.BARE[0] = False
     for i, (h, was) in list(GROWN.items()): GROWN.pop(i); H.back(h, was)
 LOOKED_AT = []  # the controls as last read, for the message when a name is not there
-SHELLS = re.compile(r'term|konsole|console|ptyxis|tilix|guake|tilda|yakuake|kgx')  # programs with a shell in them, on Linux and Mac
+SHELLS = re.compile(r'term|konsole|console|ptyxis|tilix|guake|tilda|yakuake|kgx|rxvt|ghostty|^foot(client)?$|^st$|^warp(-terminal)?$')  # programs with a shell in them, on Linux and Mac
 def shell_says(said, word, app):  # does a terminal show WORD? The command that was typed into it last stands there as well, and is no answer
     q = lambda s: re.sub(r'\s+', '', str(s).lower()); s = q(said); t = next((x[2] for x in load(PAST, [])[:-9:-1] if x[0] == 'type' and len(x) > 3 and clean(x[1]) == clean(app)), '')
     for l in str(t).split('\n')[::-1]:
@@ -5514,7 +5523,8 @@ def in_program(app, code):  # pc in blender: a piece of Python that is done insi
     if ok != 'ok': raise Fail(said + '\nWhat stands before that line is done, and all names are still there. Send only the rest anew, put right')
     print(said.rstrip() or 'done')
 WAITS = {}  # programs that wait for the password of an administrator, which the person has not typed yet: {what was started: its process}
-def a_terminal(w): return short(w) in ('windowsterminal', 'conhost', 'openconsole', 'mintty', 'putty', 'kitty', 'alacritty', 'wezterm-gui', 'conemu', 'conemu64', 'hyper', 'tabby', 'mobaxterm') or w.get('cls') == 'ConsoleWindowClass'
+def a_terminal(w): return short(w) in ('windowsterminal', 'conhost', 'openconsole', 'mintty', 'putty', 'kitty', 'alacritty', 'wezterm-gui', 'conemu', 'conemu64', 'hyper', 'tabby', 'mobaxterm') or w.get('cls') == 'ConsoleWindowClass' or not WIN and bool(SHELLS.search(short(w)) or RUN_LINE.search(short(w)))
+RUN_LINE = re.compile(r'krunner|plasmashell|gnome-shell|appfinder|xfrun|rofi|dmenu|wofi')  # Linux: what comes up with alt+f2 has a line for commands as well
 def namesake(title, f): return bool(re.search(r'(?<!\w)' + re.escape(clean(f.stem)) + r'\.(?!' + re.escape(clean(f.suffix[1:])) + r'(?!\w))[a-z]\w{0,4}(?!\w)', clean(title))) and clean(f.name) not in clean(title)  # does a window show a file of the same name and another kind? That of report.docx is not the one of report.pdf
 def started_(a, before):  # the window is told by its program, never by just being new: something else may come up at the same moment
     go, meant_ = target(a[0], a[1:]); t0 = time.time(); file_ = next((pathlib.PurePath(x) for x in map(str, a) if re.search(r'\w\.\w+$', x) and os.path.isfile(os.path.expanduser(x)) and not re.search(r'\.(exe|app)$', x, re.I)), None); fits = lambda w: meant_(w) and not (file_ and w['id'] in before and namesake(w['title'], file_)); EXPECTED[L.me()] = fits, before; guessed = set(); shown_ = next((clean(pathlib.PureWindowsPath(str(x)).stem) for x in a[1:] if re.search(r'\.\w{2,5}$', str(x)) and not str(x).startswith(('/', '-')) and '://' not in str(x)), None)  # the file it is to show: first there is a window that only says that it is opening

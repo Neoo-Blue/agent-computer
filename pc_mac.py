@@ -681,6 +681,10 @@ def apps():  # [(name, its folder)], each under the name of its file and the one
 COMMON = {n: w.split('|') for ns, w in (('calculator', 'Calculator'), ('files|file manager|file explorer|explorer|finder', 'Finder'), ('browser|web browser|internet', 'https://example.com|Safari'), ('mail|email', 'mailto:a@example.com|Mail'), ('text editor|editor|notepad|textedit', 'TextEdit'), ('terminal|console|command prompt', 'Terminal'), ('settings|system settings|control panel|preferences', 'System Settings|System Preferences'),
     ('paint|paint program|drawing program', 'Pinta|Paintbrush|Krita'), ('task manager|activity monitor|system monitor', 'Activity Monitor'), ('image viewer|picture viewer|pdf viewer|pdf reader|preview', 'Preview'), ('photos', 'Photos'), ('video player|media player', 'QuickTime Player|VLC|IINA'), ('music player', 'Music'), ('word processor', 'Microsoft Word|Pages|LibreOffice'), ('spreadsheet', 'Microsoft Excel|Numbers|LibreOffice'), ('presentation program', 'Microsoft PowerPoint|Keynote|LibreOffice'),
     ('screenshot|snipping tool', 'Screenshot'), ('app store|software', 'App Store')) for n in ns.split('|')}  # what people call a kind of program
+def browses(p):  # is this program a browser? Every one says which addresses it takes
+    import plistlib
+    try: return any('https' in t.get('CFBundleURLSchemes', ()) for t in plistlib.load(open(os.path.join(p, 'Contents/Info.plist'), 'rb')).get('CFBundleURLTypes', ()))
+    except (OSError, ValueError): return False
 def meant(q):  # the program of that kind that is used here: (its name, its folder). None: nobody calls a kind of program like that, or there is none
     names = COMMON.get(q) or [k for k, v in OTHER.items() if v == q]
     if not names: return None

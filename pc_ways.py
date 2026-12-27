@@ -4,7 +4,7 @@ step again announces what has to come of it, and it is checked like any other.
   w = Ways(folder)
   w.step(place, window, order, came)        something was done and this came of it
   w.failed(place, window, order, instead)   this does not lead there. Said the next time, so that nobody tries it again
-  w.job(sentence, places, orders, secs)     a whole job that was done, step by step as it went in the end
+  w.job(sentence, places, orders, secs)     a whole job that was done, step by step as it went in the end. Of a game also what it came to
   w.known(sentence, places)                 what is worth knowing before such a job, in the language of the orders
 
 PLACE: the program, or the website: whose window it is. What was typed is kept only with whole jobs, and what went into a field for a password not at all."""
@@ -66,7 +66,7 @@ class Ways:
             if len(b['steps']) > STEPS:
                 for old in sorted(b['steps'], key=lambda k: (b['steps'][k]['ok'] > 0, b['steps'][k]['last']))[:STEPS // 10]: del b['steps'][old]
     def failed(s, place, window, order, instead): s.step(place, window, order, instead, ok=False)
-    def job(s, sentence, places, orders, secs):
+    def job(s, sentence, places, orders, secs, said=''):
         """ORDERS: the lines that went well, in their order. What stands behind a field for a password is left out."""
         kept = [re.sub(r'=\s*(?!>)".*?"(?=\s*=>|$)', '= ".."', o) if SECRET.search(o.split('=')[0]) else o for o in orders]
         kept = [re.sub(r'^(click|double|right|hover|fill|pick|set|scroll) \[?\d+\]?(?=\s|$)', r'\1 (a thing without a name)', o) for o in kept]   # its number is another one tomorrow
@@ -74,7 +74,7 @@ class Ways:
             for place in dict.fromkeys(p for p in places if p):
                 s.fresh.add(place); b = s.book(place); same = next((j for j in b['jobs'] if j['job'] == sentence), None); n = (same or {}).get('times', 0) + 1
                 if same: b['jobs'].remove(same)
-                b['jobs'].append(dict(job=sentence, orders=kept[:120], places=[p for p in dict.fromkeys(places) if p], secs=round(secs, 1), times=n, last=round(time.time()))); b['jobs'] = b['jobs'][-JOBS:]
+                b['jobs'].append(dict(job=sentence, orders=kept[:120], places=[p for p in dict.fromkeys(places) if p], secs=round(secs, 1), times=n, last=round(time.time()), **(dict(said=' '.join(said.split())[:300]) if said and any(o.startswith('react\n') for o in kept) else {}))); b['jobs'] = b['jobs'][-JOBS:]
     def close(s):
         with s.lock:
             for p in s.fresh: s.save(p)
@@ -105,10 +105,12 @@ class Ways:
         top = max((f for f, _ in jobs.values()), default=0); best = [j for f, j in sorted(jobs.values(), key=lambda x: (-x[0], -x[1]['last']))[:2] if f > .75 * top]; out = []
         for j in best:
             out.append(f'KNOWN: a job like this went so, in {j["secs"]:.0f} s: {j["job"]}')
+            best_ = next((o for o in reversed(j['orders']) if o.startswith('react\n')), '')   # the last one of a job was written by somebody who knew the most
             for o in j['orders'][:LINES]:
                 if not o.startswith('react\n'): out.append('  ' + o)
-                elif not s.program: s.program = o[6:].removesuffix('\nend'); out += ['  react known'] + ['  | ' + l for l in s.program.split('\n')]   # it can be started as it is, without being written once more
-                else: out.append('  react (another program)')
+                elif not s.program: s.program = best_[6:].removesuffix('\nend'); out += ['  react known'] + ['  | ' + l for l in s.program.split('\n')]   # it can be started as it is, without being written once more
+                else: out.append('  react known' if o[6:].removesuffix('\nend') == s.program else '  react (another program)')
+            if j.get('said'): out.append(f'  It came to this: {j["said"]}')   # a program that got nowhere is written anew, and the easy level is chosen: it cannot be seen from the program itself
         named = [b['place'] for b in books if len(b['place']) > 3 and re.search(rf'(?<!\w){re.escape(b["place"].removeprefix("web_"))}(?!\w)', sentence, re.I)]   # the job itself speaks of this program or website
         for p in dict.fromkeys([p for j in best for p in j.get('places', [])] + named + [p for p in places if p]):
             rows = s.lines(p, LINES - min(len(out), LINES - 15))

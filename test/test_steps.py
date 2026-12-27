@@ -1148,7 +1148,7 @@ def chrome_(*names):
     w.c = [page] + [Node(r, n, 150 + 40 * i, v, depth=2) for i, (r, n, v) in enumerate((('button', 'Next', None), ('button', 'Send', None), ('button', 'Help', None), ('textfield', 'Name', ''), ('statictext', 'Hello', None)))]
     for n in names: tab(n, f'https://{n.lower()}.example/')
     reset(w); PC.did.clear(); return w, tab
-was_, pc.browser_pid = pc.browser_pid, lambda: None; w, tab = chrome_('Mail', 'Bank'); H.start = lambda exe, args: tab('Lamps', args); pc.my_words.__dict__.pop('of', None); me_ = pc.my_words(print)
+was_, pc.browser_pid = pc.browser_pid, lambda: None; start_ = H.start; w, tab = chrome_('Mail', 'Bank'); H.start = lambda exe, args: tab('Lamps', args); pc.my_words.__dict__.pop('of', None); me_ = pc.my_words(print)
 def tried_(f, *a):
     try: f(*a); return 'done'
     except Fail as e: return 'the person' if 'belongs to the person' in str(e) else str(e)
@@ -1158,7 +1158,7 @@ check('and may be read', (me_['page_info']()['title'], 'Next' in me_['see']()), 
 me_['switch_tab']('Mail'); PC.did.clear(); check('one that was gone to by its name', (tried_(me_['click'], 'Next'), PC.did), ('done', ['press Next']))
 next(c for c in w.c if c.name == 'Bank').on(); PC.did.clear(); check('the person has gone to another one', (tried_(me_['click'], 'Next'), PC.did), ('the person', []))
 me_['new_tab']('https://lamps.example/'); PC.did.clear(); check('one that was opened here', (tried_(me_['click'], 'Next'), PC.did), ('done', ['press Next']))
-pc.my_words.__dict__.pop('of', None); me_ = pc.my_words(print); PC.did.clear(); check('the list was lost', (tried_(me_['click'], 'Next'), PC.did), ('the person', [])); pc.browser_pid = was_; del H.start
+pc.my_words.__dict__.pop('of', None); me_ = pc.my_words(print); PC.did.clear(); check('the list was lost', (tried_(me_['click'], 'Next'), PC.did), ('the person', [])); pc.browser_pid = was_; H.start = start_
 
 # what breaks is told as what it is: words that are missing with the lines of the help about this command, a mistake of our own with its place. Never the whole help
 import re
