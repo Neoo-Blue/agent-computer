@@ -56,7 +56,7 @@ Paying, buying, deleting, sending and publishing, by the [rules](../README.md#sa
 
 It counts what is pressed, whichever way: by its name, by a place in the picture, with the return key beside a button that sends, with alt and a letter, with a letter alone in a question. A program that is too busy to say which buttons it has is read off its picture before a key goes down. The small programs for games press nothing of the kind, they end there. What you have said no to, or not answered, is not done; it is not asked again, and the job ends with what is ready.
 
-Move the mouse and it stops until you have let go. Esc in your agent, or ctrl+c, ends it.
+Move the mouse and it stops until you have let go. To do something yourself in between, take over: ctrl+alt+esc, as it stands on the screen while the job runs (Windows). It waits for as long as you like. The same keys give the computer back, and it looks at the screen as it is then and goes on with the job; your time does not count as its own. [More about that](commands.md#what-happens-by-itself). Esc in your agent, or ctrl+c, ends it.
 
 ## What it costs
 

@@ -5,7 +5,7 @@ Everything in here holds for every program: none is known by name. Where a progr
 import collections, os, re, time
 from pc_asks import Asks, PRESSED
 from pc_view import Views
-from pc_task import Thing, Window, Wrong, plain
+from pc_task import Given, Thing, Window, Wrong, plain
 from pc_ways import SECRET, form
 import pc_lanes as L
 
@@ -29,7 +29,7 @@ class World(Asks, Views):
     bar = None         # [the part of the window that was clicked, or that had the keyboard when a key was pressed; the part that has had it since; does a text cursor stand there?; was it a click?]
     def __init__(s, P, job=''):
         s.P, s.E, s.H = P, P.E, P.H; s.job = job; s.raw = {}; s.pics = {}; s.load = {}; s.naps = {}; s.seen = None; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.boxes = {}; s.cost = {}; s.born = {}; s.sought = {}; s.legible = set(); s.play = {}; s.due = {}; s.reel = None; s.read_ = {}
-        s.H.EYE[1] = max(s.H.EYE[1], 9); s.H.hear(lambda: s.on[0] or any(j.alive for j in P.GOING)); s.before = {w['id'] for w in P.windows()}; s.work = {}; s.heard = time.monotonic(); s.went_on = True
+        s.H.EYE[1] = max(s.H.EYE[1], 9); s.H.hear(lambda: s.on[0] or any(j.alive for j in P.GOING)); s.before = {w['id'] for w in P.windows()}; s.work = {}; s.heard = time.monotonic(); s.went_on = True; L.me().lent = s.lent
     def now(s): return time.perf_counter()
     def nap(s, secs):
         """Until something on the screen rings, SECS at most. How much the program in front works meanwhile is measured here, and only here: while it is read it works for us."""
@@ -62,6 +62,14 @@ class World(Asks, Views):
             except (OSError, s.P.Fail): kids = pid,
             s.raw['kids', pid] = time.time(), kids
         return kids
+    def lent(s, l):
+        """The person has taken the computer over, with the keys on the label. Nothing is pressed and nothing is looked at until they give it back; then the loop goes on from what is there. With a mere touch it is otherwise: see below."""
+        t = time.perf_counter(); s.H.let_go(of=l); s.due.clear(); l.yours = True; print('        (you have taken over: it waits until you give the computer back)', flush=True)
+        try:
+            while s.H.yours() and not l.left(): L.aside(time.sleep, .05)
+        finally: l.yours = False
+        if l.left(): return   # nobody waits for the job any more, and wanted() ends it
+        secs = time.perf_counter() - t; s.paused += secs; s.touched = time.perf_counter(); s.heard = time.monotonic(); s.filled = s.bar = s.yes = s.side = None; s.typed_ = ''; raise Given(secs)
     def person(s):
         """The person has mouse or keyboard: they go first. It goes on when they have let go for a moment. TOUCHED: when they have pressed something, for then the cursor may be somewhere else."""
         s.P.wanted(); now = time.monotonic(); since, s.heard = s.heard, now
@@ -375,8 +383,9 @@ class World(Asks, Views):
     # what the hands do
     def failed(f):
         def g(s, *a):
+            s.H.yours() and s.P.wanted()   # the hand is just about to do something
             try: return f(s, *a)
-            except (s.P.Fail, s.E.Eyes, OSError) as e: raise Wrong(str(e)) from None
+            except (s.P.Fail, s.E.Eyes, OSError) as e: s.H.yours() and s.P.wanted(); raise Wrong(str(e)) from None
         return g
     @failed
     def to_front(s, w):
@@ -594,6 +603,7 @@ class World(Asks, Views):
         if s.play.get('eyes') is not eyes:
             calm = {}; SAYS = '. What pays, sends, deletes or grants a right is no work for a program: it is pressed with an order'
             def hold(k):
+                if s.H.yours(): return   # the person has taken over a moment ago: the next picture tells it
                 k = s.key(k); s.due.pop(k, None); s.hits += 1
                 if k not in s.H.DOWN:
                     if k.startswith('mouse') and not s.taken(w):
@@ -614,8 +624,9 @@ class World(Asks, Views):
                 if s.key(other) in s.H.DOWN: free(other)
                 if abs(off) > near: s.key(go) in s.H.DOWN or hold(go)
                 elif s.key(go) in s.H.DOWN: free(go)
-            def to(x, y): s.H.follow(*s.place(w, (x, y))); s.hits += 1
+            def to(x, y): s.H.yours() or s.H.follow(*s.place(w, (x, y))); s.hits += 1
             def click(x, y, button='left'):   # what stands there is read again only when that place looks different
+                if s.H.yours(): return
                 s.hits += 1; X, Y = s.place(w, (x, y)); l, t, q, b = eyes.cut((x - 70, y - 16, x + 70, y + 16)); look = eyes.now[t:b, l:q].tobytes(); at = int(x) // 8, int(y) // 8
                 if calm.get(at) != look:
                     if no := s.alone(w, s.met(w, Thing('place', box=(int(x), int(y), 1, 1)))): raise R.Halt(f'at {x:.0f},{y:.0f} stands "{no[:60]}"{SAYS}')
@@ -670,10 +681,10 @@ def work(P, job):
         say, nxt = mind.say, mind.next; mind.say = lambda text, picture=None: (heard.append(dict(at=time.perf_counter(), told=text, pictures=0 if picture is None else 1 if isinstance(picture, bytes) else len(picture), wrote=[])), say(text, picture))[1]
         def next_(secs=None): x = nxt(secs); x and x[0] == 'line' and heard and heard[-1]['wrote'].append(x[1]); return x
         mind.next = next_
-    task = None
+    task = None; me = L.me(); P.label(me)
     try: task = pc_task.Task(job, World(P, job), mind, lambda t: print(t, flush=True), pc_ways.Ways(str(P.ROOT / 'ways'))); task.asked_at = asked; out = task.run()
     finally:   # also when it is broken off in the middle: then the record says how far it came
-        mind.close(); task and kept(P, task.hush(job), task.out, mind, [dict(h, told=task.hush(h['told']), wrote=task.hush('\n'.join(h['wrote']))) for h in heard or ()], task.trace if heard else ())
+        P.label(me, False, 1.5); mind.close(); task and kept(P, task.hush(job), task.out, mind, [dict(h, told=task.hush(h['told']), wrote=task.hush('\n'.join(h['wrote']))) for h in heard or ()], task.trace if heard else ())
     r = pc_task.report(out); n = lambda v: '-' if v is None else f'{v:.1f} s'
     print(('' if out.done else 'NOT DONE: ') + out.said); print(f'({n(r["seconds"])} in all; the first movement after {n(r["first"])}, {r["acts"]} movements, {n(r["middle"])} between two of them in the middle, the longest standstill {n(r["still"])}' + (f' ({r["still_for"]})' if r['still_for'] else '') + f'; {r["wrong"]} put right, the model was asked {r["turns"]} times' + (f'; {n(r["person"])} waited for you' if r['person'] else '') + ')')
     return 0 if out.done else 1

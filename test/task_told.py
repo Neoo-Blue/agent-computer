@@ -68,7 +68,30 @@ def page():
         'PAUSE 3.5\ndone "It is done." => "Updated Elena Alvarez"', 'stop "it had to ask"'))
     check('the fields of a box over a page are filled by the words beside them', state and state[-1][0] == ['Elena Alvarez', 'Senior Analyst', 'Seattle', 'fin-seattle'], (state[-1:], [h[:1400] for h in heard[1:]])); check('and what was to be seen for a moment proves it', ok and len(heard) == 2, [h[:900] for h in heard[2:]]); print(f'  ({secs:.1f} s)'); v.shutdown()
 
-for f in (prices, saved, started, page):
+# the person takes over while a long text is being typed, writes something themselves, and gives the computer back. Their hand is another process here, which presses the same keys that a person would
+PERSON = r'''
+import ctypes as C, sys, time; sys.path.insert(0, sys.argv[1]); import pc_hands as H; U = H.U; H.yours = lambda: False
+def key(v, up): x = H.key(v, up, None); x.k.extra = 0x7064; U.SendInput(1, C.byref(x), C.sizeof(H.In))   # not with the mark of pc, so it is a hand for pc. Whoever watches over this computer while tests run can tell it from a real one by this number
+def tap(*vs): [key(v, 0) for v in vs]; time.sleep(.03); [key(v, 1) for v in reversed(vs)]; time.sleep(.03)
+def field():
+    out = []; h = U.GetForegroundWindow(); U.EnumChildWindows(h, C.WINFUNCTYPE(C.c_bool, C.c_void_p, C.c_void_p)(lambda c, _: (H.cls(c).lower().startswith(('richedit', 'edit')) and out.append(c), True)[1]), 0); return out[0] if out else None
+def text(): f = field(); return (H.holds(f) or '') if f else ''
+end = time.time() + 20
+while text().count('row') < 3 and time.time() < end: time.sleep(.01)
+tap(17, 18, 27); time.sleep(.5); a = text(); time.sleep(3); b = text(); print(len(a), len(b), a == b, a.count('row'), sep='|')   # is nothing written meanwhile?
+tap(17, 35); tap(13); [tap(v) for v in b'MINE']; tap(13); time.sleep(.3); print('mine' in text().lower()); tap(17, 18, 27)
+'''
+def given():
+    import subprocess; rows = [f'This is row {i} of a longer note, written by the agent.' for i in range(1, 25)]; f = T / 'person.py'; f.write_text(PERSON, encoding='utf-8'); told = {}
+    q = subprocess.Popen([sys.executable, str(f), str(pathlib.Path(pc.__file__).parent)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    def answer(n, text):
+        if n == 1: return 'open "notepad" => window "Notepad"\n' + '\n'.join(f'type "{r}" enter' for r in rows) + '\ndone "x" => "row 24"'
+        there = [int(x) for x in re.findall(r'This is row (\d+) of a longer note, written by the agent\.', text)]; told.setdefault('first', text); m = max(there or [0]); return 'key ctrl+end enter\n' + '\n'.join(f'type "{r}" enter' for r in rows[m:]) + '\ndone "x" => "row 24"'
+    ok, heard, secs = run('Write a long note', answer); said = q.communicate(timeout=20)[0].split(); w = next((x for x in pc.windows() if 'notepad' in x['app_name'].lower()), None); has = pc.E.text_of(pc.E.focused()['ref_id']) if w else ''
+    check('the person takes over in the middle of a text with the keys on the label, and nothing is written as long as they have it', said and said[0].split('|')[2:3] == ['True'], said); check('what they write themselves arrives', said[1:2] == ['True'], said)
+    check('then the model hears of it, sees how it is now, and goes on', ok and 'The person had taken over for' in told.get('first', '') and 'mine' in told.get('first', '').lower(), (ok, heard[1:])); check('and all of it stands there once, theirs too', all(has.count(r) == 1 for r in rows) and 'mine' in has.lower(), has); print(f'  ({secs:.1f} s)')
+
+for f in (prices, saved, started, given, page):
     if ONLY and f.__name__ not in ONLY: continue
     print(f.__name__, flush=True)
     try: f()

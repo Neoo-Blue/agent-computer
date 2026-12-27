@@ -298,6 +298,7 @@ A race begins with one line: `steer("Racer", road(), gas="up", brake="down")`. W
 | `pc update` | gets the newest version now. `on` and `off` are for the daily look |
 | `pc system` | what this computer is and how its system works: settings, installing, folders, what is dangerous |
 | `pc pointer off` | hides the drawn pointer that shows you where something is being done. `film` makes it larger and lets recordings of the screen show it, `on` brings it back as it was |
+| `pc takeover` | names the shortcut for taking over, and tells who has the computer now. `pc takeover ctrl+alt+f12` takes other keys, `off` takes the label and its shortcut away after asking you, `on` brings them back (Windows) |
 | `pc wake` | wakes the screen. When it is locked, only you can open it |
 | `pc agent claude "a job"` | starts an agent that uses this computer. `pc agent` alone names the others that it can start, such as `codex`, `hermes` and `antigravity` |
 | `pc mcp` | the same as [a tool server](agents.md#without-a-shell-the-tool-server), for an agent without a shell on this computer |
@@ -311,6 +312,12 @@ A race begins with one line: `steer("Racer", road(), gas="up", brake="down")`. W
 **It looks before it acts.** `pc` uses the real mouse and keyboard. It looks first whether the right window is in front, and waits a moment for a pause in your own typing. Pages in its own browser need no mouse.
 
 **You see where it works.** A drawn pointer shows it. When several parts of a job go on at the same time, each has its own colour.
+
+**You can take over, and give back.** While something is being done on the screen, a small label stands at its lower edge: *An agent is using this computer*, with the shortcut ctrl+alt+esc (Windows). Press it or click the label, whenever you like, also in the middle of a step. What is held down goes up, and from then on `pc` presses nothing, moves nothing and takes no picture of your screen. The label says that you have taken over. Do what you want to do, for as long as you like.
+
+The same keys give the computer back. A job of `pc task` goes on where it was: its window comes to the front, the AI sees the screen as it is now and is told that you were there, and your time does not count as its own. What was sent ahead goes on as well. A single command waits a minute for you, and then tells the agent that you have the computer; after you have given it back, the agent looks again before it goes on.
+
+Nobody has to press anything: without the shortcut it all goes on as before. Only touching the mouse in the middle of a `pc task` makes it wait for a moment, until you have let go. When ctrl+alt+esc belongs to another program already, the label shows the keys that are free. `pc` never presses this shortcut for an agent, and the label is in no picture that an agent gets to see.
 
 **It moves like a hand.** On Windows the mouse goes to its place in a slight bow, quick at first and slower where it arrives, in an eighth of a second at most. In a game that waits for nobody it takes a fortieth, and is still not a straight line. Only to an entry of a menu that hangs open it goes at once, for on a way there another one would open. A line that is to be drawn is drawn as it was asked for.
 
@@ -332,7 +339,7 @@ It never agrees to anything: no terms, no sign-in, nothing bought. Meeting remin
 
 You are asked first if anything in it was open before the work began, because what is not saved is lost. A program that has crashed is started again without a question.
 
-**It stops when you stop.** Press Esc in your agent, or close it, and the work ends. What goes on by itself, a game player or what was sent ahead with `pc then`, stops when you touch mouse or keyboard, and at the latest ten minutes after the agent's last call.
+**It stops when you stop.** Press Esc in your agent, or close it, and the work ends. If you only want the computer for a while, take over instead. What goes on by itself, a game player or what was sent ahead with `pc then`, stops when you touch mouse or keyboard, and at the latest ten minutes after the agent's last call.
 
 **It leaves some things to you.** Passwords, codes and CAPTCHAs, as far as the guide can see to that. It does not try to get past checks that ask whether you are a person.
 
@@ -348,6 +355,7 @@ They come in a small window of their own. No answer means no.
 | May `pc web` use your own Chrome? | at `pc browser mine`. A page that `pc open` opens comes up in your own Chrome or Edge without this question, and can be used there like any program | *No* or *Allow* |
 | May it share what it learns? | once, when there is something to share | *No* or *Yes, always* |
 | May it share these steps? | an agent has kept steps with `pc save` | *No*, *Just this* or *Always* |
+| Take the label away? | at `pc takeover off`: nothing on the screen would tell you any more how to take over | *No* or *Take away* |
 | Switch the questions off? | at `pc yolo on` | *No* or *Turn on* |
 
 **The first question goes by the words on the button,** in English, German, French, Spanish, Portuguese, Italian, Russian, Chinese, Japanese and Korean. For a plain OK or Yes the title of the window counts. In a browser *Always here* is offered only when `pc` can tell which website it is.

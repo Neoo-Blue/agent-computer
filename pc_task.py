@@ -75,6 +75,9 @@ class Missing(Wrong):
     """What an order needs is not there, and nothing has been touched."""
 class Stop(Exception):
     """The job ends here, whatever the model thinks of it."""
+class Given(BaseException):
+    """The person had taken over, and has given the computer back. So long they had it, in seconds. What was just being done has stopped at that moment, and nothing on the way up may take this for a mistake of its own."""
+    def __init__(s, secs): super().__init__(f'the person had taken over for {secs:.0f} s'); s.secs = secs
 
 HAN = re.compile('[\u4e00-\u9fff]')
 @functools.lru_cache(4096)
@@ -104,7 +107,7 @@ class Task:
     def __init__(s, job, world, mind, say=print, ways=None, limit=900):
         s.job, s.w, s.mind, s.say, s.ways, s.limit = job, world, mind, say, ways, limit
         s.queue, s.held, s.acts, s.went, s.things, s.windows = collections.deque(), [], [], [], [], []; s.told, s.numbers, s.like, s.last = {}, {}, {}, 0; s.wrong, s.idle, s.same, s.well = 0, 0, collections.Counter(), set()
-        s.front = s.home = s.before = None; s.had = {}; s.stood = {}; s.follows = True; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = False; s.wrote = s.block = s.asked = s.asked_at = None; s.told_at = 0; s.late_one = None; s.shows = {}; s.reading = '', 0; s.long = None; s.texts = {}; s.mine = []; s.passed = collections.deque(maxlen=12); s.then = set(); s.cleared = -1; s.part = None; s.good, s.places, s.opened = [], [], {}; s.secret = W.secrets(job); s.unsure = ''; s.slow = None; s.out = Outcome(False, '', s.acts)
+        s.front = s.home = s.before = None; s.had = {}; s.stood = {}; s.follows = True; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = False; s.wrote = s.block = s.asked = s.asked_at = None; s.told_at = 0; s.late_one = None; s.shows = {}; s.reading = '', 0; s.long = None; s.texts = {}; s.mine = []; s.passed = collections.deque(maxlen=12); s.then = set(); s.cleared = -1; s.part = None; s.good, s.places, s.opened = [], [], {}; s.secret = W.secrets(job); s.unsure = ''; s.doing = None; s.slow = None; s.out = Outcome(False, '', s.acts)
 
     @contextlib.contextmanager
     def spend(s, what):
@@ -323,6 +326,7 @@ class Task:
     def carry_out(s, o):
         a = Act(o.line, s.w.now()); s.acts.append(a); s.before = None
         try: s.step(o, a); a.ok = True; s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}')
+        except Given: a.why = 'the person had taken over'; raise   # nothing went wrong: it was only left there
         except Exception as e:   # whatever goes wrong down there is one step that went wrong, never the end of the job
             a.ok = False; a.why = str(e) if isinstance(e, (Wrong, Stop)) else f'{type(e).__name__}: {e}'; s.loose = s.before['windows'] if a.moved and s.before and any(m.kind == 'window' and not m.no for m in s.each(o.must)) else None   # it called for a window: the one that has come instead is no stranger
             if isinstance(e, (Wrong, Stop)): raise
@@ -611,12 +615,14 @@ class Task:
     # ---- what goes quicker than the model can think
     def quick(s, first):
         """Runs a small program of the model on every new picture, tells it now and then what came of it, and puts the better one in its place without a pause. What it has written behind the program waits until that has ended."""
-        a = Act('react', s.w.now()); s.acts.append(a); s.there(); s.w.to_front(s.front); w = s.home = s.front; eyes = R.Eyes(s.w.grain(w)); said, heard = [], []; block = old = last = None; told = then = False; bad = ''; beats = 0; t0 = came = born = s.w.now(); due = t0 + ROUND; lame = None, 0; calm = 1; hits = s.w.hits   # LAME: a program that goes wrong in every picture, and since when. CALM: as long as all goes well it is asked more and more seldom
+        a = Act('react', s.w.now()); s.acts.append(a); s.there(); s.w.to_front(s.front); w = s.home = s.front; eyes = R.Eyes(s.w.grain(w)); said, heard = [], []; block = old = last = None; told = then = False; bad = ''; beats = 0; held = 0; t0 = came = born = s.w.now(); due = t0 + ROUND; lame = None, 0; calm = 1; hits = s.w.hits   # LAME: a program that goes wrong in every picture, and since when. CALM: as long as all goes well it is asked more and more seldom
         make = lambda text: R.Program(text, s.w.words(w, eyes, said.append))
         try:
             p = make(first); a.moved = born = s.w.now()
             while not heard:
-                pic, t = s.w.frame(w, last); now = s.w.now()
+                try: pic, t = s.w.frame(w, last)
+                except Given as e: s.limit += e.secs; due += e.secs; born += e.secs; held += e.secs; last = None; said.append(f'(the person had the game for {e.secs:.0f} s)'); continue   # it was only held up: it goes on by itself, and nobody has to be asked how
+                now = s.w.now()
                 if pic is not None: last, came = t, now; beats += 1
                 elif last is not None and now - came > .25: pic, t = eyes.now, last + now - came   # the picture stands still, but time goes on: a title page, a move that led nowhere. It may be the program that has to do something before the next one comes
                 if pic is not None:
@@ -649,7 +655,7 @@ class Task:
                     if kind == 'end' and not bad: due = now + ROUND * calm
                 if not busy and not heard and beats and (now > due or not told and first == (s.ways and s.ways.program) and now - born > 1.5 and s.w.hits == hits and not s.w.down()):   # a remembered program that presses nothing was made for another moment, or for other colours
                     none = [str(c) for c, had in eyes.looked.items() if not had]; eyes.looked.clear()
-                    s.tell(bad + f'It has run for {now - t0:.0f} s, {beats / max(now - t0, .1):.0f} pictures a second.' + ('' if s.w.hits > hits or s.w.down() else ' It has pressed nothing.') + (f' Of {", ".join(none[:6])} there was nothing to be found.' if none else '') + (' It said: ' + ' | '.join(map(str, said[-12:])) if said else '') + '\nHere is how it looks now. A better program, go on, or another order (that ends it).' + ('\nWaiting until it has ended: ' + ' / '.join(o.line for o in s.queue) if s.queue else '') + (f'\n{more}' if (more := s.w.offer(w)) else ''), s.w.film(w)); told, then = True, False; said.clear(); bad = ''; due = now + ROUND; hits = s.w.hits
+                    s.tell(bad + f'It has run for {now - t0 - held:.0f} s, {beats / max(now - t0 - held, .1):.0f} pictures a second.' + ('' if s.w.hits > hits or s.w.down() else ' It has pressed nothing.') + (f' Of {", ".join(none[:6])} there was nothing to be found.' if none else '') + (' It said: ' + ' | '.join(map(str, said[-12:])) if said else '') + '\nHere is how it looks now. A better program, go on, or another order (that ends it).' + ('\nWaiting until it has ended: ' + ' / '.join(o.line for o in s.queue) if s.queue else '') + (f'\n{more}' if (more := s.w.offer(w)) else ''), s.w.film(w)); told, then = True, False; said.clear(); bad = ''; due = now + ROUND; hits = s.w.hits
                 if now - s.t0 > s.limit: raise Stop(f'not done after {s.limit:.0f} s')
         except R.Unclear as e: a.ok = False; a.why = f'the program: {e}'; raise Wrong(a.why)
         finally:
@@ -772,40 +778,52 @@ class Task:
             if x[0] == 'line': s.take(x[1]); rest += s.queue; s.queue.clear()   # go on brings along what waited before
         rest = [r for r in rest if r.do != 'unclear' or (O.AROUND.sub('', r.line).split() or [''])[0].rstrip(':').lower() in O.VERBS]   # an order that cannot be read is told when its turn comes, and not left out without a word
         s.block = s.part = None; s.follows = bool(rest); s.held = rest or s.held   # FOLLOWS: they stand behind the order that went wrong. Else they have waited longer, and the model has written another one in their place, without go on
+    def given(s, e):
+        """The person had taken over and has given the computer back. What they have done themselves is meant so, and the screen may be another one by now: the model sees it before anything else is pressed."""
+        s.limit += e.secs; o, s.doing, s.idle, s.loose = s.doing, None, 0, None; a = s.acts[-1] if s.acts else None
+        if not s.out.turns: return   # nothing has been asked yet: it begins now
+        if o and a and a.moved and a.why == 'the person had taken over': s.went.append(f'(Interrupted, a part of it may have been done: {s.shown(o)})')
+        elif o:
+            s.queue.appendleft(o)   # its turn had only just come
+            if a and a.moved is None and (o.do == 'done' or a.why == 'the person had taken over'): s.acts.pop()
+        s.hold(); s.say(f'{s.w.now() - s.t0:6.1f}  (you had the computer for {e.secs:.0f} s)'); s.talk(f'The person had taken over for {e.secs:.0f} s and has given the computer back. What they have done themselves is meant so: leave it, and do not do it again. Go on with the job from what is there now.')
+    def rounds(s):
+        while True:
+            if s.w.now() - s.t0 > s.limit: raise Stop(f'not done after {s.limit:.0f} s')
+            s.doing = None; o = s.doing = s.next(); s.idle = s.idle + 1 if o is None or o.do == 'look' else 0
+            if s.idle > STUCK: raise Stop('the model has no more orders, and the job is not done')
+            if o is None: s.talk('Went as you wrote.' + (f' This came of {s.unsure}' if s.unsure else '')); s.unsure = ''; continue
+            if o.when and not s.so(o.when): s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}   (left out)'); s.went.append(f'(Left out, for that was not so: {s.shown(o)})'); s.idle = 0; continue
+            if o.do == 'look' and not o.on: s.hold(); s.see_it = True; s.talk('Here it is.'); continue
+            if o.do == 'stop': raise Stop(o.text)
+            if o.do == 'ask':
+                said = s.w.ask(o.text, o.keys); s.hold()
+                if said is None: raise Stop(f'It needs an answer that nobody has given: {o.text}')
+                s.talk(f'The person says: {said}'); continue
+            try:
+                if o.do in ('unclear', 'done'): s.acts.append(Act(s.hush(o.line), s.w.now(), ok=False))   # no movement, but when it has to be put right it counts as well
+                if o.do == 'unclear': raise Wrong(f'cannot be read: {o.text}')
+                if o.do == 'read': said = s.text(o); s.hold(); s.talk(said, False); continue
+                if o.do == 'look': s.glance(); s.see_it = s.w.around(s.front, s.ready(o.on)); s.hold(); s.talk('Here it is.'); continue
+                if o.do == 'react': s.quick(o.text); s.queue or (s.hold(), s.talk('The program has ended.')); continue
+                if o.do == 'done':
+                    if o.must: s.see(o, dict(look=None, files=s.had, windows=[], titles={}, front=None, where=('', '')), 2 * LEAST)
+                    s.acts.pop(); s.late and s.later(); s.out.done, s.out.said = True, o.text; break
+                s.carry_out(o); s.wrong = 0; s.learned(o); s.unsure = o.line if o.open else ''; s.tried = s.tried or o.do == 'hold' or o.open and o.do in ('key', 'click')
+                if o.line not in s.well: s.well.add(o.line); s.same.clear()   # something new has gone well: it gets on
+            except Wrong as e:
+                if isinstance(e, Missing) and s.needless(o): s.acts.pop(); s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}   (not needed: that is so already)'); continue
+                if o.do in ('unclear', 'done'): s.acts[-1].why = s.hush(str(e)); s.acts[-1].ended = s.w.now()
+                early = getattr(e, 'early', False)   # who only looks up from waiting has done nothing wrong
+                k = s.shown(o), s.hush(str(e))[:80]; s.wrong += not early; s.same[k] += not early; s.say(f'{s.w.now() - s.t0:6.1f}  {k[0]}   <- {s.hush(str(e))[:200]}'); s.failed(o, str(e))
+                if s.wrong > STUCK or s.same[k] > 2: raise Stop(f'{k[0]} went wrong again and again: {e}')
+                s.hold(); s.talk(f'WRONG: {o.line}\nInstead: {flat(str(e))}'); s.miss = (o, s.before) if s.acts and s.acts[-1].moved and s.before and str(e).startswith('not there: ') and all(m.kind not in ('change', 'stir', 'open') for m in o.must) else None   # it may only be slow
     def run(s):
         s.t0 = s.w.now(); s.out.began = s.asked_at or s.t0
         try:
-            s.begin()
             while True:
-                if s.w.now() - s.t0 > s.limit: raise Stop(f'not done after {s.limit:.0f} s')
-                o = s.next(); s.idle = s.idle + 1 if o is None or o.do == 'look' else 0
-                if s.idle > STUCK: raise Stop('the model has no more orders, and the job is not done')
-                if o is None: s.talk('Went as you wrote.' + (f' This came of {s.unsure}' if s.unsure else '')); s.unsure = ''; continue
-                if o.when and not s.so(o.when): s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}   (left out)'); s.went.append(f'(Left out, for that was not so: {s.shown(o)})'); s.idle = 0; continue
-                if o.do == 'look' and not o.on: s.hold(); s.see_it = True; s.talk('Here it is.'); continue
-                if o.do == 'stop': raise Stop(o.text)
-                if o.do == 'ask':
-                    said = s.w.ask(o.text, o.keys); s.hold()
-                    if said is None: raise Stop(f'It needs an answer that nobody has given: {o.text}')
-                    s.talk(f'The person says: {said}'); continue
-                try:
-                    if o.do in ('unclear', 'done'): s.acts.append(Act(s.hush(o.line), s.w.now(), ok=False))   # no movement, but when it has to be put right it counts as well
-                    if o.do == 'unclear': raise Wrong(f'cannot be read: {o.text}')
-                    if o.do == 'read': said = s.text(o); s.hold(); s.talk(said, False); continue
-                    if o.do == 'look': s.glance(); s.see_it = s.w.around(s.front, s.ready(o.on)); s.hold(); s.talk('Here it is.'); continue
-                    if o.do == 'react': s.quick(o.text); s.queue or (s.hold(), s.talk('The program has ended.')); continue
-                    if o.do == 'done':
-                        if o.must: s.see(o, dict(look=None, files=s.had, windows=[], titles={}, front=None, where=('', '')), 2 * LEAST)
-                        s.acts.pop(); s.late and s.later(); s.out.done, s.out.said = True, o.text; break
-                    s.carry_out(o); s.wrong = 0; s.learned(o); s.unsure = o.line if o.open else ''; s.tried = s.tried or o.do == 'hold' or o.open and o.do in ('key', 'click')
-                    if o.line not in s.well: s.well.add(o.line); s.same.clear()   # something new has gone well: it gets on
-                except Wrong as e:
-                    if isinstance(e, Missing) and s.needless(o): s.acts.pop(); s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}   (not needed: that is so already)'); continue
-                    if o.do in ('unclear', 'done'): s.acts[-1].why = s.hush(str(e)); s.acts[-1].ended = s.w.now()
-                    early = getattr(e, 'early', False)   # who only looks up from waiting has done nothing wrong
-                    k = s.shown(o), s.hush(str(e))[:80]; s.wrong += not early; s.same[k] += not early; s.say(f'{s.w.now() - s.t0:6.1f}  {k[0]}   <- {s.hush(str(e))[:200]}'); s.failed(o, str(e))
-                    if s.wrong > STUCK or s.same[k] > 2: raise Stop(f'{k[0]} went wrong again and again: {e}')
-                    s.hold(); s.talk(f'WRONG: {o.line}\nInstead: {flat(str(e))}'); s.miss = (o, s.before) if s.acts and s.acts[-1].moved and s.before and str(e).startswith('not there: ') and all(m.kind not in ('change', 'stir', 'open') for m in o.must) else None   # it may only be slow
+                try: s.out.turns or s.begin(); s.rounds(); break
+                except Given as e: s.given(e)
         except Stop as e: s.out.said = str(e)
         finally: s.w.let_go(); s.out.ended = s.w.now(); s.out.person = s.w.waited(); s.out.said = s.hush(s.out.said)
         if s.ways:

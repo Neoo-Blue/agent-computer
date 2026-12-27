@@ -88,7 +88,8 @@ class H:
     def loose_pointer(): return False
     def of_root(p): return False
     def on_path(n): return None
-    def by_hand(secs=1.0): return False
+    def by_hand(secs=1.0, bare=True): return False
+    def yours(): return False
     def hear(needed): pass
     def tap_at(h, x, y, which='left', count=1, secs=.02): PC.did.append(f'tap {x},{y}')
     def menus(h, deep=3): return []
