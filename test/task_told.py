@@ -58,7 +58,7 @@ function draw(){$('b').innerHTML=q.map((r,i)=>'<tr>'+r.map(c=>'<td>'+c+'</td>').
 function edit(i){at=i;$('h').textContent='Edit '+q[i][0];$('t').value=q[i][1];$('o').value=q[i][2];$('g').value=q[i][3];$('bg').style.display='flex'}function shut(){$('bg').style.display='none'}
 function save(){q[at]=[q[at][0],$('t').value,$('o').value,$('g').value];shut();draw();$('note').textContent='Updated '+q[at][0];$('note').style.display='block';setTimeout(()=>$('note').style.display='none',3000)}draw()</script></body></html>'''
 def page():
-    state = []; first = pathlib.Path(os.environ['LOCALAPPDATA']) / 'Google/Chrome/User Data/First Run'; first.parent.exists() or (first.parent.mkdir(parents=True), first.touch())   # a browser that nobody has used yet asks who one is
+    state = []; first = pathlib.Path(os.environ['LOCALAPPDATA']) / 'Google/Chrome/User Data/First Run'; first.exists() or (first.parent.mkdir(parents=True, exist_ok=True), first.touch())   # a browser that nobody has used yet asks who one is
     class H(http.server.BaseHTTPRequestHandler):
         def do_GET(s): b = PAGE.encode(); s.send_response(200); s.send_header('Content-Type', 'text/html; charset=utf-8'); s.send_header('Content-Length', str(len(b))); s.end_headers(); s.wfile.write(b)
         def do_POST(s): state.append(json.loads(s.rfile.read(int(s.headers['Content-Length'])))); s.send_response(204); s.end_headers()

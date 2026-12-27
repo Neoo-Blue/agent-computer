@@ -254,7 +254,7 @@ def travel(a, b, secs, most=60):  # so long on the way from A to B, however busy
     while (t := (time.perf_counter() - t0) / secs) < 1: send(move(*at((t * t * (3 - 2 * t)) ** .8))); time.sleep(.008)
 def whereabouts(): p = W.POINT(); U.GetCursorPos(C.byref(p)); return p.x, p.y
 def roams():  # may the pointer go wherever it likes? Not where a program has hidden it and keeps it to itself: there every piece of a way would turn the view. While somebody types it is out of sight as well
-    c = Cursor(C.sizeof(Cursor)); return not U.GetCursorInfo(C.byref(c)) or bool(c.flags & 1) and (bool(c.cur) or unfenced())
+    c = Cursor(C.sizeof(Cursor)); return not U.GetCursorInfo(C.byref(c)) or bool(c.flags & 3) and (bool(c.cur) or unfenced())
 POINTED = [None]  # where somebody points and waits for what comes up there
 def go(h, x, y, most=.12, least=12):  # the pointer goes to a place in the window H, in MOST seconds at most. To what hangs out of that window, a menu or a list, it goes at once, and so it does from what it points at: on a way across its neighbours that would close. LEAST: a step that small is no way
     a = whereabouts(); d = math.hypot(x - a[0], y - a[1])
@@ -265,7 +265,7 @@ def beam():  # is the pointer over something to write in? There it is the uprigh
     c = Cursor(C.sizeof(Cursor)); return bool(U.GetCursorInfo(C.byref(c))) and bool(c.cur) and c.cur == U.LoadCursorW(None, 32513)
 def please_wait():  # does the pointer ask for patience? A program that waits for somebody else (a service, a disk, the network) does no work itself, and only that tells it from one that is done
     c = Cursor(C.sizeof(Cursor)); return bool(U.GetCursorInfo(C.byref(c))) and bool(c.cur) and c.cur in (U.LoadCursorW(None, 32514), U.LoadCursorW(None, 32650))
-def pointer_shows(): return not U.GetCursorInfo(C.byref(c := Cursor(C.sizeof(Cursor)))) or bool(c.flags & 1)
+def pointer_shows(): return not U.GetCursorInfo(C.byref(c := Cursor(C.sizeof(Cursor)))) or bool(c.flags & 3)  # 2: only Windows holds it back until the mouse moves, after a touch or where there is none. No program has hidden it
 def wake_pointer(x, y):  # a show, a film or a game hides the pointer when it has not moved for a while, and a click then only brings it back. It shows again when it comes along as from a hand: a small step or a jump is not enough
     for _ in range(2):
         if pointer_shows(): time.sleep(.06); return
