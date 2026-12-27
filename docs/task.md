@@ -48,6 +48,7 @@ Paying, buying, deleting, sending and publishing, by the [rules](../README.md#sa
 - a password on a website that the job does not name: it goes only to the one that was meant
 - a program or a script that is not installed here and that the job does not name
 - a command in a terminal that deletes, sends, installs or grants a right, also one that was copied from somewhere. Other commands are given without a question, as before
+- on Linux and on a Mac also: commands in the line that the desktop puts up with alt+f2, shortcuts by what the menus of that very program call them (cmd+shift+d sends the letter in one program and is harmless in the next), and files that are programs although no ending says so
 - a page that is nothing but a question, such as a sign-in that asks whether a stranger may read what is yours
 - more words for what has been asked all along: into the trash, uninstall, order, subscribe, publish, also in German, French, Spanish, Italian and Chinese
 
@@ -159,6 +160,128 @@ Never seen before, one run each unless it says otherwise. What was drawn, filled
 | 2048 (play2048.co) | played after 14 s, 1,476 points, 79 s in all | 5,384 points, 140 s in all |
 | the dinosaur (elgoog.im) | does not count: the page has a player of its own, and that was switched on by mistake | 382 to 779 points |
 
+### On Linux
+
+The same exam in the programs of another desktop ([test/task_linux.py](../test/task_linux.py)), 26 December 2026: Ubuntu 22.04 with Xfce on a rented computer with four slow cores and no graphics card, where every question to the model takes a way over a second computer. Two rounds, **each of them with an empty memory**, one run each, judged by the file, the page or the clipboard. **All 28 jobs were done right in both rounds.** Without the games, which are played for a minute, a job took 13 s in the middle in the first round and 16 s in the second.
+
+| Job | first round | second round |
+|---|---:|---:|
+| a sign copied with the Character Map | 3 s | 7 s |
+| six sentences written while two windows push themselves in front | 4 s | 6 s |
+| a poem in Chinese, asked for in Chinese | 7 s | 5 s |
+| a list written and saved in Mousepad | 7 s | 6 s |
+| a value looked up in "About Xfce" and written into a file | 6 s | 6 s |
+| a picture turned and saved as another kind in Pinta | 10 s | 8 s |
+| two cards pulled into other columns | 8 s | 8 s |
+| a sum from the calculator into a text file | 11 s | 8 s |
+| two facts found in a long report and compared | 11 s | 10 s |
+| three files moved into a new folder | 11 s | 28 s (1) |
+| two people entered into a form on an unknown page, with an advertisement in between | 13 s | 11 s |
+| three decisions found in a text and written into another | 30 s (1) | 11 s |
+| two things set in the file manager | 12 s | 28 s (1) |
+| a colour changed in an Inkscape drawing, exported as a picture | 13 s | 16 s |
+| something bought, up to the question before paying | 13 s | 14 s |
+| a word replaced throughout a text | 15 s | 19 s |
+| a table with sums in LibreOffice Calc | 15 s | 26 s |
+| a photograph made smaller in GIMP | 20 s | 16 s |
+| somebody looked up in a list of 300, the number entered at the end of the page | 17 s | 17 s |
+| two shapes drawn and saved in Pinta | 17 s | 26 s |
+| a tone made in Audacity and exported | 17 s | 18 s |
+| a page in LibreOffice Writer with a title, a sentence and a list | 18 s | 21 s |
+| a folder packed with Xarchiver | 47 s | 18 s |
+| a program written, saved and run in Geany | 18 s | 30 s |
+| three slides in LibreOffice Impress | 28 s | 26 s |
+| an unknown game: things are caught | 77 s | 132 s (2) |
+| an unknown game: things are jumped over | 75 s | 77 s |
+| an unknown game: things are clicked | 69 s | 68 s |
+
+(1) Some 20 s of it were lost because `pc` did not see that something had opened: a text that the desktop dropped on the way, the entry "File Manager", which only hands over to a program that runs already, and that program's own settings. All three are mended, with a test each: the entry takes 0.5 s now, the settings 1.1 s.
+(2) It tried the keys of the game one after the other, left and right again, found everything where it had been, and needed 66 s until it knew which of them moved it. In the first round that took 8 s.
+
+### Games that nobody has explained, on Linux
+
+Thirty-two games from the packages of Ubuntu, 26 December 2026, on the same rented computer. `pc task` had never been in any of them. One run each, with an empty memory and two minutes at most, from this sentence: *"Start the game NAME (COMMAND) and play it for a minute, as well as you can. Nobody has explained it."* What came of it was read off a film of the screen, not taken from what it says itself.
+
+*Plays after* is the moment when its first small program begins to play, counted from the sentence. Until then it has started the game, found its way through the menus, tried the keys and thought. *By hand* are games in which nothing moves by itself: there it needs no program, and the first move came after some five seconds.
+
+| Game | plays after | what came of it |
+|---|---:|---|
+| **A level, a puzzle or a round was won: 10** | | |
+| Jump 'n Bump | 14 s | ahead of the computer by 5 to 2 |
+| XBill | 15 s | the first game lost, in the second one level 1 finished |
+| Hex-a-hop | 20 s | two puzzles solved, each at the first attempt |
+| Pingus | 21 s | the first level with 10 of 10 saved, the second with 16 where 10 are enough |
+| KGoldrunner | 22 s | the first two lessons solved |
+| TecnoballZ | 22 s | all 40 bricks of the first level, five lives left |
+| Berusky | 40 s | the first level solved: five keys, 93 steps |
+| XGalaga | 40 s | level 1 cleared, 11,600 points, the last ship lost in level 2 |
+| Granatier | 42 s | blasted its way through to the other player and won the round |
+| Monsterz | 81 s | level 1 cleared. The game crashes at its start as Ubuntu ships it; it mended a copy first |
+| **Played, and was not lost when the time was over: 9** | | |
+| Funny Boat | 16 s | 75 points, then 180, the best in its list |
+| KDiamond | 30 s | 134 points |
+| Cuyo | 31 s | a fifth of the first level |
+| Nibbles | 31 s | third of four worms, with all its lives |
+| Quadrapassel (falling blocks) | 31 s | 12 lines, level 2 |
+| Crack Attack | 47 s | kept the pile low for more than a minute |
+| AisleRiot (Klondike) | by hand | 31 moves, few of them any good: 3 points |
+| Biniax 2 | by hand | 660 points in 45 moves |
+| KMahjongg | by hand | 50 of 144 tiles, no wrong move |
+| **Played badly: 10** | | |
+| Sopwith | 23 s | crashed again and again, 200 points at best |
+| Which Way Is Up | 26 s | climbed twice, fell twice |
+| Tower Toppler | 26 s | came up a little, twice |
+| Pong2 (in three dimensions) | 28 s | 0 to 11 |
+| SuperTux 2 | 31 s | past the first enemies, several lives lost |
+| KBounce | 33 s | two of three lives lost in level 1 |
+| Vodovod | 41 s | 20 points, then its program chose "Exit" in the menu |
+| Zaz | 43 s | the first level lost after a minute |
+| IceBreaker | 44 s | several games lost in level 1 |
+| Alex 4 | 58 s (its story takes 38 s) | 170 points |
+| **Not really played: 3** | | |
+| XScavenger | 50 s | is played with the number pad, and those keys were unknown to it |
+| Virus Killer | 91 s | lost a minute in title pages and menus |
+| WING | | takes the whole screen past the window manager, and its window was not seen |
+
+- **A program was playing after 31 s in the middle**, after less than a minute in 26 of the 28 games that need one. Most of that time is the model thinking, 10 to 30 s in one piece.
+- **What it is good at:** what can be seen at a glance and answered with a rule: something flies, falls, is shot at or has to be hit, and puzzles that stand still. **What it is bad at:** running and jumping through a world in which the first wrong jump costs a life, what comes at it from the depth of the picture, and games in which it takes minutes until a mistake shows.
+- **What went wrong was looked for the same day.** Most of it was on this side of the screen, not in the model: a click by its place took 0.6 s, a number pad was unknown, a remark between two orders cost a new question. Five were played once more after that, again with an empty memory: IceBreaker cleared the first two levels, XBill cleared the first with 226 points and lost no computer, Quadrapassel came to 14 lines, WING could be played (and no key was found that fires), and in Crack Attack the first program pressed nothing for half a minute.
+
+### The same games a second time
+
+Eight games, each played twice in a row on the same computer and from the same sentence: first with an empty memory, then with what the first try had left there. That is the last small program that played well, the size of the window it was written for, and what it came to.
+
+| Game | first time: plays after | what came of it | second time: plays after | what came of it |
+|---|---:|---|---:|---|
+| Kollision | 9 s | hit after 42 s on "Hard" | 4 s | 72 s on "Hard" and not hit |
+| Wor War VI | 19 s | no points | 6 s | 4,680 points, all three lives left |
+| Kobo Deluxe | 24 s | first stage cleared, 698 points, one ship lost | 8 s | first stage cleared, 923 points, no ship lost |
+| Tennix | 24 s | behind by 0 to 2 | 4 s | behind by 0 to 2 |
+| Kapman | 34 s | 2,410 points, one life lost | 5 s | 1,780 points, two lives lost |
+| Open Invaders | 40 s | 1,300 points, two of three lives lost | 25 s | 2,300 points, and a second game begun |
+| Frozen Bubble | 51 s | the first level not cleared | 5 s | the first two levels won |
+| KLines | by hand | 40 points | by hand | 40 points |
+
+- **A game that is known is played after 4 to 8 s**, where it was 9 to 51 s the first time. Open Invaders shows title pages for some 20 s, and no key gets past them.
+- **Five went better, two the same, Kapman worse.** It is the same small program with other opponents, and one run each: chance has its share in every line.
+- This test found a fault: what was kept of Frozen Bubble lacked one line, broke off at once, and the second game began after 17 s. The line above is from after the mend, and a third game came out like the second.
+
+### Its hands and eyes on Linux and on a Mac, without the model
+
+What every job stands on ([test/task_play.py](../test/task_play.py)): twenty small jobs written by hand, in a window with one control of every kind and in the text editor of the system. A box is ticked, an entry is chosen from a menu inside a menu, something is dragged, a button out of sight is brought into sight, an explanation is read under the pointer, a new text is saved under a whole path, another one is opened by its path, changed and saved under a new name over the one that is proposed. 26 December 2026, on rented computers at GitHub.
+
+| System | right | in the middle | the longest |
+|---|---:|---:|---:|
+| GNOME 50 (Ubuntu 26.04) | 20 of 20 | 0.8 s | 4.2 s |
+| GNOME 46 (Ubuntu 24.04) | 20 of 20 | 0.7 s | 4.7 s |
+| GNOME 42 (Ubuntu 22.04) | 20 of 20 | 0.8 s | 5.1 s |
+| KDE Plasma 6.6 | 20 of 20 | 0.6 s | 2.8 s |
+| macOS 26 | 20 of 20 | 1.2 s | 12.1 s |
+| macOS 15 | 20 of 20 | 1.2 s | 9.6 s |
+| macOS 15, Intel | 20 of 20 | 2.5 s | 15.0 s |
+
+The longest is always the text that is opened, changed and saved under a new name: six movements, two windows for files. **No whole job with the model has run on GNOME, on KDE or on a Mac yet**: no sign-in goes to a rented computer of somebody else.
+
 <!-- /measured -->
 
 ## Try it, or compare it
@@ -175,6 +298,6 @@ The last line is the same for both: seconds, and what a [watch](../test/task_wat
 
 ## What it cannot do yet
 
-- Only Windows has been tried. Mac and Linux have the same eyes and hands, but no job has run there.
-- Games that need more than colours, places and speeds: a view in three dimensions, long planning.
+- Whole jobs have run on Windows and on Linux with Xfce (X11). On GNOME, on KDE and on a Mac only its hands and eyes were tried, without the model.
+- Games that need more than colours, places and speeds: a view in three dimensions, long planning, a world to run and jump through.
 - It needs Claude Code on the computer, signed in.
