@@ -2928,7 +2928,13 @@ def cut_away(b, o):  # does the edge of the window leave less than a strip of it
 def off_edge(b, o, p):  # the place where it is pressed or taken: P, or the middle of what is to be seen of it when the edge cuts P off
     if WIN or not p or not o.get('width'): return p
     x, y, c, t = seen_of(b, o); return p if c <= 0 or t <= 0 else (p[0] if x <= p[0] <= x + c else int(x + c / 2), p[1] if y <= p[1] <= y + t else int(y + t / 2))
+def past_no_dialog(w, n):  # a window that waits for a dialog of its own takes nothing by hand. Pressed all the same, a program of GTK 3 hears nothing any more until the dialog is closed. On a Mac such a dialog is told as a part of its window
+    end = time.time() + .5
+    while not H.U.IsWindowEnabled(w['hwnd']):  # one that has just been answered may be seen a moment longer
+        if time.time() > end: raise Fail(f'"{n.get("name")}" cannot be pressed now: the dialog "{H.title(H.front(w["hwnd"]))[:60]}" is open in front of it. Answer or close it first', 'COVERED')
+        nap(.02)
 def own_press(verb, w, n, more):  # Windows
+    NAT and not WIN and not MAC and past_no_dialog(w, n)
     E.PRESSED[:] = [clean(n.get('name')), str(n.get('aid') or '').lower()]
     if 'disabled' in (n.get('states') or []): raise Fail(f'"{n.get("name")}" is there but switched off', 'OFF')
     if n.get('closed') and verb == 'click': H.front(w['hwnd']); E.act(n['ref_id'], 'press'); return 'ok'  # it lies in a menu that is not open
@@ -4381,15 +4387,19 @@ def carried_over(app, a, other, b, held=''):  # drag and drop: something by its 
     try: on = stood_ and not MAC and (o := m['ref_id'] if g['hwnd'] == w['hwnd'] and m['role'] == n['role'] and m.get('ref_id') else next((c['ref_id'] for c in tree(w) if c.get('ref_id') and c['role'] == n['role'] and c.get('name') != n['name'] and abs(c['bounds']['x'] - n['bounds']['x']) < 3), None)) and E.shelf(n['ref_id'], o)  # the list it is taken from
     except Fail: pass
     was_ = names(); had = {v['id'] for v in windows()}; H.carry(w['hwnd'], p, g['hwnd'], q, which, hold, along=along); end = time.time() + 2
+    but = ''; shows = lambda: next((v['title'] for v in windows() if v['id'] == g['id']), g['title']); s = m and short(g) in getattr(H, 'FILES', ()) and (m.get('name') or '').split('. ')[0]
     while stood_ and there_are(had) <= had:  # what was moved is gone from its place when that is done
         now_ = stands(n); gone = not now_ or now_[0] != stood_[0] and (n['name'] not in was_ or not (l_ := names()) or has_left(n['name'], was_, l_))
-        if gone:
-            t = next((v['title'] for v in windows() if v['id'] == g['id']), g['title']); s = m['name'].split('. ')[0]
-            if t != g['title'] and clean(s) in clean(t): return f'ok (with the real mouse){aside_}, but "{s}" opened while "{n["name"]}" was held over it, and that window shows it now: look whether it has arrived'
-            break
-        if time.time() > end - 1.4 * (gone is None): return f'ok (with the real mouse){aside_}, but ' + (f'its list has moved on, and the place of "{n["name"]}" is out of sight' if gone is None else f'"{n["name"]}" still stands where it was') + ': look whether it has arrived'
+        if gone: break
+        if time.time() > end - 1.4 * (gone is None): but = (f'its list has moved on, and the place of "{n["name"]}" is out of sight' if gone is None else f'"{n["name"]}" still stands where it was') + ': look whether it has arrived'; break
         time.sleep(.03)
-    return 'ok (with the real mouse)' + aside_
+    if s and shows() != g['title'] and clean(s) in clean(shows()):  # the folder has opened under what was held over it: on a busy computer that took too long. The next step is meant for the one that the window showed
+        while not (come := n and exact(g, n['name'])) and time.time() < end: time.sleep(.05)
+        H.press(g['hwnd'], 'cmd+[' if MAC else 'alt+left'); end = time.time() + 2
+        while (gone := shows() != g['title']) and time.time() < end: time.sleep(.03)
+        if come and not gone: return f'ok (with the real mouse){aside_}. "{s}" opened under it, and the window has gone back'
+        but = f'"{s}" opened under it' + ', and that window shows it now' * gone + ('' if come else f', and "{n and n["name"] or a}" was not seen in it: look whether it has arrived')
+    return f'ok (with the real mouse){aside_}' + (but and ', but ' + but)
 def has_left(name, was, now):  # is NAME gone from its place in a list? WAS and NOW: the names in it as they follow each other. A list may take an element again for another file, so the neighbours have to tell: they stand side by side then. None: that place is out of sight
     i = was.index(name); a, b = set(was[:i]), set(was[i + 1:]); s = ''.join('n' if x == name else 'ab'[x in b] for x in now if x == name or (x in a) != (x in b))
     return 'bn' in s or 'na' in s if 'n' in s else 'ab' in s or None
@@ -5505,7 +5515,8 @@ def started_(a, before):  # the window is told by its program, never by just bei
         wanted(); t = time.time() - t0 - rest_; ws = [w for w in windows() if big(w)]; new = [w for w in ws if w['id'] not in before and not theirs(w)]; good = [w for w in new if fits(w) or pid and w['pid'] == pid] or [w for w in new if child(w)]
         if both_: good = [w for w in good if not a_terminal(w)]
         if not good and new and in_console(real_path(str(go))) and not (both_ and t < 15): good = [w for w in new if a_terminal(w)]; guessed |= {w['id'] for w in good}  # cmd has no window of its own: the terminal shows it
-        if not good and t > 3 and not a_file: good = [w for w in new if H.born(w['pid']) > t0 - 1] or (new if len(new) == 1 and pid and not WIN and not H.alive(pid) else []); guessed |= {w['id'] for w in good}  # another name than expected, but it was born just now, or what was started has ended and handed over to a program that ran already. That is not sure enough to be remembered
+        if not good and t > 3 and not a_file: good = [w for w in new if H.born(w['pid']) > t0 - 1]; guessed |= {w['id'] for w in good}  # another name than expected, but it was born just now. That is not sure enough to be remembered
+        if not good and t > 1 and not a_file and not WIN and len(new) == 1 and pid and not H.alive(pid): good = new; guessed.add(new[0]['id'])  # what was started has ended, and handed over to a program that ran already
         if not good and a_file and not WIN: good = [w for w in new if H.born(w['pid']) > t0 - 1 and (t > 8 or w.get('cls') == '#32770' and not re.search(r'^(opening|starting|loading)\b', clean(w['title'])))]; guessed |= {w['id'] for w in good}  # what opens a file has a question first: GIMP, how large it is to draw an SVG. What was started here has long ended, so nothing tells whose child it is
         if not WIN and pid and not good and not H.alive(pid) and (c_ := sum(H.cpu(p) for p in {w['pid'] for w in ws if w['id'] in before and fits(w)})) - (rests_ or (0, -1))[1] > .015: rests_ = t, c_
         old = [] if good or t < (8 if pid and H.alive(pid) else 1.2 if not rests_ or t - rests_[0] < .3 else 0) else [w for w in ws if w['id'] in before and fits(w) and not theirs(w) and (not a_file or w['id'] not in fitted or w['is_focused'] and w['id'] != front_ or t > 6)]  # for a file only a window that shows it since now: another one may have the same word in its title
