@@ -78,7 +78,7 @@ class Crowd:
         c = math.cos(a); return s.v.box[2] / 2 + f * math.tan(a), s.v.box[3] / 2 + f * math.tan(b) / c, c ** -2, 1 / c / math.cos(b) ** 2
     def below(s, l, t, w, h):
         """Does it reach in from below, with its upper end under the middle? That is the own hand with what it holds. Of somebody close by the feet are out of sight as well, but the head is as high as the own eyes."""
-        W, H = s.v.box[2:]; return t + h > min(H, .57 * H + Net.ROW * W / Net.WIDE / 2) - 6 and t > .52 * H
+        W, H = s.v.box[2:]; return t + h > min(H, .57 * H + Net.ROW * W / Net.WIDE / 2) - .02 * H and t > .52 * H   # the net draws its edge a little too high now and then
     def saw(s, at, z, found):
         near = lambda a, b: math.hypot((a[0] - b[0]) / (s.k[0] if s.k else 1), (a[1] - b[1]) / ((s.k[1] or s.k[0]) if s.k else 1)); now = [q[1:] for q in found]; went = near(z, s.was[1]) if s.was and s.k else 0
         gap = at - s.was[0] if s.was else 0
@@ -88,7 +88,7 @@ class Crowd:
                 if went > 1.2 * b[2] and any(over(b, o) > .45 and math.hypot(b[0] + b[2] / 2 - o[0] - o[2] / 2, b[1] + b[3] / 2 - o[1] - o[3] / 2) < .25 * went for o in s.was[2]): s.mine = [m for m in s.mine if over(m[0], b) < .45] + [(b, at)]
         s.was = at, z, now; free = list(s.all)
         for sure, l, t, w, h in found:
-            if w > h or s.below(l, t, w, h) or any(at - m[1] < 20 and over((l, t, w, h), m[0]) > .45 for m in s.mine): continue   # who lies on the floor, and oneself
+            if w > 1.3 * h or s.below(l, t, w, h) or any(at - m[1] < 20 and over((l, t, w, h), m[0]) > .45 for m in s.mine): continue   # who lies on the floor, and oneself
             X, Y, across, down = s.way(l + w / 2, t + h / 2, z); w, h = w / across, h / down; q = min(free, key=lambda q: near((X, Y), s.then(q, at)), default=None)
             if q and near((X, Y), s.then(q, at)) < 24 + 1.2 * w: free.remove(q); q['w'], q['h'] = (q['w'] + w) / 2, (q['h'] + h) / 2; q['n'] += 1; q['sure'] = max(sure, .9 * q['sure'])
             else: q = dict(w=w, h=h, n=1, sure=sure, path=collections.deque(maxlen=8), v=(0.0, 0.0)); s.all.append(q)
