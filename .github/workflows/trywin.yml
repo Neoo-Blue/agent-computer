@@ -12,4 +12,5 @@ jobs:
       - shell: bash
         run: |
           set +e +o pipefail
-          for t in ${{ matrix.part }}; do n=0; s=$SECONDS; ~/.pc/py/Scripts/python.exe test/test_$t.py > out.txt 2>&1 || n=$?; echo "== $t: exit $n, $(grep -c '^ok' out.txt) ok, $((SECONDS - s)) s"; grep -E 'WRONG|BAD |Traceback|Error' out.txt | head -20 | cut -c1-600; [ $n = 0 ] || tail -5 out.txt | cut -c1-600; done
+          for t in ${{ matrix.part }}; do n=0; s=$SECONDS; ~/.pc/py/Scripts/python.exe test/test_$t.py > "$RUNNER_TEMP/out.txt" 2>&1 || n=$?; echo "== $t: exit $n, $(grep -c '^ok' "$RUNNER_TEMP/out.txt") ok, $((SECONDS - s)) s"; grep -E 'WRONG|BAD |Traceback|Error' "$RUNNER_TEMP/out.txt" | head -20 | cut -c1-600; [ $n = 0 ] || tail -5 "$RUNNER_TEMP/out.txt" | cut -c1-600; done
+          printf x > gone.txt; ~/.pc/py/Scripts/python.exe -c "import subprocess, os; subprocess.run('cmd \"/c del gone.txt\"'); print('== cmd carries out one quoted word:', not os.path.exists('gone.txt'))"
