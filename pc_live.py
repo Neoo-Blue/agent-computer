@@ -176,12 +176,12 @@ class View:
     def went(s, pieces):
         for t, dx, dy in pieces: _, x, y = s.sent[-1]; s.sent.append((t, x + dx, y + dy))
     def turn(s, dx, dy=0): t = s.turn_(int(round(dx)), int(round(dy))); s.went(t); return t[0][0]  # straight, for whoever measures what comes of it
-    def swing(s, dx, dy=0): return [s.turn(*p) for p in arc(round(dx), round(dy))][0]  # as a hand does it
-    def newest(s, after=None):
-        end = time.perf_counter() + 1.5
-        while (p := s.look(after, .05)) is None:
-            if time.perf_counter() > end: raise OSError('no picture came')
-        return p.at, s.rough(p)
+    def swing(s, dx, dy=0): return [s.turn(x, y if dy or not s.k or s.k[1] else 0) for x, y in arc(round(dx), round(dy))][0]  # as a hand does it. Straight where the mouse does not look up or down: there it may walk
+    def newest(s, after=None):  # while everything stands still some systems tell of no new picture: then the one that is there is as good as a new one
+        if (p := s.look(after, .05)) is not None: return p.at, s.rough(p)
+        now = time.perf_counter()
+        if (p := s.look(None, 1.5)) is None: raise OSError('no picture came')
+        return max(now, p.at), s.rough(p)
     @staticmethod
     def rough(p): import numpy as np; k = max(1, round(max(p.shape[:2]) / 480)); return np.asarray(p)[::k, ::k].copy(), k  # not every point of it
     def side(s, a, b):  # how far the middle has moved between two pictures, how well that fits, and how well with each distance
@@ -199,8 +199,8 @@ class View:
             far, s.far = s.far, s.far or max(each, key=each.get, default=None); when = next((t for t, b in m if t > 0 and how(b)[0] / got > .5), None); s.far = far
             if when: s.took.append(when)
         return got, fit, each
-    def elect(s):  # which distance fits best, and between two of them; and which ones are not much worse
-        q = sorted(s.votes); m = [s.votes[f] / (s.votes_ + 1e-9) for f in q]; i = m.index(max(m)); s.far = q[i]; may = [f for f, c in zip(q, m) if c > m[i] - .05]; s.span = min(may) / 1.13, max(may) * 1.13
+    def elect(s):  # which distance fits best, and between two of them; and which ones are not much worse. Where nearly all fit alike, in the dark or before a pattern, it is the usual one: most programs show 80 to 106 degrees across
+        q = sorted(s.votes); m = [s.votes[f] / (s.votes_ + 1e-9) - .05 * math.log2(f / .45) ** 2 for f in q]; i = m.index(max(m)); s.far = q[i]; may = [f for f, c in zip(q, m) if c > m[i] - .05]; s.span = min(may) / 1.13, max(may) * 1.13
         if 0 < i < len(q) - 1: l, c, r = m[i - 1:i + 2]; s.far *= 1.22 ** max(-.5, min(.5, .5 * (l - r) / (l - 2 * c + r - 1e-9)))
     def measure(s, secs=99):  # where everything looks alike nothing can be measured: then a little further round. SECS: no longer than that
         s.until = time.perf_counter() + secs; s.pole = False
@@ -235,7 +235,7 @@ class View:
             got, fit, each = s.try_(n, 0); round_ = s.stirs; back, fit_, each_ = s.try_(-n, 0); far = (abs(got) + abs(back)) / 2
             if n > 200 and round_ > 3 and far < .02 * w: s.pole = True; break  # everything is another picture, and yet the middle has not moved on: it goes round
             if far <= max(3, .004 * w): old = None; n *= 3; continue  # hardly anything to be seen yet
-            if far > .22 * w or min(fit, fit_) < .3 or abs(got + back) > max(4, far * .25): bad += 1; old = None; n = max(3, n // 5); continue  # too far, or something else moves there: less again
+            if far > .22 * w or min(fit, fit_) < (.4 if far < .03 * w else .3) or abs(got + back) > max(4, far * .25): bad += 1; old = None; n = max(3, n // (5 + bad)); continue  # too far, or something else moves there, above all when it hardly turned and yet does not fit: less again, and never the same sizes as before: the same two pictures would only say the same once more
             if far > .03 * w: votes = {f: c + (far / w) ** 2 * (each.get(f, 0) + each_.get(f, 0)) for f, c in votes.items()}; all_ += 2 * (far / w) ** 2
             if old and far >= .05 * w and got < 0 and abs(far / old[1] * old[0] / n - 1) < .2:  # to the right with the mouse is to the right with the eye, so the picture goes to the left
                 s.votes, s.votes_ = votes, all_; s.elect(); f = s.far * w; k = n / f / math.atan(far / f); up = max(2, round(n * .7)); high = s.try_(0, up)[0]; s.try_(0, -up); ky = -up / high if abs(high) > 6 and 1 / 3 < abs(up / high / k) < 3 else 0

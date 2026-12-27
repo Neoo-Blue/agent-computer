@@ -7,5 +7,6 @@ defaults write com.apple.dock autohide -bool false; killall Dock; sleep 3
 echo "== basics"; lim 330 python -u test/basics.py
 echo "== jobs"; lim 420 python -u test/jobs_mac.py 2>&1 | cut -c1-600
 echo "== the new core"; export PC_TASK_LOG=1; lim 400 python -u test/task_play.py --show 2>&1 | cut -c1-420; unset PC_TASK_LOG
+echo "== a 3D game"; brew install -q chocolate-doom > /tmp/brew.txt 2>&1 || tail -3 /tmp/brew.txt; curl -sSLo /tmp/fd.zip https://github.com/freedoom/freedoom/releases/download/v0.13.0/freedoom-0.13.0.zip && unzip -qo /tmp/fd.zip -d /tmp/fd; lim 200 python -u doomview.py $PWD "$(command -v chocolate-doom)" /tmp/fd/freedoom-0.13.0/freedoom1.wad 2>&1 | cut -c1-400
 one test_steps 400
 for t in names rules read inside own live save behind world asks shell task trouble react orders ways hand view; do one test_$t 120; done
