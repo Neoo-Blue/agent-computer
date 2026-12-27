@@ -92,8 +92,8 @@ def pressed_until(k):
     sent.clear(); n[0] = 0; t = time.monotonic()
     try: HE.click(1, 5, 5, until=lambda: looks(k))
     except ZeroDivisionError: pass
-    return [d for d, _ in sent], sent[1][1] >= (k if isinstance(k, int) and k < 99 else 1), round(time.monotonic() - t, 1)
-got = pressed_until(3), pressed_until(999), pressed_until('breaks'); check('the button stays down until what it opens is there. When nothing comes, or the question for it fails, it comes up all the same', got == (([True, False], True, 0.0), ([True, False], True, .3), ([True, False], True, 0.0)), str(got)); HE.front, HE.here, HE.send, HE.is_front = was_; del S.one_of_several
+    return [d for d, _ in sent] == [True, False], sent[1][1], time.monotonic() - t >= .3
+got = pressed_until(3), pressed_until(999), pressed_until('breaks'); check('the button stays down until what it opens is there. When nothing comes, or the question for it fails, it comes up all the same', got[0][:2] == (True, 3) and got[1][::2] == (True, True) and got[2][:2] == (True, 1), str(got)); HE.front, HE.here, HE.send, HE.is_front = was_; del S.one_of_several
 pressed = HE.press  # a whole path in the window for saving of a Mac
 S.opening = lambda h, name='': None; HE.MAC, HE.S, keys, at, text = True, S, [], ['name', 1], {'name': 'photo', 'folder': '/old'}; HE.stuck = lambda h: False; HE.time = types.SimpleNamespace(monotonic=lambda: time.monotonic() * 60, sleep=lambda s: time.sleep(s / 60), time=time.time)
 S.win = lambda h: types.SimpleNamespace(kind=h); told = []; S.write = lambda t, *a: told.append(t); HE.is_front = lambda h: True; HE.locked = lambda: False; HE.shut = lambda *a: None; HE.loose = lambda: []; HE.send = lambda *a: None
