@@ -32,11 +32,11 @@ curl -fsSL https://github.com/Neoo-Blue/agent-computer/releases/latest/download/
 
 **On Linux** `pc` works on X11, and on Wayland with GNOME, the desktop that Ubuntu, Debian and Fedora start with, and with KDE Plasma 6. GNOME needs a small extension for it, which the installer puts in place: sign out and in once afterwards. KDE needs only a small file, `~/.local/share/applications/agent-computer-*.desktop`, by which it lets the Python of `pc` use the mouse, the keys and pictures of the screen; delete the file to take that back. On another Wayland desktop choose a session called "X11" at the login screen, if your system has one. Packages that are missing are named by the installer; it installs them itself only where no password is needed.
 
-Then open a **new** terminal, start your agent there, and say what you want. An agent with a window of its own, such as the ChatGPT app, has to be closed completely and started again. For example:
+Then say to your agent what you want. For example:
 
 > Use this computer: open Notepad, write a shopping list and save it to my Documents.
 
-There is nothing to learn: the agent reads [its guide](skill/SKILL.md) by itself.
+There is nothing to learn: the agent reads [its guide](skill/SKILL.md) by itself. A fresh Claude Code moves the first thing on the screen [four to seven seconds](docs/measured.md#how-soon-a-fresh-agent-begins) after such a sentence, also the one that has just installed `pc` for you. Another agent that was open before the installation may have to be started again, in a **new** terminal. One with a window of its own, such as the ChatGPT app, has to be closed completely for that.
 
 > [!WARNING]
 > The agent then works on your real computer, with your rights. A window asks you before it presses a button that `pc` knows, by its words, to pay, send or delete. Nothing asks you before keys, such as Enter in a chat, before code, or when a button says something else. Please read [Safety](#safety) before the first real job.

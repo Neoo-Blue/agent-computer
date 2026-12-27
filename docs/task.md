@@ -6,7 +6,9 @@ pc task "Write a list with milk, bread and eggs in Notepad and save it as C:\Use
 
 `pc` takes the whole job. It looks, thinks and acts by itself until the job is done, says each step when it is done, and at the end how quick it was. The agent that calls it needs one command and no guide.
 
-> **A first sample.** The way it was done before (an agent that calls `pc` step by step) is untouched and stays the usual one until this has won against it.
+The job can also come out of a text file (`pc task C:\work\job.txt`), or from the command before it (`pc task <<'JOB'`): then no quote and no `$` in it can go wrong.
+
+> **What Claude Code begins with**, on Windows and Linux: [its guide](../skill/SKILL.md) is one short page that says to hand the whole job over. The way before, an agent that gives every step itself, stands beside it for what is too large for one job, and for all other agents: `pc guide` prints [its page](../skill/steps.md).
 
 ## How it works
 
@@ -176,7 +178,7 @@ The last line is the same for both: seconds, and what a [watch](../test/task_wat
 
 ## What it cannot do yet
 
-- Only Windows has been tried. Mac and Linux have the same eyes and hands, but no job has run there.
+- On Linux it has worked in [one test machine](../osworld/README.md) with Ubuntu, not on the desks of people. On a Mac no job has run yet.
 - Play well in a view of three dimensions. It joins, buys, turns, aims and hits since it can turn the view and see who is there, but it does not know its way about: in a shooter, alone against five computer players, from one sentence, three games of three to four minutes brought 2 hits and 7 falls, 1 and 6, 1 and 6. Before it had these words it did not hit anybody there.
 - Games that need long planning.
 - It needs Claude Code on the computer, signed in.

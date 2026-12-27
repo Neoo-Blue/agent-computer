@@ -32,11 +32,11 @@ curl -fsSL https://github.com/Neoo-Blue/agent-computer/releases/latest/download/
 
 **在 Linux 上**，`pc` 支持 X11，也支持 Wayland 上的 GNOME（Ubuntu、Debian、Fedora 默认的桌面）和 KDE Plasma 6。GNOME 需要一个小扩展，安装程序会放好，装完后请注销并重新登录一次。KDE 只需要一个小文件 `~/.local/share/applications/agent-computer-*.desktop`，KDE 凭它允许 `pc` 的 Python 使用鼠标、键盘和屏幕画面；想收回这个权限，删掉这个文件即可。其他 Wayland 桌面，请在登录界面选择名为 X11 的会话（如果系统提供）。缺少的软件包，安装程序会列出来；只有在不需要密码时才会自己装上。
 
-然后**新开**一个终端，在里面启动你的 agent，直接说要做什么。有自己窗口的 agent（如 ChatGPT 应用）要完全关闭后重新打开。比如：
+然后直接告诉你的 agent 要做什么。比如：
 
 > 用这台电脑：打开记事本，写一个购物清单，存到我的文档里。
 
-你不用学任何东西：agent 会自己读[说明书](skill/SKILL.md)。
+你不用学任何东西：agent 会自己读[说明书](skill/SKILL.md)。说完这样一句话，新开的 Claude Code [四到七秒后](docs/measured.md#how-soon-a-fresh-agent-begins)就会在屏幕上动手，刚替你装好 `pc` 的那个会话也一样。安装之前就开着的其他 agent 可能需要在**新**终端里重新启动；有自己窗口的 agent（如 ChatGPT 应用）要完全关闭后重新打开。
 
 > [!WARNING]
 > agent 用的是你真实的电脑和你的权限。按下 `pc` 认得出的付款、发送、删除按钮之前，会弹窗问你；按钮上的字它认不出时（例如“提交订单”），或者 agent 用键盘（例如在聊天里按回车）、用代码来做时，不会问。第一次让它做正事之前，请先读[安全](#安全)。

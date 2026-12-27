@@ -1,6 +1,6 @@
 # `pc` with your agent
 
-`pc` is a command, and [a guide](../skill/SKILL.md) that tells an agent how to use it. So it can work with any agent that
+`pc` is a command, and a guide that tells an agent how to use it. So it can work with any agent that
 
 1. runs commands **on your own computer**, not in the cloud and not in a container, and
 2. reads guides ("skills") from a folder, or can be told to read a file.
@@ -21,6 +21,8 @@ The installer looks which agents are here and puts the guide where each of them 
 | TRAE, TRAE CN, Qoder, Lingma | `~/.trae/skills`, `~/.trae-cn/skills`, `~/.qoder/skills`, `~/.lingma/skills` |
 | OpenClaw | `~/.openclaw/skills`, and it reads `~/.agents/skills` as well |
 | Gemini CLI, Grok Build (once Cursor), GitHub Copilot, Devin (once Windsurf), OpenCode, Goose, Amp, Factory Droid, Cline, Kilo Code, Augment, Junie, Qwen Code, Kimi Code, Mistral Vibe, Crush, Zed, Warp, Pi, OpenHands | `~/.agents/skills` |
+
+**There are two pages.** Claude Code gets [the short one](../skill/SKILL.md) on Windows and Linux: hand the whole job over with one command, [`pc task`](task.md), which thinks with this same Claude Code. All others get [the long one](../skill/steps.md), with which an agent gives every step itself; so does Claude Code on a Mac, where `pc task` has not been tried yet. `pc guide` prints the long one at any time.
 
 `~` is your user folder. For an agent that reads no guides, give it the file: "Read `~/.agents/skills/use-this-computer/SKILL.md` and then ...".
 

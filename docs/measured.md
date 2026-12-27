@@ -1,6 +1,6 @@
 # How it was measured, and how far it is tested
 
-All times come from **one laptop** with an Intel Core i7, 14 GB of memory and English Windows 11. Only those for administrator programs come from GitHub's servers, and those for [Linux and Mac](#linux-and-mac) from the computers named there. The times in the tables are of 24 December 2026, those of the [two models](#does-a-smaller-model-make-it-quicker) of the day after. Back to the [front page](../README.md).
+All times come from **one laptop** with an Intel Core i7, 14 GB of memory and English Windows 11. Only those for administrator programs come from GitHub's servers, and those for [Linux and Mac](#linux-and-mac) and for [how soon a fresh agent begins](#how-soon-a-fresh-agent-begins) from the computers named there. The times in the tables are of 24 December 2026, those of the [two models](#does-a-smaller-model-make-it-quicker) of the day after. Back to the [front page](../README.md).
 
 A lot else was running on that laptop, and it was often short of memory. The same job can take two to three times as long there from one day to the next. A time is a single run, not an average, unless something else is said.
 
@@ -10,6 +10,7 @@ A lot else was running on that laptop, and it was often short of memory. The sam
 
 - [A program it has never seen](#a-program-it-has-never-seen)
 - [A real agent, its thinking included](#a-real-agent-its-thinking-included)
+- [How soon a fresh agent begins](#how-soon-a-fresh-agent-begins)
 - [Does a smaller model make it quicker?](#does-a-smaller-model-make-it-quicker)
 - [A website it has never seen](#a-website-it-has-never-seen)
 - [A game it has never played](#a-game-it-has-never-played)
@@ -84,6 +85,26 @@ A fresh agent got one job, in a sentence, in a program that it had never used. T
 - **The agents** were Claude Code with Claude Opus 5.6, its effort set to low. With high effort two of the first jobs took about as long: 27 s with the DirectX Diagnostic Tool, 33 s with the certificate manager.
 - **Not in the table:** four runs that did not end with the job done in that program. One with the certificate manager was stopped after 209 s, because a window with more rights lay in front (mended since). One was asked for a certificate that was not on the laptop, and said so. The window of Component Services has no command for what was wanted. 7-Zip asked for a password, and the agent left that to the person. Two more agents did not need `pc` at all, because IExpress and VLC have a command line.
 - There is no script for this in the repository.
+
+## How soon a fresh agent begins
+
+Somebody installs `pc`, says one sentence, and waits. Until 27 December 2026 Claude Code then read a long guide about single steps, and often looked at the screen before it did anything. In the session that had just installed `pc`, nothing at all moved for 23 seconds. Now it reads [one short page](../skill/SKILL.md) with one command in it: hand the whole job over to [`pc task`](task.md).
+
+| One sentence | First movement, before | Done, before | First movement, now | Done, now |
+|---|---:|---:|---:|---:|
+| a list written and saved in Notepad, by the session that had just installed `pc` | none | given up after 23 s | 4.1 s | 8.6 s |
+| the same, by one that finds no guide and has only the last line of the installer | not tried | | 2.3 s | 7.8 s |
+| a list written and saved in Notepad | 6.2 s | 11.4 s | 5.6 s | 9.5 s |
+| a sum in the Calculator | 3.2 s | 10.3 s | 3.9 s | 8.4 s |
+| a sign copied with the Character Map | 4.3 s | 15.0 s | 4.6 s | 12.7 s |
+| a program written, saved and run in IDLE | not tried | | 5.1 s | 17.2 s |
+| something looked up in the Event Viewer and written into a file | not tried | | 6.6 s | 34.8 s |
+
+- **First movement:** from the sentence until a watch outside sees the first new window or the pointer move. **Done:** the last word of the agent. One run each, judged by the file, or by what the program showed. All were right, but for the one that was given up.
+- **The agent** was Claude Code with Claude Opus 5.6, as it comes, with 153 guides and 234 tools for other things beside this one. `pc` was asleep, and it knew nothing of any program.
+- **The computer** was not the laptop but a desktop with an Intel Core i7 of 24 threads, 64 GB of memory and Windows 11.
+- **What is left is the model:** it takes two answers, one to read the page and one to give the command. `pc` itself needs about one second when it is asleep, and less than half a second when it is awake.
+- **Only Claude Code on Windows was measured.** On Linux it gets the same page. All other agents, and Claude Code on a Mac, get [the long one](../skill/steps.md) as before.
 
 ## Does a smaller model make it quicker?
 

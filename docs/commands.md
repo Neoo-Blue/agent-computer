@@ -187,6 +187,8 @@ The offer of a new version came a moment too late for line 2, and swallowed the 
 
 | Command | What it does |
 |---|---|
+| `pc task "JOB"` | [does a whole job by itself](task.md), from one sentence: it looks, thinks and acts until it is done. Also from a text file, or from what is sent into it |
+| `pc guide` | one page for an agent that gives every step itself, with the commands below |
 | `pc do` | many steps in one call, one per line |
 | `pc then COMMAND` | sends it ahead: the word comes back at once, and it is done behind what was sent before. `pc then` alone waits for all of it |
 | `pc again APP 1` | a job that was done here before, with other content. Only the lines that change are given |
