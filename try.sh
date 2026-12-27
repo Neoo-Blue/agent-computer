@@ -1,3 +1,3 @@
-# only this: does the press on a page that has just been turned to arrive? The next branch against the core before it
-uname -m; sw_vers -productVersion; mkdir -p ~/.pc; echo no > ~/.pc/library-auto; export PC_SOLO=1
-for round in 1 2; do for c in core .; do perl -e 'alarm shift; exec @ARGV' 420 python -u tabs.py "$PWD/$c" 40 2>&1 | cut -c1-900; done; done
+# a window that has just been started, and a pc that knows nothing yet: is every press on the page just turned to taken?
+uname -m; sw_vers -productVersion; W=$PWD; for c in core hand; do d=$W; [ $c = core ] && d=$W/core; printf '#!/bin/sh\nexec "%s" "%s/pc_go.py" "$@"\n' "$(which python)" "$d" > $W/pc_$c; chmod +x $W/pc_$c; done
+for i in $(seq 12); do for c in core hand; do export PC_HOME=$(mktemp -d /tmp/h.XXXX); echo no > $PC_HOME/library-auto; echo "==== $i $c"; PC=$W/pc_$c PC_PICS= perl -e 'alarm shift; exec @ARGV' 100 python -u probe/basics.py controls 2>&1 | grep '^BAD\|the window saw\|wrong\|Error' | cut -c1-900; PC=$W/pc_$c; $PC sleep >/dev/null 2>&1; pkill -f 'pcbasics-.*/window' ; done; done; echo "#### done"
