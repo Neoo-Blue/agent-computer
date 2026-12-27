@@ -958,10 +958,13 @@ def page_in(e, secs):
         if any(x and ROLE.get(x[0]) == 'document' for x in r[::2]): return True
         level = [k for x in r[1::2] if x for k in map(tuple, x[0]) if k[1] != NONE]
     return False
+NAPS = set()  # processes that slept on: they are waited for once
 def awake(s, e, kids, secs):  # KIDS: what it said was in the window E. If it slept, the page comes a few tenths of a second after the rest
     end = time.monotonic() + min(secs, 3)
-    if s.kind == 'window' and kids and kids[0] and all(k[1] == NONE for k in kids[0]):
-        while not page_in(e, secs) and time.monotonic() < end: time.sleep(.03)
+    if s.pid in NAPS or s.kind != 'window' or not kids or not kids[0] or any(k[1] != NONE for k in kids[0]): return
+    while not page_in(e, secs):
+        if time.monotonic() > end: NAPS.add(s.pid); return
+        time.sleep(.03)
 def tops(h, secs=2.0):  # [the control that is this window]. Several for a menu that says nothing about itself
     s = win(h)
     if not s: return []
