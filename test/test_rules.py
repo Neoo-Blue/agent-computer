@@ -215,4 +215,7 @@ for f, only in ONLY.items():
     check(f'{f}: whatever is asked of it is there', sorted({x[0] for x in asked_} - have_ - set(only.split())), [])
 cams_ = [{d.name for n in ast.parse((root_ / f).read_text('utf-8')).body if isinstance(n, ast.ClassDef) and n.name == 'Camera' for d in n.body if isinstance(d, ast.FunctionDef)} for f in ('pc_hands_else.py', 'pc_live.py')]; check('and the camera of both knows the same words', cams_[0], cams_[1])
 
+# Some programs tell more once they hear that a screen reader is running. But on GNOME to say so starts one: the computer reads everything aloud, also after the next sign-in
+check('nobody says that a screen reader is running', [f.name for f in sorted(root_.glob('pc*.py')) if re.search(r'''['"]ScreenReaderEnabled''', f.read_text('utf-8'))], [])
+
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))

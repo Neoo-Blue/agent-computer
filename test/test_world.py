@@ -102,6 +102,11 @@ w = world(pics={}, shot=count); marks = []
 for i in range(40): at[0] = i; marks.append(w.mark(page))
 check('what moves all the time is no news, and that it stands still at last is', marks[8] == marks[19] < marks[39] == marks[34], str(marks))
 def page_(*boxes): p = np.full((150, 200, 3), 0, np.uint8); p[:7] = 60; p[2:5, 60:90] = 250; [p[y:y + 8, x:x + n].__setitem__((slice(None), slice(None, None, 2)), 250) for x, y, n in boxes]; return p   # a black page with a title above it, and lines of text
+for what7, rows7, bare7 in (('nothing but the bars of a browser: the page is on its way', range(0, 30), True), ('a line of a page below them', range(0, 60), False)):
+    pic7 = np.full((200, 300, 3), 250, np.uint8)
+    for y7 in rows7:
+        if y7 % 4 == 0: pic7[y7, 20:200] = 20
+    check(what7, world(shot=lambda w, level=2: pic7).bare(N(id=1)) == bare7)
 def turned(was, now): w = world(pics={}, shot=lambda w, level=2: now); w.mark(page); return w.another(page, was), w.another(page, was, True)
 logo, presents, credits = page_((40, 60, 110)), page_((80, 64, 40)), page_((40, 20, 110), (40, 40, 110), (80, 90, 40))
 check('a black page with another line of text on it is another screen, a black page alone is none yet, and one line less of three is none either', [turned(*x) for x in ((logo, presents), (logo, page_()), (credits, page_((40, 20, 110), (40, 40, 110))), (page_(), logo), (logo, logo), (np.full((150, 200, 3), 9, np.uint8), np.full((150, 200, 3), 200, np.uint8)))] == [(False, True), (False, False), (False, False), (False, True), (False, False), (True, True)], [turned(*x) for x in ((logo, presents), (logo, page_()), (credits, page_((40, 20, 110), (40, 40, 110))), (page_(), logo), (logo, logo))])

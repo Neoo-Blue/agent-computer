@@ -3,10 +3,9 @@ one() { n=$1; s=$2; shift 2; t=$SECONDS; perl -e 'alarm shift; exec @ARGV' $s py
 uname -m; sw_vers -productVersion; mkdir -p ~/.pc bin; echo no > ~/.pc/library-auto
 killall TextEdit Preview "Disk Utility" "Activity Monitor" Safari 2>/dev/null; rm -rf ~/Library/"Saved Application State"/com.apple.TextEdit.savedState
 ln -sf "$PC" bin/pc; export PATH=$PWD/bin:$PATH
-echo "== the new core"; defaults write com.apple.dock autohide -bool false; killall Dock; sleep 3; export PC_TASK_LOG=1; lim 600 python -u test/task_play.py --show 2>&1 | cut -c1-420
-echo "== the first job"; python first.py 1 | cut -c1-260 | head -150
-echo "== the field of a page"; lim 100 python -u webfield.py . 2>&1 | cut -c1-700
-echo "== what shortcuts do"; lim 120 python -u cmdprobe.py 2>&1 | cut -c1-300
-echo "== cmd+delete"; lim 120 python -u delprobe.py 2>&1 | cut -c1-700
-echo "== opening by a path"; killall TextEdit; sleep 1; lim 150 python -u openprobe.py 2>&1 | cut -c1-900
-for t in world asks; do one test_$t 200; grep -iE "wrong|not right|FAIL|expected" log.txt | head -30 | cut -c1-400; grep -v "^ok" log.txt | head -60 | cut -c1-300; done
+defaults write com.apple.dock autohide -bool false; killall Dock; sleep 3
+echo "== basics"; lim 330 python -u test/basics.py
+echo "== jobs"; lim 420 python -u test/jobs_mac.py 2>&1 | cut -c1-600
+echo "== the new core"; export PC_TASK_LOG=1; lim 400 python -u test/task_play.py --show 2>&1 | cut -c1-420; unset PC_TASK_LOG
+one test_steps 400
+for t in rules read inside own live save behind world asks task react orders ways; do one test_$t 120; done
