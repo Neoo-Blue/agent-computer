@@ -50,6 +50,7 @@
   pc popups [on|off]         what was closed by itself: popups nobody asked for, always with "later" or "not now"
   pc library [on|ask|read|off|URL]   the public library: what others learned comes from there, what you learn goes there. on: always share, ask: ask the person, read: only take
   pc pointer on|off|film     the blue pointer that shows where something is being done; one in another colour for everybody who works at the same time. film: larger, and seen in recordings of the screen
+  pc takeover [KEYS|on|off]  the shortcut with which the person takes the computer over and gives it back: ctrl+alt+esc, it stands on the screen while pc works (Windows). Meanwhile a call waits for them
   pc wake                    wake the screen; opens it when it has no password
   pc system                  this computer and how its system works: settings, installing, where files and settings lie, what is dangerous. Read it before you change anything outside a program
   pc yolo on|off             on: nothing asks the person        pc allowed   what the person has allowed; pc allowed none takes it back
@@ -94,6 +95,14 @@ def shown():  # a pointer that glides after the mouse, so that the person sees w
     try: import pc_show as S
     except (ImportError, SyntaxError, OSError, AttributeError): return
     S.SEEN[0] = H.EYE[3] = bool(os.environ.get('PC_FILM') or FILMED.exists()); H.WATCH[0] = None if STILL_.exists() or os.environ.get('PC_HANDS') == 'off' else lambda points, click: S.tell(L.me().slot, points, click)
+    S.WISH[0] = TAKES.read_text('utf-8').strip() if TAKES.exists() else None; at = [0]
+    def busy():  # something is being pressed: the label stays for a while, for an agent that goes step by step thinks in between. A whole job (pc task) has seen to that itself
+        if time.monotonic() - at[0] > .5 and not L.me().lent: at[0] = time.monotonic(); label(L.me().agent, False)
+    H.BUSY[0] = busy
+def label(who, on=True, rest=20.0):  # what the person sees while somebody works here, with the keys for taking over
+    try: import pc_show as S; S.work(who, on, rest)
+    except (ImportError, SyntaxError, OSError, AttributeError): pass
+TAKES = ROOT / 'takeover'  # the keys that the person wants for taking over, when they are to be other ones. Empty: none, and no label
 LATE = {}; KEPT = {}  # LATE: what is still to be written. KEPT: files as they were last read, with the time and size they had then
 def load(f, d):
     try:
@@ -114,10 +123,21 @@ def written_down():  # aside and swapped in, so that a killed or parallel pc nev
         if LATE.get(f) == text: LATE.pop(f, None)
 atexit.register(written_down)
 
-def wanted():  # in the background: whoever asked for this has gone away (Esc in the agent, or its time was up). Then nothing more is done
+PATIENCE = 60  # so many seconds a single call waits for a person who has taken over, before its agent hears of it
+def lent(l):  # the person has taken the computer over. Whoever works lets go, and waits here: a job that goes on by itself for as long as it takes, a single call a minute at most
+    H.let_go(of=l); t0 = time.time(); l.yours = True
+    try:
+        while H.yours() and not l.left():
+            if not l.job and time.time() - t0 > PATIENCE: raise Fail('the person has taken over the computer and has not given it back yet: nothing more was done. That is no mistake, and nothing is to be done about it. Call again, and it waits for them', 'TAKEN_OVER')
+            label(l.agent, False); L.aside(time.sleep, .05)  # as long as somebody waits for them the label stays, and the computer does not go back by itself
+    finally: l.yours = False
+    if l.job: ASKED_AT[l.agent] = time.time()
+    if not l.job and not l.left(): raise Fail(f'the person had taken over the computer for {time.time() - t0:.0f} s, and has given it back. Nothing more was done of this. Look at it again before you go on: what they have done themselves is meant so', 'GIVEN_BACK')
+def wanted(watched=False):  # in the background: whoever asked for this has gone away (Esc in the agent, or its time was up). Then nothing more is done. WATCHED: only asked from outside, where nobody may wait
     l = L.me()
-    if l.job and not l.gone:  # it goes on without anybody waiting for it
-        if NAT and H.by_hand(): l.why, l.gone = 'the person took mouse or keyboard', True
+    if NAT and H.yours() and not (watched or l.yours or l.gone): (l.lent or lent)(l)
+    if l.job and not l.gone and not (NAT and H.yours()):  # it goes on without anybody waiting for it
+        if NAT and H.by_hand(bare=False) and not (time.sleep(.04), H.yours())[1]: l.why, l.gone = 'the person took mouse or keyboard', True  # and not the shortcut for taking over: that is a key as well
         elif time.time() - ASKED_AT.get(l.agent, l.job.began) > 600: l.why, l.gone = 'no word from its agent for ten minutes', True
     if l.left():
         l.no = getattr(l, 'no', 0) + 1
@@ -206,7 +226,7 @@ class Ahead(Going):  # pc then ..: what an agent has sent ahead. It is done piec
 def row_of(agent): return next((j for j in reversed(GOING) if isinstance(j, Ahead) and not j.known and j.lane.agent == agent), None)
 def ahead(a, text):  # pc then COMMAND: the answer comes at once, the work goes on
     l = L.me(); q = row_of(l.agent); ASKED_AT[l.agent] = time.time()
-    if a and (a[0] in ('then', 'stop', 'sleep', 'update', 'agent', 'admin', 'serve', 'yolo', 'allowed')): raise Fail(f'pc {a[0]} is not for sending ahead: give it alone')
+    if a and (a[0] in ('then', 'stop', 'sleep', 'update', 'agent', 'admin', 'serve', 'yolo', 'allowed', 'takeover')): raise Fail(f'pc {a[0]} is not for sending ahead: give it alone')
     if q and not q.alive and (q.broke or q.why):
         q.tell_all()
         if a: print(f'NOT BEGUN: pc {" ".join(a)[:60]}. What was sent before it has stopped, see above. Put that right first; send this again if it still fits')
@@ -6894,11 +6914,26 @@ def helped(c):  # what there is to know about one command: its lines of the list
     print('\n'.join(hit) + ('\n\n' if hit and told_ else '') + '\n'.join(told_[:9])[:6000])
     words_ = lambda d: ', '.join(f'{n}{inspect.signature(f)}' for n, f in d.items() if inspect.isfunction(f))
     if c == 'web': import pc_web as W; print('\nAll its words: ' + words_(W.helpers(None, None, None, None, None)))
+OF_ITSELF = {'task', 'takeover', 'know', 'keys', 'steps', 'forget', 'note', 'stop', 'admin', 'browser', 'web-as', 'popups', 'pointer', 'system', 'yolo', 'allowed', 'agents', 'agent', 'check', 'update', 'library', 'mcp', 'sleep', 'pause'}  # these need neither the screen nor mouse and keyboard, or see to that themselves
+def take_over(a):  # pc takeover [KEYS|on|off]
+    if not (NAT and WIN): return print('taking over with a shortcut is there on Windows only so far. A touch of mouse or keyboard makes pc wait everywhere')
+    import pc_show as S; q = a[0].lower() if a else ''
+    if q == 'off':
+        if (not TAKES.exists() or TAKES.read_text('utf-8').strip()) and not YOLO.exists() and ask('Take the label "An agent is using this computer" and its shortcut away?\n\nYou could then only stop the AI by touching mouse or keyboard, or in the program it runs in.', 'Take away') != 'Take away': raise Fail('the person did not allow it')
+        TAKES.write_text('', 'utf-8'); H.hand_over(False)
+    elif q == 'on': TAKES.unlink(missing_ok=True)
+    elif q:
+        k = H.shortcut(q); mine = S.SIGN[0] and S.SIGN[0].up and S.SIGN[0].keys == q
+        if not k or not k[0] & 11: raise Fail(f'"{q}" is no shortcut for this: it takes ctrl, alt or win with another key, for example {S.KEYS[1]}')
+        if not mine and not H.U.RegisterHotKey(None, 0x7063, *k): raise Fail(f'{q} belongs to another program already')
+        mine or H.U.UnregisterHotKey(None, 0x7063); TAKES.write_text(q, 'utf-8')
+    shown(); keys = S.WISH[0] or (S.SIGN[0].keys if not a and S.SIGN[0] and S.SIGN[0].up else S.KEYS[0]); print('there is no label and no shortcut for taking over. pc takeover on brings them back' if S.WISH[0] == '' else f'{keys} takes over, and gives the computer back. It stands at the lower edge of the screen as long as pc works. ' + ('The person has the computer now' if H.yours() else 'pc has the computer when it needs it'))
 def main(a, text=None):  # text: what came on stdin, when somebody else has read it already
     heard = lambda: sys.stdin.read() if text is None else text
     if not a or a[0] in ('-h', '--help', 'help'): return helped(a[1]) if len(a) > 1 else print(__doc__)
     if a[1:] in (['-h'], ['--help']): return helped(a[0])
     c, a = a[0], a[1:]; c, a = ('see', []) if c in ('windows', 'list', 'ls') and not a else (c, a)
+    if NAT and c not in OF_ITSELF and H.yours(): wanted()  # as long as the person has the computer nobody looks over their shoulder either
     if c == 'see' and not a:
         for w in windows(): print(f"{w['app_name']}: {w['title']}{'  (in front)' if w.get('is_focused') else '  (put away)' if w.get('minimized') else ''}" + ('  (runs as administrator: can only be looked at)' if NAT and not RAISED and H.above(w['hwnd']) else ''))
     elif c in ('see', 'text') and needs_admin(a[0]): print(by_admin([c, *a]))
@@ -7093,6 +7128,7 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
         elif a[:1] in (['on'], ['film']): STILL_.unlink(missing_ok=True)
         if a: FILMED.touch() if a[0] == 'film' else FILMED.unlink(missing_ok=True)
         print('the drawn pointer is ' + ('off' if STILL_.exists() else 'on, larger, and to be seen in recordings of the screen' if FILMED.exists() else 'on'))
+    elif c == 'takeover': take_over(a)
     elif c == 'system': from pc_system import page; print(page())
     elif c == 'wake':
         look = lambda: ('locked' if H.locked() else 'unlocked') if NAT else ((ad('status') or {}).get('session') or {}).get('state', 'unknown')
@@ -7366,7 +7402,7 @@ def serve(up=False):
             for q, l in [*calls.items(), *((None, j.lane) for j in GOING if j.alive)]:
                 if q is None and not l.gone:  # one that computes, or hangs in something of its own, does not ask itself whether the person has come or its agent has gone
                     L.HERE.lane = l
-                    try: wanted()
+                    try: wanted(True)
                     except SystemExit: pass
                     finally: L.HERE.lane = None
                 if q is None and l.gone and not l.went: l.went = l.since = time.time()  # from now on it has as much time to put its things in order as one that was stopped

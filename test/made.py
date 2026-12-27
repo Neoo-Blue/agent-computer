@@ -17,8 +17,11 @@ class Pane:
         for x in s.things: x.cursor = x is t
     def state(s): return s.title, s.paint, tuple((t.role, t.name, t.value, t.on, t.enabled) for t in s.things)
 
+class Did(list):   # what was done, and when
+    def __init__(s, c): s.c = c; c.did_at = []
+    def append(s, x): super().append(x); s.c.did_at.append(s.c.t)
 class Computer:
-    def __init__(s, no=()): s.t = 0.0; s.panes = []; s.due = []; s.did = []; s.files = {}; s.count = 0; s.programs = {}; s.no = no; s.answers = {}; s.asked = []; s.rules = True; s.closed = []
+    def __init__(s, no=()): s.t = 0.0; s.panes = []; s.due = []; s.did = Did(s); s.taken = None; s.took_at = s.gave_at = s.persons = 0; s.files = {}; s.count = 0; s.programs = {}; s.no = no; s.answers = {}; s.asked = []; s.rules = True; s.closed = []
     def window(s, title, program='', kind='window', at=0):
         s.count += 1; p = Pane(s, title, program or title.lower(), kind, s.count); s.panes.insert(at, p); return p
     def close(s, p): s.panes.remove(p) if p in s.panes else None
@@ -27,9 +30,12 @@ class Computer:
         end = s.t + secs
         while s.due and s.due[0][0] <= end: t, do = s.due.pop(0); s.t = max(s.t, t); do()
         s.t = end
+    def takes(s, secs, do=None): s.taken, s.took_at = (secs, do), s.t   # the person takes over for so long, and does something themselves
+    def person(s):   # it is looked at between two movements, as pc_world does it, never in the middle of one
+        if s.taken: (secs, do), s.taken = s.taken, None; do and do(); s.pass_(secs); s.gave_at = s.t; s.persons += secs; raise T.Given(secs)
     # what pc_world gives
     def now(s): return s.t
-    def nap(s, secs): s.pass_(secs)
+    def nap(s, secs): s.pass_(secs); s.person()
     def windows(s): s.pass_(.001); return [T.Window(p.id, p.title, p.program, p.kind, (0, 0, *p.size), None, p.busy) for p in s.panes]
     def pane(s, w): return next((p for p in s.panes if w is not None and p.id == w.id), None)
     def things(s, w, words=False, told=None, secs=None):
@@ -49,6 +55,7 @@ class Computer:
     def moves(s, w): p = s.pane(w); return bool(p) and p.alive
     def bare(s, w): p = s.pane(w); return bool(p) and p.blank   # BLANK: a page of which nothing has come yet
     def settled(s, w): p = s.pane(w); return p is None or not p.busy
+    def barred(s, w): return getattr(s.pane(w), 'barred', False)   # a question has switched it off
     def labours(s, w): return 0 if s.settled(w) else 99
     def settle(s, w, secs): s.pass_(secs)
     def spoken(s, w, x, y): return x, y
@@ -73,7 +80,7 @@ class Computer:
         while text[:1] == '/' and len(s.panes) == had and s.t < end: s.pass_(.03)
         return len(s.panes) > had
     def twice(s, keys): return all(k in ('ctrl+shift+s', 'ctrl+s', 'ctrl+o') for k in keys)
-    def waited(s): return 0
+    def waited(s): return s.persons
     def typed(s, w, texts, was):
         p = s.pane(w); return '' if p is None or all(any(t in (x.value or '') for x in p.things) for t in texts) else 'typed, but it did not arrive'
     def to_front(s, w):
@@ -119,7 +126,7 @@ class Computer:
             if t is not None: t.value = (t.value or '') + v; s.secrets = (*s.secrets, v) if t.secret else s.secrets
     def keys(s, ks):
         for k in ks:
-            s.did.append(('key', k)); s.pass_(.03); p = s.panes[0] if s.panes else None
+            s.person(); s.did.append(('key', k)); s.pass_(.03); p = s.panes[0] if s.panes else None
             if p is None: continue
             if p.lose == k: p.lose = 0; continue
             if k in p.keys: p.keys[k]()
@@ -164,3 +171,13 @@ def notes(c, slow=.3, save='Save as', lose=0, late=0):
             w.keys['ctrl+shift+s'] = saving; w.add('button', 'Save as', click=saving); c.notes = w; c.doc = doc
         c.after(slow, up)
     c.programs['notes'] = start; return c
+
+class Game(Computer):
+    """A window with something that moves in it: a picture every fiftieth of a second, and a program that presses keys."""
+    def __init__(s, **k): super().__init__(**k); s.window('Game').add('text', 'Score'); s.keys_down = {}
+    def grain(s, w): return 1
+    def down(s): return bool(s.keys_down)
+    def frame(s, w, after):
+        import numpy as np
+        s.person(); s.pass_(.02); p = np.zeros((60, 80, 3), np.uint8); p[int(s.t * 40) % 50] = 255; return p, s.t
+    def words(s, w, eyes, say): return dict(press=lambda k: s.taken or s.did.append('press ' + k), say=lambda *a: say(' '.join(map(str, a))), now=s.t)

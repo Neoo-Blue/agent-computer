@@ -173,6 +173,7 @@ An agent with `pc` can do on your computer what you can do. There is no sandbox 
 - `pc yolo on`, after asking you once, lets the agent pay, send, delete, use your Chrome, end a program that hangs and share steps it has saved, all without a question. Claude Code, Codex and OpenCode, when `pc agent` starts them, then skip their own questions too, and Codex runs without its sandbox. Only on Windows, and only for programs that run as administrator, does `pc` go on asking. `pc yolo off` ends it.
 - `pc admin on` opens a door that any program running as you could use too. A program that you opened as administrator yourself is then used without asking. On Windows this was tried on GitHub's Windows Server and on one laptop. `pc admin off` closes the door. **On a Mac and on Linux `pc admin on` goes further:** after one question and your password, `sudo` asks for no password any more, on Linux the password windows of the desktop do not either, and `pc` does not ask before each program. Run `pc admin off` before you delete `.pc`, or this stays.
 - While `pc`'s own browser is open, other programs on your computer can control it.
+- **You can take over at any time (Windows).** While `pc` works, a small label at the lower edge of the screen shows the shortcut: ctrl+alt+esc. Press it, or click the label, and `pc` keeps its hands off your computer until you do it again. Then it looks at the screen afresh and goes on with the same job. If you never press it, everything goes on as it always does. `pc takeover ctrl+alt+f12` takes other keys.
 - Esc in the agent stops the work. `PC_ONLY=notepad,excel`, set before the agent starts, keeps `pc` to those programs: a guard rail, not a lock.
 
 ### What leaves your computer
@@ -187,7 +188,7 @@ An agent with `pc` can do on your computer what you can do. There is no sandbox 
 
 ## What does not work yet
 
-- **One mouse for two.** It uses your real mouse and keyboard, so you can hardly work at the same time. Pages in its own browser are the exception. What the agent has sent ahead stops as soon as you touch mouse or keyboard.
+- **One mouse for two.** It uses your real mouse and keyboard, so you can hardly work at the same time. Pages in its own browser are the exception. What the agent has sent ahead stops as soon as you touch mouse or keyboard. When you need the computer yourself, [take over](#safety) for as long as you like.
 - **Games are played, not mastered.** On websites, games with a paddle, a running figure or a snake were being played 11 to 17 seconds after the request. For other games the agent writes its own player, which took 45 to 166 seconds. [All games and scores](docs/measured.md#a-game-it-has-never-played)
 - **Out of reach:** a locked screen, the question that Windows itself asks before a program gets administrator rights, and Linux desktops on Wayland other than GNOME and KDE Plasma 6.
 - **Other agents than Claude Code** get the guide, but nobody has measured them with it yet. Pictures as answers come only in Claude Code and through `pc mcp`; the others get a report and the path of the picture.

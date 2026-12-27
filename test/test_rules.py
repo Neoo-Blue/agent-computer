@@ -200,7 +200,7 @@ for name, said, want in [('it sleeps before it has taken the work', b'', (None, 
 
 # The hands and the eyes are written twice, for Windows and for the others, and nobody can try both on one computer. So whatever a shared file asks of them is there in both layers. What only one has stands here by its name, and is only used behind a question about the system
 ONLY = {'pc_hands': 'FILES S admin among beyond filled_menus free_rights meant of_root on_path read to_desktop told_in', 'pc_eyes': 'behind caret drawn_in entries entry explains far in_bar line_in_cell marked page_of put_in shelf untold',
-        'pc_hands_else': 'able hand K.CreateFileW U.GetDlgItem', 'pc_eyes_else': '_pid'}
+        'pc_hands_else': 'able hand shortcut K.CreateFileW U.GetDlgItem U.RegisterHotKey U.UnregisterHotKey', 'pc_eyes_else': '_pid'}
 def has_(f):  # what stands at the top of a file, and what its classes U and K hold
     out = set()
     def tops(body, up=''):

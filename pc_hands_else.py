@@ -60,7 +60,10 @@ BY_HAND = collections.deque(maxlen=400); EAR = [None, lambda: False]  # (when, h
 def hear(needed):  # only that something was done is kept, never which key
     EAR[1] = needed; BY_HAND.clear()
     if not (EAR[0] and EAR[0].is_alive()): EAR[0] = S.by_hand(lambda n: BY_HAND.append((time.monotonic(), n)), lambda: EAR[1]())
-def by_hand(secs=1.0): now = time.monotonic(); return sum(n for t, n in list(BY_HAND) if now - t < secs) >= 80  # a push against the table is not yet a person who wants the mouse
+def by_hand(secs=1.0, bare=True): now = time.monotonic(); return sum(n for t, n in list(BY_HAND) if now - t < secs) >= 80  # a push against the table is not yet a person who wants the mouse
+BUSY = [None]
+def yours(): return False  # taking over with a shortcut that stands on the screen is there on Windows only so far
+def hand_over(on): pass
 def polite(secs=2.5):  # somebody is typing: what they type next must not land in the window that is about to come up, so wait for a pause. Moving the mouse does not count
     end = time.monotonic() + secs; was = S.pointer()
     while time.monotonic() < end:
@@ -432,6 +435,7 @@ def insert(h, text):  # straight into an ordinary text field: only Windows has s
     if not S.act(e, 'set', name) or not soon(lambda: S.text(e) in (name, os.path.splitext(name)[0]), 1): raise Fail(f'it went to the folder {folder}, but did not take the name', sent=True)
     return True
 def mark(h): return None
+def unborn(h): return False
 def says(h): return ''
 def child(x, y): return under(x, y)
 def floats(h): return False
