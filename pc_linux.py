@@ -1055,7 +1055,13 @@ def lies(e): return (*e, COMP, 'GetExtents', 'u', (int(gtk4(e)),))  # GTK 4 know
 def lying(e, x, y): return (*e, COMP, 'GetAccessibleAtPoint', 'iiu', (int(x), int(y), int(gtk4(e))))  # what lies there
 def lag(off, r):  # R: where the pane says it is, and what holds it
     a, z = (x[0] if x else None for x in r) if len(r) == 2 else (None, None); return (off[0] + z[0] - a[0], off[1] + z[1] - a[1]) if a and z and a[2:] == z[2:] else off
-def aside(e, off): p = ASTRAY.get(e); return p[2](off, ask([*map(lies, p[:2])])) if p else off
+def straight(es, ask, secs=1.0):  # the fields that LibreOffice has from GTK (the one for the cell, the list of fonts) know themselves where they lie: what the pane around them gets wrong does not go for them
+    es = [e for e in es if e in ASTRAY and ASTRAY[e][2] is lag]
+    for e, a in zip(es, ask([(*e, ACC, 'GetAttributes', '', ()) for e in es], secs) if es else ()): a and a[0].get('toolkit') == 'gtk' and ASTRAY.pop(e, None)
+def aside(e, off):
+    p = ASTRAY.get(e); to = p[2](off, ask([*map(lies, p[:2])])) if p else off
+    if to != off: straight([e], ask)
+    return to if e in ASTRAY else off
 def heirs(e, kids, role=''):
     if p := ASTRAY.get(e): len(ASTRAY) > 50000 and ASTRAY.clear(); ASTRAY.update(dict.fromkeys(kids, p))
     return kids
@@ -1070,7 +1076,7 @@ def inner(h):  # the dialogs that a program has drawn into its own window instea
 def named_in(e, secs=1.5, most=6000, want=''):  # [(element, its name)]: all that lies in a long list, seen or not. Of a spreadsheet only the cell WANT, as B60
     if vast(e, secs):
         at = re.fullmatch(r'([A-Z]{1,3})([1-9]\d{0,6})', want.strip().upper()); k = at and ask([(*e, TAB, 'GetAccessibleAt', 'ii', (int(at[2]) - 1, functools.reduce(lambda n, c: 26 * n + ord(c) - 64, at[1], 0) - 1))], secs)[0]
-        n = k and k[0][1] != NONE and ask([get(tuple(k[0]), ACC, 'Name')], secs)[0]; return [(tuple(k[0]), n[0])] if n and n[0].upper() == at[0] else []
+        n = k and k[0][1] != NONE and ask([get(tuple(k[0]), ACC, 'Name')], secs)[0]; return [(heirs(e, [tuple(k[0])])[0], n[0])] if n and n[0].upper() == at[0] else []
     k = all_in(e, secs)[:most]; name = lambda es: [v[0] if v else '' for v in ask([get(x, ACC, 'Name') for x in es], secs)]; says = name(k); mute = [i for i, n in enumerate(says) if not n]
     parts = [[tuple(x) for x in (r or [[]])[0] if x[1] != NONE] for r in ask([(*k[i], ACC, 'GetChildren', '', ()) for i in mute], secs)]; flat = name([x for p in parts for x in p]); at = 0
     for i, p in zip(mute, parts): says[i] = ' '.join(filter(None, flat[at:at + len(p)])); at += len(p)  # a cell with a picture and a word in it: the word is its name
@@ -1090,7 +1096,7 @@ def look(es, full=False, secs=2.0, off=(0, 0), menus=False, b=None, panes=()):
         with line_open() as b: return look(es, full, secs, off, menus, b, panes)
     end = time.monotonic() + secs; left = lambda: max(.01, end - time.monotonic()); pairs = list({ASTRAY[e] for e in es if e in ASTRAY})
     r = b.ask([q for e in es for q in ((*e, ACC, 'GetRole', '', ()), (*e, ACC, 'GetState', '', ()), get(e, ACC, 'Name'), (*e, ACC, 'GetInterfaces', '', ()), get(e, ACC, 'ChildCount'), lies(e))] + [lies(x) for p in pairs for x in p[:2]], left()); out = []; more, whose = [], []; kids, of, files = [], [], []
-    offs = {p: p[2](off, r[6 * len(es) + 2 * j:][:2]) for j, p in enumerate(pairs)}
+    offs = {p: p[2](off, r[6 * len(es) + 2 * j:][:2]) for j, p in enumerate(pairs)}; straight([e for i, e in enumerate(es) if offs.get(ASTRAY.get(e), off) != off and (r[6 * i] or [0])[0] not in (56, 73)], b.ask, left())  # not the cells and the lines of a text, of which there are hundreds
     for i, e in enumerate(es):
         role, st, name, ifs, n, box = (x[0] if x else None for x in r[6 * i:6 * i + 6])
         if role is None and st is None: out.append([None, [], None]); continue
@@ -1184,7 +1190,10 @@ def bound(node, v):  # "n;<Alt>f:n;<Primary>s": the letter in an open menu, the 
     if len(p) > 2 and p[2]: node['keys'] = say(p[2])
     elif len(p) == 1 and '<' in v and v[-1] != '>' or re.fullmatch(r'(Ctrl|Alt|Shift|Super)\+.+|F\d+', v): node['keys'] = say(v)
     if len(p) > 1 and p[1]: node['letters'] = ', '.join(say(x) for x in p[1].split(':') if x)
-def box(e, off=(0, 0)): *q, how = ASTRAY.get(e, (lag,)); r, *p = ask([*map(lies, (e, *q))]); off = how(off, p); return r and (r[0][0] + off[0], r[0][1] + off[1], r[0][2], r[0][3])
+def box(e, off=(0, 0)):
+    *q, how = ASTRAY.get(e, (lag,)); r, *p = ask([*map(lies, (e, *q))]); to = how(off, p)
+    if to != off: straight([e], ask); off = to if e in ASTRAY else off
+    return r and (r[0][0] + off[0], r[0][1] + off[1], r[0][2], r[0][3])
 def parent(e): r = ask([get(e, ACC, 'Parent')])[0]; return tuple(r[0]) if r and r[0][1] != NONE else None
 def explains(e):  # the words of the little explanation that comes up when the pointer rests on a control. GTK and the browsers tell them as its description. Where it has none, that of the tool around it counts, as for the pointer. Not Qt: there the little window tells more itself, with the keys
     for _ in range(0 if of_qt(e) else 4):

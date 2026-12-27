@@ -194,6 +194,7 @@ class World(Asks, Views):
         return bool(w) and s.cost.get(w.id, 0) > max(.3, s.eyeing(w))
     def blind(s, w, things):
         """Does the program tell so little of what it shows that one has to see it? By how much of its window is taken up by things that say what they are. A page that has nearly nothing in it draws everything itself."""
+        if not w: return False   # the last window has closed meanwhile
         page = max((t for t in things if t.role == 'document' and re.match(r'\w+://', t.value or '')), key=lambda t: t.box[2] * t.box[3], default=None)
         if page: return sum(1 for t in things if t is not page and (t.name or t.value) and s.within(t.box, page.box)) < 6
         X, Y, W_, H_ = w.box; n = 24; grid = [[False] * n for _ in range(n)]
@@ -255,7 +256,7 @@ class World(Asks, Views):
     def sight(s, w): k = s.pics.get(w.id) if w else None; return k and k['pic']   # how it looked when it was last marked
     def another(s, w, was, drawn=False):
         """Is most of the window another picture than WAS, another page or another screen of a game? What never stands still does not count. DRAWN: or most of what is drawn in it. On a black page that is a line of text and nothing else."""
-        k = s.pics.get(w.id); c = s.squares(was, k['pic'], 2) if k else False
+        k = s.pics.get(w.id) if w else None; c = s.squares(was, k['pic'], 2) if k else False
         if c is None or c is False: return c is None   # None: it has another size now
         calm = ~(k['heat'] > 2.2); c = c & calm; n, m = c.shape
         if not drawn or c.mean() > .5: return bool(c.mean() > .5)

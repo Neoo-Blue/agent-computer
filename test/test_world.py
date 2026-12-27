@@ -64,6 +64,9 @@ def shown_(*its): act = []; w = world(P=N(Fail=Fail), E=N(Eyes=Fail, find=lambda
 cell_, link_ = ('cell', 1, (300, 2400, 180, 24)), ('link', 1, (302, 2403, 76, 18)); r = shown_(cell_, link_), shown_(link_), shown_(cell_, ('link', 1, (300, 3400, 76, 18))), shown_(('link', 0, (302, 403, 76, 18)), link_), shown_()
 check('what lies out of sight under the same name in the same place is one thing: the innermost is brought into sight. In two places nobody knows which', r == ((True, ['r1']), (True, ['r0']), (False, []), (True, ['r1']), (False, [])), str(r))
 
+# 10e. The last window has closed while the model was thinking, and what had been asked about it was asked about nothing: the job ended with an error of Python
+w = world(H=N(camera=lambda: None), pics={}); r = [f(None, *a) for f, a in ((w.blind, ([],)), (w.moves, ()), (w.mark, ()), (w.another, (None,)), (w.slow, ()))]; check('without a window there is nothing to be seen, and nothing breaks', not any(r), str(r))
+
 # 11. A quick program brings the whole job down when another window comes to the front or the camera is off, and number() reads 0 for "Score 125"
 did.clear()
 import time, numpy as np; H = N(U=N(IsWindowEnabled=lambda h: not did), front=lambda h: None, listen=lambda: None, camera=lambda: None, is_front=lambda h: True, DOWN={}, EYE=[None, 9, 0, False], frame=lambda h: (0, 0, 800, 600)); w = world(P=N(Fail=Fail), H=H, E=N(Eyes=Fail), person=lambda: None, due={}, reel=N(saw=lambda *a: None), read_={}, shot=lambda w, n: np.zeros((300, 400, 3), np.uint8))

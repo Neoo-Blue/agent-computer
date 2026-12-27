@@ -156,6 +156,16 @@ def sheet(qs, secs=1.0):
 S.ask = sheet; e = (':1.7', '/table'); r = [S.named_in(e, want=x) for x in ('B60', 'ab1500', 'Total', 'A0')], S.all_in(e); S.ask = real_
 check('a spreadsheet: only the cell that is wanted is asked for, by its row and column, and never all of them', (r, asked_.count('GetChildren')), (([[((':1.7', '/cell/59/1'), 'B60')], [((':1.7', '/cell/1499/27'), 'AB1500')], [], []], []), 0))
 S.ask = sheet; r = S.all_in((':1.7', '/list')); S.ask = real_; check('.. and a list of a few is asked for all it has', len(r), 3)
+# ---- after a change of its size the inner pane of LibreOffice forgets the menu bar, and what it paints itself is told too high. The fields in its bars are GTK's own and told right: they were moved down with the rest, and a click on the field for the cell went beside it
+LAID = {'/holder': (39, 64, 1016, ['/pane']), '/pane': (46, 39, 1016, ['/bar']), '/bar': (63, 142, 39, ['/field', '/tool']), '/tool': (43, 144, 34, []), '/field': (61, 169, 34, [])}
+def office(qs, secs=1.0):
+    def one(q):
+        role, y, h, kids = LAID[q[1]]; what = q[5][1] if q[3] == 'Get' else q[3]
+        return {'GetRole': [role], 'GetState': [[1 << S.SHOWING | 1 << S.VISIBLE | 1 << S.SENSITIVE, 0]], 'Name': [''], 'GetInterfaces': [[]], 'ChildCount': [len(kids)], 'GetExtents': [(70, y, 900, h)], 'GetChildren': [[(':1.5', k) for k in kids]], 'GetAttributes': [{'toolkit': 'gtk'} if q[1] == '/field' else {}]}.get(what)
+    return [one(q) for q in qs]
+kept = S.gtk4, S.of_qt, S.kit; S.gtk4 = S.of_qt = lambda e: False; S.ask = office; its_ = [(':1.5', x) for x in ('/holder', '/pane', '/bar', '/tool', '/field')]
+r = [S.look([e], b=types.SimpleNamespace(ask=office))[0][0]['bounds']['y'] for e in its_][2:], [S.box(e)[1] for e in its_[2:]], [S.aside(e, (0, 0)) for e in its_[2:]]; S.gtk4, S.of_qt, S.kit = kept; S.ask = real_; S.ASTRAY.clear(); S.ALONE.clear()
+check('what LibreOffice paints itself is told too high for a while, the fields that it has from GTK are not', r, ([167, 169, 169], [167, 169, 169], [(0, 25), (0, 25), (0, 0)]))
 
 # ---- GTK 4 also names what a list has put aside for later: its parent does not count it among its children
 kin = {'/row/1': ('/table', 0), '/row/2': ('/table', 1), '/aside': ('/table', 2), '/hidden': ('/table', 1), '/word': ('/aside', 0), '/top': ('/table', None)}; kids = {'/table': ['/row/1', '/row/2']}

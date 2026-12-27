@@ -124,7 +124,7 @@ class Task:
     def look(s, words=False, secs=None):
         """Reads the window in front. Its things keep their numbers for as long as they are the same things. SECS: no longer than that."""
         t = s.w.now(); told = [x for x in s.things if not x.read] if words and s.fresh(s.lately(1.0)) else None   # what it tells has only just been asked: then its picture is all that is missing
-        s.glance(); s.things = s.w.things(s.front, words, told, secs) if s.front else []; s.number(s.things, s.front); s.trace.append((t, f'read {len(s.things)} things{" and the picture" if words else ""} in {s.w.now() - t:.2f} s')); s.known = s.front and s.front.id, s.w.mark(s.front), t; s.passed.append((t, s.things)); return s.front   # counted from its beginning: what has come while it was read may be missing
+        s.glance(); s.things = s.w.things(s.front, words, told, secs) if s.front else []; s.number(s.things, s.front); s.trace.append((t, f'read {len(s.things)} things{" and the picture" if words else ""} in {s.w.now() - t:.2f} s')); s.known = s.front and s.front.id, s.w.mark(s.front), t; s.passed.append((t, s.things, s.front and s.front.id)); return s.front   # counted from its beginning: what has come while it was read may be missing
     def again(s):
         """The same, unless that was done a moment ago and nothing has happened since: no hand has moved, and nothing looks different."""
         return s.front if s.fresh(s.lately(1.5)) else s.look()
@@ -271,6 +271,7 @@ class Task:
         x = s.find(m.on, [t for t in s.things if t.on is not None or alike(m.on.beside, t.name)] if m.kind in ('on', 'off') and m.on.beside else None)   # on a page the words of a box stand beside it once more
         if m.on.nth: x = sorted([t for t in x if (t.on is not None if m.kind in ('on', 'off') else t.role != 'text')], key=lambda t: (t.box[1] // 8, t.box[0]))[m.on.nth - 1:m.on.nth]   # the second one of that name, and not any of them
         if m.kind == 'cursor': return any(t.cursor for t in x) != m.no
+        if m.kind == 'value' and not (x or m.no or m.on.beside or m.on.nth or m.on.number): x = [t for t in s.things if not t.name and t.value and t.role in ('field', 'list') and s.equal(m.text, t.value, True)]; x = x if len(x) == 1 else []   # the model may know how a field is called that has no name here
         if m.kind == 'value': return any(s.equal(m.text, t.value if t.value is not None else '' if t.role in ('field', 'list') else t.name, t.role in ('field', 'document')) for t in x) != m.no
         return any(t.on is (m.kind == 'on') for t in x) != m.no
     @staticmethod
@@ -293,8 +294,11 @@ class Task:
         if out or not open_: return out + open_ * bool(out)
         if not read: return open_
         s.look(words); left = [m for m in open_ if not s.holds(m, was)]
-        if not left and not words and (gone := ' '.join(m.text for m in open_ if m.no and m.kind == 'words')): s.look(gone); left = [m for m in open_ if not s.holds(m, was)]   # that its program does not tell of it proves nothing: it has gone when it does not stand in the picture either
+        if not left and not words and (gone := ' '.join(m.text for m in open_ if m.no and m.kind == 'words' and not s.knew(m.text))): s.look(gone); left = [m for m in open_ if not s.holds(m, was)]   # that its program does not tell of it proves nothing: it has gone when it does not stand in the picture either
         return left
+    def knew(s, text):
+        """Has the window in front told these words by itself before? Then they have gone when it does not tell them any more."""
+        return any(alike(text, x.name) or alike(text, x.value, x.role in ('field', 'document', 'cell')) for _, things, id in reversed(s.passed) if s.front and id == s.front.id for x in things if not x.read)
 
     # ---- the window in which the work goes on
     def base(s):
@@ -569,7 +573,7 @@ class Task:
         if m.no or m.kind not in ('words', 'value', 'on', 'off'): return False
         last = max((a.rested or a.moved for a in s.acts if a.moved), default=0); now = s.things
         try:
-            for at, s.things in s.passed:
+            for at, s.things, _ in s.passed:
                 if at >= last and s.holds(m, was): return True
             return False
         finally: s.things = now

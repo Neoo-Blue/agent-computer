@@ -3514,7 +3514,7 @@ def choose(w, n, text, field):  # one entry of a drop-down list. Choosing twice 
     raise Fail(f'"{text}" was not taken by the list {field}')
 def free_text(w, n): return NAT and n['role'] == 'combobox' and 'SetValue' in (n.get('available_actions') or []) and (SYS == 'linux' or re.match(r'Chrome_WidgetWin|Mozilla|Teams|WebView', str(w.get('cls'))))  # a box on a page, or in a program made of pages, that takes any text and offers entries. The lists of Windows say that they can be set too, but hold only what is in them. On Linux only those say it that have a line to type in
 def chosen(w, n, text, field):  # Windows: one entry of a drop-down list, and then what the list shows. Return is never pressed: it would press the main button of the window
-    ROWS = ('menuitem', 'option', 'listitem', 'treeitem'); ref = n['ref_id']
+    ROWS = ('menuitem', 'option', 'listitem', 'treeitem'); OPEN_ = ROWS if WIN else (*ROWS, 'cell'); ref = n['ref_id']  # GTK 3 unfolds a long list as a table
     def shows():
         try: at_ = n['bounds'] if WIN else E.where(ref)  # its window may have been brought into sight meanwhile
         except Fail: at_ = n['bounds']
@@ -3537,7 +3537,7 @@ def chosen(w, n, text, field):  # Windows: one entry of a drop-down list, and th
     def entries(secs):
         begun = time.time(); end = begun + secs; whole = Pace()
         while time.time() < end:
-            if got := [c for c in pages(w) if c.get('name') and c['role'] in ROWS]: return got
+            if got := [c for c in pages(w) if c.get('name') and c['role'] in OPEN_]: return got
             got = [c for c in labelled(E.inside(ref, most=300), None) if c.get('name') and c['role'] in ROWS and 'offscreen' not in c['states']]
             if len(got) > 1 or got and time.time() - begun > .4: return got  # a closed one holds the entry it shows, and nothing else
             if had is not None and (not whole.left(w['pid']) or time.time() > end - whole.cost - .06) and (got := [c for c in whole.read(lambda: tree(w)) if c.get('name') and c['role'] in ROWS and (c['role'], c.get('name'), str(c.get('bounds'))) not in had]): return got
@@ -3563,10 +3563,13 @@ def chosen(w, n, text, field):  # Windows: one entry of a drop-down list, and th
             if v := by_keys(text): return 'ok' if v == clean(text) else f'ok, it now shows "{v}"'
         except Fail: pass
     if n['role'] == 'menubutton': permit(w, n.get('name'))
+    def arrow(c):  # LibreOffice has its fonts from GTK, and tells of a line to type in and of an arrow right behind it, but not that the two are one list
+        a, b = n['bounds'], c.get('bounds') or {}; return c['role'] in ('switch', 'button', 'menubutton') and c.get('ref_id') and c.get('name') in (None, '', f'{n.get("name")}, more') and bool(b.get('width')) and -4 <= b['x'] - a['x'] - a['width'] <= 8 and abs(b['y'] + b['height'] / 2 - a['y'] - a['height'] / 2) < 5 and b['width'] < 1.6 * a['height']
+    door = n['role'] == 'textfield' and next((c for c in tree(w) if arrow(c)), None) or n
     if hands and n['role'] != 'menubutton':  # opened and pressed like a person does it: a list that is set from outside shows the new entry, but does not always tell its program
         try:
-            own_press('click', w, n, {}); has = entries(.8)
-            if not has and not WIN and not E.popups(w['pid']): n = {**n, 'bounds': E.where(ref)}; own_press('click', w, n, {}); has = entries(.8)  # the window was just growing or moving, and the click went beside it
+            own_press('click', w, door, {}); has = entries(.8)
+            if not has and not WIN and not E.popups(w['pid']): door = {**door, 'bounds': E.where(door['ref_id'])}; own_press('click', w, door, {}); has = entries(.8)  # the window was just growing or moving, and the click went beside it
         except Fail as e:
             if e.sent: raise
     if not has:
@@ -3583,7 +3586,7 @@ def chosen(w, n, text, field):  # Windows: one entry of a drop-down list, and th
             if not fresh_: break
     def walked_to():  # it is open, and this entry lies beyond the edge of the screen: there with the keys
         for _ in range(4):
-            now_ = [c for c in pages(w) if c.get('name') and c['role'] in ROWS]; i = next((i for i, c in enumerate(now_) if {'selected', 'focused'} & set(c['states'])), -1); j = next((i for i, c in enumerate(now_) if c['name'] == m['name']), None)
+            now_ = [c for c in pages(w) if c.get('name') and c['role'] in OPEN_]; i = next((i for i, c in enumerate(now_) if {'selected', 'focused'} & set(c['states'])), -1); j = next((i for i, c in enumerate(now_) if c['name'] == m['name']), None)
             if j is None: return False
             if i == j: H.press(w['hwnd'], 'return'); H.settle(.03, .6); return True
             for _ in range(abs(j - i)): H.press(w['hwnd'], 'down' if j > i else 'up')

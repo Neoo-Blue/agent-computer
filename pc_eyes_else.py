@@ -86,8 +86,9 @@ def _finish(n, full):  # what only this side knows: which shortcut stands in the
         if t and plain(t) not in plain(n['name']): n['says'] = t[:200]  # what it is there for, and how it is used
     return n
 def _useful(n): return n['role'] in INTERACTIVE or bool(set(n['available_actions']) - {'ScrollTo', 'SetFocus', 'Scroll'})
-def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=lambda n: True, sight=False):
-    """All that lies below these elements, asked level by level and written down in reading order. Of a page what can be seen comes first, for a long one has far more parts than LIMIT. SIGHT: nothing else of it"""
+VAST = lambda n: not 0 <= n <= 40000  # so many things lie only in a spreadsheet
+def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=lambda n: True, sight=False, cells=True):
+    """All that lies below these elements, asked level by level and written down in reading order. Of a page what can be seen comes first, for a long one has far more parts than LIMIT. SIGHT: nothing else of it. CELLS False: not those of a spreadsheet"""
     off = S.shift(h); got = {}; under = {}; panes = set(); level = list(tops); out = Nodes(); seen = set(level); shows, later = {}, []; drops = set()  # DROPS: on Wayland Firefox paints an open list into its own window
     while level:
         left = end - time.monotonic()
@@ -102,7 +103,7 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
             lists = isinstance(menus, list) and n['role'] in ('document', 'table', 'list', 'listbox', 'tree', 'canvas', 'textfield', 'dialog') and e not in tops  # no menu bar in there. But the open list of a page in Firefox hangs below a combobox
             if n['cls'] == '95' and e not in shows and not lists and hasattr(S, 'sees'): shows.update(S.sees(e) or {})
             first = shows.get(e)
-            if n.pop('long', False): out.long += e,; kids = first if first is not None else [] if lists or 'offscreen' in n['states'] else S.in_sight(e, off, min(.8, max(.1, end - time.monotonic())))  # of thousands only those that can be seen. GIMP needs a second to tell the 2127 of a list that nobody sees
+            if n.pop('long', False): out.long += e,; kids = first if first is not None else [] if lists or 'offscreen' in n['states'] or not cells and VAST(n['n']) else S.in_sight(e, off, min(.8, max(.1, end - time.monotonic())))  # of thousands only those that can be seen. GIMP needs a second to tell the 2127 of a list that nobody sees
             if n['role'] == 'combobox' and hasattr(S, 'SHELL') and S.kit(h) == 'Gecko': drops.update(kids)
             if n['role'] in ('menu', 'menuitem') and e not in tops and e not in drops and (not menus or isinstance(menus, list) and not {'selected', 'expanded', 'focused'} & {*n['states']} and not any(_opened_by(n['bounds'], b) for b in menus)): kids = []
             if lists: kids = []  # what is in a closed menu nobody sees, though some say it can be seen. An open one is a window of its own
@@ -115,6 +116,7 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
     if hasattr(S, 'cut_off') and not menus: S.cut_off(got, under)
     _flow(got, under, off, max(.05, min(1, end - time.monotonic())))
     if hasattr(S, 'remarks'): _tools(got, under, full)
+    for e, n in got.items(): n['role'] == 'group' and n['name'] and _alone(e, n['name'], got, under)
     for e, n in got.items():
         _whole(e, n, got, under); n.get('by') in got and _called(n, got)
         if n['cls'] == '12' and n['name']:  # the parts of a date. In Chrome each is called "Month Birthday", in Firefox only "Month"
@@ -155,6 +157,12 @@ def _tools(got, under, full=False):  # GTK 2 and 3 write what explains a tool on
         if n['name']: n['says'] = said[ps[j][0]]; continue
         if y.count(' ') > 1 and len(x) < 40: a, b = x, f'{y}\n{b}'  # Move Tool: Move layers, selections, and other objects
         n['name'] = GIVEN[e] = f'{a}, more' if any(i for _, i in ps[:j + 1]) else a; n['says'] = b  # the second button of such a tool is the arrow that unfolds the rest of it
+def _alone(e, name, got, under):  # a field without a name in a group that has one, and nothing else in there but the arrow that unfolds its list: LibreOffice's fonts and their size
+    row, its = [*under.get(e, ())], []
+    while row and len(its) < 3:
+        if q := got.get(k := row.pop()): row += under.get(k, ()); (q['name'] or q['role'] in INTERACTIVE) and its.append(q)
+    fields = [q for q in its if q['role'] in ('textfield', 'combobox', 'incrementor')]
+    if len(fields) == 1 and len(its) < 3 and not any(q['name'] for q in its): [q.update(name=name if q is fields[0] else f'{name}, more') for q in its]
 def _called(n, got):  # Audacity 2.4 says of a field that the words one row higher belong to it. What stands neither in its row nor in its column is not its name: then the words right before it are
     a, b = n['bounds'], got[n['by']]['bounds']; one = lambda p, q, k, s: p[k] < q[k] + q[s] and q[k] < p[k] + p[s]
     if not a['width'] or not b['width'] or one(a, b, 'y', 'height') or one(a, b, 'x', 'width'): return
@@ -255,14 +263,14 @@ def _menu(h, s, limit, end, full):  # a menu tells its entries as part of the wi
 def tree(hwnd, limit=4000, secs=4.0, view='useful', full=False):
     """The controls of a window: ref_id, role, name, value, states, bounds, available_actions, depth, aid, cls, up (place of the parent in the list).
     VIEW 'useful' leaves out layout without a name, a value or anything to do with it. FULL also asks for the shortcut of each (keys, letters). The list has .cut = 'limit' or 'time' when there is more."""
-    if view not in ('useful', 'all', 'control', 'screen'): raise Eyes('INVALID_ARGS', f'there is no view "{view}"')
+    if view not in ('useful', 'all', 'control', 'screen', 'buttons'): raise Eyes('INVALID_ARGS', f'there is no view "{view}"')
     h = _handle(hwnd); start = time.monotonic(); end = start + secs; s = S.win(h)
     if not s: raise Eyes('WINDOW_NOT_FOUND', SAYS['WINDOW_NOT_FOUND'])
     def work():
         if s.kind in ('menu', 'hint'): return _menu(h, s, limit, end, full) if S.tops(h) or not _hint(s) else Nodes()  # a little explanation has no entries. Not asked in _menu: GNOME finds out by that which of the two it is
         pause = .04
         while True:
-            tops = S.tops(h, max(.1, end - time.monotonic())); o = hasattr(S, 'over') and S.over(h); r = _walk([o[0]] if o else tops, h, limit, end, full, view == 'all', keep=lambda n: n['role'] != 'group' or h != getattr(S, 'SHELL', 0), sight=view == 'screen')  # what such a dialog covers can neither be read nor pressed
+            tops = S.tops(h, max(.1, end - time.monotonic())); o = hasattr(S, 'over') and S.over(h); r = _walk([o[0]] if o else tops, h, limit, end, full, view == 'all', keep=lambda n: n['role'] != 'group' or h != getattr(S, 'SHELL', 0), sight=view == 'screen', cells=view != 'buttons')  # what such a dialog covers can neither be read nor pressed
             if not _hollow(r) or time.monotonic() + pause > min(end - .3, start + 3.5): return r
             time.sleep(pause); pause *= 1.5
     r = asked(work)
@@ -357,7 +365,7 @@ def put_in(text):  # into the line of text that has the cursor, as one piece: ty
     try: return bool(n and n['ref_id'] and asked(S.insert, n['ref_id'].element, text))
     except Eyes: return False
 def kind(hwnd, number=50000, secs=1.0, most=80, whole=True):  # the buttons or the documents of a window. For the buttons all of it is read; what lies in a document is no part of the answer
-    h = _handle(hwnd); t = tree(h, secs=secs) if number != 50030 else asked(lambda: _walk(S.tops(h), h, 4000, time.monotonic() + secs, menus=[])); return [n for n in t if n['role'] == ('document' if number == 50030 else 'button')][:most]
+    h = _handle(hwnd); t = tree(h, secs=secs, view='buttons') if number != 50030 else asked(lambda: _walk(S.tops(h), h, 4000, time.monotonic() + secs, menus=[])); return [n for n in t if n['role'] == ('document' if number == 50030 else 'button')][:most]
 def inside(ref_id, secs=1.0, most=80):  # what lies in a control: the line to type into of a list, the entries of an open one
     e, h = _find(ref_id)
     try: r = asked(lambda: _walk([e], h, max(most, 200), time.monotonic() + secs, everything=True, menus=True))
@@ -395,7 +403,14 @@ def far(hwnd, secs=2.0, want=''):  # what lies in the long lists of a window tha
     h = _handle(hwnd)
     try: return [{'ref_id': _ref(x, h), 'role': 'cell', 'name': n[:2048], 'value': None, 'states': ['offscreen'], 'bounds': _box((0, 0, 0, 0)), 'available_actions': ['ScrollTo'], 'aid': None, 'cls': '', 'depth': 0, 'up': None} for e in LONG.get(h, ())[:3] for x, n in asked(S.named_in, e, secs * (2 if want else 1), 6000, want)]
     except Eyes: return []
+CELL = re.compile(r'[A-Za-z]{1,3}[1-9]\d{0,6}')
+def _cell(h, name, secs):  # a cell that can be seen, by its name: the spreadsheet that was met when the window was read last gives it at once, and the hundreds beside it need not be asked
+    if not CELL.fullmatch(name) or not hasattr(S, 'vast'): return []
+    try: its = asked(lambda: [_node(x, h, False, secs) for e in LONG.get(h, ())[:3] if S.vast(e) for x, _ in S.named_in(e, secs, 1, name)])
+    except Eyes: return []
+    return [n for n in its if n and 'offscreen' not in n['states'] and n['bounds']['width']]
 def find(hwnd, name, secs=2.0, most=12, by='Name'):  # the controls of a window with exactly this name, upper and lower case alike
+    if by == 'Name' and (its := _cell(_handle(hwnd), name, secs)): return its
     q = name.lower(); of = lambda t: [{**n, 'up': None, 'depth': 0} for n in t if (n['ref_id'] or n['aid'] == 'RootWebArea') and (n['name' if by == 'Name' else 'aid'] or '').lower() == q][:most]
     t = tree(hwnd, secs=secs, view='screen'); return of(t) or (of(tree(hwnd, secs=secs)) if any(n['cls'] == '95' for n in t) else [])  # of a page what can be seen is told at once. All the rest of it only when the name is not there
 def entry(hwnd, names, secs=1.5):
@@ -447,6 +462,12 @@ def hits(ref_id, x, y, wait=.4):
             a = S.parent(a)
             if not a: return False
         return False
+    def holds(k):  # what LibreOffice has from GTK, its fonts and their size, names another one as its parent than the group in which it lies
+        row = [k] if hasattr(S, 'below') else []
+        for _ in range(8):
+            row = [q for ks in S.below(row) for q in ks] if 0 < len(row) < 9 else []
+            if e in row: return True
+        return False
     def work():
         u = S.under(x, y)
         if u and S.pid(u) != S.pid(h): return False
@@ -462,7 +483,7 @@ def hits(ref_id, x, y, wait=.4):
             m = 20 if a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3] else 0; return False if a[0] - m <= x < a[0] + a[2] + m and a[1] - m <= y < a[1] + a[3] + m else None  # since 4.2 a box is told without the margins in it, up to 19 points. Another entry never lies over this one
         a, b = S.box(f), S.box(e)
         if not a or not b: return None
-        both = max(min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]), 0) * max(min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]), 0); return b[2] * b[3] > 0 and both > .6 * b[2] * b[3] and a[2] * a[3] < 2.5 * b[2] * b[3]
+        both = max(min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]), 0) * max(min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]), 0); return b[2] * b[3] > 0 and both > .6 * b[2] * b[3] and (a[2] * a[3] < 2.5 * b[2] * b[3] or holds(f))
     try:
         while (r := asked(work)) is False and hasattr(S, 'SHELL') and time.monotonic() - S.SENT[0] < wait: time.sleep(.02)  # GNOME tells of a menu some hundredths of a second after the program that has opened it
         return r

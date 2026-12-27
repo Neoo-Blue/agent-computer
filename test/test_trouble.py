@@ -648,4 +648,13 @@ out, m, r = job(c, lambda n, t: 'key ctrl+enter => "Sent"\ndone "x" => "Sent"', 
 c = made.Computer(); c.window('Mail').add('text', 'Dear Anna'); c.window('Chess - board 3', at=1).add('button', 'New game')
 out, m, r = job(c, lambda n, t: 'open "Chess - board 3" => window "Chess"\nclick "New game" => ?\ndone "x" => ?', 'play'); check('open with the title of an open window goes to that window, and starts nothing', c.panes[0].title == 'Chess - board 3' and not [d for d in c.did if d[0] == 'open'], (c.did, m.heard[1:2]))
 
+# What a program has told by itself has gone when it does not tell it any more. Its picture was read as proof every time, which takes seconds on Linux
+for drawn9 in (False, True):
+    c = made.Computer(); c.reading = 2.0; w = c.window('Mail'); x9 = w.add('text', 'Draft from Monday', drawn=drawn9); w.add('button', 'Discard', click=lambda: w.things.remove(x9)); out, m, r = job(c, lambda n, t: 'look\nclick "Discard" => no "Draft from Monday"\ndone "x" => "Discard"' if n == 1 else 'click "Discard" => no "Draft from Monday"\ndone "x" => "Discard"' if n == 2 else 'stop "x"', 'throw it away'); took9 = [round(a.ended - a.moved, 1) for a in out.acts if 'Discard" => no' in a.order]
+    check('what only the picture shows has gone when it does not stand there any more' if drawn9 else 'what the program told before has gone when it does not tell it any more: nobody reads the picture for that', out.done and len(took9) == 1 and (took9[0] >= 2 if drawn9 else took9[0] < 1), str((out.said, took9, m.heard[1:])))
+
+# LibreOffice does not say how its field for the cell is called, and the model knows it all the same: what it announced there was looked for for eight seconds, five times in fifty jobs
+def sheet_(value='A1', more=(), name=''): c = made.Computer(); w = c.window('Budget', 'sheets'); f = w.add('field', name, value=value); [w.add('field', n, value=v) for n, v in (('', '10 pt'), *more)]; w.add('cell', 'B2', value='', click=lambda: setattr(f, 'value', 'B2')); out, m, r = job(c, lambda n, t: 'click "B2" => "Name Box" = "B2"\ndone "x" => "Name Box" = "B2"' if n == 1 else 'stop "x"', 'go to B2'); return out.done, len(m.heard)
+got_ = sheet_(), sheet_(more=(('', 'B2'),)), sheet_(more=(('Name Box', 'A1'),)), sheet_(name='Sheet name'); check('a name that the program does not know, with the value that one field without a name shows: that one is meant. Not when two show it, when something else has that name, or when the field that shows it is called otherwise', got_ == ((True, 1), (False, 2), (False, 2), (False, 2)), str(got_))
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

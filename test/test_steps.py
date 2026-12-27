@@ -386,6 +386,11 @@ check('a name that is only close: a second look, but no long one because reading
 box = Control('combobox', 'Size', 10, 'A5'); a4 = Control('option', 'A4', 60, press=lambda: setattr(box, 'value', 'A4')); w = office(box); box.on = lambda: later(.25, lambda: w.c.extend([a4, Control('option', 'A3', 90)]))
 with Slow(w.h, .2) as s_: r = step('type', 'winword', 'A4', 'Size', secs=1)
 check('a list that unfolds late in a program that is slow to read', (r, box.value), ('ok', 'A4'))
+size_, more_, bold_, half_ = Control('textfield', 'Font Size', 10, '10 pt', x=10, w=65), Control('switch', None, 10, x=75, w=30), Control('switch', None, 10, x=140, w=30), Control('option', '10.5 pt', 60); CAN['switch'] = ['Toggle']; w = office(size_, more_, bold_); more_.on = lambda: w.c.extend([half_, Control('option', '12 pt', 90, press=lambda: setattr(size_, 'value', '12 pt'))])
+t_ = time.time()
+try: r = pc.chosen(w.row(), size_.node(), '12 pt', 'Font Size')
+except Fail as e: r = str(e)
+check('a line to type in with an arrow beside it, each told as a thing of its own: the list hangs on the arrow, and that is pressed at once', (r, size_.value, presses(), time.time() - t_ < .7), ('ok', '12 pt', ['None', '12 pt'], True)); del CAN['switch']
 w = Window('winword.exe', 'mine - Word'); reset(w); q = Window('winword.exe', 'Word', Control('button', "Don't save", 110, x=110), pid=w.pid, b=B(100, 100, 300, 200)); closing = H.closing; own_ = H.U.GetWindow; H.U.GetWindow = lambda h, k: w.h if h == q.h else 0
 H.closing = lambda x: later(.02, lambda: (PC.windows.insert(0, q), PC.off.add(w.h), setattr(PC, 'front', q))); q.c[0].on = lambda: (PC.did.append('thrown away'), later(.2, lambda: (setattr(q, 'open', False), setattr(w, 'open', False)))); r, d = timed('close', 'winword', 'discard'); H.closing = closing; H.U.GetWindow = own_; PC.off.clear()
 check('the question about saving is answered as soon as it is there, and only once', (r, PC.did.count('thrown away'), d < .45), ('ok', 1, True))

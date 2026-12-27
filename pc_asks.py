@@ -205,6 +205,7 @@ class Asks:
             if s.P.a_terminal(s.raw[w.id]) or (c := s.told(s.E.focused(.4), w)) and SHELL.search(c.name):
                 s.may_command(w, said)
                 if not s.P.RUN_LINE.search(s.P.short(s.raw[w.id])): return   # the desktop has a line for commands, and buttons as well: Power Off
+        if s.P.YOLO.exists(): return   # nobody is to be asked: then it need not be known either what this key would press
         for name, role in s.by_key(k, w, things):
             if k == 'enter' and role in THINGS: s.may_open(w, things, name)
             if no := s.allowed(w, name, things, role): raise Wrong(no)
