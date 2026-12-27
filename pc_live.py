@@ -265,7 +265,8 @@ class View:
             got = [(fits(y), y) for y in may]; low = min(f for f, _ in got); z = min((y for f, y in got if f <= low * 1.04 + .05), key=lambda y: abs(at - s.lag - y[0]))  # when two of them fit alike, the time decides
             q4 = g.shape[1] // 4
             if low < (.5 if max(f for f, _ in got) < 255 else .25) * float(np.abs(g[:, q4:] - g[:, :-q4]).mean()): left = [y for f, y in got if f <= low * 1.25 + .1]; more = old[3]  # it lies on it far better than one place on another: nothing else can be meant but what fits as well. Where one turn has gone too far to be laid over it, only what fits perfectly counts
-        s.doubt = max(math.hypot((y[1] - z[1]) / s.k[0], (y[2] - z[2]) / (s.k[1] or s.k[0])) for y in left) + more if s.k else 0.0; s.before = at, g, z, s.doubt; return z
+        far = lambda q: max(math.hypot((y[1] - z[1]) / s.k[0], (y[2] - z[2]) / (s.k[1] or s.k[0])) for y in q)
+        s.doubt = min(far(left) + more, far(may)) if s.k else 0.0; s.before = at, g, z, s.doubt; return z  # what adds up from picture to picture is never more than all that the time allows
     def aim(s, x, y, p):
         """Turns the view so that what lies X points to the right of the middle and Y below it comes to the middle. P: the picture it was seen on. What was turned already but was not to be seen then is taken into account, and so is how fast the thing moves by itself. How far off it was, in points of the picture: small enough means it is aimed at now."""
         if not s.k: s.measure()

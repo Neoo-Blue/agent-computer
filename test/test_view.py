@@ -48,11 +48,12 @@ class Beat(threading.Thread):
         while s.on: t = time.perf_counter(); time.sleep(.005); s.worst = max(s.worst, time.perf_counter() - t - .005)
 def told(*q): return q
 def fairly(play_, *a):
-    """PLAY_ runs something in real time and tells what has come of it: (what, right?, more). When something is wrong there and the computer was held up for a moment, by other tests that run beside this one, that says nothing about the program: then once more, five times at most."""
-    for _ in range(5):
-        beat = Beat(); got = list(play_(*a)); beat.on = False; [s.eyes_shut() for s in Seer.made]; Seer.made.clear()
-        if beat.worst < .04 or all(q[1] for q in got): break
-        print(f'      once more: the computer was held up for {beat.worst:.2f} s')
+    """PLAY_ runs something in real time and tells what has come of it: (what, right?, more). When something is wrong there and the computer was held up for a moment, by other tests that run beside this one, that says little about the program: then the best of five counts. Not the first one that goes well, for a real fault that shows only now and then would hide behind that."""
+    tries = []
+    while True:
+        beat = Beat(); got = list(play_(*a)); beat.on = False; [s.eyes_shut() for s in Seer.made]; Seer.made.clear(); right = all(q[1] for q in got); tries.append(right)
+        if beat.worst < .04 or right and len(tries) == 1 or tries.count(right) == 3: break
+        print(f'      {"right" if right else "wrong"}, but the computer was held up for {beat.worst:.2f} s: once more')
     for q in got: check(*q)
 
 # turning and aiming, with nothing told about how far the mouse turns the view or how late that shows
@@ -100,6 +101,12 @@ out, c = passes(.04, hold=(12, .7)); there = [q for q in out if q is not None]; 
 c = S.Crowd(EYE); [c.saw(.05 * i, (0, 0), [(.8, 300, 170, 44, 110)]) for i in range(6)]; gone = [bool(c.now(.25 + .05 * i, (0, 0))) for i in range(1, 30) if c.saw(.25 + .05 * i, (0, 0), []) or 1]; check('and he who has gone is gone in less than half a second', gone[0] and not any(gone[9:]), gone)
 def turned(points, shift, secs=.04): c = S.Crowd(EYE); c.saw(1.0, (0, 0), [(.8, 379, 171, 44, 110)]); c.saw(1.0 + secs, (2.0 * points, 0), [(.8, 379 - shift, 170, 44, 110)]); return len(c.mine)
 check('who is followed is not the own hand: the view has turned 24 points, and he has gone 16 of them to the side', not turned(24, 16)); check('nor when it has turned far, and he has run along for a part of it', not turned(120, 50)); check('the hand is: the view has turned far, and it has hardly moved', turned(120, 6) == 1 and turned(200, 12, .2) == 1)
+
+# for ten seconds the view goes to and fro without a pause, by the same clock: what is uncertain about each picture must not add up, or nobody is believed to be where the net has seen him any more
+v = S.V.View(None, None, 800); v.k, v.far, v.lag, v.delay = (1.0, 1.0), .375, .057, (.02, .1); wall_ = rng.integers(30, 225, (12, 300), dtype=np.uint8).repeat(20, 0).repeat(20, 1); total = 0; off = []; doubts = []
+for i in range(500):
+    at = 1 + i * .02; true = next(q[1] for q in reversed(v.sent) if q[0] <= at - .045); x = 3000 + round(true); z = v.shown(at, wall_[:225, x:x + 480, None].repeat(3, 2)); off.append(abs(z[1] - true)); doubts.append(v.doubt); dx = round(12 * math.sin(i * .05)); v.went([(at + .004, dx, 0)])
+check('while the view turns without a pause it stays certain how far it has turned', max(doubts) < 15 and max(off) < 15, (round(max(doubts), 1), round(max(off), 1), [round(q) for q in doubts[::25]]))
 
 # places far from the middle: the picture is flat, the eye is not
 WIDE = types.SimpleNamespace(k=(.9, .9), far=.376, wide=1600, box=(0, 0, 1600, 900)); f = .376 * 1600
