@@ -319,8 +319,14 @@ class World(Asks):
         """Where the job says to work in N, or with it. HOW '(?:': written just like that."""
         return [m for m in re.finditer(f'(?i:{s.BEFORE}){how}{re.escape(n)})' + r'(?![A-Za-z0-9_\u00c0-\u024f-])', job) if not s.NOT.search(job[:m.start()])][:1]   # behind it a Chinese sentence goes on without a gap
     def browser(s, job):
-        """The one that the job wants, of all that this computer knows as browsers: the file that starts it. None: any."""
-        if os.name != 'nt': return None
+        """The one that the job wants, of all that this computer knows as browsers: what starts it. None: any."""
+        if os.name != 'nt':
+            low = job.casefold(); found = []
+            for a in s.P.start_apps():
+                n = re.sub(r'(\s+(web|browser|esr|beta|stable|nightly))+$', '', a['name'], flags=re.I); last = n.split()[-1] if n.split() else ''   # nobody says the name of the maker, nor of what kind it is
+                m = last and last.casefold() in low and (s.meant(job, a['name']) or s.meant(job, n) or s.meant(job, last, '(?:'))
+                if m and s.H.S.browses(a['id']): found.append((m[0].start(), a['name']))
+            return min(found, key=lambda x: x[0])[1] if found else None   # two at the same place in the job: the first of the menu
         import winreg as R; found = []
         for root in (R.HKEY_LOCAL_MACHINE, R.HKEY_CURRENT_USER):
             try:
@@ -566,13 +572,13 @@ class World(Asks):
         s.H.drag(h, at, steps=max(2, 40 // len(at)))
     @failed
     def open(s, what):
-        there = lambda f: os.path.exists(os.path.expandvars(os.path.expanduser(f))); m = None if there(what) else re.fullmatch(r"""([^/\\:"']+?)\s+(["']?)((?:~?/|[A-Za-z]:[\\/]).+?)\2""", what); a = [m[1], m[3]] if m else [what]   # "painter /home/me/cat.png": a program and its file in one
+        there = lambda f: os.path.exists(os.path.expandvars(os.path.expanduser(f))); m = None if there(what) else re.fullmatch(r"""([^/\\:"']+?)\s+(["']?)((?:~?/|[A-Za-z]:[\\/]|https?://[^/]).+?)\2""", what); a = [m[1], m[3]] if m else [what]   # "painter /home/me/cat.png": a program and its file in one, or a browser and an address
         if re.match(r'~?/|[A-Za-z]:[\\/]', what) and not there(what): raise Wrong(f'there is no file or folder {what}')   # else it was looked for among the programs
         if os.path.isfile(f := os.path.expandvars(os.path.expanduser(a[-1]))) or f.endswith('.app') and os.path.isdir(f): s.may_run(a[-1])
         if re.fullmatch(r'[\w-]+(\.exe)?', a[0]) and (m or re.match(r'shutdown|reboot|poweroff|halt', a[0], re.I)) and (COMMAND.search(a[0]) or UNIX.search(a[0])): s.may_command(None, ' '.join(a))   # rm /home/me/cat.png is a program and its file as well
         was = s.P.PLAYING[0]; s.P.PLAYING[0] = True   # the window is enough: what the next order needs is waited for there
         try:
-            if re.match(r'https?://[^/]', what, re.I): s.P.within(what); s.P.started([s.go, what] if s.go else [what], {w['id'] for w in s.P.windows()})   # an address always opens anew: that a page of the same site lies open somewhere, as pc looks for it otherwise, does not make it the one that is meant
+            if re.match(r'https?://[^/]', a[-1], re.I): s.P.within(a[0]); s.P.started([s.go, what] if s.go and not m else a, {w['id'] for w in s.P.windows()})   # an address always opens anew: that a page of the same site lies open somewhere, as pc looks for it otherwise, does not make it the one that is meant
             else: s.P.opened(a)
             s.used.add((s.P.OPENED.get(a[0]) or {}).get('id'))   # also one that was there before: now it is meant
         finally: s.P.PLAYING[0] = was
@@ -605,9 +611,9 @@ class World(Asks):
         """The newest picture, red, green, blue, and when it came. None when nothing new has come within a moment."""
         import numpy as np
         s.person(); s.H.listen(); now = time.perf_counter()
-        for k, t in list(s.due.items()):
-            if now >= t: s.H.let_go(k, of=L.me())
-            if now >= t + .03: del s.due[k]   # until then it stays up: a game that looks at the keys only once in a picture has to see that
+        for k, (t, up) in list(s.due.items()):
+            if up and now >= t + .03: del s.due[k]   # until then it stays up, and for one whole picture however slowly they come: a game that looks at the keys only once in a picture has to see that
+            elif now >= t and not up: s.H.let_go(k, of=L.me()); s.due[k] = t, True
         r = s.raw[w.id]; n = s.level(w); k = 1 << n; cam = s.H.camera()
         if not s.H.U.IsWindowEnabled(r['hwnd']): raise Wrong('a window of its own that wants an answer has come up over it')
         try: s.H.steady() if s.H.DOWN else s.H.is_front(r['hwnd']) or s.H.front(r['hwnd'])
@@ -644,7 +650,7 @@ class World(Asks):
             def free(*ks): s.H.let_go(*[s.key(k) for k in ks], of=me) if ks else s.H.let_go(of=me)
             def press(k, secs=.045):   # pressed once more while it is still down from the last time it would never go up: a game that counts each press would see one
                 s.hits += 1
-                if s.key(k) not in s.due: hold(k); s.due[s.key(k)] = time.perf_counter() + min(secs, 5)
+                if s.key(k) not in s.due: hold(k); s.due[s.key(k)] = time.perf_counter() + min(secs, 5), False
             def steer(off, minus, plus, near=8):
                 go, other = (plus, minus) if off > 0 else (minus, plus)
                 if s.key(other) in s.H.DOWN: free(other)
