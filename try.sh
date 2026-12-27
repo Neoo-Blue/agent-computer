@@ -8,4 +8,4 @@ echo "== basics"; lim 330 python -u test/basics.py
 echo "== jobs"; lim 420 python -u test/jobs_mac.py 2>&1 | cut -c1-600
 echo "== the new core"; export PC_TASK_LOG=1; lim 400 python -u test/task_play.py --show 2>&1 | cut -c1-420; unset PC_TASK_LOG
 one test_steps 400
-for t in rules read inside own live save behind world asks shell task react orders ways; do one test_$t 120; done
+for t in names rules read inside own live save behind world asks shell task trouble react orders ways hand view; do one test_$t 120; done
