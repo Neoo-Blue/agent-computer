@@ -10,6 +10,10 @@ The job can also come out of a text file (`pc task C:\work\job.txt`), or from th
 
 > **What Claude Code begins with**, on Windows and Linux: [its guide](../skill/SKILL.md) is one short page that says to hand the whole job over. The way before, an agent that gives every step itself, stands beside it for what is too large for one job, and for all other agents: `pc guide` prints [its page](../skill/steps.md).
 
+![One sentence, and 25 seconds later a table with a chart stands in Excel and is saved](task.gif)
+
+The film shows one run, filmed on 26 December 2026 in real time: *"In Excel make a table of the rain in the first half of the year: January 48, February 35, March 52, April 61, May 74, June 80. Put a column chart of it beside it with the title Rain in mm, and save it as P:\rain.xlsx"*. Its memory was empty, one step was put right, and the model was asked four times. It was the third take. In the first, which took 25.6 seconds, private things could be seen. In the second a window that had been left open got in the way, and it took 35.8. This one took 24.8. For the film Excel was told to begin with an empty sheet instead of its start page. 1.4 seconds are left out, those in which the window for saving can be seen, for it names the person.
+
 ## How it works
 
 Two halves work at the same time.

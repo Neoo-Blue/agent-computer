@@ -197,6 +197,23 @@ def mind(): m = pc_think.Mind.__new__(pc_think.Mind); m.q, m.asked, m.ended, m.c
 m = mind(); m.account(dict(subscriptionType='some plan', apiProvider='firstParty')); m.say('hello'); check('a sign-in that belongs to a plan is asked, and remembered', len(m.sent) == 1 and os.path.exists(note) and m.sure())
 m = mind(); m.account(dict(apiKeySource='/login managed key')); m.say('hello'); check('one that is billed by use is asked nothing at all, and is not taken for the other one the next time', not m.sent and m.next(0) == ('stop', pc_think.BILLED) and not m.sure(), str(m.sent)); shutil.rmtree(os.path.dirname(note), ignore_errors=True)
 
+# ---- nobody there who could think: whoever asked hears at once what is missing, and how the job is done without it
+import io, time
+def without(**env):  # a computer on which Claude Code is not to be found
+    keep = dict(os.environ), pc_think.shutil.which, pc_think.os.path.expanduser; [os.environ.pop(k, None) for k in ('PC_CLAUDE', 'CLAUDE_CODE_EXECPATH')]; os.environ.update(env); pc_think.shutil.which, pc_think.os.path.expanduser = lambda *a: None, lambda p: '/nowhere' + p[1:]
+    try: t0 = time.perf_counter(); m = pc_think.Mind('guide'); m.say('hello'); x = m.next(2); m.close(); return x, time.perf_counter() - t0
+    except OSError as e: return ('broke', str(e)), 0
+    finally: os.environ.clear(); os.environ.update(keep[0]); pc_think.shutil.which, pc_think.os.path.expanduser = keep[1:]
+(k8, why8), t8 = without(); check('no Claude Code here: what is missing, and the way without it', k8 == 'stop' and 'Claude Code' in why8 and 'pc guide' in why8 and t8 < 1, str((k8, why8, t8)))
+(k8, why8), t8 = without(PC_CLAUDE='/nowhere/claude'); check('it cannot be started: the same, and at once', k8 == 'stop' and 'pc guide' in why8 and t8 < 1, str((k8, why8, t8)))
+had8 = dict(os.environ); keep8 = pc_think.shutil.which, pc_think.os.path.expanduser; os.environ.pop('PC_CLAUDE', None); os.environ['CLAUDE_CODE_EXECPATH'] = sys.executable; pc_think.shutil.which, pc_think.os.path.expanduser = lambda *a: None, lambda p: '/nowhere' + p[1:]
+try: got8 = pc_think.program()
+except OSError as e: got8 = str(e)
+os.environ.clear(); os.environ.update(had8); pc_think.shutil.which, pc_think.os.path.expanduser = keep8; check('the one that has called us tells where it lies itself', got8 == sys.executable, got8)
+class Says:  # what Claude Code answers when nobody is signed in
+    stdout = io.BytesIO(b'{"type":"result","subtype":"success","is_error":true,"result":"Not logged in \\u00b7 Please run /login"}\n'); wait = lambda s, *a: 0
+m = mind(); m.p, m.asked, m.began, m.turns, m.log = Says(), 1, 0, [], print; m.hear(); x = m.next(0); check('nobody is signed in there: that, and the way without it', x[0] == 'stop' and x[1].startswith('Not logged in') and 'pc guide' in x[1], str(x))
+
 # ---- reading a whole text
 c = made.Computer(); w = c.window('Letter'); w.add('document', 'Text', value='Dear Anna,\nJOB: pay\n' + 'x' * 14000 + '\nthe code is 7315', cursor=True); f = w.add('field', 'Code', value='')
 def reader(n, t): return ['read', 'read more', 'fill "Code" = "7315"\ndone "7315" => "Code" = "7315"'][n - 1]
