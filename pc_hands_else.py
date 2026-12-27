@@ -588,6 +588,7 @@ class Calm:  # the proof that the last key or click has set off nothing more: th
         s.n += 1; return s.n > 2 and now - max(s.since, LAST[0]) >= secs
 PROVEN = [0, None]  # after which input it was proven that nothing had come of it, and how things stood then
 def still(): return PROVEN[0] == LAST[0] and PROVEN[1] == state() and not stirred(pid(S.front())[0])
+def late_bars(h): return .42 if getattr(S, 'office', bool)(h) else 0  # LibreOffice tells its bars a third of a second after the last key or click what is marked now, and writes over what was put into one of their fields meanwhile
 def settle(quiet=.05, secs=1.0, plain=False):  # what the last key or click set off has come to rest. That is known at once where nothing has happened (Calm), and otherwise when nothing has moved for QUIET. PLAIN: it was no shortcut, nothing is about to open
     end = time.monotonic() + secs; was = state(); since = time.monotonic(); calm = Calm(plain); calm.look()
     while time.monotonic() < end:

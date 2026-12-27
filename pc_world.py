@@ -757,7 +757,8 @@ class World(Asks, Views):
     @failed
     def keys(s, ks):
         """Keys and shortcuts, one after the other. Whether they have done anything is looked at afterwards: a key that got lost is pressed once more by the loop."""
-        r = s.raw[s.home]; h = r['hwnd']; w = s.home_(); s.H.listen(); s.back(r); s.loaded(); s.filled = [*s.filled[:2], True] if s.filled and not s.filled[2] and ks[-1] == 'enter' else None; s.bar = [f, None, False, False] if all(STAYS.fullmatch(k) for k in ks) and (f := s.H.focus().focus) else None   # any other key may be meant to take the cursor elsewhere: ctrl+f unfolds a pane
+        r = s.raw[s.home]; h = r['hwnd']; w = s.home_(); s.H.listen(); s.back(r); s.loaded(); had = s.filled and not s.filled[2] and ks[0] == 'enter' and s.P.CONFIRMED == [r['id']]; s.filled = [*s.filled[:2], True] if s.filled and not s.filled[2] and ks[-1] == 'enter' else None; s.bar = [f, None, False, False] if all(STAYS.fullmatch(k) for k in ks) and (f := s.H.focus().focus) else None   # any other key may be meant to take the cursor elsewhere: ctrl+f unfolds a pane
+        if had: s.P.CONFIRMED.clear(); s.counts(ks[0]); ks = ks[1:]   # a field in a bar with tools has had its return already (with_return). A second one would go into the text behind it, where everything may be marked
         for i, k in enumerate(ks):
             if i: s.H.settle(.012, .3, True)
             then = s.touched

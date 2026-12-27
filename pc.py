@@ -3111,7 +3111,8 @@ CONFIRMED = []  # the window in which a field has taken its text with return a m
 def elsewhere(g, n):  # is the cursor in G, and that is not the field N?
     a, b = (g or {}).get('bounds') or {}, n.get('bounds') or {}; return bool(g and getattr(g.get('ref_id'), 'element', 0) != getattr(n.get('ref_id'), 'element', 1) and (g.get('role') in ('button', 'menuitem', 'link') or a.get('width') and b.get('width') and not (a['x'] >= b['x'] - 12 and a['y'] >= b['y'] - 12 and a['x'] + a['width'] <= b['x'] + b['width'] + 12 and a['y'] + a['height'] <= b['y'] + b['height'] + 12)))
 def with_return(w, n):  # the size of the letters, the zoom, a path: a field in a bar with tools goes by what stands in it only after return. Whoever only hears "ok" goes on, and nothing has changed. What is to be said about it
-    if WIN or a_dialog(w) or n['role'] not in ('textfield', 'combobox') or re.search(r'search|find|filter', clean(n.get('name'))) or not E.in_bar(n['ref_id']): return ''
+    import pc_asks
+    if WIN or a_dialog(w) or n['role'] not in ('textfield', 'combobox') or re.search(r'search|find|filter', clean(n.get('name'))) or a_terminal(w) or pc_asks.SHELL.search(n.get('name') or '') or not E.in_bar(n['ref_id']): return ''  # what a shell is given counts when the person has said yes to it, and that is asked with its return
     def in_it():
         end = time.time() + .4
         while ((g := E.focused()) is None or elsewhere(g, n)) and time.time() < end: time.sleep(.02)
@@ -3127,12 +3128,17 @@ def with_return(w, n):  # the size of the letters, the zoom, a path: a field in 
         try: H.press(w['hwnd'], 'return')
         except Fail as e: return f', but it counts only after return, and that was not pressed: {e}'
     CONFIRMED[:] = [w['id']]; H.settle(.03, .4); return ''
+def told_late(w, n):  # the bar has not told this field yet what is marked now, and would write over what is put into it: return took an empty name of a font, and the whole text had none. So long it is waited, or until it has been told
+    end = H.LAST[0] + H.late_bars(w['hwnd'])
+    if time.time() >= end or not n.get('name') or a_dialog(w) or not WIN and not E.in_bar(n['ref_id']): return  # one without a name is the box for the cell in a table, and that is told at once
+    was = E.text_of(n['ref_id'])
+    while time.time() < end and E.text_of(n['ref_id']) == was: time.sleep(.015)
 def fill(w, n, text):  # a field, whatever its kind: at once if it takes that, else by hand over what it holds. It is read back in any case
     if n['role'] not in FIELDS and 'SetValue' not in (n.get('available_actions') or []): have = list(dict.fromkeys(str(c['name'])[:40] for c in tree(w) if c['role'] in FIELDS and c.get('name'))); raise Fail(f'"{n.get("name")}" is a {n["role"]}, not a field; nothing was typed. ' + (f'Fields here: {" | ".join(have[:20])}' if have else 'To type where the cursor is, leave the name away'))
     if n['role'] == 'cell': own_press('click', w, n, {}); H.settle(.03, .4); return put_text(w, text)  # typed, not set: see there
     try:
         if (kind_ := (w['hwnd'], n['role'], n.get('cls'))) in UNSET: raise Fail('it has not taken one before')
-        E.act(n['ref_id'], 'set', text); time.sleep(.01); now = E.text_of(n['ref_id']); end = time.time() + .3 * H.modern(w['hwnd'])
+        told_late(w, n); E.act(n['ref_id'], 'set', text); time.sleep(.01); now = E.text_of(n['ref_id']); end = time.time() + .3 * H.modern(w['hwnd'])
         while now is not None and plain(now) != plain(text) and time.time() < end: time.sleep(.015); now = E.text_of(n['ref_id'])
         if now is None or plain(now) == plain(text) or same_number(now, text):
             if os.environ.get('PC_HANDS') != 'off':  # the cursor belongs where the text went, so that return and tab go on from there
@@ -3350,7 +3356,7 @@ def switched(app, on, name, secs):  # a box to tick or a switch, set to on or of
         if m and is_on(m) == on: return f'ok, it is {"on" if on else "off"} now{says}'
     raise Fail(f'"{n.get("name")}" stays {"off" if on else "on"}', sent=True)
 def fill_(w, n, text, app, field, nth=0):  # the program may still be at work with the step before, and put back what stood in the field: then it is filled once more
-    hides(n, text)
+    hides(n, text); CONFIRMED.clear()
     try: return fill(w, n, text)
     except Fail as e:
         if e.sent or not str(e).startswith('nothing arrived') or 'has come up' in str(e): raise

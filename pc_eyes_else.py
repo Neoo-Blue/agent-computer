@@ -339,7 +339,7 @@ def act(ref_id, what, value=None, secs=2.0):
     return 'ok'
 def in_bar(ref_id):  # does this field stand in a bar with tools? Not one of a browser, where return leads somewhere
     e, h = _find(ref_id)
-    try: return hasattr(S, 'in_bar') and S.kit(h) not in ('Gecko', 'Chromium') and asked(S.in_bar, e)
+    try: return hasattr(S, 'in_bar') and S.kit(h) not in ('Gecko', 'Chromium') and asked(S.in_bar, e, h)
     except Eyes: return False
 def page_of(ref_id):  # of a line of text that is a control of its own: the one that holds it and its neighbours. None: this is the whole text
     e, h = _find(ref_id)

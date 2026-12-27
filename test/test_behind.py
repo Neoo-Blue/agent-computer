@@ -18,7 +18,7 @@ FOUR = tree((0, 'window', 'Text Editor'), (1, 'button', 'Open'), (2, 'button', '
 THREE = tree((0, 'window', 'gedit'), (1, 'switch', 'Menu'), (1, 'group', ''), (2, 'button', 'New Window'), (2, 'button', 'View'), (1, 'button', 'New tab (Ctrl+T)'))
 S = types.ModuleType('stand_in'); S.T = FOUR; S.FOLDS = {3: 5}
 S.there = lambda h: True; S.shift = lambda h: (0, 0); S.folds = lambda h, es: {e: m for e, m in S.FOLDS.items() if e in es}
-S.look = lambda es, *a, **k: [({'role': S.T[e][0], 'name': S.T[e][1], 'states': [], 'bounds': {'x': 0, 'y': 9 * e, 'width': 90, 'height': 9}, 'available_actions': [], 'value': None, 'cls': '95' if S.T[e][0] == 'document' else '0', 'n': len(S.T[e][2])}, S.T[e][2]) for e in es]; S.gtk4 = lambda e: False; S.kit = lambda h: 'GTK'; S.in_bar = lambda e: e == 7
+S.look = lambda es, *a, **k: [({'role': S.T[e][0], 'name': S.T[e][1], 'states': [], 'bounds': {'x': 0, 'y': 9 * e, 'width': 90, 'height': 9}, 'available_actions': [], 'value': None, 'cls': '95' if S.T[e][0] == 'document' else '0', 'n': len(S.T[e][2])}, S.T[e][2]) for e in es]; S.gtk4 = lambda e: False; S.kit = lambda h: 'GTK'; S.in_bar = lambda e, h: e == 7
 sys.modules['pc_mac'] = sys.modules['pc_linux'] = S; import pc_eyes_else as E
 def buttons(t): return [E._finish({'role': r, 'name': n or 'View', 'states': [], 'bounds': {'x': 0, 'y': 0, 'width': 30, 'height': 30}, 'ref_id': E._ref(e, 1)}, True) for e, (r, n, _) in t.items() if r in ('button', 'switch')]
 got = E.behind(1, buttons(FOUR)); rows = [(n['name'], n['keys'], up) for n, up in got[0][1]] if got else []
@@ -196,12 +196,17 @@ class Bus9:   # {thing: (role, does it say that it has the keys, its box, what l
         return out
 NONE9 = '/org/a11y/atspi/null'; names9 = ('focused', 'in_bar', 'parent', 'inwards', 'page', 'list_keeps'); tree9 = ast.parse((root / 'pc_linux.py').read_text('utf-8')); fun9 = [n for n in tree9.body if isinstance(n, ast.FunctionDef) and n.name in names9]
 def keys9(last, office=True, page=True):   # LAST: which of them the program has told last that it has the keys now. PAGE: a dialog has none. -> who has them, and is that such a list?
-    b = Bus9(last); page or [b.T.pop(i) for i in (6, 7, 8, 11, 12)] and b.T.update({4: (39, 0, (0, 60, 600, 640), ())}); ns = dict(front=lambda: 1, tops=lambda h, *a: [('a', '0')], kit=lambda h: 'gtk', told_by=lambda *a: None, line_open=lambda: contextlib.nullcontext(b), FOCUS=[('a', str(last))], time=E.time, office=lambda h: office, still=lambda e, h, b: e, cursor_in=lambda e, st, b: e, state_of=lambda e, v: v, bits=lambda v: v, ask=b.ask, SOME=300, NONE=NONE9, ACC='acc', COMP='comp', SHOWING=25, FOCUSED=12,
+    b = Bus9(last); page or [b.T.pop(i) for i in (6, 7, 8, 11, 12)] and b.T.update({4: (39, 0, (0, 60, 600, 640), ())}); ns = dict(front=lambda: 1, tops=lambda h, *a: [('a', '0')], kit=lambda h: 'gtk', told_by=lambda *a: None, line_open=lambda: contextlib.nullcontext(b), FOCUS=[('a', str(last))], time=E.time, office=lambda h: office, still=lambda e, h, b: e, cursor_in=lambda e, st, b: e, state_of=lambda e, v: v, bits=lambda v: v, ask=b.ask, SOME=300, PAGES=(82, 92, 93, 94, 95), NONE=NONE9, ACC='acc', COMP='comp', SHOWING=25, FOCUSED=12,
         get=lambda e, i, n: (*e, 'props', 'Get', 'ss', (i, n)), the_one=lambda ks, b: ks[0], HOLDS={2, 16, 19, 20, 22, 23, 39, 69}, box=lambda e, off=(0, 0): b.T[int(e[1])][2], shift=lambda h: (0, 0), act=lambda e, what, value=None: b.ask([(*e, 'comp', 'GrabFocus', '', ())])[0] == (True,), win=lambda h: types.SimpleNamespace(kind='window'))
     exec(compile(ast.Module(fun9, []), 'pc_linux', 'exec'), ns); e = ns['focused']()[0]; r = ns['list_keeps'](1) if 'list_keeps' in ns else 'there is no such thing'; return e and int(e[1]), r
 check('a closed list of LibreOffice that has the keys is told as such, though the page says that it has them too', keys9(10) == (10, True), str(keys9(10)))
 check('.. but a button in a bar that was clicked says so without having them', keys9(3) == (8, False), str(keys9(3)))
 check('.. and nothing of it goes for a dialog, where escape would close it, nor for another program', (keys9(10, page=False), keys9(10, False)[1]) == ((10, False), False), str((keys9(10, page=False), keys9(10, False))))
+def in_bar9(roles, office=True, page=True):   # ROLES: what a field lies in, from the inside to its window
+    ns = dict(parent=lambda e: (e[0] + 1, 'x') if e[0] < len(roles) else None, ask=lambda calls, *a: [(roles[c[0] - 1],) for c in calls], office=lambda h: office, page=lambda h: page and (9, 'p') or None, ACC='acc', PAGES=(82, 92, 93, 94, 95)); exec(compile(ast.Module([n for n in fun9 if n.name == 'in_bar'], []), 'pc_linux', 'exec'), ns)
+    try: return ns['in_bar']((0, 'x'), 1)
+    except TypeError as e: return str(e)
+gtk9 = [20, 20, 39, 68, 49, 46, 23]; r = [in_bar9(gtk9), in_bar9([94, 49, 39, 46, 23]), in_bar9(gtk9, page=False), in_bar9(gtk9, False), in_bar9([20, 63, 23], False)]; check('the fields that LibreOffice gets from GTK hang below the window itself, and stand in a bar all the same: every one beside the page. Not a line of the page, not one in a dialog, and none of another program', r == [True, False, False, False, True], str(r))
 press9 = next(n for n in ast.parse((root / 'pc_hands_else.py').read_text('utf-8')).body if isinstance(n, ast.FunctionDef) and n.name == 'press')
 def sent9(c, keeps):   # KEEPS: so many times escape until the page has the keys. -> what is pressed
     out, left = [], [keeps]; code = lambda c: c.split('+')[-1]; held = lambda c: c.split('+')[:-1]

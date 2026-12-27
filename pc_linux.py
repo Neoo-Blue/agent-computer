@@ -1466,10 +1466,13 @@ def act(e, what, value=None):  # False: that control cannot do this
     names = [x[0] if x else '' for x in ask([(*e, ACT, 'GetName', 'i', (i,)) for i in range(min(8, (ask([get(e, ACT, 'NActions')])[0] or [0])[0]))])]
     want = {'press': ('click', 'press', 'activate', 'jump', 'toggle', 'open', 'select', 'check', 'uncheck', 'dodefault', 'invoke'), 'expand': ('expand or contract', 'expand', 'open', 'press', 'showmenu'), 'collapse': ('expand or contract', 'collapse', 'close', 'press')}[what]
     i = next((names.index(n) for w in want for n in names if n.lower().replace('_', ' ') == w), next((i for i, n in enumerate(names) if what == 'press' and n.lower() != 'setfocus'), None)); return i is not None and pressed((*e, ACT, 'DoAction', 'i', (i,)))
-def in_bar(e):  # does this field stand in a bar with tools?
-    for _ in range(5):
+def in_bar(e, h=0):  # does this field stand in a bar with tools? What LibreOffice gets from GTK hangs below the window itself, not below its bar: there it is every one beside the page
+    beside = bool(h and office(h) and page(h))
+    for _ in range(12 if beside else 5):
         if not (e := parent(e)): return False
-        if (ask([(*e, ACC, 'GetRole', '', ())])[0] or [0])[0] == 63: return True
+        r = (ask([(*e, ACC, 'GetRole', '', ())])[0] or [0])[0]
+        if r == 63: return True
+        if beside and r in (23, *PAGES): return r == 23
     return False
 def in_line():  # is the cursor in a field to write in, and is that drawn already? None when nobody tells where it is
     f = focused(); r = ask([(*f[0], ACC, 'GetState', '', ())], .3)[0] if f and f[0] else None; s = state_of(f[0], r[0]) if r else 0; return bool(s >> EDITABLE & 1 and s >> SHOWING & 1) if s else None
@@ -1482,8 +1485,9 @@ def inwards(h, most, through):  # the controls of a window, one level after the 
             if role: yield e, role[0], bits(st[0]) if st else 0, split
             if role and role[0] in through: into.append((e, split or role[0] == 53))
         lev = [(tuple(k), split) for (_, split), ks in zip(into, ask([(*e, ACC, 'GetChildren', '', ()) for e, _ in into], .3)) if ks for k in ks[0]][:200]
+PAGES = 82, 92, 93, 94, 95  # what calls itself a document
 def page(h):  # LibreOffice: its page, the largest thing in it that calls itself a document
-    its = [(b[2] * b[3], e) for e, role, s, _ in inwards(h, 9, HOLDS | {46, 49}) if role in (82, 92, 93, 94, 95) and s >> SHOWING & 1 and (b := box(e, shift(h)))]; return max(its, default=(0, None))[1]
+    its = [(b[2] * b[3], e) for e, role, s, _ in inwards(h, 9, HOLDS | {46, 49}) if role in PAGES and s >> SHOWING & 1 and (b := box(e, shift(h)))]; return max(its, default=(0, None))[1]
 def list_keeps(h):  # has a closed list beside the page the keys? In LibreOffice under GTK it keeps them after a choice, and takes ctrl+s for an S: it chooses the next entry that begins with it, and nothing is saved
     e, w = focused() if office(h) else (None, None); return bool(e and w == h and (ask([(*e, ACC, 'GetRole', '', ())], .3)[0] or [0])[0] == 62 and page(h))
 def ripe(h):  # is the button switched on that the return key presses in this window? None where nobody tells of one, and where return begins a new line

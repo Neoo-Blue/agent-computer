@@ -190,6 +190,7 @@ class H:
     def io(p): return 0
     def stuck(h, ms=1500): return h in PC.hung
     def hung(h): return h in PC.hung
+    def late_bars(h): return 0
     def waits(h): return False
     def locked(): return False
     def behind(h): return h
@@ -1247,6 +1248,11 @@ if not pc.WIN:
     f_ = Control('textfield', 'Font size (pt)', 10, '12'); w_ = Window('draw', 'Sign', f_); reset(w_); E.in_bar = staticmethod(lambda ref: True); r = [step('type', 'draw', '36', 'Font size (pt)'), step('key', 'draw', 'return'), step('key', 'draw', 'return')]
     check('a field in a bar with tools takes its text at once, and its return is pressed once', (r, f_.value, presses(), PC.did.count('key return')), (['ok', 'ok (the field had taken it already)', 'ok'], '36', ['Font size (pt)'], 1))
     f_.name = 'Search'; reset(w_); step('type', 'draw', 'x', 'Search'); r = presses(); step('type', 'draw', 'y', 'Search'); step('key', 'draw', 'tab'); step('key', 'draw', 'return'); check('one to search in is left alone', (r, PC.did.count('key return')), ([], 1))
+    f_ = Control('textfield', 'Command', 10, ''); reset(Window('konsole', 'me@home: ~', f_)); r = pc.fill(PC.windows[0].row(), f_.node(), 'rm -rf x'); check('.. and never one in a window that takes commands: its return is asked about', (r, f_.value, presses(), PC.did.count('key return')), ('ok', 'rm -rf x', [], 0))
+    # LibreOffice tells its bars a third of a second later what is marked now, and writes over what was put into one of their fields meanwhile: return took an empty name, and the whole text had none
+    for late_, what_ in ((.3, 'is not filled before its program has told it what is marked now'), (0, '.. and in any other program at once')):
+        f_ = Control('textfield', 'Font Name', 10, 'Georgia'); reset(Window('writer', 'Letter', f_)); H.late_bars = staticmethod(lambda h: late_); H.LAST[0] = t0_ = time.time(); late_ and threading.Timer(.12, lambda: setattr(f_, 'value', '')).start(); r = pc.fill(PC.windows[0].row(), f_.node(), 'Times New Roman'); took_ = time.time() - t0_; time.sleep(.15); check(f'a field in a bar {what_}', (r, f_.value, .1 < took_ < .3 if late_ else took_ < .1), ('ok', 'Times New Roman', True))
+    f_ = Control('textfield', 'Font Name', 10, 'Georgia'); reset(Window('writer', 'Letter', f_)); H.late_bars = staticmethod(lambda h: .3); H.LAST[0] = t0_ = time.time() - 5; pc.fill(PC.windows[0].row(), f_.node(), 'Arial'); check('.. nor is it waited when nothing was pressed for long', (f_.value, time.time() - t0_ < 5.1), ('Arial', True)); H.late_bars = staticmethod(lambda h: 0)
     if not pc.WIN:
         def zoom(comes, qt=False, fails=False):  # a field that says yes to the cursor and does not take it. COMES: a click brings it there
             d_ = Control('document', 'Text', 200, 'Dear all'); f_ = Control('textfield', 'Zoom', 10, '100%'); reset(Window('okular', 'Report', f_, d_)); PC.cursor = d_; act_, own_, focused_, went = E.act, pc.own_press, E.focused, []; press_ = H.press
