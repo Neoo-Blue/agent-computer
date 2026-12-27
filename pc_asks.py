@@ -31,6 +31,7 @@ SHELL = re.compile(r'\b(terminal|console|shell|command line|eingabeaufforderung)
 COMMAND = re.compile(r'(?<![\w.\\-])(rm|ri|scp|destroy|truncate|drop\s+(?:table|database|schema|view|index|user)|restart-computer|del|delete|remove|purge|prune|upgrade|msiexec|add-appx\w*|erase|rd|rmdir|unlink|shred|format|mkfs\S*|dd|shutdown|clear-(?!host\b)\w+|remove-\w+|uninstall-\w+|send-\w+|stop-\w+|iex|invoke-expression|runas|sudo|push|publish|install|uninstall)(?![\w.-])|/quiet\b|(?<!\S)--?delete\b|\bgit\s+(clean|reset\s+--hard|branch\s+-D|stash\s+drop)\b|(?<!\S)--unregister\b|\bnet\s+user\s.*/add\b|\bicacls\s.*/grant\b|\bset-executionpolicy\b|(?<!\S)/(mir|purge)\b|\bcurl\s.*(?<!\S)(-F|-T|--upload-file|--form)\b|\bp?npm\s+i\b|\|\s*(ba|z)?sh\b', re.I)   # what deletes, sends or installs when it is a command
 def is_heavy(said): return bool(COMMAND.search(said)) if os.name == 'nt' else heavy(said)   # Linux and a Mac: the line is read as their shells read it
 GIVES = re.compile(r'(.+\+)?enter|ctrl\+(shift\+)?[mjo]'); GOES = re.compile(r'home|left|up|down|(ctrl|alt)\+(left|[abpr])')   # the keys that give a shell its line, and those that take its cursor to where something else stands
+PASTING = 'ctrl+v', 'ctrl+shift+v', 'shift+insert', 'cmd+v'; PASTES = re.compile(r'\W*((paste|einfügen|coller|pegar|incolla|colar|вставить)\b|粘贴|貼上|贴上|ペースト|貼り付け|붙여넣)', re.I)   # the keys, and the entry of a menu, that hand over what was copied
 KNOWN_KEYS = re.compile(r'(ctrl|cmd)\+([acfinopstvwxyz\d]|shift\+[nstvz])$|((ctrl|cmd|alt|shift)\+)+(home|end|left|right|up|down|pageup|pagedown|tab|plus|minus|space|f\d+)$|shift\+(?!delete$|backspace$)[^\s+]+$')   # what these do is the same nearly everywhere, and none of it sends or throws anything away
 
 class Asks:
@@ -39,7 +40,8 @@ class Asks:
     yes = None         # (what they said yes to, when): it holds until that was really pressed, for our question may have closed the menu in which it stood
     denied = ()        # {what they have said no to, or not answered: what was told then}
     boxes = {}         # {window: [(where, name)]}: the questions that are drawn into it, as pages do it
-    job = typed_ = ''  # what the person has ordered, and what was typed since the last return key
+    job = typed_ = line_ = ''  # what the person has ordered, what was typed since the last return key, and the same with what was pasted in between
+    agreed = None      # the very line (LINE_) that they have said yes to while something was pasted: return asks no second time
 
     def question(s, w, name, things):
         """What is asked where this button stands, '' when it answers no question. The question may have a window of its own, or be drawn into a page."""
@@ -146,6 +148,7 @@ class Asks:
             spot, names = b, end   # what is pulled is not pressed: a card "Buy nails" buys nothing. Where it is let go counts
         elif o.do in ('click', 'double', 'set') and o.text != 'off' or o.do == 'right' and spot.role == 'place' or o.do == 'pick' and spot.role not in ('list', 'field') or o.do == 'fill' and spot.ref is None: names = s.met(w, spot)
         else: return ''
+        if paste := next((n for n, _ in names if PASTES.match(n)), ''): s.pasted(paste, w, lambda said: s.may_command(w, said))
         if o.do == 'double' and spot.role in ('item', 'row', 'cell', 'place'): s.may_open(w, things, '' if spot.role == 'place' else spot.name, spot)
         had, yes = set(), set()
         for n, role in names:
@@ -205,23 +208,38 @@ class Asks:
         all_ = [O.SAME.get(p, p) for k in ks for p in ([k] if k[-1:] == '+' else k.split('+'))]; held = sorted({p for p in all_ if p in O.HELD}); return ['+'.join([*held, p]) for p in all_ if p not in O.HELD and not p.startswith('mouse')]
     def counts(s, k):
         """What is typed key by key is a part of the line as well. Where the cursor is taken elsewhere something new begins: a sudo in front of it is an order."""
-        t = s.typed_; new = t.rfind('\n') + 1; sign = ' ' if k == 'space' else k if len(k) == 1 else k[-1].upper() if re.fullmatch(r'shift\+.', k) else '\n' if GIVES.fullmatch(k) or GOES.fullmatch(k) else ''
-        s.typed_ = t[:new] if k == 'ctrl+u' and os.name != 'nt' else t[:max(new, len(t) - 1)] if k == 'backspace' else (t + sign)[-5000:]
+        sign = ' ' if k == 'space' else k if len(k) == 1 else k[-1].upper() if re.fullmatch(r'shift\+.', k) else '\n' if GIVES.fullmatch(k) or GOES.fullmatch(k) else ''
+        def then(t): new = t.rfind('\n') + 1; return t[:new] if k == 'ctrl+u' and os.name != 'nt' else t[:max(new, len(t) - 1)] if k == 'backspace' else (t + sign)[-5000:]
+        s.typed_, s.line_ = then(s.typed_), then(s.line_)
+    def weighty(s):
+        """What stands in the line of a shell and has to be asked about, '' when nothing does. With what was pasted, and without it: nobody sees whether a key has really pasted something, and an echo that is not there would make a word of the order behind it."""
+        return '' if s.line_ is s.agreed else next((t for t in (s.line_, s.typed_) if is_heavy(t)), '')
     def given(s, k, w, stop):
         """Does this key give a shell its line? One that has to be asked about goes to STOP first. After a no it still stands there, so it counts until it was given."""
-        if k == 'ctrl+c' and os.name != 'nt' and s.typed_ and s.a_shell(w): s.typed_ = ''   # the line is empty now. On Windows the key may only have copied something
+        if k == 'ctrl+c' and os.name != 'nt' and s.line_ and s.a_shell(w): s.typed_ = s.line_ = ''   # the line is empty now. On Windows the key may only have copied something
         if not GIVES.fullmatch(k) or not s.a_shell(w): return False
-        if is_heavy(s.typed_): stop(s.typed_)
-        if os.name == 'nt' or not waits(s.typed_): s.typed_ = ''
+        if said := s.weighty(): stop(said)
+        if os.name == 'nt' or not waits(s.typed_) and not waits(s.line_): s.typed_ = s.line_ = ''
         return True
+    def pasted(s, how, w, stop):
+        """What was copied goes to a shell as if it were typed there: it is judged together with the line that is there already, and stays a part of it. HOW: the key, or the name of the entry."""
+        if not s.a_shell(w): return
+        if sys.platform == 'linux' and re.search('insert|selection', how, re.I): raise Wrong('here that pastes what is marked somewhere, not what was copied. Use ctrl+shift+v')
+        q = s.H.on_board()
+        if not q or q[0] != 'text': return
+        whole = s.line_ + q[1]
+        if said := next((t for t in (whole, s.typed_ + q[1]) if is_heavy(t)), ''): stop(said); s.agreed = whole
+        s.line_ = whole
     def sure(s, k, w, things):
         """Before a key goes down: raises Wrong when the person does not want what it presses."""
         k = (s.at_once([k]) or [k])[0]   # shift+ctrl+v is ctrl+shift+v
         if k == 'win+r': raise Wrong('programs, files and addresses are started with open')
-        if k in ('ctrl+v', 'ctrl+shift+v', 'shift+insert', 'cmd+v') and s.a_shell(w) and (q := s.H.on_board()) and q[0] == 'text': return s.may_command(w, q[1])   # a command that was copied somewhere, from a page for example
-        if s.given(k, w, lambda said: s.may_command(w, said)):
+        stop = lambda said: s.may_command(w, said)
+        if k in PASTING and s.a_shell(w): return s.pasted(k, w, stop)   # a command that was copied somewhere, from a page for example
+        if k in ('enter', 'space') and s.E.popups(s.raw[w.id]['pid']) and (c := s.told(s.E.focused(.4), w)) and PASTES.match(c.name): s.pasted(c.name, w, stop)   # in the menu that hangs open over it
+        if s.given(k, w, stop):
             if not s.P.RUN_LINE.search(s.P.short(s.raw[w.id])): return   # the desktop has a line for commands, and buttons as well: Power Off
-        elif k == 'enter': s.typed_ = ''
+        elif k == 'enter': s.typed_ = s.line_ = ''
         for name, role in s.by_key(k, w, things):
             if k == 'enter' and role in THINGS: s.may_open(w, things, name)
             if no := s.allowed(w, name, things, role): raise Wrong(no)
@@ -229,7 +247,7 @@ class Asks:
     def alone(s, w, names):
         """For a small program: the first of these that the person would have to be asked about, '' when there is none."""
         asks = lambda n: s.question(w, n, lambda: s.things(w)) if s.P.clean(n) in s.P.PLAIN or AGREES.match(n) else ''   # what does a bare Yes or OK answer there?
-        return '' if s.P.YOLO.exists() else next((n for n, role in names if s.risk({**s.raw[w.id], 'title': (q := asks(n)) or s.raw[w.id]['title']}, n, role) or s.grants(n, q, role)), '')
+        return '' if s.P.YOLO.exists() else next((n for n, role in names if s.risk({**s.raw[w.id], 'title': (q := asks(n)) or s.raw[w.id]['title']}, n, role) or s.grants(n, q, role) or PASTES.match(n) and s.a_shell(w)), '')
 
     def may_sign_in(s, w):
         """A password goes to a website only when the job names that site, or when the person says so: a page can look like any other one."""
