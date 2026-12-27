@@ -237,4 +237,16 @@ check('a new version is fetched after the call, by one of its own', day_('see'),
 check('once a day', day_('see', again=True), ['the call'])
 check('and not while an installer is at work', [day_('agents'), day_('check')], [['the call']] * 2)
 
+# Somebody wants only the first lines (| head) and has closed the pipe: the work goes on all the same, also where the call does it itself
+import pc_lanes
+class Shut_:
+    def write(s, t): raise BrokenPipeError(32, 'Broken pipe')
+    def flush(s): s.write('')
+def shut_():
+    was = pc_lanes.MAIN.out; pc_lanes.MAIN.out = Shut_(); w = pc_lanes.Way('out')
+    try: print('one more line', file=w, flush=True); return 'goes on'
+    except OSError as e: return repr(e)
+    finally: pc_lanes.MAIN.out = was
+check('nobody reads any more what is printed', shut_(), 'goes on')
+
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))
