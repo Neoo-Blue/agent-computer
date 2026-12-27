@@ -537,7 +537,7 @@ class World(Asks):
             then = s.touched
             if s.person() and s.touched > then: raise Wrong('the person has used mouse or keyboard meanwhile, the cursor may be somewhere else')   # in the middle of a table that is being typed
             s.sure(k, w, lambda: s.things(w)); s.yes = None   # what it presses is asked about now, for the keys before it may have moved the cursor
-            s.reel and s.reel.did(k); last = k.split('+')[-1]; name = k[:len(k) - len(last)] + {'enter': 'return', 'esc': 'escape'}.get(last, last); s.E.PRESSED[:] = [f'key {name}' if '+' in name or last == 'esc' or re.fullmatch(r'f\d+', last) else '']
+            now = time.perf_counter(); s.reel and s.reel.did(k); s.tries += ((k, now, now + .3),); last = k.split('+')[-1]; name = k[:len(k) - len(last)] + {'enter': 'return', 'esc': 'escape'}.get(last, last); s.E.PRESSED[:] = [f'key {name}' if '+' in name or last == 'esc' or re.fullmatch(r'f\d+', last) else '']
             if os.name != 'nt' and '+' in name: s.P.CALLED[:] = time.time(), {v['id'] for v in s.P.windows()}   # it may call for a window: these were there before (expects)
             if not s.H.press(h, name, name == 'alt+f4' and s.P.came_up(r)): raise Wrong(f'there is no key called {k}')
             s.P.LAST_KEY[:] = time.time(), name, None
@@ -549,13 +549,13 @@ class World(Asks):
         r = s.raw[s.home]; w = s.home_(); ks = [s.key(k) for k in ks]
         if no := s.leaves(ks): raise Wrong(no)
         for k in ks: s.sure({'return': 'enter'}.get(k, k), w, lambda: s.things(w)); s.yes = None
-        end = time.perf_counter() + min(secs, 20)
+        t0 = time.perf_counter(); end = t0 + min(secs, 20)
         try:
             s.H.hold_down(s.H.front(r['hwnd']), *ks); s.reel and [s.reel.did(k) for k in ks]
             while time.perf_counter() < end:
                 time.sleep(min(.02, max(0, end - time.perf_counter()))); s.H.steady(r['hwnd']); s.saw(w)
                 if s.person(): raise Wrong('the person has taken mouse or keyboard, so the key was let go')
-        finally: s.H.let_go(of=L.me()); s.H.opened(of=L.me())
+        finally: s.H.let_go(of=L.me()); s.tries += ((ks[0], t0, time.perf_counter()),) if len(ks) == 1 else (); s.H.opened(of=L.me())
     @failed
     def scroll(s, x, way, n):
         r = s.raw[s.home]; w = s.home_(); b = w.box; X, Y = s.place(w, x.box) if x and x.role == 'place' else (x.box[0] + x.box[2] // 2, x.box[1] + x.box[3] // 2) if x else (b[0] + b[2] // 2, b[1] + b[3] * 3 // 5); n = int(n or 5)
@@ -689,6 +689,17 @@ class World(Asks):
         p = s.picture(w); im = s.reel.sheet(secs=5, many=12) if s.reel else None
         if im is None: return p
         f = io.BytesIO(); im.convert('RGB').save(f, 'JPEG', quality=75); return [x for x in (p, f.getvalue()) if x]
+
+    tries, tried_ = (), None   # (key, from, to) of those that an order has pressed, and the last one that was told of
+    def obeys(s, w):
+        """What goes where the keys point that were tried, in words: whoever tries one key after the other and looks then finds everything where it was. '' when nothing does, or nothing new was tried."""
+        import pc_live as V
+        t = s.tries = tuple(q for q in s.tries if q[1] > time.perf_counter() - 60)[-8:]
+        if not s.reel or not t or t[-1] == s.tried_ or sum(k in V.WAYS for k, *_ in t) < 2: return ''
+        s.tried_ = t[-1]; ps = [x for x in [*s.reel.old, *s.reel.pics] if any(a - (e - a) - .1 < x[0] < e + .15 for _, a, e in t)]; ps = [x for x in ps if x[1].shape == ps[-1][1].shape]
+        if len(ps) < 6 or not (o := V.obeys(*zip(*ps), t)): return ''
+        c, at, size, went = o; k = w.box[2] / ps[-1][1].shape[1] / s.scale(w); say = lambda d: ' and '.join(f'{abs(v) * k:.0f} {way[v > 0]}' for v, way in zip(d, (('to the left', 'to the right'), ('up', 'down'))) if abs(v) > .25 * max(map(abs, d)))
+        no = [q for q in dict.fromkeys(q for q, *_ in t) if q not in went]; return f'What goes where the keys point: {c}, {size[0] * k:.0f} x {size[1] * k:.0f}, now at {at[0] * k:.0f},{at[1] * k:.0f}. ' + ', '.join(f'{q}: {say(d)}' for q, d in went.items()) + '.' + (f' It did not move with: {", ".join(no)}.' if no else '')
 
     # what nobody has ordered
     def surprises(s, expected=()):
