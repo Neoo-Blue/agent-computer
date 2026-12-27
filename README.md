@@ -103,7 +103,7 @@ The aim: the model should be the limit, never the tool.
 - **The same hands in every program.** When a program says nothing about its buttons, their words are read from the picture. When it takes code, as Office, Blender and web pages do, the agent can write it, in the open window.
 - **Nothing has to wait.** While one program loads or saves, work goes on in another. In a game a small program plays on in the background and takes orders from the model.
 
-No language model runs in `pc`: the thinking is your agent's. You talk to the agent, and [the commands](docs/commands.md) are for it.
+No language model runs in `pc`: the thinking is your agent's, and for [`pc task`](#a-whole-job-from-one-sentence) that of your Claude Code. You talk to the agent, and [the commands](docs/commands.md) are for it.
 
 One call looks like this: VLC turns a sound into an MP3. That took 7.8 seconds, the start of VLC included ([test/mastery.py](test/mastery.py)). Each step waits until its target is there.
 
@@ -124,6 +124,22 @@ type "C:\work\alarm.mp3" "Destination file"
 click Start
 STEPS
 ```
+
+## A whole job from one sentence
+
+![One sentence, and 25 seconds later a table with a chart stands in Excel and is saved](docs/task.gif)
+
+*In real time, and with nothing learned before: 24.8 seconds from the command to its end, the thinking included. The one second in which the window for saving is open is left out.*
+
+`pc task "..."` takes the whole job and does its own thinking. A model writes orders, one on a line, and each is carried out the moment it is written. Each says what must be seen after it: that is looked for at once, and only the step that went wrong is put right.
+
+| 22 jobs, each from one sentence | All together |
+|---|---|
+| **`pc task`**, the first time | 310&nbsp;s |
+| **`pc task`**, the second time, with other content | 235&nbsp;s |
+| **A fresh agent** that calls `pc` step by step | 629&nbsp;s |
+
+In that exam 51 of 52 runs came out right, judged by the files and pages. It thinks with the sign-in of your Claude Code, so it counts towards your plan. **It is a first sample:** the way described above stays the usual one until this has won against it, and in a fast game that has to be aimed at it still fails. [How it works, and every time](docs/task.md)
 
 ## A program it has never seen
 
