@@ -72,19 +72,13 @@ type inkscape "{OUT}/box.svg" "Name:"
 key inkscape return
 wait file "{OUT}/box.svg" 9
 ''', lambda: '<rect' in (OUT / 'box.svg').read_text()),
- 'Audacity (wxWidgets, sound)': ('Audacity', 'audacity', [('Export as WAV', ''), ('Tone...', '')], f'''
+ 'Audacity (wxWidgets, sound)': ('Audacity', 'audacity', [('All', 'ctrl+a'), ('Tone...', '')], lambda: f'''
 open Audacity
 click audacity "Generate > Tone..."
 wait audacity Tone
-click audacity OK
+click audacity {'Generate' if 'Export Other' in json.dumps(known('audacity')) else 'OK'}
 wait audacity idle 20
-click audacity "File > Export > Export as WAV"
-wait audacity "Export Audio"
-type audacity "{OUT}/tone.wav" "Name:"
-key audacity return
-wait audacity "Edit Metadata Tags"
-click audacity OK
-wait file "{OUT}/tone.wav" 12
+save audacity "{OUT}/tone.wav"
 ''', lambda: (OUT / 'tone.wav').stat().st_size > 100000),
  'Kate (Qt, KDE)': ('Kate', 'kate', [('Save As...', 'ctrl+shift+s'), ('Replace...', 'ctrl+r')], f'''
 open Kate
@@ -95,7 +89,7 @@ green blue
 END
 key kate ctrl+shift+s
 wait kate "Save File"
-type kate "{OUT}/colours.txt" "File name:"
+type kate "{OUT}/colours.txt" "{'Name:' if 'KDE' in os.environ.get('XDG_CURRENT_DESKTOP', '') else 'File name:'}"
 key kate return
 ''', lambda: (OUT / 'colours.txt').read_text().split() == 'red green green blue'.split()),
  'DB Browser for SQLite (Qt)': ('DB Browser for SQLite', 'db-browser-for-sqlite', [('New Database...', 'ctrl+n'), ('Write Changes', 'ctrl+s')], f'''
@@ -116,7 +110,7 @@ def shut(app):  # everything of it, the dialogs first
         if 'no open window' in pc('close', app, 'discard')[1]: return
         time.sleep(.3)
 def fresh(keep=False):
-    if HOME.parent == DAY: pc('sleep'); keep or shutil.rmtree(DAY, True); HOME.mkdir(parents=True, exist_ok=True); (HOME / 'library-mode').write_text('off')
+    if HOME.parent == DAY: pc('sleep'); time.sleep(1); keep or shutil.rmtree(DAY, True); HOME.mkdir(parents=True, exist_ok=True); (HOME / 'library-mode').write_text('off')
     shutil.rmtree(T, True); OUT.mkdir(parents=True); tone(T / 'tone.wav'); (T / 'a.txt').write_text('one\ntwo\nthree\n'); (T / 'b.txt').write_text('one\n2\nthree\n')
     d = sqlite3.connect(T / 'library.db'); d.execute('create table books (name text, year integer)'); d.execute("insert into books values ('Emma', 1815)"); d.commit(); d.close()
 def exam(jobs):
@@ -128,7 +122,8 @@ def exam(jobs):
             for d in ('maps', 'know'): (HOME / d / f'{app}.json').unlink(missing_ok=True)
             t = time.time(); code, said = pc('study', *start.rsplit(' ', 1)) if start.endswith(' admin') else pc('study', start); first = time.time() - t; end = time.time() + 2
             while not known(app).get('items') and time.time() < end: time.sleep(.05)  # what was learned is written down after the answer
-        have = {plain(e[0]): e[3] for e in known(app).get('items', {}).values()}; miss = [n for n, c in must if plain(n) not in have or c and have[plain(n)] != c]
+        def gaps(): have = {plain(e[0]): e[3] for e in known(app).get('items', {}).values()}; return have, [n for n, c in must if plain(n) not in have or c and any(have.values()) and have[plain(n)] != c]  # GIMP 3 tells the keys of none of its commands
+        have, miss = gaps()
         if not keep: shut(app); time.sleep(1)
         job = job() if callable(job) else job
         t = time.time(); code2, said2 = pc('do', text=job.strip() + '\n'); end = time.time() + 5; ok = False; second = time.time() - t
@@ -136,6 +131,7 @@ def exam(jobs):
             try: ok = bool(proof())
             except (OSError, ValueError, KeyError, sqlite3.Error, EOFError) as e: ok = False
             ok or time.sleep(.1); second = time.time() - t if ok else second
+        while miss and time.time() < t + second + 5: time.sleep(.2); have, miss = gaps()  # Kate begins with a page of welcome: its menus hold more once a document is open, and that is learned after the answer
         n = len(re.findall(r'(?m)^\d+ ', said2)); fine = ok and code2 == 0 and not miss and first < 30; bad += not fine; sums.append((first, second, n))
         print(f'{"ok   " if fine else "WRONG"} {name}: ' + (f'learned in {first:.1f} s, ' if not keep else '') + f'{len(have)} commands{", missing " + str(miss) if miss else ""}; the job, {n} steps with the start, {second:.1f} s' + ('' if ok and code2 == 0 else ':\n' + '\n'.join('        ' + x[:300] for x in said2.strip().splitlines()[-14:])), flush=True)
         miss and not keep and print('\n'.join('      learning: ' + x[:200] for x in said.strip().splitlines()[:8]))

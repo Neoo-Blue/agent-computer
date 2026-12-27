@@ -139,6 +139,9 @@ def doors(exe):
         try: DOORS[str(exe)] = (_doors if WIN else doors_mac if sys.platform == 'darwin' else doors_linux)(exe)
         except (OSError, ValueError): return []
     return DOORS[str(exe)]
+TEXTS = {'image/svg+xml': 'svg', 'application/vnd.jgraph.mxfile': 'drawio', 'application/x-openscad': 'scad', 'text/vnd.graphviz': 'gv', 'application/vnd.recordare.musicxml+xml': 'musicxml', 'text/x-lilypond': 'ly', 'application/vnd.google-earth.kml+xml': 'kml', 'application/gpx+xml': 'gpx', 'image/vnd.dxf': 'dxf'}  # documents that are plain text: whoever can write them need not draw them
+def as_text(name, e): return f'its documents are plain text (.{e}): ' + (f'draw {name} "save=/path/name.svg" <<SVG takes a whole drawing at once' if e == 'svg' else f'a whole one can be written as a file and then opened, open {name} "/path/name.{e}"') + '. That is much quicker than making it step by step, and by hand comes only what is left to change'
+def takes_svg(exe): return any('plain text (.svg)' in x for x in doors(exe)) or pathlib.PurePath(str(exe)).stem.lower() == 'inkscape'  # are its own documents SVG?
 def doors_mac(exe):  # its dictionary for AppleScript, and the commands that lie in it
     app = next((p for p in pathlib.Path(exe).parents if p.suffix == '.app'), None); out = []
     if not app: return out
@@ -146,6 +149,7 @@ def doors_mac(exe):  # its dictionary for AppleScript, and the commands that lie
     try: about = plistlib.loads((app / 'Contents/Info.plist').read_bytes())
     except (OSError, ValueError, plistlib.InvalidFileException): about = {}
     if about.get('NSAppleScriptEnabled') in (True, 'YES', 'true', 1) or about.get('OSAScriptingDefinition'): out.append(f"its own words, the fastest way for much at once: osascript -e 'tell application \"{app.stem}\" to ..' (sdef \"{app}\" lists them all)")
+    if e := next((e for e in [str(x).lower() for x in (about.get('CFBundleDocumentTypes') or [{}])[0].get('CFBundleTypeExtensions') or []][:1] if e in TEXTS.values()), ''): out.append(as_text(f'"{app.stem}"' if ' ' in app.stem else app.stem, e))
     mine = [p for d in ('Contents/Helpers', 'Contents/SharedSupport/bin', 'Contents/Resources/bin', 'Contents/Resources/app/bin', 'Contents/MacOS') if (app / d).is_dir() for p in sorted((app / d).iterdir()) if p.is_file() and os.access(p, os.X_OK) and str(p) != str(exe) and not re.search(r'crash|update|helper|report|\.(dylib|so)$', p.name, re.I)]
     if mine: out.append('commands that come with it: ' + ', '.join(map(str, mine[:6])))
     return out
@@ -159,6 +163,7 @@ def doors_linux(exe):  # what else its entry in the menu can start, its page in 
         for part in re.split(r'^\[Desktop Action [^\]]+\]\s*$', t, flags=re.M)[1:]:
             d = dict(re.findall(r'^(Name|Exec)\s*=\s*(.*?)\s*$', part.split('\n[')[0], re.M)); line = re.sub(r'\s*%[a-zA-Z]', '', d.get('Exec', ''))
             if line and len(shlex.split(line)) > 1: ways.append(f"{line} ({d.get('Name', '')})")
+        if (m := re.search(r'^MimeType\s*=\s*([^;\n]+)', t, re.M)) and m[1].strip() in TEXTS and not any('plain text' in x for x in out): out.append(as_text(pathlib.Path(exe).stem, TEXTS[m[1].strip()]))
     if ways: out.append('it also starts with: ' + ', '.join(dict.fromkeys(ways[:9])))
     pages = [n for n in sorted(names) if any(next(pathlib.Path(d).glob(f'man1/{n}.1*'), None) for d in ('/usr/share/man', '/usr/local/share/man'))]
     if pages: out.append(f'what it can do from the shell: man {pages[0]}')
@@ -254,15 +259,16 @@ CUT = re.compile(r'[,;:!?\n]+|\.(?=\s|$)|\b(?:and|then|und|dann|et|puis|luego)\b
 SAID = [(re.compile(f'({a})$'), b.split()) for a, b in (  # what people say -> how a program calls it, never the other way round
     ('red|green|blue|orange|yellow|white|black|gr[ae]y|purple|violet|pink|brown|dark|bright', 'color colour fill'), ('grayscale', 'desat gray grey black'),
     (r'words?|writ\w*|type|letters|say\w*|titled?|headline', 'text'), (r'middle|cent(er|re)\w*|beside|evenly', 'align cent'), (r'loud\w*|quiet\w*', 'volum amplif gain normali'), ('run|start|execute', 'run execut start play'),
-    ('half|twice|pixels?|px|wide', 'scale resiz size'), ('jpe?g|png|webp|gif|bmp|tiff?|pdf|svg|mp3|wav|ogg|flac|csv|xlsx|docx|odt', 'export save'), ('goto', 'go jump'))]
+    ('half|twice|pixels?|px|wide', 'scale resiz size'), ('jpe?g|png|webp|gif|bmp|tiff?|pdf|svg|mp3|wav|ogg|flac|csv|xlsx|docx|odt', 'export save'), ('goto', 'go jump'),
+    ('round|oval|rings?|dis[ck]s?|badge|dots?', 'circl ellips'), ('squares?|box(es)?', 'rectangl'), (r'draw\w*|paint\w*|sketch\w*', 'creat brush pencil'), (r'spots?|blemish\w*|retouch\w*', 'clone heal stamp'))]
 SMALL = 'new', 'all', 'as'  # little words that are commands, or half of one: New, Save All, Export As
-ENDS = r'(?:e|y|s|es|ed|er|ers|ing|ings|ion|al|ment|ness|\w(?:ed|er|ing))?(?!\w)'  # photo is not Photocopy, and four is not Fourier
+ENDS = r'(?:e|y|es|(?:ed|er|ing|ion|al|ment|ness|\w(?:ed|er|ing))?s?)?(?!\w)'  # photo is not Photocopy, and four is not Fourier
 def places(rows, want, way, most=10, own=''):
     """The commands that a wish needs, each a row with its name in front, WAY(row) with the menus it lies in. "New image, fill it blue, export it" speaks of three things, and no command fits all of them: so the best for the first, for the second, for the third, then the next best of each"""
     token = lambda s: re.findall(r'[^\W_]+', s.lower()); depth = lambda r: way(r).count(' > '); tops = {way(r).split(' > ')[0].lower() for r in rows if depth(r)}; rows = list({way(r): r for r in rows if depth(r) or r[0].lower() not in tops}.values())
     low = [way(r).lower() for r in rows]; names = [[x for x in token(r[0]) if x in SMALL or x not in LITTLE] for r in rows]; every = {x for n in names for x in n}; mine = set(token(own)); out = []
     for part in [p for p in CUT.split(re.sub(r'\bblack (and|&) white\b', 'grayscale', re.sub(r'\bgo to\b', 'goto', want, flags=re.I), flags=re.I)) if p and p.strip()] or [want]:
-        t = token(part); q = list(dict.fromkeys([*words(part), *(a + b for a, b in zip(t, t[1:]) if a + b in every), *(x for x in SMALL if x in t)])); has = []  # full screen is fullscreen
+        t = token(part); q = list(dict.fromkeys([*words(part), *(a + b for a, b in zip(t, t[1:]) if len(a) > 1 and a + b in every), *(x for x in SMALL if x in t)])); has = []  # full screen is fullscreen
         if not q: continue
         for x in q:
             a, b = (re.compile(rf'(?<!\w){x}(?!\w)'), None) if x in SMALL else meant(x); s = stem(x); more = [y for r, ys in SAID if r.match(x) for y in ys]

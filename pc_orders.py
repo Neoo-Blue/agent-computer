@@ -11,6 +11,8 @@ import re
 from dataclasses import dataclass, field, replace
 
 class Unclear(ValueError): pass
+class Remark(Unclear):
+    """A sentence, and no order that went wrong."""
 
 @dataclass(frozen=True)
 class Target:
@@ -65,8 +67,10 @@ class Order:
 CLICKS = ('click', 'double', 'right', 'hover')
 VERBS = CLICKS + ('open', 'type', 'fill', 'pick', 'set', 'key', 'hold', 'scroll', 'drag', 'wait', 'look', 'read', 'ask', 'done', 'stop', 'go', 'react', 'end')
 KEYS = {'enter', 'return', 'tab', 'esc', 'escape', 'space', 'backspace', 'delete', 'del', 'insert', 'home', 'end', 'pageup', 'pagedown', 'up', 'down', 'left', 'right', 'ctrl', 'control', 'alt', 'shift', 'win', 'cmd', 'command', 'option', 'super', 'meta', 'menu', 'apps',
-        'printscreen', 'pause', 'capslock', 'numlock', 'scrolllock', 'plus', 'minus', 'comma', 'period'} | {f'f{i}' for i in range(1, 25)}
+        'printscreen', 'pause', 'capslock', 'numlock', 'scrolllock', 'plus', 'minus', 'comma', 'period', 'numpadplus', 'numpadminus', 'numpadmultiply', 'numpaddivide', 'numpadperiod'} | {f'f{i}' for i in range(1, 25)} | {f'numpad{i}' for i in range(10)}
 SAME = {'return': 'enter', 'escape': 'esc', 'control': 'ctrl', 'del': 'delete', 'command': 'cmd', 'super': 'win', 'meta': 'win', 'page_up': 'pageup', 'page_down': 'pagedown', 'pgup': 'pageup', 'pgdn': 'pagedown', 'arrowup': 'up', 'arrowdown': 'down', 'arrowleft': 'left', 'arrowright': 'right', 'windows': 'win', 'spacebar': 'space', 'ins': 'insert', 'prtsc': 'printscreen', 'prtscn': 'printscreen', 'equal': '=', 'equals': '=', 'slash': '/', 'backslash': '\\'}
+PAD = dict(insert=0, end=1, down=2, next=3, pagedown=3, page_down=3, left=4, begin=5, right=6, home=7, up=8, prior=9, pageup=9, page_up=9, add='plus', subtract='minus', decimal='period', delete='period') | {str(i): i for i in range(10)} | {k: k for k in ('plus', 'minus', 'multiply', 'divide', 'period')}
+SAME |= {f'{a}{sep}{k}': f'numpad{v}' for a in ('kp', 'numpad', 'keypad', 'num') for sep in ('_', '') for k, v in PAD.items() if f'{a}{sep}{k}' != f'numpad{v}'} | {f'{a}enter': 'enter' for a in ('kp_', 'numpad', 'numpad_', 'keypad_')}   # the keys of the number pad, as a manual or a program calls them
 HELD = ('ctrl', 'alt', 'shift', 'win', 'cmd', 'option')
 WAYS = ('down', 'up', 'left', 'right')
 
@@ -199,6 +203,8 @@ def under(line):
 
 AROUND = re.compile(r'^(?:[-*\u2022]|\d{1,3}[.)])\s+(?=[a-z])', re.I); REMARK = re.compile(r'\s+(?:#|//)\s[^"]*$')   # a number or a dash in front of an order, and a remark behind it
 NOTHING = re.compile(r'\s*(?:```\w*|(?:#|//)\s.*)\s*$')   # a line in which there is nothing to do: the marks around a piece of code, a remark
+SIDES = {'left': 'click', 'right': 'right', 'double': 'double', 'twice': 'double'}
+SENTENCE = re.compile(r'(?!.*=>)[^a-z"\s][^"\s]*(?:\s+[^"\s]+){2,}[.:!]$')   # Mouse does not work in the menu, so keys.
 def bare(line):
     """A line without what may stand around it: a number, a dash, marks for code, a remark at its end."""
     line = AROUND.sub('', line.strip().strip('`').strip()); m = REMARK.search(line); return line[:m.start()].rstrip() if m and line[:m.start()].count('"') % 2 == 0 else line
@@ -206,12 +212,17 @@ def read(line):
     """The Order in a line of the model."""
     line = bare(line)
     if re.match(r'if\s', line, re.I): return under(line)
+    if SENTENCE.match(line) and (line.split()[0].rstrip(':').lower() not in VERBS or re.match(r'(?!(on|the|an?|at|in|into|to|from)\b)[a-z]', line.split()[1])): raise Remark(f'no such order: {line[:40]}')   # Hover works but the click did not. But: Click on the red ball.
     toks = tokens(line)
     if not toks: raise Unclear('an empty line')
     cut = next((i for i, (k, v) in enumerate(toks) if (k, v) == ('arrow', '=>')), None); left = toks if cut is None else toks[:cut]; o = Order('', line, must=[] if cut is None else musts(toks[cut + 1:])); r = Row(left)
     do = (r.take('word') or '').lower().rstrip(':'); o.do = do = {'doubleclick': 'double', 'double-click': 'double', 'rightclick': 'right', 'right-click': 'right'}.get(do, do)
     if do not in VERBS: raise Unclear(f'no such order: {line[:40]}')
-    if do in CLICKS: do != 'click' and r.take('word', 'click'); o.on = target(r)
+    if do in CLICKS:
+        if do != 'click': r.take('word', 'click')
+        elif [k for k, _ in r.t[r.i + 1:r.i + 2] if k in ('at', 'text')] and (w := r.take('word', *SIDES)): do = o.do = SIDES[w.lower()]   # click right 200,440
+        o.on = target(r)
+        if do == 'click' and o.on.at: do = o.do = SIDES[(r.take('word', *SIDES) or 'left').lower()]   # click 200,440 right
     elif do == 'open':
         o.text = r.take('text') or ''
         while not o.text and r.peek('word'): o.text = (o.text + ' ' + r.take('word')).strip()
@@ -286,7 +297,7 @@ GUIDE = '''You control a computer for a person through a quick pair of hands. Yo
 Every line is carried out the moment you have written it. So write the first one at once and keep them coming. Write as far ahead as you can foresee, also into windows that are not open yet when you know what they look like. Stop writing where you cannot know what comes: you are shown the screen again as soon as there is something new on it.
 
 ORDERS
-open "program, file or address"
+open "program, file or address"   this starts programs, not a terminal that happens to be in front
 click "name"             also: double, right, hover
 type "text"              where the cursor is. Keys may stand between texts: type "North" tab "120" enter
 fill "field" = "text"    replaces what the field holds. With a key after it: fill "Search" = "tea" enter
@@ -299,7 +310,7 @@ drag 100,200 -> 300,250  also from "name" -> "name", and through more points: a 
 wait                     until what stands behind => is there. wait 60 when it may take a minute without a sign
 look                     you get a picture of the window. look "name" or look 300,200: that place enlarged
 read                     you get the whole text of the document or page, also what is out of sight. read "field": of that field. read more: the next part. The text of a document that has just come up is told to you by itself. Never page through one to read it
-ask "question"           only when the person has to decide something the job leaves open. They answer yes or no, or one of these, five at most: ask "question" "the red one" "the blue one"
+ask "question"           only when the person has to decide something the job leaves open, never whether to go on. They answer yes or no, or one of these, five at most: ask "question" "the red one" "the blue one"
 done "answer"            the job is finished. The answer is for the person, in the language of the job: what they wanted to know, else one short sentence
 stop "answer"            it cannot be finished, or the person has said no or not answered: what is ready, and what is missing. Never ask twice. When only something else could be done than what was ordered, stop and say so: that is no question
 
@@ -329,7 +340,7 @@ You are told which order went wrong and what is there instead. The orders behind
 The orders on hold are then carried out as they are. If they do not fit any more, write the new ones instead, without go on. Never write the same order again when it has just gone wrong, unless you have changed what stopped it.
 
 WHAT IS KNOWN ALREADY
-Lines under KNOWN were seen on this computer in earlier jobs. Build on them: with them you can write a whole job without stopping. NOT means that it was tried and does not lead there. react known starts the program that stands there as it is: begin with that where you would only write it once more.
+Lines under KNOWN were seen on this computer in earlier jobs. Build on them: with them you can write a whole job without stopping. NOT means that it was tried and does not lead there. react known starts the program that stands there as it is, and gives its window the size it was written for: begin with that where you would only write it once more.
 
 WHERE SOMETHING MOVES BY ITSELF
 In a game or anything else that does not wait for you, single orders are too slow. Try out first what the keys do, with four or five short holds and clicks in a row, each with => ?. You are shown the seconds in small pictures, with the keys below them. Then write a small program between react and end; it runs on every new picture, 30 to 60 times a second, and goes on while you think:

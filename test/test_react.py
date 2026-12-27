@@ -8,7 +8,7 @@ def refused(code, why):
     try: R.Program(code, WORDS); check('refused: ' + code[:60], False, 'taken')
     except R.Unclear as e: check('refused: ' + code[:60], why in str(e), str(e))
 for code, why in (('import os', 'import'), ('open("x")', 'no open()'), ('blobs.__class__', '.__class__'), ('x = ().__class__', '.__class__'), ('def f(): pass', 'functiondef'), ('eval("1")', 'no eval()'), ('__import__("os")', 'there is no __import__()'), ('_x = 1', 'no names with _'),
-                  ('class A: pass', 'classdef'), ('x = blobs\nx(1)', 'no x()'), ('for b in blobs((1,2,3)): b.x = 4', 'things have no'), ('(lambda: 1)()', 'there is no'), ('x = "{0.__class__}".format(1)', '.format()'), ('x = [].__init__()', '__init__'), ('x = blobs.append', 'things have no .append'), ('with 1: pass', 'with'), ('try:\n  x=1\nexcept: pass', 'try'), ('', 'empty'), ('if x', 'line 1')): refused(code, why)
+                  ('class A: pass', 'classdef'), ('x = blobs\nx(1)', 'no x()'), ('for b in blobs((1,2,3)): b.x = 4', 'things have no'), ('(lambda f: f(f))(lambda f: f(f))', 'there is no f()'), ('x = "{0.__class__}".format(1)', '.format()'), ('x = [].__init__()', '__init__'), ('x = blobs.append', 'things have no .append'), ('with 1: pass', 'with'), ('try:\n  x=1\nexcept: pass', 'try'), ('', 'empty'), ('if x', 'line 1')): refused(code, why)
 p = R.Program('once: n = 0\nonce:\n    seen = []\n    big = 5\nn = n + 1\nif n > 2 and big == 5:\n    say(f"round {n:.0f}")', WORDS); said = []
 for _ in range(4): p.step(dict(say=said.append))
 check('names keep their value from one picture to the next', said == ['round 3', 'round 4'], str(said))
@@ -16,7 +16,7 @@ p = R.Program('say((3 * 3 + 16) ** .5)', WORDS); said = []; p.step(dict(say=said
 p = R.Program('once: q = [(0, 0)]\nseen = {(0, 0)}\nn = 0\nway = [(0, 0)]\nwhile way:\n    x, y = way.pop(0)\n    n = n + 1\n    if n > 40: break\n    for a, b in ((1, 0), (0, 1)):\n        c = (x + a, y + b)\n        if c not in seen and c[0] < 5 and c[1] < 5:\n            seen.add(c)\n            way.append(c)\nsay(len(seen))', WORDS); said = []; p.step(dict(say=said.append)); check('a way can be searched for', said == [25], str(said))
 t = time.perf_counter()
 try: R.Program('while True: pass', WORDS).step({}); check('a loop without an end is ended', False)
-except R.Halt as e: check('a loop without an end is ended', time.perf_counter() - t < .5, str(e))
+except R.Halt as e: check('a loop without an end is ended', time.perf_counter() - t < R.LONG + .5, str(e))
 p = R.Program('low = 3\nfar = max(range(5), key=lambda i: -abs(i - low))\nsay(far + len([i for i in range(9) if i > low]))', WORDS); said = []; p.step(dict(say=said.append)); check('a key and a list may use its own names', said == [8], str(said))
 try: R.Program('a = 1\nb = a / 0', WORDS).step({}); check('a mistake is told with its line', False)
 except R.Unclear as e: check('a mistake is told with its line', 'line 2' in str(e) and 'ZeroDivision' in str(e), str(e))
@@ -60,9 +60,9 @@ p = R.Program('once: say(len(balls))\nballs = blobs((1, 2, 3))\nn = len(balls)',
 def ended(what, code, why):
     t = time.perf_counter()
     try: R.Program(code, WORDS).step(dict(at=lambda x, y: (0, 0, 0))); check(what, False, 'it went through')
-    except (R.Halt, R.Unclear) as e: check(what, why in str(e) and time.perf_counter() - t < 1, f'{e}, after {time.perf_counter() - t:.1f} s')
-ended('loops in loops come to an end', 'for a in range(300):\n    for b in range(300):\n        if at(a, b) == (1, 2, 3): c = 1', 'rounds'); ended('a list that grows while it is gone through does as well', 'l = [1]\nfor a in l:\n    if a: l.append(a)', 'rounds'); ended('no number grows without measure', 'n = 7\nfor i in range(12): n = n * n', 'beyond all measure')
-ended('no power without measure', 'n = 9\nn **= 99999999', 'beyond all measure'); ended('nor one of a large number', 'n = 10 ** 60\nn = n ** 60', 'beyond all measure'); ended('no list is made that fills the memory', 'x = [0] * 1000000000', 'beyond all measure'); ended('nor a text', 'x = "%1000000000d" % 5', 'only for numbers'); ended('nor a range', 'x = list(range(1000000000))', 'rounds in one picture'); ended('nor one that doubles', 'l = [1]\nwhile 1: l = l + l', 'beyond all measure')
+    except (R.Halt, R.Unclear) as e: check(what, why in str(e) and time.perf_counter() - t < 2, f'{e}, after {time.perf_counter() - t:.1f} s')
+ended('loops in loops come to an end', 'for a in range(30000):\n    for b in range(30000):\n        if at(a, b) == (1, 2, 3): c = 1', 'seconds of thinking'); ended('a list that grows while it is gone through does as well', 'l = [1]\nfor a in l:\n    if a: l.append(a)', 'beyond all measure'); ended('no number grows without measure', 'n = 7\nfor i in range(12): n = n * n', 'beyond all measure')
+ended('no power without measure', 'n = 9\nn **= 99999999', 'beyond all measure'); ended('nor one of a large number', 'n = 10 ** 60\nn = n ** 60', 'beyond all measure'); ended('no list is made that fills the memory', 'x = [0] * 1000000000', 'beyond all measure'); ended('nor a text', 'x = "%1000000000d" % 5', 'is only for numbers'); ended('nor one with its width beside it', 'x = "%*d" % (1000000000, 5)', 'is only for numbers'); ended('nor a range', 'x = list(range(1000000000))', 'rounds in one picture'); ended('nor one that doubles', 'l = [1]\nwhile 1: l = l + l', 'beyond all measure')
 p = R.Program('once: l = [1]\nl = l + l\nx = [][0]', WORDS); how = []
 for _ in range(20):
     try: p.step({})
@@ -86,5 +86,19 @@ for what, code, want in (('a name that nobody needs', 'for _ in range(2): r, _, 
     check(f'plain Python: {what}', said == [want], said)
 p = R.Program('once: round_ = 0\nround_ += 1\nsay(round_)', WORDS); said = []; [p.step(dict(say=said.append)) for _ in range(3)]; check('a name of its own is never written over', said == [1, 2, 3], str(said))
 ended('what returns at once may not grow either', 'l = [1] * 50000\nl = l + l\nreturn', 'beyond all measure')
+told('a whole board may be thought through', 'n = 0\nfor a in range(300):\n    for b in range(300): n += 1\nsay(n)', [(90000,)]); told('a lambda may be used on the spot', 'say((lambda a, b: a + b)(2, 3), (lambda u: min(u, 8 - u))(5))', [(5, 3)]); told('one of two words may be used, whichever fits', 'near = lambda a: a < 3\nsay((min if near(2) else max)(4, 9), (sorted if near(5) else near)(1))', [(4, True)]); told('sets that stay as they are may stand in a table', 't = {frozenset([1, 2]): 5}\nsay(t.get(frozenset([2, 1])), pow(2, 3), isinstance(3, int), chr(ord("a") + 1))', [(5, 8, True, 'b')]); refused('(3 if now else say)(1)', 'there is no'); told('texts are put together and taken apart', 'say("".join(k for k in "TB"), "a b".split(), "+".join(["x", "y"]).upper())', [('TB', ['a', 'b'], 'X+Y')]); ended('but not without measure', 't = "x" * 40000\nt = t.join([t, t, t])', 'beyond all measure'); told('a note put together in the old way', 'say("a %.2f of %d" % (1.5, 3))', [('a 1.50 of 3',)])
+def goes_on(old, new):
+    """What a program says that takes the place of another one, and what it says when it is started alone the next time."""
+    first, second, alone = [], [], []; p = R.Program(old, WORDS); p.step(dict(say=first.append)); q = R.Program(new, WORDS, p); q.after(p); q.step(dict(say=second.append)); R.Program(q.whole, WORDS).step(dict(say=alone.append)); return second, alone, q.whole
+one = 'once:\n    ox = 3\n    L = []\n    for i in range(4): L.append(i)\n    X = lambda c: ox + 2 * c\n    Y = lambda c: X(c) + len(L)\n    unused = 5\nsay(Y(1))'
+x = goes_on(one, 'say(Y(2))'); check('a better program can use the helpers of the one before it', x[0] == [11], str(x)); check('and is kept with all that it needs of that one, and nothing else', x[1] == [11] and 'unused' not in x[2], str(x))
+x = goes_on(one, '    once: X = lambda c: 100\n    say(Y(2) + ox)'); check('what it says itself counts, also when all of it stands a little to the right', x[0] == x[1] == [107] and x[2].count('X = ') == 1, str(x))
+x = goes_on('once: last = None\nwall = lambda k: vec[k] > 1\nback = {"left": "right"}\nvec = {"left": 2, "right": 1}\nseen = last\nsay(1)', 'say((back["left"], wall("left"), last))'); check('so are the tables that the one before it wrote down on every picture', x[0] == x[1] == [('right', True, None)] and 'seen' not in x[2], str(x))
+x = goes_on('once: n = 3\nbest = 0\nsay(n)', 'once: n = 5\nbest = 1\nsay(n + best)'); check('and what both of them say is not kept twice', x[0] == x[1] == [6] and x[2].count('n = ') == x[2].count('best = ') == 1, str(x))
+x = goes_on('once: step = 0; wait = 3\nif step == 0: step = 1; say(step); return\nstep = 4', 'once: wait = 5\nif step == 4: say("four"); return\nif step == 0: step = 1; say((step, wait)); return\nstep = 4'); check('where it stands at the moment is lent as it was at the beginning, though it also sets it itself later on', x[1] == [(1, 5)] and x[2].count('step = 4') == 1, str(x))
+x = goes_on('low = lambda x: [v for v in x if v < 9]\nk = [v for v in (3, 4)]\nsay(low(k))', 'say(low([5, 20]))'); check('a helper with a loop inside is lent as well', x[0] == x[1] == [[5]], str(x))
+x = goes_on('once: rate = 2; far = 9 / rate\nsay(far)', 'once: rate = 3\nsay(far + rate)'); check('a line that is lent brings along what it needs itself', x[1] == [7.5], str(x))
 
+e = R.Eyes(); e.take(frame((300, 200), 400), 0.0); e.take(frame((310, 200), 400), 0.1); q = [*e.blobs((255, 255, 255)), *e.moving()]
+check('what is seen has plain numbers, with which everything can be worked out', q and all(type(v) in (int, float) for b in q for v in (b.x, b.y, b.w, b.h, b.vx, b.vy, b.n, b.left)), str([type(v) for b in q for v in (b.x, b.y, b.w, b.h, b.vx, b.vy, b.n)]))
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

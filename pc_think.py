@@ -60,10 +60,10 @@ class Mind:
             k = e.get('type'); live = s.ended + 1 != s.cut_at   # of a turn that was broken off nothing counts any more
             if k == 'control_response' and (e.get('response') or {}).get('request_id') == 'account': s.account(((e['response'].get('response') or {}).get('account')) or {})
             elif k == 'stream_event':
-                d = e['event'].get('delta') or {}
-                if d.get('type') != 'text_delta': continue
+                d = e['event'].get('delta') or {}; new = d['text'] if d.get('type') == 'text_delta' else '\n' if text and e['event'].get('type') == 'content_block_stop' else ''   # an answer may come in several pieces with nothing between them: a remark and the order behind it stood in one line then, and were neither
+                if not new: continue
                 if born is None: born = now
-                text += d['text']
+                text += new
                 while '\n' in text:
                     line, text = text.split('\n', 1)
                     if line.strip() and live: s.q.put((now, 'line', line.rstrip()))
