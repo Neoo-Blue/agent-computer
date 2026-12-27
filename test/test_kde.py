@@ -1,5 +1,5 @@
 """KDE Plasma on Wayland: the two languages pc_kde.py speaks with KWin, tried on stand-ins. Wayland's own, for mouse, keys and the clipboard, and the orders that a script inside KWin comes to fetch. Runs on Linux, on any desktop and on none"""
-import json, os, pathlib, queue, socket, struct, sys, tempfile, threading, time, types
+import contextlib, io, json, os, pathlib, queue, socket, struct, sys, tempfile, threading, time, types
 if sys.platform != 'linux': print('only on Linux'); sys.exit()
 D = tempfile.mkdtemp(); [os.environ.pop(k, None) for k in ('WAYLAND_DISPLAY', 'XDG_SESSION_TYPE')]; os.environ['XDG_RUNTIME_DIR'] = D; sys.path.insert(0, str(pathlib.Path(__file__).parents[1])); bad = 0
 import pc_linux as S, pc_gnome as G, pc_kde as K
@@ -72,6 +72,12 @@ was_ = {n: getattr(S, n) for n in ('kit', 'tops', 'all_in', 'shift', 'ask')}; on
 S.kit, S.tops, S.all_in, S.shift, S.ask = lambda h: 'Gecko', lambda h, *a: [('a', '/0')], lambda e, *a: [*its], lambda h: (100, 200), lambda qs, *a: [[its[q[:2]][{'GetState': 0, 'GetExtents': 1, 'GetAttributes': 2}[q[3]]]] for q in qs]
 r = [S.unfolded_in(1)]; S.kit = lambda h: 'Chromium'; r.append(S.unfolded_in(1)); [setattr(S, n, f) for n, f in was_.items()]
 check('what Firefox has unfolded over its page: its open lists and menus, and where they lie on the screen', r, [[(('a', '/1'), (110, 220, 90, 60)), (('a', '/4'), (105, 205, 30, 90))], []])
+
+# ---- a program that tells nothing of its controls: why, and what helps
+was_ = {n: getattr(S, n) for n in ('programs', 'family', 'line_open')}; S.line_open, S.programs, S.family = contextlib.nullcontext, lambda b, *a: {8: ['x']}, lambda p: [p, 8] if p == 3 else [p]
+FILES = {1: ('libQt5Gui.so.5', b'HOME=/root'), 2: ('libQt5Gui.so.5', b'QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1'), 3: ('libatk-bridge-2.0.so.0', b''), 4: ('libatk-bridge-2.0.so.0', b''), 5: ('libSDL2-2.0.so.0', b'')}
+S.open = lambda f, how='r': io.BytesIO(FILES[int(f.split('/')[2])][1]) if how == 'rb' else io.StringIO(FILES[int(f.split('/')[2])][0]); r = [bool(S.silent(p)) for p in FILES]; del S.open; [setattr(S, n, f) for n, f in was_.items()]
+check('one that ran before pc came has to be started again. Not one that pc has started, one that tells by another process of its own, nor a game that draws everything itself', r, [True, False, False, True, False])
 
 # ---- a file goes to its program by gio, which stays until that has come up. KDE has a way of its own
 was_ = {n: getattr(S, n) for n in ('run', 'listening', 'shutil_which')}; desk_ = os.environ.get('XDG_CURRENT_DESKTOP'); ran, f_ = [], os.path.join(D, 'note.txt'); open(f_, 'w').close(); S.run = lambda a, folder=None: ran.append([*a]) or 7; S.listening = lambda: ''; S.shutil_which = lambda n: f'/usr/bin/{n}' if n == 'gio' else None; r = []

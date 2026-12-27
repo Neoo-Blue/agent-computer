@@ -382,7 +382,7 @@ class Task:
             if x is not None and (x.enabled or still > 2 * LEAST or gone > MOST): return x
             if x is None and heard is None and not far and t.name and s.front:   # further down in its window, for example: then the program brings it into sight
                 far = True
-                if s.w.reveal(s.front, t.name): last = -9; continue
+                if t.beside and s.w.reveal(s.front, t.beside) or s.w.reveal(s.front, t.name): last = -9; continue   # there may be many buttons of that name, and only one row with this one
                 if not words and gone > .3: continue
             if x is None and (still > LEAST and words or gone > MOST): raise heard or Wrong(f'there is no {t} in the window in front')
             s.w.nap(.05)
