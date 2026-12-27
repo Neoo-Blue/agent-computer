@@ -7,6 +7,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { part: window, run: "basics controls mouse keys drops windows system", apt: "" }
+          - { part: files, run: "basics files crowd pages", apt: "" }
+          - { part: jobs, run: "jobs Kate Gnumeric Inkscape", apt: "inkscape" }
+          - { part: core, run: "core all", apt: "" }
+          - { part: pages, run: "pages", apt: "" }
+          - { part: lines, run: "lines", apt: "" }
           - { part: view, run: "view", apt: "chocolate-doom freedoom" }
     name: "${{ matrix.part }}"
     runs-on: ubuntu-26.04
