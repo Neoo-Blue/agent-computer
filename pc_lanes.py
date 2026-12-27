@@ -119,8 +119,12 @@ def program(f, *a):  # what an agent has written: between its words the turn is 
 
 class Way:  # what is printed goes to the lane that prints it
     def __init__(s, which): s.__dict__['which'] = which
-    def write(s, t): return getattr(me(), s.which).write(t)
-    def flush(s): getattr(me(), s.which).flush()
+    def write(s, t):
+        try: return getattr(me(), s.which).write(t)
+        except OSError: return len(t)  # somebody wanted only the first lines (| head) and has gone: the work goes on all the same
+    def flush(s):
+        try: getattr(me(), s.which).flush()
+        except OSError: pass
     def __getattr__(s, n): return getattr(getattr(me(), s.which), n)
 class Named:  # several parts print at the same time: every line says which one it belongs to
     def __init__(s, out, name): s.out, s.name, s.new = out, name, True

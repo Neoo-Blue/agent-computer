@@ -12,11 +12,12 @@ and the person decides."""
 import base64, json, os, queue, shutil, subprocess, sys, tempfile, threading, time
 
 MODEL, EFFORT = 'opus', 'low'   # PC_TASK_MODEL and PC_TASK_EFFORT say otherwise
-BILLED = 'This would be billed by use, beside the plan. Not without the yes of the person.'
+WITHOUT = 'pc task thinks with the Claude Code of this computer. As long as that cannot think, you give every step yourself: ~/.pc/bin/pc guide prints how'
+BILLED = 'This would be billed by use, beside the plan. Not without the yes of the person. ' + WITHOUT
 
 def program():
-    p = os.environ.get('PC_CLAUDE') or shutil.which('claude') or next((q for q in (os.path.expanduser('~/.local/bin/claude' + ('.exe' if sys.platform == 'win32' else '')),) if os.path.exists(q)), None)
-    if not p: raise OSError('Claude Code is not installed, or not to be found: pc task thinks with it')
+    p = os.environ.get('PC_CLAUDE') or shutil.which('claude') or next((q for q in (os.path.expanduser('~/.local/bin/claude' + ('.exe' if sys.platform == 'win32' else '')), os.environ.get('CLAUDE_CODE_EXECPATH')) if q and os.path.exists(q)), None)   # the last one: where the Claude Code lies that has called us. The one in its app stands on no path
+    if not p: raise OSError('Claude Code is not installed, or not to be found')
     return p
 def surroundings():
     """What the child gets to know: nothing of a Claude Code that may have called us, and no key that is billed by use."""
@@ -35,18 +36,22 @@ class Mind:
         s.note = note; s.told = threading.Event(); s.q = queue.Queue(); s.log = log or (lambda *a: None); s.asked = s.ended = 0; s.cut_at = 0; s.dead = None; s.turns = []; s.lock = threading.Lock()
         s.room = tempfile.mkdtemp(prefix='pc-think-'); told = os.path.join(s.room, 'guide.txt'); empty = os.path.join(s.room, 'empty'); os.mkdir(empty)
         with open(told, 'w', encoding='utf-8') as f: f.write(guide)
-        s.p = s.free = None; s.up = threading.Event(); cmd, env = [program(), '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
+        s.p = s.free = None; s.up = threading.Event()
+        try: it = program()
+        except OSError as e: s.dead = -1; s.halt(str(e)); s.told.set(); s.up.set(); return
+        cmd, env = [it, '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
             '--model', model or os.environ.get('PC_TASK_MODEL') or MODEL, '--effort', effort or os.environ.get('PC_TASK_EFFORT') or EFFORT, '--tools', '', '--system-prompt-file', told,
             '--setting-sources', '', '--strict-mcp-config', '--disable-slash-commands', '--no-session-persistence', '--permission-prompts', 'none'], surroundings()
         threading.Thread(target=s.listen, args=(cmd, dict(cwd=empty, env=env)), daemon=True).start()   # Windows needs a third of a second to start it: the screen is looked at meanwhile
+    def halt(s, why, at=None): s.q.put((at or time.perf_counter(), 'stop', why if WITHOUT in why else f'{why}{"" if why.endswith(".") else "."} {WITHOUT}'))   # there is no thinking any more: whoever asked hears how it goes without
     def listen(s, cmd, where):
         try: s.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0), **where); s.free = tied(s.p)
-        except OSError as e: s.dead = -1; s.q.put((time.perf_counter(), 'stop', f'the model cannot be started: {e}')); return
+        except OSError as e: s.dead = -1; s.halt(f'Claude Code cannot be started: {e}'); s.told.set(); return
         finally: s.up.set()
         s.send({'type': 'control_request', 'request_id': 'account', 'request': {'subtype': 'initialize'}}); s.hear()
     def account(s, a):
         """Whose sign-in is it? Known before the first question costs anything."""
-        if a.get('apiKeySource') not in (None, 'none') or a.get('apiProvider') not in (None, 'firstParty'): s.q.put((time.perf_counter(), 'stop', BILLED)); s.note and os.path.exists(s.note) and os.remove(s.note)
+        if a.get('apiKeySource') not in (None, 'none') or a.get('apiProvider') not in (None, 'firstParty'): s.halt(BILLED); s.note and os.path.exists(s.note) and os.remove(s.note)
         elif s.note and a:
             with open(s.note, 'w') as f: f.write('yes')
         s.told.set()
@@ -71,22 +76,22 @@ class Mind:
                 if text.strip() and live: s.q.put((now, 'line', text.rstrip()))
                 u = e.get('usage') or {}; s.turns.append(dict(first=born and born - s.began, whole=now - s.began, read=u.get('cache_read_input_tokens', 0) + u.get('cache_creation_input_tokens', 0) + u.get('input_tokens', 0), wrote=u.get('output_tokens', 0), cut=not live))
                 text = ''; born = None
-                if e.get('is_error') and live and e.get('subtype') == 'success': s.q.put((now, 'stop', str(e.get('result') or 'the model gave no answer')))   # not signed in, limit reached, no connection
+                if e.get('is_error') and live and e.get('subtype') == 'success': s.halt(str(e.get('result') or 'the model gave no answer'), now)   # not signed in, limit reached, no connection
                 elif live: s.q.put((now, 'end', e.get('subtype') or ''))   # nobody waits for the end of a turn that was broken off: coming late it would be taken for the end of the next one
                 s.ended += 1   # only now: who hears that it is not busy any more finds all that it has written
             elif k == 'system' and e.get('subtype') == 'init':
-                if e.get('apiKeySource') not in (None, 'none'): s.q.put((now, 'stop', BILLED))
+                if e.get('apiKeySource') not in (None, 'none'): s.halt(BILLED, now)
             elif k == 'rate_limit_event':
                 i = e.get('rate_limit_info') or {}; s.log('plan', i)
-                if i.get('isUsingOverage'): s.q.put((now, 'stop', BILLED))
-                elif i.get('status') == 'rejected': s.q.put((now, 'stop', 'The limit of the plan is reached' + (time.strftime(' until %H:%M', time.localtime(i['resetsAt'])) if i.get('resetsAt') else '')))
-        s.dead = s.p.wait(); s.q.put((time.perf_counter(), 'stop', 'the model has gone'))
+                if i.get('isUsingOverage'): s.halt(BILLED, now)
+                elif i.get('status') == 'rejected': s.halt('The limit of the plan is reached' + (time.strftime(' until %H:%M', time.localtime(i['resetsAt'])) if i.get('resetsAt') else ''), now)
+        s.dead = s.p.wait(); s.halt('the model has gone')
     def send(s, o):
         s.up.wait()
         if s.p is None: return   # it could not be started, and that has been said (listen)
         with s.lock:
             try: s.p.stdin.write((json.dumps(o) + '\n').encode()); s.p.stdin.flush()
-            except (OSError, ValueError): s.q.put((time.perf_counter(), 'stop', 'the model has gone'))
+            except (OSError, ValueError): s.halt('the model has gone')
     @property
     def busy(s): return s.asked > s.ended
     @property

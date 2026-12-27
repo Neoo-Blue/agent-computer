@@ -1,5 +1,5 @@
 """OSWorld's own machine with pc installed in it, the way its user would: ~/osw/repo/docker_vm_data/Ubuntu.qcow2 -> ~/osw/pc.qcow2. Nothing else in it is changed, but for three things:
-what stands in for Claude Code (nobody is signed in there: standin.py hands the questions on), pc asks nobody before paying, sending or deleting (nobody is there to answer), and what its desktop's packages lacked.
+what stands in for Claude Code (nobody is signed in there: standin.py hands the questions on), pc asks nobody before paying, sending or deleting (nobody is there to answer) and stays the version that is measured, and what its desktop's packages lacked.
 
 bake.py            all of it
 bake.py up | in | down     one step after the other"""
@@ -32,7 +32,7 @@ def into():
     put('/tmp/pcsrc.tgz', b.getvalue()); print(sh('cd /tmp && rm -rf src && tar xzf pcsrc.tgz && ls src | wc -l'), flush=True)
     c, out = long('cd /tmp/src && echo password | sudo -S -v && sh install.sh'); print(c, out[-3000:], flush=True); assert c == 0, 'pc was not installed'
     put('/home/user/.pc/standin.py', (HERE / 'standin.py').read_bytes()); put('/home/user/.local/bin/claude', b'#!/bin/sh\nFAR_HOST=172.17.0.1 exec /home/user/.pc/py/bin/python /home/user/.pc/standin.py "$@"\n')
-    print(sh('chmod 755 ~/.local/bin/claude; touch ~/.pc/yolo; ~/.local/bin/claude --version; ~/.pc/bin/pc see 2>&1 | head -40; sleep 4; ~/.pc/bin/pc sleep; rm -rf /tmp/src /tmp/pcsrc.tgz /tmp/long.*'), flush=True)
+    print(sh('chmod 755 ~/.local/bin/claude; touch ~/.pc/yolo ~/.pc/update-off; ~/.local/bin/claude --version; ~/.pc/bin/pc see 2>&1 | head -40; sleep 4; ~/.pc/bin/pc sleep; rm -rf /tmp/src /tmp/pcsrc.tgz /tmp/long.*'), flush=True)
 def down():
     sh('echo password | sudo -S sync; (sleep 1; echo password | sudo -S systemctl poweroff) > /dev/null 2>&1 &'); t = time.time()
     while subprocess.run(['docker', 'inspect', '-f', '{{.State.Running}}', 'bake'], capture_output=True, text=True).stdout.strip() == 'true': assert time.time() - t < 200, 'it does not end'; time.sleep(2)

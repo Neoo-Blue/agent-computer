@@ -65,7 +65,7 @@ An agent that runs no commands on your computer, such as the chat of the Claude 
 
 ## More films
 
-Each shows a fresh agent that had never done that job, except the race, and nothing was scripted. [What each was told](docs/measured.md#the-films) beside its request stands with the measurements. Click a film to see it large.
+Each shows a fresh agent that had never done that job, except the race and the shooter, and nothing was scripted. [What each was told](docs/measured.md#the-films) beside its request stands with the measurements. Click a film to see it large.
 
 ![A realistic sponge character grows in the open Blender window, from the first shape to the portrait](docs/pori.gif)
 
@@ -81,12 +81,12 @@ Each shows a fresh agent that had never done that job, except the race, and noth
 
 <p align="center">
   <img src="docs/blocks.gif" height="176" alt="A program that the agent has written plays Tetris">
-  <img src="docs/shooter.gif" height="176" alt="A figure walks and shoots in the first level of DOOM">
+  <img src="docs/counter-strike.gif" height="176" alt="A program that the agent has written plays Counter-Strike: Source against five computer players">
   <img src="docs/race.gif" height="176" alt="A car keeps to its road and overtakes in a racing game">
 </p>
 
 - **"Play Tetris for me and get as many lines as you can."** It wrote its own player in eight minutes, lost the first real game at level 29, improved the player, and was stopped in the next one at level 77, after 771 lines.
-- **"Play DOOM in the browser .. and get as far as you can through the first level."** The agent gives the orders; a player that is built into `pc` walks and aims. The figure was walking 31 seconds after the first call. In the next six minutes it got as far as the second big door. At least five soldiers fell, and it died twice.
+- **"Show me how you do in Counter-Strike: Source."** Alone against five of the game's own computer players, set to hard, on a closed server on the same computer: 6 kills and 8 deaths in five minutes, and not one round won. The agent wrote this player in half an hour. A small model that knows people in pictures says where somebody stands, the game's own map says how to walk, and the eyes and hands of `pc` do the rest. It is not part of `pc`, and it is not for games against people.
 - **A racing game, without an agent.** The driver that is built into `pc` finds the road and a free lane in the picture by itself: a lap in 3 minutes 42 seconds. A fresh agent that was asked for one, an hour before, needed 4 minutes 17.
 
 ## Why a model gets further with it
@@ -103,7 +103,7 @@ The aim: the model should be the limit, never the tool.
 - **The same hands in every program.** When a program says nothing about its buttons, their words are read from the picture. When it takes code, as Office, Blender and web pages do, the agent can write it, in the open window.
 - **Nothing has to wait.** While one program loads or saves, work goes on in another. In a game a small program plays on in the background and takes orders from the model.
 
-No language model runs in `pc`: the thinking is your agent's. You talk to the agent, and [the commands](docs/commands.md) are for it.
+No language model runs in `pc`: the thinking is your agent's, and for [`pc task`](#a-whole-job-from-one-sentence) that of your Claude Code. You talk to the agent, and [the commands](docs/commands.md) are for it.
 
 One call looks like this: VLC turns a sound into an MP3. That took 7.8 seconds, the start of VLC included ([test/mastery.py](test/mastery.py)). Each step waits until its target is there.
 
@@ -124,6 +124,22 @@ type "C:\work\alarm.mp3" "Destination file"
 click Start
 STEPS
 ```
+
+## A whole job from one sentence
+
+![One sentence, and 25 seconds later a table with a chart stands in Excel and is saved](docs/task.gif)
+
+*In real time, and with nothing learned before: 24.8 seconds from the command to its end, the thinking included. The one second in which the window for saving is open is left out.*
+
+`pc task "..."` takes the whole job and does its own thinking. A model writes orders, one on a line, and each is carried out the moment it is written. Each says what must be seen after it: that is looked for at once, and only the step that went wrong is put right.
+
+| 22 jobs, each from one sentence | All together |
+|---|---|
+| **`pc task`**, the first time | 310&nbsp;s |
+| **`pc task`**, the second time, with other content | 235&nbsp;s |
+| **A fresh agent** that calls `pc` step by step | 629&nbsp;s |
+
+In that exam 51 of 52 runs came out right, judged by the files and pages. It thinks with the sign-in of your Claude Code, so it counts towards your plan. **It is a first sample:** the way described above stays the usual one until this has won against it, and in a fast game that has to be aimed at it still fails. [How it works, and every time](docs/task.md)
 
 ## A program it has never seen
 
