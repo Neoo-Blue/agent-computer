@@ -56,6 +56,8 @@ def told(secs=1.5, rest=20):  # what is written to this call. Many who start a p
     t = threading.Thread(target=hear, daemon=True); t.start(); t.join(secs)
     if got: t.join(rest)
     return b''.join(got)
+def reads(b):  # does this command take lines from stdin? What is to be done is read before the line is taken: whoever writes it may need pc too
+    return bool(b) and (b[0] in ('web', 'py', 'in') or b[0] == 'again' and not (sys.stdin and sys.stdin.isatty()) or b[0] in ('do', 'task') and len(b) < 2 or b[0] == 'draw' and all(x.startswith(('size=', 'save=', 'place=')) for x in b[2:]))
 def start():
     if sys.argv[1:2] == ['mcp']: import pc_mcp; return pc_mcp.serve()
     os.environ['PC_UP'] = str(os.getppid())
@@ -63,9 +65,9 @@ def start():
     a = sys.argv[1:]; b = a[1:] if a[:1] == ['then'] else a; alone = not a or a[0] in ALONE or os.environ.get('PC_ALONE') or os.environ.get('PC_NATIVE') == 'off'; text = None
     asks = b[1:] in (['-h'], ['--help'])  # what a command does: nothing is read for that
     if asks: a = b
-    if not alone and not asks and b and (b[0] in ('web', 'py', 'in') or b[0] == 'again' and not (sys.stdin and sys.stdin.isatty()) or b[0] == 'do' and len(b) < 2 or b[0] == 'draw' and all(x.startswith(('size=', 'save=', 'place=')) for x in b[2:])):  # what is to be done is read before the line is taken: whoever writes it may need pc too
+    if not alone and not asks and reads(b):
         text = b'' if not sys.stdin else told() if b[0] == 'again' else told(30, None)
-        if not text.strip() and b[0] in ('web', 'py', 'in', 'do') and b[1:2] != ['rest']: print(f"nothing came on stdin: pc {b[0]}{' blender' if b[0] == 'in' else ''} <<'E', the lines, and E. What it can do: pc {b[0]} --help", file=sys.stderr); sys.exit(2)
+        if not text.strip() and b[0] in ('web', 'py', 'in', 'do', 'task') and b[1:2] != ['rest']: print(f"nothing came on stdin: pc {b[0]}{' blender' if b[0] == 'in' else ''} <<'E', the lines, and E. What it can do: pc {b[0]} --help", file=sys.stderr); sys.exit(2)
         if text[:2] in (b'\xff\xfe', b'\xfe\xff'): text = text.decode('utf-16').encode()
     eyes(a, text)
     try: f = None if alone else knock()

@@ -28,7 +28,7 @@ def up():
     print(f'the machine is up after {time.time() - t:.0f} s', flush=True); time.sleep(20)
 def into():
     b = io.BytesIO(); top = HERE.parent
-    with tarfile.open(fileobj=b, mode='w:gz') as t: [t.add(p, 'src/' + p.relative_to(top).as_posix()) for p in [*top.glob('pc*.py'), top / 'pyproject.toml', top / 'install.sh', top / 'skill/SKILL.md', top / 'README.md', top / 'LICENSE'] if p.exists()]
+    with tarfile.open(fileobj=b, mode='w:gz') as t: [t.add(p, 'src/' + p.relative_to(top).as_posix()) for p in [*top.glob('pc*.py'), top / 'pyproject.toml', top / 'install.sh', top / 'skill/SKILL.md', top / 'skill/steps.md', top / 'README.md', top / 'LICENSE'] if p.exists()]
     put('/tmp/pcsrc.tgz', b.getvalue()); print(sh('cd /tmp && rm -rf src && tar xzf pcsrc.tgz && ls src | wc -l'), flush=True)
     c, out = long('cd /tmp/src && echo password | sudo -S -v && sh install.sh'); print(c, out[-3000:], flush=True); assert c == 0, 'pc was not installed'
     put('/home/user/.pc/standin.py', (HERE / 'standin.py').read_bytes()); put('/home/user/.local/bin/claude', b'#!/bin/sh\nFAR_HOST=172.17.0.1 exec /home/user/.pc/py/bin/python /home/user/.pc/standin.py "$@"\n')

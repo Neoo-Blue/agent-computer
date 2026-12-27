@@ -18,7 +18,7 @@ def called(n, command, lines=''):  # -> (did it work, what the agent gets to see
     finally: OPEN.pop(n, None)
     pics = [{'type': 'image', 'mimeType': m[1], 'data': m[2]} for m in re.finditer(r'data:(image/\w+);base64,([A-Za-z0-9+/=]+)', said[0])]; text = '\n'.join(x for x in (re.sub(r'data:image/\w+;base64,[A-Za-z0-9+/=]+', '', x).strip() for x in said) if x)
     return p.returncode == 0, pics + ([{'type': 'text', 'text': text}] if text or not pics else [])
-def guide(): t = next(f for f in (pathlib.Path(__file__).with_name('skill') / 'SKILL.md', pathlib.Path(os.environ.get('PC_HOME') or pathlib.Path.home() / '.pc') / 'app/SKILL.md') if f.is_file()).read_text('utf-8'); return 'Here the tool pc takes the place of the shell: COMMAND is what stands behind "pc", LINES is what stands between <<\'E\' and E.\n\n' + t.split('---', 2)[-1].strip()
+def guide(): t = next(f for f in (pathlib.Path(__file__).with_name('skill') / 'steps.md', pathlib.Path(os.environ.get('PC_HOME') or pathlib.Path.home() / '.pc') / 'app/steps.md') if f.is_file()).read_text('utf-8'); return 'Here the tool pc takes the place of the shell: COMMAND is what stands behind "pc", LINES is what stands between <<\'E\' and E.\n\n' + t.split('---', 2)[-1].strip()
 def serve():
     if not any(os.environ.get(k) for k in ('AGENT_SESSION_ID', 'CLAUDE_CODE_SESSION_ID')): os.environ['AGENT_SESSION_ID'] = f'mcp-{os.getpid()}'  # one of these for each agent: what one has begun is not taken up by another
     o = sys.stdout.buffer; lock, turn = threading.Lock(), threading.Lock()

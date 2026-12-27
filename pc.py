@@ -1,4 +1,6 @@
 """pc: one command for an AI agent to use this computer (Windows, macOS, Linux).
+  pc task "THE WHOLE JOB"    does it by itself, from the first click to the file that is saved: it looks, acts, and thinks with the Claude Code that is installed here, on the plan of its person. Also on stdin, or as a text file: pc task FILE.txt
+  pc guide                   one page on giving every step yourself, with the commands below
   pc open PROGRAM|FILE|FOLDER|SITE.com [ARG]   start it, and hand over everything it can do with the keys for it: learned in seconds the first time, known at once ever after. ms-settings:display opens that page of the Settings
   pc see [APP] [WORD]        open windows; with APP, its controls (filter by WORD)
   pc click APP NAME|X,Y      press a control by name, a word on the picture, or a point in the APP's picture (+X,Y: on the last part of it that was shown enlarged; screen X,Y: on the picture of the whole screen)
@@ -6830,9 +6832,13 @@ def job_of(app, n=0):  # number N, or the newest: (the job, what can change in i
     jobs = jobs_of(app); j = next((j for j in jobs if j['n'] == n), None) if n else jobs[-1] if jobs else None
     if not j: raise Fail(f'there is no job number {n} of {app} here' + (f'. There are: {", ".join(str(j["n"]) for j in jobs)}: pc know {app}' if jobs else ', and none at all: pc study ' + app))
     return (j, *A.blanks(j['parts']))
-def guide_file(): return next(f for f in (pathlib.Path(__file__).with_name('skill') / 'SKILL.md', ROOT / 'app/SKILL.md') if f.is_file())  # beside the code in the repository, or as the installer has left it
+def guide_file(name='steps.md'): return next(f for f in (pathlib.Path(__file__).with_name('skill') / name, ROOT / 'app' / name) if f.is_file())  # the page with every step, or SKILL.md, the short one: beside the code in the repository, or as the installer has left it
+def guide_files():  # for pc_agents.put: the short one only where pc task finds Claude Code to think with. On a Mac that has not been tried yet
+    import pc_think as T
+    try: return guide_file(), None if MAC else T.program() and guide_file('SKILL.md')
+    except (OSError, StopIteration): return guide_file(), None
 GUIDE = re.compile(r'(\n## Done on this computer before\n[^\n]*\n)(?:(?:- `pc again |\(none yet)[^\n]*(?:\n|$))*')
-def told_in_guide(most=14):  # the whole jobs that were done here stand in the guide that an agent reads first: one like it is then done with the very first call. Only names of files, no folders and nothing that was typed: a guide may be copied about
+def done_rows(most=14):  # the whole jobs that were done here, for the guide: one like it is then done with the very first call. Only names of files, no folders and nothing that was typed: a guide may be copied about
     import pc_again as A; rows = {}; short_ = lambda s: s if len(s) < 64 else s[:30] + '..' + s[-30:]
     def told(n, v): s = A.as_text(v); return f"'..{re.split(r'[\\/]', s)[-1]}'" if re.match(r'[A-Za-z]:[\\/]|~?/\w', s) else repr(short_(s)) if n.startswith('entry') or s in ('on', 'off') else '..'
     for f in DONE.glob('*.json'):
@@ -6841,8 +6847,9 @@ def told_in_guide(most=14):  # the whole jobs that were done here stand in the g
             try: names = A.blanks(j['parts'])[0]
             except Exception: continue
             if names and not any(A.KEPT_OUT in v for v in names.values()): rows[j['began']] = (j['at'], j['began']), f'- `pc again {f.stem.removeprefix("web_")} {j["n"]}` {j["title"].replace(chr(96), "")}: ' + ', '.join(f'{n} = {told(n, v)}' for n, v in list(names.items())[:9]) + (', ..' if len(names) > 9 else '') + '\n'
-    text = ''.join(r for _, r in sorted(rows.values(), reverse=True)[:most]) or '(none yet)\n'
-    import pc_agents as B
+    return ''.join(r for _, r in sorted(rows.values(), reverse=True)[:most]) or '(none yet)\n'
+def told_in_guide():  # they stand in the page that an agent reads first
+    text = done_rows(); import pc_agents as B
     for d in B.places():
         p = d / B.NAME / 'SKILL.md'
         try:
@@ -6941,7 +6948,7 @@ def helped(c):  # what there is to know about one command: its lines of the list
     print('\n'.join(hit) + ('\n\n' if hit and told_ else '') + '\n'.join(told_[:9])[:6000])
     words_ = lambda d: ', '.join(f'{n}{inspect.signature(f)}' for n, f in d.items() if inspect.isfunction(f))
     if c == 'web': import pc_web as W; print('\nAll its words: ' + words_(W.helpers(None, None, None, None, None)))
-OF_ITSELF = {'task', 'takeover', 'know', 'keys', 'steps', 'forget', 'note', 'stop', 'admin', 'browser', 'web-as', 'popups', 'pointer', 'system', 'yolo', 'allowed', 'agents', 'agent', 'check', 'update', 'library', 'mcp', 'sleep', 'pause'}  # these need neither the screen nor mouse and keyboard, or see to that themselves
+OF_ITSELF = {'task', 'guide', 'takeover', 'know', 'keys', 'steps', 'forget', 'note', 'stop', 'admin', 'browser', 'web-as', 'popups', 'pointer', 'system', 'yolo', 'allowed', 'agents', 'agent', 'check', 'update', 'library', 'mcp', 'sleep', 'pause'}  # these need neither the screen nor mouse and keyboard, or see to that themselves
 def take_over(a):  # pc takeover [KEYS|on|off]
     if not (NAT and WIN): return print('taking over with a shortcut is there on Windows only so far. A touch of mouse or keyboard makes pc wait everywhere')
     import pc_show as S; q = a[0].lower() if a else ''
@@ -7126,6 +7133,7 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
     elif c == 'play': return py(f'learn({a[0]!r}, {" ".join(a[1:])!r}); None')
     elif c == 'task':  # a whole job: it looks, thinks and acts by itself until that is done
         job = ' '.join(a) or (text if isinstance(text, str) else (text or b'').decode('utf-8', 'replace')).strip()
+        if len(a) == 1 and re.fullmatch(r'[^\r\n"<>|?*]+\.(txt|md)', a[0], re.I) and pathlib.Path(a[0]).expanduser().is_file(): job = written(pathlib.Path(a[0]).expanduser()).replace('\r\n', '\n').strip()  # as pc do FILE: PowerShell has no <<
         if not job: raise Fail('pc task "what is to be done": nothing was done')
         import pc_world; return pc_world.work(sys.modules[__name__], job)
     elif c == 'stop': q = [j for j in GOING if j.alive and (not a or j.name in a)]; [j.stop() for j in q]; print(f'{len(q)} stopped' if q else 'nothing goes on by itself')
@@ -7176,7 +7184,8 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
     elif c == 'agents':
         import pc_agents as B
         if a[:1] == ['off']: (ROOT / 'agents-off').touch(); q = B.off(); print('taken away from ' + ', '.join(map(str, q)) if q else 'there was no guide'); return  # and the one that is awake does not bring it back
-        (ROOT / 'agents-off').unlink(missing_ok=True); q = B.put(guide_file()); told_in_guide(); q and print('the guide was put into ' + ', '.join(map(str, q))); print(B.said())
+        (ROOT / 'agents-off').unlink(missing_ok=True); g_ = guide_files(); q = B.put(*g_); told_in_guide(); q and print('the guide was put into ' + ', '.join(map(str, q))); print(B.said(bool(g_[1])))
+    elif c == 'guide': print(GUIDE.sub(lambda m: m[1] + done_rows(), guide_file().read_text('utf-8').replace('\r\n', '\n').split('---', 2)[-1].strip() + '\n'))
     elif c == 'agent':
         import shutil
         if not a or a[0] not in RUN: raise Fail(f'pc agent NAME "what is to be done", with one of these: {", ".join(RUN)}')
@@ -7407,7 +7416,7 @@ def serve(up=False):
         except Exception: pass
         told_ = 0
         if not up and ROOT in pathlib.Path(__file__).parents and not (ROOT / 'agents-off').exists():  # an agent that has come to this computer since then gets the guide as well
-            try: import pc_agents as B; B.put(guide_file())
+            try: import pc_agents as B; B.put(*guide_files())
             except Exception: pass
         while True:
             if not up and ROOT in pathlib.Path(__file__).parents:

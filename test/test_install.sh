@@ -12,5 +12,5 @@ if [ "$(uname -s)" = Darwin ]; then app=TextEdit; else app=mousepad; fi
 s=$SECONDS; pc open "$app"; pc type "$app" 'milk, eggs and AT&T 100%'; pc wait "$app" 'AT&T 100%'
 echo "$((SECONDS - s)) s until it was opened, learned and written into"
 if [ "$app" = mousepad ]; then pc click mousepad 'File > Save As..'; pc type 'Save As' "$file"; pc key 'Save As' enter; for i in 1 2 3 4 5 6 7 8 9 10; do [ -s "$file" ] && break; sleep .5; done; cat "$file"; grep -q 'milk, eggs and AT&T 100%' "$file"; fi
-pc close "$app" discard; pc agents; test -f "$HOME/.agents/skills/use-this-computer/SKILL.md"
+pc close "$app" discard; pc agents; test -f "$HOME/.agents/skills/use-this-computer/SKILL.md"; pc guide > guide.txt; grep -q '^## Steps' guide.txt
 PC_UPDATE=1 sh -c 'case "$1" in http*) curl -fsSL "$1" | sh ;; *) sh "$1" ;; esac' - "$it"; pc see; echo 'all right'

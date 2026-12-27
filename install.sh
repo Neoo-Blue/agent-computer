@@ -30,7 +30,7 @@ main() {  # read to its end before any of it is done: a download that breaks off
   echo '2/3 the pc command and its guide'
   rm -rf "$app"; mkdir "$app"
   case "$from" in
-    __*) d=$(cd "$(dirname "$0")" && pwd); [ -f "$d/pc_go.py" ] || stop 'Run it from a copy of the repository: sh agent-computer/install.sh'; cp "$d"/pc*.py "$d/pyproject.toml" "$d/skill/SKILL.md" "$app/" ;;
+    __*) d=$(cd "$(dirname "$0")" && pwd); [ -f "$d/pc_go.py" ] || stop 'Run it from a copy of the repository: sh agent-computer/install.sh'; cp "$d"/pc*.py "$d/pyproject.toml" "$d/skill/SKILL.md" "$d/skill/steps.md" "$app/" ;;
     *) for f in $(echo "$sums" | tr ';' ' '); do get "$from/${f%%=*}" "${f#*=}" "$app/${f%%=*}"; done ;;
   esac
   [ -x "$py" ] || run "$bin/uv" venv --python 3.12 "$root/py"
@@ -41,10 +41,11 @@ main() {  # read to its end before any of it is done: a download that breaks off
   if [ -e "$here/pc" ] && [ "$(readlink "$here/pc" || true)" != "$bin/pc" ]; then other="There is another program called pc: $here/pc. It was left alone; this one is $bin/pc"; else ln -sf "$bin/pc" "$here/pc"; fi
   said=$("$bin/pc" agents 2>&1) || stop "The guide could not be put in its place: $said"  # where each agent on this computer looks for guides
   [ -z "${PC_UPDATE:-}" ] || return 0
-  case ":$PATH:" in *":$here:"*) new='' ;; *) paths; new='Open a NEW terminal, start' ;; esac
+  case ":$PATH:" in *":$here:"*) ;; *) paths ;; esac
   echo '3/3 check'; "$bin/pc" check || true
-  printf '\n%s\n\n%s\n  %s\n' "$said" "Ready. ${new:-Start} your agent, and say for example:" "Use this computer: open a text editor, write a shopping list and save it to my Documents."
   [ -z "$other" ] || printf '\n%s\n' "$other"
+  printf '\n%s\n  %s\n%s\n' 'Ready. Say to your agent, for example:' 'Use this computer: open a text editor, write a shopping list and save it to my Documents.' 'One that was open before and does not know what you mean: close it and start it again.'
+  printf '\n%s\n' "$said"  # its last line tells an agent that has just installed this how to begin at once
 }
 paths() {  # the shells of this person find pc
   line='export PATH="$HOME/.local/bin:$PATH"  # for pc'
