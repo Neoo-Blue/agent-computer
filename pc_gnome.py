@@ -63,7 +63,10 @@ class Desk {
         }
         return true;
     }
-    Text(s) { const m = Main.inputMethod; if (!m || !m.currentFocus) return false; m.commit(s); return true; }
+    TextAsync([s], call) {  // answered when it has gone out: the desktop hands it to the program a moment later, and up to GNOME 45 the next key would be there before it
+        const m = Main.inputMethod, yes = !!(m && m.currentFocus), say = () => { call.return_value(new GLib.Variant('(b)', [yes])); return false; };
+        if (yes) { m.commit(s); GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 20, say); } else say();
+    }
     Kept(code, mods) { return global.display.get_keybinding_action(code, mods); }
     ShotAsync([h, box, path], call) { this.shot(h, box, path).then(r => call.return_value(new GLib.Variant('(s)', [JSON.stringify(r)]))).catch(e => call.return_dbus_error('org.agentcomputer.Desk.No', `${e}`)); }
     async shot(h, box, path) {
