@@ -174,4 +174,15 @@ def called_(said):
 one_ = lambda k, d: k + b'%010d' % len(d) + d
 for name, said, want in [('it sleeps before it has taken the work', b'', (None, [])), ('another version', one_(b'x', b'other'), (None, [])), ('it ends in the middle', one_(b't', b'') + one_(b'o', b'a'), ('broke off', [b'a'])), ('it has done it', one_(b't', b'') + one_(b'o', b'a') + one_(b'x', b'0'), (0, [b'a']))]: check('a call: ' + name, called_(said), want)
 
+# Linux: some programs tell more once they hear that a screen reader is running. But on GNOME to say so starts one: the computer reads everything aloud, also after the next sign-in
+import re, time, types
+root_ = pathlib.Path(__file__).parents[1]; check('nobody says that a screen reader is running', [f.name for f in sorted(root_.glob('pc*.py')) if re.search(r'''['"]ScreenReaderEnabled''', f.read_text('utf-8'))], [])
+# So Chrome sleeps until it is asked what only readers ask, and its page comes after its window
+text_ = (root_ / 'pc_linux.py').read_text('utf-8'); S = types.SimpleNamespace(ACC='controls', NONE='/null', ROLE={}, time=time, ask=None); exec(text_[text_.index('\ndef rouse(e)'):text_.index('\ndef tops(h, secs=2.0)')], vars(S))
+calls, w_, none_ = [], types.SimpleNamespace(kind='window', pid=7), [[(':1.9', S.NONE)] * 2]
+S.page_in = lambda e, secs: calls.append(e) or len(calls) > 3; S.awake(w_, 'e', none_, 2); woke = len(calls); S.awake(w_, 'e', [[(':1.9', '/a/1')]], 2); up = len(calls)
+S.page_in = lambda e, secs: calls.append(e); S.awake(w_, 'e', none_, .1); once = len(calls); S.awake(w_, 'e', none_, .1)
+check('what sleeps is looked at until its page is there, what is awake not at all, and what sleeps on is waited for once', (woke, up, once > up, len(calls) == once), (4, 4, True, True))
+check('the question that wakes it is asked with every look at its window', [q[3] for q in S.rouse((':1.9', '/a/1'))], ['GetChildren', 'GetAttributes'])
+
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))

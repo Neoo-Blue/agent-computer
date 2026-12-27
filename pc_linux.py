@@ -876,7 +876,7 @@ def line_to(a):
 def listening():  # programs only build up what they tell about their controls when somebody wants it. Said once
     if WHERE[0]: return WHERE[0]
     b = session(); WHERE[0] = b.ask([('org.a11y.Bus', '/org/a11y/bus', 'org.a11y.Bus', 'GetAddress', '', ())], 5)[0][0]
-    for n in ('IsEnabled', 'ScreenReaderEnabled'): b.ask([('org.a11y.Bus', '/org/a11y/bus', 'org.freedesktop.DBus.Properties', 'Set', 'ssv', ('org.a11y.Status', n, ('b', True)))], 2)
+    b.ask([('org.a11y.Bus', '/org/a11y/bus', 'org.freedesktop.DBus.Properties', 'Set', 'ssv', ('org.a11y.Status', 'IsEnabled', ('b', True)))], 2)  # never ScreenReaderEnabled beside it: on GNOME that starts the screen reader, which reads aloud from then on, also after the next sign-in
     if words_of(prop(ROOT, 'AT_SPI_BUS')) != WHERE[0]: X.XChangeProperty(PTR(D), ROOT, atom('AT_SPI_BUS'), 31, 8, 0, WHERE[0].encode(), len(WHERE[0])); X.XFlush(PTR(D))  # a program with the rights of an administrator does not belong to this person's session: here it reads where to tell about its controls. Many desktops leave that out
     return WHERE[0]
 class line_open:  # one of the lines to the programs, for as long as it is needed
@@ -912,26 +912,41 @@ def kit(h):  # what the program draws its controls with: GAIL (GTK 2), gtk (GTK 
     if not (k := KITS.get(h)): t = tops(h, 1); r = ask([(t[0][0], '/org/a11y/atspi/accessible/root', PROPS, 'Get', 'ss', ('org.a11y.atspi.Application', 'ToolkitName'))], 1)[0] if t else None; k = KITS[h] = str(r[0] if r else '')
     return k
 def presses(h): return kit(h) in ('GAIL', 'Qt')  # may an entry of a closed menu be pressed from outside? GTK 2 and Qt do it when they come to it. GTK 3 does it while it is still answering, and when that opens a dialog it tells nobody anything until the dialog is closed again
+def rouse(e): return (*e, ACC, 'GetChildren', '', ()), (*e, ACC, 'GetAttributes', '', ())  # Chrome, and what is built on it, sleeps: it names what is in a window, but as nothing. The second of these questions wakes it, because only readers ask it
+def page_in(e, secs):
+    level = [e]
+    for _ in range(16):
+        r = ask([q for k in level for q in ((*k, ACC, 'GetRole', '', ()), (*k, ACC, 'GetChildren', '', ()))], secs) if level else []
+        if any(x and ROLE.get(x[0]) == 'document' for x in r[::2]): return True
+        level = [k for x in r[1::2] if x for k in map(tuple, x[0]) if k[1] != NONE]
+    return False
+NAPS = set()  # processes that slept on: they are waited for once
+def awake(s, e, kids, secs):  # KIDS: what it said was in the window E. If it slept, the page comes a few tenths of a second after the rest
+    end = time.monotonic() + min(secs, 3)
+    if s.pid in NAPS or s.kind != 'window' or not kids or not kids[0] or any(k[1] != NONE for k in kids[0]): return
+    while not page_in(e, secs):
+        if time.monotonic() > end: NAPS.add(s.pid); return
+        time.sleep(.03)
 def tops(h, secs=2.0):  # [the control that is this window]. Several for a menu that says nothing about itself
     s = win(h)
     if not s: return []
     if (k := TOPS.get(h)) and k[1] == s.pid:
-        r = ask([get(k[0], ACC, 'ChildCount'), (*k[0], ACC, 'GetState', '', ())], secs)
-        if r[0] and r[1] and not bits(r[1][0]) >> DEFUNCT & 1: offset(h, s, k[0], secs); return [k[0]]
+        r = ask([get(k[0], ACC, 'ChildCount'), (*k[0], ACC, 'GetState', '', ()), *rouse(k[0])], secs)
+        if r[0] and r[1] and not bits(r[1][0]) >> DEFUNCT & 1: awake(s, k[0], r[2], secs); offset(h, s, k[0], secs); return [k[0]]
         TOPS.pop(h, None)
     with line_open() as b:
         kids = [k for pid in family(s.pid) for a in programs(b, secs).get(pid, []) for r in b.ask([(*a, ACC, 'GetChildren', '', ())], secs) if r for k in map(tuple, r[0]) if k[1] != NONE]
         if not kids: return []
-        r = b.ask([q for k in kids for q in (get(k, ACC, 'Name'), (*k, ACC, 'GetState', '', ()), (*k, COMP, 'GetExtents', 'u', (0,)), (*k, ACC, 'GetRole', '', ()))], secs); best = []
+        r = b.ask([q for k in kids for q in (get(k, ACC, 'Name'), (*k, ACC, 'GetState', '', ()), (*k, COMP, 'GetExtents', 'u', (0,)), (*k, ACC, 'GetRole', '', ()), *rouse(k))], secs); best = []
     for i, k in enumerate(kids):
-        name, st, box, role = (x[0] if x else None for x in r[4 * i:4 * i + 4]); st = bits(st)
+        name, st, box, role = (x[0] if x else None for x in r[6 * i:6 * i + 4]); st = bits(st)
         if st >> DEFUNCT & 1: continue
         same = bool(name) and s.kind not in ('menu', 'hint') and (name == s.title or s.title.startswith(name) or name in s.title); b = box or (0, 0, 0, 0); size = b[2] > 0 and abs(b[2] - s.w) < 60 and abs(b[3] - s.t) < 90; lies = size and abs(b[0] - s.x) < 60 and abs(b[1] - s.y) < 90
         best.append((4 * (same and name == s.title) + 2 * same + 7 * lies + size + (st >> SHOWING & 1) + 2 * (st >> ACTIVE & 1) * (front() == h), -i, k, same or size))
     best = [x for x in best if x[3]] or (best if len(best) == 1 and s.kind in ('window', 'dialog') else [])
     if s.kind == 'menu': best = [x for x in best if x[0] > 3]  # it must lie there
     if not (k := max(best)[2] if best else s.kind == 'menu' and unfolded(s)): return []
-    len(TOPS) > 200 and TOPS.clear(); TOPS[h] = [k, s.pid, 0, 0]; offset(h, s, k, secs); return [k]
+    len(TOPS) > 200 and TOPS.clear(); TOPS[h] = [k, s.pid, 0, 0]; k in kids and awake(s, k, r[6 * kids.index(k) + 4], secs); offset(h, s, k, secs); return [k]
 def below(es, secs=1.0): return [[tuple(k) for k in (r or [[]])[0] if k[1] != NONE] for r in ask([(*e, ACC, 'GetChildren', '', ()) for e in es], secs)]
 def unfolded(s):  # GTK 4 keeps an open menu below its button, though it is a window of its own: the element that is as large as that window
     for v in stack():
