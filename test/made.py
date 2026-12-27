@@ -88,6 +88,7 @@ class Computer:
         return len(s.panes) > had
     def twice(s, keys): return all(k in ('ctrl+shift+s', 'ctrl+s', 'ctrl+o') for k in keys)
     def waited(s): return s.persons
+    def let_in(s): s.pass_(.012)
     def typed(s, w, texts, was):
         p = s.pane(w); return '' if p is None or all(any(t in (x.value or '') for x in p.things) for t in texts) else 'typed, but it did not arrive'
     def to_front(s, w):

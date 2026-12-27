@@ -17,6 +17,7 @@ CALM = 4.0       # in front of a screen on which nothing happens nobody waits lo
 STILL = 8.0      # so long a program may be at work of which nothing is to be seen
 SILENT = 40.0    # but a command that is at work in a terminal may say nothing for so long,
 IDLE = 15.0      # and for so long when it has done nothing at all meanwhile: it may wait for something that never comes. Each time it is to go on these are three times as long as well
+MARKS = re.compile(r'((ctrl|shift)\+)*(up|down|left|right|home|end|pageup|pagedown)|(shift\+)?tab|(ctrl|cmd)\+a')   # keys that move the cursor or mark something, and call for no window
 STUCK = 6        # so often in a row a step may go wrong before the job is given up
 ALONE = 'Nobody answers questions in this job. What it leaves open you decide yourself, as the person would most likely want it, and at the end you say what you have decided.'
 SHOWN = 220      # so many things of a window the model is told at once
@@ -650,6 +651,11 @@ class Task:
         """Has the next order been written already, and does it find its way by itself? Then nobody looks at what came of this one, and it is enough that the window has come to rest for a moment. An order for a place in the picture needs the picture that was meant."""
         if not s.queue and s.mind.more: s.wait(0)
         o = s.queue[0] if s.queue else None; return o is not None and o.do not in (*ENDS, 'look', 'read', 'react') and not any(q.at for t in (o.on, *o.points) if t for q in t.all)
+    def types_on(s, o):
+        """Keys that only mark something or move the cursor, and the next keys are written already: they go into the same queue, and nobody has to see what came of the first ones. Not when the next one is to change something: that must not be what these have changed."""
+        if any(m.kind != 'stir' for m in o.must) or not o.pressed or not all(MARKS.fullmatch(k) for k in o.pressed): return False
+        if not s.queue and s.mind.more: s.wait(0)
+        n = s.queue[0] if s.queue else None; return n is not None and (n.do == 'type' or n.do == 'key' and all(m.kind in ('stir', 'open') for m in n.must))
     def see(s, o, was, least=LEAST, most=0):
         """Until everything is there that was announced, or it is clear that it does not come. LEAST: so long nothing at all may happen. MOST: so long it may take at least while its program is at work."""
         t0 = s.w.now(); must = left = s.musts(o); quiet = s.quiet(); told = read = peek = back = glance = -9; called = set(); ran = None, 0; did = None, 0; most = max(MOST, least + 5, most); first, new = s.w.looked(s.front) if o.do == 'wait' and s.front else None, 0   # NEW: since then most of the window is another picture than when the waiting began. TOLD, READ: when the window was asked last, and when its picture was read. BACK: the same of the one behind it
@@ -657,6 +663,7 @@ class Task:
         mine = lambda w, m: (not s.front or w.program != s.front.program) if o.do == 'done' else w.id not in s.old or came() in ('', None, w.id) if o.do in ('wait', 'open') else not alike(m.text, was['titles'].get(w.id)) or s.home and w.id in (s.home.id, s.home.owner)   # one that was called that before the order is the person's. And for done none of the same program, for what lies in front of it may be a question
         if o.open and not must: s.w.settle(s.front, .2 if o.do == 'hold' else .6, s.goes_on); s.queue or s.mind.busy or s.mind.more or s.look()   # what a key does shows while it is down. And when it goes on at once nobody needs to read it all
         while must:
+            if s.types_on(o): return s.w.let_in()
             still = quiet(); now = s.w.now(); gone, since = now - t0, quiet.news; pause = max(.25, min(gone / 4, gone / 20 + 3 * s.w.cost.get(s.front and s.front.id, 0)))   # SINCE then there was nothing new: what was read later than that need not be read again. PAUSE: to tell all that is in it is work for a program, and the longer it takes already the less a moment counts
             sought = [f'{m.text} {m.on.name if m.on else ""}' for m in s.each(left) if m.kind in ('words', 'value')]
             slow = s.w.slow(s.front) and all(m.kind == 'words' for m in left); dear = s.dear()

@@ -134,7 +134,8 @@ class Asks:
         x, y = s.place(w, spot.box) if spot.role == 'place' else (spot.box[0] + spot.box[2] // 2, spot.box[1] + spot.box[3] // 2)
         if not (w.box[0] <= x < w.box[0] + w.box[2] and w.box[1] <= y < w.box[1] + w.box[3]): raise Wrong(f'{spot.box[0]},{spot.box[1]} is outside the window')
         n = s.told(s.E.at(x, y, secs=.4), w)
-        if n and n.role == 'field' and (spot.role == 'place' or spot.role == 'field' and not spot.read): return []   # it only sets the cursor there, whatever the text says
+        if spot.role == 'field' and not spot.read: return [(n.name, s.sort(n))] if n and n.name and n.role in PRESSED else []   # it only sets the cursor there, whatever the text says. A button may lie on it
+        if n and n.role == 'field' and spot.role == 'place': return []
         own = [(n.name, s.sort(n))] if n and n.name and (n.role in PRESSED or n.role in ('text', 'picture', 'cell', 'row') and len(n.name) < 60) else []
         def rest(t):   # what a line that is painted there says besides the name of the thing itself, or of a whole line of it
             a, b = plain(t), plain(own[0][0]) if own else ''

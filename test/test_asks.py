@@ -127,6 +127,7 @@ did, asked, kept = signs(sign_in('elsewhere.test'), 'type "blue-7" enter => "Wel
 for role, name in (('textfield', 'Post code'), ('textfield', 'Purchase date')): quiet(f'a click on the {role} {name}', thing(role, name), f'click "{name}" => change')
 quiet('a click into a field by its place, with its label before it', pc([('statictext', 'Post code', 20, 100, 70, 28), ('textfield', '', 100, 100, 300, 28)], [('Post code', 55, 114)]), 'click 130,114 => change')
 quiet('a click into a paragraph that has no name, by its number, whatever is written in it', pc([('textfield', '', 100, 100, 800, 28)], [('Delete', 500, 114)]), 'click 1 => change')
+p = pc([('textfield', '', 100, 100, 800, 28)], [('Delete', 500, 114)]); p.E.at = lambda x, y, **k: dict(p.tree(None)[0], role='toolbar', name='Formula bar'); quiet('nor into a field that its program tells, when only the bar around it is found at its place', p, 'click 1 => change')
 asks('Delete that lies on such a paragraph', pc([('textfield', '', 100, 100, 800, 28), ('button', 'Delete', 470, 104, 60, 20)]), 'click 1 => change')
 asks('a field that was only read off the picture', pc([], [('Delete', 500, 114)]), 'fill "Delete" = "x"')
 for label in ('Post code', 'Payment terms'): quiet(f'OK in a dialog with a field {label}', pc([('statictext', f'{label}:', 20, 20, 80, 20), ('textfield', label, 120, 20, 200, 28), ('button', 'OK', 20, 80, 90, 28)], title='New customer', owner=1), 'click "OK" => change')

@@ -33,9 +33,13 @@ def usual():
             with open(os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.join(home, '.config'), 'user-dirs.dirs'), errors='replace') as f: its = [os.path.expandvars(d) for d in re.findall(r'^XDG_\w+_DIR="([^"]+)"', f.read(), re.M)]
         except OSError: pass
     return list(dict.fromkeys([home, *(its or [os.path.join(home, n) for n in ('Desktop', 'Documents', 'Downloads', 'Pictures', 'Music', 'Movies')])]))
+def in_its_way(text, shown):
+    """Does a field show this text in a way of its own? C:C stands in the box for cells as C1:C1048576, 1/2 as 01/02/2026: every word, number and sign of it, in this order, with more between them. A letter that was lost or came twice is no such way."""
+    cut = lambda t: [x.lstrip('0') or '0' if x.isdigit() else x for x in re.findall(r'\d+|[^\W\d_]+|[^\w\s]|_', plain(t))]; rest = iter(cut(shown)); return bool(cut(text)) and all(x in rest for x in cut(text))
 class World(Asks, Views):
     source = ''        # the file out of which the last text was read, for the program itself does not tell it
     put = None         # (kind, name) of what had the cursor when the last text was typed
+    into = None        # (that text, the field or cell it was typed into, its kind), when keys behind it may have taken the cursor away
     go = None          # the browser that the job wants, when it names one
     order = ()         # the windows as they lie, the first one in front
     filled = None      # [what was filled last, with what, has return been pressed there?]
@@ -550,6 +554,7 @@ class World(Asks, Views):
         """Do these shortcuts do no harm when they come twice?"""
         return not s.P.SENT[0] and all(s.P.ONCE_MORE(k) for k in keys)
     def waited(s): return s.asked + s.paused
+    def let_in(s): s.H.settle(.012, .3, True)   # the keys so far have been taken, and others may follow
     def hidden(s): return {x for x in s.P.HIDDEN.get(L.me().agent, ()) if len(x) > 2}   # what has gone into fields for passwords
     def typed(s, w, texts, was):
         """'' when what was typed can be read again, or what is the matter. The one field with the cursor is asked first, the whole window only when the cursor has gone on, to the next cell for example."""
@@ -569,6 +574,7 @@ class World(Asks, Views):
             s.arrived(r); g = s.E.focused(.4); n += 1
             if g and 'secure' in (g.get('states') or []): return ''   # a password never tells what it holds
             has = s.E.text_of(g['ref_id'], 1.0) if g and g['pid'] == r['pid'] and g.get('ref_id') else None; left = {t: b for t, b in want.items() if has is None or not same(b, bare(has))}
+            if s.into and s.into[0] in left and (own := s.E.text_of(s.into[1], .4)) and (same(left[s.into[0]], bare(own)) or s.into[2] != 'cell' and in_its_way(s.into[0], own)): del left[s.into[0]]   # the field that has been left is asked itself, before the whole window
             if not left: return ''
             if s.went_on == 'enter' and all(re.match(r'(https?://|www\.)\S+$', t.strip(), re.I) for t in left) and s.changed(w, was): return ''   # an address: the line shows it in another way as soon as return is pressed
             slow = s.slow(w); mute = has is None or not bare(has).strip('\u200b\ufeff') and (g['role'], g.get('name')) == s.put and (n > 2 or not s.went_on)   # nobody tells what stands there. Or it says to be empty, though something has just been typed into it: so does the editor of VS Code, always. Behind a return key it may be the next line, which is empty: then everything is asked first
@@ -729,7 +735,7 @@ class World(Asks, Views):
             while (stays := s.still_in()) and time.perf_counter() < end: s.nap(.05)
             if stays: raise Wrong(f'nothing was typed: the cursor is still in "{s.filled[0].name[:60]}", which holds "{s.filled[1][:60]}"')
             return s.type(keys) if s.H.is_front(h) else s.elsewhere(keys)
-        s.filled = None; s.went_on = keys[-1][1] if keys[-1][0] == 'key' else sum(k == 'text' for k, _ in keys) > 1   # is the cursor somewhere else afterwards?
+        s.filled = s.into = None; s.went_on = keys[-1][1] if keys[-1][0] == 'key' else sum(k == 'text' for k, _ in keys) > 1   # is the cursor somewhere else afterwards?
         for i, (kind, v) in enumerate(keys):
             if kind == 'key': s.keys([v]); continue
             if i and keys[i - 1][0] == 'key': s.H.settle(.012, .25, True)
@@ -739,7 +745,7 @@ class World(Asks, Views):
             if g: s.P.hides(g, v)   # before the question: after a no it is printed and kept nowhere either
             if g and 'secure' in (g.get('states') or []): s.things(s.home_()); s.may_sign_in(s.home_())
             if not i and g and s.P.takes_place(r, g, str(g.get('value') or ''), v): s.H.press(s.H.front(h), 'ctrl+a')   # Linux and Mac propose a name of which only the part before the ending is marked: list.txt became /home/new.txt.txt
-            s.put = g and (g['role'], g.get('name'))
+            s.put = g and (g['role'], g.get('name')); s.into = (v, g['ref_id'], g['role']) if i + 1 < len(keys) and g and g.get('ref_id') and g['pid'] == r['pid'] and ROLES.get(g['role']) in ('field', 'list', 'cell') else None
             s.typed_ += v; s.line_ += v
             slow = s.H.cls(s.H.focus().focus or h).lower().startswith(s.H.SLOW)   # some look a sign up only when the next one may already lie in its place: they get them one by one
             if len(v) > (120 if slow else 300) or getattr(s.H, 'corrects', bool)():   # a Mac makes A new one of a new one, but only where it is typed
