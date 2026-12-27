@@ -24,6 +24,6 @@ deep(e)
 out('see:', quiet('see', d.name, most=2500))
 for a in (('click', d.name, 'alpha.txt'), ('see', d.name), ('key', d.name, 'cmd+c'), ('clip',), ('click', d.name, 'inner box'), ('see', d.name), ('drag', d.name, 'beta.txt', 'inner box'), ('double', d.name, 'gamma.txt')): out(' '.join(a), '->', quiet(*a, most=1500)); time.sleep(.5)
 out('beta there', (d / 'inner box/beta.txt').exists(), 'windows', [v['title'] for v in pc.windows()][:8])
-S.kit and out('selected now', [S.get(x, 'AXValue') for x in []])
+
 import subprocess; subprocess.run(['screencapture', '-x', '/tmp/cols.png'])
 os._exit(0)
