@@ -353,8 +353,8 @@ class World(Asks, Views):
     BEFORE = r'(?:\b(?:in|into|open|with|using|use|start|launch|run)\s+(?:the\s+)?(?:Windows\s+)?|(?:打开|启动|运行|使用|用|在)\s*)["\u201c]?'
     NOT = re.compile(r"\b(don.?t|do not|not|never|without|nicht|nie|ohne|ne|pas|sans|sin|non|não|senza|не|без)\b[^.;,:!?]{0,25}$|(不要?|别|勿)[^。，；]{0,4}$", re.I)   # in front of it: "do not open Mail"
     def meant(s, job, n, how='(?i:'):
-        """Where the job says to work in N, or with it. HOW '(?:': written just like that."""
-        return [m for m in re.finditer(f'(?i:{s.BEFORE}){how}{re.escape(n)})' + r'(?![A-Za-z0-9_\u00c0-\u024f-])', job) if not s.NOT.search(job[:m.start()])][:1]   # behind it a Chinese sentence goes on without a gap
+        """Where the job says to work in N, or with it. HOW '(?:': written just like that. Its maker or its kind may stand before it, written large: "in Acme Notes"."""
+        return [m for m in re.finditer(f'(?i:{s.BEFORE})(?:[A-Z][\\w.&-]*\\s+){{0,2}}{how}{re.escape(n)})' + r'(?![A-Za-z0-9_\u00c0-\u024f-])', job) if not s.NOT.search(job[:m.start()])][:1]   # behind it a Chinese sentence goes on without a gap
     def browser(s, job):
         """The one that the job wants, of all that this computer knows as browsers: the file that starts it. None: any."""
         if os.name != 'nt': return None
@@ -374,8 +374,8 @@ class World(Asks, Views):
         low = job.casefold(); apps = [a['name'] for a in s.P.start_apps() if len(a['name']) > 2 and not re.search(r'\.(chm|html?|url|txt|pdf|rtf)$', a.get('id') or '', re.I)]
         found = [(m.start(), -len(n), n) for n in apps if n.casefold() in low for m in s.meant(job, n)]
         if not found:   # PrusaSlicer for "PrusaSlicer 2.9.3", 7-Zip for "7-Zip File Manager": how it begins, written like that, when only one begins so
-            short = collections.defaultdict(set); [short[' '.join(n.split()[:k])].add(n) for n in apps for k in range(1, len(n.split()))]
-            found = [(m.start(), -len(b), *n) for b, n in short.items() if len(n) == 1 and len(b) > 3 and b in job for m in s.meant(job, b, '(?:')]
+            short = collections.defaultdict(set); [short[' '.join(n.split()[:k])].add(n) for n in apps for k in range(1, len(n.split()))]; bare = lambda n: re.sub(r'\([^)]*\)|[\d.]+', '', n).split()
+            found = [(m.start(), -len(b), b if len(n) > 1 else [*n][0]) for b, n in short.items() if len(b) > 3 and b in job and (len(n) == 1 or all(bare(x) == b.split() for x in n)) for m in s.meant(job, b, '(?:')]   # two that differ only in their number are one program: which of them, is decided where it is opened
         if not found: return None
         name = min(found)[2]; return None if any(plain(name) == plain(form(w['title'])) for w in s.P.windows()) else name
     def place_of(s, w):
