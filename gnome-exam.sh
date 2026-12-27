@@ -4,7 +4,7 @@ pages) for b in 'google-chrome --ozone-platform=wayland --no-first-run --no-defa
 late2) printf '<title>Shop</title><h1>Fruit</h1><p>Three apples</p><button>Buy</button><a href=x>More</a><input aria-label=Name>' > /tmp/shop.html; export QT_QPA_PLATFORM=wayland; timeout 400 $PY /src/late.py /src kate gnome-text-editor gnome-calculator mousepad 'google-chrome --ozone-platform=wayland --no-first-run --no-default-browser-check /tmp/shop.html' 2>&1 | cut -c1-420;;
 reader) printf '<title>Shop</title><h1>Fruit</h1><p>Three apples</p><button>Buy</button><a href=x>More</a><input aria-label=Name>' > /tmp/shop.html; export QT_QPA_PLATFORM=wayland; timeout 200 $PY /src/reader.py /src 'kate' 'gnome-text-editor' 'google-chrome --ozone-platform=wayland --no-first-run --no-default-browser-check /tmp/shop.html' 'libreoffice --calc --norestore' 'nautilus /src' 2>&1 | cut -c1-420;;
 basics) for p in controls mouse keys drops windows files crowd pages system; do echo "== $p"; timeout 240 $PY /src/test/basics.py $p 2>&1 | cut -c1-700; done;;
-sub*) for b in 0 4 8; do timeout 260 $PY /src/submenu.py /src 60 $b 2>&1 | cut -c1-1500; done;;
+sub*) timeout 200 $PY /src/subsep.py /src 12 2>&1 | cut -c1-900; for b in 0 4 8; do timeout 260 $PY /src/submenu.py /src 40 $b 2>&1 | cut -c1-1500; done;;
 ways*) timeout 330 $PY /src/subways.py /src 250 ${1#ways} 2>&1 | cut -c1-400;;
 race*) timeout 330 $PY /src/subrace.py /src 12 2>&1 | cut -c1-900;;
 core) export PC_TASK_LOG=1; timeout 600 $PY /src/test/task_play.py --show 2>&1 | cut -c1-420; $PY /src/first.py 1 | cut -c1-260 | head -150;;

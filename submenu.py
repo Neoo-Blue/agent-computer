@@ -23,6 +23,7 @@ for i in range(N):
     try: task.run()
     except Exception as e: print('broke off', type(e).__name__, str(e)[:200])
     ok = B.until(lambda: B.state()['log'][had:] == ['picture'] or len(B.state()['log']) > had and B.state()['log'][-1] == 'picture', 1); secs.append(time.time() - t1)
+    if ok and i in (1, 2): print(f'   a right round, {secs[-1]:.2f} s: sent {list(sent)[-6:]}', flush=True)
     if not ok:
         bad += 1; print(f'## round {i}: WRONG after {time.time() - t1:.1f} s; menus now {menus()}', flush=True); [print('   ', l.strip()[:200]) for x in m.heard[1:2] for l in x.splitlines() if '<-' in l]
         print('    acts', [(round(a.t - t0, 2) if hasattr(a, 't') else '', a.do if hasattr(a, 'do') else str(a)[:80]) for a in task.acts][:6]); print('    sent', list(sent)); print('    trace', [(round(t - t0, 2), w[:60]) for t, w in task.trace][:40], flush=True)
