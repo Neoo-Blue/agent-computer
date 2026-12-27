@@ -57,6 +57,15 @@ except Exception as e: how = type(e).__name__
 check('a box of its own that wants an answer is told, and does not end the job', how == 'Wrong', how); did.clear(); w.P.piece = lambda *a: None; w.P.words = lambda *a: [dict(name='Score 125')]; w.number(page, (0, 0, 90, 20)); time.sleep(.1); check('the number behind a word with an o in it', w.number(page, (0, 0, 90, 20)) == 125, str(w.read_))
 H.DOWN = {}; check('a quick program goes on without the camera', w.frame(page, None)[0] is not None)
 
+# A window that has only just come up has no size yet: its picture was empty, that broke the step off, and the path behind the shortcut that had called the window up was never typed (GNOME 50)
+def take8(x, y, b, h, after=None, secs=0, level=0):
+    if b < 1 or h < 1: raise ValueError("box can't be empty")
+    return bytes(4 * (b >> level) * (h >> level)), 0
+def eye8(box, drawn=None): return world(P=N(Fail=Fail, look=lambda r: drawn or gone()), H=N(**(H.__dict__ | dict(camera=lambda: N(screen=lambda x, y: N(at=(0, 0, 800, 600)), take=take8), frame=lambda h: box))), E=N(Eyes=Fail, clear=lambda *a: True), person=lambda: None, due={}, reel=N(saw=lambda *a: None))
+from PIL import Image; new8, beyond8 = (T.Window('w-1', 'Save a File', 'files', 'window', box) for box in ((30, 40, 0, 0), (900, 40, 200, 100)))
+check('a window without a size gives no picture and breaks nothing off', eye8((30, 40, 0, 0)).shot(new8) is None and eye8((0, 0, 0, 0)).frame(page, None)[0] is None and eye8(page.box).shot(page, 2) is not None and eye8(page.box).frame(page, None)[0] is not None)
+check('and one that lies beyond the edge draws itself', getattr(eye8(beyond8.box, Image.new('RGB', (200, 100))).shot(beyond8), 'shape', None) == (50, 100, 3))
+
 # 13. A new window of the program in which the agent sits is never seen
 did.clear()
 rows = [dict(id=i, hwnd=int(i[2:]), pid=5, title=i, app_name='terminal.exe', bounds=dict(x=0, y=0, width=9, height=9)) for i in ('w-7', 'w-8')]; w = world(P=N(windows=lambda: rows, blocks=lambda w: False, short=lambda w: 'terminal'), H=N(U=N(GetWindow=lambda h, k: 0)), hosts={5}, before={'w-7'}, used=set())

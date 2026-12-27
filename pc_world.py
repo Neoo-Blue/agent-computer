@@ -199,7 +199,7 @@ class World(Asks):
         if cam and (s.H.is_front(r['hwnd']) or s.E.clear(r['hwnd'], True)):
             try:
                 X, Y, B, H = cam.screen(x + b // 2, y + h // 2).at; l, t, rr, q = max(x, X), max(y, Y), min(x + b, X + B), min(y + h, Y + H); b_, h_ = (rr - l) // k * k, (q - t) // k * k
-                raw, _ = cam.take(l, t, b_, h_, level=level); return np.frombuffer(raw, np.uint8).reshape(h_ >> level, b_ >> level, 4)[:, :, :3]
+                if b_ > 0 < h_: raw, _ = cam.take(l, t, b_, h_, level=level); return np.frombuffer(raw, np.uint8).reshape(h_ >> level, b_ >> level, 4)[:, :, :3]   # one that has only just come up has no size yet
             except OSError: s.H.EYE[2] = time.monotonic() + 20
         try: im = s.P.look(r); return np.asarray(im.resize((max(1, im.width // k), max(1, im.height // k))).convert('RGB'))[:, :, ::-1]
         except (s.P.Fail, ValueError, OSError): return None
@@ -622,6 +622,7 @@ class World(Asks):
         try:
             if not cam: raise OSError('no camera')
             x, y, b, h = s.H.frame(r['hwnd']); X, Y, B, H = cam.screen(x + b // 2, y + h // 2).at; l, t, b, h = max(x, X), max(y, Y), (min(x + b, X + B) - max(x, X)) // k * k, (min(y + h, Y + H) - max(y, Y)) // k * k
+            if b < 1 or h < 1: time.sleep(.01); return None, now   # it is going this very moment
             raw, at = cam.take(l, t, b, h, after, .05, n)
             if raw is None: return None, at
             p = np.frombuffer(raw, np.uint8).reshape(h >> n, b >> n, 4)[:, :, 2::-1]
