@@ -4417,7 +4417,9 @@ def marked_words(app, first, *more):  # mark APP "words" [N]   mark APP "from wo
             if not (g := E.focused()) or g.get('bounds') != n['bounds']:
                 try: E.act(n['ref_id'], 'focus'); E.mark_text(n['ref_id'], first, last, nth)
                 except Fail: pass
-            H.settle(.02, .4); return 'ok, marked: "' + (r if len(r) < 90 else r[:60] + ' .. ' + r[-20:]).replace('\r', ' ').replace('\n', ' ') + '"'
+            H.settle(.02, .4)
+            if not WIN and not E.marked(n['ref_id']): E.mark_text(n['ref_id'], first, last, nth)  # the desktop knows one marked text at a time: what it takes from the field before can come late, and then this one loses it
+            return 'ok, marked: "' + (r if len(r) < 90 else r[:60] + ' .. ' + r[-20:]).replace('\r', ' ').replace('\n', ' ') + '"'
         if r is not None: had = max(had or 0, r)
     raise Fail(f'"{first}" stands there only {had} times' if had else f'"{last}" does not come after "{first}"' if last and had == 0 else f'"{first}" does not stand in the text of {app}' if had == 0 else f'{app} has no text that can be marked by its words. With the keys: ctrl+f, the words, escape; or shift and the arrows', 'NOT_THERE')
 def clip(a):  # what is on the clipboard, or something onto it
