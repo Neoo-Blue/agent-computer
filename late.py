@@ -17,7 +17,7 @@ while time.time() - t < 3:
     time.sleep(.02)
 print(repr(w.title[:30]), S.kit(w.h) or 'not on the bus', '; '.join(out)); os._exit(0)
 '''
-def look(had, how): return subprocess.run([sys.executable, '-c', LOOK, CODE, had, how], capture_output=True, text=True).stdout.strip()[-400:]
+def look(had, how): r = subprocess.run([sys.executable, '-u', '-c', LOOK, CODE, had, how], capture_output=True, text=True); return (r.stdout.strip() or r.stderr.strip())[-400:]
 for line in sys.argv[2:]:
     for way in ('told before it starts', 'told while it runs', 'told while it runs, with the reader'):
         say('ScreenReaderEnabled', False); say('IsEnabled', way.startswith('told before')); had = look('', 'list'); say('IsEnabled', way.startswith('told before'))
