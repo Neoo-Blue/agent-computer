@@ -1390,7 +1390,7 @@ class Ends(Folder):  # GTK 4.14: its bar says that it goes further down than it 
 class Low(Folder):  # the list view of macOS 26: it goes on for nearly a row below the end of its bar
     def nodes(s): return [{**c, 'bounds': {**c['bounds'], 'height': 475}} if c['role'] == 'scrollbar' else c for c in super().nodes()]
 class Noted(Folder):  # GNOME's Files: a note about the last move lies over the lowest entries, with a button on it that is called after the folder. A file that is moved leaves the list, and its cell is taken again for the next one. LATE: the note comes up only while something is held
-    note = late = cell = x = None; springs = leads = False  # CELL: the name is a cell of this width, and the rest of the row belongs to others. LEADS: a key leads back to the folder before
+    note = late = cell = x = None; springs = leads = False; deaf = 0  # CELL: the name is a cell of this width, and the rest of the row belongs to others. LEADS: a key leads back to the folder before, and once more to the one before that. DEAF: so many keys are lost first
     def rows(s): return [{**c, 'bounds': {**c['bounds'], 'width': s.cell or 880}} for c in super().rows()]
     def lies(s, x, y): return bool(s.note) and s.note[0] <= x < s.note[0] + s.note[2] and s.note[1] <= y < s.note[1] + s.note[3]
     def nodes(s): return [*super().nodes(), *([dict(ref_id='open', role='button', name='Open box', value=None, states=[], depth=1, aid=None, available_actions=['Click'], bounds=B(*s.note))] if s.note else [])]
@@ -1401,7 +1401,9 @@ class Noted(Folder):  # GNOME's Files: a note about the last move lies over the 
         if s.springs: s.was, s.names, s.title = (s.names, s.title), ['x.txt', *[one] * (s.springs != 'lost')], 'box'
     def back(s, h, c, mine=False):
         PC.did.append(f'key {c}')
-        if s.leads and c == 'alt+left': s.names, s.title = s.was
+        if s.leads and c == 'alt+left':
+            if s.deaf: s.deaf -= 1
+            else: (s.names, s.title), s.was = s.was, (['old.txt'], 'an older one')
 class Shifts(Folder):  # the Finder: after every move each of its elements stands for another file
     def rows(s): return [{**c, 'ref_id': f"c{(int(c['ref_id'][1:]) + s.moves) % 20}"} for c in super().rows()]
 class Goes(Cells):  # the same, but all are told, and one out of sight comes into sight on request
@@ -1516,6 +1518,7 @@ if not pc.WIN:
         check('the folder is out of sight, and on that note is a button "Open box": that is not the folder', noted(['box', *files_[:60]], at=120, known=False, note=(300, 560, 200, 30)), good)
         check('.. and when nothing of it is free, it is said that the file still stands where it was', noted(low_(), note=(0, 455, 880, 40)), ([('f005.txt', 'the note')], ('ok (with the real mouse)', '"f005.txt" still stands where it was: look whether it has arrived')))
         was_ = noted(low_()), noted.shows; check('the folder has opened under what was held over it, for the computer was busy: the window goes back to the folder it showed', (noted(low_(), springs=True, leads=True), noted.shows), ((good[0], ('ok (with the real mouse). "box" opened under it, and the window has gone back', '')), was_[1]))
+        check('.. also when the first key for that is lost, because the file was still being put down', (noted(low_(), springs=True, leads=True, deaf=1), noted.shows), ((good[0], ('ok (with the real mouse). "box" opened under it, and the window has gone back', '')), was_[1]))
         check('.. where that cannot be done, it is said', noted(low_(), springs=True), (good[0], ('ok (with the real mouse)', '"box" opened under it, and that window shows it now')))
         check('.. and when the file is not in it, that too', (noted(low_(), springs='lost', leads=True), noted.shows), ((good[0], ('ok (with the real mouse)', '"box" opened under it, and "f005.txt" was not seen in it: look whether it has arrived')), was_[1]))
         check('the list has slid on, and the cell of the file is taken for another one: nobody can tell whether it has left, and that is said', noted(low_(), slides=600, note=(0, 455, 880, 40)), ([('f005.txt', 'the note')], ('ok (with the real mouse)', 'its list has moved on, and the place of "f005.txt" is out of sight: look whether it has arrived')))

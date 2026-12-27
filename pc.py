@@ -4395,8 +4395,11 @@ def carried_over(app, a, other, b, held=''):  # drag and drop: something by its 
         time.sleep(.03)
     if s and shows() != g['title'] and clean(s) in clean(shows()):  # the folder has opened under what was held over it: on a busy computer that took too long. The next step is meant for the one that the window showed
         while not (come := n and exact(g, n['name'])) and time.time() < end: time.sleep(.05)
-        H.press(g['hwnd'], 'cmd+[' if MAC else 'alt+left'); end = time.time() + 2
-        while (gone := shows() != g['title']) and time.time() < end: time.sleep(.03)
+        n_ = 0
+        while (gone := shows() != g['title']) and clean(s) in clean(shows()) and n_ < 3:  # now and then the Finder goes back by itself, and that very key then leads into the folder again. And one that comes while the file is still being put down is lost
+            n_ += 1; H.press(g['hwnd'], 'cmd+[' if MAC else 'alt+left'); end = time.time() + 1
+            while shows() != g['title'] and time.time() < end: time.sleep(.03)
+            time.sleep(.15)
         if come and not gone: return f'ok (with the real mouse){aside_}. "{s}" opened under it, and the window has gone back'
         but = f'"{s}" opened under it' + ', and that window shows it now' * gone + ('' if come else f', and "{n and n["name"] or a}" was not seen in it: look whether it has arrived')
     return f'ok (with the real mouse){aside_}' + (but and ', but ' + but)
