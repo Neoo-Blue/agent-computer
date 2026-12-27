@@ -19,10 +19,15 @@ def back_entry(h):  # the entry of the menu bar with cmd+[ : (its name, is it sw
     except (TimeoutError, OSError) as x: return repr(x)[:60], None
     return 'none', None
 title = lambda h: next((v['title'] for v in pc.windows() if v['hwnd'] == h), None)
-press_ = H.press; log = []
+press_ = H.press; log = []; UP = [0.0]; send_ = H.send
+def send(*a, **k):
+    r = send_(*a, **k)
+    if any(e and e[0] == 'button' and e[2] is False for e in a if isinstance(e, tuple)): UP[0] = time.time()
+    return r
+H.send = send
 def press(h, c, *a, **k):
     if c != 'cmd+[': return press_(h, c, *a, **k)
-    was = title(h); tries = []
+    was = title(h); tries = [f'the button was up {time.time() - UP[0]:.3f} s before the key']
     if not was: out('no title for', h, [(v['hwnd'], v['title']) for v in pc.windows()])
     for i in range(4):
         t0 = time.time(); r = press_(h, c, *a, **k); t1 = time.time()
@@ -35,15 +40,15 @@ def press(h, c, *a, **k):
     return True
 H.press = press; N = int(os.environ.get('N', 10)); shutil.rmtree('/tmp/spring', True); sums = {}; n = 0
 for j in range(N):
-    for load in (0, 12):
-        busy = [subprocess.Popen(['/usr/bin/yes'], stdout=subprocess.DEVNULL) for _ in range(load)]
+    for load in [round(.5 + .02 * i, 2) for i in range(19)]:
+        busy = [subprocess.Popen(['/usr/bin/yes'], stdout=subprocess.DEVNULL) for _ in range(0)]
         try:
             n += 1; d = pathlib.Path('/tmp/spring') / f'spring{n}way'; (d / 'inner box').mkdir(parents=True); [(d / f'{x}.txt').write_text(x) for x in ('alpha', 'beta', 'gamma', 'delta')]
             quiet('open', str(d)); end = time.time() + 6
             while d.name not in quiet('see') and time.time() < end: pass
-            H.carry = made(.8); log.clear(); t = time.time(); r = quiet('drag', d.name, 'alpha.txt', 'inner box'); t = time.time() - t; top = (pc.windows() or [{}])[0].get('title')
-            k = sums.setdefault(load, []); k.append((log[0][1] if log else 0, top == d.name, t)); out(f'{j} load {load:2} {t:.1f} s, shows {top!r}; {r[:170]}'); [out('      ', x) for l in log if l[1] != 1 or j < 2 or any('later' in q for q in l[2]) for x in l[2]]
+            H.carry = made(load); log.clear(); t = time.time(); r = quiet('drag', d.name, 'alpha.txt', 'inner box'); t = time.time() - t; top = (pc.windows() or [{}])[0].get('title')
+            k = sums.setdefault(load, []); k.append((log[0][1] if log else 0, top == d.name, t)); out(f'{j} held {load:.2f} {t:.1f} s, shows {top!r}; {r[:170]}'); [out('      ', x) for l in log if l[1] != 1 or j < 1 or any('later' in q for q in l[2]) for x in l[2]]
             quiet('close', 'inner box' if top == 'inner box' else d.name)
         finally: [(p.kill(), p.wait()) for p in busy]
-for load, l in sums.items(): out(f'#### load {load}: opened {sum(x[0] > 0 for x in l)} of {len(l)}; presses {sorted(x[0] for x in l)}; shows the old folder {sum(x[1] for x in l)}; the drag took {min(x[2] for x in l):.1f} to {max(x[2] for x in l):.1f} s')
+for load, l in sums.items(): out(f'#### held {load:.2f} more: opened {sum(x[0] > 0 for x in l)} of {len(l)}; presses {sorted(x[0] for x in l)}; shows the old folder {sum(x[1] for x in l)}; the drag took {min(x[2] for x in l):.1f} to {max(x[2] for x in l):.1f} s')
 os._exit(0)
