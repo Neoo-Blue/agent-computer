@@ -294,7 +294,7 @@ def read(line):
 
 GUIDE = '''You control a computer for a person through a quick pair of hands. You get a job and what is on the screen. You answer with orders, one on each line, and with nothing else: no explanations, no numbers in front, no empty lines.
 
-Every line is carried out the moment you have written it. So write the first one at once and keep them coming. Write as far ahead as you can foresee, also into windows that are not open yet when you know what they look like. Stop writing where you cannot know what comes: you are shown the screen again as soon as there is something new on it.
+Every line is carried out the moment you have written it. So write the first one at once and keep them coming. Write as far ahead as you can foresee, also into windows that are not open yet when you know what they look like. Stop writing where you cannot know what comes: you are shown the screen again as soon as there is something new on it. look and read hold up nothing that stands behind them: to see three files write open, look, open, look, open, look in one go, and you are shown all of it together. Where you have to see something first, write nothing behind it.
 
 ORDERS
 open "program, file or address"   this starts programs, not a terminal that happens to be in front

@@ -195,4 +195,16 @@ if os.name != 'nt':   # on Windows these rules are not asked
     asks('Open, where a Mac asks about what came from the internet', pc([('button', 'Open', 400, 300, 90, 28)], app='coreservicesuiagent.exe'), 'click "Open" => change'); quiet('Open elsewhere', pc([('button', 'Open', 400, 300, 90, 28)]), 'click "Open" => change')
     room = tempfile.mkdtemp(prefix='pc-asks-'); bare = os.path.join(room, 'setup'); open(bare, 'w').write('#!/bin/sh\n'); quiet('a text without an ending', pc([]), f'open "{bare}" => ?'); os.chmod(bare, 0o755); asks('a program without an ending', pc([]), f'open "{bare}" => ?'); quiet('one that the job names', pc([]), f'open "{bare}" => ?', job='start the setup'); quiet('one that is installed', pc([]), 'open "/bin/ls" => ?'); os.mkdir(bare + '.app'); asks('a program of a Mac', pc([]), f'open "{bare}.app" => ?'); shutil.rmtree(room)
 
+# The model wanted to look at something, and wrote on: what cannot be taken back waits until it has seen it, also where the person wants to be asked nothing. Everything else goes on
+class Later(Mind):
+    def __init__(s, p, lines): super().__init__(lines); s.p, s.then = p, []
+    def say(s, text, pic=None): s.then.append([d for d in s.p.did if d[0] != 'signs']); super().say(text, pic)
+setup = tempfile.NamedTemporaryFile(prefix='pc-asks-', suffix='.exe', delete=False); setup.close(); setup = setup.name
+for free in (False, True):
+    for what, make, order, stops in (('Send', MAIL, 'click "Send" => change', 1), ('Pay now, by place', PAY, 'click 440,310 => change', 1), ('ctrl and return', MAIL, 'key ctrl+enter => change', 1), ('return on Send', lambda: MAIL('Send'), 'key enter => change', 1), ('a command that removes', TERM, 'type "rm -rf x" enter', 1), ('a program from a folder for downloads', lambda: pc([]), f'open "{setup}" => ?', 1),
+                                     ('Attach', MAIL, 'click "Attach" => change', 0), ('a command that only looks', TERM, 'type "dir" enter', 0), ('return in a letter', MAIL, 'type "Dear Anna" enter', 0)):
+        p = make(); p.YOLO.exists = lambda: free; m = Later(p, ['look', order, 'key ctrl+s => change', 'done "x"']); T.Task('a job', W.World(p, 'a job'), m, say=lambda *a: None, limit=5).run()
+        done = [d for d in m.then[1] if d != ('key', 'tab')]; check(f'behind a look, {"nobody is asked" if free else "the person is asked"}: {what} {"waits until it was seen" if stops else "goes on"}', (not done and not p.asked and (f'ON HOLD: {order}' in m.heard[1] or order.startswith('type') and 'the command was not given: it cannot be taken back' in m.heard[1]) if stops else done) and 'ON THE WAY you wanted to see' in m.heard[1], str((m.then[1], p.asked, m.heard[1:2])))
+os.remove(setup)
+
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

@@ -5,7 +5,7 @@ moment when it is pressed.
 A small program (pc_react) asks nobody: where such a thing stands it ends, and says that this needs an order."""
 import os, pathlib, re, sys, time
 import pc_lanes as L
-from pc_task import Thing, Wrong, plain
+from pc_task import Thing, Unseen, Wrong, plain
 
 PRESSED = ('button', 'link', 'entry', 'tab', 'box', 'choice', 'item')
 GRANTS = re.compile(r'\b(allow|grant|authori[sz]e|permit|give (access|control|permission)|trust|install|(run|open|launch) anyway|run in terminal|(mark|make) (as )?(secure|trusted|executable)|run as administrator|run this (file|program|app|software|script)|enable (content|macros)|zulassen|erlauben|gewähren|installieren|vertrauen|autoriser|accorder|installer|permitir|autorizar|conceder|instalar|consenti|autorizza|installa)\b'
@@ -36,6 +36,7 @@ class Asks:
     """A part of the World (pc_world), which has the windows, the eyes, the hands and pc."""
     asked = 0.0        # so many seconds the person was asked
     yes = None         # (what they said yes to, when): it holds until that was really pressed, for our question may have closed the menu in which it stood
+    unseen = False     # the model wanted to look at something, has written on, and has not been shown it yet
     denied = ()        # {what they have said no to, or not answered: what was told then}
     boxes = {}         # {window: [(where, name)]}: the questions that are drawn into it, as pages do it
     job = typed_ = ''  # what the person has ordered, and what was typed since the last return key
@@ -87,7 +88,7 @@ class Asks:
         this = P.short(r), plain(name), asks
         if this in s.denied: return s.denied[this]   # a click on it was refused: then a double click does not get through either
         if not risk and not s.grants(name, asks, role) and not (P.short(r) == 'coreservicesuiagent' and plain(name) == 'open'): return ''   # a Mac asks about what came from the internet: are you sure you want to open it?
-        P.SENT[0] = True; t = time.perf_counter()   # from here on nothing is done a second time by itself
+        s.shown_first(f'"{name}" was not pressed'); P.SENT[0] = True; t = time.perf_counter()   # from here on nothing is done a second time by itself
         if P.YOLO.exists() or s.yes and s.yes[0] == this and t - s.yes[1] < 60: return ''
         print(f'        (you are asked about "{name[:80]}")', flush=True)
         try:
@@ -101,9 +102,12 @@ class Asks:
             return no
         finally: s.asked += (d := time.perf_counter() - t) * (d > .5) * bool(risk and P.risk(r, name))
         return ''
+    def shown_first(s, instead):
+        """Before anything that cannot be taken back. Whoever wanted to look at something first wanted to be sure of it, whether the person is asked or not."""
+        if s.unseen: raise Unseen(f'{instead}: it cannot be taken back, and what you wanted to see before it you had not been shown yet. Here it is. If all is right, finish it now')
     def want(s, question, yes, instead, w=None):
         """A question of our own. Raises Wrong when the answer is no, or when there is none."""
-        P = s.P
+        s.shown_first(instead); P = s.P
         if P.YOLO.exists(): return
         if question in s.denied: raise Wrong(s.denied[question])
         t = time.perf_counter()
@@ -205,7 +209,7 @@ class Asks:
             if s.P.a_terminal(s.raw[w.id]) or (c := s.told(s.E.focused(.4), w)) and SHELL.search(c.name):
                 s.may_command(w, said)
                 if not s.P.RUN_LINE.search(s.P.short(s.raw[w.id])): return   # the desktop has a line for commands, and buttons as well: Power Off
-        if s.P.YOLO.exists(): return   # nobody is to be asked: then it need not be known either what this key would press
+        if s.P.YOLO.exists() and not s.unseen: return   # nobody is to be asked: then it need not be known either what this key would press
         for name, role in s.by_key(k, w, things):
             if k == 'enter' and role in THINGS: s.may_open(w, things, name)
             if no := s.allowed(w, name, things, role): raise Wrong(no)

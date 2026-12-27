@@ -21,6 +21,7 @@ ALONE = 'Nobody answers questions in this job. What it leaves open you decide yo
 SHOWN = 220      # so many things of a window the model is told at once
 PIECE = 12000    # and so many signs of a long text
 AT_ONCE = 6000   # of one that it has not seen yet it is told so many without asking
+ENDS = 'done', 'stop', 'ask'   # what nobody does before he has seen what he wanted to look at
 ROUND = 4.0      # so often it is told how a program of its own is doing (react)
 
 @dataclass
@@ -76,6 +77,8 @@ class Wrong(Exception):
     """An order that cannot be carried out, or after which something else is there than was announced."""
 class Missing(Wrong):
     """What an order needs is not there, and nothing has been touched."""
+class Unseen(Wrong):
+    """It cannot be taken back, and what the model wanted to look at before it has not been shown yet. Nothing of it was done."""
 class Stop(Exception):
     """The job ends here, whatever the model thinks of it."""
 class Given(BaseException):
@@ -113,7 +116,7 @@ def flat(t): return ' '.join((t or '').split())
 class Task:
     def __init__(s, job, world, mind, say=print, ways=None, limit=900):
         s.job, s.w, s.mind, s.say, s.ways, s.limit = job, world, mind, say, ways, limit
-        s.queue, s.held, s.acts, s.went, s.things, s.windows = collections.deque(), [], [], [], [], []; s.told, s.numbers, s.like, s.last = {}, {}, {}, 0; s.wrong, s.idle, s.same, s.well = 0, 0, collections.Counter(), set()
+        s.queue, s.held, s.kept, s.acts, s.went, s.things, s.windows = collections.deque(), [], [], [], [], [], []; s.told, s.numbers, s.like, s.last = {}, {}, {}, 0; s.wrong, s.idle, s.same, s.well = 0, 0, collections.Counter(), set()
         s.front = s.home = s.before = s.ran = s.reached = None; s.had = {}; s.stood = {}; s.follows = True; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = s.lively = False; s.wrote = s.block = s.asked = s.asked_at = s.sight = s.aside = None; s.told_at = 0; s.late_one = None; s.shows = {}; s.reading = '', 0; s.long = None; s.texts = {}; s.mine = []; s.passed = collections.deque(maxlen=12); s.then = set(); s.cleared = -1; s.part = None; s.good, s.places, s.opened = [], [], {}; s.secret = W.secrets(job); s.unsure = ''; s.doing = None; s.slow = None; s.drew = set(); s.looked = collections.Counter(); s.vain = 0; s.painted = set(); s.out = Outcome(False, '', s.acts)
 
     @contextlib.contextmanager
@@ -739,12 +742,23 @@ class Task:
         s.long = None
         t, at = s.reading; s.reading = t, at + PIECE; piece = '\n'.join('| ' + l for l in t[at:at + PIECE].splitlines())
         return f'The text{f" of {o.on}" if o.on else ""}, {len(t)} signs' + (f', from sign {at} on' if at else '') + f':\n{piece}' + ('\n(read more: the next part)' if at + PIECE < len(t) else '') if t else 'There is no text that could be read: look shows it.'
+    def more_comes(s):
+        """Do other orders stand behind this one, written in one go? The end of an answer comes a hundredth of a second after its last line: whoever is not at the end by then is still writing."""
+        return (bool(s.queue) or s.wait(.06) is not False) and not (s.queue and s.queue[0].do in ENDS)
+    def keep(s, o):
+        """A look or a read in the middle of other orders. They go on, and what it has shown is told with all the rest: each of several windows that were to be looked at was a question of its own."""
+        s.w.unseen = True   # what cannot be taken back does not go on (Unseen)
+        if o.do == 'read': said = s.text(o); s.kept.append((f'"{flat(s.front.title)}": ' * bool(s.front) + said.replace('(read more: the next part)', '(there is more of it)'), None)); return
+        s.there(); s.w.settle(s.front, .3); part = s.w.around(s.front, s.ready(o.on)) if o.on else None; s.kept.append((f'"{flat(s.front.title)}"' + (', a part of it, enlarged' if part else ''), s.w.picture(s.front, part) if part else s.w.picture(s.front)))
     def talk(s, head, screen=True):
-        """Something is there that the model has to know. What waits is told along. SCREEN False: without what is to be seen, which may take long to tell and is not what it wants now."""
-        text, pic = s.news(head) if screen else (head + (f'\nIn front: "{flat(s.front.title)}"' if s.front else ''), None); s.tell(text + ('\nON HOLD: ' + '\n'.join(o.line for o in s.held[:30]) if s.held else ''), pic); s.asked = s.asked if screen else (*s.asked[:3], None)
+        """Something is there that the model has to know. What waits is told along, and what it wanted to see on the way. SCREEN False: without what is to be seen, which may take long to tell and is not what it wants now."""
+        text, pic = s.news(head) if screen else (head + (f'\nIn front: "{flat(s.front.title)}"' if s.front else ''), None)
+        if s.kept:
+            pics = [p for _, p in s.kept if p]; n = iter(range(1, 99)); text = text.replace('\nThe picture shows', '\nThe last picture shows') + '\nON THE WAY you wanted to see, in this order:\n' + '\n'.join(f'Picture {next(n)}: {what}' if p else what for what, p in s.kept); pic = pics + ([pic] if isinstance(pic, bytes) else list(pic or [])); s.kept, s.w.unseen = [], False
+        s.tell(text + ('\nON HOLD: ' + '\n'.join(o.line for o in s.held[:30]) if s.held else ''), pic); s.asked = s.asked if screen else (*s.asked[:3], None)
     def begin(s):
         s.glance(); s.old = {w.id for w in s.windows}; s.had = {p: s.w.file(p) for p in FILES.findall(s.job)}; first = s.w.named(s.job); known = s.ways.known(s.job, [s.w.place_of(s.front)] if s.front and not first else []) if s.ways else ''
-        s.front, s.things = (s.front, []) if first else s.w.start(s.windows); s.home = s.front; s.number(s.things, s.front) if s.front else None; head = '\n'.join(x for x in (f'JOB: {s.job}', f'({ALONE})' if s.w.unasked() else '', known, f'(Being opened at this moment: "{first}"' + (', in the usual browser, whichever that is. You need not open it, nor wait for it: what you write is carried out when it is there.)' if '://' in first else '. You need not open it.)') if first else '', 'SCREEN', s.screen()) if x)
+        s.front, s.things = (s.front, []) if first else s.w.start(s.windows); s.home = s.front; s.passed.append((s.w.now(), s.things, s.front and s.front.id)); s.number(s.things, s.front) if s.front else None; head = '\n'.join(x for x in (f'JOB: {s.job}', f'({ALONE})' if s.w.unasked() else '', known, f'(Being opened at this moment: "{first}"' + (', in the usual browser, whichever that is. You need not open it, nor wait for it: what you write is carried out when it is there.)' if '://' in first else '. You need not open it.)') if first else '', 'SCREEN', s.screen()) if x)
         blind = s.front and not first and s.w.blind(s.front, s.things); s.tell(head, s.w.picture(s.front) if blind else None)
         if first:   # what the job calls by its name is opened while the model still thinks
             a = Act(f'open "{first}"', s.w.now(), s.w.now()); s.acts.append(a); s.loose = list(s.old)
@@ -777,7 +791,9 @@ class Task:
             with s.spend('thinking'):
                 if not s.wait(): return None
         return s.queue.popleft()
-    def wait(s):
+    def wait(s, secs=None):
+        """Until there is something to do. False: the model has stopped writing. None: nothing has come for SECS."""
+        end = s.w.now() + (secs or 0)
         while not s.queue:
             busy = s.mind.busy; x = s.mind.next(.02)
             if x and x[0] == 'stop': raise Stop(x[1])
@@ -785,6 +801,7 @@ class Task:
             if x is None:
                 if s.w.now() - s.t0 > s.limit: raise Stop(f'not done after {s.limit:.0f} s')
                 if not busy: return False   # nobody is writing any more: the end of it was heard while a program ran
+                if secs is not None and s.w.now() >= end: return None
                 s.w.nap(0)
                 if s.asked and s.w.now() - s.asked[0] > .35: s.other()
                 continue
@@ -858,7 +875,9 @@ class Task:
             if o is None: s.talk('Went as you wrote.' + (f' This came of {s.unsure}' if s.unsure else '')); s.unsure = ''; continue
             with s.spend('checking') if o.when else contextlib.nullcontext(): goes = not o.when or s.so(o.when)
             if not goes: s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}   (left out)'); s.went.append(f'(Left out, for that was not so: {s.shown(o)})'); s.idle = 0; continue
-            if o.do == 'look' and not o.on: s.hold(); s.see_it = True; s.talk('Here it is.'); continue
+            more = o.do in ('look', 'read') and not o.open and s.more_comes()
+            if o.do == 'look' and not o.on and not more: s.hold(); s.see_it = True; s.talk('Here it is.'); continue
+            if o.do in ENDS and s.kept: s.queue.appendleft(o); s.hold(); s.talk('Here it is.'); continue
             if o.do == 'stop': raise Stop(o.text)
             if alone: s.hold(); s.talk(ALONE); continue
             if o.do == 'ask':
@@ -868,6 +887,7 @@ class Task:
             try:
                 if o.do in ('unclear', 'done'): s.acts.append(Act(s.hush(o.line), s.w.now(), ok=False))   # no movement, but when it has to be put right it counts as well
                 if o.do == 'unclear': raise Wrong(f'cannot be read: {o.text}')
+                if more: s.keep(o); continue
                 if o.do == 'read': said = s.text(o); s.hold(); s.talk(said, False); continue
                 if o.do == 'look': s.glance(); s.see_it = s.w.around(s.front, s.ready(o.on)); s.hold(); s.talk('Here it is.'); continue
                 if o.do == 'react': s.quick(o.text); s.queue or (s.hold(), s.talk('The program has ended.')); continue
@@ -878,6 +898,7 @@ class Task:
                 if o.line not in s.well: s.well.add(o.line); s.same.clear()   # something new has gone well: it gets on
             except Wrong as e:
                 if isinstance(e, Missing) and s.needless(o): s.acts.pop(); s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}   (not needed: that is so already)'); continue
+                if isinstance(e, Unseen) and (not s.acts[-1].moved or o.do == 'open' or o.do == 'key' and len(o.pressed) == 1): s.acts.pop(); s.queue.appendleft(o); s.hold(); s.talk('Here it is.'); continue
                 if o.do in ('unclear', 'done'): s.acts[-1].why = s.hush(str(e)); s.acts[-1].ended = s.w.now()
                 early = getattr(e, 'early', False)   # who only looks up from waiting has done nothing wrong
                 k = s.shown(o), s.hush(str(e))[:80]; s.wrong += not early; s.same[k] += not early; s.say(f'{s.w.now() - s.t0:6.1f}  {k[0]}   <- {s.hush(str(e))[:200]}'); s.failed(o, str(e))

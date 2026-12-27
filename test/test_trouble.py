@@ -666,8 +666,8 @@ c = made.Computer(); c.window('Mail').add('text', 'Dear Anna'); c.window('Chess 
 out, m, r = job(c, lambda n, t: 'open "Chess - board 3" => window "Chess"\nclick "New game" => ?\ndone "x" => ?', 'play'); check('open with the title of an open window goes to that window, and starts nothing', c.panes[0].title == 'Chess - board 3' and not [d for d in c.did if d[0] == 'open'], (c.did, m.heard[1:2]))
 
 # What a program has told by itself has gone when it does not tell it any more. Its picture was read as proof every time, which takes seconds on Linux
-for drawn9 in (False, True):
-    c = made.Computer(); c.reading = 2.0; w = c.window('Mail'); x9 = w.add('text', 'Draft from Monday', drawn=drawn9); w.add('button', 'Discard', click=lambda: w.things.remove(x9)); out, m, r = job(c, lambda n, t: 'look\nclick "Discard" => no "Draft from Monday"\ndone "x" => "Discard"' if n == 1 else 'click "Discard" => no "Draft from Monday"\ndone "x" => "Discard"' if n == 2 else 'stop "x"', 'throw it away'); took9 = [round(a.ended - a.moved, 1) for a in out.acts if 'Discard" => no' in a.order]
+for drawn9, looks9 in ((False, 1), (True, 1), (False, 0)):   # at the very beginning of a job as well
+    c = made.Computer(); c.reading = 2.0; w = c.window('Mail'); x9 = w.add('text', 'Draft from Monday', drawn=drawn9); w.add('button', 'Discard', click=lambda: w.things.remove(x9)); out, m, r = job(c, lambda n, t: 'look' if n == looks9 else 'click "Discard" => no "Draft from Monday"\ndone "x" => "Discard"' if n == looks9 + 1 else 'stop "x"', 'throw it away'); took9 = [round(a.ended - a.moved, 1) for a in out.acts if 'Discard" => no' in a.order]
     check('what only the picture shows has gone when it does not stand there any more' if drawn9 else 'what the program told before has gone when it does not tell it any more: nobody reads the picture for that', out.done and len(took9) == 1 and (took9[0] >= 2 if drawn9 else took9[0] < 1), str((out.said, took9, m.heard[1:])))
 
 # A command in a terminal says nothing for half a minute and is at work all the same: who had ordered to wait for half an hour was asked every eight seconds, 46 times in one job. When it has ended without the word that was waited for, that is told at once
@@ -709,5 +709,32 @@ for drawn9 in (False, True):
     out, m, r = job(c, lambda n, t: 'look' if n == 1 and drawn9 else (looks9.clear(), w.things.remove(x9), f'click {re.search(r'(\d+) \w+ "Not now"', t)[1]}\ndone "x" => "Welcome"')[2] if n == 1 + drawn9 else 'stop "It has gone."', 'put it off'); a = out.acts[-1]
     if not drawn9: check('the number of a thing that has gone: nobody reads the picture for it', out.said == 'It has gone.' and 'there is no' in m.heard[-1] and not any(looks9) and a.ended - a.began < 3, str((out.said, looks9, round(a.ended - a.began, 1), m.heard[-1:])))
     else: check('and for one that only the picture has told it is read once more', any(looks9) and 'there is no' in m.heard[-1], str((out.said, looks9, m.heard[-1:])))
+
+# Three files were to be looked at, all written in one go. Each look held up what stood behind it, and the model was asked again for what it had written already: four questions instead of one
+def three9(answer, **k):
+    c = made.Computer(); w = c.window('Files'); w.add('document', 'Text', value='nothing yet'); c.picture = lambda v, part=None: f'{v.title}{" part" if part else ""}'.encode()
+    for n in ('a.py', 'b.py', 'c.py'): w.add('item', n, click=lambda n=n: (setattr(w, 'title', n), setattr(w.things[0], 'value', f'the text of {n}'), setattr(w, 'paint', w.paint + 1)))
+    out, m, r = job(c, answer, 'look at them', **k); return c, out, m, r
+c, out, m, r = three9(lambda n, t: 'double "a.py" => window "a.py"\nlook\ndouble "b.py" => window "b.py"\nlook\ndouble "c.py" => window "c.py"\nlook' if n == 1 else 'done "x" => window "c.py"')
+check('several looks in one go are shown together', out.done and len(m.heard) == 2 and m.pictures[1] == [b'a.py', b'b.py', b'c.py'] and 'Picture 1: "a.py"' in m.heard[1] and 'Picture 2: "b.py"' in m.heard[1] and 'The last picture shows this window' in m.heard[1] and 'ON HOLD' not in m.heard[1], str((out.said, m.pictures, m.heard[1:])))
+c, out, m, r = three9(lambda n, t: 'double "a.py" => window "a.py"\nread\ndouble "b.py" => window "b.py"\nlook "c.py"\ndouble "c.py" => window "c.py"\nread' if n == 1 else 'done "x" => window "c.py"')
+check('and so are texts, and places enlarged', out.done and len(m.heard) == 2 and all(f'| the text of {x}' in m.heard[1] for x in ('a.py', 'c.py')) and m.pictures[1] == [b'b.py part'] and '"a.py": The text, 16 signs' in m.heard[1], str((out.said, m.pictures, m.heard[1:])))
+c, out, m, r = three9(lambda n, t: 'double "a.py" => window "a.py"\nlook\ndouble "nowhere.py" => window "b.py"\ndouble "c.py" => window "c.py"' if n == 1 else 'done "x" => window "a.py"')
+check('what was looked at is told also when something behind it goes wrong', m.heard[1].startswith('WRONG: double "nowhere.py"') and m.pictures[1] in (b'a.py', [b'a.py']) and 'Picture 1: "a.py"' in m.heard[1] and 'ON HOLD: double "c.py"' in m.heard[1], str((m.pictures, m.heard[1:])))
+for last9, held9 in (('look', 'done "x"'), ('look\ndouble "b.py" => window "b.py"', 'done "x"')):
+    c, out, m, r = three9(lambda n, t: f'double "a.py" => window "a.py"\n{last9}\ndone "x" => window' + (' "b.py"' if 'b.py' in last9 else ' "a.py"') if n == 1 else 'go on')
+    check(f'nothing is called done before it was seen: {last9.splitlines()[-1]}', out.done and len(m.heard) == 2 and f'ON HOLD: {held9}' in m.heard[1] and m.pictures[1] in (b'a.py', [b'a.py']), str((out.said, m.pictures, m.heard[1:])))
+c, out, m, r = three9(lambda n, t: 'double "a.py" => window "a.py"\nlook => ?\ndouble "b.py" => window "b.py"\ndouble "c.py" => window "c.py"' if n == 1 else 'done "x" => window "a.py"', mind=dict(pace=0))
+check('with a ? it has to be seen first', out.done and 'ON HOLD: double "b.py"' in m.heard[1] and ('double', 'b.py') not in c.did, str((out.said, c.did, m.heard[1:])))
+
+# A look before something that is not taken back is there to check it. The world tells what that is (pc_asks): it does not do it, and what was to be seen comes first
+class Careful(made.Computer):
+    def refused(s, o, spot, *a):
+        if s.unseen and spot is not None and spot.name in ('Send', 'Delete all'): raise T.Unseen('not done yet')
+        return ''
+for sure9 in ('look', 'read'):
+    c = Careful(); w = c.window('Mail'); w.add('document', 'Letter', value='Dear Anna'); w.add('button', 'Bold', click=lambda: setattr(w, 'paint', w.paint + 1)); w.add('button', 'Send', click=lambda: (w.add('text', 'It is on its way.'), setattr(w, 'paint', w.paint + 1))); at9 = []
+    out, m, r = job(c, lambda n, t: (at9.append(list(c.did)), f'click "Bold" => ?\n{sure9}\nclick "Bold" => change\nclick "Send" => "on its way"\ndone "sent" => "on its way"' if n == 1 else 'go on')[1], 'send it')
+    check(f'{sure9}, and then something that is not taken back: it is shown first', out.done and len(m.heard) == 2 and m.heard[1].startswith('Here it is.') and [d for d in at9[1] if d == ('click', 'Send')] == [] and at9[1].count(('click', 'Bold')) == 2 and 'ON HOLD: click "Send"' in m.heard[1] and c.did.count(('click', 'Send')) == 1 and not [a for a in out.acts if a.ok is False], str((out.said, at9, m.heard[1:])))
 
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

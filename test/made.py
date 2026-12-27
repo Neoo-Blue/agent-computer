@@ -61,7 +61,7 @@ class Computer:
     def settle(s, w, secs): s.pass_(secs)
     def spoken(s, w, x, y): return x, y
     def named(s, job): return next((n for n in s.programs if f'in {n}' in job), None) if s.knows else None
-    knows = False; touched = 0; secrets = (); cost = {}; cut = False; reading = .12   # READING: so long it takes to read a picture
+    knows = unseen = False; touched = 0; secrets = (); cost = {}; cut = False; reading = .12   # READING: so long it takes to read a picture
     def eyeing(s, w): return s.reading
     def slow(s, w): return bool(w) and s.cost.get(w.id, 0) > max(.3, s.reading)
     @property
@@ -144,11 +144,11 @@ class Computer:
     def let_go(s, end=True): pass
 
 class Writer:
-    """The made-up model. ANSWER(number of the turn, what it is told) gives its lines; the first comes after a second, then one every .15 s."""
+    """The made-up model. ANSWER(number of the turn, what it is told) gives its lines; the first comes after a second, then one every .15 s, and the end right behind the last one (measured: 1 to 15 ms)."""
     def __init__(s, c, answer, first=1.0, pace=.15): s.c, s.answer, s.first, s.pace = c, answer, first, pace; s.out = []; s.heard = []; s.pictures = []; s.busy = False; s.cuts = 0
     def say(s, text, picture=None):
         s.heard.append(text); s.pictures.append(picture); lines = s.answer(len(s.heard), text); lines = lines.strip().split('\n') if isinstance(lines, str) else lines
-        t = s.c.t + s.first; s.out = [(t + i * s.pace, 'line', l.strip()) for i, l in enumerate(lines) if l.strip()]; s.out.append((t + len(lines) * s.pace, 'end', 'success')); s.busy = True
+        t = s.c.t + s.first; s.out = [(t + i * s.pace, 'line', l.strip()) for i, l in enumerate(lines) if l.strip()]; s.out.append((t + (len(lines) - 1) * s.pace + .01, 'end', 'success')); s.busy = True
     def next(s, secs=0):
         if s.out and s.out[0][0] > s.c.t: s.c.pass_(min(secs or 0, s.out[0][0] - s.c.t) if secs else 0)
         elif not s.out: s.c.pass_(secs or 0)
