@@ -53,7 +53,7 @@ r = [E.in_bar(E._ref(7, 1)), E.in_bar(E._ref(8, 1))]; S.kit = lambda h: 'Gecko';
 S.parent = {'titles': 'table', 'row 1': 'list', 'row 9': 'list', 'list': 'table', 'table': 'pane', 'file 1': 'group 1', 'group 1': 'list', 'file 9': 'group 9', 'group 9': 'list', 'pane': 'window', 'far away': None}.get
 r = [(got := E.shelf(E._ref(a, 1), b and E._ref(b, 1))) and got.element for a, b in (('row 1', 'row 9'), ('file 1', 'file 9'), ('titles', 'row 9'), ('row 1', 'titles'), ('row 1', None), ('row 1', 'far away'))]; check('what holds two entries of a list, also when one of them lies deeper: the words over the columns lie beside the list in GTK 4', r == ['list', 'list', 'table', 'table', 'list', None], str(r)); del S.parent
 
-was = S.gtk4; S.under, S.pid, S.gtk4, S.SENT = lambda x, y: 1, lambda h: 7, lambda e: True, [0]; S.parent = {'word': 'entry', 'entry': 'list', 'the one above': 'list', 'list': 'pane', 'note': 'pane', 'its button': 'note'}.get
+was = S.gtk4; S.under, S.pid, S.gtk4, S.SENT, S.tops = lambda x, y: 1, lambda h: 7, lambda e: True, [0], lambda h, *a: []; S.parent = {'word': 'entry', 'entry': 'list', 'the one above': 'list', 'list': 'pane', 'note': 'pane', 'its button': 'note'}.get
 BOX = {'word': (413, 630, 16, 18), 'entry': (375, 623, 662, 44), 'the one above': (375, 571, 662, 44), 'pane': (351, 141, 710, 550), 'note': (423, 621, 433, 46), 'its button': (660, 621, 101, 24)}; S.box = lambda e, off=None: BOX[e]
 def over(what, y=645): S.at = lambda *a: what; return E.hits(E._ref('entry', 1), 718, y, 0)
 win_ = getattr(S, 'win', None), S.under; S.under = lambda x, y: 2; r = []
@@ -61,7 +61,8 @@ for kind in ('tool', 'dialog', 'menu'): S.win = lambda h, k=kind: types.SimpleNa
 S.win, S.under = win_; S.unfolded_in = lambda h: [('popup', (700, 640, 90, 30))]; r2 = [over('word'), over('word', 633)]; S.unfolded_in = lambda h: [('list', (700, 640, 90, 30))]; r2.append(over('word')); del S.unfolded_in
 check('another small window of the same program lies over it, such as the list of earlier entries that Firefox unfolds: covered. Of an open menu nobody can tell whether the entry is in it', r == [False, False, None], str(r))
 check('.. on Wayland it is a part of the window, and Firefox alone tells of it. What stands in it is not covered by it', r2 == [False, True, True], str(r2))
-r = [over(k) for k in ('word', 'pane', 'note', 'its button', 'the one above', None)], over('the one above', 614); check('the note that GNOME Files lays over an entry, and the button in it whose box GTK 4 tells too small', r == ([True, True, False, False, None, None], False), str(r)); S.gtk4 = was; del S.parent, S.box, S.at
+r = [over(k) for k in ('word', 'pane', 'note', 'its button', 'the one above', None)], over('the one above', 614); check('the note that GNOME Files lays over an entry, and the button in it whose box GTK 4 tells too small', r == ([True, True, False, False, None, None], False), str(r)); S.gtk4 = was
+S.gtk4 = lambda e: False; S.tops = lambda h, *a: ['window']; BOX['window'] = (0, 0, 1850, 1053); r = [over(k) for k in ('window', 'the one above', 'word')]; S.gtk4 = was; check('as long as a bubble hangs in its window Chromium names the window itself for every place: that says nothing, and is no reason to do without the mouse', r == [None, False, True], str(r)); del S.parent, S.box, S.at, S.tops
 
 W = lambda h, kind, *box: types.SimpleNamespace(h=h, kind=kind, pid=7, box=box, x=box[0], y=box[1], w=box[2], t=box[3]); real = E._walk, S.gtk4  # an open menu that is told as a part of its window, and lies over more than its own entries
 S.stack = lambda: [W(5, 'menu', 40, 100, 200, 90), W(6, 'menu', 60, 300, 90, 20), W(1, 'window', 0, 0, 600, 200), W(8, 'hint', 0, 0, 9, 9)]; S.tops = lambda h, *a: [0] if h == 1 else []; S.owner = lambda h: 1; S.mute = lambda h: h == 6
@@ -82,6 +83,10 @@ def next_step(text, frozen=0):
 S.answers = answers; got = next_step('x' * 20), next_step('x' * 400), next_step('x' * 20, 99); check('a screen reader hears of every key first: the step after a long text waits until the window has taken it. One that is frozen is told as such', got == (('goes on', .5), ('goes on', 10.0), ('"gedit" does not answer right now', 3.0)), str(got))
 for k, v in kept.items(): setattr(HE, k, v)
 del S.there, S.small, S.write, S.answers
+kept = {k: getattr(HE, k) for k in 'S HELD send front here is_front seen MAC taken'.split()}; HE.taken = lambda *a: None; HE.S, HE.HELD, HE.MAC, sent = S, {'shift': 50, 'ctrl': 37}, False, []; HE.send = lambda *e: sent.extend(e); HE.front = lambda h: h; HE.here = lambda *a: None; HE.is_front = lambda h: True; HE.seen = lambda *a: None  # a click into a page
+def clicked(there, *hold): S.bubble = lambda h: there; sent.clear(); HE.click(1, 30, 40, 'left', 1, hold); return [e[0] if e[0] != 'key' else ('key', e[1], bool(e[2])) for e in sent if e[0] != 'move']
+r = clicked(True), clicked(False), clicked(True, 'ctrl')[:1]; check('a bubble of Chromium takes the first key also when a click has closed it: it gets one that does nothing, before the click', r == ([('key', 50, True), ('key', 50, False), 'button', 'button'], ['button', 'button'], [('key', 37, True)]), str(r)); del S.bubble
+for k, v in kept.items(): setattr(HE, k, v)
 pressed = HE.press  # a whole path in the window for saving of a Mac
 S.opening = lambda h, name='': None; HE.MAC, HE.S, keys, at, text = True, S, [], ['name', 1], {'name': 'photo', 'folder': '/old'}; HE.stuck = lambda h: False; HE.time = types.SimpleNamespace(monotonic=lambda: time.monotonic() * 60, sleep=lambda s: time.sleep(s / 60), time=time.time)
 S.win = lambda h: types.SimpleNamespace(kind=h); told = []; S.write = lambda t, *a: told.append(t); HE.is_front = lambda h: True; HE.locked = lambda: False; HE.shut = lambda *a: None; HE.loose = lambda: []; HE.send = lambda *a: None

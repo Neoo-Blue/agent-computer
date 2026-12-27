@@ -39,7 +39,7 @@ class Computer:
     def windows(s): s.pass_(.001); return [T.Window(p.id, p.title, p.program, p.kind, (0, 0, *p.size), None, p.busy) for p in s.panes]
     def pane(s, w): return next((p for p in s.panes if w is not None and p.id == w.id), None)
     def things(s, w, words=False, told=None, secs=None):
-        s.pass_(.12 if words else .03); p = s.pane(w); out = []
+        s.pass_(s.reading if words else .03); p = s.pane(w); out = []
         for t in p.things if p else []:
             if t.read and not words: continue
             c = T.Thing(t.role, t.name, t.value, t.on, t.enabled, t.cursor, t.box, t, t.read, 0, t.secret); out.append(c)
@@ -60,7 +60,9 @@ class Computer:
     def settle(s, w, secs): s.pass_(secs)
     def spoken(s, w, x, y): return x, y
     def named(s, job): return next((n for n in s.programs if f'in {n}' in job), None) if s.knows else None
-    knows = False; touched = 0; secrets = (); cost = {}; cut = False
+    knows = False; touched = 0; secrets = (); cost = {}; cut = False; reading = .12   # READING: so long it takes to read a picture
+    def eyeing(s, w): return s.reading
+    def slow(s, w): return bool(w) and s.cost.get(w.id, 0) > max(.3, s.reading)
     @property
     def hits(s): return sum(isinstance(d, str) and d.startswith('press') for d in s.did)
     def down(s): return False

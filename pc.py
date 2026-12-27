@@ -5500,6 +5500,10 @@ WAITS = {}  # programs that wait for the password of an administrator, which the
 def a_terminal(w): return short(w) in ('windowsterminal', 'conhost', 'openconsole', 'mintty', 'putty', 'kitty', 'alacritty', 'wezterm-gui', 'conemu', 'conemu64', 'hyper', 'tabby', 'mobaxterm') or w.get('cls') == 'ConsoleWindowClass' or not WIN and bool(SHELLS.search(short(w)) or RUN_LINE.search(short(w)))
 RUN_LINE = re.compile(r'krunner|plasmashell|gnome-shell|appfinder|xfrun|rofi|dmenu|wofi')  # Linux: what comes up with alt+f2 has a line for commands as well
 def namesake(title, f): return bool(re.search(r'(?<!\w)' + re.escape(clean(f.stem)) + r'\.(?!' + re.escape(clean(f.suffix[1:])) + r'(?!\w))[a-z]\w{0,4}(?!\w)', clean(title))) and clean(f.name) not in clean(title)  # does a window show a file of the same name and another kind? That of report.docx is not the one of report.pdf
+def is_of(w, f):  # does this window belong to the program F (its file, or the id of an app that came as a package)? By the name of the file, or by the folder of its own in which both lie: what is started is often a small one that only calls the real one
+    own = lambda f: os.path.dirname(os.path.realpath(f)).lower() if re.search(r'[\\/]', f or '') else ''; n = re.split(r'[\\/]', f)[-1].lower().removesuffix('.exe')
+    if '!' in f: return H.who(w['pid'])[1].lower() == f.lower()
+    return n in (short(w), also_called(w)) or bool(own(f)) and not re.fullmatch(r'(/usr(/local)?)?/(s?bin|games)|[a-z]:\\windows(\\sys\w+)?', own(f)) and own(f) == own(H.file_of(w['pid']))
 def started_(a, before):  # the window is told by its program, never by just being new: something else may come up at the same moment
     go, meant_ = target(a[0], a[1:]); t0 = time.time(); file_ = next((pathlib.PurePath(x) for x in map(str, a) if re.search(r'\w\.\w+$', x) and os.path.isfile(os.path.expanduser(x)) and not re.search(r'\.(exe|app)$', x, re.I)), None); fits = lambda w: meant_(w) and not (file_ and w['id'] in before and namesake(w['title'], file_)); EXPECTED[L.me()] = fits, before; guessed = set(); shown_ = next((clean(pathlib.PureWindowsPath(str(x)).stem) for x in a[1:] if re.search(r'\.\w{2,5}$', str(x)) and not str(x).startswith(('/', '-')) and '://' not in str(x)), None)  # the file it is to show: first there is a window that only says that it is opening
     def theirs(w): return foreign(w) if w['id'] in CLAIMED or not fits(w) else False  # another part of the job, or another agent, has started something too
@@ -5515,6 +5519,12 @@ def started_(a, before):  # the window is told by its program, never by just bei
         k = load(NAMES, {}); q = clean(a[0]).removesuffix('.exe')
         if w['id'] not in guessed and short(w) != q and k.get(q) != short(w) and not re.search(r'[\\/:]', a[0]) and not pathlib.Path(a[0]).expanduser().exists(): store(NAMES, {**k, q: short(w)})
     asked_ = {}  # windows without a name: when they were asked what is in them
+    names_ = {w['id']: w['title'] for w in EVERY}; calm_ = {}; by_ = None  # what they were called before, since when they are at rest, and which program opens such a file
+    def rests(w, secs=.4):  # it has kept its name for a moment, and does no work
+        n = H.cpu(w['pid']); s = calm_.setdefault(w['id'], [time.time(), w['title'], n])
+        if w['title'] != s[1] or n - s[2] > .02: s[:] = time.time(), w['title'], n
+        return time.time() - s[0] > secs and not re.search(r'^(opening|starting|loading)\b', clean(w['title']))
+    def other_now(w): return w['id'] not in before or w['title'] != names_.get(w['id'], w['title'])  # new, or called otherwise since now
     def has_face(w):  # a name, or things to work with: System Settings of a Mac never gets a name for its first page
         if WIN or w['title'].strip() or time.time() - asked_.get(w['id'], 0) < .2: return bool(w['title'].strip())
         try: return len(tree(w)) >= 6
@@ -5529,10 +5539,13 @@ def started_(a, before):  # the window is told by its program, never by just bei
         if not good and new and in_console(real_path(str(go))) and not (both_ and t < 15): good = [w for w in new if a_terminal(w)]; guessed |= {w['id'] for w in good}  # cmd has no window of its own: the terminal shows it
         if not good and t > 3 and not a_file: good = [w for w in new if H.born(w['pid']) > t0 - 1] or (new if len(new) == 1 and pid and not WIN and not H.alive(pid) else []); guessed |= {w['id'] for w in good}  # another name than expected, but it was born just now, or what was started has ended and handed over to a program that ran already. That is not sure enough to be remembered
         if not good and a_file and not WIN: good = [w for w in new if H.born(w['pid']) > t0 - 1 and (t > 8 or w.get('cls') == '#32770' and not re.search(r'^(opening|starting|loading)\b', clean(w['title'])))]; guessed |= {w['id'] for w in good}  # what opens a file has a question first: GIMP, how large it is to draw an SVG. What was started here has long ended, so nothing tells whose child it is
+        if not good and a_file and t > .1 and hasattr(H, 'opener'):  # a viewer that is always called the same, a page with a title of its own: such a window never says which file it shows. Then it counts that the program which opens these files has one that is new, or that is called otherwise since now, a new tab
+            if by_ is None: by_ = H.opener(str(go))
+            good = [w for w in ws if by_ and other_now(w) and (w['id'] not in before or w['is_focused'] or t > 3) and is_of(w, by_) and not theirs(w) and (rests(w) or t > 4)]; guessed |= {w['id'] for w in good}
         if not WIN and pid and not good and not H.alive(pid) and (c_ := sum(H.cpu(p) for p in {w['pid'] for w in ws if w['id'] in before and fits(w)})) - (rests_ or (0, -1))[1] > .015: rests_ = t, c_
-        old = [] if good or t < (8 if pid and H.alive(pid) else 1.2 if not rests_ or t - rests_[0] < .3 else 0) else [w for w in ws if w['id'] in before and fits(w) and not theirs(w) and (not a_file or w['id'] not in fitted or w['is_focused'] and w['id'] != front_ or t > 6)]  # for a file only a window that shows it since now: another one may have the same word in its title
-        if shown_ and t < 9: old = [w for w in old if shown_ in clean(w['title'])]  # an old window of the program that shows something else is not the answer yet
-        if shown_ and t < 7 and good and not any(shown_ in clean(w['title']) for w in good): good = [w for w in good if t > 2.5 and w['title'].strip() and not re.search(r'^(opening|starting|loading)\b', clean(w['title']))]
+        old = [] if good or t < (8 if pid and H.alive(pid) else 1.2 if not rests_ or t - rests_[0] < .3 else 0) else [w for w in ws if w['id'] in before and fits(w) and not theirs(w) and (not a_file or w['id'] not in fitted or w['is_focused'] and w['id'] != front_ or t > 6 or file_ and clean(file_.name) in clean(w['title']))]  # for a file only a window that shows it since now: another one may have the same word in its title. Its whole name with the ending is no chance
+        if shown_ and t < 9: old = [w for w in old if shown_ in clean(w['title']) or other_now(w) and rests(w)]  # an old window of the program that shows something else is not the answer yet
+        if shown_ and t < 7 and good and not any(shown_ in clean(w['title']) for w in good): good = [w for w in good if w['title'].strip() and (rests(w) or t > 2.5 and not re.search(r'^(opening|starting|loading)\b', clean(w['title'])))]
         elif shown_: good.sort(key=lambda w: shown_ not in clean(w['title']))
         if a_file and t < 7 and len(EXPECTED) > 1: good = [w for w in good if fits(w)]  # another part is opening a file in the same program: a window without the name of one may be his
         good.sort(key=lambda w: not framed(w)); w = next(iter(good or sorted(old, key=lambda w: not w['is_focused'])), None)

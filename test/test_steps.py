@@ -1300,6 +1300,23 @@ theirs_, file_, own_ = Window('chrome', 'Mail', pid=71), Window('chrome', 'repor
 pc.store(pc.STARTED, {own_.row()['id']: time.time()}); second_ = which_(); reset(file_, theirs_, own_); pc.store(pc.STARTED, {file_.row()['id']: time.time()}); third_ = which_(); PC.windows[:] = [theirs_, file_, own_]
 check('the browser of pc is meant, and beside it a window that pc has opened in the other one, but never one of the person', (first_, second_, third_, which_()), ('about:blank', 'about:blank', 'report.html', 'report.html')); pc.browser_pid = kept_; pc.LATE.pop(pc.STARTED, None)
 
+# a file is opened, and the window that shows it does not say so: a viewer that is always called the same, a page with a title of its own in a browser that runs already
+import threading; kept_ = {n: H.__dict__.get(n) for n in ('start', 'opener', 'kin', 'held_up', 'cpu', 'file_of')}; was_ = pc.target, pc.leaving, pc.framed; pc.framed = lambda w: True; pc.leaving = lambda go: None; H.kin = staticmethod(lambda p, q, t: False); H.held_up = staticmethod(lambda p, *a: None); H.opener = staticmethod(lambda f: 'viewer')
+png_ = pathlib.Path(tempfile.mkdtemp()) / 'beach.png'; png_.write_bytes(b'x'); pc.target = lambda n, args=(): (n, lambda w: 'beach' in w['title'])
+def shows_(there, *then):  # THEN: (after how many seconds, what happens)
+    reset(*there); H.start = staticmethod(lambda what, args=None, verb=None: [threading.Timer(t, f).start() for t, f in then] and 0); t0 = time.time(); r = step('open', str(png_)); return r.split('\n')[0], time.time() - t0
+def comes_(w): return lambda: (PC.windows.append(w), PC.alive.__setitem__(w.pid, 1))
+def names_(w, title): return lambda: (setattr(w, 'title', title), setattr(PC, 'front', w))
+r, t = shows_([Window('other', 'Other')], (.1, comes_(Window('viewer', 'Image Viewer', Control('button', 'Next', 20))))); check('a viewer that is always called the same', (r, t < 2), ('open: viewer (Image Viewer)', True)); print(f'     ({t:.2f} s)')
+r, t = shows_([Window('other', 'Other'), Window('viewer', 'Image Viewer', pid=71)], (.1, comes_(Window('viewer', 'Image Viewer', Control('button', 'Next', 20), pid=71)))); check('.. also when it was running before: the window that is new', (r, t < 2), ('open: viewer (Image Viewer)', True))
+page_ = Window('viewer', 'Mail - Viewer', Control('button', 'Next', 20), pid=71); r, t = shows_([Window('other', 'Other'), page_], (.2, names_(page_, 'Prices of today - Viewer'))); check('a page in a window that was there before: it is called otherwise since now', (r, t < 2), ('already open: viewer (Prices of today - Viewer)', True))
+r, t = shows_([Window('other', 'Other')], (.1, comes_(Window('chat', 'New message', Control('button', 'Answer', 20)))), (.7, comes_(Window('viewer', 'Image Viewer', Control('button', 'Next', 20))))); check('what comes up at the same time and opens no such files is not taken for it', (r, t < 2.6), ('open: viewer (Image Viewer)', True))
+busy_ = Window('viewer', 'Viewer', Control('button', 'Next', 20)); H.cpu = staticmethod(lambda p: time.time() if busy_.title == 'Viewer' else 9e9); r, t = shows_([Window('other', 'Other')], (.1, comes_(busy_)), (1.3, names_(busy_, 'beach.png - Viewer'))); check('one that is still at work is given the time to say what it shows', (r, t < 2.6), ('open: viewer (beach.png - Viewer)', True)); H.cpu = staticmethod(kept_['cpu'])
+one_ = Window('viewer', 'beach.png - Viewer', Control('button', 'Next', 20)); r, t = shows_([one_]); check('a file that lies open in front already, by its whole name', (r, t < 2.6), ('already open: viewer (beach.png - Viewer)', True)); print(f'     ({t:.2f} s)')
+H.opener = staticmethod(lambda f: '/opt/viewer/run-viewer'); H.file_of = staticmethod(lambda p: '/opt/viewer/view.bin'); r, t = shows_([Window('other', 'Other')], (.1, comes_(Window('view.bin', 'Pictures', Control('button', 'Next', 20))))); check('a program whose file is called otherwise, by the folder of its own in which both lie', (r, t < 2), ('open: view.bin (Pictures)', True))
+for n, f_ in kept_.items(): setattr(H, n, staticmethod(f_)) if f_ else delattr(H, n)
+pc.target, pc.leaving, pc.framed = was_
+
 # where a file is put down when only the window was named: not in the side pane, which stands beside the window when it is folded away, and on no other file
 folder_ = Window('files', 'inner', Control('list', 'Sidebar', 40, x=-240, w=240, h=660), Control('cell', 'delta.txt', 96, x=20, w=144, h=132)); reset(folder_); one_ = pc.landing(folder_.row())
 folder_.c.append(Control('cell', 'big.txt', 300, x=300, w=300, h=300)); check('a file is put down in the window that was named, where nothing lies', (one_, pc.landing(folder_.row())), ((450, 420), (540, 644)))

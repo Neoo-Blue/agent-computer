@@ -687,6 +687,18 @@ def aimed(i):  # (the file behind an entry of the menu, the words that go with i
 def behind(i):  # Xfce's "File Manager", "Web Browser", "Mail Reader" and "Terminal Emulator" only hand over to the program that the person prefers, and that one may run already: the names of all that may come up
     f, a = aimed(i); kind = a[1].replace('MailReader', 'Email') if os.path.basename(f) == 'exo-open' and a[:1] == ['--launch'] and a[1:] else ''
     return {os.path.basename(aimed(g)[0]).lower() for _, g in apps() if f';{kind};' in f';{entry(g)[5]};'} if kind else set()
+def opener(f):  # which program the desktop opens this file with. An entry that is in no menu counts as well: many viewers have one of that kind
+    import shlex
+    def says(*a):
+        try: return subprocess.run(a, capture_output=True, text=True, timeout=3, env={**os.environ, 'LC_ALL': 'C'}).stdout
+        except (OSError, subprocess.SubprocessError): return ''
+    if shutil_which('gio'): kind = (re.findall(r'content-type: (\S+)', says('gio', 'info', '-a', 'standard::content-type', os.path.abspath(f))) or [''])[0]; e = re.findall(r'^Default application.*?([^\s/]+\.desktop)$', says('gio', 'mime', kind), re.M) if kind else []
+    else: kind = says('xdg-mime', 'query', 'filetype', f).strip(); e = says('xdg-mime', 'query', 'default', kind).split() if kind else []
+    p = next((p for d in folders() for p in [os.path.join(d, e[0])] if os.path.isfile(p)), None) if e else None
+    try: a = shlex.split((re.findall(r'^Exec\s*=\s*(.*)$', open(p, encoding='utf-8', errors='replace').read(), re.M) or [''])[0]) if p else []
+    except (OSError, ValueError): a = []
+    while a and (a[0] == 'env' or re.match(r'\w+=', a[0])): a.pop(0)
+    return shutil_which(a[0]) or a[0] if a else ''
 SEEING = {'QT_LINUX_ACCESSIBILITY_ALWAYS_ON': '1', 'QT_ACCESSIBILITY': '1', 'GNOME_ACCESSIBILITY': '1', 'ACCESSIBILITY_ENABLED': '1'}  # so that a program tells about its controls from the first moment on
 CHROMIUM = ('chrome', 'chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable', 'brave-browser', 'microsoft-edge', 'code', 'code-insiders', 'codium', 'slack', 'discord', 'electron', 'obsidian', 'signal-desktop', 'teams', 'spotify', 'vivaldi')
 BRIDGED = lambda: all(any(os.path.exists(f'{d}/gtk-2.0/modules/{n}.so') for d in (f'/usr/lib/{os.uname().machine}-linux-gnu', '/usr/lib64', '/usr/lib')) for n in ('libgail', 'libatk-bridge'))  # GTK 2 tells of its controls only through these two, and on Debian and Ubuntu each comes in a package of its own
@@ -765,7 +777,7 @@ def missing():  # what pc check says about the parts of this system that it stan
     try: say('controls of programs', bool(ask([(*REG, ACC, 'GetChildren', '', ())])[0]), 'no program tells any: is the package at-spi2-core there?')
     except (OSError, EOFError, TimeoutError) as e: say('controls of programs', False, f'{e}. The package at-spi2-core is needed')
     v = [INT() for _ in range(4)]; say('mouse and keys', T.XTestQueryExtension(PTR(D), *map(byref, v)), 'this screen has no XTEST'); old = lib('libgtk-x11-2.0.so.0'); old and say('programs made with GTK 2', BRIDGED(), 'they are only read from the picture: the packages libatk-adaptor and libgail-common are needed'); say('pictures of covered windows', XC, 'the package libxcomposite1 is needed'); return out
-FINER = 1; READER = []; ONE_READER = threading.Lock(); SHORT = 128  # what is smaller on its short side is enlarged to this before it is read. The reader's own 736 makes a line around the pointer (260 x 60) larger than two screens: .85 s instead of .09, and it reads less of it
+FINER = 1; READING = 1.5; READER = []; ONE_READER = threading.Lock(); SHORT = 128  # what is smaller on its short side is enlarged to this before it is read. The reader's own 736 makes a line around the pointer (260 x 60) larger than two screens: .85 s instead of .09, and it reads less of it
 EAST = '\u3040-\u30ff\u3400-\u9fff\uac00-\ud7a3\uff00-\uffef\u3000-\u303f'
 def read(g):  # the lines of text in a gray picture, each as [(word, x, y, width, height)]
     import numpy as np
@@ -997,6 +1009,12 @@ def tops(h, secs=2.0):  # [the control that is this window]. Several for a menu 
     len(TOPS) > 200 and TOPS.clear(); TOPS[h] = [k, s.pid, 0, 0]; k in kids and awake(s, k, r[6 * kids.index(k) + 4], secs); offset(h, s, k, secs)
     if s.kind != 'menu' and ('state-changed:showing',) not in TOLD and kit(h) == 'Qt': told_by('state-changed:showing')
     return [k]
+def bubble(h):  # does one of Chromium's own small windows hang in this one ("Can't update", "Restore pages?")? It has the keys, and the first one goes there even when a click has closed it meanwhile: the beginning of a text was lost, and the field that had just been clicked lost the cursor again
+    try:
+        if kit(h) != 'Chromium': return False
+        k = [tuple(x) for r in ask([(*e, ACC, 'GetChildren', '', ()) for e in tops(h, .3)], .3) if r for x in r[0] if x[1] != NONE]
+        return any(r and r[0] in (2, 16) for r in ask([(*x, ACC, 'GetRole', '', ()) for x in k[:12]], .3))  # an alert, a dialog
+    except (OSError, EOFError, TimeoutError): return False
 def announced(s):  # Qt leaves a menu that came with the right button out of what it tells of a window. It only says that it shows it
     end = time.monotonic() + (.12 if time.time() - bell().open.get(s.h, 0) < .3 else 0)
     while True:

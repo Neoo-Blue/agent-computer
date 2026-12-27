@@ -876,6 +876,9 @@ def kin(p, first, since):  # was this process started by pc, or by something pc 
         if b in (K.GetCurrentProcessId(), first): return True
         q = b
     return False
+def opener(f):  # which program opens a file like this one here: its file, or the id of an app that came as a package. '' when Windows does not tell
+    import os; S = C.WinDLL('shlwapi'); b = C.create_unicode_buffer(800); told = lambda k: not S.AssocQueryStringW(0, k, os.path.splitext(f)[1] or '.', None, b, C.byref(W.DWORD(800))) and b.value or ''; p = told(2); i = told(21)
+    return i if '!' in i and ('\\windowsapps\\' in p.lower() or not p) else p
 class Exec(C.Structure): _fields_ = [('size', W.DWORD), ('mask', W.ULONG), ('hwnd', H), ('verb', W.LPCWSTR), ('file', W.LPCWSTR), ('params', W.LPCWSTR), ('dir', W.LPCWSTR), ('show', C.c_int), ('inst', H), ('ids', H), ('cls', W.LPCWSTR), ('key', H), ('hot', W.DWORD), ('icon', H), ('proc', H)]
 WHY = {2: 'there is no such program or file', 3: 'there is no such folder', 5: 'Windows did not allow it', 740: 'it only runs as administrator', 1155: 'no program is set for this kind of file', 1223: 'it asked for administrator rights and nobody said yes'}
 @shell

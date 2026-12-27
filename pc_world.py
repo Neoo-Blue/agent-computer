@@ -27,6 +27,7 @@ class World(Asks, Views):
     echo = 0           # when a window was read last
     rested = True      # had it nothing to do before that?
     cut = False        # was there no time to tell all that is in it?
+    eyed = {}          # window -> how many seconds it has taken to read its picture. The same for all jobs
     bar = None         # [the part of the window that was clicked, or that had the keyboard when a key was pressed; the part that has had it since; does a text cursor stand there?; was it a click?]
     def __init__(s, P, job=''):
         s.P, s.E, s.H = P, P.E, P.H; s.job = job; s.raw = {}; s.pics = {}; s.load = {}; s.naps = {}; s.seen = None; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.boxes = {}; s.cost = {}; s.born = {}; s.sought = {}; s.legible = set(); s.play = {}; s.due = {}; s.reel = None; s.read_ = {}; s.titled = {}; s.tip = None
@@ -164,7 +165,8 @@ class World(Asks, Views):
         return [t for t in out if t.box[2] > 0 and t.box[3] > 0 and (t.ref['role'] in ('menu', 'menuitem') or t.box[0] < X + W_ and t.box[1] < Y + H_ and t.box[0] + t.box[2] > X and t.box[1] + t.box[3] > Y)]
     def reveal(s, w, name):
         """Something of this name that lies out of sight, further down for example: its program brings it into sight itself. False when there is not just one, or when it cannot do that: then the wheel has to do."""
-        try: far = [n for n in s.E.find(s.raw[w.id]['hwnd'], name, secs=.6) if n.get('ref_id') and 'offscreen' in (n.get('states') or [])]; return len(far) == 1 and s.E.act(far[0]['ref_id'], 'show') == 'ok'
+        def here(a, b): a, b = a.get('bounds') or {}, b.get('bounds') or {}; return bool(a.get('width') and b.get('width')) and all(abs(a[k] + a[n] / 2 - b[k] - b[n] / 2) <= max(a[n], b[n]) / 2 for k, n in (('x', 'width'), ('y', 'height')))   # a cell and the link in it have the same name
+        try: far = [n for n in s.E.find(s.raw[w.id]['hwnd'], name, secs=.6) if n.get('ref_id') and 'offscreen' in (n.get('states') or [])]; return bool(far) and all(here(n, far[-1]) for n in far[:-1]) and s.E.act(far[-1]['ref_id'], 'show') == 'ok'
         except (s.E.Eyes, s.P.Fail, KeyError): return False
     def cursor(s, w):
         """What has the cursor in this window. None: nothing, or it is somewhere else."""
@@ -178,13 +180,18 @@ class World(Asks, Views):
     def within(a, b): return a[0] >= b[0] - 3 and a[1] >= b[1] - 3 and a[0] + a[2] <= b[0] + b[2] + 3 and a[1] + a[3] <= b[1] + b[3] + 3
     def written(s, w, told, want=None, again=False):
         """What stands in its picture and nobody has told. AGAIN: looked at a second time, enlarged differently."""
-        r = s.raw[w.id]; X, Y = w.box[:2]; out = []; names = {plain(t.name) for t in told} | {plain(t.value) for t in told}
+        r = s.raw[w.id]; X, Y = w.box[:2]; out = []; names = {plain(t.name) for t in told} | {plain(t.value) for t in told}; t0 = time.perf_counter()
         try: lines = (s.P.again_read if again else s.P.reads)(r, want)
         except s.P.Fail: return []
+        len(s.eyed) > 200 and s.eyed.clear(); s.eyed[w.id] = max(s.eyed.get(w.id, 0), time.perf_counter() - t0)   # the longest counts: of a picture that has hardly changed only the piece that is new is read
         for q in lines:
             if q.get('part') or len(q['name'].strip()) < 1 or plain(q['name']) in names: continue
             l, t, rr, b = q['box']; out.append(Thing('text', q['name'].strip()[:200], box=(int(X + l), int(Y + t), int(rr - l), int(b - t)), read=True, bits=[(v, (int(X + x), int(Y + y), int(g), int(h))) for v, x, y, g, h in q.get('bits') or ()]))
         return out
+    def eyeing(s, w): return s.eyed.get(w.id) or getattr(s.H, 'READING', .1)   # so many seconds it takes to read its picture
+    def slow(s, w):
+        """Does it take long to ask this window, and longer than to read its picture? Then its picture comes first. Windows reads one in a tenth of a second, a program of ours on Linux needs seconds for it."""
+        return bool(w) and s.cost.get(w.id, 0) > max(.3, s.eyeing(w))
     def blind(s, w, things):
         """Does the program tell so little of what it shows that one has to see it? By how much of its window is taken up by things that say what they are. A page that has nearly nothing in it draws everything itself."""
         page = max((t for t in things if t.role == 'document' and re.match(r'\w+://', t.value or '')), key=lambda t: t.box[2] * t.box[3], default=None)
@@ -385,7 +392,7 @@ class World(Asks, Views):
             has = s.E.text_of(g['ref_id'], 1.0) if g and g['pid'] == r['pid'] and g.get('ref_id') else None; left = {t: b for t, b in want.items() if has is None or not same(b, bare(has))}
             if not left: return ''
             if s.went_on == 'enter' and all(re.match(r'(https?://|www\.)\S+$', t.strip(), re.I) for t in left) and s.changed(w, was): return ''   # an address: the line shows it in another way as soon as return is pressed
-            slow = s.cost.get(w.id, 0) > .3
+            slow = s.slow(w)
             if (has is None or slow) and s.changed(w, was) and s.painted(r, left): s.legible.add(w.id); return ''   # nobody tells what stands there, and no answer will come, however long one waits: but it can be read
             if n % 3 == (2 if s.went_on else 0) and (not slow or not whole and time.perf_counter() > end - .3): whole = True; seen = [bare(x) for t in s.things(w) for x in (t.name, t.value) if x]
             left = {t: b for t, b in left.items() if not any(same(b, x) for x in seen)}

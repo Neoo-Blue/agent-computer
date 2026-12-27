@@ -455,6 +455,7 @@ def hits(ref_id, x, y, wait=.4):
         f = S.at(x, y, h); new = hasattr(S, 'gtk4') and S.gtk4(e); f = f or new and S.at(x, y, h, True)
         if not f: return None
         if climbs(f, e, 9) or climbs(e, f, 5): return True
+        if f in S.tops(h): return None  # the window itself: as long as a bubble hangs in it Chromium names that for every place of its page
         if new:  # GTK 4 tells of what lies around the whole list, and at times of another entry than the one that is there: that says nothing. Something small apart from it does, such as the note about the last move that GNOME's Files lays over its entries, as large as one of them
             a, b = (S.box(k, S.shift(h)) for k in (f, e))
             if not a or not b or a[0] <= b[0] and a[1] <= b[1] and a[0] + a[2] >= b[0] + b[2] and a[1] + a[3] >= b[1] + b[3]: return None

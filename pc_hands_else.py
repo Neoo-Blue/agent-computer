@@ -191,9 +191,10 @@ def apart(x, y):  # two presses on the same spot in quick succession are a doubl
     if left > 0 and abs(a - x) < 8 and abs(b - y) < 8: time.sleep(left)
 def clicks(which, count): return [('button', which, d, i + 1) for i in range(count) for d in (True, False)]  # the last number: the how manieth press in a row. A Mac wants to be told
 def click(h, x, y, which='left', count=1, hold=(), calm=False):  # CALM: on something that is only drawn there (a slide show, a game, a map). It looks where the pointer is only now and then, and takes a click that comes and goes in one moment for nothing
-    h = front(h); send(move(x, y)); here(h, x, y)
+    h = front(h); k = [HELD[q] for q in hold]
+    if not k and hasattr(S, 'bubble') and S.bubble(h): send(key(HELD['shift'], 0), key(HELD['shift'], 1))  # the first key goes to that bubble, whatever is clicked: better this one than the first of a text
+    send(move(x, y)); here(h, x, y)
     if not is_front(h) and not family(S.front(), h) and cls(h) != 'Progman': raise Fail('nothing was pressed: another window came to the front', 'NOT_IN_FRONT')
-    k = [HELD[q] for q in hold]
     if calm:
         if not pointer_shows(): wake_pointer(x, y)
         send(*[key(q, 0) for q in k], move(x, y)); time.sleep(.045); down = False
@@ -608,6 +609,7 @@ class Camera:  # the same as the one of pc_live.py for Windows, made of pictures
 def camera():
     if not EYE[0]: EYE[0] = Camera()
     return EYE[0]
+READING = getattr(S, 'READING', .3)  # so many seconds it takes to read the picture of a window, before it was measured
 def tongue(want): return S.tongue(want) if hasattr(S, 'tongue') else 'all'  # which reader finds this word, where there are several
 def read(g, lang='all'): return S.read(g) if lang == 'all' else S.read(g, lang)  # the text in a picture
 def region(x, y, w, h): return S.grab(x, y, w, h)  # a piece of the screen as it looks now, as BGRX
@@ -678,6 +680,7 @@ def apps(): return S.apps()  # everything the menu can start: [(name, id)]
 def meant(q): return S.meant(q)  # "calculator", "files", "browser": which program is that here? (its name, id)
 def on_path(n): return S.shutil_which(n) if hasattr(S, 'shutil_which') else shutil.which(n)  # a program by the name of its file
 def aimed(i): f, a = S.aimed(i); return f, shlex.join(a)  # the file behind an entry of the menu, and the words it is started with
+def opener(f): return S.opener(f) if hasattr(S, 'opener') else ''  # which program opens a file like this one here: its file. '' when the system does not tell
 def start(what, args=None, verb=None):  # a program, file, folder, entry of the menu or address. The number of its process when that is known
     what = str(what); what = what[16:] if what.startswith('shell:AppsFolder') else what; what = what.lstrip('\\')
     if verb == 'runas' and not hasattr(S, 'as_root'): raise Fail('here the system itself asks the person when a program needs the rights of an administrator: open it without the word admin', 'PERM_DENIED')

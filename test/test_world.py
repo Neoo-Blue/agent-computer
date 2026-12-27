@@ -51,6 +51,19 @@ at[0] = node('checkbox', 'Send', 10, 60, 20, 20, 'checked'); w.sure('space', pag
 def lens(x, y, w, h, level=0): return (bytes(w * h * 4 >> 2 * level), 0) if min(w, h) > 0 else (_ for _ in ()).throw(ValueError("box can't be empty"))
 w = world(H=N(is_front=lambda h: True, camera=lambda: N(screen=lambda x, y: N(at=(0, 0, 800, 600)), take=lens)), P=N(Fail=Fail), E=N()); sees = lambda *box: w.shot(T.Window('w-1', 'Page', 'x', box=box)); check('a window of which nothing is on the screen has no picture, and that is no error', [sees(100, 100, 1, 5), sees(-900, 0, 800, 600), sees(0, 700, 80, 60)] == [None] * 3 and sees(790, 590, 40, 40).shape == (5, 5, 3))
 
+# 10c. What is slow? A window that takes longer to tell what is in it than its picture takes to be read. Windows reads one in a tenth of a second, a program of ours on Linux needs seconds for it
+w = world(H=N(), cost={'w-1': .5}); check('where a picture is read at once a window that needs half a second is slow', w.slow(page) and not w.slow(None)); w.H = N(READING=1.5); check('where reading takes a second and a half it is not', not w.slow(page)); w.cost = {'w-1': 2.5}; check('but one that needs longer than that is', w.slow(page))
+def lazily(r, want): time.sleep(.45); return []
+w = world(P=N(Fail=Fail, reads=lazily, again_read=lazily), H=N(), cost={'w-1': .4}); had9 = w.slow(page); w.written(page, []); check('and how long it takes to read this one is measured', had9 and not w.slow(page))
+seen9 = []; doc9 = dict(pid=9, ref_id='u1', role='cell', name='A34', states=[]); w = world(P=N(Fail=Fail, same_number=lambda a, b: False, told_by=lambda *a: False, reads=lambda *a: seen9.append('read') or [], again_read=lambda *a: seen9.append('read') or []), H=N(is_front=lambda h: True, READING=1.5), E=N(focused=lambda *a: doc9, text_of=lambda *a: ''), nap=lambda s: None, changed=lambda *a: True, cost={'w-1': .4}, things=lambda w: seen9.append('asked') or [T.Thing('cell', 'A33', 'Rent')])
+check('typed into a table that the cursor has left: it is asked, and its picture not read', w.typed(page, ['Rent'], None) == '' and seen9 == ['asked'], seen9)
+
+# 10d. The cell of a table and the link in it have the same name and lie in the same place: that is one thing, and its program can bring it into sight. Two pictures were read instead, three seconds each time
+def far_(*its): return [dict(ref_id=f'r{i}', role=r, name='Details 80', states=['offscreen'] if off else [], bounds=dict(zip(('x', 'y', 'width', 'height'), b))) for i, (r, off, b) in enumerate(its)]
+def shown_(*its): act = []; w = world(P=N(Fail=Fail), E=N(Eyes=Fail, find=lambda *a, **k: far_(*its), act=lambda ref, what: act.append(ref) or 'ok')); return w.reveal(page, 'Details 80'), act
+cell_, link_ = ('cell', 1, (300, 2400, 180, 24)), ('link', 1, (302, 2403, 76, 18)); r = shown_(cell_, link_), shown_(link_), shown_(cell_, ('link', 1, (300, 3400, 76, 18))), shown_(('link', 0, (302, 403, 76, 18)), link_), shown_()
+check('what lies out of sight under the same name in the same place is one thing: the innermost is brought into sight. In two places nobody knows which', r == ((True, ['r1']), (True, ['r0']), (False, []), (True, ['r1']), (False, [])), str(r))
+
 # 11. A quick program brings the whole job down when another window comes to the front or the camera is off, and number() reads 0 for "Score 125"
 did.clear()
 import time, numpy as np; H = N(U=N(IsWindowEnabled=lambda h: not did), front=lambda h: None, listen=lambda: None, camera=lambda: None, is_front=lambda h: True, DOWN={}, EYE=[None, 9, 0, False], frame=lambda h: (0, 0, 800, 600)); w = world(P=N(Fail=Fail), H=H, E=N(Eyes=Fail), person=lambda: None, due={}, reel=N(saw=lambda *a: None), read_={}, shot=lambda w, n: np.zeros((300, 400, 3), np.uint8))
