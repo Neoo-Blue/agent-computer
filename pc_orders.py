@@ -298,7 +298,7 @@ scroll down              also up, left, right, scroll down 5, in one part of the
 drag 100,200 -> 300,250  also from "name" -> "name", and through more points: a line drawn by hand
 wait                     until what stands behind => is there. wait 60 when it may take a minute without a sign
 look                     you get a picture of the window. look "name" or look 300,200: that place enlarged
-read                     you get the whole text of the document or page, also what is out of sight. read "field": of that field. read more: the next part
+read                     you get the whole text of the document or page, also what is out of sight. read "field": of that field. read more: the next part. The text of a document that has just come up is told to you by itself. Never page through one to read it
 ask "question"           only when the person has to decide something the job leaves open. They answer yes or no, or one of these, five at most: ask "question" "the red one" "the blue one"
 done "answer"            the job is finished. The answer is for the person, in the language of the job: what they wanted to know, else one short sentence
 stop "answer"            it cannot be finished, or the person has said no or not answered: what is ready, and what is missing. Never ask twice. When only something else could be done than what was ordered, stop and say so: that is no question
