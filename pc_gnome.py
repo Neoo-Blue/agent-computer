@@ -63,9 +63,9 @@ class Desk {
         }
         return true;
     }
-    TextAsync([s], call) {  // answered when it has gone out: the desktop hands it to the program a moment later, and up to GNOME 45 the next key would be there before it
-        const m = Main.inputMethod, yes = !!(m && m.currentFocus), say = () => { call.return_value(new GLib.Variant('(b)', [yes])); return false; };
-        if (yes) { m.commit(s); GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 20, say); } else say();
+    TextAsync([s], call) {  // a moment before it for the keys that are still on their way, and one after it: the desktop hands a text to the program only then, and up to GNOME 44 the next key would be there first
+        const m = Main.inputMethod, say = yes => call.return_value(new GLib.Variant('(b)', [yes])), soon = f => GLib.timeout_add(GLib.PRIORITY_DEFAULT_IDLE, 20, () => { f(); return false; });
+        if (m && m.currentFocus) soon(() => { const yes = !!m.currentFocus; if (yes) m.commit(s); soon(() => say(yes)); }); else say(false);
     }
     Kept(code, mods) { return global.display.get_keybinding_action(code, mods); }
     ShotAsync([h, box, path], call) { this.shot(h, box, path).then(r => call.return_value(new GLib.Variant('(s)', [JSON.stringify(r)]))).catch(e => call.return_dbus_error('org.agentcomputer.Desk.No', `${e}`)); }
@@ -265,15 +265,17 @@ MODS = (('shift', 1), ('ctrl', 4), ('alt', 8), ('win', 64))
 def held(): m = now(True)['mods']; return {S.code(n) for n, b in MODS if m & b}
 def capsed(): return bool(now()['caps'])
 def grabbed(v, held_): return ask('Kept', 'uu', v, sum(b for n, b in MODS if S.code(n) in held_)) > 0
-def write(text, gap, look, taken):  # signs that are on no key are handed over as an input method does it, and where a program takes none of that, pasted
-    S.learn(); n = 0
-    for known, part in itertools.groupby(text, lambda ch: S.layout(ch) is not None):
-        part = ''.join(part); look(n)
-        if known: BY_KEYS(part, gap, lambda i, n=n: look(n + i), taken)
-        elif taken() or not ask('Text', 's', part):
-            if (was := S.kept()) is None: raise OSError(f'{n} signs were typed, the next ones lie on no key. They could only be pasted, and what the person has on the clipboard cannot be kept meanwhile')
-            S.lay({**S.as_text(part), **S.SECRETLY}); c, v = S.code('ctrl'), S.layout('v', True)[0]; send([('key', c, 1), ('key', v, 1), ('key', v, 0), ('key', c, 0)]); taken(); time.sleep(.15); S.lay(was) if was else S.clear()
-        n += len(part)
+def write(text, gap, look, taken):  # signs that are on no key are handed over as an input method does it, and where a program takes none of that, pasted. What stands with them in the line goes the same way: keys and such texts can overtake each other
+    S.learn(); n = 0; mixed = not gap and any(S.layout(ch) is None for ch in text)
+    for known, part in itertools.groupby(text, lambda ch: ch < ' ' if mixed else S.layout(ch) is not None):
+        part = ''.join(part)
+        for piece in [part] if known else [part[i:i + 300] for i in range(0, len(part), 300)]:  # a program that is sent more than 4 kB at once loses its desktop
+            look(n)
+            if known: BY_KEYS(piece, gap, lambda i, n=n: look(n + i), taken)
+            elif taken() or not ask('Text', 's', piece):
+                if (was := S.kept()) is None: raise OSError(f'{n} signs were typed, the next ones lie on no key. They could only be pasted, and what the person has on the clipboard cannot be kept meanwhile')
+                S.lay({**S.as_text(piece), **S.SECRETLY}); c, v = S.code('ctrl'), S.layout('v', True)[0]; send([('key', c, 1), ('key', v, 1), ('key', v, 0), ('key', c, 0)]); taken(); time.sleep(.15); S.lay(was) if was else S.clear()
+            n += len(piece)
 def method():  # an input method that would turn letters into signs: the first plain keyboard in the person's list takes its place
     r = now(); used = r['used']; plain = next((k for k in r['keys'] if k[0] == 'xkb'), None)
     if not used or used[0] == 'xkb' or not plain: return None
