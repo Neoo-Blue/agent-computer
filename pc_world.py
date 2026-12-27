@@ -567,8 +567,15 @@ class World(Asks):
         down = {p for k in ks for p in k.split('+')}; return 'alt and win are not held together with other keys, for that closes or leaves a window: key does shortcuts' if len(down) > 1 and down & {'alt', 'win', 'windows', 'super'} else ''
     @failed
     def drag(s, spots):
-        r = s.raw[s.home]; w = s.home_(); s.bar = None; h = s.H.front(r['hwnd']); at = [s.place(w, x.box) if x.role == 'place' else s.mid(x) for x in spots]
-        if any(x.role != 'place' for x in spots): return s.H.carry(h, at[0], h, at[-1])
+        r = s.raw[s.home]; w = s.home_(); s.bar = None; h = s.H.front(r['hwnd']); rows = [x for x in spots if x.ref and x.ref.get('ref_id') and x.ref['role'] in (*s.P.ROWS, 'cell')] if os.name != 'nt' else []
+        for left in (2, 1, 0):   # a list that has moved since it was read, or moves just now, takes its elements again for other files: what is carried is what was meant, from where it lies by now to where the other one lies by now
+            for x in rows: b = x.ref.get('bounds'); x.ref = s.P.itself(r, x.ref); n = x.ref.get('bounds'); x.box = (x.box[0] + int(n['x'] - b['x']), x.box[1] + int(n['y'] - b['y']), *x.box[2:]) if b and n else x.box
+            at = [s.place(w, x.box) if x.role == 'place' else s.mid(x) for x in spots]
+            if all(x.role == 'place' for x in spots): break
+            try: return s.H.carry(h, at[0], h, at[-1], **({'sure': lambda: s.P.lies_still(spots[0].ref)} if spots[0] in rows else {}))
+            except s.P.Fail as e:
+                if getattr(e, 'code', '') != 'MOVED' or not left: raise
+                time.sleep(.3)
         if len(at) == 2: return s.H.pull(h, *at)
         s.H.drag(h, at, steps=max(2, 40 // len(at)))
     @failed
