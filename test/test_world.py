@@ -47,6 +47,10 @@ w.yes = None; at[0] = node('listitem', 'a.jpg', 10, 60, 200, 24); w.sure('delete
 w.refused(O.read('set "Send me news" off'), T.Thing('box', 'Send me news', on=True), [], page, list); check('to take a tick away sends nothing', did == [], did)
 at[0] = node('checkbox', 'Send', 10, 60, 20, 20, 'checked'); w.sure('space', page, list); check('nor does the key that takes it away', did == [], did)
 
+# 10b. A window of which nothing is to be seen, the picture of a program that is just starting, ends the order with an error that no one understands
+def lens(x, y, w, h, level=0): return (bytes(w * h * 4 >> 2 * level), 0) if min(w, h) > 0 else (_ for _ in ()).throw(ValueError("box can't be empty"))
+w = world(H=N(is_front=lambda h: True, camera=lambda: N(screen=lambda x, y: N(at=(0, 0, 800, 600)), take=lens)), P=N(Fail=Fail), E=N()); sees = lambda *box: w.shot(T.Window('w-1', 'Page', 'x', box=box)); check('a window of which nothing is on the screen has no picture, and that is no error', [sees(100, 100, 1, 5), sees(-900, 0, 800, 600), sees(0, 700, 80, 60)] == [None] * 3 and sees(790, 590, 40, 40).shape == (5, 5, 3))
+
 # 11. A quick program brings the whole job down when another window comes to the front or the camera is off, and number() reads 0 for "Score 125"
 did.clear()
 import time, numpy as np; H = N(U=N(IsWindowEnabled=lambda h: not did), front=lambda h: None, listen=lambda: None, camera=lambda: None, is_front=lambda h: True, DOWN={}, EYE=[None, 9, 0, False], frame=lambda h: (0, 0, 800, 600)); w = world(P=N(Fail=Fail), H=H, E=N(Eyes=Fail), person=lambda: None, due={}, reel=N(saw=lambda *a: None), read_={}, shot=lambda w, n: np.zeros((300, 400, 3), np.uint8))

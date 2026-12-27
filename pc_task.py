@@ -15,6 +15,7 @@ LEAST = 1.0      # so long nothing at all may happen after an order before it co
 MOST = 45.0      # and so long it may take at the very most while its program is still at work
 STILL = 8.0      # in front of a screen on which nothing happens nobody waits longer than that, whatever the model has written: it is told so, and may wait on
 STUCK = 6        # so often in a row a step may go wrong before the job is given up
+ALONE = 'Nobody answers questions in this job. What it leaves open you decide yourself, as the person would most likely want it, and at the end you say what you have decided.'
 SHOWN = 220      # so many things of a window the model is told at once
 PIECE = 12000    # and so many signs of a long text
 AT_ONCE = 6000   # of one that it has not seen yet it is told so many without asking
@@ -724,7 +725,7 @@ class Task:
         text, pic = s.news(head) if screen else (head + (f'\nIn front: "{flat(s.front.title)}"' if s.front else ''), None); s.tell(text + ('\nON HOLD: ' + '\n'.join(o.line for o in s.held[:30]) if s.held else ''), pic); s.asked = s.asked if screen else (*s.asked[:3], None)
     def begin(s):
         s.glance(); s.old = {w.id for w in s.windows}; s.had = {p: s.w.file(p) for p in FILES.findall(s.job)}; first = s.w.named(s.job); known = s.ways.known(s.job, [s.w.place_of(s.front)] if s.front and not first else []) if s.ways else ''
-        s.front, s.things = (s.front, []) if first else s.w.start(s.windows); s.home = s.front; s.number(s.things, s.front) if s.front else None; head = '\n'.join(x for x in (f'JOB: {s.job}', known, f'(Being opened at this moment: "{first}"' + (', in the usual browser, whichever that is. You need not open it, nor wait for it: what you write is carried out when it is there.)' if '://' in first else '. You need not open it.)') if first else '', 'SCREEN', s.screen()) if x)
+        s.front, s.things = (s.front, []) if first else s.w.start(s.windows); s.home = s.front; s.number(s.things, s.front) if s.front else None; head = '\n'.join(x for x in (f'JOB: {s.job}', f'({ALONE})' if s.w.unasked() else '', known, f'(Being opened at this moment: "{first}"' + (', in the usual browser, whichever that is. You need not open it, nor wait for it: what you write is carried out when it is there.)' if '://' in first else '. You need not open it.)') if first else '', 'SCREEN', s.screen()) if x)
         blind = s.front and not first and s.w.blind(s.front, s.things); s.tell(head, s.w.picture(s.front) if blind else None)
         if first:   # what the job calls by its name is opened while the model still thinks
             a = Act(f'open "{first}"', s.w.now(), s.w.now()); s.acts.append(a); s.loose = list(s.old)
@@ -821,13 +822,14 @@ class Task:
     def rounds(s):
         while True:
             if s.w.now() - s.t0 > s.limit: raise Stop(f'not done after {s.limit:.0f} s')
-            s.doing = None; o = s.doing = s.next(); s.idle = s.idle + 1 if o is None or o.do == 'look' else 0
+            s.doing = None; o = s.doing = s.next(); alone = o is not None and o.do == 'ask' and s.w.unasked(); s.idle = s.idle + 1 if o is None or o.do == 'look' or alone else 0
             if s.idle > STUCK: raise Stop('the model has no more orders, and the job is not done')
             if not (o and o.do in ('wait', 'open')) and s.paged() and s.acts[-1] is not s.reached: s.arrived()
             if o is None: s.talk('Went as you wrote.' + (f' This came of {s.unsure}' if s.unsure else '')); s.unsure = ''; continue
             if o.when and not s.so(o.when): s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}   (left out)'); s.went.append(f'(Left out, for that was not so: {s.shown(o)})'); s.idle = 0; continue
             if o.do == 'look' and not o.on: s.hold(); s.see_it = True; s.talk('Here it is.'); continue
             if o.do == 'stop': raise Stop(o.text)
+            if alone: s.hold(); s.talk(ALONE); continue
             if o.do == 'ask':
                 said = s.w.ask(o.text, o.keys); s.hold()
                 if said is None: raise Stop(f'It needs an answer that nobody has given: {o.text}')

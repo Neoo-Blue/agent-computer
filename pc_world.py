@@ -207,6 +207,7 @@ class World(Asks, Views):
         if cam and (s.H.is_front(r['hwnd']) or s.E.clear(r['hwnd'], True)):
             try:
                 X, Y, B, H = cam.screen(x + b // 2, y + h // 2).at; l, t, rr, q = max(x, X), max(y, Y), min(x + b, X + B), min(y + h, Y + H); b_, h_ = (rr - l) // k * k, (q - t) // k * k
+                if b_ < k or h_ < k: return None   # nothing of it is on the screen, or no more than a line: a program that is just starting
                 raw, _ = cam.take(l, t, b_, h_, level=level); return np.frombuffer(raw, np.uint8).reshape(h_ >> level, b_ >> level, 4)[:, :, :3]
             except OSError: s.H.EYE[2] = time.monotonic() + 20
         try: im = s.P.look(r); return np.asarray(im.resize((max(1, im.width // k), max(1, im.height // k))).convert('RGB'))[:, :, ::-1]
@@ -406,6 +407,7 @@ class World(Asks, Views):
             return len(ws) > 2 and sum(len(w) for w in ws if w in have) >= .75 * sum(map(len, ws))
         try: return all(any(stands(t, read(r, t)) for read in (s.P.reads, s.P.again_read)) for t in texts)   # what a first look does not find is looked for once more, enlarged differently: a small word in a table
         except s.P.Fail: return False
+    def unasked(s): return s.P.YOLO.exists()   # the person wants to be asked nothing
     def ask(s, question, choices=()):
         """What only the person can decide. None: nobody has answered."""
         t = time.perf_counter(); a = s.P.ask(question, *(choices or ('Yes',))); s.asked += time.perf_counter() - t
