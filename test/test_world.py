@@ -196,7 +196,7 @@ check('and every address of the job is opened in it', did == [['https://a.exampl
 
 # fill for a list, as a person says it as well: nothing can be typed there, and three seconds went by until that was clear
 for bar9, want in ((True, 'typed'), (False, 'picked')):
-    w = world(P=N(Fail=Fail, a_terminal=lambda r: False, fill_=lambda *a: did.append('typed')), E=N(Eyes=Fail, inside=lambda r: []), H=N(front=lambda h: h, move=lambda *a: a, send=lambda *a: None, beam=lambda: bar9)); w.pick = lambda x, text: did.append('picked'); w.mid = lambda x: (5, 5); did.clear()
+    w = world(P=N(Fail=Fail, a_terminal=lambda r: False, fill_=lambda *a: did.append('typed')), E=N(Eyes=Fail, inside=lambda r: []), H=N(front=lambda h: h, go=lambda *a: None, beam=lambda: bar9)); w.pick = lambda x, text: did.append('picked'); w.mid = lambda x: (5, 5); did.clear()
     w.fill(T.Thing('list', 'Day', 'Choose', box=(0, 0, 80, 20), ref=dict(role='combobox', ref_id=1, name='Day')), 'Friday'); check(f'fill for {"a line with proposals writes into it" if bar9 else "a list chooses from it"}', did == [want], did)
 
 import pc_asks; both9 = {n for n in vars(W.World) if callable(getattr(W.World, n)) and not n.startswith('__')} & {n for n in vars(pc_asks.Asks) if not n.startswith('__')}; check('nothing in the screen hides one of the questions', not both9, both9)

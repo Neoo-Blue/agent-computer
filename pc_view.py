@@ -183,7 +183,7 @@ class Views:
         if s.eye and s.view_ and s.view_.key == (w.id, tuple(w.box)) and s.view_.k: s.follow(w, s.view_, eyes)   # every picture, whatever the program does with it
         def turn(right, down=0):
             v = s.sight(w); s.hits += 1; known = s.measured(v); once = v.round or 2 * math.pi * v.far * v.wide * abs(v.k[0]) if known else 4500   # roughly, away from the wall
-            v.turn(right / 360 * once, down / 360 * once * (math.copysign(1, v.k[1]) if known else 1))
+            v.swing(right / 360 * once, down / 360 * once * (math.copysign(1, v.k[1]) if known else 1))
         def aim(x, y):
             v = s.sight(w); s.hits += 1
             if not v.k: s.measured(v); return 999.0   # this picture is an old one by now

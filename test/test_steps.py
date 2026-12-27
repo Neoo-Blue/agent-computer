@@ -191,6 +191,8 @@ class H:
     def parts(l): return []
     def end(p): PC.did.append(f'end {H.who(p)[0]}'); PC.alive[p] = 0; [setattr(w, 'open', False) for w in PC.windows if w.pid == p]; return True
     def send(*a): pass
+    def go(*a): pass
+    def follow(*a): pass
     def key(*a): return 0
     def start(what, args=None, verb=None): PC.did.append(f'start {pathlib.PureWindowsPath(what).name}'); again = AGAIN.pop(0) if AGAIN else None; again and (PC.windows.insert(0, again), PC.alive.__setitem__(again.pid, 1), setattr(PC, 'front', again)); return again.pid if again else 0
     def above(h): return False
@@ -744,7 +746,7 @@ from PIL import Image as Image_; f_ = pathlib.Path(tempfile.mkdtemp()) / 'plan.p
 code, said = once(['look', str(f_.with_name('none.png'))], sees=''); check('and one that is not there is told', (code != 0, 'there is no file' in said), (True, True)); shutil.rmtree(f_.parent)
 code, said = once(['py'], 'show(__import__("PIL.Image", fromlist=["Image"]).new("RGB", (300, 200), "red"), "mine")\nprint("seven")'); im = opened_(said); check('a small program answers with a picture of its own', (code, im is not None and im.getpixel((30, 30))[0] > 200), (0, True))
 code, said = once(['py'], 'print("no picture")', '1'); check('and with words when it shows none', (code, said.strip()), (0, 'no picture'))
-reset(big); code, said = once(['py'], 'n = 0\nfor t in every(50, .3): n += 1\nhold("draw", "w+shift", .01); turn("draw", 40, -3); print(n)'); check('a small program in real time: so many rounds in a second, keys that stay down, a mouse that turns, and everything let go at the end', (code, 12 <= int(said) <= 17, PC.did), (0, True, ['w+shift down in Plan', 'let go', 'turn 40,-3', 'let go']))
+reset(big); code, said = once(['py'], 'n = 0\nfor t in every(50, .3): n += 1\nhold("draw", "w+shift", .01); turn("draw", 30, -3); print(n)'); check('a small program in real time: so many rounds in a second, keys that stay down, a mouse that turns, and everything let go at the end', (code, 12 <= int(said) <= 17, PC.did), (0, True, ['w+shift down in Plan', 'let go', 'turn 30,-3', 'let go']))
 hits.clear(); click_ = H.click; H.click = lambda h, x, y, *a: hits.append((x, y)); reset(big); code, said = once(['py'], 'click("draw", (30, 40)); click("draw", 50, 60); click("draw", "70,80")', ''); H.click = click_
 check('in a small program a point may be written in any way, and counts in points of the window', (code, hits), (0, [(30, 40), (50, 60), (70, 80)]))
 reset(big); once(['py'], 'def twice(n):\n    return n * 2\nseven = 7', ''); code, said = once(['py'], 'print(twice(seven), type(seven).__name__)', ''); check('a small program knows what the one before it has defined, and type() is still type()', (code, said.strip()), (0, '14 int'))

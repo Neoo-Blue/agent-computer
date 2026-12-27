@@ -312,6 +312,8 @@ A race begins with one line: `steer("Racer", road(), gas="up", brake="down")`. W
 
 **You see where it works.** A drawn pointer shows it. When several parts of a job go on at the same time, each has its own colour.
 
+**It moves like a hand.** On Windows the mouse goes to its place in a slight bow, quick at first and slower where it arrives, in an eighth of a second at most. In a game that waits for nobody it takes a fortieth, and is still not a straight line. Only to an entry of a menu that hangs open it goes at once, for on a way there another one would open. A line that is to be drawn is drawn as it was asked for.
+
 **It measures instead of guessing.** How long to wait and whether a click was taken is measured in the window itself, the same way in every program. `pc` asks the system for the buttons and fields. Only where a program tells nothing are its words read from the picture, and a field is found by the words beside it.
 
 **It finds what is hidden.** Once a program is known, `click "Page Number"` goes there by itself, wherever that command is. Menus that show up only later are learned when they appear. A few programs get more: nine programs and one website come with advice for the agent ([pc_tips.py](../pc_tips.py)), twelve programs with a list of shortcuts.

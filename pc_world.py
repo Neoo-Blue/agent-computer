@@ -433,7 +433,7 @@ class World(Asks, Views):
         if x.ref is None: s.click(x, 'click'); s.H.settle(.03, .4); s.H.press(r['hwnd'], 'ctrl+a'); return s.type([('text', text)])   # which looks at what has the cursor there: it may be a password
         n = x.ref
         if n['role'] == 'combobox' and n.get('ref_id') and not (line := next((c for c in s.E.inside(n['ref_id']) if c['role'] == 'textfield' and 'readonly' not in c['states']), None)):   # a list, or a line with proposals? Above a line to write in the pointer is the upright bar
-            s.H.front(r['hwnd']); s.H.send(s.H.move(*s.mid(x))); end = time.perf_counter() + .25
+            s.H.front(r['hwnd']); s.H.go(r['hwnd'], *s.mid(x)); end = time.perf_counter() + .25
             while not s.H.beam() and time.perf_counter() < end: time.sleep(.01)
             if not s.H.beam(): return s.pick(x, text)
         elif n['role'] == 'combobox' and n.get('ref_id'): n = line   # the line inside it: what is set in the box around it is shown there, and its program never hears of it
@@ -528,7 +528,7 @@ class World(Asks, Views):
         r = s.raw[s.home]; w = s.home_(); s.bar = None; h = s.H.front(r['hwnd']); at = [s.place(w, x.box) if x.role == 'place' else s.mid(x) for x in spots]
         if any(x.role != 'place' for x in spots): return s.H.carry(h, at[0], h, at[-1])
         if len(at) == 2: return s.H.pull(h, *at)
-        s.H.drag(h, at, steps=max(2, 40 // len(at)))
+        s.H.go(h, *at[0]); s.H.drag(h, at, steps=max(2, 40 // len(at)))
     @failed
     def open(s, what):
         if os.path.isfile(os.path.expandvars(os.path.expanduser(what))): s.may_run(what)
@@ -605,7 +605,7 @@ class World(Asks, Views):
                 if s.key(other) in s.H.DOWN: free(other)
                 if abs(off) > near: s.key(go) in s.H.DOWN or hold(go)
                 elif s.key(go) in s.H.DOWN: free(go)
-            def to(x, y): X, Y = s.place(w, (x, y)); s.H.send(s.H.move(X, Y)); s.hits += 1
+            def to(x, y): s.H.follow(*s.place(w, (x, y))); s.hits += 1
             def click(x, y, button='left'):   # what stands there is read again only when that place looks different
                 s.hits += 1; X, Y = s.place(w, (x, y)); l, t, q, b = eyes.cut((x - 70, y - 16, x + 70, y + 16)); look = eyes.now[t:b, l:q].tobytes(); at = int(x) // 8, int(y) // 8
                 if calm.get(at) != look:

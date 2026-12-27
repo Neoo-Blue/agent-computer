@@ -163,6 +163,11 @@ def turned(a, b, fs=(.38, .5, .62, .8)):
         if c[j] > best[0]: z = .5 * (c[j - 1] - c[j + 1]) / (c[j - 1] - 2 * c[j] + c[j + 1] - 1e-9) if 0 < j < len(S) - 1 and min(c[j - 1], c[j + 1]) > -.5 else 0.0; best = float(c[j]), float(S[j] + max(-.5, min(.5, z))), g  # and between two points
     return best[1] * k, max(0.0, best[0]), best[2], each
 
+def arc(dx, dy, most=187):
+    """A turn of the view as a wrist makes it, in pieces that follow one another: never quite straight, but a little further up in the middle, by a twentieth, and never much. Together they are exactly as much."""
+    d = math.hypot(dx, dy); n = 1 if d < 40 else max(2 if d < 120 else 3, math.ceil(d / most)); up = math.copysign(4 * min(.05, 150 / max(d, 1)), dx + .5); at = [(round(dx * e + dy * up * e * (1 - e)), round(dy * e - dx * up * e * (1 - e))) for e in (i / n for i in range(n + 1))]
+    return [(x - a, y - b) for (a, b), (x, y) in zip(at, at[1:])]
+
 class View:
     """A view that goes round with the mouse. LOOK(after, secs): the newest picture of what lies round its middle, with .at, the moment it came to the screen. TURN(dx, dy) moves the mouse on by so many points: [(when, dx, dy)] of each piece. WIDE: how wide the whole view is.
     How far one point of the mouse turns it, how long that takes to show, and which way is up: all of it is measured on the view itself, with a small turn and back again. So it fits every program and every setting of the mouse."""
@@ -170,7 +175,8 @@ class View:
     def __init__(s, look, turn, wide): s.look, s.turn_, s.wide = look, turn, wide; s.k = s.delay = s.round = s.far = s.votes = None; s.sure = True; s.sent = collections.deque([(0.0, 0, 0)], maxlen=400); s.took = []; s.path = collections.deque(maxlen=60); s.before = None; s.doubt = s.off = 0.0; s.used = 0.0  # USED: when it was used last. SENT: (when, how far to the right and down all turns so far have gone together)
     def went(s, pieces):
         for t, dx, dy in pieces: _, x, y = s.sent[-1]; s.sent.append((t, x + dx, y + dy))
-    def turn(s, dx, dy=0): t = s.turn_(int(round(dx)), int(round(dy))); s.went(t); return t[0][0]
+    def turn(s, dx, dy=0): t = s.turn_(int(round(dx)), int(round(dy))); s.went(t); return t[0][0]  # straight, for whoever measures what comes of it
+    def swing(s, dx, dy=0): return [s.turn(*p) for p in arc(round(dx), round(dy))][0]  # as a hand does it
     def newest(s, after=None):
         end = time.perf_counter() + 1.5
         while (p := s.look(after, .05)) is None:
@@ -265,7 +271,7 @@ class View:
         if not s.k: s.measure()
         s.used = time.perf_counter(); at = p.at; f = s.wide * (s.far or .5) if not s.round else abs(s.round / 2 / math.pi / s.k[0]); a = math.atan(x / f); x, y = a * f * s.k[0], math.atan(y * math.cos(a) / f) * f * s.k[1]; z = s.shown(at, p)
         go = s.goes(at, x + z[1], y + z[2]); late = time.perf_counter() - at + s.lag; want = [q + z[i] + g * late - s.sent[-1][i] for i, q, g in zip((1, 2), (x, y), go)]; s.off = math.hypot(want[0] / s.k[0], want[1] / s.k[1] if s.k[1] else 0)
-        if abs(want[0]) >= 1 or abs(want[1]) >= 1: s.turn(*want)
+        if abs(want[0]) >= 1 or abs(want[1]) >= 1: s.swing(*want)
         return s.off
     def goes(s, at, x, y):  # how fast the thing itself moves, in points of the mouse a second: by the time a turn has arrived it is somewhere else. Another thing than the last time begins from the beginning
         if s.path and at <= s.path[-1][0]: s.path.pop()
