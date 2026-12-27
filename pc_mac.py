@@ -336,6 +336,9 @@ def shut(h):
     if b: return do(b, 'AXPress')
     if e and (s := win(h)) and s.kind in ('dialog', 'tool'): bring(h); k = code('escape'); send([('key', k, 1), ('key', k, 0)])  # one without a button for it, as the sheet that asks for a folder
     return bool(e)
+def core(h):  # the inside of a window, without its title: that reaches as far below the middle of the close button as it begins above it
+    if not (s := win(h)): return None
+    b = (e := same_window(h, s.pid)) and got(e, 'AXCloseButton'); v = b and several(b, ('AXPosition', 'AXSize')); n = round(2 * (v[0][1] + v[1][1] / 2 - s.y)) if v and v[0] and v[1] else 0; n = n if 0 < n < 80 else 0; return s.x, s.y + n, s.w, s.t - n
 def bare(on=True): AX.CoreDockSendNotification(PTR(cs('com.apple.showdesktop.awake')), 0)  # everything out of the way of the desktop, or back again
 SIZES = os.path.join(tempfile.gettempdir(), f'pc-sizes-{os.getuid()}.json')  # how large a window was before it became as large as the screen. The next call of pc is another process
 def sizes(new=None):
@@ -442,6 +445,7 @@ HOLD = threading.Lock(); PRESSED = {}; BUTTONS = {}; AT = [0.0, 0, 0]  # modifie
 FLAG = {55: 0x100008, 54: 0x100010, 56: 0x20002, 60: 0x20004, 58: 0x80020, 61: 0x80040, 59: 0x40001, 62: 0x42000, 63: 0x800000}  # a Mac wants to be told with every key which others are held
 BUTTON = {'left': (0, 1, 2, 6), 'right': (1, 3, 4, 7), 'middle': (2, 25, 26, 27)}
 def pointer(): e = CG.CGEventCreate(None); p = CG.CGEventGetLocation(e); CF.CFRelease(e); return int(p.x), int(p.y)
+def cornered(x, y): return False
 def where_(): return (AT[1], AT[2]) if time.monotonic() - AT[0] < .1 else pointer()
 def post(e, extra=0): CG.CGEventSetFlags(e, functools.reduce(int.__or__, PRESSED.values(), 0x100 | extra)); CG.CGEventPost(0, e); CF.CFRelease(e)
 def moved(x, y, dx=0, dy=0): b = next(iter(BUTTONS), None); e = CG.CGEventCreateMouseEvent(SOURCE, BUTTON[b][3] if b else 5, Point(x, y), BUTTON[b][0] if b else 0); (dx or dy) and (CG.CGEventSetIntegerValueField(e, 4, dx), CG.CGEventSetIntegerValueField(e, 5, dy)); AT[:] = time.monotonic(), x, y; post(e)

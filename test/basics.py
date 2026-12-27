@@ -58,12 +58,15 @@ def mouse():
     r = pc('click', A, 'Press me'); check('a click', last('Left1'), r); r = pc('right', A, 'Press me'); check('the right button', last('Right1'), r); pc('key', A, 'escape'); r = pc('click', A, 'Press me', 'middle'); check('the middle button', last('Middle1'), r); r = pc('double', A, 'Press me'); check('a double click', last('Left2'), r)
     r = pc('hover', A, 'Press me', 3); check('resting on something brings up its explanation', 'counts how often' in r, r); r = pc('scroll', A, 'down', 3, 'Far field'); check('scrolling down', is_('sy', lambda v: v > 60), (r, state())); r = pc('scroll', A, 'up', 3, 'Far field'); check('and up again', is_('sy', 0), (r, state()))
     r = pc('click', A, 'Far away'); check('a button far outside of what can be seen', last('far'), r)
-    r = pc('py', text=f'''w = [v for v in see() if v["title"] == "{A}"][0]; c = [n for n in see("{A}") if n["name"] == "Canvas"][0]["bounds"]; x, y = c["x"] - w["bounds"]["x"], c["y"] - w["bounds"]["y"]
-drag("{A}", (x + 20, y + 20), (x + 200, y + 120)); drag("{A}", (x + 30, y + 30), (x + 60, y + 90), (x + 120, y + 40), (x + 160, y + 100)); scroll("{A}", "up", 2, "Canvas")''')
+    lines_ = f'''w = [v for v in see() if v["title"] == "{A}"][0]; c = [n for n in see("{A}") if n["name"] == "Canvas"][0]["bounds"]; x, y = c["x"] - w["bounds"]["x"], c["y"] - w["bounds"]["y"]
+drag("{A}", (x + 20, y + 20), (x + 200, y + 120)); drag("{A}", (x + 30, y + 30), (x + 60, y + 90), (x + 120, y + 40), (x + 160, y + 100))'''; r = pc('py', text=lines_ + f'; scroll("{A}", "up", 2, "Canvas")')
     check('a frame drawn from corner to corner', last('line'), r); check('the wheel over a drawing', last('wheel 240') or last('wheel 120'), (r, state()['log'][-5:]))
-    if WIN:  # from the end of the first line to the beginning of the second, as the window under it has seen it
-        def bent(v): p = [tuple(map(int, q.split(','))) for q in v.split()]; (a, b), (c, d) = p[0], p[-1]; return len(p) > 3 and max(abs((x - a) * (d - b) - (y - b) * (c - a)) for x, y in p) > 3 * math.dist(p[0], p[-1])
-        check('the hand comes along in a bow, not in a straight line', is_('came', bent), state()['came'])
+    # From the end of the first line to the beginning of the second, as the window under it has seen it. Outside of Windows it is told only once in a picture where the pointer is, and a slow computer makes few of them: there it may take a few tries
+    def bent(v): p = [tuple(map(int, q.split(','))) for q in v.split()]; (a, b), (c, d) = p[0], p[-1]; return len(p) > (3 if WIN else 2) and max(abs((x - a) * (d - b) - (y - b) * (c - a)) for x, y in p) > 3 * math.dist(p[0], p[-1])
+    for _ in range(0 if WIN else 5):
+        if state().get('came') and bent(state()['came']): break
+        pc('py', text=lines_); time.sleep(.2)
+    check('the hand comes along in a bow, not in a straight line', is_('came', bent), state()['came'])
 def keys():
     r = pc('key', A, 'ctrl+shift+p'); check('a shortcut with two keys held', last('key P, Shift, Control') or last('key P, Control, Shift'), (r, state()['log'][-3:])); r = pc('key', A, 'f6', 'shift+f5'); check('function keys', last('key F6') and last('key F5, Shift'), r); r = pc('key', A, 'ctrl+n'); check('a shortcut of a menu', last('new'), r)
     r = do(f'type "{A}" "Zoë \u4f60\u597d \u20ac \U0001F600 \u0416" Name'); check('letters of every kind', is_('name', 'Zo\u00eb \u4f60\u597d \u20ac \U0001F600 \u0416'), (r, state()['name']))

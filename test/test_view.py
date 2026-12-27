@@ -63,17 +63,54 @@ def quarter(per, late):
     hall = Hall(per, late, [(.6, 0, 120)]); s = Seer(hall); off = []
     play(s, lambda w, at: (q := hall.spot(0, at)) and off.append(w['aim'](q[0], q[1])), 4.6); yield told(f'aim brings a place to the middle and keeps it there', abs(hall.aims() - .6) * 300 < 6 and off[-1] < 6, (hall.aims(), off[-3:]))
 for q in ((.0012, .03), (.004, .08)): fairly(quarter, *q)
+class Flat(Hall):   # the camera tells only of what has changed, as on Linux and on a Mac; and the mouse does not look up or down here, it walks
+    def pitch(s, at): return 0.0
+    def picture(s, l, t, b, h, after=None, secs=0, level=0):
+        end = time.perf_counter() + secs; k = l, t, b, h, level; seen = s.__dict__.setdefault('seen', {})
+        while True:
+            raw, at = Hall.picture(s, l, t, b, h, None, 0, level)
+            if seen.get(k, ('',))[0] != raw: seen[k] = raw, at
+            if after is None or seen[k][1] > after: return seen[k]
+            if time.perf_counter() >= end: return None, at
+            time.sleep(.004)
+def flat():
+    hall = Flat(); s = Seer(hall); t0 = time.perf_counter(); got = s.measured(s.sight(WIN)); secs = time.perf_counter() - t0
+    yield told(f'where nothing moves, and the camera tells only of what has changed, it finds out how the mouse turns the view all the same ({secs:.1f} s)', got and secs < 4 and abs(s.view_.k[0] * .0012 * 300 - 1) < .12, (secs, s.view_.k)); m = len(hall.turns); went = []
+    play(s, lambda w, at: went or (w['turn'](90), went.append(1)), 1); yield told('where the mouse does not look up or down a turn to the side goes straight', went and s.view_.k and not s.view_.k[1] and len(hall.turns) > m and not any(q[2] for q in hall.turns[m:]), hall.turns[m:][:6])
+fairly(flat)
+a, b = (rng.integers(40, 215, (40, 46), dtype=np.uint8).repeat(8, 0).repeat(8, 1)[y:y + 240, :360].copy() for y in (40, 40)); wall = rng.integers(40, 215, (40, 46), dtype=np.uint8).repeat(8, 0).repeat(8, 1); up = wall[40:280, :360].copy(), wall[62:302, :360].copy(); held = rng.integers(0, 255, (60, 60), dtype=np.uint8).repeat(3, 0).repeat(3, 1)
+for p in (a, b, *up): p[60:, 90:270] = held   # what is held in the hand stands still in every picture, and has more edges than all the rest
+check('a turn up or down is found although what is held in the hand stands still in the picture', S.V.moved(*up, True) == (0, -22), S.V.moved(*up, True)); check('and nothing is told where the rest does not go together', S.V.moved(a, b, True) == (0, 0), S.V.moved(a, b, True))
+far_ = np.random.default_rng(6).integers(40, 215, (60, 45), dtype=np.uint8).repeat(8, 0).repeat(8, 1); on = far_[100:340], np.concatenate([far_[108:228], far_[206:326]]); got = S.V.nodded(*on), S.V.nodded(*on[::-1]), S.V.nodded(far_[100:340], far_[122:362])   # a step forward: what lies above the middle goes up, what lies below it down
+check('in a game where the mouse walks it has not looked up or down', S.V.moved(*on, True)[1] and got == (0, 0, -22), (got, S.V.moved(*on, True)))
+wide = np.random.default_rng(5).integers(40, 215, (30, 100), dtype=np.uint8).repeat(8, 0).repeat(8, 1); a, b = (wide[:, np.rint((np.arctan((np.arange(360) - 179.5) / 180) + t) * 240 + 400).astype(int)].copy() for t in (0, .2))
+for p in (a, b): p[60:, 90:270] = held
+got = S.V.turned(a, b, (.5,), True); check('nor does it hide a turn to the side', abs(got[0] + 180 * math.tan(.2)) < 4 and got[1] > .5, got[:2])
+def odd(n, _):   # with two of the sizes the way back seems shorter, as before a fence: there the same two pictures say the same wrong thing every time
+    return (0 if abs(n) < 10 else n * (-.3 if n in (-24, -60) else -.5)), .9, {f: .9 - abs(f - .5) for f in S.V.View.FS}
+v = S.V.View(None, lambda *a: [(0.0, *a)], 800); v.try_, v.stirs, v.until, v.pole = odd, 9, math.inf, False
+try: v.measure_here()
+except OSError: pass
+check('a size that says something wrong is not tried again and again until it gives up', v.k and abs(v.k[0] / 2 - 1) < .1, v.k)
+seen = {8: (-18, .32), -8: (23, .33), 34: (-27, .36), -34: (34, .34), 99: (-50, .35), -99: (63, .37), 168: (-75, .35), -168: (84, .4)}   # somebody walks on meanwhile: what was once believed there
+def walks(n, _): g, c = seen.get(n, (-n / 3, .33)); return g, c, dict.fromkeys(S.V.View.FS, c)
+v.try_, v.k = walks, None
+try: v.measure_here()
+except OSError: pass
+check('what does not fit although it has hardly turned moves by itself: nothing is believed there', not v.k, v.k)
+def elected(*fits): v.votes, v.votes_ = dict(zip(v.FS, fits)), 1.0; v.elect(); return v.far
+check('where every distance fits nearly alike the usual one is taken', .38 < elected(.30, .31, .30, .31, .32, .33, .34) < .62, v.far); check('and a clear one stays what it is, however unusual', abs(elected(.2, .3, .4, .5, .7, .9, .7) - .75) < .03 and abs(elected(.9, .7, .5, .4, .3, .2, .1) - .28) < .03, v.far)
 
 # people: where they are now, although the net is slow and the view goes on turning meanwhile
 def begun(people, hands=None):
     """A hall in which the view has been measured already. PEOPLE as from now: [(how far to the right of where it looks, how much that changes in a second, height)]"""
     hall = Hall(.0015, .045, [], hands); s = Seer(hall, Net(hall)); s.measured(s.sight(WIN)); time.sleep(.1); t = time.perf_counter() - hall.t0; hall.people = [(hall.aims() + a - v * t, v, h) for a, v, h in people]; return hall, s
 def seen():
-    hall, s = begun([(.2, .25, 120)]); wrong = []; quick = []
+    hall, s = begun([(.2, .25, 120)]); wrong = []; quick = []; shown = []
     def step(w, at):
-        goal = hall.when(0, at) + .4 * math.sin(at * 2.4); w['turn'](math.degrees(max(-.05, min(.05, goal - hall.aims())))); q = w['people'](); true = hall.spot(0, at)
+        shown.append(at); goal = hall.when(0, at) + .4 * math.sin(at * 2.4); w['turn'](math.degrees(max(-.05, min(.05, goal - hall.aims())))); q = w['people'](); true = hall.spot(0, at)
         if q and true: wrong.append(abs(q[0].x - true[0])); quick.append(q[0].vx)
-    play(s, step, 3); wrong = wrong[20:]; yield told(f'people() tells where somebody is in this very picture, while the view turns ({np.median(wrong) if wrong else 999:.1f} points off)', len(wrong) > 90 and np.median(wrong) < 5 and np.percentile(wrong, 90) < 14, (len(wrong), wrong[-5:]))
+    play(s, step, 3); wrong = wrong[20:]; yield told(f'people() tells where somebody is in this very picture, while the view turns ({np.median(wrong) if wrong else 999:.1f} points off)', len(wrong) > max(40, .7 * (len(shown) - 20)) and np.median(wrong) < 5 and np.percentile(wrong, 90) < 14, (len(wrong), len(shown), wrong[-5:]))   # in most of the pictures that there were: a slow computer has fewer of them in three seconds
     yield told('as a thing like those of blobs, with its size', s.people_ and all(hasattr(s.people_[0], n) for n in ('x', 'y', 'w', 'h', 'top', 'vx')) and abs(s.people_[0].h - 120) < 20, s.people_)
 fairly(seen)
 def followed():

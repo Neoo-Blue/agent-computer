@@ -213,8 +213,8 @@ def bare(line):
 def read(line):
     """The Order in a line of the model."""
     line = bare(line)
-    if re.match(r'if\s', line, re.I): return under(line)
     if SENTENCE.match(line) and (line.split()[0].rstrip(':').lower() not in VERBS or re.match(r'(?!(on|the|an?|at|in|into|to|from)\b)[a-z]', line.split()[1])): raise Remark(f'no such order: {line[:40]}')   # Hover works but the click did not. But: Click on the red ball.
+    if re.match(r'if\s', line, re.I): return under(line)
     toks = tokens(line)
     if not toks: raise Unclear('an empty line')
     cut = next((i for i, (k, v) in enumerate(toks) if (k, v) == ('arrow', '=>')), None); left = toks if cut is None else toks[:cut]; o = Order('', line, must=[] if cut is None else musts(toks[cut + 1:])); r = Row(left)

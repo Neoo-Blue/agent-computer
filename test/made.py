@@ -112,8 +112,8 @@ class Computer:
     def blind(s, w, things): p = s.pane(w); return bool(p) and p.dumb
     def picture(s, w, part=None): return b'picture'
     def film(s, w): return b'picture'
-    def offer(s, w): return ''   # what can be done in a window that has taken the mouse
     def obeys(s, w): return ''
+    def offer(s, w): return ''   # what can be done in a window that has taken the mouse
     def written(s, w, told, want=None, again=False): return []
     def second(s, w, told, want): at = s.now() + s.reading; return lambda: s.written(w, told, want, True) if s.now() >= at else None
     def around(s, w, t): return t.box

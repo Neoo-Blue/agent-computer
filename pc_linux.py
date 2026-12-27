@@ -316,6 +316,7 @@ def by_hand(ring, needed):  # calls RING(how much) for what the person does with
 # ---- mouse and keys
 BUTTON = {'left': 1, 'middle': 2, 'right': 3}
 def pointer(): r, c, x, y, a, b, m = ID(), ID(), INT(), INT(), INT(), INT(), UINT(); X.XQueryPointer(D, ROOT, byref(r), byref(c), byref(x), byref(y), byref(a), byref(b), byref(m)); return x.value, y.value
+def cornered(x, y): return False  # a corner of the desktop that opens something when the pointer leaves it: only GNOME has one
 HOLD = threading.Lock()
 SENT = [0.0]  # when the last key or click went out
 def send(events):
