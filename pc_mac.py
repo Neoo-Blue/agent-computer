@@ -28,7 +28,7 @@ class Rect(C.Structure): _fields_ = [('x', REAL), ('y', REAL), ('w', REAL), ('h'
 class Span(C.Structure): _fields_ = [('at', LONG), ('n', LONG)]
 def sig(f, r, *a): f.restype = r; f.argtypes = a
 for f, r, *a in ((CF.CFRelease, None, PTR), (CF.CFRetain, PTR, PTR), (CF.CFHash, ULONG, PTR), (CF.CFEqual, C.c_ubyte, PTR, PTR), (CF.CFGetTypeID, ULONG, PTR), (CF.CFStringGetLength, LONG, PTR), (CF.CFStringGetCharacters, None, PTR, Span, PTR), (CF.CFStringCreateWithCharacters, PTR, PTR, PTR, LONG), (CF.CFNumberIsFloatType, C.c_ubyte, PTR), (CF.CFNumberGetValue, C.c_ubyte, PTR, LONG, PTR),
-        (CF.CFNumberCreate, PTR, PTR, LONG, PTR), (CF.CFBooleanGetValue, C.c_ubyte, PTR), (CF.CFArrayGetCount, LONG, PTR), (CF.CFArrayGetValueAtIndex, PTR, PTR, LONG), (CF.CFArrayGetValues, None, PTR, Span, PTR), (CF.CFArrayCreate, PTR, PTR, PTR, LONG, PTR), (CF.CFDictionaryGetValue, PTR, PTR, PTR), (CF.CFDictionaryGetCount, LONG, PTR), (CF.CFDictionaryGetKeysAndValues, None, PTR, PTR, PTR), (CF.CFURLGetString, PTR, PTR), (CF.CFAttributedStringGetString, PTR, PTR),
+        (CF.CFNumberCreate, PTR, PTR, LONG, PTR), (CF.CFBooleanGetValue, C.c_ubyte, PTR), (CF.CFArrayGetCount, LONG, PTR), (CF.CFArrayGetValueAtIndex, PTR, PTR, LONG), (CF.CFArrayGetValues, None, PTR, Span, PTR), (CF.CFArrayCreate, PTR, PTR, PTR, LONG, PTR), (CF.CFDictionaryGetValue, PTR, PTR, PTR), (CF.CFDictionaryGetCount, LONG, PTR), (CF.CFDictionaryGetKeysAndValues, None, PTR, PTR, PTR), (CF.CFURLGetString, PTR, PTR), (CF.CFURLCreateFilePathURL, PTR, PTR, PTR, PTR), (CF.CFURLCopyFileSystemPath, PTR, PTR, LONG), (CF.CFAttributedStringGetString, PTR, PTR),
         (CF.CFDateGetAbsoluteTime, REAL, PTR), (CF.CFDateCreate, PTR, PTR, REAL), (CF.CFDataGetLength, LONG, PTR), (CF.CFDataGetBytePtr, PTR, PTR), (CF.CFDataCreate, PTR, PTR, C.c_char_p, LONG), (CF.CFPreferencesCopyAppValue, PTR, PTR, PTR), (CF.CFPreferencesAppSynchronize, C.c_ubyte, PTR), (CF.CFMachPortCreateRunLoopSource, PTR, PTR, PTR, LONG), (CF.CFRunLoopGetCurrent, PTR), (CF.CFRunLoopAddSource, None, PTR, PTR, PTR), (CF.CFRunLoopRunInMode, INT, PTR, REAL, C.c_ubyte), (CF.CFMachPortInvalidate, None, PTR),
         (AX.AXUIElementCreateApplication, PTR, INT), (AX.AXUIElementCreateSystemWide, PTR), (AX.AXUIElementCopyAttributeValue, INT, PTR, PTR, PTR), (AX.AXUIElementCopyMultipleAttributeValues, INT, PTR, PTR, UINT, PTR), (AX.AXUIElementCopyParameterizedAttributeValue, INT, PTR, PTR, PTR, PTR), (AX.AXUIElementSetAttributeValue, INT, PTR, PTR, PTR), (AX.AXUIElementIsAttributeSettable, INT, PTR, PTR, PTR), (AX.AXUIElementCopyActionNames, INT, PTR, PTR), (AX.AXUIElementCopyAttributeNames, INT, PTR, PTR),
         (AX.AXUIElementPerformAction, INT, PTR, PTR), (AX.AXUIElementCopyElementAtPosition, INT, PTR, C.c_float, C.c_float, PTR), (AX.AXUIElementSetMessagingTimeout, INT, PTR, C.c_float), (AX.AXUIElementGetPid, INT, PTR, PTR), (AX._AXUIElementGetWindow, INT, PTR, PTR), (AX.AXValueGetType, UINT, PTR), (AX.AXValueGetValue, C.c_ubyte, PTR, UINT, PTR), (AX.AXValueCreate, PTR, UINT, PTR), (AX.AXIsProcessTrusted, C.c_ubyte), (AX.AXIsProcessTrustedWithOptions, C.c_ubyte, PTR), (AX.GetProcessPID, INT, PTR, PTR), (AX.GetProcessForPID, INT, INT, PTR),
@@ -112,6 +112,11 @@ LISTS = {}
 def several(e, names):  # many properties in one question
     if names not in LISTS: LISTS[names] = CF.CFArrayCreate(None, (PTR * len(names))(*map(cs, names)), len(names), KEEPS)
     v = PTR(); t = time.monotonic(); r = AX.AXUIElementCopyMultipleAttributeValues(e, LISTS[names], 0, byref(v)); return take(v.value) if in_time(r, t) and v.value else None
+def file_of(e):  # the path of the file or folder for which an entry in a list of the Finder stands. In the view as a list the name in its first column tells it, in columns the name beside the picture
+    kids = get(e, 'AXChildren') or []
+    for q in (e, *[k for c in kids[:1] for k in get(c, 'AXChildren') or []], *kids[1:2]):
+        v = PTR(); AX.AXUIElementCopyAttributeValue(q, cs('AXURL'), byref(v)); u = v.value and CF.CFGetTypeID(v) == CF.CFURLGetTypeID() and CF.CFURLCreateFilePathURL(None, v, None); p = u and CF.CFURLCopyFileSystemPath(u, 0); [CF.CFRelease(x) for x in (v.value, u) if x]
+        if p: return take(p)
 def about(e, name, v): q, a, t = cf(v), PTR(), time.monotonic(); r = AX.AXUIElementCopyParameterizedAttributeValue(e, cs(name), q, byref(a)); CF.CFRelease(q); return take(a.value) if in_time(r, t) and a.value else None
 def put(e, name, v): q = cf(v); r = AX.AXUIElementSetAttributeValue(e, cs(name), q); CF.CFRelease(q); return r == 0
 def can_put(e, name): b = C.c_ubyte(); return not AX.AXUIElementIsAttributeSettable(e, cs(name), byref(b)) and bool(b.value)
@@ -691,6 +696,7 @@ def inside_of(p):  # the program in the folder that a Mac calls a program
     try: n = plistlib.load(open(os.path.join(p, 'Contents/Info.plist'), 'rb')).get('CFBundleExecutable') or os.path.basename(p)[:-4]
     except (OSError, ValueError): n = os.path.basename(p)[:-4]
     return os.path.join(p, 'Contents/MacOS', n)
+def behind(i): return ()  # which programs may come up instead of this one: here every app is one itself
 def aimed(i): return (inside_of(i), []) if i.endswith('.app') else (i, [])
 NOT_YET = 'the system has not let it start yet. Before the first start of a program from the internet it looks through it, and it may ask a person: pc see'
 def unproven(p):  # does the system still ask before it lets this program start? It has a mark on everything from the internet, and in it one bit for "somebody has said yes"
@@ -900,6 +906,8 @@ def tell(e, full, menus):
     if role == 'AXList' and not sub and f.role != 'menu' and dom is not None: k = 'listbox'  # <select> with several lines; other lists of a page say what kind they are
     if f.role == 'listbox' and k in ('statictext', 'group', 'row'): k = 'option'; name = name or tidy(value)
     if role == 'AXImage' and chosen is not None and f.role in ('list', 'group', 'listbox', 'outline'): k = 'option'  # a file in a window of the Finder
+    pair = role == 'AXGroup' and f.role == 'list' and dom is None and len(kids) == 2 and (z := raw(kids[1], True)) and z[0] == 'AXTextField' and (raw(kids[0], True) or [''])[0] == 'AXImage'
+    if pair: k, chosen = 'option', z[9]  # and one that it shows in a column
     if role == 'AXRow' and sub != 'AXOutlineRow': k = 'option' if sum(1 for q in kids if (z := raw(q, True)) and z[0] == 'AXCell') == 1 else 'row'
     if role == 'AXCell' and f.role in ('option', 'treeitem'): k = 'group'
     date_ = role == 'AXGroup' and dom is not None and len(kids) > 1 and (z := raw(kids[0], True)) and z[0] == 'AXIncrementor' and (z := several(kids[0], ('AXMaxValue', 'AXValueDescription'))) and z[0] is None and isinstance(z[1], str)
@@ -951,8 +959,9 @@ def tell(e, full, menus):
     if hollow: k = 'document'; add('Click')
     if full and name and help_: more['says'] = tidy(help_)
     node = {'role': k, 'name': name[:2048] or None, 'value': text_[:2048] or None, 'states': states, 'bounds': dict(zip(('x', 'y', 'width', 'height'), box_)) if not nowhere else {'x': 0, 'y': 0, 'width': 0, 'height': 0}, 'available_actions': can, 'aid': 'RootWebArea' if role == 'AXWebArea' or hollow else tidy(dom) or tidy(aid) or None, 'cls': '49' if role == 'AXScrollArea' else '12' if parts else cls_, 'ifs': (), 'n': len(kids), **more}
-    if k in ('statictext', 'slider', 'progressbar', 'scrollbar', 'separator') and role != 'AXHeading' or k == 'button' and len(kids) > 8 or k == 'combobox' and not menus or k == 'textfield' and role == 'AXTextField' and dom is not None and not any((raw(q, True) or [''])[0] in ('AXIncrementor', 'AXButton', 'AXDateField') for q in kids[:3]): kids = []
-    if len(kids) > SOME or role in COLUMNS and dom is None and len(kids) * len(get(e, 'AXColumns') or 'x') > SOME: node['long'] = True  # a row of nine columns costs twenty questions: Activity Monitor with the processes of everybody took more time than there was, and its search field was never told
+    if pair or k in ('statictext', 'slider', 'progressbar', 'scrollbar', 'separator') and role != 'AXHeading' or k == 'button' and len(kids) > 8 or k == 'combobox' and not menus or k == 'textfield' and role == 'AXTextField' and dom is not None and not any((raw(q, True) or [''])[0] in ('AXIncrementor', 'AXButton', 'AXDateField') for q in kids[:3]): kids = []
+    each = 1 if dom is not None else len(get(e, 'AXColumns') or 'x') if role in COLUMNS else 3 if role == 'AXList' and len(kids) * 3 > SOME and (raw(kids[0], True) or [''])[0] == 'AXGroup' else 1  # a row of nine columns costs twenty questions: Activity Monitor with the processes of everybody took more time than there was, and its search field was never told. A file in a column of the Finder costs three
+    if len(kids) * each > SOME: node['long'] = True
     inner = both(f.clip, box_ if role in CLIPS[:2] else open_side(box_)) if role in CLIPS and not nowhere else f.clip; piece = text_ if k == 'textfield' else f.text; len(CAME) > 60000 and CAME.clear(); head = None
     if role in COLUMNS and dom is None: head, inner = titles(e, inner)
     for q in kids[:SOME]: CAME[q] = From(k, inner, k in ('row', 'option', 'treeitem') and chosen is True, piece)

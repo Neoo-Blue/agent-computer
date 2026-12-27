@@ -684,6 +684,9 @@ def aimed(i):  # (the file behind an entry of the menu, the words that go with i
     a = [x for x in shlex.split(e[1]) if not re.fullmatch(r'%[a-zA-Z]', x)]
     while a and (a[0] == 'env' or re.match(r'\w+=', a[0])): a.pop(0)
     return (shutil_which(a[0]) or a[0], a[1:]) if a else ('', [])
+def behind(i):  # Xfce's "File Manager", "Web Browser", "Mail Reader" and "Terminal Emulator" only hand over to the program that the person prefers, and that one may run already: the names of all that may come up
+    f, a = aimed(i); kind = a[1].replace('MailReader', 'Email') if os.path.basename(f) == 'exo-open' and a[:1] == ['--launch'] and a[1:] else ''
+    return {os.path.basename(aimed(g)[0]).lower() for _, g in apps() if f';{kind};' in f';{entry(g)[5]};'} if kind else set()
 SEEING = {'QT_LINUX_ACCESSIBILITY_ALWAYS_ON': '1', 'QT_ACCESSIBILITY': '1', 'GNOME_ACCESSIBILITY': '1', 'ACCESSIBILITY_ENABLED': '1'}  # so that a program tells about its controls from the first moment on
 CHROMIUM = ('chrome', 'chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable', 'brave-browser', 'microsoft-edge', 'code', 'code-insiders', 'codium', 'slack', 'discord', 'electron', 'obsidian', 'signal-desktop', 'teams', 'spotify', 'vivaldi')
 BRIDGED = lambda: all(any(os.path.exists(f'{d}/gtk-2.0/modules/{n}.so') for d in (f'/usr/lib/{os.uname().machine}-linux-gnu', '/usr/lib64', '/usr/lib')) for n in ('libgail', 'libatk-bridge'))  # GTK 2 tells of its controls only through these two, and on Debian and Ubuntu each comes in a package of its own
