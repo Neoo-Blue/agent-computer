@@ -408,6 +408,13 @@ t_ = time.time()
 try: r = pc.chosen(w.row(), size_.node(), '12 pt', 'Font Size')
 except Fail as e: r = str(e)
 check('a line to type in with an arrow beside it, each told as a thing of its own: the list hangs on the arrow, and that is pressed at once', (r, size_.value, presses(), time.time() - t_ < .7), ('ok', '12 pt', ['None', '12 pt'], True)); del CAN['switch']
+def turns(shows, text, legible=True):  # a list of LibreOffice, which tells what is in it but not what it shows: that is read off its place on the screen. LEGIBLE: can that be read?
+    now9 = [shows]; list9 = Control('combobox', 'Turned:', 10); ups = [Control('option', x, 60 + 30 * i, press=lambda x=x: (now9.__setitem__(0, x), [w9.c.remove(c) for c in ups])) for i, x in enumerate(('Portrait', 'Landscape'))]; w9 = office(list9); list9.on = lambda: w9.c.extend(ups)
+    line9 = getattr(pc, 'one_line', None); pc.one_line = lambda b: now9[0] if legible else ''; t = time.time()
+    try: r = pc.chosen(w9.row(), {**list9.node(), 'unsaid': True}, text, 'Turned')
+    except Fail as e: r = f'Fail: {e}'
+    pc.one_line = line9; return r, now9[0], presses(), time.time() - t < 1.5
+r = turns('Landscape', 'Portrait'), turns('Portrait', 'Portrait'), turns('Landscape', 'Portrait', False); check('a list that keeps to itself what it shows is read there, and is right when the entry stands there. Where nothing can be read the click has to do', r, (('ok', 'Portrait', ['Turned:', 'Portrait'], True), ('ok, it was already set', 'Portrait', [], True), ('ok, "Portrait" was pressed. What the list shows now cannot be read: look', 'Portrait', ['Turned:', 'Portrait'], True)))
 w = Window('winword.exe', 'mine - Word'); reset(w); q = Window('winword.exe', 'Word', Control('button', "Don't save", 110, x=110), pid=w.pid, b=B(100, 100, 300, 200)); closing = H.closing; own_ = H.U.GetWindow; H.U.GetWindow = lambda h, k: w.h if h == q.h else 0
 H.closing = lambda x: later(.02, lambda: (PC.windows.insert(0, q), PC.off.add(w.h), setattr(PC, 'front', q))); q.c[0].on = lambda: (PC.did.append('thrown away'), later(.2, lambda: (setattr(q, 'open', False), setattr(w, 'open', False)))); r, d = timed('close', 'winword', 'discard'); H.closing = closing; H.U.GetWindow = own_; PC.off.clear()
 check('the question about saving is answered as soon as it is there, and only once', (r, PC.did.count('thrown away'), d < .45), ('ok', 1, True))

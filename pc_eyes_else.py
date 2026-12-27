@@ -117,6 +117,7 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
     _flow(got, under, off, max(.05, min(1, end - time.monotonic())))
     if hasattr(S, 'remarks'): _tools(got, under, full)
     for e, n in got.items(): n['role'] == 'group' and n['name'] and _alone(e, n['name'], got, under)
+    _unfolding(got, under)
     for e, n in got.items():
         _whole(e, n, got, under); n.get('by') in got and _called(n, got)
         if n['cls'] == '12' and n['name']:  # the parts of a date. In Chrome each is called "Month Birthday", in Firefox only "Month"
@@ -163,6 +164,17 @@ def _alone(e, name, got, under):  # a field without a name in a group that has o
         if q := got.get(k := row.pop()): row += under.get(k, ()); (q['name'] or q['role'] in INTERACTIVE) and its.append(q)
     fields = [q for q in its if q['role'] in ('textfield', 'combobox', 'incrementor')]
     if len(fields) == 1 and len(its) < 3 and not any(q['name'] for q in its): [q.update(name=name if q is fields[0] else f'{name}, more') for q in its]
+def _unfolding(got, under):  # the lists of LibreOffice are made of a button that stays down and a line to type in, which most of the time lies hidden behind it. It tells only the button, without a name: the words before it in its row are its name, or those right above it
+    its = [e for e, n in got.items() if n['role'] == 'switch' and not n['name'] and not under.get(e) and n['bounds']['width'] > 2.5 * n['bounds']['height'] > 0]
+    if not its: return
+    up = {k: e for e, ks in under.items() for k in ks}
+    for e in its:
+        n = got[e]; b = n['bounds']; p = up.get(e); q = got.get(p)
+        if not q or q['role'] != 'group' or q['name'] or q['n'] < 2 or q['bounds'] != b: continue
+        n['role'] = 'combobox'; n['unsaid'] = True; n['states'] = [x for x in n['states'] if x != 'checked'] + ['expanded' if 'checked' in n['states'] else 'collapsed']; n['available_actions'] = [a for a in n['available_actions'] if a != 'Toggle']
+        near = [got[k] for j in under.get(up.get(p), ()) for k in (j, *under.get(j, ())) if k in got and got[k]['bounds']['width'] and 'offscreen' not in got[k]['states'] and (got[k]['name'] or got[k]['role'] in INTERACTIVE)]
+        row = [(b['x'] - o['x'] - o['width'], c) for c in near for o in (c['bounds'],) if o['y'] <= b['y'] + b['height'] / 2 < o['y'] + o['height'] and o['x'] + o['width'] <= b['x'] + 2]; over = [(b['y'] - o['y'] - o['height'], c) for c in near for o in (c['bounds'],) if abs(o['x'] - b['x']) < 20 and -2 <= b['y'] - o['y'] - o['height'] < b['height']]
+        n['name'] = next((c['name'] for ones in (row, over) if ones for _, c in [min(ones, key=lambda x: x[0])] if c['role'] == 'statictext'), None)
 def _called(n, got):  # Audacity 2.4 says of a field that the words one row higher belong to it. What stands neither in its row nor in its column is not its name: then the words right before it are
     a, b = n['bounds'], got[n['by']]['bounds']; one = lambda p, q, k, s: p[k] < q[k] + q[s] and q[k] < p[k] + p[s]
     if not a['width'] or not b['width'] or one(a, b, 'y', 'height') or one(a, b, 'x', 'width'): return
@@ -463,10 +475,11 @@ def hits(ref_id, x, y, wait=.4):
             if not a: return False
         return False
     def holds(k):  # what LibreOffice has from GTK, its fonts and their size, names another one as its parent than the group in which it lies
-        row = [k] if hasattr(S, 'below') else []
+        row = [k] if hasattr(S, 'below') else []; ups = [e]
+        while row and len(ups) < 12 and (p := S.parent(ups[-1])): ups.append(p)  # it is enough to come upon something that it lies in: its bar at the side has nine buttons, and each of them several parts
         for _ in range(8):
             row = [q for ks in S.below(row) for q in ks] if 0 < len(row) < 9 else []
-            if e in row: return True
+            if any(q in ups for q in row): return True
         return False
     def work():
         u = S.under(x, y)

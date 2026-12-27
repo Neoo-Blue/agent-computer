@@ -763,6 +763,8 @@ def look(w=None):  # what a window shows, as large as the window, so that a poin
     LOOK[:] = w and w['id'], time.time(), im; return im
 def in_view(w): return not WIN or E.clear(w['hwnd'])  # is what look() gives this window and nothing else? Everywhere but on Windows a window has a picture of its own, whatever lies over it: the bar of a desktop always lies over a window as large as the screen
 def piece(x, y, b, h): from PIL import Image; return Image.frombuffer('RGB', (b, h), H.region(x, y, b, h), 'raw', 'BGRX', 0, 1)  # of the screen, as it looks now
+def one_line(p):  # what stands in this picture, or in this place of the screen, where no more than one line is. '' when there is none
+    p = piece(*(int(p[k]) for k in ('x', 'y', 'width', 'height'))) if isinstance(p, dict) else p; f = getattr(getattr(H, 'S', None), 'one_line', None); return f(p.convert('L')) if f else ' '.join(q['name'] for q in words(p) if not q.get('part')).strip()
 def numbered(w, im):  # a picture of the window with a number on everything that can be pressed: pc click APP '#12'
     from PIL import ImageDraw
     o = w['bounds']; im = im.copy(); d = ImageDraw.Draw(im); z = im.width / o['width']; inside_ = lambda n: 0 <= n['at'][0] < o['width'] and 0 <= n['at'][1] < o['height']
@@ -3554,6 +3556,7 @@ def chosen(w, n, text, field):  # Windows: one entry of a drop-down list, and th
     def shows():
         try: at_ = n['bounds'] if WIN else E.where(ref)  # its window may have been brought into sight meanwhile
         except Fail: at_ = n['bounds']
+        if n.get('unsaid'): return clean(one_line(at_))
         try: v = E.text_of(ref) or n['role'] in ('listbox', 'list') and next((c['name'] for c in E.inside(ref, most=300) if c['role'] in ROWS and 'selected' in (c.get('states') or [])), '') or next((c.get('value') or c.get('name') for c in tree(w) if c['role'] == n['role'] and c.get('aid') == n.get('aid') and abs(c['bounds']['x'] - at_['x']) < 9 and abs(c['bounds']['y'] - at_['y']) < 9), '')
         except Fail: v = ''
         return '' if clean(v) in GENERIC else clean(v)
@@ -3569,6 +3572,7 @@ def chosen(w, n, text, field):  # Windows: one entry of a drop-down list, and th
         except Fail: pass
     if clean(text) == clean(n.get('value')): return 'ok, it was already set'
     first_ = shows()
+    if n.get('unsaid') and first_ == clean(text): return 'ok, it was already set'
     had = None if w.get('cls') == '#32770' else {(c['role'], c.get('name'), str(c.get('bounds'))) for c in tree(w)}; has = []; hands = os.environ.get('PC_HANDS') != 'off'  # a classic dialog shows its entries in a window of their own or in the list itself: there the rest need not be read
     def entries(secs):
         begun = time.time(); end = begun + secs; whole = Pace()
@@ -3639,6 +3643,7 @@ def chosen(w, n, text, field):  # Windows: one entry of a drop-down list, and th
         try:
             own_press('click', w, m, {}); H.settle()
             if n['role'] == 'menubutton' or right(m['name']): return 'ok' if n['role'] == 'menubutton' else said()
+            if n.get('unsaid') and not E.popups(w['pid']): return f'ok, "{m["name"]}" was pressed' + (f', the list shows "{v[:60]}" now' if (v := shows()) else '. What the list shows now cannot be read: look')
         except Fail as e:
             if e.sent: raise
     try: E.act(ref, 'select', m['name'])

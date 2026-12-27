@@ -60,6 +60,8 @@ class Computer:
     def labours(s, w): return 0 if s.settled(w) else 99
     def settle(s, w, secs): s.pass_(secs)
     def spoken(s, w, x, y): return x, y
+    def complete(s, things):   # LATE: what is read off its place on the screen, for nobody tells it
+        for t in things: t.value = t.value or getattr(t.ref, 'late', None)
     def named(s, job): return next((n for n in s.programs if f'in {n}' in job), None) if s.knows else None
     knows = unseen = False; touched = 0; source = ''; secrets = (); cost = {}; cut = False; reading = .12   # READING: so long it takes to read a picture
     def eyeing(s, w): return s.reading

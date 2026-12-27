@@ -825,6 +825,12 @@ def read(g):  # the lines of text in a gray picture, each as [(word, x, y, width
             if got: l, t, e, u = min(x[1] for x in got), min(x[2] for x in got), max(x[3] for x in got), max(x[4] for x in got); row.append((w, l, t, e - l, u - t))
         if row: out.append(row)
     return out
+def one_line(g):  # the one line that stands in a gray picture. Nobody looks for where it stands, which takes three times as long as reading it. '' when there is none, or it is not sure
+    import numpy as np
+    if min(g.size) < 4 or (e := g.getextrema())[1] - e[0] < 12: return ''
+    READER or read(g); a = np.asarray(g)  # it is made by the first who reads
+    with ONE_READER: r = READER[0](np.stack([a] * 3, 2), use_det=False, use_cls=False, use_rec=True)
+    return next((t.strip() for t, p in zip(r.txts or (), r.scores or ()) if p > .7), '')
 def names_on(): return (session().ask([(BUS, '/org/freedesktop/DBus', BUS, 'ListNames', '', ())], .5)[0] or [[]])[0]
 
 # ---- D-Bus: only what is needed to ask many questions at once and to read the answers. A program answers thousands of them in a tenth of a second when none waits for the one before

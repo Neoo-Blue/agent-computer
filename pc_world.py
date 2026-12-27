@@ -43,6 +43,7 @@ class World(Asks, Views):
     rested = True      # had it nothing to do before that?
     cut = False        # was there no time to tell all that is in it?
     eyed = {}          # window -> how many seconds it has taken to read its picture. The same for all jobs
+    lines = {}         # the picture of a list that does not say what it shows -> what stands in it, None as long as that is being read. For all jobs as well
     bar = None         # [the part of the window that was clicked, or that had the keyboard when a key was pressed; the part that has had it since; does a text cursor stand there?; was it a click?]
     def __init__(s, P, job=''):
         s.P, s.E, s.H = P, P.E, P.H; s.job = job; s.runs = None, 0, False; s.raw = {}; s.pics = {}; s.load = {}; s.naps = {}; s.seen = None; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.boxes = {}; s.cost = {}; s.born = {}; s.sought = {}; s.legible = set(); s.play = {}; s.due = {}; s.reel = None; s.read_ = {}; s.titled = {}; s.tip = None
@@ -120,11 +121,29 @@ class World(Asks, Views):
         s.order = [w.id for w in out]; s.seen = s.raw.get(out[0].id) if out else None; return out
     def window(s, w): b = w['bounds']; owner = s.H.U.GetWindow(w['hwnd'], 4) or None; return Window(w['id'], w['title'], s.P.short(w), 'dialog' if owner or s.P.blocks(w) else 'window', (b['x'], b['y'], b['width'], b['height']), owner and f'w-{owner}')
     def home_(s): return s.window(s.raw[s.home])
-    def thing(s, n, pop=False):
+    def thing(s, n, bare=False):   # BARE: nothing lies over its window, so what is on the screen there is its own
         b = n.get('bounds') or {}; st = set(n.get('states') or []); role = ROLES[n['role']]; can = set(n.get('available_actions') or [])
         on = True if st & {'checked', 'pressed'} or role in ('item', 'tab', 'choice', 'row') and 'selected' in st else False if role in ('box', 'choice') or role == 'tab' or 'Toggle' in can and role != 'entry' else None
         v = n.get('value'); name = (n.get('name') or '').strip()
+        if v is None and bare and n.get('unsaid') and 'offscreen' not in st: v = s.stands_in(n)
         return Thing(role, name[:200], None if v is None or role in ('text', 'item', 'link', 'button', 'tab', 'entry') and plain(v) == plain(name) else str(v), on if role != 'item' or on else None, 'disabled' not in st, 'focused' in st, (int(b.get('x', 0)), int(b.get('y', 0)), int(b.get('width', 0)), int(b.get('height', 0))), n, False, 0, 'secure' in st)
+    def stands_in(s, n):
+        """What such a list shows, read off its place on the screen, once for every picture it has had. That is done beside everything else: whoever asks first gets no answer, and nobody waits for one."""
+        import threading
+        try: im = s.P.piece(*(int(n['bounds'][k]) for k in ('x', 'y', 'width', 'height'))); n['unsaid'] = k = im.size, im.tobytes()
+        except (s.P.Fail, OSError, ValueError): return None
+        def read():
+            try: s.lines[k] = s.P.one_line(im)
+            except Exception: s.lines[k] = ''   # then it stays unsaid
+        if k not in s.lines: len(s.lines) > 200 and s.lines.clear(); s.lines[k] = None; threading.Thread(target=read, daemon=True).start()
+        return s.lines.get(k) or None
+    def complete(s, things):
+        """Somebody is about to be told of these things: what is being read at this moment is waited for, which takes some hundredths of a second for each."""
+        end = time.perf_counter() + .3
+        for t in things:
+            if t.value is not None or not t.ref or not isinstance(k := t.ref.get('unsaid'), tuple): continue
+            while s.lines.get(k, '') is None and time.perf_counter() < end: time.sleep(.005)
+            t.value = s.lines.get(k) or None
     def told(s, n, w):
         """What the eyes have found, as a thing, when it is one and belongs to this program. Or to a browser that draws the pages of it, a process of its own: then it is enough that this window is the one in front."""
         r = s.raw[w.id]; return s.thing(n) if n and (n.get('pid', r['pid']) == r['pid'] or n.get('hwnd') == r['hwnd']) and n['role'] in ROLES else None
@@ -137,7 +156,7 @@ class World(Asks, Views):
         if told is not None: return told + s.written(w, told, words if isinstance(words, str) and w.kind != 'dialog' else None)
         r = s.raw[w.id]; out = []; s.arrived(r); pops = [h for h in s.E.popups(r['pid']) if h != r['hwnd']]
         for h in pops[:3]:
-            try: out += [s.thing(n, True) for n in s.P.labelled(s.E.tree(h, secs=1.0), 'menu') if n['role'] in ROLES and (n.get('name') or n['role'] != 'menu') and 'offscreen' not in (n.get('states') or [])]
+            try: out += [s.thing(n) for n in s.P.labelled(s.E.tree(h, secs=1.0), 'menu') if n['role'] in ROLES and (n.get('name') or n['role'] != 'menu') and 'offscreen' not in (n.get('states') or [])]
             except (s.E.Eyes, s.P.Fail): pass
         for h in [] if os.name == 'nt' else s.E.hints(r['pid'])[:1]:   # the little explanation of a program that draws with Qt, or of a Mac: it tells its words itself
             try: out += [Thing('text', n['name'][:200], box=(*(int(n['bounds'][k]) for k in ('x', 'y', 'width', 'height')),)) for n in s.E.tree(h, secs=.3) if n.get('name')]
@@ -148,11 +167,11 @@ class World(Asks, Views):
         except (s.E.Eyes, s.P.Fail) as e: t = []; w.busy = s.cut = getattr(e, 'code', '') in ('TIMEOUT', 'APP_UNRESPONSIVE')
         s.rested = s.load.get(w.id, 0) < .35 and (s.rested or at - s.echo > .4); s.echo = time.perf_counter(); s.cost[w.id] = max(s.echo - at, .7 * s.cost.get(w.id, 0))   # one that took long once will do so again
         X, Y, W_, H_ = w.box; page = max((n for n in t if n['role'] == 'document' and re.match(r'https?://', str(n.get('value') or ''))), key=lambda n: n['bounds']['width'] * n['bounds']['height'], default=None); s.pages[w.id] = re.sub(r'^https?://([^/:?#]+).*$', r'\1', page['value'], flags=re.S) if page else ''
-        holds = None; raw = ''   # the last thing that has words of its own, and the last text just as it was told
+        bare = not pops and s.order[:1] == [w.id]; holds = None; raw = ''   # the last thing that has words of its own, and the last text just as it was told
         s.boxes[w.id] = [((int(b['x']), int(b['y']), int(b['width']), int(b['height'])), n.get('name') or '') for n in t if n['role'] == 'dialog' and 'offscreen' not in (n.get('states') or []) and (b := n.get('bounds') or {}).get('width')]
         for n in t:
             if n['role'] not in ROLES or 'offscreen' in (n.get('states') or []): continue
-            q = s.thing(n)
+            q = s.thing(n, bare)
             if not q.name and q.value is None and (q.role in ('text', 'list', 'row', 'cell', 'column', 'item', 'document') and not q.cursor or n['role'] == 'menu' or not n.get('ref_id')): continue
             if q.box[2] <= 0 or q.box[3] <= 0 or n['role'] not in ('menu', 'menuitem') and (q.box[0] >= X + W_ or q.box[1] >= Y + H_ or q.box[0] + q.box[2] <= X or q.box[1] + q.box[3] <= Y): continue   # the menus of a program on a Mac lie at the top of the screen, outside its window
             if q.role == 'text' and holds and plain(q.name) in plain(holds.name) and s.within(q.box, holds.box): continue   # the words on a button, told once more
@@ -170,10 +189,11 @@ class World(Asks, Views):
         s.arrived(r); X, Y, W_, H_ = w.box; out = []; began = time.perf_counter(); at, took = s.sought.get((w.id, name), (0, 0))
         if began - at < 4 * took > .4: return None   # to look for this name took it long, and would again: meanwhile its picture tells sooner
         try:
-            for h in [h for h in s.E.popups(r['pid']) if h != r['hwnd']][:3] + [r['hwnd']]:
+            pops = [h for h in s.E.popups(r['pid']) if h != r['hwnd']][:3]
+            for h in pops + [r['hwnd']]:
                 found = s.E.find(h, name, secs=.6)
                 if len(found) > 11: return None   # there may be more of them than it tells
-                out += [s.thing(n) for n in found if n['role'] in ROLES and n.get('ref_id') and 'offscreen' not in (n.get('states') or [])]
+                out += [s.thing(n, not pops and s.order[:1] == [w.id]) for n in found if n['role'] in ROLES and n.get('ref_id') and 'offscreen' not in (n.get('states') or [])]
         except (s.E.Eyes, s.P.Fail): return None
         finally:
             now = time.perf_counter(); s.sought[w.id, name] = now, now - began
