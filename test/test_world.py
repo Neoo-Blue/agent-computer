@@ -108,6 +108,9 @@ w = world(H=N(hung=lambda h: False, please_wait=lambda: False), load={'w-1': .8}
 # An error message had come at once, and it was waited for 45 seconds: the pointer happened to lie over the window behind it, which had never finished loading and showed an hourglass. A window that a question has switched off is not at work, it waits for an answer
 for on9, want9 in ((True, False), (False, True)):
     w = world(H=N(hung=lambda h: False, please_wait=lambda: True, U=N(IsWindowEnabled=lambda h: on9)), load={'w-1': 0}, work={}); check(f'an hourglass {"means that it is at work" if on9 else "over a window that a question has switched off does not"}', bool(w.settled(page)) is want9 and (w.labours(page) == 0) is want9, (w.settled(page), w.labours(page)))
+# The same message, and this time it was the window in front itself that was asked: 25 seconds, for the pointer still lay over the one behind it
+for under9, on9 in ((2, False), (3, True), (1, True), (None, True)):
+    w = world(H=N(hung=lambda h: False, please_wait=lambda: True, pointer=lambda: (5, 5), under=lambda x, y: under9, U=N(IsWindowEnabled=lambda h: h != 2)), load={'w-1': 0}, work={}); check(f'the pointer lies over {({2: "a window behind it that is switched off", 3: "another one that waits", 1: "this window", None: "nothing"})[under9]}: its hourglass {"counts" if on9 else "says nothing"}', bool(w.settled(page)) is not on9 and (w.labours(page) == 0) is not on9, (w.settled(page), w.labours(page)))
 
 # 15. What the job forbids is started first, and in a Chinese sentence no name is ever found
 w = world(P=N(start_apps=lambda: [dict(name=n, id=n + ('.chm' if 'Help' in n else '.exe')) for n in ('Mail', 'Notes', 'Disk Cleanup', 'Zipper Help', 'Zipper File Manager', 'Slicer 2.9.3', 'Paper Mill', 'Paper Cut', 'Shell (Snake 3.12 64-bit)', 'Shell (Snake 3.12)')], windows=lambda: []))

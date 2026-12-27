@@ -353,8 +353,9 @@ class World(Asks, Views):
         r = s.raw.get(w.id) if w else None
         return not r or not s.H.hung(r['hwnd']) and not s.patience(r) and (s.load.get(r['id'], 0) < .35 or time.perf_counter() - s.work.get(r['id'], 1e9) > 6)   # one that never rests, a film or a game, is not waited for
     def patience(s, r):
-        """Does it ask for patience? Its pointer is an hourglass. But one over a window that a question has switched off says nothing: that window waits for an answer, however long."""
-        return s.H.please_wait() and bool(s.H.U.IsWindowEnabled(r['hwnd']))
+        """Does it ask for patience? Its pointer is an hourglass. But one over a window that a question has switched off says nothing, neither of that window nor of the question in front of it: it waits for an answer, however long."""
+        if not s.H.please_wait() or not s.H.U.IsWindowEnabled(r['hwnd']): return False
+        at = s.H.pointer(); v = at and s.H.under(*at); return not v or bool(s.H.U.IsWindowEnabled(v))
     def barred(s, w):
         """Has a question switched this window off?"""
         r = s.raw.get(w.id) if w else None; return bool(r) and not s.H.U.IsWindowEnabled(r['hwnd'])
