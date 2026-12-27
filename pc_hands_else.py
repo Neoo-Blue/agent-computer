@@ -194,7 +194,7 @@ def apart(x, y):  # two presses on the same spot in quick succession are a doubl
     t, a, b = PRESSED_AT; left = t + S.DOUBLE + .03 - time.monotonic()
     if left > 0 and abs(a - x) < 8 and abs(b - y) < 8: time.sleep(left)
 def clicks(which, count): return [('button', which, d, i + 1) for i in range(count) for d in (True, False)]  # the last number: the how manieth press in a row. A Mac wants to be told
-def click(h, x, y, which='left', count=1, hold=(), calm=False):  # CALM: on something that is only drawn there (a slide show, a game, a map). It looks where the pointer is only now and then, and takes a click that comes and goes in one moment for nothing
+def click(h, x, y, which='left', count=1, hold=(), calm=False, until=None):  # CALM: on something that is only drawn there (a slide show, a game, a map). It looks where the pointer is only now and then, and takes a click that comes and goes in one moment for nothing. UNTIL: the button stays down until that is so, .3 s at most
     h = front(h); send(move(x, y)); here(h, x, y)
     if not is_front(h) and not family(S.front(), h) and cls(h) != 'Progman': raise Fail('nothing was pressed: another window came to the front', 'NOT_IN_FRONT')
     k = [HELD[q] for q in hold]
@@ -208,6 +208,12 @@ def click(h, x, y, which='left', count=1, hold=(), calm=False):  # CALM: on some
         finally: send(*([button(which, 1)] if down else []), *[key(q, 1) for q in reversed(k)]); pressed_at(x, y)
         return seen([(x, y)])
     if MAC and not k and which == 'left' and count == 1 and S.one_of_several(h, x, y): press(h, 'ctrl+alt+a'); time.sleep(.05)  # Finder keeps all that is chosen when one of them is clicked
+    if until and not k:
+        send(move(x, y), ('button', which, True, 1)); end = time.monotonic() + .3
+        try:
+            while not until() and time.monotonic() < end: time.sleep(.01)
+        finally: send(('button', which, False, 1)); pressed_at(x, y)
+        return seen([(x, y)])
     if not k: send(move(x, y), *clicks(which, count)); pressed_at(x, y); return seen([(x, y)])
     try: send(*[key(q, 0) for q in k], move(x, y)); time.sleep(.015); send(*clicks(which, count)); pressed_at(x, y); time.sleep(.02); taken(h, .3)  # ctrl stays down until the click has been taken: a slow program looks at it only then
     finally: send(*[key(q, 1) for q in reversed(k)])
