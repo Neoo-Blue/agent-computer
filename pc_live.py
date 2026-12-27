@@ -163,14 +163,20 @@ def turned(a, b, fs=(.38, .5, .62, .8)):
         if c[j] > best[0]: z = .5 * (c[j - 1] - c[j + 1]) / (c[j - 1] - 2 * c[j] + c[j + 1] - 1e-9) if 0 < j < len(S) - 1 and min(c[j - 1], c[j + 1]) > -.5 else 0.0; best = float(c[j]), float(S[j] + max(-.5, min(.5, z))), g  # and between two points
     return best[1] * k, max(0.0, best[0]), best[2], each
 
+def arc(dx, dy, most=187):
+    """A turn of the view as a wrist makes it, in pieces that follow one another: never quite straight, but a little further up in the middle, by a twentieth, and never much. Together they are exactly as much."""
+    d = math.hypot(dx, dy); n = 1 if d < 40 else max(2 if d < 120 else 3, math.ceil(d / most)); up = math.copysign(4 * min(.05, 150 / max(d, 1)), dx + .5); at = [(round(dx * e + dy * up * e * (1 - e)), round(dy * e - dx * up * e * (1 - e))) for e in (i / n for i in range(n + 1))]
+    return [(x - a, y - b) for (a, b), (x, y) in zip(at, at[1:])]
+
 class View:
     """A view that goes round with the mouse. LOOK(after, secs): the newest picture of what lies round its middle, with .at, the moment it came to the screen. TURN(dx, dy) moves the mouse on by so many points: [(when, dx, dy)] of each piece. WIDE: how wide the whole view is.
     How far one point of the mouse turns it, how long that takes to show, and which way is up: all of it is measured on the view itself, with a small turn and back again. So it fits every program and every setting of the mouse."""
     FS = .28, .34, .41, .5, .61, .75, 1.0  # how far away the picture is, in widths of the whole view: from 120 degrees across to 53
-    def __init__(s, look, turn, wide): s.look, s.turn_, s.wide = look, turn, wide; s.k = s.delay = s.round = s.far = s.votes = None; s.sure = True; s.sent = collections.deque([(0.0, 0, 0)], maxlen=400); s.took = []; s.path = collections.deque(maxlen=60); s.before = None; s.off = 0.0; s.used = 0.0  # USED: when it was used last. SENT: (when, how far to the right and down all turns so far have gone together)
+    def __init__(s, look, turn, wide): s.look, s.turn_, s.wide = look, turn, wide; s.k = s.delay = s.round = s.far = s.votes = None; s.sure = True; s.sent = collections.deque([(0.0, 0, 0)], maxlen=400); s.took = []; s.path = collections.deque(maxlen=60); s.before = None; s.doubt = s.off = 0.0; s.used = 0.0  # USED: when it was used last. SENT: (when, how far to the right and down all turns so far have gone together)
     def went(s, pieces):
         for t, dx, dy in pieces: _, x, y = s.sent[-1]; s.sent.append((t, x + dx, y + dy))
-    def turn(s, dx, dy=0): t = s.turn_(int(round(dx)), int(round(dy))); s.went(t); return t[0][0]
+    def turn(s, dx, dy=0): t = s.turn_(int(round(dx)), int(round(dy))); s.went(t); return t[0][0]  # straight, for whoever measures what comes of it
+    def swing(s, dx, dy=0): return [s.turn(*p) for p in arc(round(dx), round(dy))][0]  # as a hand does it
     def newest(s, after=None):
         end = time.perf_counter() + 1.5
         while (p := s.look(after, .05)) is None:
@@ -188,7 +194,7 @@ class View:
             if t > .1 and len(m) > 3 and off(a, b) > 2 and max(off(m[-1][1], q[1]) for q in m[-4:-1]) < .12 * off(a, b): break  # it has come to rest
         if dy: how = lambda b: (moved(a[0], b[0])[1] * a[1], 1.0, {})
         else: how = lambda b: s.side(a, b)
-        got, fit, each = how(m[-1][1])
+        got, fit, each = how(m[-1][1]); s.stirs = off(a, m[-1][1])
         if abs(got) > 6 and fit > .3:
             far, s.far = s.far, s.far or max(each, key=each.get, default=None); when = next((t for t, b in m if t > 0 and how(b)[0] / got > .5), None); s.far = far
             if when: s.took.append(when)
@@ -196,26 +202,44 @@ class View:
     def elect(s):  # which distance fits best, and between two of them; and which ones are not much worse
         q = sorted(s.votes); m = [s.votes[f] / (s.votes_ + 1e-9) for f in q]; i = m.index(max(m)); s.far = q[i]; may = [f for f, c in zip(q, m) if c > m[i] - .05]; s.span = min(may) / 1.13, max(may) * 1.13
         if 0 < i < len(q) - 1: l, c, r = m[i - 1:i + 2]; s.far *= 1.22 ** max(-.5, min(.5, .5 * (l - r) / (l - 2 * c + r - 1e-9)))
-    def measure(s):  # where everything looks alike nothing can be measured: then a little further round
+    def measure(s, secs=99):  # where everything looks alike nothing can be measured: then a little further round. SECS: no longer than that
+        s.until = time.perf_counter() + secs; s.pole = False
         for i in range(5):
             p = s.newest()[1][0]
             try:
                 if turned(p, p, (.5,))[1] < .6: raise OSError('there is nothing to be seen here by which a turn could be measured')  # a bare wall before the eyes
                 return s.measure_here()
             except OSError:
-                if i == 4: raise
+                if i == 4 or time.perf_counter() > s.until: raise
+                if s.pole and (ky := s.nod()):  # it looks at its feet or into the sky. From the lowest end 89 degrees up is straight ahead, roughly as long as nobody knows how far away the picture is, and then for good
+                    s.wide_ = s.far; s.ahead(ky, .45)
+                    try:
+                        s.measure_here()
+                        if .4 < abs(ky / s.k[0]) < 1.2: s.ahead(ky, s.far); s.k = abs(ky), ky; time.sleep(.2); return s  # up and down it turns as far as to the side: when the two do not agree, something else has moved there
+                    except OSError: pass
+                    s.k = None; continue
                 s.turn(round(s.wide * (.35, .6, .8, .6)[i])); time.sleep(.25)
+    def nod(s):  # how far the mouse turns the view up and down: that shows as much at the feet as anywhere, whatever goes round there
+        for n in (40, 120, 360, 1080):
+            for m in (-n, n):
+                got, _, _ = s.try_(0, m)
+                if abs(got) > 14: return -m / got
+                s.try_(0, -m)
+    def ahead(s, ky, far):  # to the lowest end, and from there 89 degrees up: straight ahead, wherever it looked before
+        r = ky * far * s.wide; s.turn(0, 3.4 * r); s.turn(0, -math.radians(89) * r); s.path.clear(); s.before = None; time.sleep(.05)
     def measure_here(s):
         """From a turn that hardly shows up to one of a tenth of the width. It is believed only when a smaller one moved the picture as much less, and the way back as far as the way there: a hall with pillars looks just the same a few steps further on, and a game that has not begun yet does not turn at all."""
         s.took = []; s.far = None; votes = dict.fromkeys(s.FS, 0.0); all_ = 0.0; time.sleep(max(0, s.sent[-1][0] + .25 - time.perf_counter())); n, old, bad = 8, None, 0; w = s.wide
         while n < 6000 and bad < 4:
-            got, fit, each = s.try_(n, 0); back, fit_, each_ = s.try_(-n, 0); far = (abs(got) + abs(back)) / 2
+            if time.perf_counter() > s.until: break
+            got, fit, each = s.try_(n, 0); round_ = s.stirs; back, fit_, each_ = s.try_(-n, 0); far = (abs(got) + abs(back)) / 2
+            if n > 200 and round_ > 3 and far < .02 * w: s.pole = True; break  # everything is another picture, and yet the middle has not moved on: it goes round
             if far <= max(3, .004 * w): old = None; n *= 3; continue  # hardly anything to be seen yet
             if far > .22 * w or min(fit, fit_) < .3 or abs(got + back) > max(4, far * .25): bad += 1; old = None; n = max(3, n // 5); continue  # too far, or something else moves there: less again
             if far > .03 * w: votes = {f: c + (far / w) ** 2 * (each.get(f, 0) + each_.get(f, 0)) for f, c in votes.items()}; all_ += 2 * (far / w) ** 2
             if old and far >= .05 * w and got < 0 and abs(far / old[1] * old[0] / n - 1) < .2:  # to the right with the mouse is to the right with the eye, so the picture goes to the left
                 s.votes, s.votes_ = votes, all_; s.elect(); f = s.far * w; k = n / f / math.atan(far / f); up = max(2, round(n * .7)); high = s.try_(0, up)[0]; s.try_(0, -up); ky = -up / high if abs(high) > 6 and 1 / 3 < abs(up / high / k) < 3 else 0
-                s.k = k, math.copysign(k, ky) if ky and .7 < abs(ky / k) < 1.45 else ky; s.delay = max(0, min(s.took or [.1]) - .025), max(s.took or [.1]) + .04; s.lag = sorted(s.took or [.1])[len(s.took) // 2]; return s  # nearly every program turns as far up as it does to the side, and that is measured better
+                s.k = k, math.copysign(k, ky) if ky and .7 < abs(ky / k) < 1.45 else ky; s.lag = sorted(s.took or [.1])[len(s.took) // 2]; s.delay = max(0, min(s.took or [.1]) - .025), min(max(s.took or [.1]), 2 * s.lag) + .04; return s  # one that came very late says that the computer was busy then, not that this program is slow. nearly every program turns as far up as it does to the side, and that is measured better
             old = n, far; n = round(n * min(5, max(1.7, .11 * w / far)))
         raise OSError('the view does not turn with the mouse')
     def check(s):  # is what was measured still true? Another page in the same window, another setting of the game: one small turn tells
@@ -228,23 +252,27 @@ class View:
         if not well: old = s.k[0]; s.measure(); s.round = s.round if s.round and abs(s.k[0] / old - 1) < .08 else None
         elif fresh_: s.took = (took + fresh_)[-12:]; s.delay = max(0, min(s.took) - .025), max(s.took) + .04; s.lag = sorted(s.took)[len(s.took) // 2]
         s.path.clear(); s.before = None; s.used = time.perf_counter(); return s
-    def shown(s, at, p):  # how far of all the turns are to be seen in the picture P of that moment. Most of it the time says; which one of those that are coming to the screen right now is the last one, the picture itself: laid over the one before, moved by as much as that turn moves it, it has to fit
+    def shown(s, at, p):  # how far of all the turns are to be seen in the picture P of that moment. Most of it the time says; which one of those that are coming to the screen right now is the last one, the picture itself: laid over the one before, moved by as much as that turn moves it, it has to fit. DOUBT: so many points of the view it may still be off
         import numpy as np
-        lo, hi = s.delay; q = list(s.sent); sure = [z for z in q if z[0] <= at - hi]; may = [sure[-1] if sure else q[0]] + [z for z in q if at - hi < z[0] <= at - lo]; h, w = p.shape[:2]; less = getattr(p, 'scale', 1); k = max(2 if less == 1 else 1, round(w / 330)); g = np.asarray(p)[h // 8:h - h // 8:k, w // 8:w - w // 8:k, 1].astype(np.int16) if w > 199 and h > 119 else None
+        lo, hi = s.delay; q = list(s.sent); sure = [z for z in q if z[0] <= at - hi]; may = [sure[-1] if sure else q[0]] + [z for z in q if at - hi < z[0] <= at - lo]; h, w = p.shape[:2]; less = getattr(p, 'scale', 1); k = max(2 if less == 1 and w > 320 else 1, round(w / 330)); g = np.asarray(p)[h // 8:h - h // 8:k, w // 8:w - w // 8:k, 1].astype(np.int16) if w > 119 and h > 59 else None
         z = next((z for z in reversed(may) if z[0] <= at - s.lag), may[0]); old = s.before
         if old and old[0] == at: return old[2]
+        left, more = may, 0.0
         if len(may) > 1 and g is not None and old and old[1] is not None and old[1].shape == g.shape and at - old[0] < .4:
             def fits(z):
                 dx, dy = round(-(z[1] - old[2][1]) / s.k[0] / k / less), round(-(z[2] - old[2][2]) / s.k[1] / k / less) if s.k[1] else 0; n, m = g.shape[1] - abs(dx), g.shape[0] - abs(dy)
                 return 255.0 if n < g.shape[1] // 3 or m < g.shape[0] // 3 else float(np.abs(g[max(0, dy):max(0, dy) + m, max(0, dx):max(0, dx) + n] - old[1][max(0, -dy):max(0, -dy) + m, max(0, -dx):max(0, -dx) + n]).mean())
             got = [(fits(y), y) for y in may]; low = min(f for f, _ in got); z = min((y for f, y in got if f <= low * 1.04 + .05), key=lambda y: abs(at - s.lag - y[0]))  # when two of them fit alike, the time decides
-        s.before = at, g, z; return z
+            q4 = g.shape[1] // 4
+            if low < (.5 if max(f for f, _ in got) < 255 else .25) * float(np.abs(g[:, q4:] - g[:, :-q4]).mean()): left = [y for f, y in got if f <= low * 1.25 + .1]; more = old[3]  # it lies on it far better than one place on another: nothing else can be meant but what fits as well. Where one turn has gone too far to be laid over it, only what fits perfectly counts
+        far = lambda q: max(math.hypot((y[1] - z[1]) / s.k[0], (y[2] - z[2]) / (s.k[1] or s.k[0])) for y in q)
+        s.doubt = min(far(left) + more, far(may)) if s.k else 0.0; s.before = at, g, z, s.doubt; return z  # what adds up from picture to picture is never more than all that the time allows
     def aim(s, x, y, p):
         """Turns the view so that what lies X points to the right of the middle and Y below it comes to the middle. P: the picture it was seen on. What was turned already but was not to be seen then is taken into account, and so is how fast the thing moves by itself. How far off it was, in points of the picture: small enough means it is aimed at now."""
         if not s.k: s.measure()
-        s.used = time.perf_counter(); at = p.at; f = s.wide * (s.far or .5) if not s.round else abs(s.round / 2 / math.pi / s.k[0]); x, y = (math.atan(q / f) * f * k for q, k in ((x, s.k[0]), (y, s.k[1]))); z = s.shown(at, p)
+        s.used = time.perf_counter(); at = p.at; f = s.wide * (s.far or .5) if not s.round else abs(s.round / 2 / math.pi / s.k[0]); a = math.atan(x / f); x, y = a * f * s.k[0], math.atan(y * math.cos(a) / f) * f * s.k[1]; z = s.shown(at, p)
         go = s.goes(at, x + z[1], y + z[2]); late = time.perf_counter() - at + s.lag; want = [q + z[i] + g * late - s.sent[-1][i] for i, q, g in zip((1, 2), (x, y), go)]; s.off = math.hypot(want[0] / s.k[0], want[1] / s.k[1] if s.k[1] else 0)
-        if abs(want[0]) >= 1 or abs(want[1]) >= 1: s.turn(*want)
+        if abs(want[0]) >= 1 or abs(want[1]) >= 1: s.swing(*want)
         return s.off
     def goes(s, at, x, y):  # how fast the thing itself moves, in points of the mouse a second: by the time a turn has arrived it is somewhere else. Another thing than the last time begins from the beginning
         if s.path and at <= s.path[-1][0]: s.path.pop()

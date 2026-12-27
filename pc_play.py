@@ -98,7 +98,7 @@ class Player:
     def yaw(s, x=None): return ((s.view.sent[-1][1] if x is None else x) - s.home) / s.view.round * TAU * s.right
     def heading(s): return math.degrees(s.yaw()) % 360  # 0 is where it looked when it began, 90 to the right of that
     def say(s, *a): s.log.append((round(s.t.now() - s.begun, 1), ' '.join(str(x) for x in a)))
-    def face(s, degrees, level=True): go = (degrees - s.heading() + 180) % 360 - 180; s.view.turn(go / 360 * s.view.round * s.right, s.level_ - s.view.sent[-1][2] if level else 0)
+    def face(s, degrees, level=True): go = (degrees - s.heading() + 180) % 360 - 180; s.view.swing(go / 360 * s.view.round * s.right, s.level_ - s.view.sent[-1][2] if level else 0)
     def bearing(s, x, p): return math.degrees(s.yaw(s.view.shown(p.at, p)[1]) + math.atan((x - s.t.mid[0]) / s.f)) % 360  # which point of the compass lies at X, a place in the window, on the picture P
     def place(s, g):  # where in its sketch the wall lies that is seen in the direction G
         w = s.walker; a = math.radians(g) + w.base; r = next((r * .2 for r in range(4, 90) if w.L[int((w.y + r * .2 * math.sin(a)) / w.U), int((w.x + r * .2 * math.cos(a)) / w.U)] > .3), 8.0); return w.x + r * math.cos(a), w.y + r * math.sin(a)

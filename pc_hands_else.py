@@ -1,7 +1,7 @@
 """The hands of pc on Linux and Mac: what pc_hands.py is on Windows, under the same names, so that pc.py needs to know nothing of the difference.
 Below it lies one file for each system (pc_linux.py, pc_mac.py) with the few things that are really different. Nothing is sent before it is proven that the right window is in front and lies under the pointer.
 What moves the mouse and holds keys is the same as in pc_hands.py, line by line: whoever changes it there changes it here."""
-import atexit, collections, ctypes as C, ctypes.wintypes as W, os, re, shlex, shutil, signal, subprocess, sys, threading, time
+import atexit, collections, ctypes as C, ctypes.wintypes as W, math, os, re, shlex, shutil, signal, subprocess, sys, threading, time
 if sys.platform == 'darwin': import pc_mac as S
 else: import pc_linux as S
 
@@ -169,6 +169,22 @@ def family(a, b): return a == b or bool(a and b) and (pid(a)[0] == pid(b)[0] or 
 
 # ---- mouse
 def move(x, y): return 'move', x, y
+# the way of the hand: quick, slower where it arrives, and never quite a straight line
+def bow(a, b, most=60):  # the place after such a share of the way from A to B. It bends towards the middle of the screen, so it never leaves it, and by MOST points at most. The same places give the same way
+    dx, dy = b[0] - a[0], b[1] - a[1]; d = math.hypot(dx, dy) or 1; x, y = dy / d, -dx / d; l, t, w, u = S.screen()
+    if x * (2 * l + w - a[0] - b[0]) + y * (2 * t + u - a[1] - b[1]) < 0: x, y = -x, -y
+    c = 4 * min(max(.07 * d, 2), most); return lambda e: (round(a[0] + dx * e + x * c * e * (1 - e)), round(a[1] + dy * e + y * c * e * (1 - e)))
+def travel(a, b, secs, most=60):  # so long on the way from A to B, however busy the computer is. The last step is left to whoever knows what comes then
+    at = bow(a, b, most); t0 = time.perf_counter() - .008
+    while (t := (time.perf_counter() - t0) / secs) < 1: send(move(*at((t * t * (3 - 2 * t)) ** .8))); time.sleep(.008)
+def roams(h, a):  # may the pointer go wherever it likes? Not where a program has hidden it: there every piece of a way would turn the view. Not out of the corner with which GNOME opens its overview. And not while a menu of this program hangs open: on a way across its neighbours it would close
+    return pointer_shows() and not S.cornered(*a) and not (h and any(s.kind == 'menu' and family(s.h, h) for s in S.stack()))
+POINTED = [None]  # where somebody points and waits for what comes up there
+def go(h, x, y, most=.12, least=12):  # the pointer goes to a place in the window H, in MOST seconds at most. From what it points at it goes at once: on a way across the neighbours that would close. LEAST: a step that small is no way
+    a = tuple(S.pointer()); d = math.hypot(x - a[0], y - a[1])
+    if d > least and a != POINTED[0] and roams(h, a): travel(a, (x, y), min(most, .02 + d / 12000))
+    send(move(x, y)); POINTED[0] = POINTED[0] if POINTED[0] == (x, y) else None
+def follow(x, y): go(None, x, y, .024, 60)  # what a small program points at, picture after picture
 WATCH = [None]  # who wants to know where the hand goes: the pointer that is drawn for the person
 def seen(points, click=True): WATCH[0] and WATCH[0](points, click)
 def button(b, i): return 'button', b, not i
@@ -187,7 +203,7 @@ def pointer_shows(): return S.cursor() != 'none'
 def wake_pointer(x, y):  # a show, a film or a game hides the pointer when it has not moved for a while, and a click then only brings it back. It shows again when it comes along as from a hand: a small step or a jump is not enough
     for _ in range(2):
         if pointer_shows(): time.sleep(.06); return
-        for i in range(9): send(move(round(x - 160 + 20 * i), round(y - 64 + 8 * i))); time.sleep(.013)
+        at = bow((x - 160, y - 64), (x, y)); [(send(move(*at(i / 8))), time.sleep(.013)) for i in range(9)]
 PRESSED_AT = [0.0, 0, 0]  # when and where a button went down last
 def pressed_at(x, y): PRESSED_AT[:] = time.monotonic(), x, y
 def apart(x, y):  # two presses on the same spot in quick succession are a double click, and a pull that begins with the second one is none. A person takes longer in between
@@ -195,7 +211,7 @@ def apart(x, y):  # two presses on the same spot in quick succession are a doubl
     if left > 0 and abs(a - x) < 8 and abs(b - y) < 8: time.sleep(left)
 def clicks(which, count): return [('button', which, d, i + 1) for i in range(count) for d in (True, False)]  # the last number: the how manieth press in a row. A Mac wants to be told
 def click(h, x, y, which='left', count=1, hold=(), calm=False, until=None):  # CALM: on something that is only drawn there (a slide show, a game, a map). It looks where the pointer is only now and then, and takes a click that comes and goes in one moment for nothing. UNTIL: the button stays down until that is so, .3 s at most
-    h = front(h); send(move(x, y)); here(h, x, y)
+    h = front(h); go(h, x, y); here(h, x, y)
     if not is_front(h) and not family(S.front(), h) and cls(h) != 'Progman': raise Fail('nothing was pressed: another window came to the front', 'NOT_IN_FRONT')
     k = [HELD[q] for q in hold]
     if calm:
@@ -222,7 +238,7 @@ def lies_open(g, x, y): return hangs_on(under(x, y), g)  # is it this very windo
 ASKS = {'dolphin', 'plasmashell'}  # KDE's file manager and its desktop ask at every drop what is to be done with it, unless a key says so
 def carry(h, a, g, b, which='left', hold=(), secs=.3, along=None, sure=None):  # takes something at A in the window H and puts it down at B in the window G, the way a hand does it: a small pull that says "I am taking it", the way there, a moment over the place until it is ready, and only then the keys and the button. ALONG: where that place is by now. SURE: does the same thing still lie at A? Asked when the hand is there, and before it takes anything
     if not hold and which == 'left' and {getattr(S.win(x), 'app', '').lower() for x in (h, g)} <= ASKS: hold = ('shift',)  # it is moved, as everywhere else
-    front(h); apart(*a); send(move(*a)); here(h, *a); settle(.02, .3); k = [HELD[{'ctrl': 'alt', 'shift': 'cmd'}.get(q, q) if MAC else q] for q in hold]; n = max(10, round(secs / .012)); dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6); looks = lambda: MAC and k and (S.shape() or [0])[0]; free = over = looks(); down = []
+    front(h); apart(*a); go(h, *a); here(h, *a); settle(.02, .3); k = [HELD[{'ctrl': 'alt', 'shift': 'cmd'}.get(q, q) if MAC else q] for q in hold]; dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6); looks = lambda: MAC and k and (S.shape() or [0])[0]; free = over = looks(); down = []
     if sure and not sure(): raise Fail('its list has moved in the very moment in which it was to be taken, and something else lies there now', 'MOVED')
     send(move(*a), button(which, 0))
     def keys_():
@@ -231,7 +247,7 @@ def carry(h, a, g, b, which='left', hold=(), secs=.3, along=None, sure=None):  #
         time.sleep(.07)
         for i in (1, 2, 3): send(move(a[0] + dx * i // 2, a[1] + dy * i // 2)); time.sleep(.02)
         if MAC: keys_()  # there a busy program notices them late, and moves what was to be copied: it has the whole way for that
-        for i in range(1, n + 1): t = i / n; e = t * t * (3 - 2 * t); send(move(round(a[0] + dx + (b[0] - a[0] - dx) * e), round(a[1] + dy + (b[1] - a[1] - dy) * e))); time.sleep(.012)
+        travel((a[0] + dx, a[1] + dy), b, secs, 8); send(move(*b))  # only a slight bow: a tab that leaves its row becomes a window of its own
         if not MAC: keys_()
         i = calm = 0; t0 = time.monotonic()
         while (i < 2 if MAC else time.monotonic() < t0 + .27) or along and calm < 3 and time.monotonic() < t0 + (.12 if MAC else 2.5):  # a Mac and GNOME's Files open the folder over which something is held for half a second, and a Mac then stays in it: so the clock counts here, also on a busy computer
@@ -249,11 +265,11 @@ def carry(h, a, g, b, which='left', hold=(), secs=.3, along=None, sure=None):  #
         send(*[key(q, 1) for q in reversed(down)])
     seen([a, b], True)
 def glide(x, y, secs=.2):  # to a place as a hand goes there, so that whatever waits for a pointer on its way notices it
-    px, py = S.pointer(); n = max(4, round(secs / .012))
-    for i in range(1, n + 1): t = i / n; e = t * t * (3 - 2 * t); send(move(round(px + (x - px) * e), round(py + (y - py) * e))); time.sleep(.012)
-    send(move(x + 1, y)); time.sleep(.01); send(move(x, y)); seen([(x, y)], False)
-def tap_at(h, x, y, which='left', count=1, secs=.02):  # for a program that looks at the screen itself, many times in a second: there at once, down for as long as one picture lasts, and nobody waits for what comes of it
-    h = front(h); send(move(x, y)); here(h, x, y)
+    a = tuple(S.pointer()); travel(a, (x, y), secs, 3 if a == POINTED[0] else 60)  # from one entry that unfolds to the next one it stays in its row
+    for q in (x, x + 1, x): send(move(q, y)); time.sleep(.01)
+    POINTED[0] = x, y; seen([(x, y)], False)
+def tap_at(h, x, y, which='left', count=1, secs=.02):  # for a program that looks at the screen itself, many times in a second: there in a fortieth of a second, down for as long as one picture lasts, and nobody waits for what comes of it
+    h = front(h); go(h, x, y, .024); here(h, x, y)
     for i in range(count):
         if i: time.sleep(.03)
         send(move(x, y), ('button', which, True, i + 1))
@@ -270,7 +286,7 @@ def drag(h, points, which='left', steps=0):  # one stroke, in one batch: fast, a
 def pull(h, a, b, which='left'):  # from one place to another, the way a hand does it. Programs draw a frame or the thing itself under the pointer, and what counts is how far that has come when the button goes up
     (l, r), (t, u) = sorted((a[0], b[0])), sorted((a[1], b[1])); half = lambda p, q: (p + q) // 2
     spots = [(b[0] - 9, b[1] - 9, 19, 19)] + ([(b[0] - 6, half(t, u) - 6, 13, 13), (half(l, r) - 6, b[1] - 6, 13, 13)] if r - l > 60 and u - t > 60 else [])  # where it goes to, and the far edges of a frame
-    apart(*a); send(move(a[0] + 1, a[1])); here(h, *a); inside(h, *b) and here(h, *b); settle(.016, .3); send(move(*a)); settle(.016, .3)
+    apart(*a); go(h, a[0] + 1, a[1]); here(h, *a); inside(h, *b) and here(h, *b); settle(.016, .3); send(move(*a)); settle(.016, .3)
     shows = lambda q: [region(*s) for s in q]; whole = (l, t, max(r - l, 1), max(u - t, 1)); was, all_ = shows(spots), region(*whole); here(h, *a); send(move(*a), button(which, 0))
     try:
         settle(.016, .3)
@@ -320,7 +336,7 @@ def turn(h, dx, dy=0, secs=0):  # by so many points: looking around in a game, w
     return out
 def loose_pointer(): return pointer_shows()  # the pointer is to be seen: no program has taken the mouse
 def wheel(h, x, y, clicks, side=False, hold=()):  # SIDE: to the left and right. HOLD: with ctrl held it makes larger and smaller
-    h = front(h); send(move(x, y)); here(h, x, y); k = [HELD[q] for q in hold]
+    h = front(h); go(h, x, y); here(h, x, y); k = [HELD[q] for q in hold]
     try: send(*[key(q, 0) for q in k], ('wheel', clicks if side else 0, 0 if side else clicks)); k and time.sleep(.05)
     finally: k and send(*[key(q, 1) for q in k])
     seen([(x, y)], False)

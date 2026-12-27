@@ -1,6 +1,6 @@
 """Windows' own hands: the window in front, mouse, keys, text, pictures and starting programs. Plain ctypes.
 Nothing is sent before it is proven that the right window is in front and lies under the pointer."""
-import collections, ctypes as C, ctypes.wintypes as W, threading, time
+import collections, ctypes as C, ctypes.wintypes as W, math, threading, time
 U = C.WinDLL('user32', use_last_error=True); K = C.WinDLL('kernel32', use_last_error=True); D = C.WinDLL('dwmapi'); G = C.WinDLL('gdi32'); I = C.WinDLL('imm32')
 for way in (lambda: U.SetProcessDpiAwarenessContext(C.c_void_p(-4)), lambda: C.WinDLL('shcore').SetProcessDpiAwareness(2) == 0, lambda: U.SetProcessDPIAware()):  # so that a point is a real pixel
     try:
@@ -244,22 +244,39 @@ def here(h, x, y):  # the pointer is on the window that is meant, or nothing is 
     if not family(f := under(x, y), h): raise Fail(f'nothing was pressed: at that spot "{title(f)[:60] or cls(f)}" lies over "{title(h)[:60]}"', 'COVERED')
 class Cursor(C.Structure): _fields_ = [('size', W.DWORD), ('flags', W.DWORD), ('cur', H), ('x', W.LONG), ('y', W.LONG)]
 sig(U.LoadCursorW, H, H, H)
+# the way of the hand: quick, slower where it arrives, and never quite a straight line
+def bow(a, b, most=60):  # the place after such a share of the way from A to B. It bends towards the middle of the screen, so it never leaves it, and by MOST points at most. The same places give the same way
+    dx, dy = b[0] - a[0], b[1] - a[1]; d = math.hypot(dx, dy) or 1; x, y = dy / d, -dx / d; l, t, w, u = (U.GetSystemMetrics(i) for i in (76, 77, 78, 79))
+    if x * (2 * l + w - a[0] - b[0]) + y * (2 * t + u - a[1] - b[1]) < 0: x, y = -x, -y
+    c = 4 * min(max(.07 * d, 2), most); return lambda e: (round(a[0] + dx * e + x * c * e * (1 - e)), round(a[1] + dy * e + y * c * e * (1 - e)))
+def travel(a, b, secs, most=60):  # so long on the way from A to B, however busy the computer is. The last step is left to whoever knows what comes then
+    at = bow(a, b, most); t0 = time.perf_counter() - .008
+    while (t := (time.perf_counter() - t0) / secs) < 1: send(move(*at((t * t * (3 - 2 * t)) ** .8))); time.sleep(.008)
+def whereabouts(): p = W.POINT(); U.GetCursorPos(C.byref(p)); return p.x, p.y
+def roams():  # may the pointer go wherever it likes? Not where a program has hidden it and keeps it to itself: there every piece of a way would turn the view. While somebody types it is out of sight as well
+    c = Cursor(C.sizeof(Cursor)); return not U.GetCursorInfo(C.byref(c)) or bool(c.flags & 3) and (bool(c.cur) or unfenced())
+POINTED = [None]  # where somebody points and waits for what comes up there
+def go(h, x, y, most=.12, least=12):  # the pointer goes to a place in the window H, in MOST seconds at most. To what hangs out of that window, a menu or a list, it goes at once, and so it does from what it points at: on a way across its neighbours that would close. LEAST: a step that small is no way
+    a = whereabouts(); d = math.hypot(x - a[0], y - a[1])
+    if d > least and a != POINTED[0] and roams() and (h is None or under(x, y) == root(h)): travel(a, (x, y), min(most, .02 + d / 12000))
+    send(move(x, y)); POINTED[0] = POINTED[0] if POINTED[0] == (x, y) else None
+def follow(x, y): go(None, x, y, .024, 60)  # what a small program points at, picture after picture
 def beam():  # is the pointer over something to write in? There it is the upright bar, in nearly every program
     c = Cursor(C.sizeof(Cursor)); return bool(U.GetCursorInfo(C.byref(c))) and bool(c.cur) and c.cur == U.LoadCursorW(None, 32513)
 def please_wait():  # does the pointer ask for patience? A program that waits for somebody else (a service, a disk, the network) does no work itself, and only that tells it from one that is done
     c = Cursor(C.sizeof(Cursor)); return bool(U.GetCursorInfo(C.byref(c))) and bool(c.cur) and c.cur in (U.LoadCursorW(None, 32514), U.LoadCursorW(None, 32650))
-def pointer_shows(): return not U.GetCursorInfo(C.byref(c := Cursor(C.sizeof(Cursor)))) or bool(c.flags & 1)
+def pointer_shows(): return not U.GetCursorInfo(C.byref(c := Cursor(C.sizeof(Cursor)))) or bool(c.flags & 3)  # 2: only Windows holds it back until the mouse moves, after a touch or where there is none. No program has hidden it
 def wake_pointer(x, y):  # a show, a film or a game hides the pointer when it has not moved for a while, and a click then only brings it back. It shows again when it comes along as from a hand: a small step or a jump is not enough
     for _ in range(2):
         if pointer_shows(): time.sleep(.06); return
-        for i in range(9): send(move(round(x - 160 + 20 * i), round(y - 64 + 8 * i))); time.sleep(.013)
+        at = bow((x - 160, y - 64), (x, y)); [(send(move(*at(i / 8))), time.sleep(.013)) for i in range(9)]
 PRESSED_AT = [0.0, 0, 0]  # when and where a button went down last
 def pressed_at(x, y): PRESSED_AT[:] = time.monotonic(), x, y
 def apart(x, y):  # two presses on the same spot in quick succession are a double click, and a pull that begins with the second one is none. A person takes longer in between
     t, a, b = PRESSED_AT; left = t + U.GetDoubleClickTime() / 1000 + .03 - time.monotonic()
     if left > 0 and abs(a - x) < 8 and abs(b - y) < 8: time.sleep(left)
 def click(h, x, y, which='left', count=1, hold=(), calm=False):  # CALM: on something that is only drawn there (a slide show, a game, a map). It looks where the pointer is only now and then, and takes a click that comes and goes in one moment for nothing
-    h = front(h); send(move(x, y)); here(h, x, y)
+    h = front(h); go(h, x, y); here(h, x, y)
     if not is_front(h) and not family(root(U.GetForegroundWindow()), h): raise Fail('nothing was pressed: another window came to the front', 'NOT_IN_FRONT')
     k = [HELD[q] for q in hold]
     if calm:
@@ -282,11 +299,11 @@ def lies_open(g, x, y):  # is it this very window that can be seen there, or som
         f = U.GetWindow(f, 4)
     return False
 def carry(h, a, g, b, which='left', hold=(), secs=.3):  # takes something at A in the window H and puts it down at B in the window G, the way a hand does it: a small pull that says "I am taking it", the way there, a moment over the place until it is ready, and only then the keys and the button
-    front(h); apart(*a); send(move(*a)); here(h, *a); settle(.02, .3); k = [HELD[q] for q in hold]; n = max(10, round(secs / .012)); dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6); send(move(*a), button(which, 0)); down = []
+    front(h); apart(*a); go(h, *a); here(h, *a); settle(.02, .3); k = [HELD[q] for q in hold]; dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6); send(move(*a), button(which, 0)); down = []
     try:
         time.sleep(.07)
         for i in (1, 2, 3): send(move(a[0] + dx * i // 2, a[1] + dy * i // 2)); time.sleep(.02)
-        for i in range(1, n + 1): t = i / n; e = t * t * (3 - 2 * t); send(move(round(a[0] + dx + (b[0] - a[0] - dx) * e), round(a[1] + dy + (b[1] - a[1] - dy) * e))); time.sleep(.012)
+        travel((a[0] + dx, a[1] + dy), b, secs, 8); send(move(*b))  # only a slight bow: a tab that leaves its row becomes a window of its own
         for q in k: send(key(q, 0, None)); down.append(q)
         if not lies_open(g, *b): raise Fail(f'it was not put down: over that place lies "{title(under(*b))[:60] or cls(under(*b))}"', 'COVERED')
         for i in range(9): send(move(b[0] + (i % 2) * 2, b[1])); time.sleep(.03)
@@ -295,11 +312,11 @@ def carry(h, a, g, b, which='left', hold=(), secs=.3):  # takes something at A i
     finally: send(button(which, 1)); time.sleep(.03); send(*[key(q, 1, None) for q in reversed(down)])
     seen([a, b], True)
 def glide(x, y, secs=.2):  # to a place as a hand goes there, so that whatever waits for a pointer on its way notices it
-    p = W.POINT(); U.GetCursorPos(C.byref(p)); n = max(4, round(secs / .012))
-    for i in range(1, n + 1): t = i / n; e = t * t * (3 - 2 * t); send(move(round(p.x + (x - p.x) * e), round(p.y + (y - p.y) * e))); time.sleep(.012)
-    send(move(x + 1, y)); time.sleep(.01); send(move(x, y)); seen([(x, y)], False)
-def tap_at(h, x, y, which='left', count=1, secs=.02):  # for a program that looks at the screen itself, many times in a second: there at once, down for as long as one picture lasts, and nobody waits for what comes of it
-    h = front(h); send(move(x, y)); here(h, x, y)
+    a = whereabouts(); travel(a, (x, y), secs, 3 if a == POINTED[0] else 60)  # from one entry that unfolds to the next one it stays in its row
+    for q in (x, x + 1, x): send(move(q, y)); time.sleep(.01)
+    POINTED[0] = x, y; seen([(x, y)], False)
+def tap_at(h, x, y, which='left', count=1, secs=.02):  # for a program that looks at the screen itself, many times in a second: there in a fortieth of a second, down for as long as one picture lasts, and nobody waits for what comes of it
+    h = front(h); go(h, x, y, .024); here(h, x, y)
     for i in range(count):
         if i: time.sleep(.03)
         send(move(x, y), button(which, 0))
@@ -314,7 +331,7 @@ def drag(h, points, which='left', steps=0):  # one stroke, in one batch: fast, a
 def pull(h, a, b, which='left'):  # from one place to another, the way a hand does it. Programs draw a frame or the thing itself under the pointer, and what counts is how far that has come when the button goes up: a text box of PowerPoint that was let go too early is as narrow as one letter
     (l, r), (t, u) = sorted((a[0], b[0])), sorted((a[1], b[1])); half = lambda p, q: (p + q) // 2
     spots = [(b[0] - 9, b[1] - 9, 19, 19)] + ([(b[0] - 6, half(t, u) - 6, 13, 13), (half(l, r) - 6, b[1] - 6, 13, 13)] if r - l > 60 and u - t > 60 else [])  # where it goes to, and the far edges of a frame
-    apart(*a); send(move(a[0] + 1, a[1])); here(h, *a); inside(h, *b) and here(h, *b); settle(.016, .3); send(move(*a)); settle(.016, .3)  # a busy program begins somewhere on the way there when the button follows at once
+    apart(*a); go(h, a[0] + 1, a[1]); here(h, *a); inside(h, *b) and here(h, *b); settle(.016, .3); send(move(*a)); settle(.016, .3)  # a busy program begins somewhere on the way there when the button follows at once
     shows = lambda q: [region(*s) for s in q]; whole = (l, t, max(r - l, 1), max(u - t, 1)); was, all_ = shows(spots), region(*whole); here(h, *a); send(move(*a), button(which, 0))  # together, so that nobody who moves the mouse comes in between
     try:
         settle(.016, .3)
@@ -381,10 +398,10 @@ def turn(h, dx, dy=0, secs=0):  # by so many points: looking around in a game, w
         x, y = round(dx * i / n) - done[0], round(dy * i / n) - done[1]; done = [done[0] + x, done[1] + y]; evenly(In(0, Either(m=MouseIn(x, y, 0, 0x2001)))); WENT[0] = time.perf_counter(); out.append((WENT[0], x, y))
     return out
 sig(U.GetClipCursor, W.BOOL, C.POINTER(W.RECT))
-def loose_pointer():  # the pointer is to be seen and may go everywhere: no program has taken the mouse
-    r = W.RECT(); return pointer_shows() and bool(U.GetClipCursor(C.byref(r))) and r.right - r.left >= U.GetSystemMetrics(78) and r.bottom - r.top >= U.GetSystemMetrics(79)
+def unfenced(): r = W.RECT(); return bool(U.GetClipCursor(C.byref(r))) and r.right - r.left >= U.GetSystemMetrics(78) and r.bottom - r.top >= U.GetSystemMetrics(79)
+def loose_pointer(): return pointer_shows() and unfenced()  # the pointer is to be seen and may go everywhere: no program has taken the mouse
 def wheel(h, x, y, clicks, side=False, hold=()):  # SIDE: to the left and right. HOLD: with ctrl held it makes larger and smaller
-    h = front(h); send(move(x, y)); here(h, x, y); k = [HELD[q] for q in hold]
+    h = front(h); go(h, x, y); here(h, x, y); k = [HELD[q] for q in hold]
     try: send(*[key(q, 0, None) for q in k], In(0, Either(m=MouseIn(0, 0, W.DWORD(clicks * 120).value, 0x1000 if side else 0x800)))); k and time.sleep(.05)
     finally: k and send(*[key(q, 1, None) for q in k])
     seen([(x, y)], False)

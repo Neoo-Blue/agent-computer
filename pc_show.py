@@ -1,9 +1,10 @@
-"""The pointer of pc: a drawn one, so that the person sees where something is being done, and by whom. The real mouse is at its place at once; this one glides after it, rings at every
+"""The pointer of pc: a drawn one, so that the person sees where something is being done, and by whom. The real mouse is at its place in no time; this one glides after it, rings at every
 click, and goes away again when nothing is done for a while. Nobody ever waits for it. Windows only, plain ctypes; Pillow draws the picture.
 
   tell(who, points, click)   somebody has moved along these points, and pressed at the last one
   SEEN[0]                    True: it can be seen on pictures of the screen too (for a film). Otherwise it is left out of them, so that it is in nobody's way when a window is read"""
 import collections, ctypes as C, ctypes.wintypes as W, math, threading, time
+from pc_hands import bow
 U = C.WinDLL('user32', use_last_error=True); G = C.WinDLL('gdi32'); K = C.WinDLL('kernel32'); H = C.c_void_p; SEEN = [False]
 COLOURS = [((20, 104, 255), (70, 190, 255)), ((240, 92, 20), (255, 176, 60)), ((16, 150, 84), (90, 214, 130)), ((136, 58, 226), (206, 140, 255)), ((214, 32, 110), (255, 130, 176)), ((0, 140, 150), (80, 220, 220))]  # blue for the one who works alone; the others when several work at the same time
 def sig(f, r, *a): f.restype = r; f.argtypes = a
@@ -41,14 +42,17 @@ class Pointer:  # one of them, in the thread that has made it
         U.UpdateLayeredWindow(s.h, None, C.byref(W.POINT(round(s.x - s.tip), round(s.y - s.tip))), C.byref(W.SIZE(s.n, s.n)), s.dc, C.byref(W.POINT(0, k * s.n)), 0, C.byref(Blend(0, 0, alpha, 1)), 2)
         if not s.up: s.up = True; U.SetWindowPos(s.h, H(-1), 0, 0, 0, 0, 0x53)  # on top, without taking the cursor from anybody
         return k
+    def told(s, points, click):  # to the first of them it goes as a hand does, and from there along the line as it was drawn. Something that was carried from one place to another bends a little
+        q = points if len(points) < 9 else [points[round(i * (len(points) - 1) / 8)] for i in range(9)]; s.way.extend((x, y, click and i == len(q) - 1, 60 if not i else 8 if len(q) == 2 else 0) for i, (x, y) in enumerate(q)); s.used = time.monotonic()
+        while len(s.way) > 24: s.way.popleft()
     def step(s):  # one picture further. True as long as there is something to show
         now = time.monotonic()
         while not s.leg and s.way:
-            x, y, click = s.way.popleft()
+            x, y, click, most = s.way.popleft()
             if s.x is None: s.x, s.y = x - 60, y - 40
-            d = math.hypot(x - s.x, y - s.y); behind = len(s.way); s.leg = (s.x, s.y, x, y, now, min(.2, .06 + d / 9000) / (1 + .6 * behind), click, (d * .06 if d > 120 else 0))  # the more there is to catch up with, the faster
+            d = math.hypot(x - s.x, y - s.y); behind = len(s.way); s.leg = bow((s.x, s.y), (x, y), most), now, min(.2, .06 + d / 9000) / (1 + .6 * behind), click  # the more there is to catch up with, the faster
         if s.leg:
-            a, b, x, y, t0, secs, click, bow = s.leg; t = min(1, (now - t0) / secs); e = 1 - (1 - t) ** 3; d = math.hypot(x - a, y - b) or 1; w = math.sin(math.pi * e) * bow; s.x, s.y = a + (x - a) * e + (y - b) / d * w, b + (y - b) * e - (x - a) / d * w; s.used = now
+            at, t0, secs, click = s.leg; t = min(1, (now - t0) / secs); s.x, s.y = at(1 - (1 - t) ** 3); s.used = now
             if t >= 1:
                 s.leg = None
                 if click: s.rung = now
@@ -78,8 +82,7 @@ def run():
             if who not in all_:
                 if len(all_) >= len(COLOURS): old = min(all_, key=lambda k: all_[k][0].used); all_.pop(old)[0].gone()
                 c = who % len(COLOURS); all_[who] = Pointer(COLOURS[c], z * (1.7 if SEEN[0] else 1)), c
-            p = all_[who][0]; q = points if len(points) < 9 else [points[round(i * (len(points) - 1) / 8)] for i in range(9)]; p.way.extend((x, y, click and i == len(q) - 1) for i, (x, y) in enumerate(q)); p.used = time.monotonic()
-            while len(p.way) > 24: p.way.popleft()
+            all_[who][0].told(points, click)
         busy = [r for p, _ in all_.values() if (r := p.step()) is not False]; now = time.monotonic()
         for k in [k for k, (p, _) in all_.items() if now - p.used > 30]: all_.pop(k)[0].gone()  # its colour is free for somebody else
         if not all_ and now - last > 60:

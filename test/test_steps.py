@@ -201,6 +201,8 @@ class H:
     def parts(l): return []
     def end(p): PC.did.append(f'end {H.who(p)[0]}'); PC.alive[p] = 0; [setattr(w, 'open', False) for w in PC.windows if w.pid == p]; return True
     def send(*a): pass
+    def go(*a): pass
+    def follow(*a): pass
     def key(*a): return 0
     def start(what, args=None, verb=None): PC.did.append(f'start {pathlib.PureWindowsPath(what).name}'); again = AGAIN.pop(0) if AGAIN else None; again and (PC.windows.insert(0, again), PC.alive.__setitem__(again.pid, 1), setattr(PC, 'front', again)); return again.pid if again else 0
     def above(h): return False
@@ -775,7 +777,7 @@ from PIL import Image as Image_; f_ = pathlib.Path(tempfile.mkdtemp()) / 'plan.p
 code, said = once(['look', str(f_.with_name('none.png'))], sees=''); check('and one that is not there is told', (code != 0, 'there is no file' in said), (True, True)); shutil.rmtree(f_.parent)
 code, said = once(['py'], 'show(__import__("PIL.Image", fromlist=["Image"]).new("RGB", (300, 200), "red"), "mine")\nprint("seven")'); im = opened_(said); check('a small program answers with a picture of its own', (code, im is not None and im.getpixel((30, 30))[0] > 200), (0, True))
 code, said = once(['py'], 'print("no picture")', '1'); check('and with words when it shows none', (code, said.strip()), (0, 'no picture'))
-reset(big); code, said = once(['py'], 'n = 0\nfor t in every(50, .3): n += 1\nhold("draw", "w+shift", .01); turn("draw", 40, -3); print(n)'); check('a small program in real time: so many rounds in a second, keys that stay down, a mouse that turns, and everything let go at the end', (code, 12 <= int(said) <= 17, PC.did), (0, True, ['w+shift down in Plan', 'let go', 'turn 40,-3', 'let go']))
+reset(big); code, said = once(['py'], 'n = 0\nfor t in every(50, .3): n += 1\nhold("draw", "w+shift", .01); turn("draw", 30, -3); print(n)'); check('a small program in real time: so many rounds in a second, keys that stay down, a mouse that turns, and everything let go at the end', (code, 12 <= int(said) <= 17, PC.did), (0, True, ['w+shift down in Plan', 'let go', 'turn 30,-3', 'let go']))
 hits.clear(); click_ = H.click; H.click = lambda h, x, y, *a: hits.append((x, y)); reset(big); code, said = once(['py'], 'click("draw", (30, 40)); click("draw", 50, 60); click("draw", "70,80")', ''); H.click = click_
 check('in a small program a point may be written in any way, and counts in points of the window', (code, hits), (0, [(30, 40), (50, 60), (70, 80)]))
 reset(big); once(['py'], 'def twice(n):\n    return n * 2\nseven = 7', ''); code, said = once(['py'], 'print(twice(seven), type(seven).__name__)', ''); check('a small program knows what the one before it has defined, and type() is still type()', (code, said.strip()), (0, '14 int'))
@@ -948,6 +950,10 @@ t = [{'role': 'group', 'name': 'Everywhere', 'value': None, 'own': True, 'states
 at_ = lambda role, name, x, up, value=None, y=50: dict(role=role, name=name, value=value, up=up, ref_id=None, states=[], bounds=dict(x=x, y=y, width=60, height=18))
 for up_, want_ in ((1, ''), (None, 'Applications')): r = pc.labelled([at_('outline', 'sidebar', 0, None), at_('treeitem', 'Applications', 10, 0), at_('statictext', 'Applications', 20, up_), at_('treeitem', 'beta.txt', 200, 0), at_('textfield', '', 220, 3, 'beta.txt')], None); check('the words in an entry of a list are no label for a field outside of it, others are', [n['name'] for n in r if n['role'] == 'textfield'], [want_])
 r = pc.labelled([dict(n) for n in t], None); check('a list and a box that a program draws itself go by the words beside them', [(n['role'], n['name'], n.get('value')) for n in r if n['ref_id']], [('combobox', 'Supports:', 'Everywhere'), ('button', 'Brim:', None)])
+n_ = lambda role, name, up, b, ref=None: {'role': role, 'name': name, 'value': None, 'states': [], 'bounds': B(*b), 'ref_id': ref, 'up': up}
+behind = [n_('document', 'Team', None, (0, 0, 990, 690)), n_('table', None, 0, (20, 240, 700, 160)), n_('cell', 'Remote', 1, (230, 340, 66, 36)), n_('statictext', 'Remote', 2, (240, 348, 50, 18)), n_('statictext', 'Job Title', 0, (300, 318, 60, 18)), n_('textfield', None, 0, (300, 340, 380, 34), 'f')]
+names = lambda q: [n['name'] for n in pc.labelled([dict(n) for n in q], None) if n['role'] == 'textfield']; check('a table behind a box gives no names to the fields in it', names(behind), ['Job Title'])
+form = [n_('document', 'Order', None, (0, 0, 990, 690)), n_('table', None, 0, (20, 20, 700, 160)), n_('cell', 'Street', 1, (20, 40, 100, 36)), n_('statictext', 'Street', 2, (30, 48, 50, 18)), n_('cell', None, 1, (130, 40, 400, 36)), n_('textfield', None, 4, (140, 44, 300, 28), 'f')]; check('but a form that is laid out as a table does', names(form), ['Street'])
 w = Window('book.exe', 'Book', Control('button', 'Delete...', 10), Control('button', 'Other', 50)); n_ = [0]; w.c[0].on = lambda: n_.__setitem__(0, n_[0] + 1); reset(w); PC.answer = 'Just once'; do('click book Other\nclick book "Delete..."'); check('one yes, one press', n_[0] <= 1, True); PC.answer = 'No'
 check('waiting for step 2 of 3 is not over at step 1 of 3', pc.misread('converted', 'converter') or pc.misread('installed', 'installer'), False)
 
@@ -1260,8 +1266,8 @@ if not pc.WIN:
     check('a window for saving that takes only a name: the whole path is typed there all the same, and the layer goes to the folder. What is there already is written over only when that was said', r, [('ok, written', [str(folder_ / 'list.txt')], ['press Save'], 'Dear all, once more'), ('ok, written', [str(folder_ / 'plan.txt')], ['press Save'], 'Dear all, once more'), ('ok, written', [str(folder_ / 'old.txt')], ['press Save', 'press Replace'], 'Dear all, once more')])
     H.insert, H.S.kit = staticmethod(had[0]), had[1]; had[1] or delattr(H.S, 'kit'); pc.press = nothing_
     d_ = Control('textfield', 'Page', 200, 'one two three', h=400); w_ = Window('editor', 'Letter', d_); reset(w_); PC.cursor = d_; had, went, r = (getattr(E, 'mark_text', None), getattr(E, 'marked', None)), [], []; E.mark_text, E.marked = staticmethod(lambda *a: went.append(a[1]) or 'two three'), staticmethod(lambda ref: (4, 13) if len(went) > late_ else None)
-    for late_ in (0, 1): went.clear(); r.append((step('mark', 'editor', 'two three'), len(went)))
-    E.mark_text, E.marked = staticmethod(had[0]), staticmethod(had[1]); check('words that were marked and are not a moment later are marked once more', r, [('ok, marked: "two three"', 1), ('ok, marked: "two three"', 2)])
+    for late_ in (0, 1, 2): went.clear(); PC.did.clear(); r.append((step('mark', 'editor', 'two three'), len(went), PC.did.count('key shift')))
+    E.mark_text, E.marked = staticmethod(had[0]), staticmethod(had[1]); check('words that were marked and are not a moment later are marked once more, after a key that does nothing. When the program does not say so even then, that is told', r, [('ok, marked: "two three"', 1, 0), ('ok, marked: "two three"', 2, 1), ('ok, marked: "two three". But editor does not say that it still is: look before you go on', 2, 1)])
     d_ = Control('textfield', 'Page', 200, 'Dear all', h=400); w_, v_ = Window('editor', 'Letter', d_), Window('editor', 'Save a File', Control('button', 'Cancel', 200, h=400), cls='#32770'); v_.pid = w_.pid; had = E.act, getattr(E, 'caret', None); E.caret = staticmethod(lambda ref, to=None: 3)
     def refuses(ref, what, value=None, secs=2.0): raise Fail('that control cannot do this', 'ACTION_NOT_SUPPORTED')
     E.act = staticmethod(refuses); reset(w_); pc.into(w_.row(), d_.node()); r = presses(); PC.windows.insert(0, v_); PC.front = v_; pc.into(w_.row(), d_.node()); check('the cursor goes back into the text by a click, but not when a window lies over it by now', (r, presses()), (['Page'], ['Page']))
@@ -1295,10 +1301,11 @@ if not pc.WIN:
     more_ = Control('menu', 'Export', 40); drop_ = Window('sound', '', more_, pid=89, cls='menu', b=B(0, 40, 200, 100)); sub_ = Window('sound', '', Control('menuitem', 'Export as WAV', 10), pid=89, cls='menu', b=B(200, 40, 200, 100)); main_ = Window('sound', 'Sound', Control('button', 'Play', 300), pid=89); moves_ = []; CAN['menu'] = ['Click']; H.glide = staticmethod(lambda x, y, secs=0: PC.did.append(f'to {y}'))
     for comes in (True, False): reset(drop_, main_); sub_.open = True; more_.on = (lambda: PC.windows.insert(0, sub_)) if comes else None; PC.did.clear(); pc.own_press('click', drop_.row(), more_.node(), {}); moves_.append(PC.did[:])
     check('when a further menu stays shut after a click the pointer leaves the entry and comes back, and only then', moves_, [['press Export'], ['press Export', 'to 85', 'to 55']])
-    way_ = getattr(H.S, 'WAYLAND', None); H.S.WAYLAND = True; moves_.clear()
-    for comes in ('stays', 'goes', None): reset(drop_, main_); sub_.open = True; more_.on = (lambda: (PC.windows.insert(0, sub_), comes == 'goes' and soon_(.03, lambda: setattr(sub_, 'open', False)))) if comes else None; PC.did.clear(); pc.own_press('click', drop_.row(), more_.node(), {}); moves_.append(PC.did[:])
+    way_ = getattr(H.S, 'WAYLAND', None); H.S.WAYLAND = True; moves_.clear(); click_ = H.click; H.click = staticmethod(lambda *a, **k: (click_(*a, **k), comes == 'goes' and setattr(sub_, 'open', False)))
+    for comes in ('stays', 'goes', None): reset(drop_, main_); sub_.open = True; more_.on = (lambda: PC.windows.insert(0, sub_)) if comes else None; PC.did.clear(); pc.own_press('click', drop_.row(), more_.node(), {}); moves_.append(PC.did[:])
     reset(drop_, main_); PC.did.clear(); plain_ = Control('button', 'Close', 70); drop_.c.append(plain_); pc.own_press('click', drop_.row(), plain_.node(), {}); moves_.append(PC.did[:]); drop_.c.remove(plain_)
     check('on Wayland the button stays down until the further menu is there: GNOME 46 shuts all of them for one that is up again sooner. Also seen is one that goes again with the button. Every other entry is pressed as ever', moves_, [['press Export', 'up when it is there'], ['press Export', 'up when it is there', 'to 85', 'to 55'], ['press Export', 'up after a while', 'to 85', 'to 55'], ['press Close']])
+    H.click = staticmethod(click_)
     if way_ is None: del H.S.WAYLAND
     else: H.S.WAYLAND = way_
     CAN.pop('menu'); del H.glide

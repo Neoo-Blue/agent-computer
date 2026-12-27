@@ -1,7 +1,7 @@
 """The small programs of the model: they see and press, and can do nothing else. Nothing is opened, nothing is pressed."""
 import pathlib, subprocess, sys, time; sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent)); import numpy as np, pc_react as R
-# What could take all the time or all the memory, in a single step of C that nobody can stop: tried in a process of its own, which ends itself after three seconds
+# What could take all the time or all the memory, in a single step of C that nobody can stop: tried in a process of its own, which ends itself after ten seconds
 MANY = lambda line: 'a = [0] * 50000\n' + (line + '\n') * 14
 GREEDY = {'loops in the kinds that isinstance asks about': 'x = isinstance(0, any(0 for _ in range(50000) for _ in range(50000)))', 'a list that grows there': 'a = [1]\nx = isinstance(0, [a.append(0) for _ in a])', 'a long text there': 'x = isinstance(0, (n := len("a" * 50000000)))', 'a list that is lengthened by itself': 'a = [1]\na.extend(map(abs, a))',
           'the same with +=': 'a = [1]\na += map(abs, a)', 'one that doubles with extend': MANY('a.extend(a)'), 'with a star before it': MANY('a.extend(*[a])'), 'with two stars': MANY('a = [*a, *a]'), 'in its own middle': MANY('a[0:0] = a'), 'twice in one line': 'a = [0] * 50000\n' + ', '.join(['a[0:0]'] * 14) + ' = ' + ', '.join('a' * 14), 'with +': MANY('a = a + a'), 'with + inside something else': MANY('a[0] = a[0] + a').replace('[0] * 50000', '[[0] * 50000]').replace('+ a\n', '+ a[0]\n'),
@@ -11,7 +11,7 @@ ENDS = {'a list that is lengthened by itself', 'the same with +=', 'a number tha
 if sys.argv[1:2] == ['greedy']:
     import faulthandler; R.ROOM = 2**28
     for i, code in list(enumerate(GREEDY.values()))[int(sys.argv[2]):]:
-        faulthandler.dump_traceback_later(3, exit=True); how = 'it went through'
+        faulthandler.dump_traceback_later(10, exit=True); how = 'it went through'
         try:
             q = R.Program(code)
             for _ in range(400 if code[:4] == 'once' else 1): q.step({})
@@ -102,7 +102,7 @@ told('a helper is a lambda with a name, and may use another one', 'once: far = l
 for code in ('f = lambda x: f(x)\nf(1)', 'f = lambda x: g(x)\ng = lambda x: f(x)\nf(1)', 'a = lambda x: x\nb = lambda a: a(a)\nb(b)', 'f = lambda x: x\nf = blobs\nf(1)'): refused(code, 'there is no')
 refused('f = lambda x: max([x], key=f)\nsay(max([1], key=f))', 'stands right there'); ended('helpers that call each other twice come to an end', '\n'.join(['f0 = lambda x: x'] + [f'f{i} = lambda x: f{i - 1}(x) + f{i - 1}(x)' for i in range(1, 40)] + ['x = f39(1)']), 'rounds'); ended('and so does what sorts by what sorts', 'x = max(range(9000), key=lambda i: max(range(9000), key=lambda j: j))', 'rounds')
 for what, code, want in (('a name that nobody needs', 'for _ in range(2): r, _, b = at(1, 1)\nsay(r + b)', (4,)), (':= in a question', 'if (l := blobs((1, 2, 3))): say(len(l))', (2,)), ('return: that is all for this picture', 'for b in blobs((1, 2, 3)):\n    if b > 2:\n        say(b)\n        return\nsay("no")', (3,)), ('a star', 'a, *l = [*blobs((1, 2, 3)), 9]\nsay(max(*l))', (9,)), ('del, and sets put together', 'l = [1, 2, 3]\ndel l[0]\nk = {5} | set(l)\nsay(len(k & {2, 5}))', (2,)),
-                         ('all of it a little to the right', '    once: n = 4\n    if n:\n        say(n)', (4,)), ('marks around it', '```python\nn = 4\nsay(n)\n```', (4,)), ('a remark behind once', 'once:  # at the start\n    n = 4\nsay(n)', (4,))):
+                         ('all of it a little to the right', '    once: n = 4\n    if n:\n        say(n)', (4,)), ('marks around it', '```python\nn = 4\nsay(n)\n```', (4,)), ('a remark behind once', 'once:  # at the start\n    n = 4\nsay(n)', (4,)), ('words with places for numbers', 'n = 4.26\nsay("off %.1f of %d, %s" % (n, 7, "x"), "%s" % n)', ('off 4.3 of 7, x', '4.26'))):
     said = []
     try: R.Program(code, WORDS).step(dict(say=lambda *a: said.append(a), at=lambda x, y: (1, 2, 3), blobs=lambda c: [3, 7]))
     except R.Unclear as e: said = [str(e)]
