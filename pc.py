@@ -4819,6 +4819,7 @@ def opens_with(f):  # what the program is called that Windows opens such a file 
 def target(name, args=()):  # Windows: (what to start, how to tell its window)
     p = pathlib.Path(name).expanduser(); q = clean(name).removesuffix('.exe'); exe = lambda n: lambda w: n.lower() in (short(w), also_called(w))
     if re.match(r'ms-settings:', name): return name, exe('systemsettings')
+    if WIN and re.match(r'shell:\w', name, re.I): return name, lambda w: short(w) == 'explorer' and w.get('cls') == 'CabinetWClass'  # a folder by the name that Windows has for it: shell:Downloads
     bare_ = not re.search(r'[\\/]', name) and (p.is_dir() or not p.suffix)  # a folder called Paint in the folder where the agent works is not what "open Paint" means
     if p.exists() and not is_file_of_program(p) and not (bare_ and any(clean(m['name']) == q for m in start_apps())): return str(p.resolve()), lambda w: re.search(r'(?<!\w)' + re.escape(clean(p.stem)) + r'(?!\w)', clean(w['title'])) or short(w) == 'openwith'
     if p.is_file() or MAC and p.suffix == '.app' and p.is_dir(): return str(p.resolve()), exe(p.stem if WIN or MAC else p.name)

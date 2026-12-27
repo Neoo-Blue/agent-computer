@@ -8,7 +8,7 @@
 Nothing here touches the computer, and nothing here knows a program. There are no escape signs, because paths are full of backslashes: a text runs from " to the " behind which
 something follows that can stand there."""
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 class Unclear(ValueError): pass
 
@@ -21,7 +21,11 @@ class Target:
     number: int = 0
     at: tuple = ()
     role: str = ''        # click tab "Data": of several of that name this kind is meant
+    others: tuple = ()    # or one of these, when it is not there
+    @property
+    def all(s): return (replace(s, others=()), *s.others)
     def __str__(s):
+        if s.others: return ' or '.join(map(str, s.all))
         if s.at: return f'{s.at[0]},{s.at[1]}'
         if s.number: return str(s.number)
         return (s.role + ' ' if s.role else '') + f'"{s.name}"' + (f'#{s.nth}' if s.nth else '') + (f' beside "{s.beside}"' if s.beside else '')
@@ -32,7 +36,11 @@ class Must:
     no: bool = False
     on: Target = None
     text: str = ''
+    ways: tuple = ()      # kind any: one of these is enough
+    @property
+    def all(s): return s.ways or (s,)
     def __str__(s):
+        if s.ways: return ' or '.join(map(str, s.ways))
         what = {'window': f'window "{s.text}"', 'words': f'"{s.text}"', 'value': f'{s.on} = "{s.text}"', 'on': f'{s.on} on', 'off': f'{s.on} off', 'cursor': f'cursor {s.on}', 'file': f'file "{s.text}"', 'change': 'change', 'stir': 'change', 'open': '?'}[s.kind]
         return ('no ' if s.no else '') + what
 
@@ -47,6 +55,7 @@ class Order:
     points: list = field(default_factory=list)    # drag: Targets, two or more
     amount: float = 0
     must: list = field(default_factory=list)
+    when: list = field(default_factory=list)      # if: only when all this is so
     @property
     def pressed(s): return [k for k in s.keys if isinstance(k, str) and k != ','] if s.do == 'key' else [v for k, v in s.keys if k == 'key'] if s.do == 'type' else []   # the keys in it
     @property
@@ -69,7 +78,7 @@ RAW = re.compile(rf'\s*(-?\d(?:[\d.,:]*\d)?(?={THEN}\s*(?:$|=>))|(?:[^\s"=]|=(?!
 TWO = re.compile(r'[^"]*[^\s"(\[{=,;](?<!\b[bfru])"(?=[\s,;]).*[\s,;=(]"[^\s",;]', re.S | re.I)   # a " that closes though none is open, and later one that opens: Anna" in "Name. Those are two texts, and what stands between them is no key
 END = re.compile(r'\s*(?:$|=>)')                                                                     # what can stand behind the text of done, ask, open
 TYPED = re.compile(rf'(?:{THEN})?\s*(?:$|=>)|{THEN}(?:\s*,)?\s*"|\s+"', re.I)                                             # behind a text of type: a key, or the next text
-ANY = re.compile(r'\s*(?:$|=>|->|=|,|#\d|(?:beside|in|on|off|gone|closed|to)(?=\s|,|$))|\s+"', re.I)  # behind a name
+ANY = re.compile(r'\s*(?:$|=>|->|=|,|#\d|(?:beside|in|on|off|gone|closed|to|or|then)(?=\s|,|$)|:\s)|\s+"', re.I)  # behind a name
 KINDS = ('button', 'link', 'entry', 'tab', 'box', 'choice', 'item', 'list', 'field', 'cell', 'row', 'column', 'document', 'picture', 'slider', 'progress')   # what a thing is called in the list that the model gets to see
 def quoted(s, i, after):
     """The text that begins at s[i] == '"', and where it ends. A " in the middle of a text needs no sign of its own: it closes only when something follows that can stand behind a text."""
@@ -113,6 +122,11 @@ class Row:
     def rest(s): return ' '.join(f'"{v}"' if k == 'text' else f'{v[0]},{v[1]}' if k == 'at' else str(v) for k, v in s.t[s.i:])
 
 def target(r, what='a name'):
+    """A thing, or the first of several that is there: "Save" or "Keep"."""
+    t, others = one(r, what), []
+    while t.name and r.i + 1 < len(r.t) and r.t[r.i + 1][0] in ('text', 'word') and r.take('word', 'or'): others.append(one(r, what))
+    return replace(t, others=tuple(others)) if others else t
+def one(r, what):
     if r.peek('at'): return Target(at=r.take('at'))
     if r.peek('word', 'the', 'a', 'an') and [k for k, _ in r.t[r.i + 1:r.i + 3]] == ['word', 'text']: r.take('word')   # the button "Fill"
     role = r.take('word').lower() if r.peek('word') and r.i + 1 < len(r.t) and r.t[r.i + 1][0] == 'text' and re.fullmatch(r'[a-z]+', str(r.t[r.i][1]), re.I) else ''
@@ -139,9 +153,12 @@ def chord(word):
 
 def often(word): m = re.fullmatch(r'[x*](\d+)', word); return max(1, min(int(m[1]), 200)) if m else 0   # key down x5: so often the key before it
 def musts(toks):
-    r, out = Row(toks), []
+    r, out, either = Row(toks), [], 0
     while r.peek():
+        if either and len(out) > either: out[either - 1:] = [Must('any', ways=(*out[either - 1].all, *out[either:]))]
+        either = 0
         if r.take('sign', ','): continue
+        if out and r.take('word', 'or'): either = len(out)
         no = bool(r.take('word', 'no', 'not'))
         if r.take('sign', '?'): out.append(Must('open')); continue
         if r.take('word', 'change', 'changed', 'changes'): out.append(Must('change', no)); continue
@@ -154,7 +171,7 @@ def musts(toks):
             out.append(Must({'dialog': 'window', 'text': 'words'}.get(kind, kind), no, text=t)); continue
         if kind == 'cursor': out.append(Must('cursor', no, target(r))); continue
         if not (r.peek('text') or r.peek('at') or r.peek('word') and re.fullmatch(r'\[?\d+\]?', r.t[r.i][1]) or r.peek('word', *KINDS) and r.t[r.i + 1:] and r.t[r.i + 1][0] == 'text'): raise Unclear('behind => stands something that cannot be checked: ' + r.rest())
-        on = target(r)
+        on = one(r, 'a name')
         if r.take('sign', '='):
             t = r.take('text')
             if t is None: t = str(r.take('word') or '')
@@ -164,7 +181,21 @@ def musts(toks):
         elif r.take('word', 'gone', 'closed'): out.append(Must('words', True, text=on.name))
         elif on.name: out.append(Must('words', no, text=on.name))
         else: raise Unclear('behind => stands something that cannot be checked: ' + str(on))
+    if either and len(out) > either: out[either - 1:] = [Must('any', ways=(*out[either - 1].all, *out[either:]))]
     return out
+
+def under(line):
+    """if window "Tip" click "OK": an order that is only carried out when something is so. It begins with the first word that can begin one, outside of the names."""
+    s = line[2:]; no = None
+    for m in re.finditer(r'"[^"]*"|[^\s":,]+', s):
+        if m[0][0] == '"' or m[0].lower() not in VERBS: continue
+        cond = re.sub(r'[\s:,]*(?:\bthen)?[\s:,]*$', '', s[:m.start()], flags=re.I)
+        if not cond.strip(): raise Unclear('if: what has to be so? ' + line[:60])
+        try: when = musts(tokens('wait => ' + cond)[2:])
+        except Unclear as e: no = no or e; continue
+        if any(q.kind in ('open', 'change') for w in when for q in w.all): raise Unclear('if: that cannot be checked: ' + cond.strip()[:60])
+        o = read(s[m.start():]); o.when = when; o.line = line; return o
+    raise no or Unclear('if: what is to be done then? ' + line[:60])
 
 AROUND = re.compile(r'^(?:[-*\u2022]|\d{1,3}[.)])\s+(?=[a-z])', re.I); REMARK = re.compile(r'\s+(?:#|//)\s[^"]*$')   # a number or a dash in front of an order, and a remark behind it
 NOTHING = re.compile(r'\s*(?:```\w*|(?:#|//)\s.*)\s*$')   # a line in which there is nothing to do: the marks around a piece of code, a remark
@@ -173,7 +204,9 @@ def bare(line):
     line = AROUND.sub('', line.strip().strip('`').strip()); m = REMARK.search(line); return line[:m.start()].rstrip() if m and line[:m.start()].count('"') % 2 == 0 else line
 def read(line):
     """The Order in a line of the model."""
-    line = bare(line); toks = tokens(line)
+    line = bare(line)
+    if re.match(r'if\s', line, re.I): return under(line)
+    toks = tokens(line)
     if not toks: raise Unclear('an empty line')
     cut = next((i for i, (k, v) in enumerate(toks) if (k, v) == ('arrow', '=>')), None); left = toks if cut is None else toks[:cut]; o = Order('', line, must=[] if cut is None else musts(toks[cut + 1:])); r = Row(left)
     do = (r.take('word') or '').lower().rstrip(':'); o.do = do = {'doubleclick': 'double', 'double-click': 'double', 'rightclick': 'right', 'right-click': 'right'}.get(do, do)
@@ -267,8 +300,8 @@ wait                     until what stands behind => is there. wait 60 when it m
 look                     you get a picture of the window. look "name" or look 300,200: that place enlarged
 read                     you get the whole text of the document or page, also what is out of sight. read "field": of that field. read more: the next part
 ask "question"           only when the person has to decide something the job leaves open. They answer yes or no, or one of these, five at most: ask "question" "the red one" "the blue one"
-done "answer"            the job is finished. The answer is for the person, in the language of the job
-stop "answer"            it cannot be finished, or the person has said no or not answered: what is ready, and what is missing. Never ask twice
+done "answer"            the job is finished. The answer is for the person, in the language of the job: what they wanted to know, else one short sentence
+stop "answer"            it cannot be finished, or the person has said no or not answered: what is ready, and what is missing. Never ask twice. When only something else could be done than what was ordered, stop and say so: that is no question
 
 A name is what stands on the thing. Two of one name: "Edit"#2, or "Edit" beside "Anna". Without a name: its number in the list, click 12, or a place in the picture, click 412,300. There are no escape signs: a \\ is a \\. A long text is written as several type orders, a sentence in each.
 
@@ -283,6 +316,13 @@ change                   something in the window looks different. Only for pictu
 ?                        you cannot know. When all your orders are done you are shown what came of them
 no before it means that it must have gone: no window "Save as". Several stand with commas between them.
 type, fill, pick, set and hold are checked by themselves and need no =>. Every click, key, open, wait, scroll, drag and done needs one. Behind done stands what proves the whole job. What a program changes by itself in what you have typed, a capital at the beginning of a line, other quotation marks, a date in its own form, is no fault, unless the job says that it has to stand there exactly so.
+
+WHEN YOU ARE NOT SURE
+Do not stop writing for it. Write down what you would do in each case:
+click "Save" or "Keep"                                 the first of these names that is there. Also with double, right, fill, pick and set
+key ctrl+s => window "Save as" or file "C:\\tea.docx"  one of them is enough
+if window "Tip of the Day" click "Close"               only when that is so, now or a moment later. Else it is left out. Behind if stands what can stand behind =>, and then any order
+A ? is only for what you have to read before you can go on.
 
 WHEN SOMETHING IS DIFFERENT
 You are told which order went wrong and what is there instead. The orders behind it are on hold. Write only what puts this one right, and then: go on

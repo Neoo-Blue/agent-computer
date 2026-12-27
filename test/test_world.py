@@ -199,6 +199,17 @@ for bar9, want in ((True, 'typed'), (False, 'picked')):
     w = world(P=N(Fail=Fail, a_terminal=lambda r: False, fill_=lambda *a: did.append('typed')), E=N(Eyes=Fail, inside=lambda r: []), H=N(front=lambda h: h, go=lambda *a: None, beam=lambda: bar9)); w.pick = lambda x, text: did.append('picked'); w.mid = lambda x: (5, 5); did.clear()
     w.fill(T.Thing('list', 'Day', 'Choose', box=(0, 0, 80, 20), ref=dict(role='combobox', ref_id=1, name='Day')), 'Friday'); check(f'fill for {"a line with proposals writes into it" if bar9 else "a list chooses from it"}', did == [want], did)
 
+# open takes what the window for running something takes: a whole command line. Without that the model typed it into the address bar of a folder window, and a job of twelve seconds took thirty-eight
+def opens8(what, job='', programs=('rundll32', 'cmd', 'notes')):
+    did.clear(); asked8 = []; name8 = lambda t: os.path.basename(t).lower().removesuffix('.exe')
+    def opened8(a): did.append(list(a)); (name8(a[0]) in programs) or (_ for _ in ()).throw(Fail(f'no program called "{a[0]}" here. Names that come near: none'))
+    w = world(job=job, used=set(), go='', P=N(Fail=Fail, PLAYING=[False], OPENED={}, opened=opened8, clean=str.lower, SENT=[False], on_disk=lambda q: q in programs), E=N(Eyes=Fail), H=N(parts=lambda l: l.split(' ')))
+    w.want = lambda q, yes, instead, w=None: (asked8.append(q), (_ for _ in ()).throw(T.Wrong(instead)))
+    try: w.open(what); return did[1:], asked8
+    except T.Wrong as e: return str(e), asked8
+import os; got8 = opens8('rundll32.exe sysdm.cpl,EditEnvironmentVariables'); check('open takes a whole command line', got8 == ([['rundll32.exe', 'sysdm.cpl,EditEnvironmentVariables']], []), got8); got8 = opens8('Remove old things'); check('words that begin with no program are none, and nobody is asked', 'no program called "Remove old things"' in got8[0] and not got8[1], got8)
+got8 = opens8('cmd /c del C:\\Users\\x\\a.txt'); check('one that deletes something is asked about, as in a terminal', got8[1] and 'del ' in got8[1][0] and 'not started' in got8[0], got8); got8 = opens8('notes'); check('and a program is just opened', got8 == ([], []), got8)
+
 import pc_asks; both9 = {n for n in vars(W.World) if callable(getattr(W.World, n)) and not n.startswith('__')} & {n for n in vars(pc_asks.Asks) if not n.startswith('__')}; check('nothing in the screen hides one of the questions', not both9, both9)
 
 # A badge of another program, always on top of everything, came up after an order and was taken for the window that this order had called up: the work went on in it

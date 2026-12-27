@@ -539,7 +539,12 @@ class World(Asks, Views):
         was = s.P.PLAYING[0]; s.P.PLAYING[0] = True   # the window is enough: what the next order needs is waited for there
         try:
             if re.match(r'https?://[^/]', what, re.I): s.P.within(what); s.P.started([s.go, what] if s.go else [what], {w['id'] for w in s.P.windows()})   # an address always opens anew: that a page of the same site lies open somewhere, as pc looks for it otherwise, does not make it the one that is meant
-            else: s.P.opened([what])
+            else:
+                try: s.P.opened([what])
+                except s.P.Fail as e:   # a whole command line, as the window for running something takes it
+                    line = s.H.parts(what) if 'no program called' in str(e) else []
+                    if len(line) < 2 or not (os.path.isfile(line[0]) or s.P.on_disk(s.P.clean(line[0]).removesuffix('.exe'))): raise
+                    s.may_start(what, line); s.P.opened(line)
             s.used.add((s.P.OPENED.get(what) or {}).get('id'))   # also one that was there before: now it is meant
         finally: s.P.PLAYING[0] = was
     def let_go(s, end=True):

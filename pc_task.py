@@ -252,6 +252,7 @@ class Task:
         return None if len(x) != 1 else ((x[0].on is (m.kind == 'on')) if m.kind in ('on', 'off') else x[0].cursor) != m.no
     def holds(s, m, was):
         if m.kind == 'open': return True
+        if m.kind == 'any': return any(s.holds(q, was) for q in m.ways)
         u = next((w for w in s.windows if s.front.kind == 'dialog' and w.id == s.front.owner), None) if m.no and s.front else None   # the window on which the one in front hangs. That may be a question about this very thing, and nothing has gone before it is answered
         if m.kind == 'window':   # a dialog has to have gone, of any other window it is enough that it is not in front any more
             here = [w for w in s.windows if alike(m.text, w.title) and w.kind != 'note']
@@ -278,7 +279,7 @@ class Task:
         """Those that are not there yet. What is cheap is asked first, then the program for single things; its whole window is read only when that does not settle it. READ False: not now. SEEN: its picture has been looked at already."""
         s.glance(); ask = seen or not s.heavy(musts); out, open_ = [], []; deep = sum(m.kind not in s.CHEAP for m in musts)
         for m in musts:
-            ok = s.holds(m, was) if m.kind in s.CHEAP else None if words or deep > 1 or not ask else s.quickly(m)   # one thing is asked for by its name, several are looked for in one reading
+            ok = s.holds(m, was) if all(q.kind in s.CHEAP for q in m.all) else True if m.kind == 'any' and any(q.kind in s.CHEAP and s.holds(q, was) for q in m.ways) else None if words or deep > 1 or not ask else s.quickly(m)   # one thing is asked for by its name, several are looked for in one reading
             if ok is None: open_.append(m)
             elif not ok: out.append(m)
         if out or not open_: return out + open_ * bool(out)
@@ -323,7 +324,7 @@ class Task:
         a = Act(o.line, s.w.now()); s.acts.append(a); s.before = None
         try: s.step(o, a); a.ok = True; s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}')
         except Exception as e:   # whatever goes wrong down there is one step that went wrong, never the end of the job
-            a.ok = False; a.why = str(e) if isinstance(e, (Wrong, Stop)) else f'{type(e).__name__}: {e}'; s.loose = s.before['windows'] if a.moved and s.before and any(m.kind == 'window' and not m.no for m in o.must) else None   # it called for a window: the one that has come instead is no stranger
+            a.ok = False; a.why = str(e) if isinstance(e, (Wrong, Stop)) else f'{type(e).__name__}: {e}'; s.loose = s.before['windows'] if a.moved and s.before and any(m.kind == 'window' and not m.no for m in s.each(o.must)) else None   # it called for a window: the one that has come instead is no stranger
             if isinstance(e, (Wrong, Stop)): raise
             raise Wrong(a.why) from e
         finally: a.ended = s.w.now(); a.order = s.shown(o); a.why = s.hush(a.why)
@@ -361,6 +362,34 @@ class Task:
     def drawn(s):
         """Does the window in front tell hardly anything of itself, no more than the buttons of its frame? Then there is nothing but its picture to go by."""
         return sum(1 for t in s.things if t.name and not t.read) < 4
+    def first(s, ts, may):
+        """The first of these names that is there: one that is called exactly so before one that only sounds like it. As long as anything still moves all of them may be on their way, and what a program does not tell is read off its picture."""
+        t0 = s.w.now(); quiet = s.quiet(); words = False
+        while True:
+            s.there(); still, gone = quiet(), s.w.now() - t0
+            for t in ts:
+                if t.name and s.near(t, may) is not None: return t
+            if still > .3 or gone > 1:
+                s.look(' '.join(t.name for t in ts) if words else False)
+                for t in ts:
+                    try:
+                        if s.one(t, may) is not None: return t
+                    except Wrong: return t   # several are called that: the ordinary way tells
+                if words and (still > LEAST or gone > MOST): raise Missing('there is none of these in the window in front: ' + ', '.join(map(str, ts)))
+                words = True
+            s.w.nap(.05)
+    def so(s, musts):
+        """if: is all this so? Yes as soon as it is. No when nothing has moved for a moment: what may come needs its time. And that something is not there is only certain then."""
+        t0 = s.w.now(); quiet = s.quiet(); was = dict(look=None, files={}, windows=[w.id for w in s.windows], titles={}, front=None, where=('', '')); words = False; back = set(); no = any(m.no for m in s.each(musts))
+        while True:
+            s.surprises(musts); still, gone = quiet(), s.w.now() - t0; w = next((w for m in s.each(musts) if m.kind == 'window' and not m.no for w in s.windows if alike(m.text, w.title) and w.kind != 'note' and (w.id not in s.old or s.home and w.program == s.home.program)), None)   # never one of the person's
+            if w and s.front and w.id != s.front.id and still > .3 and w.id not in back: back.add(w.id); s.w.to_front(w); s.home = w; continue   # it is there, only behind another one
+            left = s.missing(musts, was, still > .25 or gone > 1, ' '.join(m.text for m in s.each(musts) if m.kind == 'words') if words else '')
+            if still > .4 and s.w.settled(s.front) or gone > MOST:
+                if not left or words or not any(m.kind == 'words' for m in s.each(left)): return not left
+                words = True; continue   # what no control tells may stand in the picture
+            if not left and not no: return True
+            s.w.nap(.03)
     def ready(s, t, may=()):
         """Waits until what an order needs is there: orders are written ahead, the window may just be opening."""
         t0 = s.w.now(); words = False; heard = None; twice = 0; last = peek = -9; far = False; s.glance(); quiet = s.quiet()
@@ -406,9 +435,9 @@ class Task:
         def so(m):
             here = [w for w in s.windows if alike(m.text, w.title)] if m.kind == 'window' else []
             return m.kind == 'window' and (not here if m.no else bool(here) and s.front in here and s.front.id not in s.then) or m.kind == 'words' and m.no and s.cleared > s.told_at and s.quickly(m) is not False
-        return o.do in O.CLICKS and bool(must) and all(map(so, must))
+        return o.do in O.CLICKS and bool(must) and all(any(map(so, m.all)) for m in must)
     def was(s, o):
-        files = {p: s.w.file(p) for p in {m.text for m in o.must if m.kind == 'file'} | set(s.had)}
+        files = {p: s.w.file(p) for p in {m.text for m in s.each(o.must) if m.kind == 'file'} | set(s.had)}
         if o.do == 'wait': files = {p: s.stood.get(p, s.had.get(p)) for p in files}   # what the last movement has written is what is waited for, also when it was quicker than this order
         else: s.stood = files
         return dict(look=s.w.glimpse(s.front), files=files, windows=[w.id for w in s.windows], titles={w.id: w.title for w in s.windows}, front=s.front and s.front.id, where=(s.front.program, W.form(s.front.title, s.front.kind)) if s.front else ('', ''))
@@ -437,6 +466,7 @@ class Task:
         if do == 'scroll' and o.on and not o.text: return s.into_sight(o, a)
         spot, spots, may = None, [], s.MAY.get(do, ())
         with s.spend('finding'):
+            if o.on and o.on.others: o.on = s.first(o.on.all, may)
             w = next((w for w in s.windows if plain(w.title) == plain(o.on.name)), None) if do == 'click' and o.on.name and o.on.role in ('', 'window') and not o.on.nth and not o.on.beside else None
             if w and (w is not s.windows[0] or ' - ' in w.title) and not s.near(o.on, may) and not (s.look(o.on.name), s.find(o.on))[1]:   # its title is meant: one clicks there to go on in that window, and nothing is pressed by it. But not when something in the window in front is called that as well, twice or only painted
                 s.before = s.was(o); a.moved = s.w.now(); s.w.to_front(w); s.home = w; s.w.nap(.05); s.glance(); o.must = [m for m in o.must if m.kind != 'change']; s.see(o, s.before); return s.moved_on(o, s.before)
@@ -510,6 +540,7 @@ class Task:
         raise Wrong(f'there is no {o.on}, however far one scrolls')
     def was_there(s, m, was):
         """For done: did it stand there after the last movement, in a message that has gone by itself since? What the job has brought about was to be seen then, and that proves it as well."""
+        if m.kind == 'any': return any(s.was_there(q, was) for q in m.ways)
         if m.no or m.kind not in ('words', 'value', 'on', 'off'): return False
         last = max((a.rested or a.moved for a in s.acts if a.moved), default=0); now = s.things
         try:
@@ -525,6 +556,8 @@ class Task:
         if all(s.holds(m, was) for m in left): s.w.to_front(h); return True
         s.front, s.things = f, things; return False
     @staticmethod
+    def each(musts): return [q for m in musts for q in m.all]   # also those of which one is enough
+    @staticmethod
     def musts(o):
         """What has to be there after an order: what was announced, and a box that was to be ticked or not has to be so."""
         return [m for m in o.must if m.kind != 'open'] + ([O.Must(o.text, on=o.on)] if o.do == 'set' else [O.Must('on', on=o.to)] if o.to else [])
@@ -535,7 +568,7 @@ class Task:
         if o.open and not must: s.w.settle(s.front, .2 if o.do == 'hold' else .6); s.queue or s.mind.busy or s.mind.more or s.look()   # what a key does shows while it is down. And when it goes on at once nobody needs to read it all
         while must:
             still = quiet(); now = s.w.now(); gone, since = now - t0, quiet.news; pause = max(.25, min(gone / 4, gone / 20 + 3 * s.w.cost.get(s.front and s.front.id, 0)))   # SINCE then there was nothing new: what was read later than that need not be read again. PAUSE: to tell all that is in it is work for a program, and the longer it takes already the less a moment counts
-            sought = [f'{m.text} {m.on.name if m.on else ""}' for m in left if m.kind in ('words', 'value')]
+            sought = [f'{m.text} {m.on.name if m.on else ""}' for m in s.each(left) if m.kind in ('words', 'value')]
             slow = bool(s.front) and s.w.cost.get(s.front.id, 0) > .3 and all(m.kind == 'words' for m in left)
             if slow and still > .1 and now - peek > .4 and peek < since + .15:   # it takes long to tell what is in it: its picture is read first, and again when it is another one. What is to be gone must not stand there, and the program must not know it
                 peek = now; there = s.w.things(s.front, ' '.join(sought), []); left = [m for m in left if any(alike(m.text, x.name) for x in there) == m.no or m.no and was['front'] in [w.id for w in s.windows] and s.w.quick(s.front, m.text) != []]   # with a window that has closed everything has gone that stood in it
@@ -547,10 +580,10 @@ class Task:
             if still > LEAST: left = [m for m in left if not (m.kind == 'window' and not m.no and s.front and any(id == s.front.id and alike(m.text, what) for what, (id, _) in s.opened.items()))]   # what was opened under this name is there, and called otherwise: by the folder it shows, by its document
             if not left or (still > .35 * least or gone > 2 * least) and all(m.kind == 'stir' for m in left): break   # nothing was announced and nothing came of it: a cursor that was at the beginning already. What needs it will tell
             s.surprises(must)
-            if still > .3 and (hid := next((n for m in left if not m.no and m.kind not in s.CHEAP and (n := m.text if m.kind == 'words' else m.on.name) and n not in called), None)):   # it may be there, only out of sight: further down, or above when one has scrolled
+            if still > .3 and (hid := next((n for m in s.each(left) if not m.no and m.kind not in s.CHEAP and (n := m.text if m.kind == 'words' else m.on.name) and n not in called), None)):   # it may be there, only out of sight: further down, or above when one has scrolled
                 called.add(hid)
                 if s.w.reveal(s.front, hid): told = -9; continue
-            if still > .3 and (m := next((m for m in left if m.kind == 'window' and not m.no), None)) and (w := next((w for w in s.windows if alike(m.text, w.title) and w.kind != 'note' and w.id not in called and mine(w, m)), None)):
+            if still > .3 and (m := next((m for m in s.each(left) if m.kind == 'window' and not m.no), None)) and (w := next((w for w in s.windows if alike(m.text, w.title) and w.kind != 'note' and w.id not in called and mine(w, m)), None)):
                 called.add(w.id); s.w.to_front(w); continue   # it is there, but behind another one. Called once: when a question of its own stays in front of it, that has to be told
             if still > .3 and now - back > 1:
                 back = now
@@ -561,6 +594,7 @@ class Task:
                 if not left or s.behind(left, was, ' '.join(sought)): break
                 raise Wrong('not there: ' + ', '.join(str(m) + (' (an older one is there, and nothing has been written into it)' if m.kind == 'file' and not m.no and s.w.file(m.text) is not None else '') for m in left) + (f', and the program is still at work after {gone:.0f} s' if gone > most else ''))
             s.w.nap(.03)
+        o.must = [next((q for q in m.ways if s.holds(q, was)), m) if m.kind == 'any' else m for m in o.must]   # from here on it is known which of them it was
         if o.do != 'type' or not o.text.strip() or any(m.kind not in ('change', 'stir') for m in must) or not s.front or s.front.id != was['front']: return   # what was announced has come, or return has closed the window: the text itself need not be read any more
         there = lambda: s.w.typed(s.front, [v for k, v in o.keys if k == 'text' and v.strip()], was['look'])
         if (why := there()) and not s.w.settled(s.front):   # it is at work, and takes what was typed when it is done. When it stands there already nobody waits for that
@@ -571,7 +605,7 @@ class Task:
     # ---- what nobody has ordered
     def surprises(s, expected=()):
         """Windows that nobody has asked for are dealt with on the spot, by rules that hold for every program. What the rules cannot decide the model gets to see."""
-        for said in s.w.surprises(expected): s.went.append(said); s.cleared = s.w.now()
+        for said in s.w.surprises(s.each(expected)): s.went.append(said); s.cleared = s.w.now()
 
     # ---- what goes quicker than the model can think
     def quick(s, first):
@@ -746,6 +780,7 @@ class Task:
                 o = s.next(); s.idle = s.idle + 1 if o is None or o.do == 'look' else 0
                 if s.idle > STUCK: raise Stop('the model has no more orders, and the job is not done')
                 if o is None: s.talk('Went as you wrote.' + (f' This came of {s.unsure}' if s.unsure else '')); s.unsure = ''; continue
+                if o.when and not s.so(o.when): s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}   (left out)'); s.went.append(f'(Left out, for that was not so: {s.shown(o)})'); s.idle = 0; continue
                 if o.do == 'look' and not o.on: s.hold(); s.see_it = True; s.talk('Here it is.'); continue
                 if o.do == 'stop': raise Stop(o.text)
                 if o.do == 'ask':
