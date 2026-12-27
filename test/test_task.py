@@ -63,12 +63,13 @@ c = made.Computer(); w = c.window('Boxes'); b = w.add('box', 'Wi-Fi', on=False);
 c = made.Computer(); w = c.window('Shop'); w.add('link', 'Lamps', click=lambda: c.after(1.3, lambda: [w.add('button', f'Lamp {i}') for i in range(9)])); out, m, r = job(c, lambda n, t: 'click "Lamps" => ?' if n == 1 else 'click "Lamp 3" => "Lamp 3"\ndone "ok" => "Lamp 3"' if 'Lamp 3' in t else 'done "nothing there" => "Lamps"', 'look for lamps')
 check('the page came while the model was still thinking: it is told at once', out.done and ('click', 'Lamp 3') in c.did and any('The screen has changed since' in h for h in m.heard) and len(m.heard) == 3, str((out.said, m.heard[1:], c.did)))
 c = made.Computer(); w = c.window('Clock'); w.add('text', 'x'); tick = lambda: (setattr(w, 'paint', w.paint + 1), c.after(.1, tick)); tick(); w.add('button', 'Go', click=lambda: None); out, m, r = job(c, lambda n, t: 'click "Go" => ?' if n == 1 else 'done "ok" => "x"', 'go'); check('what only ticks is no new screen', out.done and m.cuts == 0, str(m.heard[1:]))
-def invaders(then):
+def invaders(then, seen=True):
     """A game tells nothing of itself: the words off its picture are read a little differently each time."""
-    c = made.Computer(); w = c.window('Invaders'); w.dumb = True; words = [w.add('text', n, drawn=True) for n in ('SCORE', 'LIVES', 'LEVEL', 'START', 'OPTIONS')]; n = [0]; names = [t.name for t in words]
+    c = made.Computer(); c.sight = c.sight if seen else lambda w: None; w = c.window('Invaders'); w.dumb = True; words = [w.add('text', n, drawn=True) for n in ('SCORE', 'LIVES', 'LEVEL', 'START', 'OPTIONS')]; n = [0]; names = [t.name for t in words]
     def tick(): n[0] += 1; [setattr(t, 'name', f'{a} {n[0]}') for t, a in zip(words, names)]; c.after(.1, tick)
     tick(); w.keys['enter'] = lambda: c.after(.9, lambda: then(w)); return job(c, lambda n, t: 'key enter => ?' if n == 1 else 'stop "seen"', 'play')
 out, m, r = invaders(lambda w: None); check('words that are read a little differently off the picture of a game are no new screen', len(m.heard) == 2, str(m.heard[1:]))
+out, m, r = invaders(lambda w: None, seen=False); check('nor is a screen of which there was no picture yet', len(m.heard) == 2, str(m.heard[1:]))
 c = made.Computer(); w = c.window('Kapman'); w.add('text', 'Score'); c.after(3, lambda: c.close(w)); real = c.frame
 def frame(w_, after):
     if c.pane(w_) is None: raise T.Wrong('that window is gone')
@@ -121,6 +122,13 @@ def sized(then, inside=False):
     for _ in range(2): t = play(then, lambda n, t: ('react\npress("y")\nend' if inside else 'react known') if n == 1 else 'react known' if inside and n == 2 else 'go on' if 'has run for' in t and float(t.split('has run for ')[1].split()[0]) < 25 else 'done "over" => "Score"')
     shutil.rmtree(room, ignore_errors=True); return at, t
 at, t = sized((640, 400)); check('a remembered program gets a window of the size it was written for', at[1:] == [(1280, 740)] * 2 and t.count('# in a window of 1280 x 740') == 1, (at, t)); at, t = sized((640, 400), True); check('also when it takes the place of another one', at[1:] == [(1280, 740)] * 2, (at, t))
+def beside():
+    """One has played for a while in a small window when the remembered one takes its place, for which the window gets larger, and then the game is over. What is known of it the next time."""
+    room = tempfile.mkdtemp(prefix='pc-ways-'); ran = lambda t: float(t.split('has run for ')[1].split()[0]) if 'has run for' in t else 0
+    def play(size, answer): c = made.Computer(); w = c.window('Kapman', 'kapman'); w.size = size; w.add('text', 'Score'); return job(c, answer, 'Play Kapman for a minute', ways=pc_ways.Ways(room))[1].heard
+    play((1280, 740), lambda n, t: 'react\npress("x")\nend' if n == 1 else 'go on' if ran(t) < 12 else 'done "over" => "Score"'); two = []
+    play((640, 400), lambda n, t: 'react\npress("y")\nend' if n == 1 else 'go on' if ran(t) < 12 else 'done "over" => "Score"' if two else two.append(1) or 'react known'); t = play((640, 400), lambda n, t: 'done "ok" => "Score"')[0]; shutil.rmtree(room, ignore_errors=True); return t
+t = beside(); check('it is remembered with the size of the window in which it has played', 'press("y")' in t and '# in a window of 640 x 400' in t, t)
 out, m, r = invaders(lambda w: setattr(w, 'paint', 1)); check('another screen of a game is one', len(m.heard) == 3 and 'The screen has changed since' in m.heard[2], str(m.heard[1:]))
 c = made.Computer(); w = c.window('Keys'); w.add('text', 'x'); out, m, r = job(c, lambda n, t: 'hold right 0.3 => ?\nhold left 0.3 => ?\nkey space => ?' if n == 1 else 'done "ok" => "x"', 'try the keys'); check('several tries in a row are made in one go, and shown together', out.done and len(m.heard) == 2 and len([d for d in c.did if d[0] in ('hold', 'key')]) == 3 and 'This came of' in m.heard[1], str((m.heard[1:], c.did)))
 c = made.Computer(); w = c.window('Endless'); w.add('button', 'More', click=lambda: None); out, m, r = job(c, lambda n, t: 'click "Gone" => change', 'never'); check('what goes wrong again and again is given up, and said', not out.done and 'went wrong' in out.said and out.ended < 90, str((out.said, out.ended)))
