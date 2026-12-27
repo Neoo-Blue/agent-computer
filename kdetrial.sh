@@ -7,7 +7,7 @@ pages) for b in 'google-chrome --ozone-platform=wayland --no-first-run --no-defa
 late2) timeout 400 $PY -u /src/late.py /src kate kcalc mousepad gnumeric 2>&1 | cut -c1-420;;
 reader) printf '<title>Shop</title><h1>Fruit</h1><p>Three apples</p><button>Buy</button><a href=x>More</a><input aria-label=Name>' > /tmp/shop.html; timeout 200 $PY -u /src/reader.py /src kate kcalc 'dolphin /src' okular 'google-chrome --ozone-platform=wayland --no-first-run --no-default-browser-check /tmp/shop.html' gnumeric 2>&1 | cut -c1-420;;
 basics) for p in $*; do echo "#### $p"; timeout 240 $PY -u /src/test/basics.py $p 2>&1 | cut -c1-900; done;;
-marks) timeout 900 $PY -u /src/markexam.py /src 6 new old new old 2>&1 | cut -c1-240;;
+marks) timeout 900 $PY -u /src/markprim.py /src 12 old new old new 2>&1 | cut -c1-260;;
 lines) for b in 0 4 8; do timeout 300 $PY -u /src/typo3.py /src 40 $b 2>&1 | cut -c1-900; done; for b in 0 4 8; do timeout 300 $PY -u /src/typo3.py /src 15 $b core 2>&1 | cut -c1-900; done;;
 core) timeout 600 $PY -u /src/test/task_play.py --show 2>&1 | cut -c1-420;;
 jobs) timeout 900 $PY -u /src/test/jobs.py $* 2>&1 | cut -c1-900;;
