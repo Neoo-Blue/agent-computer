@@ -766,6 +766,12 @@ got_ = hangs_(500, False), hangs_(500, True), hangs_(400, False, lambda n, t: 'w
 check('one that does nothing at all is told after a quarter of a minute, one that works and is only silent later', got_[0][:2] == (False, 2) and 14 <= got_[0][2] <= 19 and 'has not worked either' in got_[0][3][0] and got_[1][:2] == (False, 2) and 38 <= got_[1][2] <= 50 and 'has not worked' not in got_[1][3][0] and got_[3][:2] == (True, 1), str(got_))
 check('.. and who is told to go on asks less and less often', got_[2][0] and got_[2][1] <= 5 and got_[2][2] <= 403, str(got_[2]))
 
+# A command of the administrator (sudo) runs in a terminal of its own, into which nobody else can look: whether it waits for an answer cannot be told. While it works it is waited for like any other, and as soon as it does nothing the model has a look, as with a still screen
+def sudo_(ends, works, answers=lambda n, t: 'stop "It asks."'):
+    c = made.Computer(); w = c.window('Terminal', 'terminal'); t9 = w.add('field', 'Terminal', value='$ sudo make', cursor=True); w.runs = (lambda: -1 - c.t) if works else (lambda: -1.0); c.after(ends, lambda: (setattr(w, 'runs', False), setattr(t9, 'value', t9.value + '\nBUILT\n$ '), setattr(w, 'paint', w.paint + 1)))
+    out, m, r = job(c, lambda n, t: 'wait 600 => "BUILT"\ndone "x" => "BUILT"' if n == 1 else answers(n, t), 'build it', limit=900); return out.done, len(m.heard), round(out.ended), m.heard[1:]
+got_ = sudo_(30, True), sudo_(500, False), sudo_(60, False, lambda n, t: 'wait 600 => "BUILT"\ngo on'); check('a command of which nobody can tell whether it asks for something is waited for while it works, and looked at soon when it does nothing', got_[0][:2] == (True, 1) and got_[1][:2] == (False, 2) and 4 <= got_[1][2] <= 8 and got_[2][0] and got_[2][1] <= 5, str(got_))
+
 c = made.Computer(); w = c.window('Terminal', 'terminal'); t9 = w.add('field', 'Terminal', value='$ ', cursor=True); start_ = c.keys
 def make_(ks):   # return starts a command that says nothing for six seconds
     start_(ks)
