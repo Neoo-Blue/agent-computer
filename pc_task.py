@@ -578,7 +578,7 @@ class Task:
         return [m for m in o.must if m.kind != 'open'] + ([O.Must(o.text, on=o.on)] if o.do == 'set' else [O.Must('on', on=o.to)] if o.to else [])
     def see(s, o, was, least=LEAST, most=0):
         """Until everything is there that was announced, or it is clear that it does not come. LEAST: so long nothing at all may happen. MOST: so long it may take at least while its program is at work."""
-        t0 = s.w.now(); must = left = s.musts(o); quiet = s.quiet(); told = read = peek = back = -9; called = set(); most = max(MOST, least + 5, most); first, new = s.w.sight(s.front) if o.do == 'wait' and s.front else None, 0   # NEW: since then most of the window is another picture than when the waiting began. TOLD, READ: when the window was asked last, and when its picture was read. BACK: the same of the one behind it
+        t0 = s.w.now(); must = left = s.musts(o); quiet = s.quiet(); told = read = peek = back = -9; called = set(); most = max(MOST, least + 5, most); first, new = s.w.looked(s.front) if o.do == 'wait' and s.front else None, 0   # NEW: since then most of the window is another picture than when the waiting began. TOLD, READ: when the window was asked last, and when its picture was read. BACK: the same of the one behind it
         page = plain(o.text) if o.do == 'open' and '://' in o.text else s.paged() if o.do == 'wait' else ''; came = lambda: page and s.opened.get(page, (None,))[0]   # the window in which an address was opened by this order or right before it
         mine = lambda w, m: (not s.front or w.program != s.front.program) if o.do == 'done' else w.id not in s.old or came() in ('', None, w.id) if o.do in ('wait', 'open') else not alike(m.text, was['titles'].get(w.id)) or s.home and w.id in (s.home.id, s.home.owner)   # one that was called that before the order is the person's. And for done none of the same program, for what lies in front of it may be a question
         if o.open and not must: s.w.settle(s.front, .2 if o.do == 'hold' else .6); s.queue or s.mind.busy or s.mind.more or s.look()   # what a key does shows while it is down. And when it goes on at once nobody needs to read it all
@@ -688,7 +688,7 @@ class Task:
 
     # ---- the talk with the model
     def tell(s, text, picture=None):
-        s.out.turns += 1; s.miss = s.block = s.wrote = s.part = s.aside = None; s.told_at = s.w.now(); s.then = {w.id for w in s.windows}; s.mind.say(text, picture); s.asked = s.w.now(), 0, s.front and s.front.id, s.itself(); s.saw = s.w.mark(s.front); s.sight = s.w.sight(s.front)
+        s.out.turns += 1; s.miss = s.block = s.wrote = s.part = s.aside = None; s.told_at = s.w.now(); s.then = {w.id for w in s.windows}; s.mind.say(text, picture); s.asked = s.w.now(), 0, s.front and s.front.id, s.itself(); s.saw = s.w.mark(s.front); s.sight = s.w.looked(s.front)
     def itself(s): return {t.number for t in s.things if not t.read}   # what the program tells. The words off its picture are not read each time, and never quite the same way
     def news(s, head):
         s.glance()

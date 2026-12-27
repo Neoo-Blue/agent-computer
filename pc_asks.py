@@ -5,7 +5,7 @@ moment when it is pressed.
 A small program (pc_react) asks nobody: where such a thing stands it ends, and says that this needs an order."""
 import os, pathlib, re, sys, time
 import pc_lanes as L, pc_orders as O
-from pc_shell import heavy, waits
+from pc_shell import RUNS as READS, heavy, waits
 from pc_task import Thing, Wrong, plain
 
 PRESSED = ('button', 'link', 'entry', 'tab', 'box', 'choice', 'item')
@@ -263,14 +263,14 @@ class Asks:
             if t.name and t.role in ('item', 'row', 'cell') and (s.within((x, y, 1, 1), t.box) if spot else t.name == name):
                 says = {plain(q.value or q.name) for q in there if q is not t and s.within(q.box, t.box)} - {''}; end = next((e for e in ENDS if plain(s.P.kind_of(e)) in says), '') if says and os.name == 'nt' and not RUNS.search(t.name) else ''
                 if RUNS.search(t.name) or end and t.name.casefold() not in s.job.casefold(): return s.may_run(t.name + ('.' + end) * bool(end))   # who does not see the endings names it without
-    def may_run(s, what):
-        """A program or a script that is not installed here and that the job does not name is started only with a yes: many a file from a folder for downloads installs something without another word."""
+    def may_run(s, what, read=False):
+        """A program or a script that is not installed here and that the job does not name is started only with a yes: many a file from a folder for downloads installs something without another word. READ: it is given to something that carries out whatever it is given, so its ending tells nothing."""
         f = os.path.abspath(os.path.expandvars(os.path.expanduser(what or ''))); own = [os.environ.get(k) for k in ('ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432', 'SystemRoot')] if os.name == 'nt' else ['/usr', '/bin', '/sbin', '/opt', '/snap', '/nix', '/var/lib/flatpak', '/System', '/Applications']
-        if (RUNS.search(what or '') or os.name != 'nt' and s.P.is_file_of_program(pathlib.Path(f))) and os.path.basename(f).casefold() not in s.job.casefold() and not any(d and f.casefold().startswith(d.casefold() + os.sep) for d in own): s.want(f'The AI wants to start this program:\n\n{what[:300]}', 'Just once', f'"{what}" was not started')
+        if (read or RUNS.search(what or '') or os.name != 'nt' and s.P.is_file_of_program(pathlib.Path(f))) and os.path.basename(f).casefold() not in s.job.casefold() and not any(d and f.casefold().startswith(d.casefold() + os.sep) for d in own): s.want(f'The AI wants to start this program:\n\n{what[:300]}', 'Just once', f'"{what}" was not started')
     def may_start(s, what, line):
         """A whole command line: judged as in a terminal, and the files in it as when they are opened."""
         if is_heavy(what): s.P.SENT[0] = True; s.want(f'The AI wants to start this:\n\n{what[:300]}', 'Just once', 'it was not started')
-        for f in line: os.path.isfile(f) and s.may_run(f)
+        for i, f in enumerate(line): os.path.isfile(f) and s.may_run(f, i > 0 and bool(READS.fullmatch(os.path.basename(line[0]).lower().removesuffix('.exe'))))
     def may_command(s, w, said):
         """A command that deletes, sends or installs is asked about like a button that does."""
         if is_heavy(said): s.P.SENT[0] = True; s.want('The AI wants to give this command' + (f' in "{s.raw[w.id]["title"][:80]}"' if w else '') + f':\n\n{said[:300]}', 'Just once', 'the command was not given')

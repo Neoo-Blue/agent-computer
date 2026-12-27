@@ -13,6 +13,7 @@ jobs:
           - { part: core, run: "core all", apt: "" }
           - { part: pages, run: "pages", apt: "" }
           - { part: lines, run: "lines", apt: "" }
+          - { part: view, run: "view", apt: "chocolate-doom freedoom" }
     name: "${{ matrix.part }}"
     runs-on: ubuntu-26.04
     timeout-minutes: 25
