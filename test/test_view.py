@@ -13,7 +13,7 @@ class Hall:
     def pitch(s, at): return sum(q[2] for q in list(s.turns) if q[0] <= at - s.late) * s.per
     def aims(s): return sum(q[1] for q in s.turns) * s.per   # where it looks, all turns counted
     def when(s, i, at): a, v, h = s.people[i]; return a + v * (at - s.t0)
-    def spot(s, i, at): d = (s.when(i, at) - s.yaw(at) + math.pi) % (2 * math.pi) - math.pi; h = s.people[i][2]; return (s.W / 2 + s.F * math.tan(d), s.H / 2 - s.F * math.tan(s.pitch(at)) + .3 * h, .4 * h, h) if abs(d) < 1.1 else None
+    def spot(s, i, at): d = (s.when(i, at) - s.yaw(at) + math.pi) % (2 * math.pi) - math.pi; h = s.people[i][2]; c = math.cos(d); return (s.W / 2 + s.F * math.tan(d), s.H / 2 + s.F * math.tan(math.atan(.3 * h / s.F) - s.pitch(at)) / c, .4 * h / c / c, h / c) if abs(d) < 1.1 else None
     def picture(s, l, t, b, h, after=None, secs=0, level=0):   # as the camera gives it: (raw, when)
         n = int((time.perf_counter() - s.t0) * 50); at = s.t0 + n / 50
         if after is not None and at <= after:
@@ -46,7 +46,7 @@ for per, late in ((.0012, .03), (.004, .08)):
     hall = Hall(per, late); s = Seer(hall); went = []
     play(s, lambda w, at: went or (w['turn'](90), went.append(1)), 3.2); check(f'turn(90) is a quarter of the way round, whatever the mouse does there ({math.degrees(hall.aims()):.0f} degrees)', abs(math.degrees(hall.aims()) - 90) < 9, hall.aims())
     hall = Hall(per, late, [(.6, 0, 120)]); s = Seer(hall); off = []
-    play(s, lambda w, at: (q := hall.spot(0, at)) and off.append(w['aim'](q[0], q[1])), 3.4); check(f'aim brings a place to the middle and keeps it there', abs(hall.aims() - .6) * 300 < 6 and off[-1] < 6, (hall.aims(), off[-3:]))
+    play(s, lambda w, at: (q := hall.spot(0, at)) and off.append(w['aim'](q[0], q[1])), 4.6); check(f'aim brings a place to the middle and keeps it there', abs(hall.aims() - .6) * 300 < 6 and off[-1] < 6, (hall.aims(), off[-3:]))
 
 # people: where they are now, although the net is slow and the view goes on turning meanwhile
 def begun(people, hands=None):
@@ -81,6 +81,69 @@ out, c = passes(.04, hold=(12, .7)); there = [q for q in out if q is not None]; 
 c = S.Crowd(EYE); [c.saw(.05 * i, (0, 0), [(.8, 300, 170, 44, 110)]) for i in range(6)]; gone = [bool(c.now(.25 + .05 * i, (0, 0))) for i in range(1, 30) if c.saw(.25 + .05 * i, (0, 0), []) or 1]; check('and he who has gone is gone in less than half a second', gone[0] and not any(gone[9:]), gone)
 def turned(points, shift, secs=.04): c = S.Crowd(EYE); c.saw(1.0, (0, 0), [(.8, 379, 171, 44, 110)]); c.saw(1.0 + secs, (2.0 * points, 0), [(.8, 379 - shift, 170, 44, 110)]); return len(c.mine)
 check('who is followed is not the own hand: the view has turned 24 points, and he has gone 16 of them to the side', not turned(24, 16)); check('nor when it has turned far, and he has run along for a part of it', not turned(120, 50)); check('the hand is: the view has turned far, and it has hardly moved', turned(120, 6) == 1 and turned(200, 12, .2) == 1)
+
+# places far from the middle: the picture is flat, the eye is not
+WIDE = types.SimpleNamespace(k=(.9, .9), far=.376, wide=1600, box=(0, 0, 1600, 900)); f = .376 * 1600
+def drawn(right, down, wide, high, looks=0.0, sure=.8):
+    """The box of somebody in this direction (in radians, from straight ahead), seen by a view that looks so far to the right"""
+    a = right - looks; x, y = 800 + f * math.tan(a), 450 + f * math.tan(down) / math.cos(a); w, h = wide * f / math.cos(a) ** 2, high * f / math.cos(a) / math.cos(down) ** 2; return sure, x - w / 2, y - h / 2, w, h
+c = S.Crowd(WIDE); [c.saw(1 + .05 * i, (0, 0), [drawn(.77, .18, .05, .14)]) for i in range(3)]; q = c.now(1.12, (.77 * .9 * f, 0)); s_, l, t, w, h = drawn(.77, .18, .05, .14, .77)
+check('who was seen at the edge is, when the view has turned to him, where he is, and as large as he is', len(q) == 1 and abs(q[0].x - l - w / 2) < 8 and abs(q[0].y - t - h / 2) < 8 and abs(q[0].h / h - 1) < .08 and abs(q[0].w / w - 1) < .1, (q, l + w / 2, t + h / 2, w, h))
+c.saw(1.17, (.77 * .9 * f, 0), [drawn(.77, .18, .05, .14, .77)]); check('and he is one, not two', len(c.now(1.18, (.77 * .9 * f, 0))) == 1, c.now(1.18, (.77 * .9 * f, 0)))
+import pc_live as V; sent = []; v = V.View(lambda *a: None, lambda dx, dy: sent.append((dx, dy)) or [(time.perf_counter(), dx, dy)], 1600); v.k, v.far, v.delay, v.lag = (.9, .9), .376, (0, .05), .03; p = np.zeros((90, 160, 3), np.uint8).view(S.Seen); p.at = time.perf_counter(); v.aim(583, 155, p); a = math.atan(583 / f)
+check('the first turn towards somebody at the edge already ends on him', sent and abs(sent[0][0] - .9 * f * a) < 3 and abs(sent[0][1] - .9 * f * math.atan(155 * math.cos(a) / f)) < 3, (sent, .9 * f * a, .9 * f * math.atan(155 * math.cos(a) / f)))
+# the own hand reaches in from below. Somebody who stands close by does as well, but the head is where the own eyes are
+def there(*boxes): c = S.Crowd(WIDE); [c.saw(1 + .05 * i, (0, 0), list(boxes)) for i in range(3)]; return c.now(1.12, (0, 0))
+check('the own hand with what it holds is nobody, before the view has ever turned', there((.71, 930, 560, 150, 168)) == [] and there((.6, 760, 575, 120, 153)) == []); check('somebody close by is somebody, though the feet are out of sight', len(there((.6, 500, 380, 240, 348))) == 1); check('and so is somebody far away below the middle', len(there((.6, 900, 520, 30, 80))) == 1)
+
+# a turn of 60 degrees at a time, in small pieces as they are truly sent, and people all round: they are told where they are, or not at all
+class Steps(Hall):
+    def turn(s, h, dx, dy=0, secs=0):
+        n = max(1, -(-max(abs(dx), abs(dy)) // 187)); out = []; x = y = 0
+        for i in range(1, n + 1): out += Hall.turn(s, h, round(dx * i / n) - x, round(dy * i / n) - y); x, y = round(dx * i / n), round(dy * i / n); i < n and time.sleep(.012)
+        return out
+hall = Steps(.0011, .06); n = Net(hall); n.late = .1; s = Seer(hall, n); uneven = {}; true_ = hall.yaw; hall.yaw = lambda at: true_(at + uneven.setdefault(round(at, 3), rng.uniform(-.012, .012)))   # no game shows every turn equally late
+s.measured(s.sight(WIN)); time.sleep(.1); hall.people = [(hall.aims() + .1 + i * .7, 0, 100) for i in range(9)]; beside = []; blind = [0, 0]; last = [0]; unsure = []
+def step(w, at):
+    q = w['people'](); true = [t for i in range(9) if (t := hall.spot(i, at)) and 40 < t[0] < 760]; blind[0] += bool(true) and not q; blind[1] += bool(true); sure = s.view_.doubt <= 40; sure and beside.extend(min((math.hypot(p.x - t[0], p.y - t[1]) for t in (hall.spot(i, at) for i in range(9)) if t), default=999) for p in q)
+    if int(at / .7) != last[0]: last[0] = int(at / .7); w['turn'](60)
+play(s, step, 5); beside = sorted(beside[10:]); check('while the view turns by 60 degrees again and again people are told where they are', len(beside) > 80 and beside[int(.97 * len(beside))] < 30, (len(beside), [round(beside[int(k * (len(beside) - 1))]) for k in (.5, .9, .97, 1)] if beside else 0)); check('and they are not lost for long by it', blind[0] < .65 * blind[1], blind)
+def step(w, at): v = s.view_; was, n = v.doubt, len(hall.turns); v.doubt = v.wide / 10; unsure.append((w['aim'](500, 225), len(hall.turns) - n)); v.doubt = was
+unsure.clear(); play(s, step, .3); check('where the picture cannot tell how far the view has turned nobody is aimed at: the next one tells', len(unsure) > 3 and set(unsure) == {(999.0, 0)}, unsure[:5])
+
+# straight ahead, wherever it looked before. And measured before the bare floor: there the picture goes round when the mouse goes to the side, and nothing moves on
+class Neck(Steps):
+    """One can look up and down in it, but not further than 89 degrees"""
+    def pitch(s, at):
+        v = s.tilt
+        for t, dx, dy in list(s.turns):
+            if t <= at - s.late: v = max(-1.553, min(1.553, v + dy * s.per))
+        return v
+    tilt = 0.0
+    def picture(s, l, t, b, h, after=None, secs=0, level=0):
+        raw, at = Hall.picture(s, l, t, b, h, after, secs, level)
+        if raw is None or abs(s.pitch(at)) < 1.25: return raw, at
+        k = 1 << level; p = np.frombuffer(raw, np.uint8).reshape(-1, len(range(l, l + b, k)), 4); turn_ = int(s.yaw(at) * 40); return p[::-1 if turn_ % 2 else 1, ::-1 if turn_ // 2 % 2 else 1].copy().tobytes(), at   # it goes round
+for tilt in (0.0, 1.553, -1.2):
+    hall = Neck(.0011, .04); hall.tilt = tilt; s = Seer(hall, Net(hall)); t0 = time.perf_counter(); took = []
+    def step(w, at): took.append(time.perf_counter()); (len(took) == 1 or s.view_ and not s.view_.k and len(took) % 20 == 0) and w['level']()
+    play(s, step, 4.6); gaps = max(b - a for a, b in zip([t0] + took, took)); down = math.degrees(hall.pitch(9e9)); check(f'level() looks straight ahead, from {math.degrees(tilt):.0f} degrees down ({down:.1f}), and the program never stands still for long ({gaps:.1f} s)', s.view_.k and abs(down) < 8 and gaps < 5 and abs(s.view_.k[0] * .0011 * s.view_.far * 800 - 1) < .12, (down, gaps, s.view_.k, 1 / .0011 / 300))
+
+# it is on its way when the view is to be measured for the first time: everything comes nearer, and the middle does not move on
+class Walker(Neck):
+    """W is down until somebody lets go of it. Then it takes a moment until it stands"""
+    walks = True; stood = 1e9
+    def picture(s, l, t, b, h, after=None, secs=0, level=0):
+        raw, at = Neck.picture(s, l, t, b, h, after, secs, level)
+        if raw is None or not s.walks and at > s.stood + .15: return raw, at
+        k = 1 << level; p = np.frombuffer(raw, np.uint8).reshape(-1, len(range(l, l + b, k)), 4); z = 1 + (at * 1.7) % .5; H, W = p.shape[:2]; return p[(H / 2 + (np.arange(H) - H / 2) / z).astype(int)][:, (W / 2 + (np.arange(W) - W / 2) / z).astype(int)].copy().tobytes(), at
+hall = Walker(.0011, .04); s = Seer(hall, Net(hall)); s.stand = lambda: (setattr(hall, 'walks', False), setattr(hall, 'stood', time.perf_counter())); hall.people = [(.3, 0, 100)]; many = []
+def step(w, at):
+    many.append(at); w['people']()
+    if len(many) == 3: w['turn'](90)
+    if len(many) == 30: w['level']()
+play(s, step, 4.4); check('before it measures how the mouse turns the view it stands still', s.view_ and s.view_.k and abs(s.view_.k[0] * .0011 * s.view_.far * 800 - 1) < .12, s.view_ and (s.view_.k, 1 / .0011 / 300)); check('and after level() the program goes on, and sees people again', len(many) > 60, len(many))
+hall = Walker(.0011, .04); s = Seer(hall); t0 = time.perf_counter(); got = s.measured(s.sight(WIN)); check('when it cannot be made to stand nothing wrong is believed', not got or abs(s.view_.k[0] * .0011 * s.view_.far * 800 - 1) < .2, (got, s.view_.k, 1 / .0011 / 300)); check('and it gives up in time', time.perf_counter() - t0 < 7, time.perf_counter() - t0)
 
 # whoever stays at his place in the picture while the view turns is oneself: the own hands
 hall, s = begun([(.1, 0, 120)], (520, 260, 60, 90)); mine = []; his = []; last = [0]

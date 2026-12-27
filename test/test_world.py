@@ -30,6 +30,7 @@ world(P=N(Fail=Fail, hides=None), H=H, E=N(Eyes=Fail, focused=lambda *a: None)).
 did.clear()
 H = N(front=lambda h: h, click=lambda h, x, y, *a: did.append((x, y)), carry=lambda h, a, g, b: did.append((a, b))); w = world(P=N(Fail=Fail, in_reach=lambda r, n, p: p, own_press=lambda *a: did.append('own_press')), H=H, E=N(Eyes=Fail, PRESSED=['']))
 w.click(T.Thing('text', 'Read more', box=(50, 50, 90, 20), ref=dict(role='statictext', name='Read more', ref_id=None)), 'click'); check('words that a program tells without a reference are clicked with the mouse', did == [(95, 60)], str(did))
+did.clear(); w.H.loose_pointer = lambda: False; w.H.is_front = lambda h: True; w.H.button = lambda which, up: (which, up); w.H.send = lambda *a: did.append(a); w.click(T.Thing('place', box=(300, 200, 1, 1)), 'click'); check('where the pointer is gone a click is the button alone: moving the mouse would turn the view', did == [(('left', 0),), (('left', 1),)], did); w.H.loose_pointer = lambda: True; did[:] = [0]
 row = lambda y: T.Thing('item', 'a.jpg', box=(100, y, 640, 22), ref=dict(role='option', name='a.jpg', ref_id='u1')); w.drag([row(100), row(122)]); check('a row is taken where its name stands', did[1:] == [((137, 111), (137, 133))], str(did))
 
 # 10. The question to the person: a yes to an entry of a menu is lost every time, and it is asked for every new line of a letter and for a tick that is taken away

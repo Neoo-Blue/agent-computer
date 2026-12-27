@@ -385,6 +385,9 @@ class World(Asks, Views):
         r = s.raw[s.home]; w = s.home_(); more = {'double': {'count': 2}, 'right': {'button': 'right'}}.get(how, {})
         if x.role == 'place' or not x.ref or not x.ref.get('ref_id'):   # mere words, a picture: nothing the program could be asked to press, but the mouse can
             X, Y = s.place(w, x.box) if x.role == 'place' else s.mid(x)
+            if x.role == 'place' and s.taken(w):   # the pointer is gone, and moving the mouse would turn the view: the button alone, for what lies in the middle
+                for _ in range(0 if how == 'hover' else more.get('count', 1)): b = more.get('button', 'left'); s.H.send(s.H.button(b, 0)); time.sleep(.05); s.H.send(s.H.button(b, 1)); time.sleep(.04)
+                s.yes = s.filled = s.bar = None; return
             if how == 'hover': s.H.front(r['hwnd']); return s.H.glide(X, Y)
             s.E.PRESSED[:] = ['']; s.H.click(r['hwnd'], X, Y, more.get('button', 'left'), more.get('count', 1), (), True)
         elif how == 'hover': s.H.front(r['hwnd']); return s.H.glide(*s.mid(x))
@@ -574,6 +577,7 @@ class World(Asks, Views):
             p = p[:, :, ::-1]
         if s.reel is None: import pc_live; s.reel = pc_live.Film()
         s.reel.saw(p, at); return p, at
+    def stand(s): s.H.let_go(of=L.me()); s.due.clear(); time.sleep(.35)
     def words(s, w, eyes, say):
         """What a program may use, by name. The hands are the same as ever; what is pressed for a moment goes up by itself."""
         import pc_react as R

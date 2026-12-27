@@ -41,7 +41,8 @@ def few(*a):
     if len(r) > LARGE: raise Halt(f'more than {LARGE} rounds in one picture')
     return r
 def rest(a, b):
-    if isinstance(a, str): raise ValueError('% is only for numbers')
+    if isinstance(a, str) and re.search(r'%(?![+-]?\d?(\.\d)?[sdfr%])', a): raise ValueError('% is only for numbers, and for %s, %d and %.1f in words')   # %1000000000d would fill the memory
+    if isinstance(a, str): return small(a % b)
     return a % b
 class Bounded(ast.NodeTransformer):
     """Every loop takes its rounds from one purse (Program.counted), whatever is nested in what, and while X: becomes such a loop. A lambda takes one each time it is used. So no program can hold up the hands."""
