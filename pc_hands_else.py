@@ -138,13 +138,14 @@ def hangs_on(f, h):  # does the window F belong to H, over one or more in betwee
     return False
 def is_front(h): f = S.front(); return f == h or cls(h) in EDGE or bool(f and h) and GUEST[0](f, h)
 SHARED = [lambda: False]  # are several at work at the same time?
+TYPED = [0.0]  # until when a window may well be at what was typed last: a screen reader hears of every key first, and gedit then needs 25 thousandths of a second for each
 def front(h, secs=1.2):  # brings the window to the front and proves it
     if not h or not S.there(h): raise Fail('that window is gone', 'STALE_REF')
     if cls(h) in EDGE or cls(h) in ('#32768', 'tooltips_class32'): return h
     if cls(h) == 'Progman':  # to the front means here: everything else out of the way. It comes back at the end
         if not is_front(h) and not BARE[0]: polite(); S.bare(True); BARE[0] = True; time.sleep(.3)
         return h
-    if stuck(h): raise Fail(f'"{title(h)[:60]}" does not answer right now', 'APP_UNRESPONSIVE')
+    if stuck(h, max(1500, 1000 * (TYPED[0] - time.monotonic()))): raise Fail(f'"{title(h)[:60]}" does not answer right now', 'APP_UNRESPONSIVE')
     if S.small(h): S.show(h, 'back')
     elif not U.IsWindowEnabled(h): h = next((s.h for s in S.stack() if s.modal and hangs_on(s.owner, h)), h)  # a dialog of its own is waiting for an answer
     if is_front(h): return h
@@ -457,9 +458,9 @@ def signs(h, text, gap=0):  # typed as signs, not as keys: the same on every key
         if not is_front(h): raise Fail(f'another window came to the front after {n} of {len(text)} signs', 'NOT_IN_FRONT', n > 0)
     if locked(): raise Fail('nothing was typed: the screen is locked', 'PERM_DENIED')
     if insert(h, text): return
-    look(0); shut(h); send(*loose())
-    try: S.write(text[unfolds(h, text, look):], gap, look, lambda: taken(h, 2))
-    finally: OURS[0] = time.monotonic(); LAST[0] = time.time()
+    look(0); shut(h); send(*loose()); most = min(2 + .05 * len(text), 30)
+    try: S.write(text[unfolds(h, text, look):], gap, look, lambda: taken(h, most))
+    finally: OURS[0] = time.monotonic(); TYPED[0] = OURS[0] + most; LAST[0] = time.time()
 def struck(h, text, gap=.012):  # typed as a person does it, key by key, for programs that look at the keyboard itself and take no signs. False: one of them is on no key of this keyboard, and nothing was typed
     h = front(h); rows = []; caps = S.capsed(); more = S.code('altgr')
     for ch in text.replace('\r\n', '\n'):
