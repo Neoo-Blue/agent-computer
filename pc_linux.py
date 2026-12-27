@@ -669,6 +669,7 @@ for names_, *how_ in (('calculator', '', ';Calculator;', 'alculat|kcalc'), ('fil
                       ('pdf viewer|pdf reader', 'application/pdf', '', 'document viewer|pdf'), ('mail|email', 'x-scheme-handler/mailto', ';Email;', ''), ('video player|media player', 'video/mp4', ';Player;', ''), ('music player', 'audio/mpeg', ';Player;', ''), ('word processor', 'application/vnd.oasis.opendocument.text', ';WordProcessor;', ''),
                       ('spreadsheet', 'application/vnd.oasis.opendocument.spreadsheet', ';Spreadsheet;', ''), ('presentation program', 'application/vnd.oasis.opendocument.presentation', ';Presentation;', ''), ('screenshot|snipping tool', '', '', 'screenshot'), ('app store|software', '', ';PackageManager;', '^software$')):
     for n_ in names_.split('|'): COMMON[n_] = how_
+def browses(f): e = entry(f); return bool(e) and ';WebBrowser;' in f';{e[5]};'  # is this entry of the menu a browser?
 def meant(q):  # the program of that kind that is used here: (its name, its file). None: nobody calls a kind of program like that, or there is none
     if q not in COMMON: return None
     kind, says, named = COMMON[q]; every = apps(); last = lambda f: os.path.basename(f)
@@ -690,8 +691,13 @@ BRIDGED = lambda: all(any(os.path.exists(f'{d}/gtk-2.0/modules/{n}.so') for d in
 def silent(p):  # why a program tells nothing of its controls, and what helps
     try: its = open(f'/proc/{p}/maps').read()
     except OSError: return ''
-    if 'libgtk-x11-2.0' not in its or 'libgail.so' in its and 'modules/libatk-bridge.so' in its: return ''
-    if BRIDGED(): return 'It tells nothing of its controls, because it was not started by pc: close it and open it with pc open, then everything in it has a name'
+    late = 'It tells nothing of its controls, because it was not started by pc: close it, when nothing in it is unsaved, and open it with pc open. Then everything in it has a name'
+    if 'libgtk-x11-2.0' not in its:  # Chrome and Qt 5 make up their mind when they start: one that ran before anybody listened stays silent
+        if not re.search(r'libQt[56]Gui|libatk-bridge-2', its) or b'QT_LINUX_ACCESSIBILITY_ALWAYS_ON=' in open(f'/proc/{p}/environ', 'rb').read(): return ''
+        with line_open() as b: tells = programs(b)
+        return '' if tells.keys() & {*family(p)} else late
+    if 'libgail.so' in its and 'modules/libatk-bridge.so' in its: return ''
+    if BRIDGED(): return late
     how = next((f'sudo {t} install {n}' for t, n in (('apt-get', 'libatk-adaptor libgail-common'), ('dnf', 'at-spi2-atk'), ('zypper', 'at-spi2-atk-gtk2')) if shutil_which(t)), 'the packages with gtk-2.0/modules/libatk-bridge.so and libgail.so')
     return f'It is made with GTK 2 and tells nothing of its controls, because a part of the system is missing on this computer. So all of it is read from the picture, which is slow and unsure. This helps: {how}. Then close it and open it again'
 def run(a, folder=None):  # its number

@@ -1,0 +1,458 @@
+﻿2026-12-27T04:06:34.7866650Z Current runner version: '2.338.2'
+##[group]Runner Image Provisioner
+Hosted Compute Agent
+Version: 20261207.648
+Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+Build Date: 2026-12-07T12:11:09Z
+Worker ID: {83c209f9-c07d-4d8b-a4dd-630014a14a5a}
+Region: westus
+Cloud: MacCloud
+##[endgroup]
+##[group]Operating System
+macOS
+15.8.3
+24H241
+##[endgroup]
+##[group]Runner Image
+Image: macos-15
+Version: 20261215.0925.1
+Included Software: https://github.com/actions/runner-images/blob/macos-15/20261215.0925/images/macos/macos-15-Readme.md
+Image Release: https://github.com/actions/runner-images/releases/tag/macos-15%2F20261215.0925
+##[endgroup]
+##[group]GITHUB_TOKEN Permissions
+Contents: read
+Metadata: read
+Packages: read
+##[endgroup]
+Secret source: Actions
+Cache mode: write
+Prepare workflow directory
+Prepare all required actions
+Getting action download info
+Download action repository 'actions/checkout@v5' (SHA:fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09)
+Download action repository 'actions/setup-python@v6' (SHA:ece7cb06caefa5fff74198d8649806c4678c61a1)
+Download action repository 'actions/upload-artifact@v5' (SHA:330a01c490aca151604b8cf639adc76d48f6c5d4)
+Complete job name: try (macos-15-intel, all)
+##[group]Run actions/checkout@v5
+with:
+  repository: Neoo-Blue/agent-computer
+  token: ***
+  ssh-strict: true
+  ssh-user: git
+  persist-credentials: true
+  clean: true
+  sparse-checkout-cone-mode: true
+  fetch-depth: 1
+  fetch-tags: false
+  show-progress: true
+  lfs: false
+  submodules: false
+  set-safe-directory: true
+  allow-unsafe-pr-checkout: false
+env:
+  PC: /Users/runner/work/agent-computer/agent-computer/pc
+  PC_PICS: /Users/runner/work/agent-computer/agent-computer/pics
+  PYTHONIOENCODING: utf-8
+  PART: all
+##[endgroup]
+Syncing repository: Neoo-Blue/agent-computer
+##[group]Getting Git version info
+Working directory is '/Users/runner/work/agent-computer/agent-computer'
+[command]/usr/local/bin/git version
+git version 2.55.0
+##[endgroup]
+Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/c3c60d55-4c0f-4486-9391-d6b95d4c8996/.gitconfig'
+Temporarily overriding HOME='/Users/runner/work/_temp/c3c60d55-4c0f-4486-9391-d6b95d4c8996' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/local/bin/git config --global --add safe.directory /Users/runner/work/agent-computer/agent-computer
+Deleting the contents of '/Users/runner/work/agent-computer/agent-computer'
+##[group]Initializing the repository
+[command]/usr/local/bin/git init /Users/runner/work/agent-computer/agent-computer
+hint: Using 'master' as the name for the initial branch. This default branch name
+hint: will change to "main" in Git 3.0. To configure the initial branch name
+hint: to use in all of your new repositories, which will suppress this warning,
+hint: call:
+hint:
+hint: 	git config --global init.defaultBranch <name>
+hint:
+hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+hint: 'development'. The just-created branch can be renamed via this command:
+hint:
+hint: 	git branch -m <name>
+hint:
+hint: Disable this message with "git config set advice.defaultBranchName false"
+Initialized empty Git repository in /Users/runner/work/agent-computer/agent-computer/.git/
+[command]/usr/local/bin/git remote add origin https://github.com/Neoo-Blue/agent-computer
+##[endgroup]
+##[group]Disabling automatic garbage collection
+[command]/usr/local/bin/git config --local gc.auto 0
+##[endgroup]
+##[group]Setting up auth
+[command]/usr/local/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/local/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/local/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+[command]/usr/local/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/local/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/local/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+[command]/usr/local/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+##[endgroup]
+##[group]Fetching the repository
+[command]/usr/local/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +c4d50bd523d4d715d9ab585ed59eb9020b2fe1c9:refs/remotes/origin/mac-try-core
+From https://github.com/Neoo-Blue/agent-computer
+ * [new ref]         c4d50bd523d4d715d9ab585ed59eb9020b2fe1c9 -> origin/mac-try-core
+##[endgroup]
+##[group]Determining the checkout info
+##[endgroup]
+[command]/usr/local/bin/git sparse-checkout disable
+[command]/usr/local/bin/git config --local --unset-all extensions.worktreeConfig
+##[group]Checking out the ref
+[command]/usr/local/bin/git checkout --progress --force -B mac-try-core refs/remotes/origin/mac-try-core
+Switched to a new branch 'mac-try-core'
+branch 'mac-try-core' set up to track 'origin/mac-try-core'.
+##[endgroup]
+[command]/usr/local/bin/git log -1 --format=%H
+c4d50bd523d4d715d9ab585ed59eb9020b2fe1c9
+##[group]Run actions/setup-python@v6
+with:
+  python-version: 3.13
+  check-latest: false
+  token: ***
+  update-environment: true
+  allow-prereleases: false
+  freethreaded: false
+env:
+  PC: /Users/runner/work/agent-computer/agent-computer/pc
+  PC_PICS: /Users/runner/work/agent-computer/agent-computer/pics
+  PYTHONIOENCODING: utf-8
+  PART: all
+##[endgroup]
+##[group]Installed versions
+Successfully set up CPython (3.13.17)
+##[endgroup]
+##[group]Run pip install -q pillow numpy; mkdir -p pics; printf '#!/bin/sh\nexec "%s" "%s/pc_go.py" "$@"\n' "$(which python)" "$PWD" > pc; chmod +x pc; sw_vers -productVersion; ./pc check || true
+[36;1mpip install -q pillow numpy; mkdir -p pics; printf '#!/bin/sh\nexec "%s" "%s/pc_go.py" "$@"\n' "$(which python)" "$PWD" > pc; chmod +x pc; sw_vers -productVersion; ./pc check || true[0m
+shell: /bin/bash -e {0}
+env:
+  PC: /Users/runner/work/agent-computer/agent-computer/pc
+  PC_PICS: /Users/runner/work/agent-computer/agent-computer/pics
+  PYTHONIOENCODING: utf-8
+  PART: all
+  pythonLocation: /Users/runner/hostedtoolcache/Python/3.13.17/x64
+  PKG_CONFIG_PATH: /Users/runner/hostedtoolcache/Python/3.13.17/x64/lib/pkgconfig
+  Python_ROOT_DIR: /Users/runner/hostedtoolcache/Python/3.13.17/x64
+  Python2_ROOT_DIR: /Users/runner/hostedtoolcache/Python/3.13.17/x64
+  Python3_ROOT_DIR: /Users/runner/hostedtoolcache/Python/3.13.17/x64
+##[endgroup]
+15.8.3
+pc 0.3.0 | system: mac | screen unlocked
+controls of programs, mouse and keys: ok
+pictures of the screen: ok
+windows: 0
+reading pictures: ok, 11 words on the screen
+browser: Chrome/159.0.8154.59
+library: ok, ask
+##[group]Run if [ -f try.sh ]; then bash try.sh; fi
+[36;1mif [ -f try.sh ]; then bash try.sh; fi[0m
+shell: /bin/bash -e {0}
+env:
+  PC: /Users/runner/work/agent-computer/agent-computer/pc
+  PC_PICS: /Users/runner/work/agent-computer/agent-computer/pics
+  PYTHONIOENCODING: utf-8
+  PART: all
+  pythonLocation: /Users/runner/hostedtoolcache/Python/3.13.17/x64
+  PKG_CONFIG_PATH: /Users/runner/hostedtoolcache/Python/3.13.17/x64/lib/pkgconfig
+  Python_ROOT_DIR: /Users/runner/hostedtoolcache/Python/3.13.17/x64
+  Python2_ROOT_DIR: /Users/runner/hostedtoolcache/Python/3.13.17/x64
+  Python3_ROOT_DIR: /Users/runner/hostedtoolcache/Python/3.13.17/x64
+##[endgroup]
+x86_64
+15.8.3
+== basics
+== controls
+ok   a box to tick 
+ok   one of two 
+ok   a drop-down list 
+ok   a number field 
+ok   a slider 
+ok   a text field 
+ok   a field of several lines 
+ok   pages with tabs 
+ok   a date 
+ok   several entries with ctrl held 
+ok   from one to another with shift held 
+ok   a menu 
+ok   a menu inside a menu 
+ok   a tree that unfolds 
+     25.7 s
+== mouse
+ok   a click 
+ok   the right button 
+ok   the middle button 
+ok   a double click 
+ok   resting on something brings up its explanation 
+ok   scrolling down 
+ok   and up again 
+ok   a button far outside of what can be seen 
+ok   a frame drawn from corner to corner 
+ok   the wheel over a drawing 
+     23.6 s
+== keys
+ok   a shortcut with two keys held 
+ok   function keys 
+ok   a shortcut of a menu 
+ok   letters of every kind 
+ok   marking and copying with the keys 
+ok   and putting it in elsewhere 
+ok   marking words by themselves 
+     7.8 s
+== drops
+ok   drag and drop inside a window 
+ok   and with ctrl held, for a copy 
+     5.7 s
+== files
+ok   a file dragged into a folder 
+ok   and with ctrl held it is copied 
+ok   a new name for a file 
+ok   a frame drawn round several files marks them all 
+ok   a file dragged into another program 
+ok   files put in from the clipboard 
+ok   a file dragged from one window to another 
+ok   a file dragged onto a page 
+     53.3 s
+== crowd
+ok   a file far down in a folder of 300 is chosen by its name (4.3 s) 
+ok   and one at its beginning (6.1 s) 
+ok   and one with a long name (5.5 s) 
+ok   one that is never in sight together with a folder: carried or refused, but never another one 
+ok   and one that is 
+ok   two far apart are chosen together, or it is said why not 
+ok   of one that is not there it is said, and f777.txt.bak is not it 
+ok   in its list view: f199.txt (3.0 s) 
+ok   in its list view: f011.txt (2.7 s) 
+ok   in its list view: Minutes  (3.0 s) 
+ok   .. and one is carried into the folder above it, from further down 
+     89.4 s
+== windows
+ok   as large as the screen 
+ok   and as it was 
+ok   down to the taskbar 
+ok   and back 
+ok   to a place of its own 
+ok   pulled along by its bar 
+ok   and made larger at its corner 
+     9.0 s
+== pages
+ok   of three pages the one in front is seen 
+ok   a button that all three have is pressed on that one 
+ok   and one that only a page behind has is not there 
+     20.3 s
+== system
+ok   how loud the computer is 
+ok   the clipboard, there and back 
+ok   the taskbar 
+ok   the desktop 
+ok   the computer is not locked 
+     6.8 s
+all right, 242 s
+   exit 0, second 316
+== jobs
+ok    TextEdit: learned in 8.8 s, 154 commands; the job, 13 steps with the start, 13.0 s
+      slow: 2 ok: key textedit cmd+n  (1.0 s) (1.0 s) | 6 ok: type textedit apple Find  (1.0 s) (1.0 s) | 8 ok: click textedit All  (1.0 s) (1.0 s) | 9 ok: key textedit cmd+s  (1.4 s) (1.4 s) | 11 ok: type textedit /tmp/pcjobs/out/fruit Save As:  (2.3 s) (2.3 s) | 12 ok: key textedit return  (1.0 s) (1.0 s)
+ok    Preview: learned in 6.4 s, 147 commands; the job, 8 steps with the start, 15.9 s
+      slow: 1 open: preview (photo.png): open Preview /tmp/pcjobs/photo.png  (2.5 s) (2.5 s) | 2 ok: key preview cmd+r  (2.0 s) (2.0 s) | 3 ok (it says "Export…") (found by File): click preview File > Export...  (5.5 s) (5.5 s) | 6 ok: type preview /tmp/pcjobs/out/small Export As:  (2.2 s) (2.2 s)
+ok    Calculator: learned in 5.5 s, 69 commands; the job, 5 steps with the start, 5.7 s
+      slow: 1 open: calculator (Calculator): open Calculator  (2.4 s) (2.4 s) | 2 ok (as keys): type calculator 1234*5678  (2.0 s) (2.0 s)
+ok    Finder: learned in 3.8 s, 158 commands; the job, 9 steps with the start, 11.8 s
+      slow: 1 open: finder (pcjobs): open /tmp/pcjobs  (1.5 s) (1.5 s) | 2 ok: key finder cmd+shift+n  (1.4 s) (1.4 s) | 5 ok (with the real mouse): drag finder a.txt to finder Letters  (2.5 s) (2.5 s) | 6 ok: click finder b.txt  (1.3 s) (1.3 s) | 7 ok (it says "Compress"): click finder File > Compress  (1.8 s) (1.8 s) | 8 ok, /tmp/pcjobs/b.txt.zip is there, 194 bytes, after 0 s: wait file /tmp/pcjobs/b.txt.zip 9  (1.1 s) (1.1 s)
+ok    System Settings: learned in 13.5 s, 88 commands; the job, 6 steps with the start, 26.4 s
+      slow: 1 open: system settings (): open System Settings  (6.7 s) (6.7 s) | 3 ok: click system settings Dark#1  (3.9 s) (3.9 s) | 4 ok: click system settings Desktop & Dock  (5.2 s) (5.2 s) | 5 ok, it is on now: click system settings Automatically hide and show the Dock  (8.2 s) (8.2 s)
+ok    Safari (a page nobody has seen): learned in 26.1 s, 0 commands; the job, 9 steps with the start, 9.9 s
+      slow: 1 open: safari (Lamp orders): open Safari http://127.0.0.1:49221/  (1.4 s) (1.4 s) | 3 ok: type safari Ann Miller Name  (2.2 s) (2.2 s) | 4 ok: type safari Floor Lamp  (1.5 s) (1.5 s) | 5 ok: type safari 2027-03-14 Day  (1.0 s) (1.0 s) | 8 ok: wait safari Thank you  (1.0 s) (1.0 s)
+ok    Disk Utility: learned in 4.2 s, 93 commands; the job, 10 steps with the start, 17.7 s
+      slow: 1 open: disk utility (Disk Utility): open Disk Utility  (1.9 s) (1.9 s) | 2 ok: key disk utility cmd+n  (1.7 s) (1.7 s) | 3 ok: wait disk utility Save As:  (2.4 s) (2.4 s) | 6 ok: type disk utility /tmp/pcjobs/out/archive Save As:  (1.9 s) (1.9 s) | 7 ok: key disk utility return  (1.8 s) (1.8 s) | 8 ok: wait disk utility Done 40  (1.5 s) (1.5 s) | 9 ok: click disk utility Done  (4.4 s) (4.4 s)
+ok    Activity Monitor: learned in 8.7 s, 114 commands; the job, 6 steps with the start, 8.1 s
+      slow: 2 ok: type activity monitor sleep Search  (2.8 s) (2.8 s) | 4 ok (it says "Quit Process") (quicker the next time: key cmd+alt+q): click activity monitor View > Quit Proce (2.0 s)
+ok    Activity Monitor as an administrator (needs: pc admin on): learned in 8.6 s, 113 commands; the job, 6 steps with the start, 13.5 s
+      slow: 1 open: activity monitor (Activity Monitor): open Activity Monitor admin  (2.0 s) (2.0 s) | 2 ok: type activity monitor sleep Search  (1.1 s) (1.1 s) | 3 ok: click activity monitor sleep  (5.7 s) (5.7 s) | 4 ok (it says "Quit Process"): click activity monitor View > Quit Process  (2.3 s) (2.3 s) | 5 ok: click activity monitor Force Quit  (1.0 s) (1.0 s)
+all of them | learning 9.5 s, a job 13.6 s, a step 1.70 s on average
+  textedit: 158 commands, 56 with their keys
+  preview: 148 commands, 82 with their keys
+  calculator: 69 commands, 20 with their keys
+  finder: 191 commands, 88 with their keys
+  system-settings: 93 commands, 17 with their keys
+  disk-utility: 93 commands, 35 with their keys
+  activity-monitor: 115 commands, 31 with their keys
+  activity-monitor: 115 commands, 31 with their keys
+   exit 0, second 623
+== the new core
+== window
+     1.6  click "Remember me" => "Remember me" on
+     NOT DONE: the play is over
+     (1.9 s in all; the first movement after 0.8 s, 1 movements, - between two of them in the middle, the longest standstill 1.0 s (checking); 0 put right, the model was asked 2 times)
+ok   a box to tick (2.0 s) 
+     8.7  click "Large" => "Large" on
+     NOT DONE: the play is over
+     (9.3 s in all; the first movement after 8.1 s, 1 movements, - between two of them in the middle, the longest standstill 8.1 s (finding); 0 put right, the model was asked 2 times)
+ok   one of two (9.4 s) 
+     2.3  pick "Country" = "Chile"
+     NOT DONE: the play is over
+     (2.9 s in all; the first movement after 0.8 s, 1 movements, - between two of them in the middle, the longest standstill 0.8 s (finding); 0 put right, the model was asked 2 times)
+ok   a drop-down list (3.0 s) 
+     0.7  fill "Count" = "7"
+     NOT DONE: the play is over
+     (1.4 s in all; the first movement after 0.7 s, 1 movements, - between two of them in the middle, the longest standstill 0.7 s (finding); 0 put right, the model was asked 2 times)
+ok   a number field (1.6 s) 
+     0.8  fill "Name" = "Anna Bell"
+     NOT DONE: the play is over
+     (1.4 s in all; the first movement after 0.7 s, 1 movements, - between two of them in the middle, the longest standstill 0.7 s (finding); 0 put right, the model was asked 2 times)
+ok   a text field (1.6 s) 
+     1.5  fill "Remarks" = "just a remark"
+     NOT DONE: the play is over
+     (3.0 s in all; the first movement after 0.8 s, 1 movements, - between two of them in the middle, the longest standstill 1.5 s; 0 put right, the model was asked 2 times)
+ok   a field of several lines (3.2 s) 
+     1.3  click "Second page" => "On the second page"
+        3.3  click "On the second page" => ?
+     NOT DONE: the play is over
+     (3.7 s in all; the first movement after 1.0 s, 2 movements, 1.1 s between two of them in the middle, the longest standstill 1.5 s (checking); 0 put right, the model was asked 2 times)
+ok   a page with a tab (3.9 s) 
+     1.4  click "green" => ?
+     NOT DONE: the play is over
+     (1.9 s in all; the first movement after 0.7 s, 1 movements, - between two of them in the middle, the longest standstill 1.2 s (checking); 0 put right, the model was asked 2 times)
+ok   a list (2.1 s) 
+     1.3  click "File" => "New sheet"
+        3.6  click "New sheet" => ?
+     NOT DONE: the play is over
+     (3.8 s in all; the first movement after 0.7 s, 2 movements, 1.0 s between two of them in the middle, the longest standstill 1.5 s (checking); 0 put right, the model was asked 2 times)
+ok   a menu (3.9 s) 
+     1.2  click "File" => "Export"
+        2.6  click "Export" => "As picture"
+        4.2  click "As picture" => ?
+     NOT DONE: the play is over
+     (4.3 s in all; the first movement after 0.5 s, 3 movements, 0.9 s between two of them in the middle, the longest standstill 1.5 s (checking); 0 put right, the model was asked 2 times)
+ok   a menu inside a menu (4.5 s) 
+     1.2  double "Press me" => ?
+     NOT DONE: the play is over
+     (1.4 s in all; the first movement after 0.6 s, 1 movements, - between two of them in the middle, the longest standstill 0.8 s (checking); 0 put right, the model was asked 2 times)
+ok   a double click (1.5 s) 
+     1.2  right "Press me" => ?
+     NOT DONE: the play is over
+     (1.3 s in all; the first movement after 0.5 s, 1 movements, - between two of them in the middle, the longest standstill 0.8 s (checking); 0 put right, the model was asked 2 times)
+ok   the right button (1.5 s) 
+     1.0  key cmd+n => ?
+     NOT DONE: the play is over
+     (1.1 s in all; the first movement after 0.3 s, 1 movements, - between two of them in the middle, the longest standstill 0.6 s (checking); 0 put right, the model was asked 2 times)
+ok   a shortcut (1.3 s) 
+     2.1  drag "Drag me" -> "Drop here" => ?
+     NOT DONE: the play is over
+     (2.2 s in all; the first movement after 1.1 s, 1 movements, - between two of them in the middle, the longest standstill 1.1 s (finding); 0 put right, the model was asked 2 times)
+ok   dragged and dropped (2.3 s) 
+     5.1  scroll "Far away" => ?
+        8.5  click "Far away" => ?
+     NOT DONE: the play is over
+     (8.8 s in all; the first movement after 3.2 s, 2 movements, 4.6 s between two of them in the middle, the longest standstill 4.6 s; 0 put right, the model was asked 2 times)
+ok   a button out of sight (8.9 s) 
+     1.6  click "Name" => ?
+        2.5  key cmd+a => ?
+        2.6  type "Zoë 你好 €"
+     NOT DONE: the play is over
+     (3.5 s in all; the first movement after 0.6 s, 3 movements, 0.9 s between two of them in the middle, the longest standstill 1.0 s (checking); 0 put right, the model was asked 2 times)
+ok   words that are typed where the cursor is (3.7 s) 
+     1.3  hover "Press me" => "counts how often"
+     NOT DONE: the play is over
+     (1.5 s in all; the first movement after 0.7 s, 1 movements, - between two of them in the middle, the longest standstill 0.7 s (finding); 0 put right, the model was asked 2 times)
+ok   an explanation under the pointer (1.6 s) 
+== editor
+     1.1  open "TextEdit" => ?
+        2.3  key cmd+n => ?
+        3.1  type "Buy milk and bread"
+        4.2  key cmd+s => ?
+        7.8  type "/var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/pcbasics-d4jndt5r/out/list.rtf" enter => file "/var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/pcbasics-d4jndt5r/out/list.rtf"
+     NOT DONE: the play is over
+     (8.2 s in all; the first movement after 0.3 s, 5 movements, 0.8 s between two of them in the middle, the longest standstill 1.3 s (checking); 0 put right, the model was asked 2 times)
+ok   a new text is saved under a whole path (8.4 s) 
+     2.9  open "TextEdit" => ?
+        4.4  key cmd+o => ?
+       21.2  type "/var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/pcbasics-d4jndt5r/out/other.txt" enter => window "other"
+       21.9  key cmd+a => ?
+       22.2  type "a new one"
+       23.3  key cmd+s => ?
+     NOT DONE: the play is over
+     (23.5 s in all; the first movement after 0.8 s, 6 movements, 1.9 s between two of them in the middle, the longest standstill 2.2 s (opening); 0 put right, the model was asked 2 times)
+ok   one that is there is opened by its path, and changed (23.6 s) 
+     2.6  key cmd+alt+shift+s => ?
+        4.6  type "/var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/pcbasics-d4jndt5r/out/third.txt" enter => file "/var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/pcbasics-d4jndt5r/out/third.txt"
+     NOT DONE: the play is over
+     (5.0 s in all; the first movement after 0.3 s, 2 movements, 0.9 s between two of them in the middle, the longest standstill 0.9 s (checking); 0 put right, the model was asked 2 times)
+ok   and saved under another path, over the name that is proposed (5.1 s) 
+
+all right
+   exit 0, second 730
+== test_steps: exit 1, 294 s: 458 ok, 1 bad; 1 wrong
+BAD  the question about saving is answered as soon as it is there, and only once : ('ok', 1, False), not ('ok', 1, True)
+1 wrong
+== test_rules: exit 0, 7 s: 284 ok, 0 bad; all right
+== test_read: exit 0, 44 s: 42 ok, 0 bad; all right
+== test_inside: exit 0, 0 s: 14 ok, 0 bad; all right
+== test_own: exit 0, 1 s: 4 ok, 0 bad; all right
+== test_live: exit 0, 9 s: 14 ok, 0 bad; all right
+== test_save: exit 0, 0 s: 21 ok, 0 bad; all right
+== test_behind: exit 0, 0 s: 34 ok, 0 bad; all right
+== test_world: exit 0, 57 s: 147 ok, 0 bad; all right
+== test_asks: exit 0, 42 s: 323 ok, 0 bad; all right
+== test_task: exit 0, 1 s: 73 ok, 0 bad; all right
+== test_react: exit 0, 15 s: 89 ok, 0 bad; all right
+== test_orders: exit 0, 0 s: 88 ok, 0 bad; all right
+== test_ways: exit 0, 0 s: 17 ok, 0 bad; all right
+##[group]Run actions/upload-artifact@v5
+with:
+  name: pics-macos-15-intel-all
+  path: pics
+  if-no-files-found: warn
+  compression-level: 6
+  overwrite: false
+  include-hidden-files: false
+env:
+  PC: /Users/runner/work/agent-computer/agent-computer/pc
+  PC_PICS: /Users/runner/work/agent-computer/agent-computer/pics
+  PYTHONIOENCODING: utf-8
+  PART: all
+  pythonLocation: /Users/runner/hostedtoolcache/Python/3.13.17/x64
+  PKG_CONFIG_PATH: /Users/runner/hostedtoolcache/Python/3.13.17/x64/lib/pkgconfig
+  Python_ROOT_DIR: /Users/runner/hostedtoolcache/Python/3.13.17/x64
+  Python2_ROOT_DIR: /Users/runner/hostedtoolcache/Python/3.13.17/x64
+  Python3_ROOT_DIR: /Users/runner/hostedtoolcache/Python/3.13.17/x64
+##[endgroup]
+(node:35020) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+##[warning]No files were found with the provided path: pics. No artifacts will be uploaded.
+Post job cleanup.
+Post job cleanup.
+[command]/usr/local/bin/git version
+git version 2.55.0
+Copying '/Users/runner/.gitconfig' to '/Users/runner/work/_temp/12c06095-c7bf-4641-9e7c-2621e76d315b/.gitconfig'
+Temporarily overriding HOME='/Users/runner/work/_temp/12c06095-c7bf-4641-9e7c-2621e76d315b' before making global git config changes
+Adding repository directory to the temporary git global config as a safe directory
+[command]/usr/local/bin/git config --global --add safe.directory /Users/runner/work/agent-computer/agent-computer
+[command]/usr/local/bin/git config --local --name-only --get-regexp core\.sshCommand
+[command]/usr/local/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+[command]/usr/local/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+http.https://github.com/.extraheader
+[command]/usr/local/bin/git config --local --unset-all http.https://github.com/.extraheader
+[command]/usr/local/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+[command]/usr/local/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+[command]/usr/local/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+Cleaning up orphan processes
+Terminate orphan process: pid (10903) (Safari)
+Terminate orphan process: pid (7934) (Preview)
+Terminate orphan process: pid (7413) (Python)
+Terminate orphan process: pid (7286) (TextEdit)
+Terminate orphan process: pid (7005) (Google Chrome H)
+Terminate orphan process: pid (6640) (Google Chrome H)
+Terminate orphan process: pid (1719) (Google Chrome H)
+Terminate orphan process: pid (1713) (Python)
+Terminate orphan process: pid (1649) (Google Chrome H)
+Terminate orphan process: pid (1565) (Google Chrome H)
+Terminate orphan process: pid (1560) (Google Chrome H)
+Terminate orphan process: pid (1545) (chrome_crashpad)
+Terminate orphan process: pid (1538) (Google Chrome)
+##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/upload-artifact@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
