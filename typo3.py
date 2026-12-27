@@ -17,14 +17,14 @@ w = next(r for r in pc.windows() if 'Basics' in r['title'])
 for i in range(N):
     t1 = time.time()
     if core:
-        W = pc_world.World(pc, 'x'); task = T.Task('write the remarks', W, Mind(['click "Remarks" => ?', 'key ctrl+a => ?', 'type ' + ' enter '.join(f'"{l}"' for l in LINES)]), say=lambda *a: None, limit=60)
+        W = pc_world.World(pc, 'x'); told = []; mind = Mind(['click "Remarks" => ?', 'key ctrl+a => ?', 'type ' + ' enter '.join(f'"{l}"' for l in LINES)]); task = T.Task('write the remarks', W, mind, say=lambda *a: told.append(' '.join(map(str, a))), limit=60)
         try: task.run()
         except Exception as e: print('broke off', type(e).__name__, str(e)[:200])
     else:
         try: pc.step(['click', 'Basics Exam', 'Remarks']); H.press(w['hwnd'], 'ctrl+a'); H.signs(w['hwnd'], TEXT)
         except Exception as e: print('broke off', type(e).__name__, str(e)[:200])
     took = time.time() - t1; ok = B.is_('long', TEXT, 3); times.append(took)
-    if not ok: bad += 1; got = B.state()['long']; print(f'## round {i}: WRONG', ' | '.join(x for x in difflib.ndiff(LINES, got.split('\n')) if x[0] in '+-')[:500], flush=True)
+    if not ok: bad += 1; got = B.state()['long']; print(f'## round {i}: WRONG', ' | '.join(x for x in difflib.ndiff(LINES, got.split('\n')) if x[0] in '+-')[:500], flush=True); core and print('    ', took, *told, '| heard:', *[h[-900:] for h in mind.heard[1:]], sep='\n     ', flush=True)
     H.press(w['hwnd'], 'ctrl+a'); H.press(w['hwnd'], 'delete'); B.is_('long', '', 1)
 print(f'#### {bad} of {N} texts of twelve lines wrong{", line by line through the core" if core else ""}, {len(TEXT)} signs, busy {BUSY}, {sorted(times)[N // 2]:.2f} s in the middle, {time.time() - t00:.0f} s in all', flush=True)
 [q.kill() for q in load]; p.kill(); os._exit(0)

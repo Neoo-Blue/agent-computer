@@ -6,7 +6,7 @@ reader) printf '<title>Shop</title><h1>Fruit</h1><p>Three apples</p><button>Buy<
 basics) for p in controls mouse keys drops windows files crowd pages system; do echo "== $p"; timeout 240 $PY /src/test/basics.py $p 2>&1 | cut -c1-700; done;;
 sub*) timeout 200 $PY /src/subsep.py /src 12 2>&1 | cut -c1-900; for b in 0 4 8; do timeout 260 $PY /src/submenu.py /src 40 $b 2>&1 | cut -c1-1500; done;;
 typo2*) for b in 0 4 8; do timeout 420 $PY /src/typo2.py /src 40 $b 2>&1 | cut -c1-900; done;;
-lines) for b in 0 4 8; do timeout 300 $PY /src/typo3.py /src 40 $b 2>&1 | cut -c1-900; done; for b in 0 4 8; do timeout 300 $PY /src/typo3.py /src 15 $b core 2>&1 | cut -c1-900; done;;
+lines*) for b in 0 4 8; do timeout 300 $PY /src/typo3.py /src 40 $b 2>&1 | cut -c1-900; done; for b in 0 4 8; do timeout 300 $PY /src/typo3.py /src 25 $b core 2>&1 | cut -c1-900; done;;
 typ*) for b in 0 4 8; do timeout 400 $PY /src/typo.py /src 40 $b long 2>&1 | cut -c1-900; done;;
 ways*) timeout 330 $PY /src/subways.py /src 250 ${1#ways} 2>&1 | cut -c1-400;;
 race*) timeout 330 $PY /src/subrace.py /src 12 2>&1 | cut -c1-900;;
