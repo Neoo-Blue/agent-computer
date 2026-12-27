@@ -259,7 +259,8 @@ import os; got8 = opens8('rundll32.exe sysdm.cpl,EditEnvironmentVariables'); che
 got8 = opens8('cmd /c del C:\\Users\\x\\a.txt' if os.name == 'nt' else 'env rm /home/x/a.txt'); check('one that deletes something is asked about, as in a terminal', got8[1] and re.search('del |rm ', got8[1][0]) and 'not started' in got8[0], got8); got8 = opens8('notes'); check('and a program is just opened', got8 == ([], []), got8)
 import tempfile; room8 = tempfile.mkdtemp(); lines8 = os.path.join(room8, 'x.pl'); open(lines8, 'w').close(); got8 = opens8(f'perl -w {lines8}', programs=('perl',)); check('a file that the program carries out is asked about, whatever its ending', got8[1] and 'x.pl' in got8[1][0], got8); os.remove(lines8); os.rmdir(room8)
 
-import pc_asks; both9 = {n for n in vars(W.World) if callable(getattr(W.World, n)) and not n.startswith('__')} & {n for n in vars(pc_asks.Asks) if not n.startswith('__')}; check('nothing in the screen hides one of the questions', not both9, both9)
+import pc_asks, pc_view; own9 = lambda c: {n for n in vars(c) if callable(getattr(c, n)) and not n.startswith('__')}; both9 = own9(W.World) & own9(pc_asks.Asks); check('nothing in the screen hides one of the questions', not both9, both9)
+both9 = (own9(W.World) - {'stand'} | own9(pc_asks.Asks)) & own9(pc_view.Views); check('nor what a small program needs for turning a view', not both9, both9)   # STAND: there it is only told what the screen has to bring along
 
 # A badge of another program, always on top of everything, came up after an order and was taken for the window that this order had called up: the work went on in it
 def shown9(*rows): return [dict(id=i, hwnd=h, pid=p, title=t, bounds=dict(x=0, y=0, width=9, height=9)) for i, h, p, t in rows]

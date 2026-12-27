@@ -63,6 +63,35 @@ def quarter(per, late):
     hall = Hall(per, late, [(.6, 0, 120)]); s = Seer(hall); off = []
     play(s, lambda w, at: (q := hall.spot(0, at)) and off.append(w['aim'](q[0], q[1])), 4.6); yield told(f'aim brings a place to the middle and keeps it there', abs(hall.aims() - .6) * 300 < 6 and off[-1] < 6, (hall.aims(), off[-3:]))
 for q in ((.0012, .03), (.004, .08)): fairly(quarter, *q)
+class Flat(Hall):   # the camera tells only of what has changed, as on Linux and on a Mac; and the mouse does not look up or down here, it walks
+    def pitch(s, at): return 0.0
+    def picture(s, l, t, b, h, after=None, secs=0, level=0):
+        end = time.perf_counter() + secs; k = l, t, b, h, level; seen = s.__dict__.setdefault('seen', {})
+        while True:
+            raw, at = Hall.picture(s, l, t, b, h, None, 0, level)
+            if seen.get(k, ('',))[0] != raw: seen[k] = raw, at
+            if after is None or seen[k][1] > after: return seen[k]
+            if time.perf_counter() >= end: return None, at
+            time.sleep(.004)
+def flat():
+    hall = Flat(); s = Seer(hall); t0 = time.perf_counter(); got = s.measured(s.sight(WIN)); secs = time.perf_counter() - t0
+    yield told(f'where nothing moves, and the camera tells only of what has changed, it finds out how the mouse turns the view all the same ({secs:.1f} s)', got and secs < 4 and abs(s.view_.k[0] * .0012 * 300 - 1) < .12, (secs, s.view_.k)); m = len(hall.turns); went = []
+    play(s, lambda w, at: went or (w['turn'](90), went.append(1)), 1); yield told('where the mouse does not look up or down a turn to the side goes straight', went and s.view_.k and not s.view_.k[1] and len(hall.turns) > m and not any(q[2] for q in hall.turns[m:]), hall.turns[m:][:6])
+fairly(flat)
+def odd(n, _):   # with two of the sizes the way back seems shorter, as before a fence: there the same two pictures say the same wrong thing every time
+    return (0 if abs(n) < 10 else n * (-.3 if n in (-24, -60) else -.5)), .9, {f: .9 - abs(f - .5) for f in S.V.View.FS}
+v = S.V.View(None, lambda *a: [(0.0, *a)], 800); v.try_, v.stirs, v.until, v.pole = odd, 9, math.inf, False
+try: v.measure_here()
+except OSError: pass
+check('a size that says something wrong is not tried again and again until it gives up', v.k and abs(v.k[0] / 2 - 1) < .1, v.k)
+seen = {8: (-18, .32), -8: (23, .33), 34: (-27, .36), -34: (34, .34), 99: (-50, .35), -99: (63, .37), 168: (-75, .35), -168: (84, .4)}   # somebody walks on meanwhile: what was once believed there
+def walks(n, _): g, c = seen.get(n, (-n / 3, .33)); return g, c, dict.fromkeys(S.V.View.FS, c)
+v.try_, v.k = walks, None
+try: v.measure_here()
+except OSError: pass
+check('what does not fit although it has hardly turned moves by itself: nothing is believed there', not v.k, v.k)
+def elected(*fits): v.votes, v.votes_ = dict(zip(v.FS, fits)), 1.0; v.elect(); return v.far
+check('where every distance fits nearly alike the usual one is taken', .38 < elected(.30, .31, .30, .31, .32, .33, .34) < .62, v.far); check('and a clear one stays what it is, however unusual', abs(elected(.2, .3, .4, .5, .7, .9, .7) - .75) < .03 and abs(elected(.9, .7, .5, .4, .3, .2, .1) - .28) < .03, v.far)
 
 # people: where they are now, although the net is slow and the view goes on turning meanwhile
 def begun(people, hands=None):
