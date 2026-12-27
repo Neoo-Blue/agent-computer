@@ -588,9 +588,11 @@ class World(Asks, Views):
         s.H.go(h, *at[0]); s.H.drag(h, at, steps=max(2, 40 // len(at)))
     @failed
     def open(s, what):
-        there = lambda f: os.path.exists(os.path.expandvars(os.path.expanduser(f))); m = None if there(what) else re.fullmatch(r"""([^/\\:"']+?)\s+(["']?)((?:~?/|[A-Za-z]:[\\/]|https?://[^/]).+?)\2""", what); a = [m[1], m[3]] if m else [what]   # "painter /home/me/cat.png": a program and its file in one, or a browser and an address
-        if re.match(r'~?/|[A-Za-z]:[\\/]', what) and not there(what): raise Wrong(f'there is no file or folder {what}')   # else it was looked for among the programs
-        if (not m or os.name == 'nt' or RUNS.fullmatch(a[0].lower())) and (os.path.isfile(f := os.path.expandvars(os.path.expanduser(a[-1]))) or f.endswith('.app') and os.path.isdir(f)): s.may_run(a[-1])   # a script that is opened in an editor runs nothing
+        lead = r'~/|[A-Za-z]:[\\/]' + '|/' * (os.name != 'nt')   # how the place of a file begins. On Windows a slash alone begins a word of command: cmd /c del C:\a.txt was taken for a program and its file, and nobody was asked
+        there = lambda f: os.path.exists(os.path.expandvars(os.path.expanduser(f))); m = None if there(what) else re.fullmatch(rf"""([^/\\:"']+?)\s+(["']?)((?:{lead}|https?://[^/]).+?)\2""", what); a = [m[1], m[3]] if m else [what]   # "painter /home/me/cat.png": a program and its file in one, or a browser and an address
+        if re.match(lead, what) and not there(what): raise Wrong(f'there is no file or folder {what}')   # else it was looked for among the programs
+        reads = bool(m and RUNS.fullmatch(a[0].lower().removesuffix('.exe')))
+        if (not m or os.name == 'nt' or reads) and (os.path.isfile(f := os.path.expandvars(os.path.expanduser(a[-1]))) or f.endswith('.app') and os.path.isdir(f)): s.may_run(a[-1], reads)   # a script that is opened in an editor runs nothing
         if re.fullmatch(r'[\w-]+(\.exe)?', a[0]) and (m or re.match(r'shutdown|reboot|poweroff|halt', a[0], re.I)) and is_heavy(a[0]): s.may_command(None, ' '.join(a))   # rm /home/me/cat.png is a program and its file as well
         was = s.P.PLAYING[0]; s.P.PLAYING[0] = True   # the window is enough: what the next order needs is waited for there
         try:
