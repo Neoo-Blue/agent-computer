@@ -119,7 +119,7 @@ class Task:
     def __init__(s, job, world, mind, say=print, ways=None, limit=900):
         s.job, s.w, s.mind, s.say, s.ways, s.limit = job, world, mind, say, ways, limit
         s.queue, s.held, s.kept, s.acts, s.went, s.things, s.windows = collections.deque(), [], [], [], [], [], []; s.told, s.numbers, s.like, s.last = {}, {}, {}, 0; s.wrong, s.idle, s.same, s.well = 0, 0, collections.Counter(), set()
-        s.front = s.home = s.before = s.ran = s.reached = None; s.had = {}; s.stood = {}; s.follows = True; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = s.lively = False; s.wrote = s.block = s.asked = s.asked_at = s.sight = s.aside = None; s.told_at = 0; s.late_one = None; s.shows = {}; s.reading = '', 0; s.told_of = ''; s.calm = None; s.stored = {}; s.faces = {}; s.long = None; s.texts = {}; s.mine = []; s.passed = collections.deque(maxlen=12); s.then = set(); s.cleared = -1; s.part = None; s.good, s.places, s.opened = [], [], {}; s.secret = W.secrets(job); s.unsure = ''; s.doing = None; s.slow = None; s.drew = set(); s.looked = collections.Counter(); s.vain = 0; s.painted = set(); s.out = Outcome(False, '', s.acts)
+        s.front = s.home = s.before = s.ran = s.reached = None; s.latest = None, None; s.had = {}; s.stood = {}; s.follows = True; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = s.lively = False; s.wrote = s.block = s.asked = s.asked_at = s.sight = s.aside = None; s.told_at = 0; s.late_one = None; s.shows = {}; s.reading = '', 0; s.told_of = ''; s.calm = None; s.stored = {}; s.faces = {}; s.long = None; s.texts = {}; s.mine = []; s.passed = collections.deque(maxlen=12); s.then = set(); s.cleared = -1; s.part = None; s.good, s.places, s.opened = [], [], {}; s.secret = W.secrets(job); s.unsure = ''; s.doing = None; s.slow = None; s.drew = set(); s.looked = collections.Counter(); s.vain = 0; s.painted = set(); s.out = Outcome(False, '', s.acts)
 
     @contextlib.contextmanager
     def spend(s, what):
@@ -364,7 +364,7 @@ class Task:
     # ---- one order
     def carry_out(s, o):
         a = Act(o.line, s.w.now()); s.acts.append(a); s.before = None
-        try: s.step(o, a); a.ok = True; s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}')
+        try: s.step(o, a); a.ok = True; s.latest = (o, s.before) if a.moved else s.latest; s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}')
         except Given: a.why = 'the person had taken over'; raise   # nothing went wrong: it was only left there
         except Exception as e:   # whatever goes wrong down there is one step that went wrong, never the end of the job
             a.ok = False; a.why = str(e) if isinstance(e, (Wrong, Stop)) else f'{type(e).__name__}: {e}'; s.loose = s.before['windows'] if a.moved and s.before and any(m.kind == 'window' and not m.no for m in s.each(o.must)) else None   # it called for a window: the one that has come instead is no stranger
@@ -492,6 +492,9 @@ class Task:
             here = [w for w in s.windows if alike(m.text, w.title)] if m.kind == 'window' else []
             return m.kind == 'window' and (not here if m.no else bool(here) and s.front in here and s.front.id not in s.then) or m.kind == 'words' and m.no and s.cleared > s.told_at and s.quickly(m) is not False
         return s.closing(o) and bool(must) and all(any(map(so, m.all)) for m in must)
+    def has_come(s):
+        """Is it there already, what the last order was to bring about, or a new window, and was this written before the model could know that? Then there is nothing to wait for but that it comes to rest. Not on a website: there more may come, and nothing tells that it is on its way."""
+        o, was = s.latest; last = max((a.moved for a in s.acts if a.moved), default=-1); return bool(o and s.front) and last > s.told_at and not s.w.site(s.front) and (any(m.kind not in ('open', 'change', 'stir', 'any') for m in o.must) or any(w.id not in was['windows'] and w.kind != 'note' for w in s.windows))
     def closing(s, o): return o.do in O.CLICKS or o.do == 'key' and bool(o.pressed) and bool(re.fullmatch(r'alt\+f4|(ctrl|cmd)\+[qw]', o.pressed[0]))
     def meant(s, o):
         """A click or a key that is to close a window (=> no window "Tip"): is there one of that name? When it has gone by itself, a button "Close" is found all the same, in the window behind it, and closes that one. What is still on its way is waited for. A small window with another title is most likely the one that was meant."""
@@ -519,9 +522,9 @@ class Task:
         if do == 'wait':
             s.glance(); s.before = s.was(o); secs = max(o.amount, 2.5 * LEAST)
             if o.open and not s.musts(o):   # wait 5 => ?: until anything is different
-                end = s.w.now() + min(secs, CALM)
-                while s.w.now() < end and [w.id for w in s.windows] == s.before['windows'] and not s.w.changed(s.front, s.before['look']) and not s.just_saved(): s.w.nap(.05); s.surprises(); s.glance()
-                s.w.settle(s.front, .6); return s.moved_on(o, s.before)
+                end = s.w.now() + min(secs, CALM); quiet = s.quiet(True); came = s.has_come(); still = False
+                while s.w.now() < end and [w.id for w in s.windows] == s.before['windows'] and not s.w.changed(s.front, s.before['look']) and not s.just_saved() and not (still := quiet() > LEAST and came): s.w.nap(.05); s.surprises(); s.glance()
+                still or s.w.settle(s.front, .6); return s.moved_on(o, s.before)
             still = min(secs, max(CALM * 3 ** min(s.vain, 4), 30 if any(id is None and s.w.now() - at < 30 for id, at in s.opened.values()) else 0))   # a program that was started and has not come up yet shows nothing for longer. VAIN: so often it has seen the still screen by now, and waits on all the same
             try: s.see(o, s.before, still, o.amount)
             except Wrong as e:

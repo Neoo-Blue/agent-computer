@@ -766,6 +766,16 @@ got_ = hangs_(500, False), hangs_(500, True), hangs_(400, False, lambda n, t: 'w
 check('one that does nothing at all is told after a quarter of a minute, one that works and is only silent later', got_[0][:2] == (False, 2) and 14 <= got_[0][2] <= 19 and 'has not worked either' in got_[0][3][0] and got_[1][:2] == (False, 2) and 38 <= got_[1][2] <= 50 and 'has not worked' not in got_[1][3][0] and got_[3][:2] == (True, 1), str(got_))
 check('.. and who is told to go on asks less and less often', got_[2][0] and got_[2][1] <= 5 and got_[2][2] <= 403, str(got_[2]))
 
+# wait 3 => ? is written ahead, to give a window time to draw itself: until something changes. But that has come already, and nothing changes any more: three seconds went by before a still picture, six times in one job
+def still_(orders, then=lambda n, t: 'stop "x"', late=0, site='', busy=0, first=''):   # LATE: so much later something else comes
+    c = made.Computer(); w = c.window('Photos', 'viewer'); w.site = site; t9 = w.add('text', 'No photo')
+    def show(): setattr(t9, 'name', 'Boat'); setattr(w, 'paint', 1); busy and (setattr(w, 'busy', True), c.after(busy, lambda: setattr(w, 'busy', False))); late and c.after(late, lambda: (setattr(w, 'paint', 2), w.add('text', 'Ready')))
+    w.add('button', 'Open', click=show); w.add('button', 'Send', click=lambda: late and c.after(late, lambda: (setattr(w, 'paint', 2), w.add('text', 'Ready')))); out, m, r = job(c, lambda n, t: orders if n == 1 else then(n, t), 'show it'); return [round(a.ended - a.began, 1) for a in out.acts if a.order.startswith('wait')][0], out.done, len(m.heard)
+SHOW9 = 'click "Open" => "Boat"\nwait 3 => ?\ndone "x" => "Boat"'; got_ = still_(SHOW9), still_(SHOW9, busy=2.5), still_(SHOW9, site='shop.example'), still_('click "Send" => ?\nwait 4 => ?\ndone "x" => "Ready"', late=2.5), still_('click "Open" => "Boat"\nlook', lambda n, t: 'wait 4 => ?\ndone "x" => "Ready"' if n == 2 else 'stop "x"', late=5), still_('click "Open" => ?\nwait 4 => ?\ndone "x" => "Ready"', late=2.5)
+check('what the last order has called up is there and stands still: nobody waits on for something else to change', got_[0][0] <= 1.3 and got_[0][1:] == (True, 1), str(got_))
+check('but while its program is at work, on a website, and as long as nothing has come of the last order at all it is waited as ordered', got_[1][0] >= 2.4 and got_[2][0] >= 2.9 and got_[3][0] >= 1.4 and got_[3][1:] == (True, 1), str(got_))
+check('and when the model has seen the still screen and waits all the same, or did not know itself what would come of the last order', got_[4][0] >= 3 and got_[4][1:] == (True, 2) and got_[5][0] >= 1.4 and got_[5][1:] == (True, 1), str(got_))
+
 # A command of the administrator (sudo) runs in a terminal of its own, into which nobody else can look: whether it waits for an answer cannot be told. While it works it is waited for like any other, and as soon as it does nothing the model has a look, as with a still screen
 def sudo_(ends, works, answers=lambda n, t: 'stop "It asks."'):
     c = made.Computer(); w = c.window('Terminal', 'terminal'); t9 = w.add('field', 'Terminal', value='$ sudo make', cursor=True); w.runs = (lambda: -1 - c.t) if works else (lambda: -1.0); c.after(ends, lambda: (setattr(w, 'runs', False), setattr(t9, 'value', t9.value + '\nBUILT\n$ '), setattr(w, 'paint', w.paint + 1)))
