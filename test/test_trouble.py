@@ -257,6 +257,10 @@ c = made.Computer(); w = c.window('Search'); w.add('text', 'Nothing was found');
 c = made.Computer(); w = c.window('Settings'); w.add('box', 'Wi-Fi', on=True); out, m, r = job(c, two('if "Wi-Fi" on set "Wi-Fi" off\ndone "x" => "Wi-Fi" off'), 'turn it over'); check('a box that is on is something to go by too', out.done and w.thing('Wi-Fi').on is False and len(m.heard) == 1, (out.said, m.heard[1:]))
 c = made.Computer(); w = c.window('Page'); w.add('button', 'Next', click=lambda: c.did.append('next')); out, m, r = job(c, lambda n, t: ['if window "Tip" click "OK"\nclick "Next" => ?', 'done "x" => "Next"'][min(n, 2) - 1], 'go on'); check('what was left out is told with the next screen', out.done and 'Left out' in m.heard[1] and 'if window "Tip" click "OK"' in m.heard[1], m.heard[1:])
 
+# A page with a box over its table: the head of a column is called like the field in the box, and the field has no name of its own, only the words above it. Looked for by name alone the head was found, and four seconds went by
+c = made.Computer(); w = c.window('Team', 'browser'); w.site = 'team.example'; head = w.add('cell', 'Job Title'); f = w.add('field', 'Job Title', value='Analyst'); by_name = c.quick; c.quick = lambda w, name: [t for t in by_name(w, name) or [] if t.role != 'field']
+out, m, r = job(c, two('fill "Job Title" = "Senior Analyst"\ndone "x" => "Job Title" = "Senior Analyst"'), 'she is a senior now'); check('in a page the field is filled, not the head of the table behind it', out.done and f.value == 'Senior Analyst' and head.value is None and len(m.heard) == 1, (out.said, f.value, head.value, m.heard[1:]))
+
 # ---- a game the second time
 c = made.Computer(); w = c.window('Game', 'arcade'); c.grain = lambda w: 1; c.film = c.picture; c.frame = lambda w, last: (c.pass_(.05), (numpy.zeros((40, 40, 3), numpy.uint8), c.t))[1]; c.words = lambda w, eyes, say: dict(now=c.t - 1, press=lambda k: None, stop=stopped)
 def stopped(why='over'): raise T.R.Halt(why)

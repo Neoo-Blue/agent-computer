@@ -357,6 +357,7 @@ class Task:
         x = [x for x in s.w.quick(s.front, t.name) or [] if x.role in (may or s.USED) and s.kind_of(t, x) and (x.enabled or t.nth)]; by = s.w.quick(s.front, t.beside) if x and t.beside else []
         try: it = s.one(t, may, x + (by or [])) if x else None
         except Wrong: return None
+        if it is not None and it.role == 'cell' and may[:1] == ('field',) and s.w.site(s.front): return None   # in a page that may be the head of a table, and the field that is meant has no name but the words beside it: that takes a look at all of it
         row = lambda a, b: 2 * abs(a.box[1] + a.box[3] / 2 - b.box[1] - b.box[3] / 2) < max(a.box[3], b.box[3]) + 8
         return it if it is None or not t.beside or any(row(it, b) for b in by or ()) else None   # elsewhere than in the same row something else may be meant, with a longer name
     def drawn(s):

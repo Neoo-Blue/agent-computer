@@ -594,7 +594,7 @@ def tree(w, page=None):
     return labelled(flat(ad('snapshot', include_bounds=True, max_depth=60, timeout_ms=8000, surface=page, **a)['tree'], []), page)
 def labelled(t, page):
     if NAT and page != 'focused':  # a flat list, each with the place of the box around it
-        for n in t: up = t[n['up']] if n.get('up') is not None else {}; n['inside'] = up['name'] if up.get('role') == 'group' and up.get('name') else up.get('inside', ''); n['on'] = up.get('role') in ('button', 'menubutton', 'switch')
+        for n in t: up = t[n['up']] if n.get('up') is not None else {}; n['inside'] = up['name'] if up.get('role') == 'group' and up.get('name') else up.get('inside', ''); n['on'] = up.get('role') in ('button', 'menubutton', 'switch'); n['told'] = n['role'] in ('cell', 'row') or up.get('told', False)  # it stands in a table
         t = [n for n in t if n['role'] not in ('window', 'application') and (n.get('name') or n.get('value') or n.get('ref_id'))]
     says = None
     for i, n in enumerate(t):
@@ -612,6 +612,7 @@ def labelled(t, page):
             if says is None: says = [c for c in t if c['role'] == 'statictext' and not c.get('on') and (c.get('name') or '').strip() and len(c['name']) < 60 and (c.get('bounds') or {}).get('width')]
             mid = b['y'] + b['height'] / 2; top = 0
             for c in says:
+                if c.get('told') and not n.get('told'): continue  # a table gives names to its own fields: this one lies over it, in a box
                 o = c['bounds']; h = o['height']
                 if o['y'] <= mid <= o['y'] + h and -4 <= (gap := b['x'] - o['x'] - o['width']) < 14 * h or 0 <= mid - o['y'] - h / 2 < .8 * h and -b['width'] < b['x'] - o['x'] - o['width'] < 0 and o['x'] < b['x'] and (gap := 0) == 0: fit = 3 - gap / (14 * h)  # before it, on the same line
                 elif -.3 * h <= (gap := b['y'] - o['y'] - h) < 1.2 * h and o['x'] < b['x'] + b['width'] / 2 and o['x'] + o['width'] > b['x']: fit = 2.9 if abs(o['x'] - b['x']) < 4 and gap < .7 * h else 2 - gap / (2 * h) - abs(o['x'] - b['x']) / 2000  # above it. Close above it and at the same edge is as good as before it: what stands far to the left belongs to another column
