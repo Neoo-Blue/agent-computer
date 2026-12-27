@@ -1295,10 +1295,11 @@ if not pc.WIN:
     more_ = Control('menu', 'Export', 40); drop_ = Window('sound', '', more_, pid=89, cls='menu', b=B(0, 40, 200, 100)); sub_ = Window('sound', '', Control('menuitem', 'Export as WAV', 10), pid=89, cls='menu', b=B(200, 40, 200, 100)); main_ = Window('sound', 'Sound', Control('button', 'Play', 300), pid=89); moves_ = []; CAN['menu'] = ['Click']; H.glide = staticmethod(lambda x, y, secs=0: PC.did.append(f'to {y}'))
     for comes in (True, False): reset(drop_, main_); sub_.open = True; more_.on = (lambda: PC.windows.insert(0, sub_)) if comes else None; PC.did.clear(); pc.own_press('click', drop_.row(), more_.node(), {}); moves_.append(PC.did[:])
     check('when a further menu stays shut after a click the pointer leaves the entry and comes back, and only then', moves_, [['press Export'], ['press Export', 'to 85', 'to 55']])
-    way_ = getattr(H.S, 'WAYLAND', None); H.S.WAYLAND = True; moves_.clear()
-    for comes in ('stays', 'goes', None): reset(drop_, main_); sub_.open = True; more_.on = (lambda: (PC.windows.insert(0, sub_), comes == 'goes' and soon_(.03, lambda: setattr(sub_, 'open', False)))) if comes else None; PC.did.clear(); pc.own_press('click', drop_.row(), more_.node(), {}); moves_.append(PC.did[:])
+    way_ = getattr(H.S, 'WAYLAND', None); H.S.WAYLAND = True; moves_.clear(); click_ = H.click; H.click = staticmethod(lambda *a, **k: (click_(*a, **k), comes == 'goes' and setattr(sub_, 'open', False)))
+    for comes in ('stays', 'goes', None): reset(drop_, main_); sub_.open = True; more_.on = (lambda: PC.windows.insert(0, sub_)) if comes else None; PC.did.clear(); pc.own_press('click', drop_.row(), more_.node(), {}); moves_.append(PC.did[:])
     reset(drop_, main_); PC.did.clear(); plain_ = Control('button', 'Close', 70); drop_.c.append(plain_); pc.own_press('click', drop_.row(), plain_.node(), {}); moves_.append(PC.did[:]); drop_.c.remove(plain_)
     check('on Wayland the button stays down until the further menu is there: GNOME 46 shuts all of them for one that is up again sooner. Also seen is one that goes again with the button. Every other entry is pressed as ever', moves_, [['press Export', 'up when it is there'], ['press Export', 'up when it is there', 'to 85', 'to 55'], ['press Export', 'up after a while', 'to 85', 'to 55'], ['press Close']])
+    H.click = staticmethod(click_)
     if way_ is None: del H.S.WAYLAND
     else: H.S.WAYLAND = way_
     CAN.pop('menu'); del H.glide

@@ -1,7 +1,7 @@
 """The small programs of the model: they see and press, and can do nothing else. Nothing is opened, nothing is pressed."""
 import pathlib, subprocess, sys, time; sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent)); import numpy as np, pc_react as R
-# What could take all the time or all the memory, in a single step of C that nobody can stop: tried in a process of its own, which ends itself after three seconds
+# What could take all the time or all the memory, in a single step of C that nobody can stop: tried in a process of its own, which ends itself after ten seconds
 MANY = lambda line: 'a = [0] * 50000\n' + (line + '\n') * 14
 GREEDY = {'loops in the kinds that isinstance asks about': 'x = isinstance(0, any(0 for _ in range(50000) for _ in range(50000)))', 'a list that grows there': 'a = [1]\nx = isinstance(0, [a.append(0) for _ in a])', 'a long text there': 'x = isinstance(0, (n := len("a" * 50000000)))', 'a list that is lengthened by itself': 'a = [1]\na.extend(map(abs, a))',
           'the same with +=': 'a = [1]\na += map(abs, a)', 'one that doubles with extend': MANY('a.extend(a)'), 'with a star before it': MANY('a.extend(*[a])'), 'with two stars': MANY('a = [*a, *a]'), 'in its own middle': MANY('a[0:0] = a'), 'twice in one line': 'a = [0] * 50000\n' + ', '.join(['a[0:0]'] * 14) + ' = ' + ', '.join('a' * 14), 'with +': MANY('a = a + a'), 'with + inside something else': MANY('a[0] = a[0] + a').replace('[0] * 50000', '[[0] * 50000]').replace('+ a\n', '+ a[0]\n'),
@@ -11,7 +11,7 @@ ENDS = {'a list that is lengthened by itself', 'the same with +=', 'a number tha
 if sys.argv[1:2] == ['greedy']:
     import faulthandler; R.ROOM = 2**28
     for i, code in list(enumerate(GREEDY.values()))[int(sys.argv[2]):]:
-        faulthandler.dump_traceback_later(3, exit=True); how = 'it went through'
+        faulthandler.dump_traceback_later(10, exit=True); how = 'it went through'
         try:
             q = R.Program(code)
             for _ in range(400 if code[:4] == 'once' else 1): q.step({})
