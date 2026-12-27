@@ -45,6 +45,9 @@ class Computer:
             c = T.Thing(t.role, t.name, t.value, t.on, t.enabled, t.cursor, t.box, t, t.read, 0, t.secret); out.append(c)
         return out
     def quick(s, w, name): s.pass_(.03); p = s.pane(w); return [T.Thing(t.role, t.name, t.value, t.on, t.enabled, t.cursor, t.box, t, False, 0, t.secret) for t in p.things if not t.read and T.plain(t.name) == T.plain(name)] if p else None
+    fluent = False
+    def says(s, w): s.pass_(.02); return s.things(w)
+    def tells(s): s.fluent = True; s.quick = lambda w, name: (s.pass_(.02), [t for t in s.things(w) if t.role != 'text' and T.plain(t.name) == T.plain(name)])[1]   # a computer on which all of a window is told as quickly as one name in it, and no text is found by its name (Linux, a Mac)
     def holds(s, w, t): return t.ref.value
     def cursor(s, w): p = s.pane(w); t = p and p.cursor; return T.Thing(t.role, t.name, t.value, t.on, t.enabled, True, t.box, t) if t else None
     def glimpse(s, w): p = s.pane(w); return p and p.state()

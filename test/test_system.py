@@ -1,5 +1,5 @@
 """Is it true what pc system says about the system it stands on? Every rule that can be tried without harm is tried here, in a folder of its own."""
-import os, pathlib, shutil, subprocess, sys, tempfile, time
+import os, pathlib, re, shutil, subprocess, sys, tempfile, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import pc_system as s
 bad = 0; D = pathlib.Path(tempfile.mkdtemp(prefix='pc-system-', dir=pathlib.Path.home())); t = time.time(); page = s.page(); took = time.time() - t
@@ -41,6 +41,26 @@ try:
             sh('gio', 'trash', 'a.txt'); there = not (D / 'a.txt').exists(); ok('gio trash takes the file away', there)
             line = next((x.split()[0] for x in sh('gio', 'trash', '--list')[1].split('\n') if str(D) in x), ''); ok('gio trash --list tells it', bool(line), line); sh('gio', 'trash', '--restore', line); ok('gio trash --restore brings it back', (D / 'a.txt').exists())
         (D / 'x').write_text('#!/bin/sh\necho yes\n'); no = sh('sh', '-c', './x')[0]; os.chmod(D / 'x', 0o755); ok('only chmod +x lets it run', no != 0 and sh('sh', '-c', './x')[1] == 'yes')
+        # is a command at work in a terminal? What sudo starts runs in a second one, behind the first, and that one belongs to the administrator. A relay like it is made here, for nobody has to know a password for that
+        import ast, pty, select, shlex, types; src = ast.parse((pathlib.Path(s.__file__).with_name('pc_linux.py')).read_text('utf-8')); own = types.SimpleNamespace(**{k: getattr(os, k) for k in dir(os) if not k.startswith('__')}); ns = dict(os=own, re=re, time=time, TICK=os.sysconf('SC_CLK_TCK'))
+        exec(compile(ast.Module([n for n in src.body if isinstance(n, ast.FunctionDef) and n.name in ('stat', 'line', 'apart', 'work', 'io', 'running', 'shells')], []), 'pc_linux', 'exec'), ns); relay = lambda *a: [sys.executable, '-c', f'import pty; pty.spawn({list(a)!r})']
+        def told(what, locked=False, secs=.7):
+            first = []
+            def open_(path, *a):   # LOCKED: only the terminal of the person can be opened
+                first.append(path) if not first else None
+                if locked and path != first[0]: raise PermissionError(13, path)
+                return os.open(path, *a)
+            pid, fd = pty.fork()
+            if not pid: os.execvp('bash', ['bash', '--norc', '-i'])
+            try:
+                time.sleep(.3); os.write(fd, ((what if isinstance(what, str) else shlex.join(what)) + '\n').encode() if what else b''); end = time.time() + secs
+                while time.time() < end:
+                    if select.select([fd], [], [], .05)[0]: os.read(fd, 65536)
+                own.open = open_; r = ns['running'](os.getpid()); return 'works' if r > 0 else 'who knows' if r < 0 else 'waits'
+            finally: os.kill(pid, 9); os.close(fd); os.waitpid(pid, 0)
+        sleeps, reads, shell = ('sleep', '4'), ('bash', '-c', 'read x'), ('bash', '--norc', '-i'); ok('the terminal tells whether a command is at work', (g := [told(x) for x in ('', 'sleep 4', 'read x', 'stty raw; sleep 4')]) == ['waits', 'works', 'waits', 'waits'], g)
+        ok('.. also through a second one behind it', (g := [told(relay(*x)) for x in (sleeps, reads, shell)] + [told(relay(*relay(*sleeps)), secs=1.2)]) == ['works', 'waits', 'waits', 'works'], g)
+        ok('.. and when that one belongs to somebody else nobody can know, but for a shell in which nothing runs', (g := [told(relay(*x), True) for x in (sleeps, ('cat',), shell)]) == ['who knows', 'who knows', 'waits'], g)
         kind = next((k for k in s.SETTINGS if k.lower() in os.environ.get('XDG_CURRENT_DESKTOP', '').lower()), '')
         if kind: need = [w for w in s.SETTINGS[kind].replace('.', ' ').replace(',', ' ').replace(':', ' ').split() if w.startswith(kind.lower() + '4-') or w in ('gnome-control-center', 'systemsettings', 'cinnamon-settings', 'gsettings', 'xfconf-query')]; ok(f'the settings programs of {kind} are here', all(shutil.which(w) for w in need), ' '.join(w for w in need if not shutil.which(w)))
 finally: shutil.rmtree(D, ignore_errors=True)

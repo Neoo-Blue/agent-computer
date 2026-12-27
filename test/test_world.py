@@ -220,6 +220,12 @@ for slow9 in (.15, .001):
     slow9 > .1 or check('a window that answers at once is no slow one', w.cost.get('w-1', 0) < .3, w.cost)
     check(f'a name that takes {slow9} s to look for is {"not asked for again at once" if slow9 > .1 else "asked for each time"}, another one is, and later it is again', (one9, len(asked9)) == ((2, 3) if slow9 > .1 else (3, 4)), (one9, len(asked9)))
 
+# While something is waited for a program is asked in passing for all that is in its window (says). After a reading its work counts for nothing for a moment, for it is ours: asked all the time it would never have been seen to be at work
+for slow9 in (.15, .001):
+    asked9 = []; born9 = time.perf_counter(); w = world(P=N(Fail=Fail, nap=time.sleep, labelled=lambda t, page: t), E=N(popups=lambda pid: [], hints=lambda pid: [], tree=lambda h, secs, **more: (asked9.append(secs), time.sleep(slow9), [])[2], Eyes=Fail), H=N(worked=lambda p: time.perf_counter() - born9, hung=lambda h: False, please_wait=lambda: False), naps={}, family=lambda pid: (9,), person=lambda: None); w.seen = w.raw['w-1']; at9 = time.perf_counter(); got9 = []
+    while time.perf_counter() - at9 < .9: got9.append(w.says(page)); w.nap(.03)
+    share9 = sum(1 for x in got9 if x is not None) / len(got9); check(f'a program that is asked in passing all the time, {slow9} s each, is still seen to be at work{", and what takes long is not asked for again at once" if slow9 > .1 else ""}', not w.settled(page) and set(asked9) == {.6} and (share9 < .5 if slow9 > .1 else share9 == 1), (w.load, share9, len(asked9)))
+
 # A label that is only painted, and a list without a name beside it: it was read twice in one place and could not be told apart, and a list beside a label could not be chosen from at all
 for do9 in ('fill', 'pick'):
     w = world(P=N(Fail=Fail, by_sight=lambda app, text, field, at=None: did.append((text, field, at)), a_terminal=lambda r: False), E=N(Eyes=Fail), allowed=lambda *a: ''); did.clear(); getattr(w, do9)(T.Thing('text', 'Infill:', box=(100, 40, 60, 20), read=True), '30%'); check(f'{do9} with a label goes to what lies beside it, at its own place', did == [('30%', 'Infill:', (130, 50))], did)
