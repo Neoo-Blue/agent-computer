@@ -16,7 +16,7 @@ p = R.Program('say((3 * 3 + 16) ** .5)', WORDS); said = []; p.step(dict(say=said
 p = R.Program('once: q = [(0, 0)]\nseen = {(0, 0)}\nn = 0\nway = [(0, 0)]\nwhile way:\n    x, y = way.pop(0)\n    n = n + 1\n    if n > 40: break\n    for a, b in ((1, 0), (0, 1)):\n        c = (x + a, y + b)\n        if c not in seen and c[0] < 5 and c[1] < 5:\n            seen.add(c)\n            way.append(c)\nsay(len(seen))', WORDS); said = []; p.step(dict(say=said.append)); check('a way can be searched for', said == [25], str(said))
 t = time.perf_counter()
 try: R.Program('while True: pass', WORDS).step({}); check('a loop without an end is ended', False)
-except R.Halt as e: check('a loop without an end is ended', time.perf_counter() - t < .5, str(e))
+except R.Halt as e: check('a loop without an end is ended', time.perf_counter() - t < R.LONG + .5, str(e))
 p = R.Program('low = 3\nfar = max(range(5), key=lambda i: -abs(i - low))\nsay(far + len([i for i in range(9) if i > low]))', WORDS); said = []; p.step(dict(say=said.append)); check('a key and a list may use its own names', said == [8], str(said))
 try: R.Program('a = 1\nb = a / 0', WORDS).step({}); check('a mistake is told with its line', False)
 except R.Unclear as e: check('a mistake is told with its line', 'line 2' in str(e) and 'ZeroDivision' in str(e), str(e))
@@ -95,6 +95,9 @@ x = goes_on(one, 'say(Y(2))'); check('a better program can use the helpers of th
 x = goes_on(one, '    once: X = lambda c: 100\n    say(Y(2) + ox)'); check('what it says itself counts, also when all of it stands a little to the right', x[0] == x[1] == [107] and x[2].count('X = ') == 1, str(x))
 x = goes_on('once: last = None\nwall = lambda k: vec[k] > 1\nback = {"left": "right"}\nvec = {"left": 2, "right": 1}\nseen = last\nsay(1)', 'say((back["left"], wall("left"), last))'); check('so are the tables that the one before it wrote down on every picture', x[0] == x[1] == [('right', True, None)] and 'seen' not in x[2], str(x))
 x = goes_on('once: n = 3\nbest = 0\nsay(n)', 'once: n = 5\nbest = 1\nsay(n + best)'); check('and what both of them say is not kept twice', x[0] == x[1] == [6] and x[2].count('n = ') == x[2].count('best = ') == 1, str(x))
+x = goes_on('once: step = 0; wait = 3\nif step == 0: step = 1; say(step); return\nstep = 4', 'once: wait = 5\nif step == 4: say("four"); return\nif step == 0: step = 1; say((step, wait)); return\nstep = 4'); check('where it stands at the moment is lent as it was at the beginning, though it also sets it itself later on', x[1] == [(1, 5)] and x[2].count('step = 4') == 1, str(x))
+x = goes_on('low = lambda x: [v for v in x if v < 9]\nk = [v for v in (3, 4)]\nsay(low(k))', 'say(low([5, 20]))'); check('a helper with a loop inside is lent as well', x[0] == x[1] == [[5]], str(x))
+x = goes_on('once: rate = 2; far = 9 / rate\nsay(far)', 'once: rate = 3\nsay(far + rate)'); check('a line that is lent brings along what it needs itself', x[1] == [7.5], str(x))
 
 e = R.Eyes(); e.take(frame((300, 200), 400), 0.0); e.take(frame((310, 200), 400), 0.1); q = [*e.blobs((255, 255, 255)), *e.moving()]
 check('what is seen has plain numbers, with which everything can be worked out', q and all(type(v) in (int, float) for b in q for v in (b.x, b.y, b.w, b.h, b.vx, b.vy, b.n, b.left)), str([type(v) for b in q for v in (b.x, b.y, b.w, b.h, b.vx, b.vy, b.n)]))

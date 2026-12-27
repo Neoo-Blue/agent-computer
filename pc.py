@@ -596,15 +596,16 @@ def flat(n, out, inside=''):  # inside: the name of the box around it, for a fie
     if n.get('role') not in ('window', 'application') and (n.get('name') or n.get('value') or n.get('ref_id')): out.append(n); n['inside'] = inside
     for c in n.get('children') or []: flat(c, out, n['name'] if n.get('name') and n['role'] == 'group' else inside)
     return out
-def tree(w, page=None):
+IN_SIGHT = {} if WIN else {'view': 'screen'}  # how a window is asked for what can be seen of it and nothing else: of a long page that takes hundredths of a second, and all of it one or two. On Windows not tried yet
+def tree(w, page=None, view='useful'):
     if NAT and page in (None, 'focused'):
         if not page and mute(w): raise Fail('its controls cannot be read right now', 'TIMEOUT')
         t0 = time.time()
         try:
             if page: return labelled([n] if (n := E.focused()) else [], page)
             if (was := as_before(w)) is not None: return was
-            pic = look(w) if sluggish(w) and not w.get('minimized') else None; got = E.tree(w['hwnd']); cut_ = getattr(got, 'cut', ''); (PARTLY.add if cut_ else PARTLY.discard)(w['id']); r = labelled(got, page); slow_to_tell(w, time.time() - t0); seen_controls(w, r)
-            if pic and not cut_ and len(r) < 1500 and not seen_change(pic, look(w)): s = SLOW.pop(w['hwnd'], None); SLOW[w['hwnd']] = [pic, [dict(n) for n in r], time.time(), (w['bounds']['x'], w['bounds']['y']), s[4] if s and not seen_change(s[0], pic) else t0]; len(SLOW) > 8 and SLOW.pop(next(iter(SLOW)))
+            pic = look(w) if sluggish(w) and not w.get('minimized') else None; got = E.tree(w['hwnd']) if view == 'useful' else E.tree(w['hwnd'], view=view); cut_ = getattr(got, 'cut', ''); (PARTLY.add if cut_ else PARTLY.discard)(w['id']); r = labelled(got, page); slow_to_tell(w, time.time() - t0); seen_controls(w, r)
+            if pic and not cut_ and len(r) < 1500 and (view == 'useful' or not any(n['role'] == 'document' for n in r)) and not seen_change(pic, look(w)): s = SLOW.pop(w['hwnd'], None); SLOW[w['hwnd']] = [pic, [dict(n) for n in r], time.time(), (w['bounds']['x'], w['bounds']['y']), s[4] if s and not seen_change(s[0], pic) else t0]; len(SLOW) > 8 and SLOW.pop(next(iter(SLOW)))
             return r
         except Fail as e:
             if e.code == 'TIMEOUT' and not page and time.time() - t0 > 3: len(MUTE) > 40 and MUTE.clear(); k = w['hwnd'], w['title']; at, n = MUTE.get(k, (0, 0)); MUTE[k] = time.time(), n + 1 if time.time() - at < 90 else 1

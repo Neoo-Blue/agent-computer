@@ -7,7 +7,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import pc_task as T, pc_react as R
 
 class Pane:
-    def __init__(s, c, title, program, kind, id): s.c, s.title, s.program, s.kind, s.id = c, title, program, kind, id; s.things = []; s.busy = False; s.keys = {}; s.lose = 0; s.later = False; s.paint = 0; s.dumb = s.alive = s.dark = False; s.size = 800, 600
+    def __init__(s, c, title, program, kind, id): s.c, s.title, s.program, s.kind, s.id = c, title, program, kind, id; s.things = []; s.busy = False; s.keys = {}; s.lose = 0; s.later = False; s.paint = 0; s.dumb = s.alive = s.dark = s.blank = False; s.size = 800, 600
     def add(s, role, name='', value=None, on=None, click=None, enabled=True, cursor=False, drawn=False, typed=None, secret=False):
         t = T.Thing(role, name, value, on, enabled, cursor, (40, 40 + 30 * len(s.things), 120, 20), None, drawn, 0, secret); t.click = click; t.typed = typed; t.pane = s; s.things.append(t); return t
     def thing(s, name): return next(t for t in s.things if t.name == name)
@@ -47,6 +47,7 @@ class Computer:
     def sight(s, w): p = s.pane(w); return p and p.paint
     def another(s, w, was, drawn=False): p = s.pane(w); return bool(p) and p.paint != was and (drawn or not p.dark)   # PAINT: which of its screens a game shows. DARK: most of the window is black, whatever stands in it
     def moves(s, w): p = s.pane(w); return bool(p) and p.alive
+    def bare(s, w): p = s.pane(w); return bool(p) and p.blank   # BLANK: a page of which nothing has come yet
     def settled(s, w): p = s.pane(w); return p is None or not p.busy
     def labours(s, w): return 0 if s.settled(w) else 99
     def settle(s, w, secs): s.pass_(secs)

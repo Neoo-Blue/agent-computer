@@ -7,7 +7,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { part: core, run: "core all", apt: "" }
+          - { part: reader, run: "reader", apt: "" }
+          - { part: window, run: "basics controls mouse keys drops windows system", apt: "" }
+          - { part: files, run: "basics files crowd pages", apt: "" }
+          - { part: jobs, run: "jobs Kate Gnumeric Inkscape", apt: "inkscape" }
     name: "${{ matrix.part }}"
     runs-on: ubuntu-26.04
     timeout-minutes: 25

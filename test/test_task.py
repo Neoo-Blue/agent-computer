@@ -127,6 +127,20 @@ c = made.Computer(); w = c.window('Endless'); w.add('button', 'More', click=lamb
 c = made.Computer(); w = c.window('Ask'); w.add('button', 'A'); c.answers['Which one?'] = 'the first'; out, m, r = job(c, lambda n, t: 'ask "Which one?"' if n == 1 else 'done "ok" => "A"', 'ask'); check('a question goes to the person, and the answer to the model', out.done and 'The person says: the first' in m.heard[1], str(m.heard[1:]))
 c = made.notes(made.Computer()); c.knows = True; out, m, r = job(c, lambda n, t: SAVE, 'Write a note about tea in notes and save it')
 check('what the job names is opened while the model still thinks, and only once', out.done and r['first'] < .3 and c.did.count(('open', 'notes')) == 1 and 'Being opened at this moment: "notes"' in m.heard[0], str((r, c.did)))
+def surfed(answer, late=0.0, words='Play the game in http://here/catch'):   # another browser stands open, with nothing in it, and the page comes up in the usual one. LATE: so long nothing of it is to be seen
+    c = made.Computer(); c.knows = True; c.window('about:blank - Globe', 'globe'); c.window('Letter', 'writer')
+    def page():
+        p = c.window('Orchard - Compass', 'compass'); p.blank = late > 0
+        def drawn(): p.blank = False; p.paint += 1; p.add('button', 'Start', click=lambda: None)
+        c.after(late, drawn)
+    c.programs['http://here/catch'] = page; out, m, r = job(c, answer, words); return c, out, m, r
+GUESS = 'wait 20 => window "Globe", no "about:blank"\nlook'
+c, out, m, r = surfed(lambda n, t: 'wait 20 => window "Globe", "Start"\ndone "ok" => "Start"'); check('what else was announced with it is waited for all the same', out.done and len(m.heard) == 1 and r['seconds'] < 4, str((out.said, r['seconds'], m.heard[1:])))
+c, out, m, r = surfed(lambda n, t: GUESS if n == 1 else 'click "Start" => ?\ndone "ok" => "Start"'); check('a page is not waited for by the name of another browser that happens to stand open', out.done and c.panes[0].title == 'Orchard - Compass' and not any(d[0] == 'front' for d in c.did) and len(m.heard) == 2 and r['seconds'] < 5, str((out.said, r['seconds'], m.heard[1:], c.did)))
+check('the model is told that it need not wait for a page', 'nor wait for it' in m.heard[0], m.heard[0])
+c, out, m, r = surfed(lambda n, t: 'look' if n == 1 else 'click "Start" => ?\ndone "ok" => "Start"', 2.5); check('what it writes is carried out when something is drawn in the page', out.done and len(m.heard) == 2 and '"Start"' in m.heard[1], str((out.said, m.heard[1:])))
+c, out, m, r = surfed(lambda n, t: 'look' if n == 1 else 'done "ok" => "Letter"' if n == 2 else 'stop "no"', 60); check('a page that never comes is not waited for without an end', r['seconds'] < 12 and len(m.heard) > 1, str((r['seconds'], m.heard[1:])))
+c, out, m, r = surfed(lambda n, t: 'open "http://here/catch" => window "Globe"\nclick "Start" => ?' if n == 1 else 'click "Start" => ?\ndone "ok" => "Start"', words='play'); check('nor is an older window of that name fetched when the model opens the page itself', out.done and ('front', 'about:blank - Globe') not in c.did and 'not there: window "Globe"' in m.heard[1] and 'In front: "Orchard - Compass"' in m.heard[1], str((out.said, m.heard[1:], c.did)))
 c = made.notes(made.Computer())
 def pushy(): p = c.window('Chat', 'chat'); p.add('field', 'Message', value='', cursor=True)
 c.after(1.75, pushy); out, m, r = job(c, lambda n, t: SAVE); chat = next(p for p in c.panes if p.title == 'Chat')

@@ -3,9 +3,10 @@ busctl --user call org.kde.KWin /KWin org.kde.KWin supportInformation | sed 's/\
 pc check; what=$1; shift
 case "$*" in *controls*) $PY /src/kpanel.py;; esac
 case $what in
+reader) printf '<title>Shop</title><h1>Fruit</h1><p>Three apples</p><button>Buy</button><a href=x>More</a><input aria-label=Name>' > /tmp/shop.html; timeout 200 $PY -u /src/reader.py /src kate kcalc 'dolphin /src' okular 'google-chrome --ozone-platform=wayland --no-first-run --no-default-browser-check /tmp/shop.html' gnumeric 2>&1 | cut -c1-420;;
 basics) for p in $*; do echo "#### $p"; timeout 240 $PY -u /src/test/basics.py $p 2>&1 | cut -c1-900; done;;
 core) timeout 600 $PY -u /src/test/task_play.py --show 2>&1 | cut -c1-420;;
 jobs) timeout 900 $PY -u /src/test/jobs.py $* 2>&1 | cut -c1-900;;
 saves) timeout 900 $PY -u /src/test/saves.py $* 2>&1 | cut -c1-900;;
 esac
-pc shot | head -1 | xargs -I{} cp {} /tmp/pics/end.png; tail -3 /tmp/kwin.txt
+bash /src/reader-state.sh 'after the exam'; pc shot | head -1 | xargs -I{} cp {} /tmp/pics/end.png; tail -3 /tmp/kwin.txt
