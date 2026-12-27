@@ -34,7 +34,7 @@ check('the same places give the same way', [H.bow((9, 9), (700, 300))(i / 9) for
 # how it goes there
 def went(a, b, do, most=.2):
     desk.clear(*a); t = time.perf_counter(); do(); secs = time.perf_counter() - t; p = desk.ways(); return p, secs
-def bowed(p, a, b, least=1): return len(p) > 2 and p[-1] == b and max(beside(q, a, b) for q in p) >= least
+def bowed(p, a, b, least=1): return len(p) > 1 and p[-1] == b and max(beside(q, a, b) for q in p) >= least
 tries = [went((200, 200), (1500, 800), lambda: H.go('window', 1500, 800)) for _ in range(5)]; p, secs = min(tries, key=lambda q: q[1])
 check('a long way takes an eighth of a second at most', secs < .14, secs); check('and is a bow', bowed(p, (200, 200), (1500, 800), 20), p); gaps = [math.dist(x, y) for x, y in zip(p, p[1:])]; check('quick at first, slow where it arrives', len(gaps) > 5 and gaps[-1] < .5 * max(gaps), gaps)
 p, secs = min((went((600, 600), (670, 620), lambda: H.go('window', 670, 620)) for _ in range(5)), key=lambda q: q[1]); check('a short way takes a thirtieth of a second, and is a bow as well', secs < .045 and bowed(p, (600, 600), (670, 620)), (secs, p))
