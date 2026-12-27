@@ -86,9 +86,9 @@ def _finish(n, full):  # what only this side knows: which shortcut stands in the
         if t and plain(t) not in plain(n['name']): n['says'] = t[:200]  # what it is there for, and how it is used
     return n
 def _useful(n): return n['role'] in INTERACTIVE or bool(set(n['available_actions']) - {'ScrollTo', 'SetFocus', 'Scroll'})
-def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=lambda n: True):
-    """All that lies below these elements, asked level by level and written down in reading order"""
-    off = S.shift(h); got = {}; under = {}; panes = set(); level = list(tops); out = Nodes(); seen = set(level); drops = set()  # DROPS: on Wayland Firefox paints an open list into its own window
+def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=lambda n: True, sight=False):
+    """All that lies below these elements, asked level by level and written down in reading order. Of a page what can be seen comes first, for a long one has far more parts than LIMIT. SIGHT: nothing else of it"""
+    off = S.shift(h); got = {}; under = {}; panes = set(); level = list(tops); out = Nodes(); seen = set(level); shows, later = {}, []; drops = set()  # DROPS: on Wayland Firefox paints an open list into its own window
     while level:
         left = end - time.monotonic()
         if left <= .02 or len(got) >= limit: out.cut = 'time' if left <= .02 else 'limit'; break
@@ -100,13 +100,16 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
         for e, (n, kids) in zip(level, r):
             if not n or n['cls'] == '28' and 'offscreen' in n['states'] and n['bounds'] in open_: continue  # a tab of Firefox behind the one that is open: it lies in the same place
             lists = isinstance(menus, list) and n['role'] in ('document', 'table', 'list', 'listbox', 'tree', 'canvas', 'textfield', 'dialog') and e not in tops  # no menu bar in there. But the open list of a page in Firefox hangs below a combobox
-            if n.pop('long', False): out.long += e,; kids = [] if lists or 'offscreen' in n['states'] else S.in_sight(e, off, min(.8, max(.1, end - time.monotonic())))  # of thousands only those that can be seen. GIMP needs a second to tell the 2127 of a list that nobody sees
+            if n['cls'] == '95' and e not in shows and not lists and hasattr(S, 'sees'): shows.update(S.sees(e) or {})
+            first = shows.get(e)
+            if n.pop('long', False): out.long += e,; kids = first if first is not None else [] if lists or 'offscreen' in n['states'] else S.in_sight(e, off, min(.8, max(.1, end - time.monotonic())))  # of thousands only those that can be seen. GIMP needs a second to tell the 2127 of a list that nobody sees
             if n['role'] == 'combobox' and hasattr(S, 'SHELL') and S.kit(h) == 'Gecko': drops.update(kids)
             if n['role'] in ('menu', 'menuitem') and e not in tops and e not in drops and (not menus or isinstance(menus, list) and not {'selected', 'expanded', 'focused'} & {*n['states']} and not any(_opened_by(n['bounds'], b) for b in menus)): kids = []
             if lists: kids = []  # what is in a closed menu nobody sees, though some say it can be seen. An open one is a window of its own
-            got[e] = n; under[e] = kids = [k for k in kids if k not in seen]; seen.update(kids); deeper += kids
+            got[e] = n; under[e] = kids = [k for k in kids if k not in seen]; seen.update(kids); first = kids if first is None else {*first}; deeper += [k for k in kids if k in first] if first is not kids else kids; later += [k for k in kids if k not in first] if first is not kids and not sight else []
             if n['cls'] == '49' and 'offscreen' not in n['states'] or e in panes and n['role'] not in ('tab', 'tablist'): panes.update(kids)
         level = deeper[:limit]
+        if not level: level, later = later[:limit], []
     bars = [e for e, n in got.items() if n['role'] == 'menubar']; hidden = [e for e in bars if 'offscreen' in got[e]['states']]  # LibreOffice tells of its menu bar twice: as GTK shows it, and as it would paint it itself, which nobody sees
     if len(hidden) < len(bars): got = {e: n for e, n in got.items() if e not in hidden}
     if hasattr(S, 'cut_off') and not menus: S.cut_off(got, under)
@@ -130,7 +133,7 @@ def _walk(tops, h, limit, end, full=False, everything=False, menus=False, keep=l
         use = _useful(n); p = up if n['role'] in ('switch', 'button', 'checkbox') and n['name'] else None
         while p is not None and (out[p]['role'], out[p]['name']) != (n['role'], n['name']): p = out[p]['up']
         if (use or everything or n['value'] or n['name'] or n['role'] == 'window') and p is None and keep(n):  # the switch in a line of that name, which is a switch itself: one thing
-            [n.pop(k, None) for k in ('ifs', 'n', 'by')]; n.update(ref_id=_ref(n.pop('own', e), h) if use or full and n['role'] == 'scrollbar' else None, depth=depth, up=up); out.append(_finish(n, full)); up, depth = len(out) - 1, depth + 1
+            [n.pop(k, None) for k in ('ifs', 'n', 'by')]; n.update(ref_id=_ref(n.pop('own', e), h) if use or n['role'] == 'document' or full and n['role'] == 'scrollbar' else None, depth=depth, up=up); out.append(_finish(n, full)); up, depth = len(out) - 1, depth + 1
         stack += [(k, depth, up) for k in reversed(under.get(e, ()))]
     return out
 TOOLS = ('button', 'switch', 'menubutton', 'radiobutton', 'checkbox'); GIVEN = {}  # a control without a name -> how the tool around it is called
@@ -259,7 +262,7 @@ def tree(hwnd, limit=4000, secs=4.0, view='useful', full=False):
         if s.kind in ('menu', 'hint'): return _menu(h, s, limit, end, full) if S.tops(h) or not _hint(s) else Nodes()  # a little explanation has no entries. Not asked in _menu: GNOME finds out by that which of the two it is
         pause = .04
         while True:
-            tops = S.tops(h, max(.1, end - time.monotonic())); o = hasattr(S, 'over') and S.over(h); r = _walk([o[0]] if o else tops, h, limit, end, full, view == 'all', keep=lambda n: n['role'] != 'group' or h != getattr(S, 'SHELL', 0))  # what such a dialog covers can neither be read nor pressed
+            tops = S.tops(h, max(.1, end - time.monotonic())); o = hasattr(S, 'over') and S.over(h); r = _walk([o[0]] if o else tops, h, limit, end, full, view == 'all', keep=lambda n: n['role'] != 'group' or h != getattr(S, 'SHELL', 0), sight=view == 'screen')  # what such a dialog covers can neither be read nor pressed
             if not _hollow(r) or time.monotonic() + pause > min(end - .3, start + 3.5): return r
             time.sleep(pause); pause *= 1.5
     r = asked(work)
@@ -390,7 +393,8 @@ def far(hwnd, secs=2.0, want=''):  # what lies in the long lists of a window tha
     try: return [{'ref_id': _ref(x, h), 'role': 'cell', 'name': n[:2048], 'value': None, 'states': ['offscreen'], 'bounds': _box((0, 0, 0, 0)), 'available_actions': ['ScrollTo'], 'aid': None, 'cls': '', 'depth': 0, 'up': None} for e in LONG.get(h, ())[:3] for x, n in asked(S.named_in, e, secs * (2 if want else 1), 6000, want)]
     except Eyes: return []
 def find(hwnd, name, secs=2.0, most=12, by='Name'):  # the controls of a window with exactly this name, upper and lower case alike
-    q = name.lower(); return [{**n, 'up': None, 'depth': 0} for n in tree(hwnd, secs=secs) if (n['ref_id'] or n['aid'] == 'RootWebArea') and (n['name' if by == 'Name' else 'aid'] or '').lower() == q][:most]
+    q = name.lower(); of = lambda t: [{**n, 'up': None, 'depth': 0} for n in t if (n['ref_id'] or n['aid'] == 'RootWebArea') and (n['name' if by == 'Name' else 'aid'] or '').lower() == q][:most]
+    t = tree(hwnd, secs=secs, view='screen'); return of(t) or (of(tree(hwnd, secs=secs)) if any(n['cls'] == '95' for n in t) else [])  # of a page what can be seen is told at once. All the rest of it only when the name is not there
 def entry(hwnd, names, secs=1.5):
     """The entry of a menu that nobody has opened: NAMES from the word in the bar down to its own. Programs here let it be pressed as it is, which takes neither the mouse nor any unfolding. None when there is no such thing, or when it is switched off: many a program looks only when the menu is opened at what can be used now"""
     import pc_hands_else as hands
@@ -443,7 +447,7 @@ def hits(ref_id, x, y, wait=.4):
     def work():
         u = S.under(x, y)
         if u and S.pid(u) != S.pid(h): return False
-        if u != h: return None  # a menu on top of it, or in the place of it
+        if u != h: return False if u and (s := S.win(u)) and s.kind != 'menu' else None  # a menu on top of it, or in the place of it: nobody can tell. Any other window of this program covers it, such as the list of earlier entries that Firefox unfolds under a field
         f = S.at(x, y, h); new = hasattr(S, 'gtk4') and S.gtk4(e); f = f or new and S.at(x, y, h, True)
         if not f: return None
         if climbs(f, e, 9) or climbs(e, f, 5): return True
