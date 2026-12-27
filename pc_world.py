@@ -326,7 +326,7 @@ class World(Asks, Views):
         """The website when the window shows a page and tells its address, else the program."""
         if w is None: return ''
         page = s.pages.get(w.id); return f'web_{s.P.site(page)}' if page else s.P.short(s.raw[w.id]) if w.id in s.raw else w.program
-    def site(s, w): page = s.pages.get(w.id) if w else ''; return page and f'https://{page}'   # the website that this window shows, '' when it is none
+    def site(s, w): page = s.pages.get(w.id) if w else ''; return page and f'https://{page}'   # the website that this window shows, '' when it is none, None as long as all of it has never been read
     def twice(s, keys):
         """Do these shortcuts do no harm when they come twice?"""
         return not s.P.SENT[0] and all(s.P.ONCE_MORE(k) for k in keys)

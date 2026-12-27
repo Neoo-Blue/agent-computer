@@ -31,6 +31,10 @@ jobs:
         timeout-minutes: 6
         shell: bash
         run: ~/.pc/py/Scripts/python.exe test/parts.py notepad_save notepad_replace notepad_append notepad_two_windows character_map system_information control_panel explorer_folder explorer_rename drawn_program covered_window web_form frozen_program
+      - name: the core in real windows, with a model that only reads out
+        timeout-minutes: 4
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe test/task_told.py
       - name: a program that is new here, mastered with a stop watch
         timeout-minutes: 3
         shell: bash
