@@ -186,8 +186,9 @@ parts_ = sorted(f_.stem for f_ in _p.Path(__file__).resolve().parent.parent.glob
 for f_, n_ in (('install.ps1', 1), ('pyproject.toml', 1)):  # build.sh and install.sh take them from pyproject.toml
     text_ = (_p.Path(__file__).resolve().parent.parent / f_).read_text('utf-8'); check(f'{f_} names every part', [p for p in parts_ if len(re.findall(rf'(?<![\w-]){p}(?!\w)', text_)) < n_], [])
 # a pc that goes to sleep in the very moment somebody knocks: nothing is done yet, so the call goes on by itself. One that had taken the work and then ended is told
-import pc_go
-check('whose words are read before the call goes out: a whole job may come on stdin too', [pc_go.reads(x.split()) for x in ('task', 'task open_word', 'do', 'do steps.txt', 'py', 'web', 'again word 1', 'draw paint size=9x9', 'draw paint a.svg', 'look', 'see word', '')], [True, False, True, False, True, True, True, True, False, False, False, False])
+import io, pc_go
+in9, sys.stdin = sys.stdin, io.StringIO()   # the empty input of Windows calls itself a terminal, and at one of those nobody is waited for
+check('whose words are read before the call goes out: a whole job may come on stdin too', [pc_go.reads(x.split()) for x in ('task', 'task open_word', 'do', 'do steps.txt', 'py', 'web', 'again word 1', 'draw paint size=9x9', 'draw paint a.svg', 'look', 'see word', '')], [True, False, True, False, True, True, True, True, False, False, False, False]); sys.stdin = in9
 class Line:
     def __init__(s, said): s.said = said
     def write(s, d): return len(d)

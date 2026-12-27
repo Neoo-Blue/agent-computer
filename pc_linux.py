@@ -648,6 +648,13 @@ def opened_by():  # (process, what it has open) of all that belong to this perso
                 try: yield int(p), os.readlink(f.path)
                 except OSError: pass
         except OSError: pass
+def works_in(p):  # the folder that a program was started in, and those of the files it has open: LibreOffice holds a document as long as it shows it
+    out = []
+    for f in (f'/proc/{p}/cwd', *(f'/proc/{p}/fd/{n}' for n in (os.listdir(f'/proc/{p}/fd') if os.access(f'/proc/{p}/fd', os.R_OK) else ()))):
+        try: to = os.readlink(f)
+        except OSError: continue
+        if to.startswith('/') and not re.match(r'/(proc|dev|sys|run|usr|etc|var|opt|snap|lib\w*|boot)(/|$)|/$', to) and '/.' not in to: out.append(to if f.endswith('cwd') else os.path.dirname(to))
+    return list(dict.fromkeys(out))
 def held_open(path):  # does somebody still write into this file?
     path = os.path.realpath(path)
     for p in filter(str.isdigit, os.listdir('/proc')):

@@ -5,7 +5,7 @@ Everything in here holds for every program: none is known by name. Where a progr
 import collections, os, re, time
 from pc_asks import Asks, COMMAND, PRESSED, UNIX
 from pc_view import Views
-from pc_task import Given, Thing, Window, Wrong, plain
+from pc_task import FILES, Given, Thing, Window, Wrong, plain
 from pc_ways import SECRET, form
 import pc_lanes as L
 
@@ -18,6 +18,20 @@ ADDRESS = re.compile(r'https?://[A-Za-z0-9._~:@%\[\]-]+(?:[/?#][^\s"\u201c\u201d
 CHAIN = re.compile(r'[!-~]{25,}')   # a path, an address: readers of pictures leave such a long chain of signs out, so that it is not seen there says nothing
 WORD = re.compile(r'[\u3040-\u9fff]{1,3}|[^\W_\u3040-\u9fff]+')   # in a script without blanks three signs are a word
 
+PATH = re.compile(r'''(?:[A-Za-z]:|~|(?<![\w:/\\]))[\\/](?![\\/])[^\s"'<>|?*;,]*''')   # a file or a folder in a sentence or a command. No address, and nothing on a server
+def usual():
+    """The folders in which everybody keeps files, as this computer calls them."""
+    home = os.path.expanduser('~'); its = []
+    if os.name == 'nt':
+        import ctypes as C, uuid
+        for n in ('B4BFCC3A-DB2C-424C-B029-7FE99A87C641', 'FDD39AD0-238F-46AF-ADB4-6C85480369C7', '374DE290-123F-4565-9164-39C4925E467B', '33E28130-4E1E-4676-835A-98395C3BC3BB', '4BD8D571-6D19-48D3-BE97-422220080E43', '18989B1D-99B5-455B-841C-AB7C74E4DDFC'):   # desktop, documents, downloads, pictures, music, videos
+            b = C.c_wchar_p()
+            if not C.windll.shell32.SHGetKnownFolderPath(uuid.UUID(n).bytes_le, 0x4000, None, C.byref(b)) and b.value: its.append(b.value); C.windll.ole32.CoTaskMemFree(b)
+    else:
+        try:
+            with open(os.path.join(os.environ.get('XDG_CONFIG_HOME') or os.path.join(home, '.config'), 'user-dirs.dirs'), errors='replace') as f: its = [os.path.expandvars(d) for d in re.findall(r'^XDG_\w+_DIR="([^"]+)"', f.read(), re.M)]
+        except OSError: pass
+    return list(dict.fromkeys([home, *(its or [os.path.join(home, n) for n in ('Desktop', 'Documents', 'Downloads', 'Pictures', 'Music', 'Movies')])]))
 class World(Asks, Views):
     put = None         # (kind, name) of what had the cursor when the last text was typed
     go = None          # the browser that the job wants, when it names one
@@ -31,6 +45,7 @@ class World(Asks, Views):
     bar = None         # [the part of the window that was clicked, or that had the keyboard when a key was pressed; the part that has had it since; does a text cursor stand there?; was it a click?]
     def __init__(s, P, job=''):
         s.P, s.E, s.H = P, P.E, P.H; s.job = job; s.runs = None, 0, False; s.raw = {}; s.pics = {}; s.load = {}; s.naps = {}; s.seen = None; s.paused = 0.0; s.on = [True]; s.touched = 0.0; s.home = None; s.said = []; s.hosts = None; s.used = set(); s.pages = {}; s.boxes = {}; s.cost = {}; s.born = {}; s.sought = {}; s.legible = set(); s.play = {}; s.due = {}; s.reel = None; s.read_ = {}; s.titled = {}; s.tip = None
+        s.epoch = time.time(); s.hints = []; s.spots = -9, []; s.nearby = {}; s.sleepy = set()   # for files that are called only by their name
         s.H.EYE[1] = max(s.H.EYE[1], 9); s.H.hear(lambda: s.on[0] or any(j.alive for j in P.GOING)); s.before = {w['id'] for w in P.windows()}; s.work = {}; s.heard = time.monotonic(); s.went_on = True; L.me().lent = s.lent
     def now(s): return time.perf_counter()
     def nap(s, secs):
@@ -341,8 +356,31 @@ class World(Asks, Views):
     def spoken(s, w, x, y): k = s.scale(w); return round((x - w.box[0]) / k), round((y - w.box[1]) / k)   # a place on the screen, as the model hears it
     def place(s, w, at): k = s.scale(w); return int(w.box[0] + (at[0] + .5) * k), int(w.box[1] + (at[1] + .5) * k)
     def file(s, path):
-        try: q = os.stat(os.path.expandvars(os.path.expanduser(path))); return q.st_mtime_ns, q.st_size
-        except (OSError, ValueError): return None
+        """When it was written and how large it is, None when it is not there. One that is named without its folder: of all with that name, wherever this job can mean it, the one that was written last since the job began. An older one proves nothing."""
+        f = os.path.expandvars(os.path.expanduser(path)); bare = not os.path.dirname(f); got = []
+        for p in s.lies(f) if bare else [f]:
+            try: q = os.stat(p)
+            except (OSError, ValueError): continue
+            if not bare or max(q.st_mtime, q.st_ctime) > s.epoch - .1: got.append((q.st_mtime_ns, q.st_size))   # a copy keeps the date of what it was made from
+        return max(got, default=None)
+    def lies(s, name):
+        """Where a file of this name may lie: in the folders that the job names, that were opened or typed, where the program in front has its files open, and where everybody keeps theirs."""
+        if time.perf_counter() - s.spots[0] > 1:
+            for t in (s.job, *s.hints[-60:]):
+                for p in [*FILES.findall(t), *re.findall(r'"([^"\n]*[\\/][^"\n]*)"', t), t.strip(), *PATH.findall(t)]:
+                    p = os.path.expandvars(os.path.expanduser(p))
+                    if PATH.match(p): s.nearby.update(dict.fromkeys((p, os.path.dirname(p))))   # what begins with two strokes is an address, or lies on a server
+            r = s.raw.get(s.home); at = getattr(getattr(s.H, 'S', None), 'works_in', None)
+            if r and at: s.nearby.update(dict.fromkeys(d for p in s.family(r['pid']) for d in at(p)))
+            its = [d for d in s.nearby if os.path.isdir(d)]
+            for d in usual():
+                if d in s.sleepy: continue
+                t = time.perf_counter()
+                try: its += [d, *[e.path for e in os.scandir(d) if e.is_dir() and not e.name.startswith('.')][:80]]
+                except OSError: pass
+                if time.perf_counter() - t > .3: s.sleepy.add(d)   # it lies on another computer, or on a disk that sleeps
+            s.spots = time.perf_counter(), list(dict.fromkeys(its))
+        return [os.path.join(d, name) for d in s.spots[1]]
 
     # the beginning of a job, and what it is kept under
     def start(s, windows):
@@ -505,7 +543,7 @@ class World(Asks, Views):
             lost += q == p; p = q
     @failed
     def fill(s, x, text):
-        r = s.raw[s.home]; s.bar = None; s.filled = [x, text, False]   # the keyboard goes to another field, and that is meant
+        r = s.raw[s.home]; s.bar = None; s.filled = [x, text, False]; s.hints.append(text)   # the keyboard goes to another field, and that is meant
         if x.secret or x.role == 'text' and SECRET.search(x.name): s.things(s.home_()); s.may_sign_in(s.home_())   # what lies beside a word is not known before it is clicked. And the address is asked for anew: since the window was read last a click may have led to another website
         if x.role != 'place' and s.P.a_terminal(r): s.typed_ += text   # what is filled in there is a command as well (sure). At a place it is typed, and counted there
         if x.role == 'text': return s.beside(x, text)
@@ -548,7 +586,7 @@ class World(Asks, Views):
     @failed
     def type(s, keys):
         """Texts and keys in turn, as one goes. Signs are sent as signs, so that no input method makes something else of them; a long text goes in at once."""
-        r = s.raw[s.home]; h = r['hwnd']; s.back(r); s.loaded(); other = next((i for i in s.order if i != s.home and s.raw[i]['pid'] == r['pid']), None) if time.perf_counter() - s.born.get(s.home, 0) < 3 else None; s.side = other and (other, s.glimpse(s.window(s.raw[other])))
+        s.hints += [t for k, t in keys if k == 'text']; r = s.raw[s.home]; h = r['hwnd']; s.back(r); s.loaded(); other = next((i for i in s.order if i != s.home and s.raw[i]['pid'] == r['pid']), None) if time.perf_counter() - s.born.get(s.home, 0) < 3 else None; s.side = other and (other, s.glimpse(s.window(s.raw[other])))
         if keys[0][0] == 'text' and s.still_in():
             end = time.perf_counter() + 1.5
             while (stays := s.still_in()) and time.perf_counter() < end: s.nap(.05)
@@ -623,7 +661,7 @@ class World(Asks, Views):
         s.H.go(h, *at[0]); s.H.drag(h, at, steps=max(2, 40 // len(at)))
     @failed
     def open(s, what):
-        there = lambda f: os.path.exists(os.path.expandvars(os.path.expanduser(f))); m = None if there(what) else re.fullmatch(r"""([^/\\:"']+?)\s+(["']?)((?:~/|/(?=[^\s/]+/)|[A-Za-z]:[\\/]).+?)\2""" if os.name == 'nt' else r"""([^/\\:"']+?)\s+(["']?)((?:~?/|[A-Za-z]:[\\/]).+?)\2""", what); a = [m[1], m[3]] if m else [what]   # "painter /home/me/cat.png": a program and its file in one. On Windows /c alone is a switch
+        s.hints.append(what); there = lambda f: os.path.exists(os.path.expandvars(os.path.expanduser(f))); m = None if there(what) else re.fullmatch(r"""([^/\\:"']+?)\s+(["']?)((?:~/|/(?=[^\s/]+/)|[A-Za-z]:[\\/]).+?)\2""" if os.name == 'nt' else r"""([^/\\:"']+?)\s+(["']?)((?:~?/|[A-Za-z]:[\\/]).+?)\2""", what); a = [m[1], m[3]] if m else [what]   # "painter /home/me/cat.png": a program and its file in one. On Windows /c alone is a switch
         if re.match(r'~?/|[A-Za-z]:[\\/]', what) and not there(what): raise Wrong(f'there is no file or folder {what}')   # else it was looked for among the programs
         if os.path.isfile(f := os.path.expandvars(os.path.expanduser(a[-1]))) or f.endswith('.app') and os.path.isdir(f): s.may_run(a[-1])
         if m and re.fullmatch(r'[\w-]+(\.exe)?', a[0]) and (COMMAND.search(a[0]) or UNIX.search(a[0])) or re.fullmatch(r'(shutdown|reboot|poweroff|halt)(\.exe)?(\s+[-/].*)?', what, re.I): s.may_command(None, ' '.join(a))   # rm /home/me/cat.png is a program and its file as well
