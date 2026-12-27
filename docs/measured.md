@@ -1,6 +1,6 @@
 # How it was measured, and how far it is tested
 
-All times come from **one laptop** with an Intel Core i7, 14 GB of memory and English Windows 11. Only those for administrator programs come from GitHub's servers, and those for [Linux and Mac](#linux-and-mac) and for [how soon a fresh agent begins](#how-soon-a-fresh-agent-begins) from the computers named there. The times in the tables are of 24 December 2026, those of the [two models](#does-a-smaller-model-make-it-quicker) of the day after. Back to the [front page](../README.md).
+Most times come from **one laptop** with an Intel Core i7, 14 GB of memory and English Windows 11. Those for administrator programs come from GitHub's servers, those for [Linux and Mac](#linux-and-mac) and for [how soon a fresh agent begins](#how-soon-a-fresh-agent-begins) from the computers named there, and a part of the tests was repeated [on a stronger computer](#on-a-stronger-computer). The times in the tables are of 24 December 2026, those of the [two models](#does-a-smaller-model-make-it-quicker) of the day after. Back to the [front page](../README.md).
 
 A lot else was running on that laptop, and it was often short of memory. The same job can take two to three times as long there from one day to the next. A time is a single run, not an average, unless something else is said.
 
@@ -15,6 +15,7 @@ A lot else was running on that laptop, and it was often short of memory. The sam
 - [A website it has never seen](#a-website-it-has-never-seen)
 - [A game it has never played](#a-game-it-has-never-played)
 - [Whole jobs and single skills](#whole-jobs-and-single-skills)
+- [On a stronger computer](#on-a-stronger-computer)
 - [How long a step takes](#how-long-a-step-takes)
 - [Programs that run as administrator](#programs-that-run-as-administrator)
 - [Linux and Mac](#linux-and-mac)
@@ -258,6 +259,22 @@ The checking of the results is not in these times. The steps were known beforeha
 **Aiming** has a [shooting range](../test/range.py) of its own: twelve things that stand, walk or run, and twenty circles to click. [test/parts.py](../test/parts.py) goes through 31 single skills in real programs. In the last full run 29 were right. The other two were right when they were done again, one of them after it had been mended.
 
 **A made-up computer** ([test/test_steps.py](../test/test_steps.py)): more than 340 checks of what is really pressed, typed, closed and repeated, without opening a window. Every mistake that is found gets a line there, so that it does not come back.
+
+## On a stronger computer
+
+On 27 December 2026 a part of these tests was repeated on a desktop computer: an Intel Core i7 with 24 threads, 64 GB of memory, a screen of 3440 x 1440, English Windows 11. Somebody's own work lay open on it, so whatever starts Office or the usual browser was left out there.
+
+| Program | Known after, laptop | Known after, desktop | Commands, laptop | Commands, desktop | Whole job, laptop | Whole job, desktop |
+|---|---:|---:|---:|---:|---:|---:|
+| IDLE | 7.1 s | 3.5 s | 53 | 53 | 6.7 s | 4.5 s |
+| PowerShell ISE | 9.5 s | 5.5 s | 92 | 97 | 6.9 s | 5.8 s |
+| Character Map | 2.2 s | 3.0 s | 16 | 16 | 2.6 s | 1.9 s |
+| PrusaSlicer | 9.4 s | 6.1 s | 85 | 85 | 12.7 s | 10.9 s |
+| VLC | 3.6 s | 3.1 s | 75 | 76 | 7.8 s | 8.4 s |
+| Git GUI | 6.8 s | 2.7 s | 8 | 10 | 9.1 s | 14.1 s |
+
+- **All six jobs came out right.** So did 9 of 9 whole jobs of [test/bench.py](../test/bench.py) in 50 s, 19 of 19 single skills of [test/parts.py](../test/parts.py) in 46 s, and 6 of 6 everyday things in 16 s.
+- **Four times the threads do not make it four times as quick.** Most of a job is the time that programs need to open a window or to write a file. The job in Git GUI even took longer there. Nobody has found out why yet.
 
 ## How long a step takes
 
