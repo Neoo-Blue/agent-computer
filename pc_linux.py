@@ -710,7 +710,7 @@ def last_words(p):  # without the complaints that many make all the time
 def held_up(p):  # why a program that was started here shows nothing. 'password': it wants the rights of an administrator, and the desktop asks the person for the password. (how it ended, its last words) when nothing of it runs any more. None: nothing is wrong yet
     its = [s for n in os.listdir('/proc') if n.isdigit() and (s := stat(n)) and s[4] == str(p).encode() and s[1] not in (b'Z', b'X')]; q = SAID.get(p, ('', None))[1]
     if any(s[0] in ('pkexec', 'gksu', 'gksudo', 'kdesu', 'kdesudo', 'lxqt-sudo') for s in its): return 'password'
-    return None if its or not q or q.poll() is None else (q.poll(), last_words(p))
+    return None if its or not q or not q.poll() and (q.returncode is None or q.args[1:2] == ['open']) else (q.returncode, last_words(p))  # what only hands a file over has done its work when it ends
 def free_rights(): return os.getuid() == 0 or bool(shutil_which('sudo')) and subprocess.run(['sudo', '-n', 'true'], stdin=subprocess.DEVNULL, capture_output=True).returncode == 0  # may this person do what an administrator does without being asked for the password?
 def as_root(a):  # the same, with the rights of an administrator. What it needs to show itself here and to tell of its controls goes along
     if os.getuid() == 0: return a
@@ -730,7 +730,9 @@ def start(what, args=(), root=False):  # a program, an entry of the menu, a file
         if e[3]: return run([next((t for t in ('x-terminal-emulator', 'xfce4-terminal', 'gnome-terminal', 'konsole', 'xterm') if shutil_which(t)), 'xterm'), '-e', f, *own, *args])
         return run_([f, *own, *args], e[2])
     if os.path.isfile(what) and os.access(what, os.X_OK) and not re.search(r'\.\w{2,5}$', os.path.basename(what)) or shutil_which(what) and '/' not in what: return run_([what, *args])
-    p = run(['xdg-open', what]); return 0 if p else 0  # another program takes it over: which one, its window will tell
+    gio = os.path.isfile(what) and 'kde' not in os.environ.get('XDG_CURRENT_DESKTOP', '').lower() and shutil_which('gio')
+    if gio: return run([gio, 'open', os.path.abspath(what)])  # on Xfce xdg-open leaves before the program it calls has come up, and then the bus drops its message: 10 of 40 texts for gedit were never shown, and none of 70 with gio
+    run(['xdg-open', what]); return 0  # another program takes it over: which one, its window will tell
 def paths(): return os.pathsep.join(dict.fromkeys([*(os.environ.get('PATH') or '/usr/bin:/bin').split(os.pathsep), '/usr/local/bin', '/usr/games', '/usr/local/games', '/usr/sbin', '/sbin', '/snap/bin', '/var/lib/flatpak/exports/bin', os.path.expanduser('~/.local/bin')]))  # where programs lie: a service, or a shell over the net, is not told of all of it
 def shutil_which(n): return shutil.which(n, path=paths())
 def volume(to=None, mute=None):
@@ -1033,6 +1035,10 @@ def heirs(e, kids, role=''):
     return kids
 def vast(e, secs=1.0): n = ask([get(e, ACC, 'ChildCount')], secs)[0]; return bool(n) and not 0 <= n[0] <= 40000  # a spreadsheet. Asked for all that is in it, LibreOffice makes an object for each of its billions of cells, until the computer has no memory left
 def all_in(e, secs=1.0): return [] if vast(e, secs) else heirs(e, [tuple(x) for x in (ask([(*e, ACC, 'GetChildren', '', ())], secs)[0] or [[]])[0] if x[1] != NONE])  # also of a long one, of which look() shows only what is in sight
+def unfolded_in(h):  # [(element, its box)] of what Firefox and Thunderbird have unfolded over their page. On Wayland these are parts of the window, and no desktop tells of them
+    if kit(h) != 'Gecko': return []
+    kids = [k for e in tops(h) for k in all_in(e)]; r = ask([q for k in kids for q in ((*k, ACC, 'GetState', '', ()), lies(k), (*k, ACC, 'GetAttributes', '', ()))]); dx, dy = shift(h)
+    return [(k, (b[0][0] + dx, b[0][1] + dy, *b[0][2:])) for k, st, b, a in zip(kids, r[::3], r[1::3], r[2::3]) if st and b and a and bits(st[0]) >> SHOWING & 1 and a[0].get('tag') in ('panel', 'menupopup')]
 def inner(h):  # the dialogs that a program has drawn into its own window instead of opening one for them
     own = [k for t in tops(h) for k in all_in(t)]; return [k for k, r in zip(own, ask([(*k, ACC, 'GetRole', '', ()) for k in own])) if r and ROLE.get(r[0]) == 'dialog']
 def named_in(e, secs=1.5, most=6000, want=''):  # [(element, its name)]: all that lies in a long list, seen or not. Of a spreadsheet only the cell WANT, as B60
