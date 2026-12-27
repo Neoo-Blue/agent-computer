@@ -28,9 +28,16 @@ world(P=N(Fail=Fail, hides=None), H=H, E=N(Eyes=Fail, focused=lambda *a: None)).
 
 # 9. Words and pictures that a program tells cannot be clicked at all, and a file is pulled by the empty part of its row
 did.clear()
-H = N(front=lambda h: h, click=lambda h, x, y, *a: did.append((x, y)), carry=lambda h, a, g, b: did.append((a, b))); w = world(P=N(Fail=Fail, in_reach=lambda r, n, p: p, own_press=lambda *a: did.append('own_press')), H=H, E=N(Eyes=Fail, PRESSED=['']))
+H = N(front=lambda h: h, click=lambda h, x, y, *a: did.append((x, y)), carry=lambda h, a, g, b, sure=None: did.append((a, b))); w = world(P=N(Fail=Fail, ROWS=('option',), itself=lambda r, n: n, in_reach=lambda r, n, p: p, own_press=lambda *a: did.append('own_press')), H=H, E=N(Eyes=Fail, PRESSED=['']))
 w.click(T.Thing('text', 'Read more', box=(50, 50, 90, 20), ref=dict(role='statictext', name='Read more', ref_id=None)), 'click'); check('words that a program tells without a reference are clicked with the mouse', did == [(95, 60)], str(did))
 row = lambda y: T.Thing('item', 'a.jpg', box=(100, y, 640, 22), ref=dict(role='option', name='a.jpg', ref_id='u1')); w.drag([row(100), row(122)]); check('a row is taken where its name stands', did[1:] == [((137, 111), (137, 133))], str(did))
+if sys.platform != 'win32':   # there the list of files is another one
+    lies = {'a.jpg': 300, 'box': 344}; thing = lambda n, y: T.Thing('item', n, box=(100, y, 640, 22), ref=dict(role='option', name=n, ref_id=n, bounds=dict(x=100, y=y, width=640, height=22))); now = lambda n: {**n, 'bounds': {**n['bounds'], 'y': lies[n['name']]}}
+    def carry(h, a, g, b, sure=None):
+        if len(did) < 1: lies.update({k: v - 22 for k, v in lies.items()}); did.append(sure()); raise type('Moved', (Fail,), {'code': 'MOVED'})('something else lies there')   # the list moves up while the hand is on its way
+        did.append((sure(), a, b))
+    did.clear(); w = world(P=N(Fail=Fail, ROWS=('option',), itself=lambda r, n: now(n), lies_still=lambda n: now(n) == n, in_reach=lambda r, n, p: p), H=N(front=lambda h: h, carry=carry), E=N(Eyes=Fail, PRESSED=['']), nap=lambda s: None); w.drag([thing('a.jpg', 322), thing('box', 366)])
+    check('a list that has moved since it was read, and once more while the hand is on its way: what was meant is taken where it lies by then, and put down where the other one lies by then', did == [False, (True, (137, 289), (137, 333))], str(did))
 
 # 10. The question to the person: a yes to an entry of a menu is lost every time, and it is asked for every new line of a letter and for a tick that is taken away
 did.clear()
