@@ -69,11 +69,11 @@ def begun(people, hands=None):
     """A hall in which the view has been measured already. PEOPLE as from now: [(how far to the right of where it looks, how much that changes in a second, height)]"""
     hall = Hall(.0015, .045, [], hands); s = Seer(hall, Net(hall)); s.measured(s.sight(WIN)); time.sleep(.1); t = time.perf_counter() - hall.t0; hall.people = [(hall.aims() + a - v * t, v, h) for a, v, h in people]; return hall, s
 def seen():
-    hall, s = begun([(.2, .25, 120)]); wrong = []; quick = []
+    hall, s = begun([(.2, .25, 120)]); wrong = []; quick = []; shown = []
     def step(w, at):
-        goal = hall.when(0, at) + .4 * math.sin(at * 2.4); w['turn'](math.degrees(max(-.05, min(.05, goal - hall.aims())))); q = w['people'](); true = hall.spot(0, at)
+        shown.append(at); goal = hall.when(0, at) + .4 * math.sin(at * 2.4); w['turn'](math.degrees(max(-.05, min(.05, goal - hall.aims())))); q = w['people'](); true = hall.spot(0, at)
         if q and true: wrong.append(abs(q[0].x - true[0])); quick.append(q[0].vx)
-    play(s, step, 3); wrong = wrong[20:]; yield told(f'people() tells where somebody is in this very picture, while the view turns ({np.median(wrong) if wrong else 999:.1f} points off)', len(wrong) > 90 and np.median(wrong) < 5 and np.percentile(wrong, 90) < 14, (len(wrong), wrong[-5:]))
+    play(s, step, 3); wrong = wrong[20:]; yield told(f'people() tells where somebody is in this very picture, while the view turns ({np.median(wrong) if wrong else 999:.1f} points off)', len(wrong) > max(40, .7 * (len(shown) - 20)) and np.median(wrong) < 5 and np.percentile(wrong, 90) < 14, (len(wrong), len(shown), wrong[-5:]))   # in most of the pictures that there were: a slow computer has fewer of them in three seconds
     yield told('as a thing like those of blobs, with its size', s.people_ and all(hasattr(s.people_[0], n) for n in ('x', 'y', 'w', 'h', 'top', 'vx')) and abs(s.people_[0].h - 120) < 20, s.people_)
 fairly(seen)
 def followed():
