@@ -156,7 +156,7 @@ for busy9 in (False, True):
 
 # A large document needs a second to look for one name, and was asked anew all the time: nothing else could be done meanwhile, not even look at the picture in which it stood long ago
 for slow9 in (.15, .001):
-    asked9 = []; w = world(P=N(Fail=Fail), E=N(popups=lambda pid: [], hints=lambda pid: [], find=lambda h, n, secs: (asked9.append(n), time.sleep(slow9), [])[2], Eyes=Fail)); w.quick(page, 'Saved'); w.quick(page, 'Saved'); w.quick(page, 'Title'); one9 = len(asked9); time.sleep(5 * slow9); w.quick(page, 'Saved')
+    asked9 = []; w = world(P=N(Fail=Fail), E=N(popups=lambda pid: [], hints=lambda pid: [], find=lambda h, n, secs: (asked9.append(n), time.sleep(slow9), [])[2], Eyes=Fail)); t9 = time.perf_counter(); w.quick(page, 'Saved'); t9 = time.perf_counter() - t9; w.quick(page, 'Saved'); w.quick(page, 'Title'); one9 = len(asked9); time.sleep(5 * t9); w.quick(page, 'Saved')   # what it really took: a busy computer sleeps longer than it was told
     slow9 > .1 or check('a window that answers at once is no slow one', w.cost.get('w-1', 0) < .3, w.cost)
     check(f'a name that takes {slow9} s to look for is {"not asked for again at once" if slow9 > .1 else "asked for each time"}, another one is, and later it is again', (one9, len(asked9)) == ((2, 3) if slow9 > .1 else (3, 4)), (one9, len(asked9)))
 
@@ -257,6 +257,16 @@ for nap7 in (.012, .04):   # also where the pictures come slowly it is up in one
     while time.perf_counter() < end7: w.frame(page, None); w.words(page, eyes7, print)['press']('up'); up7 += not H.DOWN; time.sleep(nap7)
     check(f'a key that a small program presses in every picture goes up in between, and is pressed again: a picture every {nap7} s', len(down7) >= 3 and up7 >= len(down7) - 1, f'{len(down7)} times down in .6 s, in {up7} pictures up')
 said7 = []; k7 = w.words(page, N(blobs=None, moving=None, at=None), said7.append); H.DOWN.clear(); k7['hold']('up'); k7['hold']('alt'); k7['press']('alt'); check('a key that would leave the window is left out and told once, and the program goes on', list(H.DOWN) == ['up'] and len(said7) == 1 and said7[0].startswith('alt was left out'), (H.DOWN, said7))
+
+# Left and then right, tried one after the other, bring a figure back to where it was, and in between something red falls by itself: what looks before and after finds nothing that has changed
+def tried7(obeys):
+    import pc_live as V; w = world(reel=V.Film(), scale=lambda w: 1); at, x, y = time.perf_counter() - 4, 300, 0
+    for k, secs in ((None, .5), ('left', .3), (None, .3), ('right', .3), (None, .3), ('a', .3), (None, .2)):
+        if k: w.tries += ((k, at, at + secs),)
+        for _ in range(round(secs * 20)): x += {'left': -10, 'right': 10}.get(k, 0) * obeys; y = (y + 8) % 300; q = np.full((400, 600, 3), 30, np.uint8); q[340:370, x - 30:x + 30] = 240, 200, 20; q[y:y + 20, 100:120] = 220, 40, 40; w.reel.saw(q, at); at += .05
+    return [w.obeys(N(box=(0, 0, 600, 400))) for _ in range(2)]
+said7 = tried7(1); check('what goes where the keys point is told with its place, and once', re.fullmatch(r'What goes where the keys point: \(2\d\d, \d+, \d+\), \d+ x \d+, now at (29|30)\d,35\d\. left: [56]\d to the left, right: [56]\d to the right\. It did not move with: a\.', said7[0]) and said7[1] == '', said7)
+check('.. and nothing is told when nothing does, whatever moves by itself', tried7(0) == ['', ''], tried7(0))
 
 # A field for a password that tells no name, with the word beside it: what goes in there by that word was typed on any website, and nobody was asked
 for name8, field8 in (('a field of that name', T.Thing('field', 'Password', '', secret=True, ref=dict(role='textfield', name='Password', ref_id='u1'))), ('the word beside a field without a name', T.Thing('text', 'Password:', box=(100, 40, 60, 20)))):

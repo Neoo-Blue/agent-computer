@@ -217,7 +217,7 @@ def carry(h, a, g, b, which='left', hold=(), secs=.3, along=None):  # takes some
         for i in range(1, n + 1): t = i / n; e = t * t * (3 - 2 * t); send(move(round(a[0] + dx + (b[0] - a[0] - dx) * e), round(a[1] + dy + (b[1] - a[1] - dy) * e))); time.sleep(.012)
         if not MAC: keys_()
         i = calm = 0; t0 = time.monotonic()
-        while (i < 2 if MAC else time.monotonic() < t0 + .27) or along and calm < 3 and time.monotonic() < t0 + (.3 if MAC else 2.5):  # a Mac and GNOME's Files open the folder over which something is held for half a second, and a Mac then stays in it: so the clock counts here, also on a busy computer
+        while (i < 2 if MAC else time.monotonic() < t0 + .27) or along and calm < 3 and time.monotonic() < t0 + (.12 if MAC else 2.5):  # a Mac and GNOME's Files open the folder over which something is held for half a second, and a Mac then stays in it: so the clock counts here, also on a busy computer
             if (q := along and along()) and q != b: b = q; calm = 0  # a list slides on by itself while something is held near its edge: after it, as a hand would go
             else: calm += 1
             send(move(b[0] + (i % 2) * 2, b[1])); time.sleep(.03); i += 1
