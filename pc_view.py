@@ -68,7 +68,8 @@ class Watch(threading.Thread):
             s.looks.append((at, z, net.look(raw, b, h, s.focus)))
 
 class Crowd:
-    """Who is there, by the direction in which they are, in points of the mouse. That stays the same however the view turns meanwhile. Whoever keeps their place in the picture while the view turns quickly is nobody: that is oneself, the own hands."""
+    """Who is there, by the direction in which they are, in points of the mouse. That stays the same however the view turns meanwhile. Whoever keeps their place in the picture while the view turns quickly is nobody: that is oneself, the own hands.
+    A look takes 40 ms on one computer and 400 on another: who was there in the last look is there until another one says that they are not."""
     def __init__(s, view): s.v = view; s.k = view.k; s.all = []; s.mine = []; s.was = None
     def way(s, x, y, z):
         if not s.k: return x, y
@@ -78,9 +79,10 @@ class Crowd:
         f = s.v.far * s.v.wide; a = [(q - z[i]) / (s.k[i] or s.k[0]) / f for i, q in ((0, X), (1, Y))]; return (s.v.box[2] / 2 + f * math.tan(a[0]), s.v.box[3] / 2 + f * math.tan(a[1])) if max(map(abs, a)) < 1.2 else None
     def saw(s, at, z, found):
         near = lambda a, b: math.hypot((a[0] - b[0]) / (s.k[0] if s.k else 1), (a[1] - b[1]) / ((s.k[1] or s.k[0]) if s.k else 1)); now = [q[1:] for q in found]; went = near(z, s.was[1]) if s.was and s.k else 0
-        if s.k and s.was and 0 < at - s.was[0] < .6 and went / (at - s.was[0]) > 1.5 * s.v.far * s.v.wide:
-            for b in now:
-                if went > max(.5 * b[2], 14) and any(over(b, o) > .45 for o in s.was[2]): s.mine = [m for m in s.mine if over(m[0], b) < .45] + [(b, at)]
+        gap = at - s.was[0] if s.was else 0
+        if s.k and 0 < gap < 1.5 and went > s.v.far * s.v.wide * max(1.5 * gap, .12):
+            for b in now:   # by far less than the view has turned: somebody whom one follows also goes a part of the way with it
+                if went > 1.2 * b[2] and any(over(b, o) > .45 and math.hypot(b[0] + b[2] / 2 - o[0] - o[2] / 2, b[1] + b[3] / 2 - o[1] - o[3] / 2) < .25 * went for o in s.was[2]): s.mine = [m for m in s.mine if over(m[0], b) < .45] + [(b, at)]
         s.was = at, z, now; free = list(s.all)
         for sure, l, t, w, h in found:
             if w > h or any(at - m[1] < 20 and over((l, t, w, h), m[0]) > .45 for m in s.mine): continue   # who lies on the floor, and oneself
@@ -88,11 +90,11 @@ class Crowd:
             if q and near((X, Y), s.then(q, at)) < 24 + 1.2 * w: free.remove(q); q['w'], q['h'] = (q['w'] + w) / 2, (q['h'] + h) / 2; q['n'] += 1; q['sure'] = max(sure, .9 * q['sure'])
             else: q = dict(w=w, h=h, n=1, sure=sure, path=collections.deque(maxlen=8), v=(0.0, 0.0)); s.all.append(q)
             q['path'].append((at, X, Y)); q['v'] = s.speed(q['path'])
-        s.all = [q for q in s.all if at - q['path'][-1][0] < .6]
-    def then(s, q, at): t, X, Y = q['path'][-1]; dt = min(max(at - t, 0), .3); return X + q['v'][0] * dt, Y + q['v'][1] * dt
+        s.all = [q for q in s.all if at - q['path'][-1][0] < max(.6, 2.2 * gap)]
+    def then(s, q, at): t, X, Y = q['path'][-1]; dt = min(max(at - t, 0), 1); return X + q['v'][0] * dt, Y + q['v'][1] * dt
     def speed(s, path):
-        """By where they were in the last third of a second. What only trembles goes nowhere."""
-        p = [q for q in path if path[-1][0] - q[0] < .35]; n = len(p)
+        """By where they were in the last third of a second, or in the last three looks when a look takes long. What only trembles goes nowhere."""
+        p = [q for i, q in enumerate(path) if (ago := path[-1][0] - q[0]) < .35 or ago < 1.5 and i >= len(path) - 3]; n = len(p)
         if n < 3 or p[-1][0] - p[0][0] < .08: return 0.0, 0.0
         m = sum(q[0] for q in p) / n; d = sum((q[0] - m) ** 2 for q in p); out = []
         for i in (1, 2): c = sum(q[i] for q in p) / n; a = sum((q[0] - m) * (q[i] - c) for q in p) / d; e = sum((q[i] - c - a * (q[0] - m)) ** 2 for q in p) / max(n - 2, 1) / d; out.append(a * max(0.0, 1 - 3 * e / (a * a + 1e-9)))
@@ -101,7 +103,7 @@ class Crowd:
         """Where they are in the picture of this moment: [Spot] in points of the view, the nearest first."""
         out = []
         for q in s.all:
-            if at - q['path'][-1][0] > .35 or q['n'] < 2 and q['sure'] < .45: continue   # one that is hardly to be told has to be seen twice
+            if at - q['path'][-1][0] > (.35 if q['path'][-1][0] < s.was[0] else 2) or q['n'] < 2 and q['sure'] < .45: continue   # one that is hardly to be told has to be seen twice
             p = s.place(*s.then(q, at), z)
             if p and -q['w'] < p[0] < s.v.box[2] + q['w'] and -q['h'] < p[1] < s.v.box[3] + q['h']: o = Spot(*p, q['w'], q['h'], round(100 * q['sure']), at); o.vx, o.vy = (q['v'][i] / ((s.k[i] or s.k[0]) if s.k else 1) for i in (0, 1)); out.append(o)
         return sorted(out, key=lambda o: -o.h)

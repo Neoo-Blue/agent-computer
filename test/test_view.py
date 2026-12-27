@@ -65,6 +65,23 @@ def step(w, at):
 play(s, step, 2.5); late = [abs(hall.when(0, t) - hall.yaw(t)) * 300 for t in off[-60:]]; check(f'somebody who walks is followed, and stays in the middle ({np.median(late) if late else 999:.0f} points off, 44 wide)', len(late) == 60 and np.median(late) < 14 and max(late) < 40, late[-5:])
 check('and is not taken for the own hands, although he keeps his place in the picture', sum(1 for n in there[-80:] if n) > 75, sum(1 for n in there[-80:] if n))
 
+# the same by a clock of its own, whatever this computer does meanwhile: somebody walks past, and one look of the net takes so long
+EYE = types.SimpleNamespace(k=(2.0, 2.0), far=.375, wide=800, box=(0, 0, 800, 450))
+def passes(look, speed=.45, hold=()):
+    """[how far off he was told to be, None when nobody was] for every picture from the fifth look on. HOLD: these looks take so long"""
+    c = S.Crowd(EYE); where = lambda t: 400 + 300 * math.tan(-.55 + speed * t); out = []; due = None; n = 0; t = 0.0
+    while -.55 + speed * t < .55:
+        if due and t >= due[1]: c.saw(due[0], (0, 0), [(.8, where(due[0]) - 22, 170, 44, 110)]); due = None; n += 1
+        if due is None: due = t, t + (hold[1] if hold and n % hold[0] == hold[0] - 1 else look)
+        q = c.now(t, (0, 0)); n > 4 and out.append(abs(q[0].x - where(t)) if q else None); t += .02
+    return out, c
+for look in (.04, .12, .25, .4):
+    out, c = passes(look); there = [q for q in out if q is not None]; check(f'a net that takes {1000 * look:.0f} ms for a look: he is there all the time, and where he is', len(there) == len(out) > 5 and np.median(there) < 8, (len(there), len(out), np.median(there or [999])))
+out, c = passes(.04, hold=(12, .7)); there = [q for q in out if q is not None]; check('a look that is held up now and then: he does not vanish', len(there) == len(out), (len(there), len(out)))
+c = S.Crowd(EYE); [c.saw(.05 * i, (0, 0), [(.8, 300, 170, 44, 110)]) for i in range(6)]; gone = [bool(c.now(.25 + .05 * i, (0, 0))) for i in range(1, 30) if c.saw(.25 + .05 * i, (0, 0), []) or 1]; check('and he who has gone is gone in less than half a second', gone[0] and not any(gone[9:]), gone)
+def turned(points, shift, secs=.04): c = S.Crowd(EYE); c.saw(1.0, (0, 0), [(.8, 379, 171, 44, 110)]); c.saw(1.0 + secs, (2.0 * points, 0), [(.8, 379 - shift, 170, 44, 110)]); return len(c.mine)
+check('who is followed is not the own hand: the view has turned 24 points, and he has gone 16 of them to the side', not turned(24, 16)); check('nor when it has turned far, and he has run along for a part of it', not turned(120, 50)); check('the hand is: the view has turned far, and it has hardly moved', turned(120, 6) == 1 and turned(200, 12, .2) == 1)
+
 # whoever stays at his place in the picture while the view turns is oneself: the own hands
 hall, s = begun([(.1, 0, 120)], (520, 260, 60, 90)); mine = []; his = []; last = [0]
 def step(w, at):
