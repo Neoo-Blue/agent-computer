@@ -1325,7 +1325,7 @@ def all_text(e, most=200000, secs=3):  # with what lies in it, as a browser woul
     while level and len(said) < 50000 and (left := end - time.monotonic()) > 0:
         try:
             r = ask([q for k in level for q in ((*k, ACC, 'GetRole', '', ()), (*k, TEXT, 'GetText', 'ii', (0, -1)), get(k, ACC, 'ChildCount'), (*k, ACC, 'GetAttributes', '', ()))], left)
-            for k, a, b, c in zip(level, r[::4], r[1::4], r[3::4]): a = a and a[0]; said[k] = a, b[0] if b and a != 40 else '', dict(c[0] if c else ()).get('display') or ('inline' if a in IN_LINE else 'table-cell' if a in CELLS else '')  # a browser says itself how it has laid out each part
+            for k, a, b, c in zip(level, r[::4], r[1::4], r[3::4]): a, c = a and a[0], dict(c[0] if c else ()); said[k] = 0 if a == 116 and 'tag' in c else a, b[0] if b and a != 40 else '', c.get('display') or ('inline' if a in IN_LINE else 'table-cell' if a in CELLS else '')  # a browser says itself how it has laid out each part. Chrome calls <code> plain words too, and they have no tag
             level = [k for k, n in zip(level, r[2::4]) if n and 0 < n[0] <= 5000 and said[k][0] not in (11, 40) and (not said[k][1] or '\ufffc' in said[k][1])]; r = ask([(*k, ACC, 'GetChildren', '', ()) for k in level], left)
         except TimeoutError:
             if not said: raise

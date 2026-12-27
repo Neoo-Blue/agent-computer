@@ -35,9 +35,16 @@ check('mouse, keys, a sign that lies on no key, and the wheel, down and to the r
 k = K.keeper(); said.clear(); k.lay({'text/plain': b'two words'}); check('what is laid on the clipboard: a new source, its kinds, and that it lies there now', ([(o == k.made, op) for o, op, _ in said][:1], said[1][2][4:14], (said[2][0] == k.dev, struct.unpack('<I', said[2][2])[0] == k.mine)), ([(True, 0)], b'text/plain', (True, True)))
 lines[-1].shutdown(socket.SHUT_RDWR); until(lambda: not K.WAY[0]); check('KWin has cut the line: hands and clipboard get a new one', (K.way() is not w, K.keeper() is not k, K.keeper().w is K.way()), (True, True, True))
 
+# ---- Chrome sleeps until it is asked what only readers ask, and its page comes after its window
+real, calls, w_, none_ = S.page_in, [], types.SimpleNamespace(kind='window', pid=7), [[(':1.9', S.NONE)] * 2]
+S.page_in = lambda e, secs: calls.append(e) or len(calls) > 3; S.awake(w_, 'e', none_, 2); woke = len(calls); S.awake(w_, 'e', [[(':1.9', '/a/1')]], 2); up = len(calls)
+S.page_in = lambda e, secs: calls.append(e); S.awake(w_, 'e', none_, .1); once = len(calls); S.awake(w_, 'e', none_, .1); S.page_in = real; S.NAPS.clear()
+check('what sleeps is looked at until its page is there, what is awake not at all, and what sleeps on is waited for once', (woke, up, once > up, len(calls) == once), (4, 4, True, True))
+check('the question that wakes it is asked with every look at its window', [q[3] for q in S.rouse((':1.9', '/a/1'))], ['GetChildren', 'GetAttributes'])
+
 # ---- the text of a page: a browser writes one sign wherever something lies in a text. Chrome also counts its plain words among what lies there, and Firefox does not
-PAGE = {1: (95, '\ufffc' * 6, [2, 3, 6, 20, 21, 22]), 2: (83, 'K2', []), 3: (73, 'The \ufffc is 8,611 m\ufffc high.', [30, 4, 31, 5, 32]), 4: (88, 'mountain', [33]), 5: (120, '\ufffc', [34]), 6: (55, None, [7, 8]), 7: (90, '\ufffc\ufffc', [9, 10]), 8: (90, '\ufffc\ufffc', [12, 13]), 9: (56, 'Elevation', []), 10: (56, '\ufffc', [11]),
-        11: (85, '8,611 m', []), 12: (56, 'Listing', []), 13: (56, 'Eight-thousander', []), 20: (40, 'secret', []), 21: (27, None, []), 22: (85, 'def f():\n    return 1', []), 30: (116, 'The ', []), 31: (116, ' is 8,611 m', []), 32: (116, ' high.', []), 33: (116, 'mountain', []), 34: (88, '[1]', []), 40: (94, None, [2, 6, 41, 22]), 60: (95, '\ufffc' * 4, [61, 62, 63, 68]), 61: (88, 'Home', [], 'block'), 62: (88, 'Shop', [], 'block'),
+PAGE = {1: (95, '\ufffc' * 6, [2, 3, 6, 20, 21, 22]), 2: (83, 'K2', []), 3: (73, 'The \ufffc is 8,611 m\ufffc \ufffc.', [30, 4, 31, 5, 35, 36, 32]), 4: (88, 'mountain', [33]), 5: (120, '\ufffc', [34]), 6: (55, None, [7, 8]), 7: (90, '\ufffc\ufffc', [9, 10]), 8: (90, '\ufffc\ufffc', [12, 13]), 9: (56, 'Elevation', []), 10: (56, '\ufffc', [11]),
+        11: (85, '8,611 m', []), 12: (56, 'Listing', []), 13: (56, 'Eight-thousander', []), 20: (40, 'secret', []), 21: (27, None, []), 22: (85, 'def f():\n    return 1', []), 30: (116, 'The ', []), 31: (116, ' is 8,611 m', []), 32: (116, '.', []), 35: (116, ' ', []), 36: (116, 'high', [37], 'inline'), 37: (116, 'high', []), 33: (116, 'mountain', []), 34: (88, '[1]', []), 40: (94, None, [2, 6, 41, 22]), 60: (95, '\ufffc' * 4, [61, 62, 63, 68]), 61: (88, 'Home', [], 'block'), 62: (88, 'Shop', [], 'block'),
         63: (85, 'High: 8,611\ufffc m', [64], 'flex'), 64: (85, '\ufffca\ufffc', [65, 66, 67], 'inline'), 65: (85, '[', [], 'inline'), 66: (116, 'a', []), 67: (85, ']', [], 'inline'), 68: (31, '\ufffc\ufffc\ufffc', [69, 70, 71], 'block'), 69: (32, 'Read', [], 'inline-block'), 70: (32, 'Edit', [], 'inline-block'), 71: (11, '\ufffc' * 200, [72] * 200, 'inline-block'), 72: (35, 'Norway', []),
         # a page of which little can be seen: its head, one line of the text, and a bar that belongs to a foot far below. Number 84 lies down there too, and Chrome says that it shows
         80: (95, None, [81, 83, 88]), 81: (110, None, [82]), 82: (88, None, []), 83: (85, None, [85, 87]), 85: (73, None, [86, 89]), 86: (116, None, []), 87: (73, None, [90]), 88: (85, None, [91, 92, 84]), 89: (88, None, []), 90: (116, None, []), 91: (73, None, []), 92: (85, None, [93]), 93: (43, None, []), 84: (85, None, []), 41: (73, '', []), 50: (92, None, [51]), 51: (55, None, range(1 << 31))}
@@ -49,7 +56,7 @@ def page_(qs, secs=2):
         if what == 'Parent': return [next((('a', f'/{p}') for p, x in PAGE.items() if p >= 80 and int(q[1][1:]) in x[2]), ('a', S.NONE))]
         if what == 'GetExtents': return [(0, 5000, 90, 20) if q[1] == '/84' else (0, 0, 1000, 700) if q[1] == '/80' else (800, 650, 150, 40)]
         if what == 'GetChildren': return [[('a', f'/{k}') for k in kids]] if len(kids) < 9 else 1 / 0
-        if what == 'GetAttributes': return [{'display': laid[0]}] if laid else None
+        if what == 'GetAttributes': return [{'display': laid[0], 'tag': 'x'}] if laid else [{}]
         return [{'GetRole': role, 'GetInterfaces': [S.ACC, *[S.TEXT] * (text is not None)], 'CharacterCount': len(text or ''), 'ChildCount': len(kids)}[what]]
     return [one(q) for q in qs]
 ask_, S.ask = S.ask, page_; told = 'K2\nThe mountain is 8,611 m[1] high.\nElevation\t8,611 m\nListing\tEight-thousander\ndef f():\n    return 1'
@@ -59,13 +66,6 @@ check('how a page has laid out its parts it says itself: links that stand below 
 knows = True; r = S.sees(('a', '/80')); r = {int(k[1][1:]): [int(x[1][1:]) for x in v] for k, v in r.items()}; check('what can be seen of a page: with the words in its lines, with a bar that hangs over it and belongs to a part far below, and without what only seems to show', r, {80: [81, 83, 88], 81: [82], 82: [], 83: [85], 85: [86, 89], 86: [], 88: [92], 89: [], 92: [93], 93: []})
 knows = None; check('a program that does not know the question', S.sees(('a', '/80')), None)
 check('a sheet is not asked for its two thousand million cells', S.text(('a', '/50')), None); S.ask = ask_
-
-# ---- Chrome sleeps until it is asked what only readers ask, and its page comes after its window
-real, calls, w_, none_ = S.page_in, [], types.SimpleNamespace(kind='window', pid=7), [[(':1.9', S.NONE)] * 2]
-S.page_in = lambda e, secs: calls.append(e) or len(calls) > 3; S.awake(w_, 'e', none_, 2); woke = len(calls); S.awake(w_, 'e', [[(':1.9', '/a/1')]], 2); up = len(calls)
-S.page_in = lambda e, secs: calls.append(e); S.awake(w_, 'e', none_, .1); once = len(calls); S.awake(w_, 'e', none_, .1); S.page_in = real; S.NAPS.clear()
-check('what sleeps is looked at until its page is there, what is awake not at all, and what sleeps on is waited for once', (woke, up, once > up, len(calls) == once), (4, 4, True, True))
-check('the question that wakes it is asked with every look at its window', [q[3] for q in S.rouse((':1.9', '/a/1'))], ['GetChildren', 'GetAttributes'])
 
 # ---- X11: a game may take the whole screen past the window manager. Nobody tells its name, nor that it has the keys
 now_ = {n: getattr(S, n) for n in ('ROOT', 'attr', 'prop', 'tree_of', 'spot', 'owner_told', 'alive', 'of_process', 'fixed', 'bell', 'atom_name')}; size_ = list(S.SIZE); S.SIZE[:] = 1280, 800
