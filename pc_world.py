@@ -3,7 +3,7 @@
 What it sees comes from the eyes (P.E) and the camera, what it does goes through the hands (P.H), and what pays, deletes, sends or grants rights is asked of the person first (pc_asks).
 Everything in here holds for every program: none is known by name. Where a program tells nothing of itself, its picture has to do."""
 import collections, os, re, time
-from pc_asks import Asks, GIVES, PRESSED, SHELL, is_heavy
+from pc_asks import Asks, GIVES, PASTING, PRESSED, SHELL, is_heavy
 from pc_shell import RUNS
 from pc_task import Thing, Window, Wrong, plain
 from pc_ways import SECRET, form
@@ -199,7 +199,7 @@ class World(Asks):
         if cam and (s.H.is_front(r['hwnd']) or s.E.clear(r['hwnd'], True)):
             try:
                 X, Y, B, H = cam.screen(x + b // 2, y + h // 2).at; l, t, rr, q = max(x, X), max(y, Y), min(x + b, X + B), min(y + h, Y + H); b_, h_ = (rr - l) // k * k, (q - t) // k * k
-                raw, _ = cam.take(l, t, b_, h_, level=level); return np.frombuffer(raw, np.uint8).reshape(h_ >> level, b_ >> level, 4)[:, :, :3]
+                if b_ > 0 < h_: raw, _ = cam.take(l, t, b_, h_, level=level); return np.frombuffer(raw, np.uint8).reshape(h_ >> level, b_ >> level, 4)[:, :, :3]   # one that has only just come up has no size yet
             except OSError: s.H.EYE[2] = time.monotonic() + 20
         try: im = s.P.look(r); return np.asarray(im.resize((max(1, im.width // k), max(1, im.height // k))).convert('RGB'))[:, :, ::-1]
         except (s.P.Fail, ValueError, OSError): return None
@@ -409,7 +409,7 @@ class World(Asks):
     def to_front(s, w):
         r = s.raw[w.id]
         if not s.H.is_front(r['hwnd']): s.H.front(r['hwnd'])
-        if w.id != s.home: s.wrote[s.home] = s.typed_; s.typed_ = s.wrote.get(w.id, '')   # what was written in another window is no part of a command, and what was written here before still stands here
+        if w.id != s.home: s.wrote[s.home] = s.typed_, s.line_; s.typed_, s.line_ = s.wrote.get(w.id, ('', ''))   # what was written in another window is no part of a command, and what was written here before still stands here
         s.P.CLAIMED[w.id] = s.P.OF[r['pid']] = L.me(); s.home = w.id; s.used.add(w.id)
     @failed
     def click(s, x, how):
@@ -459,7 +459,7 @@ class World(Asks):
     def fill(s, x, text):
         r = s.raw[s.home]; s.bar = None; s.filled = [x, text, False]   # the keyboard goes to another field, and that is meant
         if x.secret or x.role == 'text' and SECRET.search(x.name): s.things(s.home_()); s.may_sign_in(s.home_())   # what lies beside a word is not known before it is clicked. And the address is asked for anew: since the window was read last a click may have led to another website
-        if x.role != 'place' and (s.P.a_terminal(r) or SHELL.search(x.name)): s.typed_ += text   # what is filled in there is a command as well (sure). At a place it is typed, and counted there
+        if x.role != 'place' and (s.P.a_terminal(r) or SHELL.search(x.name)): s.typed_ += text; s.line_ += text   # what is filled in there is a command as well (sure). At a place it is typed, and counted there
         if x.role == 'text': return s.beside(x, text)
         if x.ref is None: s.click(x, 'click'); s.H.settle(.03, .4); s.H.press(r['hwnd'], 'ctrl+a'); return s.type([('text', text)])   # which looks at what has the cursor there: it may be a password
         n = x.ref
@@ -516,7 +516,7 @@ class World(Asks):
             if g and 'secure' in (g.get('states') or []): s.things(s.home_()); s.may_sign_in(s.home_())
             if not i and g and s.P.takes_place(r, g, str(g.get('value') or ''), v): s.H.press(s.H.front(h), 'ctrl+a')   # Linux and Mac propose a name of which only the part before the ending is marked: list.txt became /home/new.txt.txt
             s.put = g and (g['role'], g.get('name'))
-            s.typed_ += v
+            s.typed_ += v; s.line_ += v
             slow = s.H.cls(s.H.focus().focus or h).lower().startswith(s.H.SLOW)   # some look a sign up only when the next one may already lie in its place: they get them one by one
             if len(v) > (120 if slow else 300) or getattr(s.H, 'corrects', bool)():   # a Mac makes A new one of a new one, but only where it is typed
                 if os.name != 'nt' and s.H.insert(s.H.front(h), v): continue   # a whole path in a window for files goes to its folder first. Pasted, the folder stays the old one, and the file lies where nobody looks for it
@@ -622,6 +622,7 @@ class World(Asks):
         try:
             if not cam: raise OSError('no camera')
             x, y, b, h = s.H.frame(r['hwnd']); X, Y, B, H = cam.screen(x + b // 2, y + h // 2).at; l, t, b, h = max(x, X), max(y, Y), (min(x + b, X + B) - max(x, X)) // k * k, (min(y + h, Y + H) - max(y, Y)) // k * k
+            if b < 1 or h < 1: time.sleep(.01); return None, now   # it is going this very moment
             raw, at = cam.take(l, t, b, h, after, .05, n)
             if raw is None: return None, at
             p = np.frombuffer(raw, np.uint8).reshape(h >> n, b >> n, 4)[:, :, 2::-1]
@@ -649,7 +650,8 @@ class World(Asks):
                         if ('+' in named or named in ('enter', 'space', 'delete', 'backspace')) and now - calm.get(named, -9) > 2:   # where the cursor is changes slowly
                             if no := s.alone(w, s.by_key(named, w, lambda: s.things(w), 0)): raise R.Halt(f'{named} would press "{no[:60]}"{SAYS}')
                             calm[named] = now
-                        if named == 'ctrl+c' or GIVES.fullmatch(named) and is_heavy(s.typed_) and not s.P.YOLO.exists(): s.given(named, w, order_)   # and what stands in a terminal does not
+                        if named in PASTING and not s.P.YOLO.exists(): s.pasted(named, w, order_)
+                        if named == 'ctrl+c' or GIVES.fullmatch(named) and not s.P.YOLO.exists() and s.weighty(): s.given(named, w, order_)   # and what stands in a terminal does not
                         s.counts(named)
                 s.H.hold_down(h, k); s.reel and s.reel.did(k)
             def free(*ks): ks = [s.key(k) for k in ks]; s.H.let_go(*ks, of=me); s.due.update({k: (time.perf_counter(), True) for k in s.due if not ks or k in ks})   # what was pressed for a while stays up for one picture then, and no longer
