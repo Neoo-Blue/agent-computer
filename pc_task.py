@@ -405,8 +405,9 @@ class Task:
                 s.look(' '.join(t.name for t in ts) if words else False)
                 for t in ts:
                     try:
-                        if s.one(t, may) is not None: return t
+                        if t.name and s.one(t, may) is not None: return t
                     except Wrong: return t   # several are called that: the ordinary way tells
+                if place := next((t for t in ts if not t.name), None): return place   # that is always there: so it is the last of them
                 if words and (still > LEAST or gone > MOST): raise Missing('there is none of these in the window in front: ' + ', '.join(map(str, ts)))
                 words = True
             s.w.nap(.05)

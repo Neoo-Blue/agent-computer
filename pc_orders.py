@@ -68,7 +68,7 @@ CLICKS = ('click', 'double', 'right', 'hover')
 VERBS = CLICKS + ('open', 'type', 'fill', 'pick', 'set', 'key', 'hold', 'scroll', 'drag', 'wait', 'look', 'read', 'ask', 'done', 'stop', 'go', 'react', 'end')
 KEYS = {'enter', 'return', 'tab', 'esc', 'escape', 'space', 'backspace', 'delete', 'del', 'insert', 'home', 'end', 'pageup', 'pagedown', 'up', 'down', 'left', 'right', 'ctrl', 'control', 'alt', 'shift', 'win', 'cmd', 'command', 'option', 'super', 'meta', 'menu', 'apps',
         'printscreen', 'pause', 'capslock', 'numlock', 'scrolllock', 'plus', 'minus', 'comma', 'period', 'numpadplus', 'numpadminus', 'numpadmultiply', 'numpaddivide', 'numpadperiod'} | {f'f{i}' for i in range(1, 25)} | {f'numpad{i}' for i in range(10)}
-SAME = {'return': 'enter', 'escape': 'esc', 'control': 'ctrl', 'del': 'delete', 'command': 'cmd', 'super': 'win', 'meta': 'win', 'page_up': 'pageup', 'page_down': 'pagedown', 'pgup': 'pageup', 'pgdn': 'pagedown', 'arrowup': 'up', 'arrowdown': 'down', 'arrowleft': 'left', 'arrowright': 'right', 'windows': 'win', 'spacebar': 'space', 'ins': 'insert', 'prtsc': 'printscreen', 'prtscn': 'printscreen', 'equal': '=', 'equals': '=', 'slash': '/', 'backslash': '\\'}
+SAME = {'return': 'enter', 'escape': 'esc', 'control': 'ctrl', 'del': 'delete', 'command': 'cmd', 'super': 'win', 'meta': 'win', 'page_up': 'pageup', 'page_down': 'pagedown', 'pgup': 'pageup', 'pgdn': 'pagedown', 'arrowup': 'up', 'arrowdown': 'down', 'arrowleft': 'left', 'arrowright': 'right', 'windows': 'win', 'spacebar': 'space', 'ins': 'insert', 'prtsc': 'printscreen', 'prtscn': 'printscreen', 'equal': '=', 'equals': '=', 'slash': '/', 'backslash': '\\', 'grave': '`', 'backtick': '`', 'backquote': '`'}
 PAD = dict(insert=0, end=1, down=2, next=3, pagedown=3, page_down=3, left=4, begin=5, right=6, home=7, up=8, prior=9, pageup=9, page_up=9, add='plus', subtract='minus', decimal='period', delete='period') | {str(i): i for i in range(10)} | {k: k for k in ('plus', 'minus', 'multiply', 'divide', 'period')}
 SAME |= {f'{a}{sep}{k}': f'numpad{v}' for a in ('kp', 'numpad', 'keypad', 'num') for sep in ('_', '') for k, v in PAD.items() if f'{a}{sep}{k}' != f'numpad{v}'} | {f'{a}enter': 'enter' for a in ('kp_', 'numpad', 'numpad_', 'keypad_')}   # the keys of the number pad, as a manual or a program calls them
 HELD = ('ctrl', 'alt', 'shift', 'win', 'cmd', 'option')
@@ -128,7 +128,9 @@ class Row:
 def target(r, what='a name'):
     """A thing, or the first of several that is there: "Save" or "Keep"."""
     t, others = one(r, what), []
-    while t.name and r.i + 1 < len(r.t) and r.t[r.i + 1][0] in ('text', 'word') and r.take('word', 'or'): others.append(one(r, what))
+    while t.name and r.i + 1 < len(r.t) and r.t[r.i + 1][0] in ('text', 'word', 'at') and r.take('word', 'or'):
+        if [k for k, _ in r.t[r.i + 1:r.i + 2] if k in ('text', 'at')]: r.take('word', *CLICKS)   # "Name" or click 55,120
+        others.append(one(r, what))
     return replace(t, others=tuple(others)) if others else t
 def one(r, what):
     if r.peek('at'): return Target(at=r.take('at'))
@@ -216,6 +218,7 @@ def read(line):
     toks = tokens(line)
     if not toks: raise Unclear('an empty line')
     cut = next((i for i, (k, v) in enumerate(toks) if (k, v) == ('arrow', '=>')), None); left = toks if cut is None else toks[:cut]; o = Order('', line, must=[] if cut is None else musts(toks[cut + 1:])); r = Row(left)
+    if len(left) == 1 and left[0][0] == 'text' and re.match(r'~?/\w|[a-z]:\\|https?://', left[0][1], re.I): left.insert(0, ('word', 'open'))   # nothing but a file or an address
     do = (r.take('word') or '').lower().rstrip(':'); o.do = do = {'doubleclick': 'double', 'double-click': 'double', 'rightclick': 'right', 'right-click': 'right'}.get(do, do)
     if do not in VERBS: raise Unclear(f'no such order: {line[:40]}')
     if do in CLICKS:

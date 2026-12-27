@@ -79,6 +79,14 @@ for line, want in (('Mouse does not work in the menu, so keys.', True), ('Level 
 for line, do, on in (('double click 1138,193 => ?', 'double', (1138, 193)), ('double click "Reports"', 'double', 'Reports'), ('double-click "Reports"', 'double', 'Reports'), ('right-click "Reports" => "Rename"', 'right', 'Reports'), ('Right click 5,6', 'right', (5, 6)), ('click 200,440 right => ?', 'right', (200, 440)), ('click 5,6 twice', 'double', (5, 6)), ('click right 150,150 => ?', 'right', (150, 150)), ('click double "Reports"', 'double', 'Reports'), ('click Right', 'click', 'Right'), ('click 5,6 left => change', 'click', (5, 6)), ('click "click"', 'click', 'click'), ('click the button "Fill"', 'click', 'Fill'), ('double click the "Fill"', 'double', 'Fill')):
     o = O.read(line); check(f'{line} is understood', o.do == do and (o.on.at or o.on.name) == on, (o.do, o.on))
 
+# What recorded jobs held and nobody could read: a question to the model each time
+for line, do, on, text, keys in (('fill "Name Box" or click 55,120 = "A12" enter', 'fill', '"Name Box" or 55,120', 'A12', ['enter']), ('click "OK" or 300,200 => ?', 'click', '"OK" or 300,200', '', []), ('click "OK" or 12 => ?', 'click', '"OK" or 12', '', []), ('click "OK" or click "Yes" => ?', 'click', '"OK" or "Yes"', '', []),
+                                 ('key ctrl+grave => ?', 'key', 'None', '', ['ctrl+`']), ('"/tmp/a b.png" => window "a b.png"', 'open', 'None', '/tmp/a b.png', []), ('"https://a.example/x" => ?', 'open', 'None', 'https://a.example/x', [])):
+    try: o = O.read(line); r = o.do, str(o.on), o.text, o.keys
+    except O.Unclear as e: r = str(e)
+    check(f'{line} is understood', r == (do, on, text, keys), r)
+refused('"Save" => window "Save as"', 'no such order')
+
 o = O.read('ask "Which one?" "red" "blue" "green" "grey"'); check('a question with four answers keeps them all', (o.text, o.keys) == ('Which one?', ['red', 'blue', 'green', 'grey']), (o.text, o.keys)); refused('ask "Which?" "1" "2" "3" "4" "5" "6"', 'at most five')
 
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))
