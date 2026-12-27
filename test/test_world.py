@@ -231,11 +231,14 @@ if os.name != 'nt':   # there the menu of programs tells which ones are browsers
 sys.modules['winreg'] = was9; [did.clear(), setattr(w, 'P', N(PLAYING=[0], OPENED={}, within=lambda a: None, windows=lambda: [], started=lambda a, had: did.append(a)))]; w.used = set()
 for go9 in (None, 'C:\\P\\msedge.exe'): w.go = go9; w.open('https://a.example/')
 w.open('firefox https://a.example/b')
-was9 = did[:]; did.clear(); w.P = N(Fail=Fail, PLAYING=[0], OPENED={}, opened=lambda a: did.append(a)); w.E = N(Eyes=Fail); room9 = str(pathlib.Path(__file__).resolve().parent); [w.open(x) for x in ('gimp "/tmp/a b.png"', 'Some Program C:\\x\\b.png', 'Firefox', room9)]
-check('a program and its file in one order', did == [['gimp', '/tmp/a b.png'], ['Some Program', 'C:\\x\\b.png'], ['Firefox'], [room9]], did); how9 = ''
-try: w.open('/no/such/letter.txt')
+was9 = did[:]; did.clear(); w.P = N(Fail=Fail, PLAYING=[0], OPENED={}, opened=lambda a: did.append(a)); w.E = N(Eyes=Fail); room9 = str(pathlib.Path(__file__).resolve().parent); file9, gone9 = ('C:\\tmp\\a b.png', 'C:\\no\\such\\letter.txt') if os.name == 'nt' else ('/tmp/a b.png', '/no/such/letter.txt'); [w.open(x) for x in (f'gimp "{file9}"', 'Some Program C:\\x\\b.png', 'Firefox', room9)]
+check('a program and its file in one order', did == [['gimp', file9], ['Some Program', 'C:\\x\\b.png'], ['Firefox'], [room9]], did); how9 = ''
+try: w.open(gone9)
 except T.Wrong as e: how9 = str(e)
-check('a file that is not there is said to be missing, and not looked for among the programs', how9 == 'there is no file or folder /no/such/letter.txt', how9); did[:] = was9
+check('a file that is not there is said to be missing, and not looked for among the programs', how9 == f'there is no file or folder {gone9}', how9); did.clear(); name9 = os.name
+try: os.name = 'nt'; w.open(line9 := 'cmd /c del C:\\Users\\x\\a.txt')
+finally: os.name = name9
+check('on Windows a word of command that begins with a slash is no file', did == [[line9]], did); did[:] = was9
 check('and every address of the job is opened in it', did == [['https://a.example/'], ['C:\\P\\msedge.exe', 'https://a.example/'], ['firefox', 'https://a.example/b']], did)
 
 # fill for a list, as a person says it as well: nothing can be typed there, and three seconds went by until that was clear

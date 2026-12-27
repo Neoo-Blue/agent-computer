@@ -281,7 +281,7 @@ What every job stands on ([test/task_play.py](../test/task_play.py)): twenty sma
 | GNOME 42 (Ubuntu 22.04) | 20 of 20 | 0.7 s | 5.0 s |
 | KDE Plasma 6.6 | 20 of 20 | 0.6 s | 2.7 s |
 | macOS 26 | 20 of 20 | 1.1 s | 8.4 s |
-| macOS 15 | 20 of 20 | 1.2 s | 9.9 s |
+| macOS 15 | 20 of 20 | 1.1 s | 9.3 s |
 | macOS 15, Intel | 20 of 20 | 2.1 s | 15.6 s |
 
 The longest is nearly always the text that is opened, changed and saved under a new name: six movements, two windows for files. On GNOME 50 it was the new text that is saved under a whole path. **No whole job with the model has run on GNOME, on KDE or on a Mac yet**: no sign-in goes to a rented computer of somebody else.
