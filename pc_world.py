@@ -266,13 +266,20 @@ class World(Asks, Views):
         if not k: return False
         import numpy as np
         h = k['heat'] > 2.2; n, m = shape; return np.repeat(np.repeat(h, 2, 0), 2, 1)[:n, :m] if h.any() and h.shape[0] * 2 >= n and h.shape[1] * 2 >= m else False   # the squares of the small picture are twice as large
+    def news(s, w, was):
+        """The squares in which a window looks different from WAS (shot), without what never stands still: a film, a clock. None: nobody can tell."""
+        c = None if was is None or w is None else s.squares(was, s.shot(w))
+        if c is None: return None
+        r = s.restless(w, c.shape); return c & ~r if r is not False and r.shape == c.shape else c
+    def parts(s, w, was):
+        """The places of a window that look different from WAS, in its own points, the largest one first. None: all of it has to be read, for too much has changed or nobody can tell what, or may be read, for that takes no time."""
+        c = s.news(w, was) if s.eyeing(w) > .5 else None; size = lambda b: (b[2] - b[0]) * (b[3] - b[1])
+        if c is None or c.mean() > .3 or c.shape != (int(w.box[3]) // 16, int(w.box[2]) // 16): return None   # one that hangs over the edge of the screen: its picture begins there, and not at its own edge
+        its = s.P.gather([(l - 30, t - 12, r + 30, u + 12) for l, t, r, u in s.P.places(c, 16)]); return sorted(its, key=size, reverse=True) if sum(map(size, its)) < .3 * w.box[2] * w.box[3] else None
     def changed(s, w, was, but=None):
-        """Does it look different from WAS? Without what never stands still (a film, a clock), and without the place BUT: a button also looks different when the pointer rests on it."""
-        if was is None or w is None: return True
-        c = s.squares(was, s.shot(w))
+        """Does it look different from WAS? Without what never stands still, and without the place BUT: a button also looks different when the pointer rests on it."""
+        c = s.news(w, was)
         if c is None: return True
-        r = s.restless(w, c.shape)
-        if r is not False and r.shape == c.shape: c = c & ~r
         if but: l, t, rr, q = [int(v / 16) for v in (but[0] - w.box[0] - 4, but[1] - w.box[1] - 4, but[0] + but[2] - w.box[0] + 4, but[1] + but[3] - w.box[1] + 4)]; c = c.copy(); c[max(0, t):q + 1, max(0, l):rr + 1] = False
         return bool(c.any())
     def mark(s, w):
@@ -442,11 +449,17 @@ class World(Asks, Views):
     def hidden(s): return {x for x in s.P.HIDDEN.get(L.me().agent, ()) if len(x) > 2}   # what has gone into fields for passwords
     def typed(s, w, texts, was):
         """'' when what was typed can be read again, or what is the matter. The one field with the cursor is asked first, the whole window only when the cursor has gone on, to the next cell for example."""
-        r = s.raw[w.id]; bare = lambda t: re.sub(r'\s+', '', plain(t)); want = {t: bare(t) for t in texts if not re.match(r'[=+@-]', t.strip())}; end = time.perf_counter() + 1.2; seen = []; n = 0; left = want; whole = False   # what begins with = is worked out: there its result stands
+        r = s.raw[w.id]; bare = lambda t: re.sub(r'\s+', '', plain(t)); want = {t: bare(t) for t in texts if not re.match(r'[=+@-]', t.strip())}; end = time.perf_counter() + 1.2; seen = []; n = looked = 0; left = want; whole = False   # what begins with = is worked out: there its result stands
         blind = w.id not in s.legible or any(len(WORD.findall(CHAIN.sub(' ', t))) < 3 for t in texts if CHAIN.search(t))   # nothing that was typed here could be read in the picture so far, or it cannot be: a path, an address
         same = lambda t, x: t in x or s.P.same_number(x, t) or len(x) > 20 and x.endswith('..') and t.startswith(x[:-2])   # 1.50 is 1.5
         def astray():   # nobody tells what stands here. Does it stand in the window before this one, which had the cursor a moment ago?
-            v = s.side and s.side[0] in s.raw and s.window(s.raw[s.side[0]]); return f'typed, but it went into the window "{v.title[:60]}"' if v and s.changed(v, s.side[1]) and s.painted(s.raw[v.id], left) else ''
+            v = s.side and s.side[0] in s.raw and s.window(s.raw[s.side[0]]); return f'typed, but it went into the window "{v.title[:60]}"' if v and s.changed(v, s.side[1]) and s.painted(s.raw[v.id], left, s.parts(v, s.side[1])) else ''
+        def shown():   # can it be read in the picture? Where that takes long only what looks different now is read, and nothing twice
+            nonlocal looked; its = None
+            if s.eyeing(w) > .5:
+                s.settle(w, .12)   # a line that is still being drawn would be read half
+                if looked == (looked := s.mark(w)) or (its := s.parts(w, was)) is None and has is not None and not slow: return False   # to read all of it takes seconds, and a field that is empty may still tell
+            return s.painted(r, left, its)
         while want:
             if w.id != s.home or not s.H.is_front(r['hwnd']): return ''   # the window that was typed into has made way: enter behind a name does that. What stands behind => tells whether it led there
             s.arrived(r); g = s.E.focused(.4); n += 1
@@ -454,8 +467,8 @@ class World(Asks, Views):
             has = s.E.text_of(g['ref_id'], 1.0) if g and g['pid'] == r['pid'] and g.get('ref_id') else None; left = {t: b for t, b in want.items() if has is None or not same(b, bare(has))}
             if not left: return ''
             if s.went_on == 'enter' and all(re.match(r'(https?://|www\.)\S+$', t.strip(), re.I) for t in left) and s.changed(w, was): return ''   # an address: the line shows it in another way as soon as return is pressed
-            slow = s.slow(w)
-            if (has is None or slow) and s.changed(w, was) and s.painted(r, left): s.legible.add(w.id); return ''   # nobody tells what stands there, and no answer will come, however long one waits: but it can be read
+            slow = s.slow(w); mute = has is None or not bare(has).strip('\u200b\ufeff') and (g['role'], g.get('name')) == s.put and (n > 2 or not s.went_on)   # nobody tells what stands there. Or it says to be empty, though something has just been typed into it: so does the editor of VS Code, always. Behind a return key it may be the next line, which is empty: then everything is asked first
+            if (mute or slow) and s.changed(w, was) and shown(): s.legible.add(w.id); return ''   # no answer will come, however long one waits: but it can be read
             if n % 3 == (2 if s.went_on else 0) and (not slow or not whole and time.perf_counter() > end - .3): whole = True; seen = [bare(x) for t in s.things(w) for x in (t.name, t.value) if x]
             left = {t: b for t, b in left.items() if not any(same(b, x) for x in seen)}
             if not left: return ''
@@ -468,13 +481,19 @@ class World(Asks, Views):
         if (no := astray() if want else ''): return no
         return '' if not want or s.changed(w, was) and has is None and blind else 'typed, but it did not arrive as it was' + (f'. There stands now: "{has[-160:]}"' if has else '')
 
-    def painted(s, r, texts):
-        """Do these texts stand in the picture? In one line, or in several: then their words make up nearly all of their letters. So a sign or a single letter that was read as another does not count for much, a garbled word does."""
+    def painted(s, r, texts, its=None):
+        """Do these texts stand in the picture? In one line, or in several: then their words make up nearly all of their letters. So a sign or a single letter that was read as another does not count for much, a garbled word does. ITS: these places of it are read, and nothing else."""
         def stands(t, seen):
             if s.P.told_by(seen, t[:60]): return True
             have = re.sub(r'[\W_]', '', plain(' '.join(q['name'] for q in seen))); ws = WORD.findall(plain(CHAIN.sub(' ', t)))
             return len(ws) > 2 and sum(len(w) for w in ws if w in have) >= .75 * sum(map(len, ws))
-        try: return all(any(stands(t, read(r, t)) for read in (s.P.reads, s.P.again_read)) for t in texts)   # what a first look does not find is looked for once more, enlarged differently: a small word in a table
+        try:   # what a first look does not find is looked for once more, enlarged differently: a small word in a table
+            if its is None: return all(any(stands(t, read(r, t)) for read in (s.P.reads, s.P.again_read)) for t in texts)
+            im = s.P.look(r); seen = []; left = texts
+            for b, other in [(b, other) for other in (False, True) for b in its]:
+                seen += s.P.words_in(im, b, ' '.join(left), other); left = [t for t in left if not stands(t, seen)]
+                if not left: return True
+            return False
         except s.P.Fail: return False
     def unasked(s): return s.P.YOLO.exists()   # the person wants to be asked nothing
     def ask(s, question, choices=()):

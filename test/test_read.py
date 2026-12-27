@@ -1,5 +1,5 @@
 """What is only painted has to be read: small type, letters taken for others, a second look in another size. Pictures are made here, nothing is opened or pressed. Needs Windows' own reader for English."""
-import pathlib, sys, time; sys.stdout.reconfigure(encoding='utf-8')
+import pathlib, sys, time, types; sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent)); import pc as M, pc_look
 from PIL import Image, ImageDraw, ImageFont
 bad = []
@@ -15,6 +15,27 @@ for asked, there in (('Settings', 'Settlngs'), ('Import settings', 'lmport settl
     check(f'{asked} is found though it was read as {there}', bool(M.pick_word([line(there)], asked)) and M.told_by([line(there)], asked))
 for read, others, want in (('Joggle Window', [], 'Toggle Window'), ('Open Becent', ['Open Recent'], 'Open Recent'), ('O Lock Interface', [], 'Lock Interface'), ('Save As...', ['5ave As...'], 'Save As...'), ('A new one', [], 'A new one'), ('Brush', [], 'Brush'), ('Bevel', [], 'Bevel')):
     check(f'{read} in a menu is {want}', M.better_read(read, others) == want, M.better_read(read, others))
+
+# The picture of a window is read once, and then only where something has changed: on Linux all of it takes two seconds. One frame round all changes was nearly the whole window as soon as a title above and a line below had changed
+pieces9 = []
+def drawn9(*its, size=(1600, 1000)):   # a word is a block of a gray of its own, so that a made-up reader can read it
+    im = Image.new('RGB', size, 'white'); d = ImageDraw.Draw(im); [d.rectangle((x, y, x + 79, y + 15), fill=(g,) * 3) for g, x, y in its]; return im
+def reader9(im, want=None, other=False):
+    pieces9.append((im.size, other)); g = im.convert('L'); return [dict(name=f'w{v}', role='word', box=tuple(map(float, b)), at=((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)) for _, v in g.getcolors() if v != 255 for b in [g.point(lambda q, v=v: 255 * (q == v)).getbbox()]]
+def seen9(im, other=False, **k): pieces9.clear(); r = (M.again_read if other else M.reads)(dict(id='w9'), None, im, **k); return sorted((x['name'], *map(int, x['box'][:2])) for x in r), sum(a * b for (a, b), _ in pieces9) / 1.6e6, len(pieces9)
+kept9 = M.words, M.NAT, getattr(M, 'H', None); M.words, M.NAT = reader9, True; many = [(20 + i, 100 * (i % 14) + 20, 60 * (i // 14) + 100) for i in range(140)]; as_ = lambda its: sorted((f'w{g}', x, y) for g, x, y in its)
+if sys.platform != 'win32': M.H = types.SimpleNamespace(tongue=lambda want: 'all')
+for other in (False, True):
+    how = ' (the second reading)' if other else ''; M.SIGHT.clear(); one = drawn9(*many); a, part, n = seen9(one, other); check('the first time all of it is read' + how, a == as_(many) and part == 1, (part, n))
+    a, part, n = seen9(one.copy(), other); check('nothing when it is the same picture' + how, a == as_(many) and n == 0, n)
+    now = [(200, 700, 20), *many, (201, 30, 960)]; a, part, n = seen9(drawn9(*now), other); check('a title above and a line below: only these two' + how, a == as_(now) and part < .05 and n == 2, (part, n, len(a)))
+    now[5] = (202, *now[5][1:]); now.pop(60); a, part, n = seen9(drawn9(*now), other); check('one that says something else now, and one that has gone' + how, a == as_(now) and part < .05, (part, n, len(a)))
+    was = now[:]; now[20] = (now[20][0], now[20][1] + 40, now[20][2]); a, part, n = seen9(drawn9(*now), other); check('one that has moved by half its width is read as a whole' + how, a == as_(now) and part < .05, (part, n))
+    now = [(g if i % 9 else 203 + i // 9, x, y) for i, (g, x, y) in enumerate(now)]; a, part, n = seen9(drawn9(*now), other); check('many small places are no many readings' + how, a == as_(now) and n <= 6, (part, n))
+    now = [(g, x, y + 7) for g, x, y in now]; a, part, n = seen9(drawn9(*now), other); check('and when everything has moved, no more than all of it' + how, a == as_(now) and part <= 1 and n <= 5, (part, n))
+    rows9 = [(i % 250, 40 + 22 * (i % 60), 20 + 30 * (i // 60)) for i in range(900)]; seen9(Image.new('RGB', (1600, 1000), 'white'), other); dots9 = Image.new('RGB', (1600, 1000), 'white'); [dots9.putpixel((x, y), (0, 0, 0)) for _, x, y in rows9]; t9 = time.time(); seen9(dots9, other); check('hundreds of specks are sorted out in no time' + how, time.time() - t9 < .4, round(time.time() - t9, 2))
+M.words, M.NAT, M.H = kept9
+
 # What is to be ready before anybody asks has to be used once: a white picture is given back without a look, and on Linux the reader was still to be loaded, up to fifteen seconds, when it was needed first
 seen9 = []; kept9 = M.words; M.words = lambda im, *a: seen9.append(im.convert('L').getextrema()) or []; M.warmed(); M.words = kept9; check('the reader is made ready with a picture on which something is written', seen9 and seen9[0][0] < 100 and seen9[0][1] > 200, seen9)
 

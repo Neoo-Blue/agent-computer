@@ -1063,11 +1063,8 @@ def told_by(seen, word):
                 r = ' '.join(z[i:j]); k = same_words(r)
                 if len(q) > 1 and likened(q) == likened(k) and num in ([], re.findall(r'\d+', k)) or misread(q, k) and one_slip(word, r): return True
     return False
-SECOND = {}
-def again_read(w, want, im=None):  # the same picture read a second time in another size, when the first reading does not have what is looked for
-    im = im or look(w); key = (w['id'], *tongues_for(want)); had = SECOND.get(key)
-    if had and had[0].size == im.size and had[0].tobytes() == im.tobytes(): return had[1]
-    got = words(im, want, True); len(SECOND) > 3 and SECOND.clear(); SECOND[key] = im, got; return got
+def reads(w, want=None, im=None): return sight_of(w, want, im)  # IM: its picture, if it was just taken
+def again_read(w, want, im=None): return sight_of(w, want, im, True)  # the same picture read a second time in another size, when the first reading does not have what is looked for
 def words(p, want=None, other=False):  # of a picture in a file, or one just taken. WANT: what is looked for, when that is known
     out = []
     if WIN or NAT:
@@ -1117,21 +1114,49 @@ def pick_word(seen, name):  # the word or words called NAME on a picture. In a l
     return n
 
 SIGHT = {}  # the last picture of a window and what was read in it: of the next one only what has changed is read again
-def reads(w, want=None, im=None):  # IM: its picture, if it was just taken
+def meet(a, b): return a[0] < b[2] and a[2] > b[0] and a[1] < b[3] and a[3] > b[1]
+def around_both(a, b): return min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])
+def grid(c, n): import numpy as np; return np.logical_or.reduceat(np.logical_or.reduceat(c, np.arange(0, c.shape[0], n), 0), np.arange(0, c.shape[1], n), 1)
+def places(c, n=16):  # where in a grid of squares, N points wide each, something is so: rectangles. What lies side by side is one, for the words of a line belong together; a title above and a line below are two
+    import numpy as np
+    if c.mean() > .6: return [(0, 0, c.shape[1] * n, c.shape[0] * n)]
+    left = set(zip(*(v.tolist() for v in np.nonzero(c)))); out = []
+    while left:
+        todo = [left.pop()]; its = []
+        while todo:
+            y, x = todo.pop(); its.append((x, y, x + 1, y + 1))
+            if near := left.intersection([(y + i, x + j) for i in (-1, 0, 1) for j in range(-3, 4)]): left -= near; todo += near
+        out.append(tuple(v * n for v in (min(i[0] for i in its), min(i[1] for i in its), max(i[2] for i in its), max(i[3] for i in its))))
+    return out if len(out) < 20 else places(grid(c, 3), 3 * n)
+def differ(a, b, n=16): import numpy as np; d = (np.asarray(a) != np.asarray(b)).any(2); return places(grid(d, n), n) if d.any() else []  # the places in which two pictures of the same size differ, and be it by a hair
+def gather(its, most=5):  # no place twice, and not too many: a small one costs more to read than the ground between two of them
+    size = lambda b: (b[2] - b[0]) * (b[3] - b[1]); out = []
+    for b in its:
+        while hit := [q for q in out if meet(q, b)]:
+            for q in hit: out.remove(q); b = around_both(q, b)
+        out.append(b)
+    if len(out) <= most: return out
+    a, b = min(((a, b) for i, a in enumerate(out) for b in out[i + 1:]), key=lambda z: size(around_both(*z)) - size(z[0]) - size(z[1])); return gather([*(q for q in out if q not in (a, b)), around_both(a, b)], most)
+def words_in(im, p, want=None, other=False):  # what stands in one place of a picture, each word where it stands in all of it
+    l, t, r, u = p; l, t = max(0, int(l)), max(0, int(t)); return [{**x, 'at': (x['at'][0] + l, x['at'][1] + t), 'box': (x['box'][0] + l, x['box'][1] + t, x['box'][2] + l, x['box'][3] + t), **({'bits': [(q, bx + l, by + t, bw, bh) for q, bx, by, bw, bh in x['bits']]} if 'bits' in x else {})} for x in words(im.crop((l, t, min(im.width, int(r)), min(im.height, int(u)))), want, other)]
+def sight_of(w, want=None, im=None, other=False):  # what stands in the picture of a window (reads). OTHER: a second opinion (again_read)
     if not NAT: return words(shot(w))
-    from PIL import ImageChops
-    im = im or look(w); key = (w['id'], *tongues_for(want)); old, had = SIGHT.get(key, (None, [])); W, T = im.size; b = ImageChops.difference(im, old).getbbox() if old and old.size == im.size else (0, 0, W, T)
-    if not b: return had
-    l, t, r, u = max(0, b[0] - 30), max(0, b[1] - 12), min(W, b[2] + 30), min(T, b[3] + 12); grown = True; tries = 0
-    while grown and had and tries < 40:  # whole words, never halves
-        grown = False; tries += 1
-        for x in had:
-            p, q, m, n = x['box']
-            if p < r and m > l and q < u and n > t and (p < l or q < t or m > r or n > u): l, t, r, u = max(0, int(min(l, p - 3))), max(0, int(min(t, q - 3))), min(W, int(max(r, m + 3))), min(T, int(max(u, n + 3))); grown = True
-    if (r - l) * (u - t) > .6 * W * T: got = words(im, want)
-    else: got = [x for x in had if not (x['box'][0] < r and x['box'][2] > l and x['box'][1] < u and x['box'][3] > t)] + [{**x, 'at': (x['at'][0] + l, x['at'][1] + t), 'box': (x['box'][0] + l, x['box'][1] + t, x['box'][2] + l, x['box'][3] + t), **({'bits': [(q, bx + l, by + t, bw, bh) for q, bx, by, bw, bh in x['bits']]} if 'bits' in x else {})} for x in words(im.crop((l, t, r, u)), want)]; got.sort(key=lambda x: (x['at'][1] // 8, x['at'][0]))
+    im = im or look(w); key = (w['id'], other, *tongues_for(want)); old, had = SIGHT.get(key, (None, [])); W, T = im.size; its = differ(im, old) if old and old.size == im.size else [(0, 0, W, T)]
+    if not its: return had
+    its = gather([(max(0, l - 30), max(0, t - 12), min(W, r + 30), min(T, u + 12)) for l, t, r, u in its])
+    for _ in range(40):  # whole words, never halves
+        was, out = its, []
+        for b in its:
+            for x in had:
+                p = x['box']
+                if meet(p, b) and (p[0] < b[0] or p[1] < b[1] or p[2] > b[2] or p[3] > b[3]): b = max(0, int(min(b[0], p[0] - 3))), max(0, int(min(b[1], p[1] - 3))), min(W, int(max(b[2], p[2] + 3))), min(T, int(max(b[3], p[3] + 3)))
+            out.append(b)
+        its = gather(out)
+        if its == was: break
+    if sum((r - l) * (u - t) for l, t, r, u in its) > .3 * W * T: got = words(im, want, other)  # by the clock a third in pieces takes as long as all of it at once
+    else: got = [x for x in had if not any(meet(x['box'], b) for b in its)] + [x for b in its for x in words_in(im, b, want, other)]; got.sort(key=lambda x: (x['at'][1] // 8, x['at'][0]))
     SIGHT[key] = (im, got)
-    while len(SIGHT) > 4: SIGHT.pop(next(iter(SIGHT)), None)
+    while len(SIGHT) > 8: SIGHT.pop(next(iter(SIGHT)), None)
     return got
 
 def warmed():  # the reader reads one word before anybody asks. A white picture is given back without a look, and on Linux it was still to be loaded, up to fifteen seconds, when it was needed first
