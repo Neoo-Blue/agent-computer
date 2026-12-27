@@ -12,6 +12,7 @@ jobs:
           - { part: jobs, run: "jobs Kate Gnumeric Inkscape", apt: "inkscape" }
           - { part: core, run: "core all", apt: "" }
           - { part: pages, run: "pages", apt: "" }
+          - { part: lines, run: "lines", apt: "" }
     name: "${{ matrix.part }}"
     runs-on: ubuntu-26.04
     timeout-minutes: 25
