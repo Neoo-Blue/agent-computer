@@ -136,8 +136,8 @@ class H:
         w = win(h)
         if w and w is not PC.front and getattr(w, 'cursor', None): PC.cursor = w.cursor
         PC.front = w; return h
-    def click(h, x, y, which='left', count=1, hold=(), calm=False):
-        w = win(h); c = at(w, x, y); PC.did.append('click on nothing') if not c else hit(w, c)
+    def click(h, x, y, which='left', count=1, hold=(), calm=False, until=None):
+        w = win(h); c = at(w, x, y); PC.did.append('click on nothing') if not c else hit(w, c); until and PC.did.append('up when it is there' if until() else 'up after a while')
     def press(h, c, mine=False):
         PC.did.append(f'key {c}')
         if c == 'ctrl+a': PC.marked = True
@@ -1262,7 +1262,14 @@ PC.off.clear(); reset(ask_, main_); known_(); step('click', 'photo', 'File > Exp
 if not pc.WIN:
     more_ = Control('menu', 'Export', 40); drop_ = Window('sound', '', more_, pid=89, cls='menu', b=B(0, 40, 200, 100)); sub_ = Window('sound', '', Control('menuitem', 'Export as WAV', 10), pid=89, cls='menu', b=B(200, 40, 200, 100)); main_ = Window('sound', 'Sound', Control('button', 'Play', 300), pid=89); moves_ = []; CAN['menu'] = ['Click']; H.glide = staticmethod(lambda x, y, secs=0: PC.did.append(f'to {y}'))
     for comes in (True, False): reset(drop_, main_); sub_.open = True; more_.on = (lambda: PC.windows.insert(0, sub_)) if comes else None; PC.did.clear(); pc.own_press('click', drop_.row(), more_.node(), {}); moves_.append(PC.did[:])
-    check('when a further menu stays shut after a click the pointer leaves the entry and comes back, and only then', moves_, [['press Export'], ['press Export', 'to 85', 'to 55']]); CAN.pop('menu'); del H.glide
+    check('when a further menu stays shut after a click the pointer leaves the entry and comes back, and only then', moves_, [['press Export'], ['press Export', 'to 85', 'to 55']])
+    way_ = getattr(H.S, 'WAYLAND', None); H.S.WAYLAND = True; moves_.clear()
+    for comes in ('stays', 'goes', None): reset(drop_, main_); sub_.open = True; more_.on = (lambda: (PC.windows.insert(0, sub_), comes == 'goes' and soon_(.03, lambda: setattr(sub_, 'open', False)))) if comes else None; PC.did.clear(); pc.own_press('click', drop_.row(), more_.node(), {}); moves_.append(PC.did[:])
+    reset(drop_, main_); PC.did.clear(); plain_ = Control('button', 'Close', 70); drop_.c.append(plain_); pc.own_press('click', drop_.row(), plain_.node(), {}); moves_.append(PC.did[:]); drop_.c.remove(plain_)
+    check('on Wayland the button stays down until the further menu is there: GNOME 46 shuts all of them for one that is up again sooner. Also seen is one that goes again with the button. Every other entry is pressed as ever', moves_, [['press Export', 'up when it is there'], ['press Export', 'up when it is there', 'to 85', 'to 55'], ['press Export', 'up after a while', 'to 85', 'to 55'], ['press Close']])
+    if way_ is None: del H.S.WAYLAND
+    else: H.S.WAYLAND = way_
+    CAN.pop('menu'); del H.glide
 
 # two of the same browser: the one of the person and the one of pc
 theirs_, file_, own_ = Window('chrome', 'Mail', pid=71), Window('chrome', 'report.html', pid=71), Window('chrome', 'about:blank', pid=72); reset(theirs_, own_); kept_ = pc.browser_pid; pc.browser_pid = lambda: own_.pid; which_ = lambda: pc.matching('chrome', pc.windows())[0]['title']; pc.LATE.pop(pc.STARTED, None); first_ = which_()
