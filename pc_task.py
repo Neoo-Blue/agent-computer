@@ -469,7 +469,17 @@ class Task:
         def so(m):
             here = [w for w in s.windows if alike(m.text, w.title)] if m.kind == 'window' else []
             return m.kind == 'window' and (not here if m.no else bool(here) and s.front in here and s.front.id not in s.then) or m.kind == 'words' and m.no and s.cleared > s.told_at and s.quickly(m) is not False
-        return o.do in O.CLICKS and bool(must) and all(any(map(so, m.all)) for m in must)
+        return s.closing(o) and bool(must) and all(any(map(so, m.all)) for m in must)
+    def closing(s, o): return o.do in O.CLICKS or o.do == 'key' and bool(o.pressed) and bool(re.fullmatch(r'alt\+f4|(ctrl|cmd)\+[qw]', o.pressed[0]))
+    def meant(s, o):
+        """A click or a key that is to close a window (=> no window "Tip"): is there one of that name? When it has gone by itself, a button "Close" is found all the same, in the window behind it, and closes that one. What is still on its way is waited for. A small window with another title is most likely the one that was meant."""
+        its = [m.text for m in o.must if m.kind == 'window' and m.no] if s.closing(o) else []; s.glance(); quiet = s.quiet(); end = s.w.now() + 3 * LEAST
+        while its and s.front and s.front.kind != 'dialog' and not s.front.owner and not any(alike(t, w.title) or loosely(t, w.title, w.program) for t in its for w in s.windows):
+            if quiet() > LEAST or s.w.now() > end:
+                s.look()
+                if any(x.role == 'text' and alike(t, x.name) > 1 for t in its for x in s.things): return   # a box inside the page: that is no window, whatever the model calls it
+                raise Missing(f'there is no window "{its[0]}", and nothing was pressed: in front is "{s.front.title[:60]}"')
+            s.w.nap(.05); s.glance()
     def was(s, o):
         files = {p: s.w.file(p) for p in {m.text for m in s.each(o.must) if m.kind == 'file'} | set(s.had)}
         if o.do == 'wait': files = {p: s.stood.get(p, s.had.get(p)) for p in files}   # what the last movement has written is what is waited for, also when it was quicker than this order
@@ -504,7 +514,7 @@ class Task:
             if not w: raise Wrong(f'{o.pressed[0]} is not pressed, for nobody can tell where it leads to. open "its title" brings a window to the front')
             s.before = s.was(o); a.moved = s.w.now(); s.w.to_front(w); s.home = w; s.w.nap(.05); s.glance(); o.must = [x for x in o.must if x is not m or alike(m.text, w.title)]; s.see(o, s.before); return s.moved_on(o, s.before)   # one that goes by its program does not say so in its title
         if do == 'scroll' and o.on and not o.text: return s.into_sight(o, a)
-        spot, spots, may = None, [], s.MAY.get(do, ())
+        s.meant(o); spot, spots, may = None, [], s.MAY.get(do, ())
         with s.spend('finding'):
             if o.on and o.on.others: o.on = s.first(o.on.all, may)
             w = next((w for w in s.windows if plain(w.title) == plain(o.on.name)), None) if do == 'click' and o.on.name and o.on.role in ('', 'window') and not o.on.nth and not o.on.beside else None
@@ -958,7 +968,7 @@ class Task:
                 s.carry_out(o); s.wrong = 0; s.learned(o); s.unsure = o.line if o.open else ''; s.tried = s.tried or o.do == 'hold' or o.open and o.do in ('key', 'click')
                 if o.line not in s.well: s.well.add(o.line); s.same.clear()   # something new has gone well: it gets on
             except Wrong as e:
-                if isinstance(e, Missing) and s.needless(o): s.acts.pop(); s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}   (not needed: that is so already)'); continue
+                if isinstance(e, Missing) and s.needless(o): s.acts.pop(); s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}   (not needed: that is so already)'); 'nothing was pressed' in str(e) and s.went.append(f'({s.shown(o)}: {e})'); continue
                 if isinstance(e, Unseen) and (not s.acts[-1].moved or o.do == 'open' or o.do == 'key' and len(o.pressed) == 1): s.acts.pop(); s.queue.appendleft(o); s.hold(); s.talk('Here it is.'); continue
                 if o.do in ('unclear', 'done'): s.acts[-1].why = s.hush(str(e)); s.acts[-1].ended = s.w.now()
                 early = getattr(e, 'early', False)   # who only looks up from waiting has done nothing wrong
