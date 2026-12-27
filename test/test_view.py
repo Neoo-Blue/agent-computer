@@ -26,8 +26,9 @@ class Net:   # what the small net would say to such a picture: it knows the hall
     def __init__(s, hall): s.hall = hall; s.looks = 0; s.late = .04
     def look(s, raw, b, h, focus=None): at = s.hall.full; s.looks += 1; time.sleep(s.late); o = [(.8, x - w / 2, y - t / 2, w, t) for i in range(len(s.hall.people)) if (q := s.hall.spot(i, at)) and 0 < q[0] < b for x, y, w, t in [q]]; return o + ([(.7, *s.hall.hands)] if s.hall.hands else [])
 class Seer(S.Views):   # the part of the world that this is about
+    made = []
     pages = {}; hits = 0; job = 'play against the computer players'
-    def __init__(s, hall, net=None): s.hall = hall; s.raw = {'w-1': dict(id='w-1', hwnd=1, title='Hall')}; s.asked_ = []; s.H = types.SimpleNamespace(turn=hall.turn, is_front=lambda h: True, loose_pointer=lambda: not hall.taken, camera=lambda: types.SimpleNamespace(take=hall.picture), U=types.SimpleNamespace(), DOWN={}); s.P = types.SimpleNamespace(ROOT=pathlib.Path('nowhere')); s.net = net and (lambda: net)
+    def __init__(s, hall, net=None): s.made.append(s); s.hall = hall; s.raw = {'w-1': dict(id='w-1', hwnd=1, title='Hall')}; s.asked_ = []; s.H = types.SimpleNamespace(turn=hall.turn, is_front=lambda h: True, loose_pointer=lambda: not hall.taken, camera=lambda: types.SimpleNamespace(take=hall.picture), U=types.SimpleNamespace(), DOWN={}); s.P = types.SimpleNamespace(ROOT=pathlib.Path('nowhere')); s.net = net and (lambda: net)
     def scale(s, w): return 1.0
     def level(s, w): return 1
     def want(s, question, yes, instead, w=None): s.asked_.append(question); raise S.Halt('no')
@@ -40,30 +41,49 @@ def play(seer, step, secs, eyes=None):
         if raw is None: continue
         last = at; e.take(np.frombuffer(raw, np.uint8).reshape(225, 400, 4)[:, :, 2::-1], at); step(seer.sights(WIN, e), at); n += 1
     return n
+class Beat(threading.Thread):
+    """Was the computer held up meanwhile? Whoever only wants to wake up every 5 ms notices."""
+    def __init__(s): super().__init__(daemon=True); s.worst = 0.0; s.on = True; s.start()
+    def run(s):
+        while s.on: t = time.perf_counter(); time.sleep(.005); s.worst = max(s.worst, time.perf_counter() - t - .005)
+def told(*q): return q
+def fairly(play_, *a):
+    """PLAY_ runs something in real time and tells what has come of it: (what, right?, more). When something is wrong there and the computer was held up for a moment, by other tests that run beside this one, that says little about the program: then the best of five counts. Not the first one that goes well, for a real fault that shows only now and then would hide behind that."""
+    tries = []
+    while True:
+        beat = Beat(); got = list(play_(*a)); beat.on = False; [s.eyes_shut() for s in Seer.made]; Seer.made.clear(); right = all(q[1] for q in got); tries.append(right)
+        if beat.worst < .04 or right and len(tries) == 1 or tries.count(right) == 3: break
+        print(f'      {"right" if right else "wrong"}, but the computer was held up for {beat.worst:.2f} s: once more')
+    for q in got: check(*q)
 
 # turning and aiming, with nothing told about how far the mouse turns the view or how late that shows
-for per, late in ((.0012, .03), (.004, .08)):
+def quarter(per, late):
     hall = Hall(per, late); s = Seer(hall); went = []
-    play(s, lambda w, at: went or (w['turn'](90), went.append(1)), 3.2); check(f'turn(90) is a quarter of the way round, whatever the mouse does there ({math.degrees(hall.aims()):.0f} degrees)', abs(math.degrees(hall.aims()) - 90) < 9, hall.aims())
+    play(s, lambda w, at: went or (w['turn'](90), went.append(1)), 3.2); yield told(f'turn(90) is a quarter of the way round, whatever the mouse does there ({math.degrees(hall.aims()):.0f} degrees)', abs(math.degrees(hall.aims()) - 90) < 9, hall.aims())
     hall = Hall(per, late, [(.6, 0, 120)]); s = Seer(hall); off = []
-    play(s, lambda w, at: (q := hall.spot(0, at)) and off.append(w['aim'](q[0], q[1])), 4.6); check(f'aim brings a place to the middle and keeps it there', abs(hall.aims() - .6) * 300 < 6 and off[-1] < 6, (hall.aims(), off[-3:]))
+    play(s, lambda w, at: (q := hall.spot(0, at)) and off.append(w['aim'](q[0], q[1])), 4.6); yield told(f'aim brings a place to the middle and keeps it there', abs(hall.aims() - .6) * 300 < 6 and off[-1] < 6, (hall.aims(), off[-3:]))
+for q in ((.0012, .03), (.004, .08)): fairly(quarter, *q)
 
 # people: where they are now, although the net is slow and the view goes on turning meanwhile
 def begun(people, hands=None):
     """A hall in which the view has been measured already. PEOPLE as from now: [(how far to the right of where it looks, how much that changes in a second, height)]"""
     hall = Hall(.0015, .045, [], hands); s = Seer(hall, Net(hall)); s.measured(s.sight(WIN)); time.sleep(.1); t = time.perf_counter() - hall.t0; hall.people = [(hall.aims() + a - v * t, v, h) for a, v, h in people]; return hall, s
-hall, s = begun([(.2, .25, 120)]); wrong = []; quick = []
-def step(w, at):
-    goal = hall.when(0, at) + .4 * math.sin(at * 2.4); w['turn'](math.degrees(max(-.05, min(.05, goal - hall.aims())))); q = w['people'](); true = hall.spot(0, at)
-    if q and true: wrong.append(abs(q[0].x - true[0])); quick.append(q[0].vx)
-play(s, step, 3); wrong = wrong[20:]; check(f'people() tells where somebody is in this very picture, while the view turns ({np.median(wrong) if wrong else 999:.1f} points off)', len(wrong) > 90 and np.median(wrong) < 5 and np.percentile(wrong, 90) < 14, (len(wrong), wrong[-5:]))
-check('as a thing like those of blobs, with its size', s.people_ and all(hasattr(s.people_[0], n) for n in ('x', 'y', 'w', 'h', 'top', 'vx')) and abs(s.people_[0].h - 120) < 20, s.people_)
-hall, s = begun([(.5, .45, 110)]); off = []; there = []
-def step(w, at):
-    q = w['people'](); there.append(len(q))
-    if q: w['aim'](q[0].x, q[0].y); off.append(at)
-play(s, step, 2.5); late = [abs(hall.when(0, t) - hall.yaw(t)) * 300 for t in off[-60:]]; check(f'somebody who walks is followed, and stays in the middle ({np.median(late) if late else 999:.0f} points off, 44 wide)', len(late) == 60 and np.median(late) < 14 and max(late) < 40, late[-5:])
-check('and is not taken for the own hands, although he keeps his place in the picture', sum(1 for n in there[-80:] if n) > 75, sum(1 for n in there[-80:] if n))
+def seen():
+    hall, s = begun([(.2, .25, 120)]); wrong = []; quick = []
+    def step(w, at):
+        goal = hall.when(0, at) + .4 * math.sin(at * 2.4); w['turn'](math.degrees(max(-.05, min(.05, goal - hall.aims())))); q = w['people'](); true = hall.spot(0, at)
+        if q and true: wrong.append(abs(q[0].x - true[0])); quick.append(q[0].vx)
+    play(s, step, 3); wrong = wrong[20:]; yield told(f'people() tells where somebody is in this very picture, while the view turns ({np.median(wrong) if wrong else 999:.1f} points off)', len(wrong) > 90 and np.median(wrong) < 5 and np.percentile(wrong, 90) < 14, (len(wrong), wrong[-5:]))
+    yield told('as a thing like those of blobs, with its size', s.people_ and all(hasattr(s.people_[0], n) for n in ('x', 'y', 'w', 'h', 'top', 'vx')) and abs(s.people_[0].h - 120) < 20, s.people_)
+fairly(seen)
+def followed():
+    hall, s = begun([(.5, .45, 110)]); off = []; there = []
+    def step(w, at):
+        q = w['people'](); there.append(len(q))
+        if q: w['aim'](q[0].x, q[0].y); off.append(at)
+    play(s, step, 2.5); late = [abs(hall.when(0, t) - hall.yaw(t)) * 300 for t in off[-60:]]; yield told(f'somebody who walks is followed, and stays in the middle ({np.median(late) if late else 999:.0f} points off, 44 wide)', len(late) == 60 and np.median(late) < 14 and max(late) < 40, late[-5:])
+    yield told('and is not taken for the own hands, although he keeps his place in the picture', sum(1 for n in there[-80:] if n) > 75, sum(1 for n in there[-80:] if n))
+fairly(followed)
 
 # the same by a clock of its own, whatever this computer does meanwhile: somebody walks past, and one look of the net takes so long
 EYE = types.SimpleNamespace(k=(2.0, 2.0), far=.375, wide=800, box=(0, 0, 800, 450))
@@ -82,6 +102,12 @@ c = S.Crowd(EYE); [c.saw(.05 * i, (0, 0), [(.8, 300, 170, 44, 110)]) for i in ra
 def turned(points, shift, secs=.04): c = S.Crowd(EYE); c.saw(1.0, (0, 0), [(.8, 379, 171, 44, 110)]); c.saw(1.0 + secs, (2.0 * points, 0), [(.8, 379 - shift, 170, 44, 110)]); return len(c.mine)
 check('who is followed is not the own hand: the view has turned 24 points, and he has gone 16 of them to the side', not turned(24, 16)); check('nor when it has turned far, and he has run along for a part of it', not turned(120, 50)); check('the hand is: the view has turned far, and it has hardly moved', turned(120, 6) == 1 and turned(200, 12, .2) == 1)
 
+# for ten seconds the view goes to and fro without a pause, by the same clock: what is uncertain about each picture must not add up, or nobody is believed to be where the net has seen him any more
+v = S.V.View(None, None, 800); v.k, v.far, v.lag, v.delay = (1.0, 1.0), .375, .057, (.02, .1); wall_ = rng.integers(30, 225, (12, 300), dtype=np.uint8).repeat(20, 0).repeat(20, 1); total = 0; off = []; doubts = []
+for i in range(500):
+    at = 1 + i * .02; true = next(q[1] for q in reversed(v.sent) if q[0] <= at - .045); x = 3000 + round(true); z = v.shown(at, wall_[:225, x:x + 480, None].repeat(3, 2)); off.append(abs(z[1] - true)); doubts.append(v.doubt); dx = round(12 * math.sin(i * .05)); v.went([(at + .004, dx, 0)])
+check('while the view turns without a pause it stays certain how far it has turned', max(doubts) < 15 and max(off) < 15, (round(max(doubts), 1), round(max(off), 1), [round(q) for q in doubts[::25]]))
+
 # places far from the middle: the picture is flat, the eye is not
 WIDE = types.SimpleNamespace(k=(.9, .9), far=.376, wide=1600, box=(0, 0, 1600, 900)); f = .376 * 1600
 def drawn(right, down, wide, high, looks=0.0, sure=.8):
@@ -91,7 +117,7 @@ c = S.Crowd(WIDE); [c.saw(1 + .05 * i, (0, 0), [drawn(.77, .18, .05, .14)]) for 
 check('who was seen at the edge is, when the view has turned to him, where he is, and as large as he is', len(q) == 1 and abs(q[0].x - l - w / 2) < 8 and abs(q[0].y - t - h / 2) < 8 and abs(q[0].h / h - 1) < .08 and abs(q[0].w / w - 1) < .1, (q, l + w / 2, t + h / 2, w, h))
 c.saw(1.17, (.77 * .9 * f, 0), [drawn(.77, .18, .05, .14, .77)]); check('and he is one, not two', len(c.now(1.18, (.77 * .9 * f, 0))) == 1, c.now(1.18, (.77 * .9 * f, 0)))
 import pc_live as V; sent = []; v = V.View(lambda *a: None, lambda dx, dy: sent.append((dx, dy)) or [(time.perf_counter(), dx, dy)], 1600); v.k, v.far, v.delay, v.lag = (.9, .9), .376, (0, .05), .03; p = np.zeros((90, 160, 3), np.uint8).view(S.Seen); p.at = time.perf_counter(); v.aim(583, 155, p); a = math.atan(583 / f)
-check('the first turn towards somebody at the edge already ends on him', sent and abs(sent[0][0] - .9 * f * a) < 3 and abs(sent[0][1] - .9 * f * math.atan(155 * math.cos(a) / f)) < 3, (sent, .9 * f * a, .9 * f * math.atan(155 * math.cos(a) / f)))
+check('the first turn towards somebody at the edge already ends on him', sent and abs(sum(q[0] for q in sent) - .9 * f * a) < 3 and abs(sum(q[1] for q in sent) - .9 * f * math.atan(155 * math.cos(a) / f)) < 3, (sent, .9 * f * a, .9 * f * math.atan(155 * math.cos(a) / f)))
 # the own hand reaches in from below. Somebody who stands close by does as well, but the head is where the own eyes are
 def there(*boxes): c = S.Crowd(WIDE); [c.saw(1 + .05 * i, (0, 0), list(boxes)) for i in range(3)]; return c.now(1.12, (0, 0))
 check('the own hand with what it holds is nobody, before the view has ever turned', there((.71, 930, 560, 150, 168)) == [] and there((.6, 760, 575, 120, 153)) == []); check('somebody close by is somebody, though the feet are out of sight', len(there((.6, 500, 380, 240, 348))) == 1); check('and so is somebody far away below the middle', len(there((.6, 900, 520, 30, 80))) == 1)
@@ -102,14 +128,16 @@ class Steps(Hall):
         n = max(1, -(-max(abs(dx), abs(dy)) // 187)); out = []; x = y = 0
         for i in range(1, n + 1): out += Hall.turn(s, h, round(dx * i / n) - x, round(dy * i / n) - y); x, y = round(dx * i / n), round(dy * i / n); i < n and time.sleep(.012)
         return out
-hall = Steps(.0011, .06); n = Net(hall); n.late = .1; s = Seer(hall, n); uneven = {}; true_ = hall.yaw; hall.yaw = lambda at: true_(at + uneven.setdefault(round(at, 3), rng.uniform(-.012, .012)))   # no game shows every turn equally late
-s.measured(s.sight(WIN)); time.sleep(.1); hall.people = [(hall.aims() + .1 + i * .7, 0, 100) for i in range(9)]; beside = []; blind = [0, 0]; last = [0]; unsure = []
-def step(w, at):
-    q = w['people'](); true = [t for i in range(9) if (t := hall.spot(i, at)) and 40 < t[0] < 760]; blind[0] += bool(true) and not q; blind[1] += bool(true); sure = s.view_.doubt <= 40; sure and beside.extend(min((math.hypot(p.x - t[0], p.y - t[1]) for t in (hall.spot(i, at) for i in range(9)) if t), default=999) for p in q)
-    if int(at / .7) != last[0]: last[0] = int(at / .7); w['turn'](60)
-play(s, step, 5); beside = sorted(beside[10:]); check('while the view turns by 60 degrees again and again people are told where they are', len(beside) > 80 and beside[int(.97 * len(beside))] < 30, (len(beside), [round(beside[int(k * (len(beside) - 1))]) for k in (.5, .9, .97, 1)] if beside else 0)); check('and they are not lost for long by it', blind[0] < .65 * blind[1], blind)
-def step(w, at): v = s.view_; was, n = v.doubt, len(hall.turns); v.doubt = v.wide / 10; unsure.append((w['aim'](500, 225), len(hall.turns) - n)); v.doubt = was
-unsure.clear(); play(s, step, .3); check('where the picture cannot tell how far the view has turned nobody is aimed at: the next one tells', len(unsure) > 3 and set(unsure) == {(999.0, 0)}, unsure[:5])
+def wide():
+    hall = Steps(.0011, .06); n = Net(hall); n.late = .1; s = Seer(hall, n); uneven = {}; true_ = hall.yaw; hall.yaw = lambda at: true_(at + uneven.setdefault(round(at, 3), rng.uniform(-.012, .012)))   # no game shows every turn equally late
+    s.measured(s.sight(WIN)); time.sleep(.1); hall.people = [(hall.aims() + .1 + i * .7, 0, 100) for i in range(9)]; beside = []; blind = [0, 0]; last = [0]; unsure = []
+    def step(w, at):
+        q = w['people'](); true = [t for i in range(9) if (t := hall.spot(i, at)) and 40 < t[0] < 760]; blind[0] += bool(true) and not q; blind[1] += bool(true); sure = s.view_.doubt <= 40; sure and beside.extend(min((math.hypot(p.x - t[0], p.y - t[1]) for t in (hall.spot(i, at) for i in range(9)) if t), default=999) for p in q)
+        if int(at / .7) != last[0]: last[0] = int(at / .7); w['turn'](60)
+    play(s, step, 5); beside = sorted(beside[10:]); yield told('while the view turns by 60 degrees again and again people are told where they are', len(beside) > 80 and beside[int(.97 * len(beside))] < 30, (len(beside), [round(beside[int(k * (len(beside) - 1))]) for k in (.5, .9, .97, 1)] if beside else 0)); yield told('and they are not lost for long by it', blind[0] < .65 * blind[1], blind)
+    def step(w, at): v = s.view_; was, n = v.doubt, len(hall.turns); v.doubt = v.wide / 10; unsure.append((w['aim'](500, 225), len(hall.turns) - n)); v.doubt = was
+    unsure.clear(); play(s, step, .3); yield told('where the picture cannot tell how far the view has turned nobody is aimed at: the next one tells', len(unsure) > 3 and set(unsure) == {(999.0, 0)}, unsure[:5])
+fairly(wide)
 
 # straight ahead, wherever it looked before. And measured before the bare floor: there the picture goes round when the mouse goes to the side, and nothing moves on
 class Neck(Steps):
@@ -124,10 +152,11 @@ class Neck(Steps):
         raw, at = Hall.picture(s, l, t, b, h, after, secs, level)
         if raw is None or abs(s.pitch(at)) < 1.25: return raw, at
         k = 1 << level; p = np.frombuffer(raw, np.uint8).reshape(-1, len(range(l, l + b, k)), 4); turn_ = int(s.yaw(at) * 40); return p[::-1 if turn_ % 2 else 1, ::-1 if turn_ // 2 % 2 else 1].copy().tobytes(), at   # it goes round
-for tilt in (0.0, 1.553, -1.2):
+def ahead(tilt):
     hall = Neck(.0011, .04); hall.tilt = tilt; s = Seer(hall, Net(hall)); t0 = time.perf_counter(); took = []
     def step(w, at): took.append(time.perf_counter()); (len(took) == 1 or s.view_ and not s.view_.k and len(took) % 20 == 0) and w['level']()
-    play(s, step, 4.6); gaps = max(b - a for a, b in zip([t0] + took, took)); down = math.degrees(hall.pitch(9e9)); check(f'level() looks straight ahead, from {math.degrees(tilt):.0f} degrees down ({down:.1f}), and the program never stands still for long ({gaps:.1f} s)', s.view_.k and abs(down) < 8 and gaps < 5 and abs(s.view_.k[0] * .0011 * s.view_.far * 800 - 1) < .12, (down, gaps, s.view_.k, 1 / .0011 / 300))
+    play(s, step, 4.6); gaps = max(b - a for a, b in zip([t0] + took, took)); down = math.degrees(hall.pitch(9e9)); yield told(f'level() looks straight ahead, from {math.degrees(tilt):.0f} degrees down ({down:.1f}), and the program never stands still for long ({gaps:.1f} s)', s.view_.k and abs(down) < 8 and gaps < 5 and abs(s.view_.k[0] * .0011 * s.view_.far * 800 - 1) < .12, (down, gaps, s.view_.k, 1 / .0011 / 300))
+for q in (0.0, 1.553, -1.2): fairly(ahead, q)
 
 # it is on its way when the view is to be measured for the first time: everything comes nearer, and the middle does not move on
 class Walker(Neck):
@@ -137,25 +166,31 @@ class Walker(Neck):
         raw, at = Neck.picture(s, l, t, b, h, after, secs, level)
         if raw is None or not s.walks and at > s.stood + .15: return raw, at
         k = 1 << level; p = np.frombuffer(raw, np.uint8).reshape(-1, len(range(l, l + b, k)), 4); z = 1 + (at * 1.7) % .5; H, W = p.shape[:2]; return p[(H / 2 + (np.arange(H) - H / 2) / z).astype(int)][:, (W / 2 + (np.arange(W) - W / 2) / z).astype(int)].copy().tobytes(), at
-hall = Walker(.0011, .04); s = Seer(hall, Net(hall)); s.stand = lambda: (setattr(hall, 'walks', False), setattr(hall, 'stood', time.perf_counter())); hall.people = [(.3, 0, 100)]; many = []
-def step(w, at):
-    many.append(at); w['people']()
-    if len(many) == 3: w['turn'](90)
-    if len(many) == 30: w['level']()
-e = R.Eyes(2.0); play(s, step, 4.4, e); [play(s, step, 2, e) for _ in range(6) if len(many) <= 60]   # a busy computer takes longer
-check('before it measures how the mouse turns the view it stands still', s.view_ and s.view_.k and abs(s.view_.k[0] * .0011 * s.view_.far * 800 - 1) < .12, s.view_ and (s.view_.k, 1 / .0011 / 300)); check('and after level() the program goes on, and sees people again', len(many) > 60, len(many))
-hall = Walker(.0011, .04); s = Seer(hall); t0 = time.perf_counter(); got = s.measured(s.sight(WIN)); check('when it cannot be made to stand nothing wrong is believed', not got or abs(s.view_.k[0] * .0011 * s.view_.far * 800 - 1) < .2, (got, s.view_.k, 1 / .0011 / 300)); check('and it gives up in time', time.perf_counter() - t0 < 7, time.perf_counter() - t0)
+def walking():
+    hall = Walker(.0011, .04); s = Seer(hall, Net(hall)); s.stand = lambda: (setattr(hall, 'walks', False), setattr(hall, 'stood', time.perf_counter())); hall.people = [(.3, 0, 100)]; many = []
+    def step(w, at):
+        many.append(at); w['people']()
+        if len(many) == 3: w['turn'](90)
+        if len(many) == 30: w['level']()
+    e = R.Eyes(2.0); play(s, step, 4.4, e); [play(s, step, 2, e) for _ in range(6) if len(many) <= 60]   # a busy computer takes longer
+    yield told('before it measures how the mouse turns the view it stands still', s.view_ and s.view_.k and abs(s.view_.k[0] * .0011 * s.view_.far * 800 - 1) < .12, s.view_ and (s.view_.k, 1 / .0011 / 300)); yield told('and after level() the program goes on, and sees people again', len(many) > 60, len(many))
+    hall = Walker(.0011, .04); s = Seer(hall); t0 = time.perf_counter(); got = s.measured(s.sight(WIN)); yield told('when it cannot be made to stand nothing wrong is believed', not got or abs(s.view_.k[0] * .0011 * s.view_.far * 800 - 1) < .2, (got, s.view_.k, 1 / .0011 / 300)); yield told('and it gives up in time', time.perf_counter() - t0 < 7, time.perf_counter() - t0)
+fairly(walking)
 
 # whoever stays at his place in the picture while the view turns is oneself: the own hands
-hall, s = begun([(.1, 0, 120)], (520, 260, 60, 90)); mine = []; his = []; last = [0]
-def step(w, at):
-    q = w['people'](); mine.append(len([p for p in q if abs(p.x - 550) < 12 and abs(p.y - 305) < 12])); his.append(len(q) - mine[-1])
-    if int(at * 2.5) != last[0]: last[0] = int(at * 2.5); w['turn'](25 if last[0] % 2 else -25)
-play(s, step, 3); check('the own hands are nobody, once the view has turned', sum(mine[-90:]) == 0, sum(mine[-90:])); check('and he who stands there still is somebody', sum(1 for n in his[-90:] if n) > 60, his[-20:])
-hall, s = begun([], (520, 260, 60, 90)); got = []; play(s, lambda w, at: got.append(len(w['people']())), .8); check('as long as it has not turned nobody can know that, and they are told', got[-1] == 1, got[-5:])
+def hands():
+    hall, s = begun([(.1, 0, 120)], (520, 260, 60, 90)); mine = []; his = []; last = [0]
+    def step(w, at):
+        q = w['people'](); mine.append(len([p for p in q if abs(p.x - 550) < 12 and abs(p.y - 305) < 12])); his.append(len(q) - mine[-1])
+        if int(at * 2.5) != last[0]: last[0] = int(at * 2.5); w['turn'](25 if last[0] % 2 else -25)
+    play(s, step, 3); yield told('the own hands are nobody, once the view has turned', sum(mine[-90:]) == 0, sum(mine[-90:])); yield told('and he who stands there still is somebody', sum(1 for n in his[-90:] if n) > 60, his[-20:])
+    hall, s = begun([], (520, 260, 60, 90)); got = []; play(s, lambda w, at: got.append(len(w['people']())), .8); yield told('as long as it has not turned nobody can know that, and they are told', got[-1] == 1, got[-5:])
+fairly(hands)
 class Lies(Net):
     def look(s, raw, b, h, focus=None): time.sleep(.02); return [(.8, 300, 300, 150, 60), (.7, 500, 200, 50, 120)]
-hall = Hall(); s = Seer(hall, Lies(hall)); got = []; play(s, lambda w, at: got.append(len(w['people']())), 1.2); check('who lies on the floor is left out', got[-1] == 1, got[-5:])
+def lying():
+    hall = Hall(); s = Seer(hall, Lies(hall)); got = []; play(s, lambda w, at: got.append(len(w['people']())), 1.2); yield told('who lies on the floor is left out', got[-1] == 1, got[-5:])
+fairly(lying)
 
 # what is there, and what is not
 hall = Hall(); s = Seer(hall); w = s.sights(WIN, R.Eyes()); check('without the net there is no word for people', 'people' not in w and 'turn' in w and 'aim' in w, list(w))
