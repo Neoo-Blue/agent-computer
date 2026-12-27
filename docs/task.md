@@ -177,6 +177,6 @@ The last line is the same for both: seconds, and what a [watch](../test/task_wat
 ## What it cannot do yet
 
 - Only Windows has been tried. Mac and Linux have the same eyes and hands, but no job has run there.
-- Play well in a view of three dimensions. It joins, buys, turns, aims and hits since it can turn the view and see who is there, but it does not know its way about: in a shooter, alone against five computer players for four minutes, from one sentence, 2 hits and 7 falls. Before it had these words it did not hit anybody there.
+- Play well in a view of three dimensions. It joins, buys, turns, aims and hits since it can turn the view and see who is there, but it does not know its way about: in a shooter, alone against five computer players, from one sentence, three games of three to four minutes brought 2 hits and 7 falls, 1 and 6, 1 and 6. Before it had these words it did not hit anybody there.
 - Games that need long planning.
 - It needs Claude Code on the computer, signed in.
