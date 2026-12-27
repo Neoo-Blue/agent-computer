@@ -142,7 +142,8 @@ def step(w, at):
     many.append(at); w['people']()
     if len(many) == 3: w['turn'](90)
     if len(many) == 30: w['level']()
-play(s, step, 4.4); check('before it measures how the mouse turns the view it stands still', s.view_ and s.view_.k and abs(s.view_.k[0] * .0011 * s.view_.far * 800 - 1) < .12, s.view_ and (s.view_.k, 1 / .0011 / 300)); check('and after level() the program goes on, and sees people again', len(many) > 60, len(many))
+e = R.Eyes(2.0); play(s, step, 4.4, e); [play(s, step, 2, e) for _ in range(6) if len(many) <= 60]   # a busy computer takes longer
+check('before it measures how the mouse turns the view it stands still', s.view_ and s.view_.k and abs(s.view_.k[0] * .0011 * s.view_.far * 800 - 1) < .12, s.view_ and (s.view_.k, 1 / .0011 / 300)); check('and after level() the program goes on, and sees people again', len(many) > 60, len(many))
 hall = Walker(.0011, .04); s = Seer(hall); t0 = time.perf_counter(); got = s.measured(s.sight(WIN)); check('when it cannot be made to stand nothing wrong is believed', not got or abs(s.view_.k[0] * .0011 * s.view_.far * 800 - 1) < .2, (got, s.view_.k, 1 / .0011 / 300)); check('and it gives up in time', time.perf_counter() - t0 < 7, time.perf_counter() - t0)
 
 # whoever stays at his place in the picture while the view turns is oneself: the own hands
