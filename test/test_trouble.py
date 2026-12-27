@@ -482,6 +482,28 @@ c = made.Computer(); c.reading = 2.5; w = c.window('Boats'); [w.add('link', n) f
 c.reveal = lambda f, name: name == 'Details 80' and (c.after(.4, lambda: w.add('link', 'Details 80')), True)[1]; out, m, r = job(c, lambda n, t: 'scroll "Details 80" => "Details 80"\ndone "x" => "Details 80"' if n == 1 else 'done "x" => "Home"', 'show it')
 check('what a program can bring into sight by itself is brought there before any picture is read', out.done and len(m.heard) == 1 and not any(looks9) and not [d for d in c.did if d[0] == 'scroll'], str((c.t, looks9, c.did)))
 
+# Impress says in the line at its foot which slide is shown, a moment after it has drawn it, and so small a change is seen in no picture. All of its picture was read for that, for two seconds, and from then on after each click at once, as if the program did not say it
+def slide9(orders, late=1.4, linux=True, long='', drawn=False):
+    c = made.Computer(); c.reading = 2.5; w = c.window('Talk'); [w.add('button', n) for n in ('Home', 'Insert', 'View')]; at = w.add('text', f'Slide 1 of 6{long}', drawn=drawn); looks = []; look = c.things; c.things = lambda w, words=False, told=None, secs=None: (looks.append((round(c.t, 2), bool(words))), look(w, words, told, secs))[1]
+    for n in (3, 4, 5): w.add('item', f'Picture {n}', click=lambda n=n: ([c.after(t, lambda: setattr(w, 'paint', w.paint + 1)) for t in (.2, .4)], c.after(late, lambda: setattr(at, 'name', f'Slide {n} of 6{long}'))))
+    c.mark = lambda v: (p := c.pane(v)) and (p.title, p.paint, len(p.things)); linux and c.tells(); out, m, r = job(c, lambda n, t: orders if n == 1 else 'stop "x"', 'turn the pages'); return out, m, [t for t, words in looks if words], [round(a.ended - a.moved, 1) for a in out.acts if a.moved], c
+ONE9 = 'click "Picture 3" => "Slide 3 of 6"\ndone "x" => "Slide 3 of 6"'
+out, m, read9, took9, c = slide9(ONE9); check('what a program says itself, a little late and hardly to be seen, is known at once: nobody reads its picture for that', out.done and len(m.heard) == 1 and not read9 and took9[0] < 1.7, str((took9, read9, m.heard[1:])))
+out, m, read9, took9, c = slide9(ONE9, long=', Title'); check('also when it stands there with more words around it', out.done and not read9 and took9[0] < 1.7, str((took9, read9, m.heard[1:])))
+out, m, read9, took9, c = slide9('click "Picture 3" => "Slide 3", "of 6"\ndone "x" => "Slide 3 of 6"'); check('and when there are two things to wait for', out.done and not read9 and took9[0] < 1.7, str((took9, read9, m.heard[1:])))
+out, m, read9, took9, c = slide9('click "Picture 3" => "Page 3" or "Slide 3 of 6"\ndone "x" => "Slide 3 of 6"'); check('or one of two', out.done and not read9 and took9[0] < 1.7, str((took9, read9, m.heard[1:])))
+def pages9():   # each click brings the next page, a moment later. Meanwhile a click is lost
+    c = made.Computer(); c.tells(); w = c.window('Survey'); at = w.add('text', 'Step 1 of 9'); late = []
+    def on():
+        if late: return
+        late.append(1); n = int(at.name.split()[1]) + 1; c.after(.18, lambda: (setattr(at, 'name', f'Step {n} of 9'), setattr(w, 'paint', n), late.clear()))
+    w.add('button', 'Next', click=on); return c, at
+c, at9 = pages9(); out, m, r = job(c, lambda n, t: 'click "Next" => "Step"\nclick "Next" => "Step"\nclick "Next" => "Step", "of 9"\ndone "x" => "Step 4 of 9"' if n == 1 else 'stop "x"', 'go on', mind=dict(pace=.01)); check('what stood there before the click already proves nothing before everything has come to rest: the next click would be lost', at9.name == 'Step 4 of 9' and out.done, str((at9.name, m.heard[1:], c.did)))
+out, m, read9, took9, c = slide9(ONE9, .9, False, ', Title'); check('where only one thing can be asked for by its name, the whole window is asked once more before its picture is read', out.done and not read9 and took9[0] < 1.7, str((took9, read9, m.heard[1:])))
+TWO9 = 'click "Picture 3" => "Slide 3 of 6"\nclick "Picture 4" => "Slide 4 of 6"\ndone "x" => "Slide 4 of 6"'
+out, m, read9, took9, c = slide9(TWO9, 2.2, False, ', Title'); check('that its picture said it first proves nothing: when the program says it as well by then, the picture is not read at once the next time', out.done and len(read9) == 2 and took9[1] > 3, str((took9, read9, m.heard[1:])))
+out, m, read9, took9, c = slide9(TWO9, .3, True, drawn=True); check('but where only the picture tells it, it is read as soon as it stands still', out.done and len(read9) >= 2 and took9[1] < 3.3, str((took9, read9, m.heard[1:])))
+
 # pick with a label: what it names is a text, and the list beside it has no name
 c = made.Computer(); w = c.window('Print'); w.add('text', 'Paper'); c.pick = lambda spot, text: c.did.append(('pick', spot.name, text)); out, m, r = job(c, lambda n, t: 'pick "Paper" = "A5" => ?\npick "Paper" = "Paper" => ?' if n == 1 else 'done "x" => "Paper"', 'print it'); check('a list beside a label is chosen from', ('pick', 'Paper', 'A5') in c.did and ('pick', 'Paper', 'Paper') not in c.did and len(m.heard) == 2, str((c.did, m.heard[1:])))
 
