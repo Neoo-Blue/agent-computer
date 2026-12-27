@@ -4398,7 +4398,7 @@ def carried_over(app, a, other, b, held='', again=True):  # drag and drop: somet
         now_ = stands(n); gone = not now_ or now_[0] != stood_[0] and (n['name'] not in was_ or not (l_ := names()) or has_left(n['name'], was_, l_))
         if gone: break
         if time.time() > end - 1.4 * (gone is None or bool(came())):
-            if came(): aside_ += '. It has arrived, though the list still shows it where it was' * (gone is False)
+            if came(): aside_ += ('. It was copied: it lies there now, and here as well' if os.path.lexists(from_) else '. It has arrived, though the list still shows it where it was') * (gone is False)
             else: but = (f'its list has moved on, and the place of "{n["name"]}" is out of sight' if gone is None else f'"{n["name"]}" still stands where it was') + ': look whether it has arrived'
             break
         time.sleep(.03)

@@ -1391,7 +1391,7 @@ class Ends(Folder):  # GTK 4.14: its bar says that it goes further down than it 
 class Low(Folder):  # the list view of macOS 26: it goes on for nearly a row below the end of its bar
     def nodes(s): return [{**c, 'bounds': {**c['bounds'], 'height': 475}} if c['role'] == 'scrollbar' else c for c in super().nodes()]
 class Noted(Folder):  # GNOME's Files: a note about the last move lies over the lowest entries, with a button on it that is called after the folder. A file that is moved leaves the list, and its cell is taken again for the next one. LATE: the note comes up only while something is held
-    note = late = cell = x = disk = till = None; springs = leads = stale = False; deaf = off = 0  # DISK: where these files lie, as the Finder tells it. STALE: the list misses that one has left. OFF: so many times the folder opens just after the file was let go, and then nothing is moved and the window goes back by itself. CELL: the name is a cell of this width, and the rest of the row belongs to others. LEADS: a key leads back to the folder before, and once more to the one before that. DEAF: so many keys are lost first
+    note = late = cell = x = disk = till = None; springs = leads = stale = False; deaf = off = 0  # DISK: where these files lie, as the Finder tells it. STALE: the list misses that one has left, or it was only copied. OFF: so many times the folder opens just after the file was let go, and then nothing is moved and the window goes back by itself. CELL: the name is a cell of this width, and the rest of the row belongs to others. LEADS: a key leads back to the folder before, and once more to the one before that. DEAF: so many keys are lost first
     def rows(s): return [{**c, 'bounds': {**c['bounds'], 'width': s.cell or 880}} for c in super().rows()]
     def lies(s, x, y): return bool(s.note) and s.note[0] <= x < s.note[0] + s.note[2] and s.note[1] <= y < s.note[1] + s.note[3]
     def nodes(s): return [*super().nodes(), *([dict(ref_id='open', role='button', name='Open box', value=None, states=[], depth=1, aid=None, available_actions=['Click'], bounds=B(*s.note))] if s.note else [])]
@@ -1399,7 +1399,7 @@ class Noted(Folder):  # GNOME's Files: a note about the last move lies over the 
     def carry(s, h, a, g, b, *o, along=None):
         s.note = s.late or s.note; at = lambda y: next((c['name'] for c in s.rows() if c['bounds']['y'] <= y < c['bounds']['y'] + 30), None); one, (x, y) = at(a[1]), along and along() or b; to = 'the note' if s.lies(x, y) else at(y); s.did.append((one, to)); s.to(s.at + s.slides); s.x = x
         if to == 'box' and s.off: s.off -= 1; s.was, s.names, s.title, s.till = (s.names, s.title), ['x.txt'], 'box', time.time() + .3; return
-        if to == 'box': s.stale or s.names.remove(one); s.disk and os.rename(s.disk / one, s.disk / 'box' / one)
+        if to == 'box': s.stale or s.names.remove(one); s.disk and (shutil.copy if s.stale == 'copy' else os.rename)(s.disk / one, s.disk / 'box' / one)
         if s.springs: s.was, s.names, s.title = (s.names, s.title), ['x.txt', *[one] * (s.springs != 'lost')], 'box'
     title = property(lambda s: s.own_way() or s.called, lambda s, v: setattr(s, 'called', v))
     def own_way(s):
@@ -1527,6 +1527,7 @@ if not pc.WIN:
         check('.. where that cannot be done, it is said', noted(low_(), springs=True), (good[0], ('ok (with the real mouse)', '"box" opened under it, and that window shows it now')))
         check('.. and when the file is not in it, that too', (noted(low_(), springs='lost', leads=True), noted.shows), ((good[0], ('ok (with the real mouse)', '"box" opened under it, and "f005.txt" was not seen in it: look whether it has arrived')), was_[1]))
         check('the disk says that it has arrived, the list missed it: that is believed, and said', noted(low_(), disk=True, stale=True), (good[0], ('ok (with the real mouse). It has arrived, though the list still shows it where it was', '')))
+        check('.. and a copy stays here as well', noted(low_(), disk=True, stale='copy'), (good[0], ('ok (with the real mouse). It was copied: it lies there now, and here as well', '')))
         check('the folder opens just after the file was let go, nothing is moved and the window goes back by itself: it is carried once more, and no key is pressed', (noted(low_(), disk=True, off=1), noted.lies, noted.shows, [x for x in PC.did if x.startswith('key')]), ((good[0] * 2, ('ok (with the real mouse, two tries)', '')), True, ('crowd', 80), []))
         check('.. and no third time', (noted(low_(), disk=True, off=2), noted.lies), ((good[0] * 2, ('ok (with the real mouse, two tries)', '"f005.txt" still stands where it was')), False))
         check('.. and where nobody tells where a file lies, that is not called done', noted(low_(), off=1), (good[0], ('ok (with the real mouse)', '"box" opened under it, and "f005.txt" was not seen in it: look whether it has arrived')))
