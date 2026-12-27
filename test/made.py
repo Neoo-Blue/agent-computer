@@ -61,7 +61,7 @@ class Computer:
     def settle(s, w, secs): s.pass_(secs)
     def spoken(s, w, x, y): return x, y
     def named(s, job): return next((n for n in s.programs if f'in {n}' in job), None) if s.knows else None
-    knows = unseen = False; touched = 0; secrets = (); cost = {}; cut = False; reading = .12   # READING: so long it takes to read a picture
+    knows = unseen = False; touched = 0; source = ''; secrets = (); cost = {}; cut = False; reading = .12   # READING: so long it takes to read a picture
     def eyeing(s, w): return s.reading
     def slow(s, w): return bool(w) and s.cost.get(w.id, 0) > max(.3, s.reading)
     @property

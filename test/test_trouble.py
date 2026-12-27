@@ -727,6 +727,19 @@ for last9, held9 in (('look', 'done "x"'), ('look\ndouble "b.py" => window "b.py
 c, out, m, r = three9(lambda n, t: 'double "a.py" => window "a.py"\nlook => ?\ndouble "b.py" => window "b.py"\ndouble "c.py" => window "c.py"' if n == 1 else 'done "x" => window "a.py"', mind=dict(pace=0))
 check('with a ? it has to be seen first', out.done and 'ON HOLD: double "b.py"' in m.heard[1] and ('double', 'b.py') not in c.did, str((out.said, c.did, m.heard[1:])))
 
+# An editor that tells nothing of its text: what it shows is read out of its file. The model has to know that, and which line is which, for it goes to them by their number
+class Mute(made.Computer):
+    def text(s, w, t=None): s.source = '' if t else '/home/me/kite/wind.py'; return 'wind' if t else 'import sail\n\ndef lift(area, wind):\n    return area * wind ** 2\n' + 'x = 1\n' * 3000
+c = Mute(); w = c.window('wind.py - kite - Editor'); w.add('field', 'Find', value='wind'); out, m, r = job(c, lambda n, t: ['read', 'read more', 'read "Find"', 'done "x" => window "wind.py"'][n - 1], 'explain it')
+check('a text out of a file says so, and has its numbers', out.done and re.match(r'The text, \d+ signs, out of the file /home/me/kite/wind\.py as it was last saved, for the program does not tell what it shows\. Before each line stands its number:\n\| 1: import sail\n\| 3: def lift\(area, wind\):\n\| 4:     return area \* wind \*\* 2\n\| 5: x = 1\n', m.heard[1]) is not None and '(read more: the next part)' in m.heard[1] and re.search(r'\| \d{4}: x = 1\n', m.heard[2]) is not None, str(m.heard[1][:400]))
+check('and one that the program tells has none', m.heard[3].startswith('The text of "Find", 4 signs:\n| wind\n'), m.heard[3][:200])
+
+# read finds nothing: then the model wants to look at it, always. That was a question of its own
+c = made.Computer(); w = c.window('Chart'); w.add('button', 'Print'); c.window('Notes', at=1).add('document', 'Text', value='Tea and milk'); c.picture = lambda v, part=None: v.title.encode()
+out, m, r = job(c, lambda n, t: 'read' if n == 1 else 'open "Notes" => window "Notes"\nread\nopen "Chart" => window "Chart"\nread' if n == 2 else 'done "x" => window "Chart"', 'what is in it?')
+check('nothing can be read: its picture comes along at once', m.heard[1].startswith('There is no text that could be read. Here is its picture.') and m.pictures[1] in (b'Chart', [b'Chart']) and 'The picture shows this window' in m.heard[1], str((m.pictures, m.heard[1:2])))
+check('and when there was more to be seen on the way as well', '| Tea and milk' in m.heard[2] and 'There is no text that could be read. Here is its picture.' in m.heard[2] and m.pictures[2] in (b'Chart', [b'Chart']), str((m.pictures, m.heard[2:3])))
+
 # A look before something that is not taken back is there to check it. The world tells what that is (pc_asks): it does not do it, and what was to be seen comes first
 class Careful(made.Computer):
     def refused(s, o, spot, *a):

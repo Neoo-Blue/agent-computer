@@ -117,7 +117,7 @@ class Task:
     def __init__(s, job, world, mind, say=print, ways=None, limit=900):
         s.job, s.w, s.mind, s.say, s.ways, s.limit = job, world, mind, say, ways, limit
         s.queue, s.held, s.kept, s.acts, s.went, s.things, s.windows = collections.deque(), [], [], [], [], [], []; s.told, s.numbers, s.like, s.last = {}, {}, {}, 0; s.wrong, s.idle, s.same, s.well = 0, 0, collections.Counter(), set()
-        s.front = s.home = s.before = s.ran = s.reached = None; s.had = {}; s.stood = {}; s.follows = True; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = s.lively = False; s.wrote = s.block = s.asked = s.asked_at = s.sight = s.aside = None; s.told_at = 0; s.late_one = None; s.shows = {}; s.reading = '', 0; s.long = None; s.texts = {}; s.mine = []; s.passed = collections.deque(maxlen=12); s.then = set(); s.cleared = -1; s.part = None; s.good, s.places, s.opened = [], [], {}; s.secret = W.secrets(job); s.unsure = ''; s.doing = None; s.slow = None; s.drew = set(); s.looked = collections.Counter(); s.vain = 0; s.painted = set(); s.out = Outcome(False, '', s.acts)
+        s.front = s.home = s.before = s.ran = s.reached = None; s.had = {}; s.stood = {}; s.follows = True; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = s.lively = False; s.wrote = s.block = s.asked = s.asked_at = s.sight = s.aside = None; s.told_at = 0; s.late_one = None; s.shows = {}; s.reading = '', 0; s.told_of = ''; s.long = None; s.texts = {}; s.mine = []; s.passed = collections.deque(maxlen=12); s.then = set(); s.cleared = -1; s.part = None; s.good, s.places, s.opened = [], [], {}; s.secret = W.secrets(job); s.unsure = ''; s.doing = None; s.slow = None; s.drew = set(); s.looked = collections.Counter(); s.vain = 0; s.painted = set(); s.out = Outcome(False, '', s.acts)
 
     @contextlib.contextmanager
     def spend(s, what):
@@ -737,18 +737,20 @@ class Task:
         return text, pic
     def text(s, o):
         """The whole text of a document, a page or a field, piece by piece. Every line has a sign in front: it was written by others."""
-        if o.text != 'more': s.there(); spot = s.ready(o.on) if o.on else None; s.reading = '\n'.join(s.rows(s.w.text(s.front, spot))), 0
+        if o.text != 'more':
+            s.there(); spot = s.ready(o.on) if o.on else None; t = s.w.text(s.front, spot); out = s.w.source
+            s.reading = '\n'.join([f'{i}: {l}' for i, l in enumerate(t.splitlines(), 1) if l.strip()] if out else s.rows(t)), 0; s.told_of = f', out of the file {out} as it was last saved, for the program does not tell what it shows. Before each line stands its number' * bool(out)
         elif s.long: s.reading = '\n'.join(s.rows(s.w.text(s.front, s.long))), AT_ONCE   # its beginning was told without being asked for
         s.long = None
         t, at = s.reading; s.reading = t, at + PIECE; piece = '\n'.join('| ' + l for l in t[at:at + PIECE].splitlines())
-        return f'The text{f" of {o.on}" if o.on else ""}, {len(t)} signs' + (f', from sign {at} on' if at else '') + f':\n{piece}' + ('\n(read more: the next part)' if at + PIECE < len(t) else '') if t else 'There is no text that could be read: look shows it.'
+        return f'The text{f" of {o.on}" if o.on else ""}, {len(t)} signs' + (f', from sign {at} on' if at else s.told_of) + f':\n{piece}' + ('\n(read more: the next part)' if at + PIECE < len(t) else '') if t else 'There is no text that could be read. Here is its picture.'
     def more_comes(s):
         """Do other orders stand behind this one, written in one go? The end of an answer comes a hundredth of a second after its last line: whoever is not at the end by then is still writing."""
         return (bool(s.queue) or s.wait(.06) is not False) and not (s.queue and s.queue[0].do in ENDS)
     def keep(s, o):
         """A look or a read in the middle of other orders. They go on, and what it has shown is told with all the rest: each of several windows that were to be looked at was a question of its own."""
         s.w.unseen = True   # what cannot be taken back does not go on (Unseen)
-        if o.do == 'read': said = s.text(o); s.kept.append((f'"{flat(s.front.title)}": ' * bool(s.front) + said.replace('(read more: the next part)', '(there is more of it)'), None)); return
+        if o.do == 'read': said = s.text(o); s.kept.append((f'"{flat(s.front.title)}": ' * bool(s.front) + said.replace('(read more: the next part)', '(there is more of it)'), None if s.reading[0] else s.w.picture(s.front))); return
         s.there(); s.w.settle(s.front, .3); part = s.w.around(s.front, s.ready(o.on)) if o.on else None; s.kept.append((f'"{flat(s.front.title)}"' + (', a part of it, enlarged' if part else ''), s.w.picture(s.front, part) if part else s.w.picture(s.front)))
     def talk(s, head, screen=True):
         """Something is there that the model has to know. What waits is told along, and what it wanted to see on the way. SCREEN False: without what is to be seen, which may take long to tell and is not what it wants now."""
@@ -888,7 +890,7 @@ class Task:
                 if o.do in ('unclear', 'done'): s.acts.append(Act(s.hush(o.line), s.w.now(), ok=False))   # no movement, but when it has to be put right it counts as well
                 if o.do == 'unclear': raise Wrong(f'cannot be read: {o.text}')
                 if more: s.keep(o); continue
-                if o.do == 'read': said = s.text(o); s.hold(); s.talk(said, False); continue
+                if o.do == 'read': said = s.text(o); s.hold(); s.see_it = not s.reading[0]; s.talk(said, s.see_it); continue   # where nothing can be read it wants to look at it, always
                 if o.do == 'look': s.glance(); s.see_it = s.w.around(s.front, s.ready(o.on)); s.hold(); s.talk('Here it is.'); continue
                 if o.do == 'react': s.quick(o.text); s.queue or (s.hold(), s.talk('The program has ended.')); continue
                 if o.do == 'done':

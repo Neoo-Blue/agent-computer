@@ -3,7 +3,7 @@
 What it sees comes from the eyes (P.E) and the camera, what it does goes through the hands (P.H), and what pays, deletes, sends or grants rights is asked of the person first (pc_asks).
 Everything in here holds for every program: none is known by name. Where a program tells nothing of itself, its picture has to do."""
 import collections, os, re, time
-from pc_asks import Asks, COMMAND, PRESSED, UNIX
+from pc_asks import Asks, COMMAND, PRESSED, SHELL, UNIX
 from pc_view import Views
 from pc_task import FILES, Given, Thing, Window, Wrong, plain
 from pc_ways import SECRET, form
@@ -33,6 +33,7 @@ def usual():
         except OSError: pass
     return list(dict.fromkeys([home, *(its or [os.path.join(home, n) for n in ('Desktop', 'Documents', 'Downloads', 'Pictures', 'Music', 'Movies')])]))
 class World(Asks, Views):
+    source = ''        # the file out of which the last text was read, for the program itself does not tell it
     put = None         # (kind, name) of what had the cursor when the last text was typed
     go = None          # the browser that the job wants, when it names one
     order = ()         # the windows as they lie, the first one in front
@@ -343,23 +344,67 @@ class World(Asks, Views):
         """The part of a window that is worth seeing when somebody wants to look at this thing: x, y, w, h on the screen."""
         X, Y, W_, H_ = w.box; x, y, b, h = (*s.place(w, t.box), 1, 1) if t.role == 'place' else t.box; b_, h_ = min(W_, max(b + 60, 480)), min(H_, max(h + 40, 320)); return int(min(max(X, x + b / 2 - b_ / 2), X + W_ - b_)), int(min(max(Y, y + h / 2 - h_ / 2), Y + H_ - h_)), int(b_), int(h_)
     def text(s, w, t=None):
-        """All the text of a field, or of the document or page in this window, also what is out of sight. None: it tells none."""
+        """All the text of a field, or of the document or page in this window, also what is out of sight. None: it tells none. An editor that says nothing of its text shows a file, and which one stands in its title: then it is read
+        out of that file, as it was last saved (SOURCE)."""
+        s.source = ''
         def of(n):
             try: return s.E.text_of(n['ref_id'], 3.0) if n and n.get('ref_id') else None
             except (s.E.Eyes, s.P.Fail): return None
         if t is not None: return of(t.ref) or t.value or t.name
-        end = time.perf_counter() + 5; z = s.P.unit(s.raw[w.id])
-        while True:   # a field of one line is no document. When there is nothing else a page may still be on its way: that gets a moment, a table or a dialog has none
-            try: pages = [q for n in s.E.kind(s.raw[w.id]['hwnd'], 50030, whole=False) if (q := s.told(n, w))]
-            except (s.E.Eyes, s.P.Fail): pages = []
-            for q in sorted(pages, key=lambda q: -q.box[2] * q.box[3])[:2]:   # asked for alone: a page may take seconds to tell all that is on it
-                if (v := of(q.ref)) and len(v.strip()) > 40: return v
-            there = s.things(w); all_ = sorted((q for q in there if q.role == 'document' or q.role == 'field' and q.box[3] > 80 * z), key=lambda q: -q.box[2] * q.box[3])
-            for q in all_:
-                if (v := of(q.ref)) and len(v.strip()) > 1: return v
-            if s.settled(w) and (all_ or time.perf_counter() > end - 4.2) or time.perf_counter() > end: break
-            s.nap(.15)
-        return '\n'.join(' = '.join(dict.fromkeys(x for x in (q.name, q.value) if x)) for q in there if q.role in ('text', 'cell', 'item', 'row')) or None
+        path = s.shown_file(w); lies = path and s.saved(path)
+        def tells():
+            end = time.perf_counter() + 5; z = s.P.unit(s.raw[w.id])
+            while True:   # a field of one line is no document. When there is nothing else a page may still be on its way: that gets a moment, a table or a dialog has none
+                try: pages = [q for n in s.E.kind(s.raw[w.id]['hwnd'], 50030, whole=False) if (q := s.told(n, w))]
+                except (s.E.Eyes, s.P.Fail): pages = []
+                for q in sorted(pages, key=lambda q: -q.box[2] * q.box[3])[:2]:   # asked for alone: a page may take seconds to tell all that is on it
+                    if (v := of(q.ref)) and len(v.strip()) > 40: return v
+                there = s.things(w); all_ = sorted((q for q in there if q.role == 'document' or q.role == 'field' and q.box[3] > 80 * z), key=lambda q: -q.box[2] * q.box[3])
+                for q in all_:
+                    if (v := of(q.ref)) and len(v.strip()) > 1: return v
+                if lies or s.settled(w) and (all_ or time.perf_counter() > end - 4.2) or time.perf_counter() > end: break
+                s.nap(.15)
+            return '\n'.join(' = '.join(dict.fromkeys(x for x in (q.name, q.value) if x)) for q in there if q.role in ('text', 'cell', 'item', 'row')) or None
+        v = tells()
+        if lies and s.silent(v, lies): s.source = path; return lies
+        return None if v and all(len(l) < 40 and len(l.split()) < 6 for l in v.splitlines()) and s.draws(w) else v   # nothing but what is written on tabs and buttons
+    def draws(s, w):
+        """Is the cursor in an editor that draws its text itself? What is typed there goes into a field as small as a point, which holds nothing."""
+        n = s.E.focused(.5); b = (n or {}).get('bounds') or {}; return bool(n) and n['role'] == 'textfield' and 0 < max(b.get('width', 0), b.get('height', 0)) < 4 and not (n.get('value') or '').strip()
+    @staticmethod
+    def silent(told, text):
+        """Does what a program tells say nothing of this text? No line of it stands there, and not most of the words at its beginning, as in a table that is told cell by cell. A few of them stand in the names of files and headings beside it."""
+        flat = lambda x: ' '.join(x.split()).casefold(); told = flat(told or ''); words = set(re.findall(r'\w{3,}', text[:2000].casefold()))
+        return not (flat(text) in told or any(len(l) > 11 and l in told for l in map(flat, text[:50000].splitlines())) or sum(x in told for x in words) > max(1, len(words) * .66))
+    @staticmethod
+    def saved(path):
+        """What stands in a file. '' when it is no text, or too much of it."""
+        try:
+            if os.path.getsize(path) > 2e6: return ''
+            with open(path, 'rb') as f: b = f.read()
+        except OSError: return ''
+        if b[:2] in (b'\xff\xfe', b'\xfe\xff'): return b.decode('utf-16', 'replace')
+        try: t = b.decode('utf-8-sig')
+        except UnicodeDecodeError: t = b.decode('cp1252', 'replace')
+        return '' if re.search(r'[\0-\x08\x0e-\x1a]', t) or not t.strip() else t.replace('\r\n', '\n')
+    def shown_file(s, w):
+        """The file that a window shows, going by its title: "wind.py - kite - Editor", "*wind.py (~/kite)", "C:\\kite\\wind.py". It has to lie where this job can mean it, and in a folder that the title names when it names one. '' when there is none or
+        several could be meant. Not of a page, a terminal or a question: they may be called like a file and show something else."""
+        r = s.raw[w.id]; real = lambda p: os.path.expandvars(os.path.expanduser(p))
+        parts = [q for q in (q.strip(' *\u25cf\u2022\u200e\u200f"\'') for q in re.split(r'\s+[-\u2013\u2014|\u2022\u00b7]\s+|[()\[\]]', w.title)) if q]
+        name = next((m[1] for q in parts if (m := re.fullmatch(r'(?:.*[\\/])?([^\\/:*?"<>|]+\.\w{1,8})', q))), '')
+        if not name or w.kind == 'dialog' or s.pages.get(w.id) or s.P.short(r) in s.P.BROWSERS or s.P.a_terminal(r): return ''
+        if whole := next((p for p in map(real, [*FILES.findall(w.title), *filter(PATH.match, parts)]) if os.path.isfile(p)), ''): return whole
+        others = [os.path.basename(q.rstrip('\\/')).casefold() for q in parts if not q.endswith(name)]; folders = [real(q) for q in parts if PATH.match(q)]; one = lambda ps: list({os.path.realpath(p): p for p in ps if os.path.isfile(p)}.values())
+        got = [*s.lies(name), *(os.path.join(d, name) for d in folders)]; end = time.perf_counter() + .3
+        for d in s.spots[1]:   # a project has folders of its own, and a file of this name may lie in several of them
+            for at, below, files in os.walk(d) if os.path.basename(d).casefold() in others else ():
+                if name in files: got.append(os.path.join(at, name))
+                below[:] = [b for b in below if b[0] != '.' and b != 'node_modules']
+                if time.perf_counter() > end: return ''
+        got = one(got); its = [p for p in got if set(others) & {d.casefold() for d in re.split(r'[\\/]', os.path.dirname(p))}]
+        best = its or got if len(others) < 2 else its   # of two other names in a title one is that of the program. What is the other one, when no folder is called so?
+        return best[0] if len(best) == 1 else ''
     def beginning(s, w, t, most):
         """The first MOST signs of the text of one thing, when it can tell them at once. None otherwise: nobody waits for that."""
         try: return s.E.beginning(t.ref['ref_id'], most) if t.ref and t.ref.get('ref_id') else None
@@ -474,8 +519,8 @@ class World(Asks, Views):
             if not left: return ''
             if slow and has is None and n > 1 and blind and s.changed(w, was): return astray()   # nor is it worth a second or more to ask for everything in the window
             if s.went_on == 'enter' and (has is None or g['role'] != 'cell' and (g['role'], g.get('name')) != s.put) and blind and s.changed(w, was) and time.perf_counter() > end - .9: return astray()   # the return key has taken it away, to where nobody can read it: an address, a message, a line for commands that has closed. Then the cursor is somewhere else, and what stands there says nothing about it. Only a table keeps what was written into the cell before
-            if s.went_on == 'enter' and n > 1 and s.P.a_terminal(r) and s.changed(w, was): return astray()   # a command is gone as soon as it is carried out, when it clears the screen or tells more than fits on it
-            if time.perf_counter() > end + 1.5 * (not blind and has is None) or n > 4 and has is None and not seen and blind: break   # where all that was typed so far could be read in the picture a program may only be slow to show it: a text that is typed twice for that is worse than a second
+            if s.went_on == 'enter' and n > 1 and (SHELL.search((g or {}).get('name') or '') or s.P.a_terminal(r)) and s.changed(w, was): return astray()   # a command is gone as soon as it is carried out, when it clears the screen or tells more than fits on it. An editor may have a terminal as well
+            if time.perf_counter() > end + (1.5 if not blind and has is None else 2.5 if s.eyeing(w) > .5 and not s.settled(w) else 0) or n > 4 and has is None and not seen and blind: break   # where all that was typed so far could be read in the picture a program may only be slow to show it: a text that is typed twice for that is worse than a second
             s.nap(.02 if n < 3 else .05)
         if s.painted(r, left): return ''   # only what no field has told
         if (no := astray() if want else ''): return no
