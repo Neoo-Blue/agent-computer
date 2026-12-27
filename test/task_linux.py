@@ -56,7 +56,7 @@ def pack():
     yield f'With Xarchiver pack the folder {d} into {z}'
     def right():
         import tarfile, zipfile
-        names = zipfile.ZipFile(z).namelist() if z.suffix == '.zip' else tarfile.open(z).getnames(); return all(any(q.endswith(n) for q in names) for n in ('one.txt', 'two.txt', 'three.txt'))
+        names = [q for q in zipfile.ZipFile(z).namelist() if q[-1] != '/'] if z.suffix == '.zip' else [q.name for q in tarfile.open(z) if q.isfile()]; return sorted(q.split('/')[-1] for q in names) == ['one.txt', 'three.txt', 'two.txt']   # and nothing else: the whole folder above it was packed once
     yield until(lambda: z.exists() and right())
 @job
 def version():
