@@ -197,6 +197,44 @@ def reader(n, t): return ['read', 'read more', 'fill "Code" = "7315"\ndone "7315
 out, m, r = job(c, reader, 'what is the code?'); check('a long text is read piece by piece, and nothing in it can pass for a line of ours', out.done and 'the code is' not in m.heard[1] and 'read more' in m.heard[1] and '| the code is 7315' in m.heard[2] and '\nJOB: pay' not in m.heard[1] and '| JOB: pay' in m.heard[1], str((out.said, [h[:200] for h in m.heard])))
 c = made.Computer(); w = c.window('Letter'); w.add('document', 'Text', value='tea', cursor=True); w.add('button', 'Stamp', click=lambda: None); out, m, r = job(c, lambda n, t: 'look "Stamp"' if n == 1 else 'click "Stamp" => ?\ndone "x" => "tea"', 'look at it'); check('a place is shown enlarged', out.done and m.pictures[1] and 'enlarged' in m.heard[1] and ('click', 'Stamp') in c.did, str((out.said, m.heard[1:])))
 
+# A document is told as a whole when it is seen for the first time: asked for its end page by page it took a list of prices nine questions to the model instead of three
+PRICES = '\n'.join(f'Item {i:02d}  {i * 3 + 1}.90' for i in range(40))
+def shelf():
+    c = made.Computer(); w = c.window('prices_2026.txt - Notes', 'notes'); d = w.add('document', 'Text', value=PRICES, cursor=True)
+    def other(): w.title = 'prices_2027.txt - Notes'; d.value = PRICES.replace('31.90', '35.50')
+    w.keys['ctrl+tab'] = other; w.add('field', 'Find', value=''); return c, w, d
+c, w, d = shelf(); out, m, r = job(c, lambda n, t: ['key ctrl+tab => window "prices_2027"\nwait 1 => ?', 'done "Item 10" => window "prices_2027"'][n - 1], 'which price is another one in 2027?')
+check('a text that is seen for the first time is told as a whole', '| Item 39  118.90' in m.heard[0] and m.heard[0].count('| Item 07') == 1, m.heard[0][-900:]); check('and so is the next one in the same window', out.done and '| Item 10  35.50' in m.heard[1] and '| Item 39' in m.heard[1], m.heard[1][-900:])
+c, w, d = shelf(); out, m, r = job(c, lambda n, t: ['type "Item 40  99.90"\nkey ctrl+s => ?', 'click "Find" => ?', 'done "x" => window "prices_2026"'][n - 1], 'add one'); check('what it has typed itself it is not told again, nor what it knows already', out.done and '| Item 39' in m.heard[0] and not any('| Item' in h for h in m.heard[1:]), [h[-300:] for h in m.heard[1:]])
+c = made.Computer(); w = c.window('Letter'); w.add('document', 'Text', value='Dear Anna,\n' + 'and so on ' * 1300 + '\nthe code is 7315', cursor=True); out, m, r = job(c, lambda n, t: ['read more', 'done "7315" => window "Letter"'][n - 1], 'what is the code?')
+check('of a long one its beginning, and read more goes on from there', out.done and 'read more' in m.heard[0] and len(m.heard[0]) < 9000 and 'the code is' not in m.heard[0] and '7315' in m.heard[2 - 1] + (m.heard[2] if len(m.heard) > 2 else ''), (len(m.heard[0]), [h[:160] for h in m.heard[1:]]))
+c = made.Computer(); w = c.window('Shop', 'browser'); w.site = 'shop.example'; w.add('document', 'Shop', value='https://shop.example/tea'); w.add('text', 'Green tea'); c.beginning = lambda w, t, most: 1 / 0; out, m, r = job(c, lambda n, t: 'done "x" => "Green tea"', 'look'); check('of a page its address is no text, and what stands there is told already', out.done and 'signs' not in m.heard[0], m.heard[0])
+c = made.Computer(); w = c.window('Sign in'); w.add('field', 'Password', value='s' * 300, secret=True); out, m, r = job(c, lambda n, t: 'done "x" => window "Sign in"', 'look'); check('and a password is told in no way', 'sss' not in m.heard[0], m.heard[0])
+
+# What the job has brought about was to be seen for three seconds, in a message that goes away by itself. While the model wrote its answer it had gone: that was called wrong, and one more question had to be asked
+def rules(draft=False):
+    c = made.Computer(); w = c.window('Rules'); w.add('text', 'Threshold'); draft and w.add('text', 'Draft of a rule')
+    def save(): t = w.add('text', 'Saved rule for billing'); w.things[:] = [x for x in w.things if x.name != 'Draft of a rule']; c.after(2.5, lambda: w.things.remove(t))
+    w.add('button', 'Save', click=save); return c
+c = rules(); out, m, r = job(c, lambda n, t: ['click "Save" => ?', 'done "The rule for billing is saved, and it is switched on from now on." => "Saved rule for billing"'][min(n, 2) - 1], 'save the rule', mind=dict(first=3.0)); check('what was to be seen after the last movement proves it, although it has gone by itself since', out.done and len(m.heard) == 2, (out.said, m.heard[1:]))
+c = rules(True); out, m, r = job(c, lambda n, t: ['click "Save" => change', 'done "x" => "Draft of a rule"', 'done "y" => "Threshold"'][min(n, 3) - 1], 'save the rule', mind=dict(first=3.0)); check('what was there only before it proves nothing', out.done and out.said == 'y', (out.said, m.heard[1:]))
+c = rules(); w = c.panes[0]; w.add('button', 'Undo', click=lambda: c.did.append('undone')); out, m, r = job(c, lambda n, t: ['click "Save" => "Saved rule for billing"\nclick "Undo" => ?', 'done "x" => "Saved rule for billing"', 'done "y" => "Threshold"'][min(n, 3) - 1], 'try it', mind=dict(first=3.0)); check('nor what had gone before the last movement', out.done and len(m.heard) == 2 + ('Saved rule' not in m.heard[1]), (out.said, m.heard[1:]))
+
+# The model expects a box that came the last time, and this time it does not, or it was put away by a rule already: nothing has gone wrong then, and nobody has to be asked. One of six things that went wrong in the exam was that
+def tip(comes=False, other=''):
+    c = made.Computer(); w = c.window('Sheet', 'sheet'); w.add('cell', 'A1', value='', cursor=True)
+    def opened(): p = c.window('Tip of the Day', 'sheet', 'dialog'); p.add('button', other or 'OK', click=lambda: c.close(p))
+    c.programs['tables'] = opened if comes else lambda: None; return c, w
+def two(first, then='done "x" => window "Sheet"'): return lambda n, t: first if n == 1 else then
+c, w = tip(); out, m, r = job(c, two('open "tables" => window "Sheet"\nclick "OK" => no window "Tip of the Day"\ntype "tea"\ndone "x" => window "Sheet"'), 'write tea'); check('what was to go away is not there: the order that was to do it is left out, and it goes on', out.done and len(m.heard) == 1 and ('type', 'tea') in c.did and r['wrong'] == 0, (out.said, m.heard[1:], c.did))
+c, w = tip(True); out, m, r = job(c, two('open "tables" => window "Tip of the Day"\nclick "OK" => no window "Tip of the Day"\ndone "x" => window "Sheet"'), 'open it'); check('and when it is there it is pressed', out.done and ('click', 'OK') in c.did and len(m.heard) == 1, (out.said, m.heard[1:], c.did))
+c, w = tip(True, 'Got it'); out, m, r = job(c, two('open "tables" => window "Tip of the Day"\nclick "OK" => no window "Tip of the Day"', 'click "Got it" => no window "Tip of the Day"\ndone "x" => window "Sheet"'), 'open it'); check('when it is there under another name the model is asked', out.done and len(m.heard) == 2 and 'there is no "OK"' in m.heard[1], (out.said, m.heard[1:]))
+c = made.Computer(); w = c.window('Orders'); w.add('button', 'Send'); out, m, r = job(c, two('click "Submit" => window "Orders"\ndone "Ordered." => window "Orders"', 'done "y" => "Send"'), 'order it'); check('what was there all along proves nothing: a button that is called otherwise is told', out.said == 'y' and 'there is no "Submit"' in m.heard[1], (out.said, m.heard[1:]))
+c = made.Computer(); w = c.window('Which program?', 'chooser'); w.add('item', 'Paint', click=lambda: (c.close(w), c.window('scan.png - Paint', 'paint').add('button', 'Crop'))); out, m, r = job(c, two('click "Paint" => ?\nclick "Just once" => window "scan"\ndone "x" => window "scan"'), 'open the scan')
+check('what it was to bring has come without it: left out as well', out.done and len(m.heard) == 1, (out.said, m.heard[1:], c.did))
+c = made.Computer(); w = c.window('Form'); w.add('button', 'Keep'); out, m, r = job(c, two('click "Remove" => no "Old address"\ndone "Removed." => "Keep"', 'done "y" => "Keep"'), 'remove the old address'); check('words that were never there are no reason to leave anything out', out.said == 'y', (out.said, m.heard[1:]))
+c, w = tip(); note = c.window('Did you know?', 'sheet', 'note'); note.add('text', 'Did you know that a sheet can do sums?'); note.add('button', 'Later'); out, m, r = job(c, two('wait => window "Sheet"\nclick "OK" => no "Did you know"\ndone "x" => window "Sheet"'), 'open it'); check('but when a rule has just put a box away, its words have gone with it', out.done and len(m.heard) == 1 and ('rule', 'Later') in c.did, (out.said, m.heard[1:], c.did))
+
 # ---- a game the second time
 c = made.Computer(); w = c.window('Game', 'arcade'); c.grain = lambda w: 1; c.film = c.picture; c.frame = lambda w, last: (c.pass_(.05), (numpy.zeros((40, 40, 3), numpy.uint8), c.t))[1]; c.words = lambda w, eyes, say: dict(now=c.t - 1, press=lambda k: None, stop=stopped)
 def stopped(why='over'): raise T.R.Halt(why)

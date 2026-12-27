@@ -270,6 +270,10 @@ class World(Asks, Views):
             if s.settled(w) and (all_ or time.perf_counter() > end - 4.2) or time.perf_counter() > end: break
             s.nap(.15)
         return '\n'.join(' = '.join(dict.fromkeys(x for x in (q.name, q.value) if x)) for q in there if q.role in ('text', 'cell', 'item', 'row')) or None
+    def beginning(s, w, t, most):
+        """The first MOST signs of the text of one thing, when it can tell them at once. None otherwise: nobody waits for that."""
+        try: return s.E.beginning(t.ref['ref_id'], most) if t.ref and t.ref.get('ref_id') else None
+        except (s.E.Eyes, s.P.Fail): return None
     def picture(s, w, part=None):
         """A JPEG of the window, at most 1400 points wide. Places in it are places in the talk with the model (place, spoken). PART: only this piece of it, enlarged."""
         import io

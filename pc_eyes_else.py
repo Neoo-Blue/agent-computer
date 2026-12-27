@@ -231,6 +231,7 @@ def focused(secs=1.0):
 def text_of(ref_id, secs=2.0):  # all the text in a control. '' when it is empty, None when it has none to give or hides it
     try: t = asked(S.text, _find(ref_id)[0]); return None if t is None else t.replace('\r\n', '\n').replace('\r', '\n')
     except Eyes: return None
+def beginning(ref_id, most, secs=.4): t = text_of(ref_id, secs); return t and t[:most]
 NO_PRESS = ('soffice', 'libreoffice')  # these fell when a control was pressed from outside: only with the mouse
 WROTE = [0]  # when a text was last put into a field, which no key has done
 def act(ref_id, what, value=None, secs=2.0):

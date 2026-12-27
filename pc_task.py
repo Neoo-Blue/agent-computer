@@ -17,6 +17,7 @@ STILL = 8.0      # in front of a screen on which nothing happens nobody waits lo
 STUCK = 6        # so often in a row a step may go wrong before the job is given up
 SHOWN = 220      # so many things of a window the model is told at once
 PIECE = 12000    # and so many signs of a long text
+AT_ONCE = 6000   # of one that it has not seen yet it is told so many without asking
 ROUND = 4.0      # so often it is told how a program of its own is doing (react)
 
 @dataclass
@@ -70,6 +71,8 @@ class Outcome:
 
 class Wrong(Exception):
     """An order that cannot be carried out, or after which something else is there than was announced."""
+class Missing(Wrong):
+    """What an order needs is not there, and nothing has been touched."""
 class Stop(Exception):
     """The job ends here, whatever the model thinks of it."""
 
@@ -101,7 +104,7 @@ class Task:
     def __init__(s, job, world, mind, say=print, ways=None, limit=900):
         s.job, s.w, s.mind, s.say, s.ways, s.limit = job, world, mind, say, ways, limit
         s.queue, s.held, s.acts, s.went, s.things, s.windows = collections.deque(), [], [], [], [], []; s.told, s.numbers, s.like, s.last = {}, {}, {}, 0; s.wrong, s.idle, s.same, s.well = 0, 0, collections.Counter(), set()
-        s.front = s.home = s.before = None; s.had = {}; s.stood = {}; s.follows = True; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = False; s.wrote = s.block = s.asked = s.asked_at = None; s.told_at = 0; s.late_one = None; s.shows = {}; s.reading = '', 0; s.part = None; s.good, s.places, s.opened = [], [], {}; s.secret = W.secrets(job); s.unsure = ''; s.slow = None; s.out = Outcome(False, '', s.acts)
+        s.front = s.home = s.before = None; s.had = {}; s.stood = {}; s.follows = True; s.trace = collections.deque(maxlen=4000); s.known = None, None, -9; s.late = None; s.old, s.loose = set(), None; s.see_it = s.tried = False; s.wrote = s.block = s.asked = s.asked_at = None; s.told_at = 0; s.late_one = None; s.shows = {}; s.reading = '', 0; s.long = None; s.texts = {}; s.mine = []; s.passed = collections.deque(maxlen=12); s.then = set(); s.cleared = -1; s.part = None; s.good, s.places, s.opened = [], [], {}; s.secret = W.secrets(job); s.unsure = ''; s.slow = None; s.out = Outcome(False, '', s.acts)
 
     @contextlib.contextmanager
     def spend(s, what):
@@ -113,7 +116,7 @@ class Task:
     def look(s, words=False, secs=None):
         """Reads the window in front. Its things keep their numbers for as long as they are the same things. SECS: no longer than that."""
         t = s.w.now(); told = [x for x in s.things if not x.read] if words and s.fresh(s.lately(1.0)) else None   # what it tells has only just been asked: then its picture is all that is missing
-        s.glance(); s.things = s.w.things(s.front, words, told, secs) if s.front else []; s.number(s.things, s.front); s.trace.append((t, f'read {len(s.things)} things{" and the picture" if words else ""} in {s.w.now() - t:.2f} s')); s.known = s.front and s.front.id, s.w.mark(s.front), t; return s.front   # counted from its beginning: what has come while it was read may be missing
+        s.glance(); s.things = s.w.things(s.front, words, told, secs) if s.front else []; s.number(s.things, s.front); s.trace.append((t, f'read {len(s.things)} things{" and the picture" if words else ""} in {s.w.now() - t:.2f} s')); s.known = s.front and s.front.id, s.w.mark(s.front), t; s.passed.append((t, s.things)); return s.front   # counted from its beginning: what has come while it was read may be missing
     def again(s):
         """The same, unless that was done a moment ago and nothing has happened since: no hand has moved, and nothing looks different."""
         return s.front if s.fresh(s.lately(1.5)) else s.look()
@@ -154,7 +157,7 @@ class Task:
         if rest: head += '\nBehind it: ' + ', '.join(f'"{flat(w.title)[:60]}"' for w in rest[:6])
         if was is not None:
             new = [l for n, l in now.items() if was.get(n) != l]; gone = [l for n, l in was.items() if n not in now]
-            if len(new) + len(gone) < .6 * len(now) + 4: return head + ('\nNew or changed: ' + '  '.join(new[:SHOWN]) if new else '\nNothing in it has changed.') + ('\nGone: ' + '  '.join(gone[:40]) if gone else '')
+            if len(new) + len(gone) < .6 * len(now) + 4: return head + ('\nNew or changed: ' + '  '.join(new[:SHOWN]) if new else '\nNothing in it has changed.') + ('\nGone: ' + '  '.join(gone[:40]) if gone else '') + s.whole()
         rows, row, y = [], [], None
         for t in sorted(s.things, key=lambda t: t.box[1] + t.box[3] / 2):
             c = t.box[1] + t.box[3] / 2
@@ -165,7 +168,21 @@ class Task:
         for r in rows + [row]:
             if n > SHOWN: out.append(f'.. and {len(s.things) - n} more further down'); break
             if r: out.append('  '.join(now[t.number] for t in sorted(r, key=lambda t: t.box[0]))); n += len(r)
-        return head + '\n' + '\n'.join(out)
+        return head + '\n' + '\n'.join(out) + s.whole()
+    @staticmethod
+    def rows(text): return [l for l in (text or '').replace('\ufffc', '').splitlines() if l.strip()]   # without the empty ones
+    def whole(s):
+        """What the model has not seen yet of the text of a document or a large field: else it goes through it page by page, and has to be asked again after each. All of it when the document is another one, else the new
+        lines. What it has typed itself it knows."""
+        f, best = s.front, []
+        for t in s.things if f else ():
+            if t.role != 'document' and not (t.role == 'field' and t.box[3] > 80) or t.secret or t.read or re.match(r'\w+://', t.value or ''): continue   # with a page that is its address, and what stands there is told already
+            lines = s.rows(s.w.beginning(f, t, AT_ONCE + 1)); title, was = s.texts.get(t.number, ('', '')); s.texts[t.number] = plain(f.title), plain(' '.join(lines))
+            new = [l for l in lines if plain(l) not in was and not any(q in plain(l) or plain(l) in q for q in s.mine)]
+            if title != plain(f.title) and new: new = lines
+            if len('\n'.join(new)) > len('\n'.join(best)) and (t.value is None or len(' / '.join(lines)) > 160): best, its, more = new, t, new is lines and len('\n'.join(lines)) > AT_ONCE   # a short one stands in its line already
+        if not best: return ''
+        s.long = its if more else None; return f'\n{"The text of" if best is lines or more else "New in the text of"} {its.number}:\n' + '\n'.join('| ' + l for l in '\n'.join(best)[:AT_ONCE].splitlines()) + ('\n(it goes on. read more: the next part)' if more else '')
 
     # ---- finding
     def find(s, t, things=None):
@@ -380,8 +397,16 @@ class Task:
                 far = True
                 if s.w.reveal(s.front, t.name): last = -9; continue
                 if not words and gone > .3: continue
-            if x is None and (still > LEAST and words or gone > MOST): raise heard or Wrong(f'there is no {t} in the window in front')
+            if x is None and (still > LEAST and words or gone > MOST): raise heard or Missing(f'there is no {t} in the window in front')
             s.w.nap(.05)
+    def needless(s, o):
+        """An order for something that is not there, a box that came the last time: is it so already, what was to come of it? The window that was to go is not there, or a rule has put it away. Or the one that was to come
+        has come since the model saw the screen. What was there all along proves nothing: the thing may only be called otherwise."""
+        must = [m for m in o.must if m.kind != 'open']; s.glance()
+        def so(m):
+            here = [w for w in s.windows if alike(m.text, w.title)] if m.kind == 'window' else []
+            return m.kind == 'window' and (not here if m.no else bool(here) and s.front in here and s.front.id not in s.then) or m.kind == 'words' and m.no and s.cleared > s.told_at and s.quickly(m) is not False
+        return o.do in O.CLICKS and bool(must) and all(map(so, must))
     def was(s, o):
         files = {p: s.w.file(p) for p in {m.text for m in o.must if m.kind == 'file'} | set(s.had)}
         if o.do == 'wait': files = {p: s.stood.get(p, s.had.get(p)) for p in files}   # what the last movement has written is what is waited for, also when it was quicker than this order
@@ -436,9 +461,9 @@ class Task:
             s.w.to_front(s.front); s.home = s.front; s.before = was = s.was(o); a.moved = a.moved or s.w.now(); asked = s.w.waited()
             if do in O.CLICKS: s.w.click(spot, do)
             elif do == 'set': s.w.click(spot, 'click')
-            elif do == 'fill': s.secret |= {o.text} if spot.secret and o.text else set(); s.w.fill(spot, o.text); o.keys and s.w.keys(o.keys)
+            elif do == 'fill': s.secret |= {o.text} if spot.secret and o.text else set(); s.mine += [plain(o.text)] * (len(o.text) > 3); s.w.fill(spot, o.text); o.keys and s.w.keys(o.keys)
             elif do == 'pick': s.w.pick(spot, o.text) if spot.role in ('list', 'field', 'button') or alike(o.text, spot.name) < 2 else s.w.click(spot, 'click')
-            elif do == 'type': s.w.type(o.keys)
+            elif do == 'type': s.mine += [plain(v) for k, v in o.keys if k == 'text' and len(v) > 3]; s.w.type(o.keys)
             elif do == 'key': s.w.keys(o.keys)
             elif do == 'hold': s.w.hold(o.keys, o.amount or .5)
             elif do == 'scroll': s.w.scroll(spot, o.text, o.amount)
@@ -483,6 +508,15 @@ class Task:
                 turned += 1; way = 'up'; same = 0
                 if turned > 1: break
         raise Wrong(f'there is no {o.on}, however far one scrolls')
+    def was_there(s, m, was):
+        """For done: did it stand there after the last movement, in a message that has gone by itself since? What the job has brought about was to be seen then, and that proves it as well."""
+        if m.no or m.kind not in ('words', 'value', 'on', 'off'): return False
+        last = max((a.rested or a.moved for a in s.acts if a.moved), default=0); now = s.things
+        try:
+            for at, s.things in s.passed:
+                if at >= last and s.holds(m, was): return True
+            return False
+        finally: s.things = now
     def behind(s, left, was, words):
         """Does all this stand in the window of the work, while another one that was open before lies on it? One that is new, or hangs on it, is news and has to be told."""
         f, h, things = s.front, s.base(), s.things
@@ -509,7 +543,7 @@ class Task:
             rest = .6 * least if gone < 3 and s.heavy(must) else 0   # and all of it is only asked when that does not help
             words = ' '.join(sought) if sought and still >= rest and now - read > .15 + pause and read < since + .15 and (still > .15 and gone > .3 or still > .1 and told > 0 and s.drawn() or now - max(read, t0) > 1) else ''   # what the program does not tell is read off its picture: when it has come to rest, at once when it tells hardly anything, once a second where nothing ever rests
             full = words or still >= rest and now - told > pause and told < since + .3 and (still > .12 or gone > .8)   # and while something is just coming up its window is not asked either
-            left = s.missing(must, was, full, words, peek > 0); told = s.w.now() if full else told; read = told if words else read   # where it takes long to ask, its picture comes first
+            left = s.missing(must, was, full, words, peek > 0); left = [m for m in left if not s.was_there(m, was)] if o.do == 'done' else left; told = s.w.now() if full else told; read = told if words else read   # where it takes long to ask, its picture comes first
             if still > LEAST: left = [m for m in left if not (m.kind == 'window' and not m.no and s.front and any(id == s.front.id and alike(m.text, what) for what, (id, _) in s.opened.items()))]   # what was opened under this name is there, and called otherwise: by the folder it shows, by its document
             if not left or (still > .35 * least or gone > 2 * least) and all(m.kind == 'stir' for m in left): break   # nothing was announced and nothing came of it: a cursor that was at the beginning already. What needs it will tell
             s.surprises(must)
@@ -537,7 +571,7 @@ class Task:
     # ---- what nobody has ordered
     def surprises(s, expected=()):
         """Windows that nobody has asked for are dealt with on the spot, by rules that hold for every program. What the rules cannot decide the model gets to see."""
-        for said in s.w.surprises(expected): s.went.append(said)
+        for said in s.w.surprises(expected): s.went.append(said); s.cleared = s.w.now()
 
     # ---- what goes quicker than the model can think
     def quick(s, first):
@@ -592,7 +626,7 @@ class Task:
 
     # ---- the talk with the model
     def tell(s, text, picture=None):
-        s.out.turns += 1; s.miss = s.block = s.wrote = s.part = None; s.told_at = s.w.now(); s.mind.say(text, picture); s.asked = s.w.now(), 0, s.front and s.front.id, {t.number for t in s.things}; s.saw = s.w.mark(s.front)
+        s.out.turns += 1; s.miss = s.block = s.wrote = s.part = None; s.told_at = s.w.now(); s.then = {w.id for w in s.windows}; s.mind.say(text, picture); s.asked = s.w.now(), 0, s.front and s.front.id, {t.number for t in s.things}; s.saw = s.w.mark(s.front)
     def news(s, head):
         s.glance()
         try: s.at_home()   # before it is read, or the model is told what stands in the window of somebody else
@@ -611,7 +645,9 @@ class Task:
         return text, pic
     def text(s, o):
         """The whole text of a document, a page or a field, piece by piece. Every line has a sign in front: it was written by others."""
-        if o.text != 'more': s.there(); spot = s.ready(o.on) if o.on else None; s.reading = '\n'.join(l for l in (s.w.text(s.front, spot) or '').replace('\ufffc', '').splitlines() if l.strip()), 0
+        if o.text != 'more': s.there(); spot = s.ready(o.on) if o.on else None; s.reading = '\n'.join(s.rows(s.w.text(s.front, spot))), 0
+        elif s.long: s.reading = '\n'.join(s.rows(s.w.text(s.front, s.long))), AT_ONCE   # its beginning was told without being asked for
+        s.long = None
         t, at = s.reading; s.reading = t, at + PIECE; piece = '\n'.join('| ' + l for l in t[at:at + PIECE].splitlines())
         return f'The text{f" of {o.on}" if o.on else ""}, {len(t)} signs' + (f', from sign {at} on' if at else '') + f':\n{piece}' + ('\n(read more: the next part)' if at + PIECE < len(t) else '') if t else 'There is no text that could be read: look shows it.'
     def talk(s, head, screen=True):
@@ -728,6 +764,7 @@ class Task:
                     s.carry_out(o); s.wrong = 0; s.learned(o); s.unsure = o.line if o.open else ''; s.tried = s.tried or o.do == 'hold' or o.open and o.do in ('key', 'click')
                     if o.line not in s.well: s.well.add(o.line); s.same.clear()   # something new has gone well: it gets on
                 except Wrong as e:
+                    if isinstance(e, Missing) and s.needless(o): s.acts.pop(); s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}   (not needed: that is so already)'); continue
                     if o.do in ('unclear', 'done'): s.acts[-1].why = s.hush(str(e)); s.acts[-1].ended = s.w.now()
                     early = getattr(e, 'early', False)   # who only looks up from waiting has done nothing wrong
                     k = s.shown(o), s.hush(str(e))[:80]; s.wrong += not early; s.same[k] += not early; s.say(f'{s.w.now() - s.t0:6.1f}  {k[0]}   <- {s.hush(str(e))[:200]}'); s.failed(o, str(e))
