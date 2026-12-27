@@ -93,6 +93,7 @@ class Computer:
         if p and s.panes[0] is not p: s.panes.remove(p); s.panes.insert(0, p); s.did.append(('front', p.title))
         s.pass_(.01)
     def file(s, path): return s.files.get(path)
+    def found(s, name): return []
     def write(s, path): s.files[path] = s.t
     def refused(s, o, spot, spots, w, things):
         if spot is not None and spot.name in s.no: s.asked.append(spot.name); return f'the person said no to {spot.name}'

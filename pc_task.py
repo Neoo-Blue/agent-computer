@@ -488,6 +488,10 @@ class Task:
             s.vain = 0; return s.moved_on(o, s.before)
         s.vain = 0
         if do == 'open': return s.open(o, a)
+        if do == 'key' and o.pressed in (['alt+tab'], ['cmd+tab']):   # to whichever window was used last. The one that is announced is fetched
+            s.glance(); m = next((m for m in s.each(o.must) if m.kind == 'window' and not m.no), None); w = s.titled_so(m.text) if m else None
+            if not w: raise Wrong(f'{o.pressed[0]} is not pressed, for nobody can tell where it leads to. open "its title" brings a window to the front')
+            s.before = s.was(o); a.moved = s.w.now(); s.w.to_front(w); s.home = w; s.w.nap(.05); s.glance(); o.must = [x for x in o.must if x is not m or alike(m.text, w.title)]; s.see(o, s.before); return s.moved_on(o, s.before)   # one that goes by its program does not say so in its title
         if do == 'scroll' and o.on and not o.text: return s.into_sight(o, a)
         spot, spots, may = None, [], s.MAY.get(do, ())
         with s.spend('finding'):
@@ -534,13 +538,25 @@ class Task:
         """A program, a file, an address, or a window that lies open somewhere, by its whole title. What was opened in this job already is fetched to the front, unless it shows something else by now."""
         s.glance(); s.before = s.was(o); here, at = s.opened.get(plain(o.text), (None, -99)); a.moved = s.w.now(); fresh = False; w = next((w for w in s.windows if plain(w.title) == plain(o.text)), None) or here and next((w for w in s.windows if w.id == here and not (re.search(r'[/\\]|\w\.\w', o.text) and all(m.kind == 'open' for m in o.must) and s.shows.get(plain(o.text), w.title) != w.title)), None)   # an address or a file whose window is called otherwise by now, and nothing was announced that would tell
         if w: s.w.to_front(w)
-        elif here or a.moved - at > 30: s.start(o.text); fresh = True
+        elif here or a.moved - at > 30:
+            try: s.start(o.text); fresh = True
+            except Wrong as e:   # it is no program: the window that shows it is meant, or the one file of that name where this job has to do with files
+                if 'no program called' not in str(e): raise
+                if w := s.titled_so(o.text): s.w.to_front(w)
+                elif len(its := s.w.found(o.text)) == 1: s.start(its[0]); fresh = True
+                elif its: raise Wrong(f'{len(its)} files are called so: ' + ', '.join(its[:5]) + '. Say which')
+                else: raise
         try: s.see(o, s.before)
         except Wrong:
             if fresh or not here and not re.search(r'[/\\]|\w\.\w', o.text): raise
             s.start(o.text); s.see(o, s.before)
         came = w or s.front and (s.front.id != s.before['front'] or s.front.title != s.before['titles'].get(s.front.id)) or any(m.kind != 'open' for m in o.must)   # else it is still on its way, and what lies in front is what lay there before
         s.home = s.front; s.loose = s.before['windows'] if o.open else None; s.opened[plain(o.text)] = s.front.id if came and s.front else None, s.w.now(); s.shows[plain(o.text)] = s.front and s.front.title
+    def titled_so(s, name):
+        """The one window that lies open and has these words in its title, else the one of the program that is called so. None: there is none."""
+        its = [w for w in s.windows if w.kind != 'note' and alike(name, w.title)] or [w for w in s.windows if w.kind != 'note' and alike(name, w.program)]
+        if len(its) > 1: raise Wrong(f'{len(its)} windows are called so: ' + ', '.join(f'"{flat(w.title)[:80]}"' for w in its[:5]) + '. Say the whole title')
+        return its[0] if its else None
     def paged(s):
         """The address that was opened right before this. '': the last thing done was something else."""
         a = next((x for x in reversed(s.acts) if x.ended), None); m = a and re.match(r'open "(\w+://[^"]+)"', a.order); return plain(m[1]) if m else ''
@@ -551,7 +567,9 @@ class Task:
         s.w.settle(s.front, .6)
     def start(s, what):
         had = {w.id: w.title for w in s.windows}; s.opened[plain(what)] = None, s.w.now()
-        with s.spend('opening'): s.w.open(what)
+        with s.spend('opening'):
+            try: s.w.open(what)
+            except Wrong: s.opened.pop(plain(what), None); raise   # then nothing is on its way
         s.glance(); s.opened[plain(what)] = s.front and had.get(s.front.id) != s.front.title and s.front.id or None, s.w.now()   # a new window, or one that shows something new by now. None: still on its way, and nobody starts it twice
     def lost(s, o, was):
         """May it be done once more? Only what does no harm when it comes twice, scrolling and most shortcuts, and only when nothing at all has changed. Never a click or a text: a server that answers after two seconds shows nothing in the first one."""
@@ -877,7 +895,7 @@ class Task:
             if o is None: s.talk('Went as you wrote.' + (f' This came of {s.unsure}' if s.unsure else '')); s.unsure = ''; continue
             with s.spend('checking') if o.when else contextlib.nullcontext(): goes = not o.when or s.so(o.when)
             if not goes: s.say(f'{s.w.now() - s.t0:6.1f}  {s.shown(o)}   (left out)'); s.went.append(f'(Left out, for that was not so: {s.shown(o)})'); s.idle = 0; continue
-            more = o.do in ('look', 'read') and not o.open and s.more_comes()
+            more = o.do in ('look', 'read') and s.more_comes()
             if o.do == 'look' and not o.on and not more: s.hold(); s.see_it = True; s.talk('Here it is.'); continue
             if o.do in ENDS and s.kept: s.queue.appendleft(o); s.hold(); s.talk('Here it is.'); continue
             if o.do == 'stop': raise Stop(o.text)

@@ -468,6 +468,10 @@ class World(Asks, Views):
             s.spots = time.perf_counter(), list(dict.fromkeys(its))
         return [os.path.join(d, name) for d in s.spots[1]]
 
+    def found(s, name):
+        """The files and folders of this name, which was written without saying where, wherever this job can mean it."""
+        return [] if re.search(r'[\\/:*?"<>|]', name) else list({os.path.realpath(p): p for p in s.lies(name) if os.path.exists(p)}.values())
+
     # the beginning of a job, and what it is kept under
     def start(s, windows):
         """The window that the job begins with, and what is in it."""

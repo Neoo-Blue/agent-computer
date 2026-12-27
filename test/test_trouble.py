@@ -724,8 +724,9 @@ check('what was looked at is told also when something behind it goes wrong', m.h
 for last9, held9 in (('look', 'done "x"'), ('look\ndouble "b.py" => window "b.py"', 'done "x"')):
     c, out, m, r = three9(lambda n, t: f'double "a.py" => window "a.py"\n{last9}\ndone "x" => window' + (' "b.py"' if 'b.py' in last9 else ' "a.py"') if n == 1 else 'go on')
     check(f'nothing is called done before it was seen: {last9.splitlines()[-1]}', out.done and len(m.heard) == 2 and f'ON HOLD: {held9}' in m.heard[1] and m.pictures[1] in (b'a.py', [b'a.py']), str((out.said, m.pictures, m.heard[1:])))
-c, out, m, r = three9(lambda n, t: 'double "a.py" => window "a.py"\nlook => ?\ndouble "b.py" => window "b.py"\ndouble "c.py" => window "c.py"' if n == 1 else 'done "x" => window "a.py"', mind=dict(pace=0))
-check('with a ? it has to be seen first', out.done and 'ON HOLD: double "b.py"' in m.heard[1] and ('double', 'b.py') not in c.did, str((out.said, c.did, m.heard[1:])))
+for do9 in ('look', 'read'):   # nearly every order needs a =>, so out of habit a look has one as well
+    c, out, m, r = three9(lambda n, t: f'double "a.py" => window "a.py"\n{do9} => ?\ndouble "b.py" => window "b.py"\n{do9} => ?\ndouble "c.py" => window "c.py"\n{do9} => ?' if n == 1 else 'done "x" => window "c.py"', mind=dict(pace=0))
+    check(f'{do9} => ? is the same as {do9}', out.done and len(m.heard) == 2 and (m.pictures[1] == [b'a.py', b'b.py', b'c.py'] if do9 == 'look' else all(f'| the text of {x}' in m.heard[1] for x in ('a.py', 'b.py', 'c.py'))) and 'ON HOLD' not in m.heard[1], str((out.said, m.pictures, m.heard[1:])))
 
 # An editor that tells nothing of its text: what it shows is read out of its file. The model has to know that, and which line is which, for it goes to them by their number
 class Mute(made.Computer):
@@ -739,6 +740,37 @@ c = made.Computer(); w = c.window('Chart'); w.add('button', 'Print'); c.window('
 out, m, r = job(c, lambda n, t: 'read' if n == 1 else 'open "Notes" => window "Notes"\nread\nopen "Chart" => window "Chart"\nread' if n == 2 else 'done "x" => window "Chart"', 'what is in it?')
 check('nothing can be read: its picture comes along at once', m.heard[1].startswith('There is no text that could be read. Here is its picture.') and m.pictures[1] in (b'Chart', [b'Chart']) and 'The picture shows this window' in m.heard[1], str((m.pictures, m.heard[1:2])))
 check('and when there was more to be seen on the way as well', '| Tea and milk' in m.heard[2] and 'There is no text that could be read. Here is its picture.' in m.heard[2] and m.pictures[2] in (b'Chart', [b'Chart']), str((m.pictures, m.heard[2:3])))
+
+# What could not be opened is not on its way. For half a minute every still screen was waited for as if it were: 45 s for a word that was not there
+def unknown9(): raise T.Wrong('no program called "Nowhere" here')
+c = made.Computer(); c.programs['Nowhere'] = unknown9; c.window('Page').add('text', 'Tea'); out, m, r = job(c, lambda n, t: ['open "Nowhere" => window "Nowhere"', 'wait 30 => "Milk"', 'open "Nowhere" => window "Nowhere"', 'done "x" => "Tea"'][n - 1], 'look for milk'); a = out.acts
+check('what could not be opened is not waited for', out.done and [x.ok for x in a[:3]] == [False] * 3 and a[1].ended - a[1].began < 12, str((out.said, [(x.order, round(x.ended - x.began, 1), x.why) for x in a])))
+check('.. and opening it once more is tried once more', c.did == [('open', 'Nowhere')] * 2 and a[2].why == a[0].why == 'no program called "Nowhere" here' and a[2].ended - a[2].began < 1, str([(x.order, round(x.ended - x.began, 1), x.why) for x in a]))
+
+# A file by its name alone, which is no program: the window that shows it is meant, or the one file of that name where this job has to do with files. And alt+tab with the title that it is to lead to
+def named9(order, titles, files=(), more='done "x" => "Tea"'):
+    c = made.Computer(); c.window('Page', 'browser').add('text', 'Milk'); c.found = lambda name: [f for f in files if f.endswith('/' + name)]
+    for t in titles: c.window(t, 'table', at=len(c.panes)).add('text', 'Tea')
+    def no(what):
+        def f(): raise T.Wrong(f'no program called "{what}" here')
+        return f
+    for n in ('rates.xlsx', 'Rates'): c.programs[n] = no(n)
+    for f in files: c.programs[f] = lambda f=f: c.window(f.split('/')[-1] + ' - Table', 'table').add('text', 'Tea')
+    out, m, r = job(c, lambda n, t: f'{order}\n{more}' if n == 1 else 'stop "no"', 'look at the rates'); return c, out, m
+for order9, titles9, files9, front9, did9 in (
+    ('open "rates.xlsx" => window "rates"', ['rates.xlsx - Table'], ['/home/me/rates.xlsx'], 'rates.xlsx - Table', [('open', 'rates.xlsx'), ('front', 'rates.xlsx - Table')]),
+    ('open "rates.xlsx" => window "rates"', ['Letter - Text'], ['/home/me/rates.xlsx'], 'rates.xlsx - Table', [('open', 'rates.xlsx'), ('open', '/home/me/rates.xlsx')]),
+    ('open "Rates" => ?', ['Rates 2022 - Table'], [], 'Rates 2022 - Table', [('open', 'Rates'), ('front', 'Rates 2022 - Table')]),
+    ('key alt+tab => window "Table"', ['rates.xlsx - Table'], [], 'rates.xlsx - Table', [('front', 'rates.xlsx - Table')]),
+    ('key alt+tab => window "Table"', ['me@home: ~'], [], 'me@home: ~', [('front', 'me@home: ~')])):   # its title does not say which program it is
+    c, out, m = named9(order9, titles9, files9); check(f'{order9}, and there is {titles9 + files9}', out.done and len(m.heard) == 1 and c.panes[0].title == front9 and [d for d in c.did if d[0] in ('open', 'front', 'key')] == did9, str((out.said, c.did, m.heard[1:])))
+for order9, titles9, files9, why9 in (
+    ('open "rates.xlsx" => window "rates"', ['rates.xlsx - Table', 'Copy of rates.xlsx - Table'], [], '2 windows are called so: "rates.xlsx - Table", "Copy of rates.xlsx - Table"'),
+    ('open "rates.xlsx" => window "rates"', [], ['/home/me/rates.xlsx', '/home/me/old/rates.xlsx'], '2 files are called so: /home/me/rates.xlsx, /home/me/old/rates.xlsx'),
+    ('open "rates.xlsx" => window "rates"', [], [], 'no program called "rates.xlsx" here'),
+    ('key alt+tab => window "Letter"', ['rates.xlsx - Table'], [], 'open "its title" brings a window to the front'),
+    ('key alt+tab => ?', ['rates.xlsx - Table'], [], 'open "its title" brings a window to the front')):
+    c, out, m = named9(order9, titles9, files9); check(f'{order9}, and there is {titles9 + files9}: {why9[:40]}', not out.done and why9 in m.heard[1] and not [d for d in c.did if d[0] in ('front', 'key')], str((c.did, m.heard[1:])))
 
 # A look before something that is not taken back is there to check it. The world tells what that is (pc_asks): it does not do it, and what was to be seen comes first
 class Careful(made.Computer):
