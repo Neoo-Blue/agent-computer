@@ -580,7 +580,7 @@ class Task:
                     if kind == 'end' and not bad: due = now + ROUND * calm
                 if not busy and not heard and beats and (now > due or not told and first == (s.ways and s.ways.program) and now - born > 1.5 and s.w.hits == hits and not s.w.down()):   # a remembered program that presses nothing was made for another moment, or for other colours
                     none = [str(c) for c, had in eyes.looked.items() if not had]; eyes.looked.clear()
-                    s.tell(bad + f'It has run for {now - t0:.0f} s, {beats / max(now - t0, .1):.0f} pictures a second.' + ('' if s.w.hits > hits or s.w.down() else ' It has pressed nothing.') + (f' Of {", ".join(none[:6])} there was nothing to be found.' if none else '') + (' It said: ' + ' | '.join(map(str, said[-12:])) if said else '') + '\nHere is how it looks now. A better program, go on, or another order (that ends it).' + ('\nWaiting until it has ended: ' + ' / '.join(o.line for o in s.queue) if s.queue else ''), s.w.film(w)); told, then = True, False; said.clear(); bad = ''; due = now + ROUND; hits = s.w.hits
+                    s.tell(bad + f'It has run for {now - t0:.0f} s, {beats / max(now - t0, .1):.0f} pictures a second.' + ('' if s.w.hits > hits or s.w.down() else ' It has pressed nothing.') + (f' Of {", ".join(none[:6])} there was nothing to be found.' if none else '') + (' It said: ' + ' | '.join(map(str, said[-12:])) if said else '') + '\nHere is how it looks now. A better program, go on, or another order (that ends it).' + ('\nWaiting until it has ended: ' + ' / '.join(o.line for o in s.queue) if s.queue else '') + (f'\n{more}' if (more := s.w.offer(w)) else ''), s.w.film(w)); told, then = True, False; said.clear(); bad = ''; due = now + ROUND; hits = s.w.hits
                 if now - s.t0 > s.limit: raise Stop(f'not done after {s.limit:.0f} s')
         except R.Unclear as e: a.ok = False; a.why = f'the program: {e}'; raise Wrong(a.why)
         finally:
@@ -607,6 +607,7 @@ class Task:
         pic = s.w.picture(s.front, part) if part and s.front else (s.w.film if s.tried else s.w.picture)(s.front) if s.front and (blind or s.see_it) else None; s.see_it = s.tried = False
         if pic and part: a, b = s.w.spoken(s.front, *part[:2]), s.w.spoken(s.front, part[0] + part[2], part[1] + part[3]); text += f'\nThe picture shows a part of this window, enlarged. Its corner at the top left is {a[0]},{a[1]}, the one at the bottom right {b[0]},{b[1]}.'
         elif pic: text += '\nThe picture shows this window. Places in it are X,Y.' + (' The second one shows the last seconds, with the keys below.' if isinstance(pic, list) and len(pic) > 1 else '')
+        if blind and (more := s.w.offer(s.front)): text += '\n' + more
         return text, pic
     def text(s, o):
         """The whole text of a document, a page or a field, piece by piece. Every line has a sign in front: it was written by others."""

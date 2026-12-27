@@ -4,6 +4,7 @@ What it sees comes from the eyes (P.E) and the camera, what it does goes through
 Everything in here holds for every program: none is known by name. Where a program tells nothing of itself, its picture has to do."""
 import collections, os, re, time
 from pc_asks import Asks, PRESSED
+from pc_view import Views
 from pc_task import Thing, Window, Wrong, plain
 from pc_ways import SECRET, form
 import pc_lanes as L
@@ -16,7 +17,7 @@ ADDRESS = re.compile(r'https?://[A-Za-z0-9._~:@%\[\]-]+(?:[/?#][^\s"\u201c\u201d
 CHAIN = re.compile(r'[!-~]{25,}')   # a path, an address: readers of pictures leave such a long chain of signs out, so that it is not seen there says nothing
 WORD = re.compile(r'[\u3040-\u9fff]{1,3}|[^\W_\u3040-\u9fff]+')   # in a script without blanks three signs are a word
 
-class World(Asks):
+class World(Asks, Views):
     put = None         # (kind, name) of what had the cursor when the last text was typed
     go = None          # the browser that the job wants, when it names one
     order = ()         # the windows as they lie, the first one in front
@@ -535,7 +536,7 @@ class World(Asks):
             s.used.add((s.P.OPENED.get(what) or {}).get('id'))   # also one that was there before: now it is meant
         finally: s.P.PLAYING[0] = was
     def let_go(s, end=True):
-        s.due.clear(); s.play = {}
+        s.due.clear(); s.play = {}; s.eyes_shut()
         try: s.H.let_go(of=L.me()); s.P.latin_off()
         except s.P.Fail: pass
         if end:
@@ -582,7 +583,9 @@ class World(Asks):
             def hold(k):
                 k = s.key(k); s.due.pop(k, None); s.hits += 1
                 if k not in s.H.DOWN:
-                    if k.startswith('mouse'): raise R.Halt('click(x, y) is there for the mouse')
+                    if k.startswith('mouse') and not s.taken(w):
+                        if s.view_ and s.view_.key[0] == w.id: return   # a menu, a pause: there is something under the pointer now
+                        raise R.Halt('click(x, y) is there for the mouse')
                     if no := s.leaves([*s.H.DOWN, k]): raise R.Halt(no)
                     now = time.perf_counter(); named = {'return': 'enter'}.get(k, k)
                     if named.split('+')[-1] in ('enter', 'space', 'delete') and now - calm.get(k, -9) > 2:   # where the cursor is changes slowly
@@ -608,7 +611,7 @@ class World(Asks):
             def number(area): return s.number(w, tuple(int(v) for v in area))
             def stop(text='it is over'): raise R.Halt(str(text))
             s.play = dict(eyes=eyes, born=time.perf_counter(), words=dict(blobs=eyes.blobs, moving=eyes.moving, at=eyes.at, hold=hold, free=free, press=press, steer=steer, to=to, click=click, number=number, say=lambda *a: say(' '.join(map(str, a))[:200]), stop=stop))
-        return {**s.play['words'], 'now': time.perf_counter() - s.play['born']}
+        return {**s.play['words'], **(dict(still=eyes.still, **s.sights(w, eyes)) if s.taken(w) or s.view_ and s.view_.key[0] == w.id else {}), 'now': time.perf_counter() - s.play['born']}
     @staticmethod
     def key(k): return {'enter': 'return', 'esc': 'escape', 'del': 'delete'}.get(str(k).lower(), str(k).lower())
     def number(s, w, area):

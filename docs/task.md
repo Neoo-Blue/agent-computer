@@ -25,7 +25,7 @@ Two halves work at the same time.
 5. **When the screen becomes another one while the model thinks**, it is told at once and thinks anew.
 6. **The work goes on in one window.** What is typed never goes into another one that happens to lie in front, nor to where the cursor is after you have used the mouse yourself.
 7. **A program that answers slowly is looked at first**, as a person does it, and asked only for what its picture does not show. In front of a screen on which nothing happens it never waits longer than eight seconds without telling the model.
-8. **What moves by itself** (a game, a machine to watch) is too quick for single orders. There the model writes a small program that runs on every picture, 20 to 60 times a second, and makes it better while it runs. It knows colours, places, speeds and keys, and nothing else: no files, no network, no other code.
+8. **What moves by itself** (a game, a machine to watch) is too quick for single orders. There the model writes a small program that runs on every picture, 20 to 60 times a second, and makes it better while it runs. It knows colours, places, speeds and keys, and nothing else: no files, no network, no other code. Where a window has taken the mouse, so that moving it turns the view, it can turn the view and aim as well: how far the mouse turns it, and how late that shows, is measured on the view itself. Who is to be seen there is told by a small net that knows people; it does not come with `pc`, and without it that word is missing. It is for games against the computer: unless the job says that it is one, you are asked first.
 9. **What was learned is what happened**: in this window, this step, that came of it. The next time the model gets to read it before it begins, also what did *not* work, and every step is checked again.
 
 No program, no website and no kind of game stands in this code by name. [A test](../test/test_names.py) looks for that.
@@ -36,6 +36,7 @@ No program, no website and no kind of game stands in this code by name. [A test]
 | [pc_orders.py](../pc_orders.py) | the small language of the orders, and how it is told to the model |
 | [pc_think.py](../pc_think.py) | the model |
 | [pc_react.py](../pc_react.py) | the small programs for what moves by itself |
+| [pc_view.py](../pc_view.py) | turning the view, aiming, seeing who is there |
 | [pc_ways.py](../pc_ways.py) | what is remembered |
 | [pc_world.py](../pc_world.py) | the real screen: eyes, hands and camera of `pc` |
 | [pc_asks.py](../pc_asks.py) | what you are asked before it is done |
@@ -176,5 +177,6 @@ The last line is the same for both: seconds, and what a [watch](../test/task_wat
 ## What it cannot do yet
 
 - Only Windows has been tried. Mac and Linux have the same eyes and hands, but no job has run there.
-- Games that need more than colours, places and speeds: a view in three dimensions, long planning.
+- Play well in a view of three dimensions. It joins, buys, turns, aims and hits since it can turn the view and see who is there, but it does not know its way about: in a shooter, alone against five computer players for four minutes, from one sentence, 2 hits and 7 falls. Before it had these words it did not hit anybody there.
+- Games that need long planning.
 - It needs Claude Code on the computer, signed in.

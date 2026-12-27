@@ -188,7 +188,14 @@ def pieces(mask, least=1):
 class Eyes:
     """What a program sees. All places are points of the picture that the model has seen; SCALE: so many of them is one point of the picture that is looked at, which may be a smaller one."""
     def __init__(s, scale=1.0): s.scale = scale; s.now = s.then = None; s.t = s.before = 0.0; s.known = {}; s.asked = {}; s.looked = {}   # LOOKED: the colours that were looked for, and whether there was ever anything of them
-    def take(s, picture, t): s.then, s.before, s.now, s.t = s.now, s.t, picture, t; s.asked = {}
+    def take(s, picture, t):
+        import numpy as np
+        s.then, s.before, s.now, s.t = s.now, s.t, picture, t; s.asked = {}; few = picture[::4, ::4, :3].astype(np.int16)
+        if s.base is None or s.base.shape != few.shape or (np.abs(few - s.base).max(2) > 24).mean() > .1: s.base, s.stirred = few, t
+    base, stirred = None, 0.0
+    def still(s):
+        """For so many seconds hardly anything has changed, no more than a corner: something is in the way, or nothing has begun yet."""
+        return s.t - s.stirred
     def cut(s, area):
         H, W = s.now.shape[:2]
         if not area: return 0, 0, W, H
