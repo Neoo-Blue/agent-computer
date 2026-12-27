@@ -43,8 +43,8 @@ check('what sleeps is looked at until its page is there, what is awake not at al
 check('the question that wakes it is asked with every look at its window', [q[3] for q in S.rouse((':1.9', '/a/1'))], ['GetChildren', 'GetAttributes'])
 
 # ---- the text of a page: a browser writes one sign wherever something lies in a text. Chrome also counts its plain words among what lies there, and Firefox does not
-PAGE = {1: (95, '\ufffc' * 6, [2, 3, 6, 20, 21, 22]), 2: (83, 'K2', []), 3: (73, 'The \ufffc is 8,611 m\ufffc high.', [30, 4, 31, 5, 32]), 4: (88, 'mountain', [33]), 5: (120, '\ufffc', [34]), 6: (55, None, [7, 8]), 7: (90, '\ufffc\ufffc', [9, 10]), 8: (90, '\ufffc\ufffc', [12, 13]), 9: (56, 'Elevation', []), 10: (56, '\ufffc', [11]),
-        11: (85, '8,611 m', []), 12: (56, 'Listing', []), 13: (56, 'Eight-thousander', []), 20: (40, 'secret', []), 21: (27, None, []), 22: (85, 'def f():\n    return 1', []), 30: (116, 'The ', []), 31: (116, ' is 8,611 m', []), 32: (116, ' high.', []), 33: (116, 'mountain', []), 34: (88, '[1]', []), 40: (94, None, [2, 6, 41, 22]), 60: (95, '\ufffc' * 4, [61, 62, 63, 68]), 61: (88, 'Home', [], 'block'), 62: (88, 'Shop', [], 'block'),
+PAGE = {1: (95, '\ufffc' * 6, [2, 3, 6, 20, 21, 22]), 2: (83, 'K2', []), 3: (73, 'The \ufffc is 8,611 m\ufffc \ufffc.', [30, 4, 31, 5, 35, 36, 32]), 4: (88, 'mountain', [33]), 5: (120, '\ufffc', [34]), 6: (55, None, [7, 8]), 7: (90, '\ufffc\ufffc', [9, 10]), 8: (90, '\ufffc\ufffc', [12, 13]), 9: (56, 'Elevation', []), 10: (56, '\ufffc', [11]),
+        11: (85, '8,611 m', []), 12: (56, 'Listing', []), 13: (56, 'Eight-thousander', []), 20: (40, 'secret', []), 21: (27, None, []), 22: (85, 'def f():\n    return 1', []), 30: (116, 'The ', []), 31: (116, ' is 8,611 m', []), 32: (116, '.', []), 35: (116, ' ', []), 36: (116, 'high', [37], 'inline'), 37: (116, 'high', []), 33: (116, 'mountain', []), 34: (88, '[1]', []), 40: (94, None, [2, 6, 41, 22]), 60: (95, '\ufffc' * 4, [61, 62, 63, 68]), 61: (88, 'Home', [], 'block'), 62: (88, 'Shop', [], 'block'),
         63: (85, 'High: 8,611\ufffc m', [64], 'flex'), 64: (85, '\ufffca\ufffc', [65, 66, 67], 'inline'), 65: (85, '[', [], 'inline'), 66: (116, 'a', []), 67: (85, ']', [], 'inline'), 68: (31, '\ufffc\ufffc\ufffc', [69, 70, 71], 'block'), 69: (32, 'Read', [], 'inline-block'), 70: (32, 'Edit', [], 'inline-block'), 71: (11, '\ufffc' * 200, [72] * 200, 'inline-block'), 72: (35, 'Norway', []),
         # a page of which little can be seen: its head, one line of the text, and a bar that belongs to a foot far below. Number 84 lies down there too, and Chrome says that it shows
         80: (95, None, [81, 83, 88]), 81: (110, None, [82]), 82: (88, None, []), 83: (85, None, [85, 87]), 85: (73, None, [86, 89]), 86: (116, None, []), 87: (73, None, [90]), 88: (85, None, [91, 92, 84]), 89: (88, None, []), 90: (116, None, []), 91: (73, None, []), 92: (85, None, [93]), 93: (43, None, []), 84: (85, None, []), 41: (73, '', []), 50: (92, None, [51]), 51: (55, None, range(1 << 31))}
@@ -56,7 +56,7 @@ def page_(qs, secs=2):
         if what == 'Parent': return [next((('a', f'/{p}') for p, x in PAGE.items() if p >= 80 and int(q[1][1:]) in x[2]), ('a', S.NONE))]
         if what == 'GetExtents': return [(0, 5000, 90, 20) if q[1] == '/84' else (0, 0, 1000, 700) if q[1] == '/80' else (800, 650, 150, 40)]
         if what == 'GetChildren': return [[('a', f'/{k}') for k in kids]] if len(kids) < 9 else 1 / 0
-        if what == 'GetAttributes': return [{'display': laid[0]}] if laid else None
+        if what == 'GetAttributes': return [{'display': laid[0], 'tag': 'x'}] if laid else [{}]
         return [{'GetRole': role, 'GetInterfaces': [S.ACC, *[S.TEXT] * (text is not None)], 'CharacterCount': len(text or ''), 'ChildCount': len(kids)}[what]]
     return [one(q) for q in qs]
 ask_, S.ask = S.ask, page_; told = 'K2\nThe mountain is 8,611 m[1] high.\nElevation\t8,611 m\nListing\tEight-thousander\ndef f():\n    return 1'
