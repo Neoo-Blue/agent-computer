@@ -65,7 +65,7 @@ check('the page came while the model was still thinking: it is told at once', ou
 c = made.Computer(); w = c.window('Clock'); w.add('text', 'x'); tick = lambda: (setattr(w, 'paint', w.paint + 1), c.after(.1, tick)); tick(); w.add('button', 'Go', click=lambda: None); out, m, r = job(c, lambda n, t: 'click "Go" => ?' if n == 1 else 'done "ok" => "x"', 'go'); check('what only ticks is no new screen', out.done and m.cuts == 0, str(m.heard[1:]))
 def invaders(then, seen=True):
     """A game tells nothing of itself: the words off its picture are read a little differently each time."""
-    c = made.Computer(); c.sight = c.sight if seen else lambda w: None; w = c.window('Invaders'); w.dumb = True; words = [w.add('text', n, drawn=True) for n in ('SCORE', 'LIVES', 'LEVEL', 'START', 'OPTIONS')]; n = [0]; names = [t.name for t in words]
+    c = made.Computer(); c.looked = c.looked if seen else lambda w: None; w = c.window('Invaders'); w.dumb = True; words = [w.add('text', n, drawn=True) for n in ('SCORE', 'LIVES', 'LEVEL', 'START', 'OPTIONS')]; n = [0]; names = [t.name for t in words]
     def tick(): n[0] += 1; [setattr(t, 'name', f'{a} {n[0]}') for t, a in zip(words, names)]; c.after(.1, tick)
     tick(); w.keys['enter'] = lambda: c.after(.9, lambda: then(w)); return job(c, lambda n, t: 'key enter => ?' if n == 1 else 'stop "seen"', 'play')
 out, m, r = invaders(lambda w: None); check('words that are read a little differently off the picture of a game are no new screen', len(m.heard) == 2, str(m.heard[1:]))
