@@ -58,6 +58,7 @@ How the sample was drawn, how a task is run and what counts was published before
 - Before: every task of the sample was prepared and judged once without pc, and all 50 got 0. So no point here is one that a checker gives for doing nothing. Ten tasks outside the sample were used to try the set-up. All ten were right, so nothing had to be changed.
 - The sample ran on 27 December 2026 from 01:11 to 02:01 UTC, on three computers at the same time.
 - Afterwards, outside the count, two of the nine were run again only to find out what had gone wrong: `multi_apps/a74b607e` once and `libreoffice_calc/12382c62` four times. That changes no number here.
+- Found while doing that: when pc was installed on these computers it had switched on GNOME's screen reader (Orca), a fault that the released 0.3.0 has too. So a second program asked every window beside pc during the whole sample. It may have helped, because Orca's questions are what made Chrome show its pages to pc, and it may have done harm, because LibreOffice breaks down now and then when somebody new asks it. pc no longer switches the reader on (a731114 in pull request 9). The ten tasks outside the sample were run once more with that change and without the reader: ten of ten again. The sample itself was not repeated.
 
 ## All fifty
 
