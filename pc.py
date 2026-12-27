@@ -1024,12 +1024,20 @@ WATER = dict(zip('肖则去主舌青忝每原衮刘吉殳又工可台乏孚余�
 def joined(bits):  # between Chinese, Japanese and Korean signs there are no gaps; and a sign the reader took apart is put together again
     t = re.sub('(?<=[\u3040-\u30ff\u3400-\u9fff\uff00-\uffef\u3000-\u303f])\\s+(?=[\u3040-\u30ff\u3400-\u9fff\uff00-\uffef\u3000-\u303f])', '', ' '.join(b[0] for b in bits)); return re.sub('[氵、](.)', lambda m: WATER.get(m[1], m[0]), t) if re.search('[氵、]', t) else t
 FINE = [96]  # how fine the screen is on which the last picture was taken: 96 points to the inch, 192 on many a laptop
-def eased(g, other=False):  # small type is hard to read for Windows: at its own size it loses two words in five, enlarged and a little softened one in five, in the same time
+def stronger(g, seen):  # SEEN: the second opinion on G (eased). Letters that are only a little lighter or darker than their ground are drawn there as strong as all others: the chosen row of a list that has not got the keyboard is white on a light gray
+    import numpy as np
+    a = np.asarray(g).astype(np.int16); T, W = a.shape; f = FINE[0] / 96; at = np.arange(W, dtype=np.int16 if W < 32000 else np.int32); new, end = np.ones(a.shape, bool), np.ones(a.shape, bool); new[:, 1:] = np.abs(np.diff(a, axis=1)) > 1; end[:, :-1] = new[:, 1:]
+    run = np.minimum.accumulate(np.where(end, at, W)[:, ::-1], axis=1)[:, ::-1] - np.maximum.accumulate(np.where(new, at, 0), axis=1); k = np.maximum.accumulate(np.where(run >= 10 * f - 1, at, -1), axis=1)  # the ground is the last run of one colour to the left that is longer than any stroke of a letter
+    d = np.where(k < 0, 0, np.abs(a - np.take_along_axis(a, np.maximum(k, 0).astype(np.intp), 1))); y, x = round(8 * f), round(32 * f); p = np.zeros((-(-T // y) * y, -(-W // x) * x), np.int16); p[:T, :W] = d
+    top = p.reshape(p.shape[0] // y, y, p.shape[1] // x, x).max((1, 3)); q = np.pad(np.where((top >= 12) & (top < 70), top, 0), 1)  # square by square: how strong the strongest letter is there
+    if not q.any(): return seen
+    near = np.max([q[i:i + top.shape[0], j:j + top.shape[1]] for i in range(3) for j in range(3)], 0); gain = np.where((near > 0) & (top < 70), 230 / np.maximum(near, 1), 0).repeat(y, 0).repeat(x, 1)[:T, :W]; return np.where(gain > 0, 255 - np.clip(d * gain, 0, 255), seen)
+def eased(g, other=False):  # small type is hard to read for Windows: at its own size it loses two words in five, enlarged and a little softened one in five, in the same time. In a very large window as well, which then takes half a second
     from PIL import Image, ImageFilter
-    k = min(3 * 96 / FINE[0] if WIN else H.S.FINER / H.S.DPI * 96, (6e6 / max(1, g.width * g.height)) ** .5, 9500 / max(1, *g.size))
+    f, n = 96 / FINE[0], max(1, g.width * g.height); k = (6e6 / n) ** .5; k = min(3 * f, max(k, min(1.6 * f, (21e6 / n) ** .5)), 9500 / max(1, *g.size)) if WIN else min(H.S.FINER / H.S.DPI * 96, k, 9500 / max(1, *g.size))
     if other and min(g.size) > 3:  # a second opinion, which sees something else: every ground has become the same, that of a button too. White letters on a gray button of a dark window are read by nobody otherwise
         import numpy as np
-        a, b = (np.asarray(q).astype(np.int16) for q in (g, g.filter(ImageFilter.BoxBlur(round(18 * FINE[0] / 96))))); g = Image.fromarray((255 - np.clip(np.abs(a - b) * 2, 0, 255)).astype(np.uint8)); k = max(k, 1)
+        a, b = (np.asarray(q).astype(np.int16) for q in (g, g.filter(ImageFilter.BoxBlur(round(18 * FINE[0] / 96))))); g = Image.fromarray(stronger(g, 255 - np.clip(np.abs(a - b) * 2, 0, 255)).astype(np.uint8)); k = max(k, 1)
     return (g, 1) if k < 1.15 or min(g.size) < 4 else (g.filter(ImageFilter.GaussianBlur(.4)).resize((round(g.width * k), round(g.height * k)), Image.LANCZOS), k)
 LOOKALIKE = str.maketrans({'0': 'o', '1': 'i', 'l': 'i', '5': 's', '8': 'b', '9': 'g', '2': 'z', '\u0131': 'i'})
 def likened(t): return same_words(t).translate(LOOKALIKE).replace('rn', 'm').replace('vv', 'w')  # what a reader takes for each other: 0K is OK

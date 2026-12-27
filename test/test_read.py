@@ -76,6 +76,19 @@ for size, least in ((9, 9), (11, 11), (14, 11), (20, 11), (40, 11)):
     im = page(size); t = time.time(); a = M.words(im); b = M.words(im, None, True); took = time.time() - t; got = [w for w in WORDS if M.told_by(a, w) or M.told_by(b, w)]
     check(f'type of {size} points', len(got) >= least, f'{len(got)} of {len(WORDS)} in {took * 500:.0f} ms each, missing {[w for w in WORDS if w not in got]}')
 im = page(12); at = {x['name']: x['at'] for x in M.words(im) if not x.get('part')}; n = M.pick_word(M.words(im), 'Cancel'); want = (12 + 1 * 12 * 17, 10 + 4 * 30); check('it is where it stands, though it was read enlarged', n and abs(n['box'][0] - want[0]) < 4 and abs(n['box'][1] - want[1]) < 8, str(n and n['box']))
+# The chosen row of a list that has not got the keyboard: white letters on a light gray, in a white window. The program told nothing of its list, and nobody could read them
+def pale(ink, ground):
+    f = pc_look.letters(16) if sys.platform != 'win32' else ImageFont.truetype('segoeui.ttf', 16); im = Image.new('RGB', (900, 300), 'white'); d = ImageDraw.Draw(im); d.rectangle((280, 100, 693, 122), fill=(ground,) * 3); d.text((300, 100), 'cube.stl', font=f, fill=(ink,) * 3)
+    for y, t in ((60, 'Name of the part'), (140, 'Print settings')): d.text((300, y), t, font=f, fill=(20, 20, 20))
+    return im
+for ink, ground in ((255, 217), (255, 230), (255, 240), (215, 255), (90, 60), (75, 45)):
+    im = pale(ink, ground); got = M.words(im) + M.words(im, None, True); check(f'letters as light as {ink} on a ground of {ground}', M.told_by(got, 'cube.stl') and M.told_by(got, 'Print settings'), sorted({x['name'] for x in got}))
+# The larger a window, the less its small type was enlarged, and in one as wide as 3400 points it was not at all: every fourth word was missing
+if sys.platform == 'win32':
+    import random; r = random.Random(3); im = Image.new('RGB', (3418, 1377), (250, 250, 250)); d = ImageDraw.Draw(im); said = []; MANY = 'Account Address Amount Archive Balance Border Budget Calendar Category Chapter Comment Contents Customer Delivery Details Document Download Editor Filter Folder Header History Invoice Language Library Margin Message Monthly Number Office Paragraph Picture Preview Product Project Quarter Receipt Region Review Search Section Shipping Speaker Storage Summary Template Transfer Version Volume Weekly'.split()
+    for y in range(20, 1340, 52):
+        for x in range(20, 3300, 230): t = r.choice(MANY); a, b = x + r.randrange(90), y + r.randrange(20); d.text((a, b), t, font=ImageFont.truetype(r.choice(('segoeui.ttf', 'arial.ttf', 'calibri.ttf')), r.choice((12, 12, 13, 14))), fill=(r.choice((0, 30, 96)),) * 3); said.append((t, a, b))
+    t9 = time.time(); got = M.words(im); took = time.time() - t9; hits = sum(any(x['name'].strip() == t and abs(x['box'][0] - a) < 14 and abs(x['box'][1] - b) < 16 for x in got) for t, a, b in said); check('small type in a window 3400 points wide', hits > .88 * len(said), f'{hits} of {len(said)} in {took:.2f} s')
 box = [x['box'] for x in M.words(im)]; check('no place lies beyond the edge of the picture, not by a hair', all(l >= 0 and t >= 0 and r <= im.width and b <= im.height for l, t, r, b in box))
 if sys.platform == 'darwin' and M.NAT:  # there the readers differ: one for Latin and Cyrillic letters, and one for each script of the East, which takes three times as long
     S = M.H.S; asked = []; real = S.seen_in; S.seen_in = lambda *a: asked.append(a[3]) or real(*a); a = M.words(page(14), 'Continue'); S.seen_in = real
