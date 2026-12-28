@@ -8,6 +8,7 @@ A lot else was running on that laptop, and it was often short of memory. The sam
 
 **A job is right** when the right thing came out: the file, the page, the setting of Windows. What `pc` says about itself does not count. Only where reading itself is tested does the test look at what `pc` has read.
 
+- [OSWorld: a hundred everyday jobs, before and now](osworld.md), on a page of its own
 - [A program it has never seen](#a-program-it-has-never-seen)
 - [A real agent, its thinking included](#a-real-agent-its-thinking-included)
 - [How soon a fresh agent begins](#how-soon-a-fresh-agent-begins)

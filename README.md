@@ -139,7 +139,18 @@ STEPS
 | **`pc task`**, the second time, with other content | 235&nbsp;s |
 | **A fresh agent** that calls `pc` step by step | 629&nbsp;s |
 
-In that exam 51 of 52 runs came out right, judged by the files and pages. **Every agent on Windows or Linux begins with it by itself,** if Claude Code is installed as well: that is what it thinks with, and it counts towards your plan, also when another agent has given the job. What is too large for one job, such as a long presentation or a model in Blender, still goes the way described above. In a fast game that has to be aimed at it still fails. [How it works, and every time](docs/task.md)
+In that exam 51 of 52 runs came out right, judged by the files and pages.
+
+[OSWorld](docs/osworld.md) is a public test of everyday jobs on a Linux desktop, with checkers of its own. A hundred of its tasks, done by two versions on the same day:
+
+| 100 tasks of OSWorld | Right | Time of a task, in the middle | All together |
+|---|---|---|---|
+| **0.4.0** | 86 | 17&nbsp;s | 40&nbsp;min |
+| The state two days before it | 83 | 29&nbsp;s | 66&nbsp;min |
+
+[The page about it](docs/osworld.md) names all hundred, and says of each of the fourteen why it was not right.
+
+**Every agent on Windows or Linux begins with it by itself,** if Claude Code is installed as well: that is what it thinks with, and it counts towards your plan, also when another agent has given the job. What is too large for one job, such as a long presentation or a model in Blender, still goes the way described above. In a fast game that has to be aimed at it still fails. [How it works, and every time](docs/task.md)
 
 ## A program it has never seen
 
