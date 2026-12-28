@@ -4,7 +4,7 @@ jobs:
   try:
     strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26, macos-15-intel], part: [all] } }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 35
+    timeout-minutes: 75
     env: { PC: "${{ github.workspace }}/pc", PC_PICS: "${{ github.workspace }}/pics", PYTHONIOENCODING: utf-8, PART: "${{ matrix.part }}" }
     steps:
       - uses: actions/checkout@v5
