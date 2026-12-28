@@ -765,10 +765,12 @@ def volume(to=None, mute=None):
     if mute is not None: script(f'set volume output muted {str(bool(mute)).lower()}')
     m = re.search(r'output volume:(\d+).*output muted:(\w+)', script('get volume settings')); return (int(m[1]), m[2] == 'true') if m else None
 def locked(): d = take(CG.CGSessionCopyCurrentDictionary()); return bool(d is None or d.get('CGSSessionScreenIsLocked') or d.get('kCGSSessionOnConsoleKey') is False)
-def wake():  # a dark screen comes on. One that wants a password goes on wanting it
+def wake():  # a dark screen comes on, and a screen saver that wants no password opens at a click: it does not at a move. One that wants a password goes on wanting it
     try: io_ = lib('IOKit'); sig(io_.IOPMAssertionDeclareUserActivity, INT, PTR, UINT, PTR); io_.IOPMAssertionDeclareUserActivity(cs('pc'), 0, byref(UINT()))
     except (OSError, AttributeError): pass
     for d in (3, -3): send([('by', d, 0)]); time.sleep(.05)
+    time.sleep(1)
+    if locked(): send([('button', 'left', 1)]); time.sleep(.06); send([('button', 'left', 0)]); time.sleep(.5)
 def answerable():  # the program that the system asks the person about: the terminal or the agent pc was started from
     f = getattr(SYS, 'responsibility_get_pid_responsible_for_pid', None); p = f(os.getpid()) if f else 0; q = file(p) if p and p > 0 else ''; m = re.search(r'([^/]+)\.app/', q); return m[1] if m else os.path.basename(q) or 'the program that starts pc'
 def missing():  # what pc check says about the parts of this system that it stands on. What is not allowed yet is asked for: the system then shows the person where
