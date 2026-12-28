@@ -1268,34 +1268,7 @@ def ask(q, *yes):  # our own question window; no answer means no
             t = tk.Tk(); t.title(ASKS); t.attributes('-topmost', True); got = ['']; tk.Label(t, text=q, font=('', 12), wraplength=460, justify='left', padx=24, pady=20).pack(); f = tk.Frame(t, pady=14); f.pack()
             for x in ('No', *yes): tk.Button(f, text=x, width=max(13, min(len(x) + 2, 40)), command=lambda x=x: (got.__setitem__(0, x), t.destroy())).pack(side='left', padx=6)
             def still(): (got.__setitem__(0, 'No'), t.destroy()) if l.left() else t.after(300, still)  # whoever asked has gone: then there is nothing to allow any more
-            def told(when):  # only the trial: what has become of the window
-                import ctypes as C
-                try:
-                    U = H.U; g = U.GetWindowLongW; w_ = int(t.wm_frame(), 16); c_ = t.winfo_id(); r = (C.c_long * 4)(); U.GetWindowRect(C.c_void_p(w_), C.byref(r)); n = C.create_unicode_buffer(100); U.GetClassNameW(C.c_void_p(w_), n, 100); K = C.WinDLL('kernel32'); K.GetCurrentProcess.restype = C.c_void_p; me_ = C.c_void_p(K.GetCurrentProcess())
-                    own = []; F = C.WINFUNCTYPE(C.c_int, C.c_void_p, C.c_void_p)
-                    def one(h, _):
-                        m = C.create_unicode_buffer(100); U.GetClassNameW(C.c_void_p(h), m, 100); x = C.create_unicode_buffer(100); U.GetWindowTextW(C.c_void_p(h), x, 100); own.append((hex(h), m.value, x.value, 'SEEN' if U.IsWindowVisible(C.c_void_p(h)) else 'hidden')); return 1
-                    U.EnumThreadWindows(K.GetCurrentThreadId(), F(one), None); d = C.create_unicode_buffer(100); U.GetThreadDesktop.restype = C.c_void_p; U.GetUserObjectInformationW(C.c_void_p(U.GetThreadDesktop(K.GetCurrentThreadId())), 2, d, 200, None)
-                    line = f'{when}: wrapper {w_:x} child {c_:x} parent {U.GetParent(C.c_void_p(c_)) or 0:x} is {U.IsWindow(C.c_void_p(w_))} seen {U.IsWindowVisible(C.c_void_p(w_))} class {n.value} rect {list(r)} style {g(C.c_void_p(w_), -16) & 0xffffffff:x} ex {g(C.c_void_p(w_), -20) & 0xffffffff:x} mapped {t.winfo_ismapped()} state {t.state()} size {t.winfo_width()}x{t.winfo_height()} desk {d.value} gdi {U.GetGuiResources(me_, 0)} user {U.GetGuiResources(me_, 1)} front {U.GetForegroundWindow() or 0:x} own {own}'
-                except Exception as e: line = f'{when}: {type(e).__name__}: {e}'
-                with open(r'C:\ProgramData\pc-asks.log', 'a', encoding='utf-8') as o: o.write(f'{time.time():.3f} {threading.get_ident()} {line}\n')
-            def seen():
-                try: return bool(H.U.IsWindowVisible(int(t.wm_frame(), 16)))
-                except Exception: return None
-            def cures():
-                if seen() is not False: return
-                told('NOT SEEN after update'); 
-                for k in range(20): time.sleep(.05); t.update()
-                told('one second later'); 
-                if seen() is not False: return told('CURED by waiting')
-                H.U.ShowWindow(int(t.wm_frame(), 16), 4); t.update(); told('after ShowWindow')
-                if seen() is not False: return told('CURED by ShowWindow')
-                t.withdraw(); t.update(); t.deiconify(); t.update(); told('after withdraw and deiconify')
-                if seen() is not False: return told('CURED by deiconify')
-                t.attributes('-topmost', False); t.attributes('-topmost', True); t.update(); told('after topmost off and on')
-                if seen() is not False: return told('CURED by topmost')
-                told('NOT CURED')
-            try: still(); t.after(100000, t.destroy); told('before'); t.update(); told('after'); cures(); L.aside(t.mainloop); ask.silent = not got[0]; return got[0] or 'No'
+            try: still(); t.after(100000, t.destroy); t.update(); L.aside(t.mainloop); ask.silent = not got[0]; return got[0] or 'No'
             finally: still = f = t = None; gc.collect()  # nothing of that window may be left over for another thread to tidy up: the library that draws it ends the whole process then
         ask.open = getattr(ask, 'open', 0) + 1
         if NAT: H.BY_HAND = collections.deque(maxlen=0)  # the hand that answers does not take the mouse away from anybody: no program in the background ends for that, neither the one that asks nor another
