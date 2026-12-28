@@ -6,7 +6,6 @@ jobs:
     strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4, 5, 6, 7, 8] } }
     runs-on: windows-2025
     timeout-minutes: 25
-    env: { PC_PICS: "${{ runner.temp }}/pics", MINUTES: "13" }
     steps:
       - uses: actions/checkout@v5
       - name: install from this copy
@@ -14,6 +13,7 @@ jobs:
         run: powershell -ExecutionPolicy Bypass -File install.ps1
       - name: again and again
         shell: bash
+        env: { PC_PICS: "${{ runner.temp }}/pics", MINUTES: "13" }
         run: ~/.pc/bin/uv.exe pip install -q --python ~/.pc/py/Scripts/python.exe py-spy; ~/.pc/py/Scripts/python.exe test/try_admin.py
       - uses: actions/upload-artifact@v4
         if: always()
