@@ -1,0 +1,21 @@
+# OSWorld's own machine, in a virtual machine on GitHub's Linux. No sign-in is on this machine: the model is asked over a line to the computer where somebody is signed in
+name: osworld
+on: { push: { branches: ["osworld-try**"] } }
+permissions: { contents: read }
+jobs:
+  linux:
+    strategy: { fail-fast: false, matrix: { n: [21, 22, 23] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+      - name: room for the machine, and leave to use the processor's virtualization
+        run: |
+          df -h / /mnt 2>/dev/null; ls -l /dev/kvm; sudo chmod 666 /dev/kvm; nproc; free -g | head -2
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache /usr/share/swift /usr/local/share/boost /usr/local/share/powershell; docker image prune -af > /dev/null; df -h /
+          python3 -m venv $HOME/line && $HOME/line/bin/pip install -q websockets
+      - name: a line to the computer where somebody is signed in, until everything is over
+        env: { EXAM_DOOR: "${{ secrets.EXAM_DOOR }}-${{ matrix.n }}", FAR_BIND: 0.0.0.0 }
+        run: |
+          bash osworld/setup.sh > $HOME/setup.log 2>&1 &
+          while [ ! -e /tmp/exam-done ]; do $HOME/line/bin/python -u osworld/far.py 8766 14b4bf473dabaf6d84d784e034dc39f1a07abe6903d3c3d6d782094c8f8947ed > /tmp/far-$(date +%H%M%S).log 2> /tmp/far.err || true; sleep 2; done

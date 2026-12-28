@@ -103,6 +103,20 @@ def pairs(text):  # [(what it does, keys)], in the order of the page
         elif d and not c and len(d) > 1: out.append((plain(a), d))
     seen = set(); return [x for x in out if not (x in seen or seen.add(x))]
 
+_KEY = r'(?:the )?["\'\u201c<\[]?(space ?bar|space|enter|return|shift|ctrl|control|tab|(?:left|right|up|down)(?:(?: ?(?:/|and|or|,) ?)(?:left|right|up|down))*(?:[ -]arrows?)?|arrow keys|cursor keys|arrows|wasd|[a-z]|\u2191|\u2193|\u2190|\u2192)["\'\u201d>\]]?(?: ?(?:bar|keys?))?'
+_DOES = r'(jump|duck|crouch|shoot|fire|rotate|turn|move|steer|walk|run|drop|flap|fly|accelerate|speed up|brake|slow down|thrust|attack|dash|slide|boost|launch|bounce|control|serve|hyperspace|climb|dig|kick|punch|block|swing|switch|change|flip|throw|swim|pause|mute|restart|quit)'
+_SAYS = [re.compile(r'\b(?:press|use|using|hit|tap|push|hold|pressing)\b (?:down )?' + _KEY + r'(?: ?(?:/|or|and|,) ?(?:' + _KEY[:-1] + r')|(?: or| /)(?: the)? (?:tap|click|mouse|swipe)\w*)?,? (?:to|for|and) (?:make \w+ \w+ )?' + _DOES), re.compile(r'(?:^|[.,;:!\u2022\u00b7]|\band\b)\s*' + _KEY + r' ?(?:=|-|\u2013|\u2014|:|to|for) ?' + _DOES), re.compile(_DOES + r'(?: \w+){0,3}? (?:with|using|by pressing)(?: the)? ' + _KEY), re.compile(_DOES + r' ?(?::|=|-|\u2013|\u2014) ?' + _KEY + r'(?=$|[ .,;)])')]
+def rules(text):
+    """What a sentence on the page of a game says about its keys: 'Press Space to jump; hold Down to duck' -> [('jump', 'space'), ('duck', 'down')]. Arrow keys are 'left right up down', one after the other"""
+    s = ' '.join(re.sub(r'[\u200b\u00a0]', ' ', text).lower().split()); out = []
+    for i, p in enumerate(_SAYS):
+        for m in p.finditer(s):
+            g = [x for x in m.groups() if x]; does = next((x for x in g if re.fullmatch(_DOES, x)), ''); keys = [x for x in g if x != does]
+            for k in keys:
+                for q in ('left right up down'.split() if re.match(r'arrow|cursor', k) else list('wasd') if k == 'wasd' else [SAME.get(x, x) for x in re.findall(r'left|right|up|down', k)] if re.match(r'(left|right|up|down)\b', k) else [SAME.get(k, k)]):
+                    if (does, q) not in out and (len(q) > 1 or i != 1 or q in s): out.append((does, 'enter' if q == 'return' else q))
+    return out
+
 AGENT = {'User-Agent': 'Mozilla/5.0 (compatible; pc)', 'Accept-Language': 'en;q=0.9,*;q=0.5', 'Accept': 'text/html,application/xhtml+xml'}
 def get(url, secs=7, most=3_000_000):  # (address in the end, text). '' when there is no page of text there
     import gzip, urllib.request as r

@@ -1,5 +1,5 @@
 """The window of test/basics.py on Linux: python3 window_gtk.py STATE.json   (python3-gi and GTK 3, which every GNOME, XFCE, MATE and Cinnamon has). It writes down how it stands whenever something has changed."""
-import json, os, sys; import gi; gi.require_version('Gtk', '3.0'); from gi.repository import Gdk, GLib, Gtk, Pango
+import json, os, sys; import gi; [gi.require_version(n, '3.0') for n in ('Gtk', 'Gdk')]; from gi.repository import Gdk, GLib, Gtk, Pango
 OUT = sys.argv[1]; log = []; f = Gtk.Window(title='Basics Exam'); f.set_default_size(900, 640); f.move(60, 40); lay = Gtk.Fixed(); all_ = Gtk.VBox(); f.add(all_)
 def add(w, name, x, y, b, h, on=lay): w.get_accessible().set_name(name); w.set_size_request(b, h); on.put(w, x, y); return w
 def item(text, up, do=None): i = Gtk.MenuItem(label=text); up.append(i); do and i.connect('activate', lambda _: log.append(do)); return i
@@ -18,9 +18,9 @@ drop = card('Drop here', 560, 190, 120, 60, (1, .9, .5)); drop.drag_dest_set(Gtk
 def dropped(w, c, x, y, d, i, t): u = d.get_uris(); log.append('drop ' + ('Copy ' if c.get_selected_action() & Gdk.DragAction.COPY else 'Move ') + (','.join(os.path.basename(p) for p in u) if u else str(d.get_text())))
 drop.connect('drag-data-received', dropped)
 panel = add(Gtk.ScrolledWindow(), 'Far field', 420, 270, 260, 160); inner = Gtk.Fixed(); panel.add(inner); far = add(Gtk.Button(label='Far away'), 'Far away', 900, 800, 120, 30, inner); far.connect('clicked', lambda _: log.append('far'))
-canvas = Gtk.EventBox(); canvas.add(Gtk.DrawingArea()); canvas.override_background_color(Gtk.StateFlags.NORMAL, Gdk.RGBA(1, 1, 1, 1)); add(canvas, 'Canvas', 20, 345, 380, 200); canvas.add_events(Gdk.EventMask.ALL_EVENTS_MASK); pts = [0, '']
-canvas.connect('button-press-event', lambda w, e: pts.__setitem__(slice(0, 2), [0, f'{int(e.x)},{int(e.y)}'])); canvas.connect('motion-notify-event', lambda w, e: pts.__setitem__(0, pts[0] + 1) if e.state & Gdk.ModifierType.BUTTON1_MASK else None); canvas.connect('button-release-event', lambda w, e: (pts.__setitem__(1, f'{pts[1]} {int(e.x)},{int(e.y)}'), log.append(f'line {pts[0]}')) and None)
-def wheel(w, e): d = 120 if e.direction == Gdk.ScrollDirection.UP else -120 if e.direction == Gdk.ScrollDirection.DOWN else 0; d and log.append(f'wheel {d}')
+canvas = Gtk.EventBox(); canvas.add(Gtk.DrawingArea()); canvas.override_background_color(Gtk.StateFlags.NORMAL, Gdk.RGBA(1, 1, 1, 1)); add(canvas, 'Canvas', 20, 345, 380, 200); canvas.add_events(Gdk.EventMask.ALL_EVENTS_MASK); pts = [0, '', '', '']  # points of the line, where it began and ended, the way without a button since then, and that way when the next one began
+canvas.connect('button-press-event', lambda w, e: pts.__setitem__(slice(0, 4), [0, f'{int(e.x)},{int(e.y)}', '', pts[2]])); canvas.connect('motion-notify-event', lambda w, e: pts.__setitem__(0, pts[0] + 1) if e.state & Gdk.ModifierType.BUTTON1_MASK else pts.__setitem__(2, f'{pts[2]}{int(e.x)},{int(e.y)} ')); canvas.connect('button-release-event', lambda w, e: (pts.__setitem__(slice(1, 3), [f'{pts[1]} {int(e.x)},{int(e.y)}', f'{int(e.x)},{int(e.y)} ']), log.append(f'line {pts[0]}')) and None)
+def wheel(w, e): d = 120 if e.direction == Gdk.ScrollDirection.UP else -120 if e.direction == Gdk.ScrollDirection.DOWN else -120 * int(e.get_scroll_deltas()[2]) if e.direction == Gdk.ScrollDirection.SMOOTH else 0; d and log.append(f'wheel {d}')
 canvas.connect('scroll-event', wheel)
 def key(w, e):
     n = Gdk.keyval_name(e.keyval) or ''
@@ -28,7 +28,7 @@ def key(w, e):
 f.connect('key-press-event', key); was = [None]
 def note():
     b = long_.get_buffer(); mark = b.get_selection_bounds(); w = f.get_window(); st = w.get_state() if w else 0; sel = list_.get_selection().get_selected_rows()[1]; m, it = tree.get_selection().get_selected(); g = w.get_frame_extents() if w else None
-    now = dict(check=check.get_active(), small=small.get_active(), large=large.get_active(), combo=combo.get_active_text() or '', num=int(num.get_value()), track=int(track.get_value()), date=day.get_text(), name=name.get_text(), long=b.get_text(*b.get_bounds(), True), list=[rows[p][0] for p in sel], node=places[it][0] if it else '', rome=tree.row_expanded(places.get_path(i)), tab=tabs.get_current_page(), log=log[-200:], box=pts[1], sx=int(panel.get_hadjustment().get_value()), sy=int(panel.get_vadjustment().get_value()), state='Minimized' if st & Gdk.WindowState.ICONIFIED else 'Maximized' if st & Gdk.WindowState.MAXIMIZED else 'Normal', at=[g.x, g.y, g.width, g.height] if g else [], mark=b.get_text(*mark, True) if mark else '')
+    now = dict(check=check.get_active(), small=small.get_active(), large=large.get_active(), combo=combo.get_active_text() or '', num=int(num.get_value()), track=int(track.get_value()), date=day.get_text(), name=name.get_text(), long=b.get_text(*b.get_bounds(), True), list=[rows[p][0] for p in sel], node=places[it][0] if it else '', rome=tree.row_expanded(places.get_path(i)), tab=tabs.get_current_page(), log=log[-200:], box=pts[1], came=pts[3], sx=int(panel.get_hadjustment().get_value()), sy=int(panel.get_vadjustment().get_value()), state='Minimized' if st & Gdk.WindowState.ICONIFIED else 'Maximized' if st & Gdk.WindowState.MAXIMIZED else 'Normal', at=[g.x, g.y, g.width, g.height] if g else [], mark=b.get_text(*mark, True) if mark else '')
     if now != was[0]: open(OUT + '.new', 'w').write(json.dumps(now)); os.replace(OUT + '.new', OUT); was[0] = now
     return True
 GLib.timeout_add(60, note); f.connect('destroy', Gtk.main_quit); f.show_all(); Gtk.main()

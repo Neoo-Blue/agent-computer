@@ -1038,7 +1038,7 @@ def act(ref_id, what, value=None, secs=2.0):
     raise Eyes('TIMEOUT', f'the program did not finish within {secs:g} s', gate.close())
 
 MUCH = 200000
-def _text_of(ref_id, secs=2.0):
+def _text_of(ref_id, secs=2.0, most=0):
     """All the text in a control, 200000 signs at most, with \\n between lines. '' when it is empty, None when it has no text to give or is a password field."""
     if isinstance(ref_id, _Row): return ref_id.text
     e, h = _find(ref_id); end = time.monotonic() + secs
@@ -1048,7 +1048,7 @@ def _text_of(ref_id, secs=2.0):
         if c.secret: return None
         text = c.value if c.readonly is False else None  # what a field holds. The value of a page is only its address, so everything else is asked for its text first
         if not text and (p := c.pattern('Text')):
-            whole = _get('IUIAutomationTextPattern.get_DocumentRange', p); s = c_void_p(); hr = _call('IUIAutomationTextRange.GetText', whole, MUCH, byref(s)) if whole else 0; _drop(whole, p); _check(hr, 'GetText'); text = _string(s.value) or text or ''
+            whole = _get('IUIAutomationTextPattern.get_DocumentRange', p); s = c_void_p(); hr = _call('IUIAutomationTextRange.GetText', whole, most or MUCH, byref(s)) if whole else 0; _drop(whole, p); _check(hr, 'GetText'); text = _string(s.value) or text or ''
         if text is None and c.readonly is not None: text = c.value or ''
         if text and (c.cls or '')[:8].lower() == 'richedit': text = text.removesuffix('\r')  # rich text always ends with a paragraph mark that nobody typed
         return None if text is None else text[:MUCH].replace('\r\n', '\n').replace('\r', '\n')
@@ -1104,6 +1104,8 @@ def focused(secs=1.0):
 def text_of(ref_id, secs=2.0):
     try: return _text_of(ref_id, secs)
     except Eyes: return None
+def beginning(ref_id, most, secs=.4):  # the first signs of it: a long document is asked for no more than that, for all of it takes seconds
+    t = _text_of(ref_id, secs, most); return t and t[:most]
 def cell(ref_id, at=None, down=0, right=0, secs=1.0):
     """What one cell of a table holds: the one in row and column AT, or the one so many rows further down and columns further right of this one. With at='where' the (row, column) of this one.
     None when that cannot be told: only a table that knows its rows and columns can. Reading one cell takes milliseconds, looking for it by name in a big sheet a third of a second."""
@@ -1216,6 +1218,21 @@ def find(hwnd, name, secs=2.0, most=12, by='Name'):
         _open.pop(h, None); r = None
     if r is None: q = name.lower(); return [{**n, 'up': None, 'depth': 0} for n in tree(h) if n['ref_id'] and (n['name' if by == 'Name' else 'aid'] or '').lower() == q][:most]  # taken out of the tree they stand alone
     return _remember(f'find {h}', h, *r)
+def kind(hwnd, number=50000, secs=1.0, most=80, whole=True):
+    """The controls of one kind in a window, by the number that UI Automation has for it (50000: a button, 50030: a document), without reading the rest of the window. When that is not possible the whole of it is read, which may take seconds; WHOLE False: never."""
+    h = _handle(hwnd); app = _program(_pid(h)).lower()
+    def work(w):
+        w.client(secs)
+        if _by_level(h) or _touchy(w, h, app) or _covered(h): return None
+        c = w.where('ControlType', number); root = _get('IUIAutomation.ElementFromHandle', w.uia, h)
+        try: return _all(w, root, c, most) if root else (Nodes(), {})
+        finally: _drop(root, c)
+    try: r = None if _pieced(h, app) is not None else _ask(work, secs, undo=lambda r: r and _drop(*r[1].values()), about=h)
+    except Eyes as e:
+        if e.code not in ('ACTION_FAILED', 'TIMEOUT'): raise
+        r = None
+    if not whole and (r is None or r is LEFT): raise Eyes('TIMEOUT', 'it cannot be asked for its buttons alone')
+    return [n for n in tree(h) if n['role'] == ('document' if number == 50030 else 'button')] if r is None or r is LEFT else _remember(f'kind {h}', h, *r)
 def where(ref_id, secs=1.0):
     """Where a control is now."""
     if isinstance(ref_id, _Row): ref_id.check(); return ref_id.box()

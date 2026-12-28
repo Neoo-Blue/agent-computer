@@ -22,7 +22,7 @@
 irm https://github.com/Neoo-Blue/agent-computer/releases/latest/download/install.ps1 | iex
 ```
 
-在 Mac 上，或在使用 X11 的 Linux 上，在终端里运行，不要加 `sudo`：
+在 Mac 或 Linux 上，在终端里运行，不要加 `sudo`：
 
 ```sh
 curl -fsSL https://github.com/Neoo-Blue/agent-computer/releases/latest/download/install.sh | sh
@@ -30,22 +30,22 @@ curl -fsSL https://github.com/Neoo-Blue/agent-computer/releases/latest/download/
 
 **在 Mac 上**，系统需要你授予两项权限，对象是运行 agent 的那个程序，例如“终端”：“系统设置 > 隐私与安全性”里的“辅助功能”（Accessibility）和“录屏与系统录音”（Screen & System Audio Recording）。然后运行 `pc sleep`，把那个程序完全关闭，再重新打开。`pc check` 会告诉你还缺什么、是哪个程序缺。
 
-**在 Linux 上**，`pc` 只支持 X11。如果你用的是 Wayland，请在登录界面选择名为 Xorg 或 X11 的会话（如果系统提供）。缺少的软件包，安装程序会列出来；只有在不需要密码时才会自己装上。
+**在 Linux 上**，`pc` 支持 X11，也支持 Wayland 上的 GNOME（Ubuntu、Debian、Fedora 默认的桌面）和 KDE Plasma 6。GNOME 需要一个小扩展，安装程序会放好，装完后请注销并重新登录一次。KDE 只需要一个小文件 `~/.local/share/applications/agent-computer-*.desktop`，KDE 凭它允许 `pc` 的 Python 使用鼠标、键盘和屏幕画面；想收回这个权限，删掉这个文件即可。其他 Wayland 桌面，请在登录界面选择名为 X11 的会话（如果系统提供）。缺少的软件包，安装程序会列出来；只有在不需要密码时才会自己装上。
 
-然后**新开**一个终端，在里面启动你的 agent，直接说要做什么。有自己窗口的 agent（如 ChatGPT 应用）要完全关闭后重新打开。比如：
+然后直接告诉你的 agent 要做什么。比如：
 
 > 用这台电脑：打开记事本，写一个购物清单，存到我的文档里。
 
-你不用学任何东西：agent 会自己读[说明书](skill/SKILL.md)。
+你不用学任何东西：agent 会自己读[说明书](skill/SKILL.md)。说完这样一句话，新开的 Claude Code [四到七秒后](docs/measured.md#how-soon-a-fresh-agent-begins)就会在屏幕上动手，刚替你装好 `pc` 的那个会话也一样。安装之前就开着的其他 agent 可能需要在**新**终端里重新启动；有自己窗口的 agent（如 ChatGPT 应用）要完全关闭后重新打开。
 
 > [!WARNING]
 > agent 用的是你真实的电脑和你的权限。按下 `pc` 认得出的付款、发送、删除按钮之前，会弹窗问你；按钮上的字它认不出时（例如“提交订单”），或者 agent 用键盘（例如在聊天里按回车）、用代码来做时，不会问。第一次让它做正事之前，请先读[安全](#安全)。
 
-- **需要：** Windows 11（只在英文版上测过）、Mac，或使用 X11 的 Linux（[各自的进展](#在哪些系统上能用)），以及一个 agent；用网页还需要 Chrome 或 Edge，在 Mac 和 Linux 上 Chromium 或 Brave 也可以。不需要管理员权限，除非 Linux 上缺少软件包。
+- **需要：** Windows 11（只在英文版上测过）、Mac 或 Linux（[各自的进展](#在哪些系统上能用)），以及一个 agent；用网页还需要 Chrome 或 Edge，在 Mac 和 Linux 上 Chromium 或 Brave 也可以。不需要管理员权限，除非 Linux 上缺少软件包。
 - **会写入：** 在你的用户文件夹里建一个 `.pc` 文件夹，在各个 agent 找说明书的地方各放一份说明书，再往用户 `PATH` 里加一项。在 Mac 和 Linux 上，命令放在 `~/.local/bin`，需要时会在 shell 的启动文件里加一行 `PATH`。可以先看看 [install.ps1](install.ps1) 或 [install.sh](install.sh)。
 - **自动更新：** 每天一次，在没人使用时进行。`pc update` 立即更新，`pc update off` 关闭。
 - **不随电脑启动。** 调用之后 `pc` 留在后台待命，闲置半小时就自动退出。
-- **卸载：** 如果开过 `pc admin on`，先运行 `pc admin off`。然后（不论开没开过）运行 `pc agents off` 和 `pc sleep`，关掉 `pc` 打开的浏览器窗口，再删除 `.pc` 文件夹和 `PATH` 里的那一项。在 Mac 和 Linux 上，还要删除 `~/.local/bin/pc`，以及 shell 启动文件里以 `# for pc` 结尾的那一行。0.2.1 及更早的版本还会留下一个 `.agent-desktop` 文件夹。
+- **卸载：** 如果开过 `pc admin on`，先运行 `pc admin off`。然后（不论开没开过）运行 `pc agents off` 和 `pc sleep`，关掉 `pc` 打开的浏览器窗口，再删除 `.pc` 文件夹和 `PATH` 里的那一项。在 Mac 和 Linux 上，还要删除 `~/.local/bin/pc`，以及 shell 启动文件里以 `# for pc` 结尾的那一行；如果用的是 KDE Plasma，再删除 `~/.local/share/applications/agent-computer-*.desktop`，`pc` 在那里操作鼠标、键盘和读取画面的权限就来自这个文件。0.2.1 及更早的版本还会留下一个 `.agent-desktop` 文件夹。
 
 ## 支持哪些 agent
 
@@ -103,7 +103,7 @@ curl -fsSL https://github.com/Neoo-Blue/agent-computer/releases/latest/download/
 - **操作所有程序，都用同一双手。** 程序不提供按钮名称时，就从画面上识别文字。Office、Blender、网页能执行代码，agent 就可以直接写代码，在已经打开的窗口里运行。
 - **不用干等。** 一个程序在加载或保存，就先做另一个。玩游戏时，一个小程序在后台一直玩，随时听模型的命令。
 
-`pc` 里面没有语言模型：思考的是你的 agent。你只跟 agent 说话，[命令](docs/commands.md)是给它用的。
+`pc` 里面没有语言模型：思考的是你的 agent；用 [`pc task`](#一句话做完一整件事) 时，是你的 Claude Code。你只跟 agent 说话，[命令](docs/commands.md)是给它用的。
 
 一次调用长这样：VLC 把一段声音转成 MP3，连启动 VLC 在内 7.8 秒（[test/mastery.py](test/mastery.py)）。每一步都会等到目标出现。
 
@@ -125,6 +125,22 @@ click Start
 STEPS
 ```
 
+## 一句话做完一整件事
+
+![说一句话，25 秒后 Excel 里就有了表格和图表，而且已经存好](docs/task.gif)
+
+*真实速度，事先什么都没学过：从发出命令到结束 24.8 秒，含思考时间。保存窗口打开的那一秒多剪掉了。*
+
+`pc task "..."` 接下整件事，自己思考。模型一行一行写出指令，每写完一行就立刻执行。每条指令都写明做完后应该看到什么：当场核对，不对就只改这一步。
+
+| 22 件事，每件只说一句话 | 合计用时 |
+|---|---|
+| **`pc task`**，第一次 | 310&nbsp;秒 |
+| **`pc task`**，第二次，换了内容 | 235&nbsp;秒 |
+| **全新的 agent**，一步一步调用 `pc` | 629&nbsp;秒 |
+
+那次测试做了 52 次，51 次是对的，判断依据是做出来的文件和网页。**在 Windows 和 Linux 上，Claude Code 会自己先用它。** 一次做不完的大事，比如做一份演示文稿或在 Blender 里建模，仍然用上面说的做法；其他 agent 也一样。它用你 Claude Code 的登录来思考，算在你的套餐用量里。要瞄准的快节奏游戏，它现在还打不了。[工作原理和每一项用时（英文）](docs/task.md)
+
 ## 从没见过的程序
 
 ![第一次学会一个程序，然后在里面做完一整件事](docs/learn.gif)
@@ -139,6 +155,7 @@ STEPS
 |---|---|---|
 | **只有 `pc`**，九个程序和一个网站 | 2&nbsp;到&nbsp;16&nbsp;秒认识一个程序 | 3&nbsp;到&nbsp;17&nbsp;秒做完一整件事 |
 | **全新的 agent**，含思考时间 | 做完第一件事：六个程序和网站用了 15&nbsp;到&nbsp;37&nbsp;秒，第七个用了 102&nbsp;秒 | 每次换一个全新的 agent 做同类的事，其间 `pc` 也在改进：最后用了 14&nbsp;到&nbsp;39&nbsp;秒 |
+| **全新的 agent，用从没见过的网站**，含思考时间 | 七轮中的最后三轮：十二件事有十件在一分钟内做完，中间值 39&nbsp;秒；有一件没做成 | 没有测 |
 
 这台笔记本经常内存不足：换一天，同一件事的用时可能是原来的两到三倍。[每个程序的具体用时](docs/measured.md)
 
@@ -172,6 +189,7 @@ STEPS
 - `pc yolo on` 会先问你一次，之后付款、发送、删除、使用你的 Chrome、结束卡死的程序、分享存下的步骤，都不再问。这时用 `pc agent` 启动的 Claude Code、Codex 和 OpenCode 也会跳过它们自己的询问，Codex 连自己的沙箱也会关掉。只有在 Windows 上，对以管理员身份运行的程序，`pc` 仍然会问。`pc yolo off` 关闭。
 - `pc admin on` 会留下一个通往管理员权限的入口，任何以你的身份运行的程序也都能利用它。你自己以管理员身份打开的程序，agent 可以直接操作，不会先问你能不能用；里面的付款、发送、删除按钮仍然会问。在 Windows 上，这一项在 GitHub 的 Windows Server 和一台笔记本上试过。`pc admin off` 关掉这个入口。**在 Mac 和 Linux 上，`pc admin on` 放开得更多：** 问你一次、输入一次密码之后，`sudo` 不再要密码，Linux 桌面上的密码窗口也不再要，`pc` 也不会在每个程序之前问你。删除 `.pc` 之前请先运行 `pc admin off`，否则这个设置会留下来。
 - `pc` 自己的浏览器开着时，你电脑上的其他程序也能控制它。
+- **你随时可以接手（Windows）。** `pc` 工作时，屏幕下沿有一个小标签，上面写着快捷键：ctrl+alt+esc。按下它，或者点一下标签，`pc` 就停手，不碰你的电脑，直到你再按一次。然后它重新看一遍屏幕，把同一个任务接着做下去。你不按，一切照旧。`pc takeover ctrl+alt+f12` 可以换成别的键。
 - 在 agent 里按 Esc，工作就停。启动 agent 之前设置环境变量 `PC_ONLY=notepad,excel`，`pc` 就只用这两个程序：这是护栏，不是锁。
 
 ### 哪些东西会离开你的电脑
@@ -186,9 +204,9 @@ STEPS
 
 ## 还做不到的
 
-- **只有一只鼠标。** 它用的是你真实的鼠标和键盘，所以你很难同时工作。它自己浏览器里的网页除外。agent 提前发出的步骤，你一碰鼠标或键盘就会停下。
-- **游戏会玩，但不精通。** 全新的 agent 在收到要求后 55 到 60 秒，就让 2048 和打砖块自己玩起来了，但还谈不上精通。
-- **够不着的：** 锁屏，Windows 授予管理员权限之前自己弹出的确认窗口（UAC），以及所有使用 Wayland 的 Linux 桌面。
+- **只有一只鼠标。** 它用的是你真实的鼠标和键盘，所以你很难同时工作。它自己浏览器里的网页除外。agent 提前发出的步骤，你一碰鼠标或键盘就会停下。你自己要用电脑时，可以[接手](#安全)，想用多久就用多久。
+- **游戏会玩，但不精通。** 网页上的接球、跑酷和贪吃蛇，收到要求后 11 到 17 秒就自己玩起来了。别的游戏要由 agent 自己写程序来玩，用了 45 到 166 秒。[所有游戏和得分](docs/measured.md#a-game-it-has-never-played)
+- **够不着的：** 锁屏，Windows 授予管理员权限之前自己弹出的确认窗口（UAC），以及 GNOME 和 KDE Plasma 6 以外使用 Wayland 的 Linux 桌面。
 - **Claude Code 以外的 agent** 会得到说明书，但还没有人实测过。直接返回结果画面只有在 Claude Code 里或通过 `pc mcp` 才行，其他 agent 拿到的是文字报告和图片路径。
 - **没有签名：** Windows 或杀毒软件可能会对 `pc.exe` 和随它安装的一些工具发出警告。
 - **中文版 Windows 还没测过：** 所有测试和用时都来自英文版，`pc` 的弹窗和报告也只有英文。画面上的中文靠 Windows 自带的中文识别来读（要先装好）：整行读得不错，只有两个字的按钮有时会漏掉，包括“付款”“发送”“删除”。`pc` 读不出按钮上的字，就不会弹窗问你。
@@ -202,12 +220,12 @@ STEPS
 
 | 系统 | 进展 |
 |---|---|
-| **Windows 11** | 英文版可以用，本页的用时都是在一台装了英文版的笔记本上测的。中文版和其他语言的还没试过 |
+| **Windows 11** | 英文版可以用，在一台笔记本和一台台式机上都测过；本页的用时多数来自那台笔记本。中文版和其他语言的还没试过 |
 | **Windows Server 2025、2022** | 由 GitHub 测试，2022 的测试项目较少 |
 | **Windows 10** | 还没试过。用到的系统组件是一样的，遇到问题请告诉我们 |
 | **Windows on ARM** | 还没试过。安装程序会下载 ARM 版的工具 |
 | **Mac** | 新支持。GitHub 在 macOS 15 和 26（Apple 芯片）以及 macOS 15（Intel）上安装过。在那里用 macOS 自带的程序做九件完整的事，每台 Mac 做两遍，54 次中 53 次做对。还没有人在日常使用的 Mac 上试过。macOS 需要你授予两项权限，见[安装](#安装) |
-| **Linux** | 新支持，只适用于 **X11 桌面，不支持 Wayland**（很多新系统默认就是 Wayland）。GitHub 在 Ubuntu 22.04、24.04、26.04、Debian 13、Fedora、Arch 和 openSUSE 上装了一个小桌面，安装 `pc`，写一段文字并存成文件。完整的工作只在测试机上试过，还没有在日常使用的电脑上试过 |
+| **Linux** | 新支持：**X11 桌面**，**Wayland 上的 GNOME**，试过 GNOME 42、46 和 50，以及 **Wayland 上的 KDE Plasma 6**，试过 Plasma 6.6。其他 Wayland 桌面还不行。GitHub 在 Ubuntu 22.04、24.04、26.04、Debian 13、Fedora、Arch 和 openSUSE 上装了一个小的 X11 桌面，安装 `pc`，写一段文字并存成文件。学习程序、完整的工作，以及在 20 个程序里保存 52 个文件，都只在测试机上试过（[数据](docs/measured.md#linux-and-mac)），还没有在日常使用的电脑上试过 |
 
 <!-- platforms: end -->
 
@@ -215,7 +233,7 @@ STEPS
 
 [![Windows 上的测试](https://github.com/Neoo-Blue/agent-computer/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/Neoo-Blue/agent-computer/actions/workflows/windows.yml)
 
-每次改动，GitHub 都会自动测试：用真实的程序、网页和弹窗跑一遍，做一场基本功考试，再在一台模拟电脑上做 340 多项检查。以上都在 Windows 上进行。在 Linux 和 Mac 上，每个新版本发布之前，GitHub 会先安装一遍，再用它做一件简单的事。
+每次改动，GitHub 都会自动测试：用真实的程序、网页和弹窗跑一遍，做一场基本功考试，再做 2,500 多项检查，大多在模拟的电脑上进行。以上都在 Windows 上进行。在 Linux 和 Mac 上，每个新版本发布之前，GitHub 会先安装一遍，再用它做一件简单的事。
 
 装好 `pc` 之后，在你自己的电脑上，进入安装时用 `git clone` 下载的 `agent-computer` 文件夹：
 

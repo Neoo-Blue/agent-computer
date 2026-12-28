@@ -3,8 +3,8 @@
 & {  # in a scope of its own, so that nothing of this stays behind in your window
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-$from = '__FROM__'; $sums = '__SUMS__'; $parts = 'pc.py', 'pc_go.py', 'pc_eyes.py', 'pc_hands.py', 'pc_draw.py', 'pc_web.py', 'pc_lanes.py', 'pc_show.py', 'pc_look.py', 'pc_tips.py', 'pc_system.py', 'pc_live.py', 'pc_learn.py', 'pc_play.py', 'pc_sight.py', 'pc_inside.py', 'pc_own.py', 'pc_again.py', 'pc_past.py', 'pc_save.py', 'pc_board.py', 'pc_mind.py', 'pc_blocks.py', 'pc_eyes_else.py', 'pc_hands_else.py', 'pc_linux.py', 'pc_mac.py', 'pc_blender.py', 'pc_gimp.py', 'pc_agents.py', 'pc_mcp.py', 'pyproject.toml'
-$want = @{ 'SKILL.md' = '__' }; foreach ($f in $parts) { $want[$f] = '__' }
+$from = '__FROM__'; $sums = '__SUMS__'; $parts = 'pc.py', 'pc_go.py', 'pc_eyes.py', 'pc_hands.py', 'pc_draw.py', 'pc_web.py', 'pc_lanes.py', 'pc_show.py', 'pc_look.py', 'pc_tips.py', 'pc_system.py', 'pc_live.py', 'pc_learn.py', 'pc_play.py', 'pc_sight.py', 'pc_inside.py', 'pc_own.py', 'pc_again.py', 'pc_past.py', 'pc_save.py', 'pc_board.py', 'pc_reflex.py', 'pc_task.py', 'pc_orders.py', 'pc_think.py', 'pc_react.py', 'pc_ways.py', 'pc_world.py', 'pc_asks.py', 'pc_shell.py', 'pc_view.py', 'pc_mind.py', 'pc_blocks.py', 'pc_eyes_else.py', 'pc_hands_else.py', 'pc_linux.py', 'pc_gnome.py', 'pc_kde.py', 'pc_mac.py', 'pc_blender.py', 'pc_gimp.py', 'pc_agents.py', 'pc_mcp.py', 'pyproject.toml'
+$pages = 'SKILL.md', 'steps.md'; $want = @{}; foreach ($f in $pages) { $want[$f] = '__' }; foreach ($f in $parts) { $want[$f] = '__' }
 if ($sums -notlike '__*') { foreach ($p in $sums -split ';') { $k, $v = $p -split '='; $want[$k] = $v } }
 if ($from -like '__*') { $from = $PSScriptRoot }  # run from a copy of the repository
 $me = $env:USERPROFILE; $root = Join-Path $me '.pc'; $bin = Join-Path $root 'bin'; $app = Join-Path $root 'app'; $py = Join-Path $root 'py\Scripts\python.exe'
@@ -50,8 +50,7 @@ try {
   Run "$bin\uv.exe" pip install --python $py --reinstall-package agent-computer $app
   Swap "$root\py\Scripts\pc.exe" "$bin\pc.exe"
   foreach ($f in 'pc.cmd', 'pc', 'pc.py') { if (Test-Path "$bin\$f") { Remove-Item "$bin\$f" } }  # from earlier versions
-  $guide = if (Test-Path "$from/skill/SKILL.md") { "$from/skill/SKILL.md" } else { "$from/SKILL.md" }
-  Fetch $guide $want['SKILL.md'] "$app\SKILL.md"
+  foreach ($f in $pages) { $page = if (Test-Path "$from/skill/$f") { "$from/skill/$f" } else { "$from/$f" }; Fetch $page $want[$f] "$app\$f" }
   $said = & { $ErrorActionPreference = 'Continue'; & "$bin\pc.exe" agents 2>&1 | ForEach-Object { "$_" } }  # puts it where each agent on this computer looks for guides. A folder that cannot be written is told on stderr, and that alone must not end the installation
   if ($LASTEXITCODE) { throw "The guide could not be put in its place: $said" }
   if (-not $same) {
@@ -70,9 +69,10 @@ try {
   if (-not $env:PC_UPDATE) {
     Write-Host '4/4 check'
     & "$bin\pc.exe" check
-    Write-Host ''; $said | ForEach-Object { Write-Host "$_" }; Write-Host ''
-    Write-Host 'Ready. Open a NEW terminal, start your agent there, and say for example:'
+    Write-Host ''; Write-Host 'Ready. Say to your agent, for example:'
     Write-Host '  Use this computer: open Notepad, write a shopping list and save it to my Documents.'
+    Write-Host 'One that was open before and does not know what you mean: close it and start it again.'
+    Write-Host ''; $said | ForEach-Object { Write-Host "$_" }  # its last line tells an agent that has just installed this how to begin at once
   }
 } finally { Pop-Location; foreach ($k in $old.Keys) { if ($null -eq $old[$k]) { Remove-Item "Env:$k" } else { [Environment]::SetEnvironmentVariable($k, $old[$k]) } } }
 }

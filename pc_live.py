@@ -138,84 +138,130 @@ def blobs(p, colour=None, near=60, least=12, step=None):
     for i, y in enumerate(ys.tolist()):
         g = got.setdefault(root(i), [0, 0, 0, 9 ** 9, 0, 9 ** 9, 0]); n = B[i] - A[i]; g[0] += n; g[1] += n * (A[i] + B[i] - 1) / 2; g[2] += n * y; g[3] = min(g[3], A[i]); g[4] = max(g[4], B[i]); g[5] = min(g[5], y); g[6] = max(g[6], y + 1)
     return sorted(((round(g[1] / g[0] * k + k / 2), round(g[2] / g[0] * k + k / 2), (g[4] - g[3]) * k, (g[6] - g[5]) * k, g[0] * k * k) for g in got.values() if g[0] * k * k >= least), key=lambda r: -r[4])
-def moved(a, b):
-    """How far what is seen has moved from picture A to picture B: (to the right, down) in points. For finding out what a turn of the mouse does, or how far a page has scrolled."""
+def free(u, v, most):  # what does not stand still: False round everything that has edges and is the same in both pictures
     import numpy as np
-    k = max(1, round(max(a.shape[:2]) / 250)); u, v = (q.reshape(*q.shape[:2], -1).mean(2, dtype=np.float32) for q in (np.asarray(p)[::k, ::k] for p in (a, b))); h, w = u.shape; soft = np.outer(np.hanning(h), np.hanning(w)).astype(np.float32); near = {(0, 0)}
+    few = lambda m: np.lib.stride_tricks.sliding_window_view(np.pad(m.astype(np.float32), 2), (5, 5)).mean((2, 3)); e = np.abs(np.diff(u, axis=1, append=u[:, -1:])) + np.abs(np.diff(u, axis=0, append=u[-1:])) > 20; return few(e & (np.abs(u - v) < 10)) <= most * few(e)
+def moved(a, b, loose=False):
+    """How far what is seen has moved from picture A to picture B: (to the right, down) in points. For finding out what a turn of the mouse does, or how far a page has scrolled.
+    LOOSE: what has edges and stands still in both is left out: what is held in the hand, a compass, a cross in the middle. Otherwise that fits best, and nothing seems to move. (0, 0) when the rest does not fit either."""
+    import numpy as np
+    k = max(1, round(max(a.shape[:2]) / 250)); u, v = (q.reshape(*q.shape[:2], -1).mean(2, dtype=np.float32) for q in (np.asarray(p)[::k, ::k] for p in (a, b))); h, w = u.shape; soft = np.outer(np.hanning(h), np.hanning(w)).astype(np.float32); near = {(0, 0)}; on = None
+    if loose: on = free(u, v, .6); soft = soft * on
     for axis in (1, 0):  # upright edges tell how far to the side, level ones how far up or down. A horizon says nothing about the side, and together they would hide what moves
         x, y = (np.fft.rfft2(np.diff(q, axis=axis, append=q[:, -1:] if axis else q[-1:]) * soft) for q in (u, v)); f = np.conj(x) * y; m = np.abs(f); c = np.fft.irfft2(f / (np.sqrt(m) + 1e-3 * np.sqrt(m.max()) + 1e-9), s=(h, w))
-        for _ in range(2): i, j = np.unravel_index(int(np.argmax(c)), c.shape); near.add((int(j - w if j > w // 2 else j), int(i - h if i > h // 2 else i))); c[max(0, i - 3):i + 4, max(0, j - 3):j + 4] = -9e9
+        for _ in range(4 if loose else 2): i, j = np.unravel_index(int(np.argmax(c)), c.shape); near.add((int(j - w if j > w // 2 else j), int(i - h if i > h // 2 else i))); c[max(0, i - 3):i + 4, max(0, j - 3):j + 4] = -9e9
     def fits(d):  # laid over each other like that, are they the same? What goes right across from edge to edge does not count
         dx, dy = d; n, m = w - abs(dx), h - abs(dy)
         if n < w // 5 or m < h // 5: return -1.0
-        p, q = (z - z.mean(1, keepdims=True) - z.mean(0, keepdims=True) + z.mean() for z in (u[max(0, -dy):max(0, -dy) + m, max(0, -dx):max(0, -dx) + n], v[max(0, dy):max(0, dy) + m, max(0, dx):max(0, dx) + n])); return float((p * q).sum() / (np.sqrt((p * p).sum() * (q * q).sum()) + 1e-6)) * (n * m / w / h) ** .1
-    dx, dy = max(near, key=fits); top = fits((dx, dy)); between = lambda l, r: 0 if l < -.9 or r < -.9 or l - 2 * top + r > -1e-9 else max(-.5, min(.5, .5 * (l - r) / (l - 2 * top + r)))  # and between two points of the rough picture
+        A, B = ((slice(max(0, -y), max(0, -y) + m), slice(max(0, -x), max(0, -x) + n)) for x, y in ((dx, dy), (-dx, -dy)))
+        if loose:
+            g = on[A] & on[B]; many = lambda z, i: (z * g).sum(i, keepdims=True) / (g.sum(i, keepdims=True) + 1e-6); p, q = ((z - many(z, 0)) * g for z in (z - many(z, 1) for z in (u[A], v[B])))
+            if (n := g.sum()) < .1 * w * h: return -1.0
+            m = 1
+        else: p, q = (z - z.mean(1, keepdims=True) - z.mean(0, keepdims=True) + z.mean() for z in (u[A], v[B]))
+        return float((p * q).sum() / (np.sqrt((p * p).sum() * (q * q).sum()) + 1e-6)) * (n * m / w / h) ** .1
+    dx, dy = max(near, key=fits); top = fits((dx, dy))
+    if loose and top < .25: return 0, 0
+    between = lambda l, r: 0 if l < -.9 or r < -.9 or l - 2 * top + r > -1e-9 else max(-.5, min(.5, .5 * (l - r) / (l - 2 * top + r)))  # and between two points of the rough picture
     return (round((dx + between(fits((dx - 1, dy)), fits((dx + 1, dy)))) * k), round((dy + between(fits((dx, dy - 1)), fits((dx, dy + 1)))) * k)) if k > 1 else (dx, dy)
-def turned(a, b, fs=(.38, .5, .62, .8)):
+def nodded(a, b):
+    """How far a view has turned up or down, in points; 0 when it has not. Then all of it goes the same way. In some games the mouse walks: that brings what lies above the middle up and what lies below it down."""
+    h = len(a) // 2; w, u, v = (moved(a[i], b[i], True)[1] for i in (slice(None), slice(h), slice(h, None))); return w if w and max(u / w, v / w) > .7 and min(u / w, v / w) >= 0 else 0
+def turned(a, b, fs=(.38, .5, .62, .8), loose=False):
     """How far a view has turned to the side from picture A to picture B: (how far what was in the middle has moved to the right, in points; how well that fits, 0 to 1; how far away the picture is, in widths of it: the best of FS; {each of FS: how well it fits}).
-    A turn does not push a picture aside, it moves the edges further than the middle: every column is looked for where it has to be then. What is held in the hand, and bars above and below, are left out."""
+    A turn does not push a picture aside, it moves the edges further than the middle: every column is looked for where it has to be then. Bars above and below are left out.
+    LOOSE: so is what has edges and stands still in both, a tool in the hand, a compass: it says that nothing has turned. Unless that is nearly everything: then nothing has."""
     import numpy as np
     h, w = a.shape[:2]; k = max(1, round(w / 160)); rows = slice(int(.1 * h), int(.66 * h), max(1, h // 45)); u, v = (np.asarray(p)[rows, k // 2::k].reshape(len(range(*rows.indices(h))), -1, 3 if a.ndim == 3 else 1).mean(2, dtype=np.float32) for p in (a, b)); n = u.shape[1]; best = (-1.0, 0.0, fs[0]); each = {}; m = n // 10
     def sharp(q): q = q - q.mean(1, keepdims=True); c = np.cumsum(np.pad(q, ((0, 0), (m + 1, m)), mode='edge'), 1); return q - .7 * (c[:, 2 * m + 1:] - c[:, :-2 * m - 1]) / (2 * m + 1)
-    u, v = sharp(u), sharp(v); x = np.arange(n) - (n - 1) / 2; S = np.arange(-int(.46 * n), int(.46 * n) + 1); d, e = (u * u).sum(0), (v * v).sum(0); much = min(1.0, math.sqrt(min(float(d.mean()), float(e.mean())) / len(u)) / 2.5)  # a bare wall fits whatever is laid over it
+    on = free(u, v, .4) if loose else np.ones(u.shape, bool); u, v = sharp(u), sharp(v)
+    if (u * u * on).sum() < .1 * (u * u).sum(): on[:] = True
+    on = on.astype(np.float32); u, v = u * on, v * on; x = np.arange(n) - (n - 1) / 2; S = np.arange(-int(.46 * n), int(.46 * n) + 1); q = np.arange(n); all_ = float(on.sum()); much = min(1.0, math.sqrt(min(float((u * u).sum()), float((v * v).sum())) / all_) / 2.5)  # a bare wall fits whatever is laid over it
+    uv, uu, vv, both = u.T @ v, (u * u).T @ on, on.T @ (v * v), on.T @ on  # every column of the one with every column of the other
     for g in fs:
-        f = g * n; t = np.tan(np.clip(np.arctan(x / f)[None] + np.arctan(S / f)[:, None], -1.45, 1.45)) * f + (n - 1) / 2; i = np.rint(t).astype(int); ok = (i >= 0) & (i < n); i = np.clip(i, 0, n - 1); part = ok.mean(1); c = np.einsum('rc,rsc->s', u, v[:, i] * ok) / (np.sqrt((d[None] * ok).sum(1) * (e[i] * ok).sum(1)) + 1e-3); c = np.where(part > .35, c * part ** .15, -1); c = c * much; j = int(c.argmax()); each[g] = float(c[j])
+        f = g * n; t = np.tan(np.clip(np.arctan(x / f)[None] + np.arctan(S / f)[:, None], -1.45, 1.45)) * f + (n - 1) / 2; i = np.rint(t).astype(int); ok = (i >= 0) & (i < n); i = np.clip(i, 0, n - 1); part = ok.mean(1); laid = lambda z: (z[q, i] * ok).sum(1); c = laid(uv) / (np.sqrt(laid(uu) * laid(vv)) + 1e-3); c = np.where((part > .35) & (laid(both) > .25 * all_), c * part ** .15, -1); c = c * much; j = int(c.argmax()); each[g] = float(c[j])
         if c[j] > best[0]: z = .5 * (c[j - 1] - c[j + 1]) / (c[j - 1] - 2 * c[j] + c[j + 1] - 1e-9) if 0 < j < len(S) - 1 and min(c[j - 1], c[j + 1]) > -.5 else 0.0; best = float(c[j]), float(S[j] + max(-.5, min(.5, z))), g  # and between two points
     return best[1] * k, max(0.0, best[0]), best[2], each
+
+def arc(dx, dy, most=187):
+    """A turn of the view as a wrist makes it, in pieces that follow one another: never quite straight, but a little further up in the middle, by a twentieth, and never much. Together they are exactly as much."""
+    d = math.hypot(dx, dy); n = 1 if d < 40 else max(2 if d < 120 else 3, math.ceil(d / most)); up = math.copysign(4 * min(.05, 150 / max(d, 1)), dx + .5); at = [(round(dx * e + dy * up * e * (1 - e)), round(dy * e - dx * up * e * (1 - e))) for e in (i / n for i in range(n + 1))]
+    return [(x - a, y - b) for (a, b), (x, y) in zip(at, at[1:])]
 
 class View:
     """A view that goes round with the mouse. LOOK(after, secs): the newest picture of what lies round its middle, with .at, the moment it came to the screen. TURN(dx, dy) moves the mouse on by so many points: [(when, dx, dy)] of each piece. WIDE: how wide the whole view is.
     How far one point of the mouse turns it, how long that takes to show, and which way is up: all of it is measured on the view itself, with a small turn and back again. So it fits every program and every setting of the mouse."""
     FS = .28, .34, .41, .5, .61, .75, 1.0  # how far away the picture is, in widths of the whole view: from 120 degrees across to 53
-    def __init__(s, look, turn, wide): s.look, s.turn_, s.wide = look, turn, wide; s.k = s.delay = s.round = s.far = s.votes = None; s.sure = True; s.sent = collections.deque([(0.0, 0, 0)], maxlen=400); s.took = []; s.path = collections.deque(maxlen=60); s.before = None; s.off = 0.0; s.used = 0.0  # USED: when it was used last. SENT: (when, how far to the right and down all turns so far have gone together)
+    def __init__(s, look, turn, wide): s.look, s.turn_, s.wide = look, turn, wide; s.k = s.delay = s.round = s.far = s.votes = None; s.sure = True; s.sent = collections.deque([(0.0, 0, 0)], maxlen=400); s.took = []; s.path = collections.deque(maxlen=60); s.before = None; s.doubt = s.off = 0.0; s.used = 0.0  # USED: when it was used last. SENT: (when, how far to the right and down all turns so far have gone together)
     def went(s, pieces):
         for t, dx, dy in pieces: _, x, y = s.sent[-1]; s.sent.append((t, x + dx, y + dy))
-    def turn(s, dx, dy=0): t = s.turn_(int(round(dx)), int(round(dy))); s.went(t); return t[0][0]
-    def newest(s, after=None):
-        end = time.perf_counter() + 1.5
-        while (p := s.look(after, .05)) is None:
-            if time.perf_counter() > end: raise OSError('no picture came')
-        return p.at, s.rough(p)
+    def turn(s, dx, dy=0): t = s.turn_(int(round(dx)), int(round(dy))); s.went(t); return t[0][0]  # straight, for whoever measures what comes of it
+    def swing(s, dx, dy=0): return [s.turn(x, y if dy or not s.k or s.k[1] else 0) for x, y in arc(round(dx), round(dy))][0]  # as a hand does it. Straight where the mouse does not look up or down: there it may walk
+    def newest(s, after=None):  # while everything stands still some systems tell of no new picture: then the one that is there is as good as a new one
+        if (p := s.look(after, .05)) is not None: return p.at, s.rough(p)
+        now = time.perf_counter()
+        if (p := s.look(None, 1.5)) is None: raise OSError('no picture came')
+        return max(now, p.at), s.rough(p)
     @staticmethod
     def rough(p): import numpy as np; k = max(1, round(max(p.shape[:2]) / 480)); return np.asarray(p)[::k, ::k].copy(), k  # not every point of it
-    def side(s, a, b):  # how far the middle has moved between two pictures, how well that fits, and how well with each distance
-        z = s.wide / (a[0].shape[1] * a[1]); S, fit, g, each = turned(a[0], b[0], [f * z for f in ((s.far,) if s.far else s.FS)]); return S * a[1], fit, {f / z: c for f, c in each.items()}
+    def side(s, a, b, held=False):  # how far the middle has moved between two pictures, how well that fits, and how well with each distance. HELD: it has been turned, and something may stand still in the picture all the same
+        z = s.wide / (a[0].shape[1] * a[1]); fs = [f * z for f in ((s.far,) if s.far else s.FS)]; got = turned(a[0], b[0], fs)
+        if held and abs(got[0]) < a[0].shape[1] / 128 and got[1] < .95 and (rest := turned(a[0], b[0], fs, True))[1] > .4: got = rest  # nothing has moved, it says, and yet it is another picture: a tool in the hand and a compass hide what has turned behind them. Only then, for a bare wall without its edges fits anywhere
+        return got[0] * a[1], got[1], {f / z: c for f, c in got[3].items()}
     def try_(s, dx, dy):  # a turn, and what comes of it: how far the middle of the picture has moved, how well that fits, and after how many seconds it was to be seen
         import numpy as np
         a = s.newest()[1]; t0 = s.turn(dx, dy); at = None; m = []; off = lambda p, q: float(np.abs(p[0][::3, ::3].astype(np.int16) - q[0][::3, ::3]).mean())
         while (t := time.perf_counter() - t0) < .4:
             at, b = s.newest(at); m.append((at - t0, b))
             if t > .1 and len(m) > 3 and off(a, b) > 2 and max(off(m[-1][1], q[1]) for q in m[-4:-1]) < .12 * off(a, b): break  # it has come to rest
-        if dy: how = lambda b: (moved(a[0], b[0])[1] * a[1], 1.0, {})
-        else: how = lambda b: s.side(a, b)
-        got, fit, each = how(m[-1][1])
+        if dy: how = lambda b: (nodded(a[0], b[0]) * a[1], 1.0, {})
+        else: how = lambda b: s.side(a, b, True)
+        got, fit, each = how(m[-1][1]); s.stirs = off(a, m[-1][1])
         if abs(got) > 6 and fit > .3:
             far, s.far = s.far, s.far or max(each, key=each.get, default=None); when = next((t for t, b in m if t > 0 and how(b)[0] / got > .5), None); s.far = far
             if when: s.took.append(when)
         return got, fit, each
-    def elect(s):  # which distance fits best, and between two of them; and which ones are not much worse
-        q = sorted(s.votes); m = [s.votes[f] / (s.votes_ + 1e-9) for f in q]; i = m.index(max(m)); s.far = q[i]; may = [f for f, c in zip(q, m) if c > m[i] - .05]; s.span = min(may) / 1.13, max(may) * 1.13
+    def elect(s):  # which distance fits best, and between two of them; and which ones are not much worse. Where nearly all fit alike, in the dark or before a pattern, it is the usual one: most programs show 80 to 106 degrees across
+        q = sorted(s.votes); m = [s.votes[f] / (s.votes_ + 1e-9) - .05 * math.log2(f / .45) ** 2 for f in q]; i = m.index(max(m)); s.far = q[i]; may = [f for f, c in zip(q, m) if c > m[i] - .05]; s.span = min(may) / 1.13, max(may) * 1.13
         if 0 < i < len(q) - 1: l, c, r = m[i - 1:i + 2]; s.far *= 1.22 ** max(-.5, min(.5, .5 * (l - r) / (l - 2 * c + r - 1e-9)))
-    def measure(s):  # where everything looks alike nothing can be measured: then a little further round
+    def measure(s, secs=99):  # where everything looks alike nothing can be measured: then a little further round. SECS: no longer than that
+        s.until = time.perf_counter() + secs; s.pole = False
         for i in range(5):
             p = s.newest()[1][0]
             try:
                 if turned(p, p, (.5,))[1] < .6: raise OSError('there is nothing to be seen here by which a turn could be measured')  # a bare wall before the eyes
                 return s.measure_here()
             except OSError:
-                if i == 4: raise
+                if i == 4 or time.perf_counter() > s.until: raise
+                if s.pole and (ky := s.nod()):  # it looks at its feet or into the sky. From the lowest end 89 degrees up is straight ahead, roughly as long as nobody knows how far away the picture is, and then for good
+                    s.wide_ = s.far; s.ahead(ky, .45)
+                    try:
+                        s.measure_here()
+                        if .4 < abs(ky / s.k[0]) < 1.2: s.ahead(ky, s.far); s.k = abs(ky), ky; time.sleep(.2); return s  # up and down it turns as far as to the side: when the two do not agree, something else has moved there
+                    except OSError: pass
+                    s.k = None; continue
                 s.turn(round(s.wide * (.35, .6, .8, .6)[i])); time.sleep(.25)
+    def nod(s):  # how far the mouse turns the view up and down: that shows as much at the feet as anywhere, whatever goes round there
+        for n in (40, 120, 360, 1080):
+            for m in (-n, n):
+                got, _, _ = s.try_(0, m)
+                if abs(got) > 14: return -m / got
+                s.try_(0, -m)
+    def ahead(s, ky, far):  # to the lowest end, and from there 89 degrees up: straight ahead, wherever it looked before
+        r = ky * far * s.wide; s.turn(0, 3.4 * r); s.turn(0, -math.radians(89) * r); s.path.clear(); s.before = None; time.sleep(.05)
     def measure_here(s):
         """From a turn that hardly shows up to one of a tenth of the width. It is believed only when a smaller one moved the picture as much less, and the way back as far as the way there: a hall with pillars looks just the same a few steps further on, and a game that has not begun yet does not turn at all."""
         s.took = []; s.far = None; votes = dict.fromkeys(s.FS, 0.0); all_ = 0.0; time.sleep(max(0, s.sent[-1][0] + .25 - time.perf_counter())); n, old, bad = 8, None, 0; w = s.wide
         while n < 6000 and bad < 4:
-            got, fit, each = s.try_(n, 0); back, fit_, each_ = s.try_(-n, 0); far = (abs(got) + abs(back)) / 2
+            if time.perf_counter() > s.until and not old: break  # one size is found: the second one is worth its time
+            got, fit, each = s.try_(n, 0); round_ = s.stirs; back, fit_, each_ = s.try_(-n, 0); far = (abs(got) + abs(back)) / 2
+            if n > 200 and round_ > 3 and far < .02 * w: s.pole = True; break  # everything is another picture, and yet the middle has not moved on: it goes round
             if far <= max(3, .004 * w): old = None; n *= 3; continue  # hardly anything to be seen yet
-            if far > .22 * w or min(fit, fit_) < .3 or abs(got + back) > max(4, far * .25): bad += 1; old = None; n = max(3, n // 5); continue  # too far, or something else moves there: less again
+            if far > .22 * w or min(fit, fit_) < (.4 if far < .03 * w else .3) or abs(got + back) > max(4, far * .25): bad += 1; old = None; n = max(3, n // (5 + bad)); continue  # too far, or something else moves there, above all when it hardly turned and yet does not fit: less again, and never the same sizes as before: the same two pictures would only say the same once more
             if far > .03 * w: votes = {f: c + (far / w) ** 2 * (each.get(f, 0) + each_.get(f, 0)) for f, c in votes.items()}; all_ += 2 * (far / w) ** 2
             if old and far >= .05 * w and got < 0 and abs(far / old[1] * old[0] / n - 1) < .2:  # to the right with the mouse is to the right with the eye, so the picture goes to the left
-                s.votes, s.votes_ = votes, all_; s.elect(); f = s.far * w; k = n / f / math.atan(far / f); up = max(2, round(n * .7)); high = s.try_(0, up)[0]; s.try_(0, -up); ky = -up / high if abs(high) > 6 and 1 / 3 < abs(up / high / k) < 3 else 0
-                s.k = k, math.copysign(k, ky) if ky and .7 < abs(ky / k) < 1.45 else ky; s.delay = max(0, min(s.took or [.1]) - .025), max(s.took or [.1]) + .04; s.lag = sorted(s.took or [.1])[len(s.took) // 2]; return s  # nearly every program turns as far up as it does to the side, and that is measured better
+                s.votes, s.votes_ = votes, all_; s.elect(); f = s.far * w; k = n / f / math.atan(far / f); up = max(2, round(n * .35)); high, low = s.try_(0, up)[0], s.try_(0, -up)[0]; ky = -2 * up / (high - low) if abs(high) > 6 and abs(high + low) <= max(4, abs(high) / 4) and 1 / 2 < abs(up / high / k) < 2 else 0  # there and back alike, and about as far as to the side: in some games the mouse walks
+                s.k = k, math.copysign(k, ky) if ky and .7 < abs(ky / k) < 1.45 else ky; s.lag = sorted(s.took or [.1])[len(s.took) // 2]; s.delay = max(0, min(s.took or [.1]) - .025), min(max(s.took or [.1]), 2 * s.lag) + .04; return s  # one that came very late says that the computer was busy then, not that this program is slow. nearly every program turns as far up as it does to the side, and that is measured better
             old = n, far; n = round(n * min(5, max(1.7, .11 * w / far)))
         raise OSError('the view does not turn with the mouse')
     def check(s):  # is what was measured still true? Another page in the same window, another setting of the game: one small turn tells
@@ -228,23 +274,27 @@ class View:
         if not well: old = s.k[0]; s.measure(); s.round = s.round if s.round and abs(s.k[0] / old - 1) < .08 else None
         elif fresh_: s.took = (took + fresh_)[-12:]; s.delay = max(0, min(s.took) - .025), max(s.took) + .04; s.lag = sorted(s.took)[len(s.took) // 2]
         s.path.clear(); s.before = None; s.used = time.perf_counter(); return s
-    def shown(s, at, p):  # how far of all the turns are to be seen in the picture P of that moment. Most of it the time says; which one of those that are coming to the screen right now is the last one, the picture itself: laid over the one before, moved by as much as that turn moves it, it has to fit
+    def shown(s, at, p):  # how far of all the turns are to be seen in the picture P of that moment. Most of it the time says; which one of those that are coming to the screen right now is the last one, the picture itself: laid over the one before, moved by as much as that turn moves it, it has to fit. DOUBT: so many points of the view it may still be off
         import numpy as np
-        lo, hi = s.delay; q = list(s.sent); sure = [z for z in q if z[0] <= at - hi]; may = [sure[-1] if sure else q[0]] + [z for z in q if at - hi < z[0] <= at - lo]; h, w = p.shape[:2]; less = getattr(p, 'scale', 1); k = max(2 if less == 1 else 1, round(w / 330)); g = np.asarray(p)[h // 8:h - h // 8:k, w // 8:w - w // 8:k, 1].astype(np.int16) if w > 199 and h > 119 else None
+        lo, hi = s.delay; q = list(s.sent); sure = [z for z in q if z[0] <= at - hi]; may = [sure[-1] if sure else q[0]] + [z for z in q if at - hi < z[0] <= at - lo]; h, w = p.shape[:2]; less = getattr(p, 'scale', 1); k = max(2 if less == 1 and w > 320 else 1, round(w / 330)); g = np.asarray(p)[h // 8:h - h // 8:k, w // 8:w - w // 8:k, 1].astype(np.int16) if w > 119 and h > 59 else None
         z = next((z for z in reversed(may) if z[0] <= at - s.lag), may[0]); old = s.before
         if old and old[0] == at: return old[2]
+        left, more = may, 0.0
         if len(may) > 1 and g is not None and old and old[1] is not None and old[1].shape == g.shape and at - old[0] < .4:
             def fits(z):
                 dx, dy = round(-(z[1] - old[2][1]) / s.k[0] / k / less), round(-(z[2] - old[2][2]) / s.k[1] / k / less) if s.k[1] else 0; n, m = g.shape[1] - abs(dx), g.shape[0] - abs(dy)
                 return 255.0 if n < g.shape[1] // 3 or m < g.shape[0] // 3 else float(np.abs(g[max(0, dy):max(0, dy) + m, max(0, dx):max(0, dx) + n] - old[1][max(0, -dy):max(0, -dy) + m, max(0, -dx):max(0, -dx) + n]).mean())
             got = [(fits(y), y) for y in may]; low = min(f for f, _ in got); z = min((y for f, y in got if f <= low * 1.04 + .05), key=lambda y: abs(at - s.lag - y[0]))  # when two of them fit alike, the time decides
-        s.before = at, g, z; return z
+            q4 = g.shape[1] // 4
+            if low < (.5 if max(f for f, _ in got) < 255 else .25) * float(np.abs(g[:, q4:] - g[:, :-q4]).mean()): left = [y for f, y in got if f <= low * 1.25 + .1]; more = old[3]  # it lies on it far better than one place on another: nothing else can be meant but what fits as well. Where one turn has gone too far to be laid over it, only what fits perfectly counts
+        far = lambda q: max(math.hypot((y[1] - z[1]) / s.k[0], (y[2] - z[2]) / (s.k[1] or s.k[0])) for y in q)
+        s.doubt = min(far(left) + more, far(may)) if s.k else 0.0; s.before = at, g, z, s.doubt; return z  # what adds up from picture to picture is never more than all that the time allows
     def aim(s, x, y, p):
         """Turns the view so that what lies X points to the right of the middle and Y below it comes to the middle. P: the picture it was seen on. What was turned already but was not to be seen then is taken into account, and so is how fast the thing moves by itself. How far off it was, in points of the picture: small enough means it is aimed at now."""
         if not s.k: s.measure()
-        s.used = time.perf_counter(); at = p.at; f = s.wide * (s.far or .5) if not s.round else abs(s.round / 2 / math.pi / s.k[0]); x, y = (math.atan(q / f) * f * k for q, k in ((x, s.k[0]), (y, s.k[1]))); z = s.shown(at, p)
+        s.used = time.perf_counter(); at = p.at; f = s.wide * (s.far or .5) if not s.round else abs(s.round / 2 / math.pi / s.k[0]); a = math.atan(x / f); x, y = a * f * s.k[0], math.atan(y * math.cos(a) / f) * f * s.k[1]; z = s.shown(at, p)
         go = s.goes(at, x + z[1], y + z[2]); late = time.perf_counter() - at + s.lag; want = [q + z[i] + g * late - s.sent[-1][i] for i, q, g in zip((1, 2), (x, y), go)]; s.off = math.hypot(want[0] / s.k[0], want[1] / s.k[1] if s.k[1] else 0)
-        if abs(want[0]) >= 1 or abs(want[1]) >= 1: s.turn(*want)
+        if abs(want[0]) >= 1 or abs(want[1]) >= 1: s.swing(*want)
         return s.off
     def goes(s, at, x, y):  # how fast the thing itself moves, in points of the mouse a second: by the time a turn has arrived it is somewhere else. Another thing than the last time begins from the beginning
         if s.path and at <= s.path[-1][0]: s.path.pop()
@@ -364,6 +414,31 @@ def things(ats, pics, pressed):
         b = [r for r in blobs(one, c, 34, least=6, step=1) if r[2] > 2 and r[3] > 2]
         if b and (part > .006 or all(max(abs(x - y) for x, y in zip(c, o['colour'])) > 36 for o in out)): out.append(dict(colour=c, many=len(b), at=b[0][:2], size=(int(np.median([r[2] for r in b])), int(np.median([r[3] for r in b]))), pace=0.0, follows=0.0, part=part))
     return out
+def obeys(ats, pics, pressed):
+    """The one thing that goes where the keys point, told apart from what moves by itself: (its colour, its middle now, its size, {key: how far it went to the right and down}). None when nothing does. PRESSED: [(key, from, to)]"""
+    import numpy as np
+    s = [np.asarray(p).astype(np.int16) for p in pics]; w = s[0].shape[1]; at = lambda t: min(range(len(ats)), key=lambda i: abs(ats[i] - t)); mid = lambda b: (b[0] + b[2] / 2, b[1] + b[3] / 2); found = []; spans = [(k, at(a), at(e + .08), at(a - (e - a))) for k, a, e in pressed]
+    cs = np.array([c for c, part in colours(s[::max(1, len(s) // 8)]) if part < .15], np.int16).reshape(-1, 3); near = lambda q: (np.abs(q[:, None] - cs[None]).max(2) < 34).sum(0)
+    if not len(cs): return None
+    other = [np.abs(s[i] - s[j]).max(2) > 30 for _, i, j, _ in spans]; stirs = [(near(s[i][d]) > 2) & (near(s[j][d]) > 2) if d.mean() < .3 else np.zeros(len(cs), bool) for (_, i, j, _), d in zip(spans, other)]  # a colour of which nothing has left its place and nothing come to another need not be looked for
+    for n, c in enumerate(cs):
+        def where(i):  # the only thing of this colour in that picture. One that has it in several places has them close together
+            b = boxes(np.abs(s[i] - c).max(2) < 34, 1, 0, 2); b = [q for q in b if q[2] * q[3] > .15 * b[0][2] * b[0][3]]
+            if len(b) > 1: l, t = min(q[0] for q in b), min(q[1] for q in b); u = l, t, max(q[0] + q[2] for q in b) - l, max(q[1] + q[3] for q in b) - t; b = [u] if max(u[2:]) < .12 * w else []
+            return b[0] if b else None
+        went, score, last = {}, 0, None
+        for (key, i, j, z), stir in zip(spans, stirs):
+            way = [where(m) for m in sorted({round(i + (j - i) * q / 6) for q in range(7)})] if stir[n] else []
+            if len(way) < 3 or None in way or any(not .6 < x / max(y, 1) < 1.6 for q in way for x, y in zip(q[2:], way[0][2:])): continue
+            m = [mid(q) for q in way]; far = max(m, key=lambda q: math.dist(q, m[0])); d = far[0] - m[0][0], far[1] - m[0][1]; l = math.hypot(*d)
+            if l <= max(3, .012 * w) or max(map(math.dist, m, m[1:])) > .6 * l + 2: continue  # it stood still, or something else of this colour has come up
+            y = where(z); v = tuple(b - a for a, b in zip((m[0][0] - mid(y)[0], m[0][1] - mid(y)[1]) if y else (0, 0), d))
+            if math.hypot(*v) < .5 * l: continue  # it goes that way by itself
+            if key in WAYS: score += 1 if v[0] * WAYS[key][0] + v[1] * WAYS[key][1] > .9 * math.hypot(*v) else -1
+            went[key], last = d, way[-1]
+        if score > 1: found.append((score, len(went), last[2] * last[3], n, last, went))
+    if not found: return None
+    *_, n, b, went = max(found, key=lambda f: f[:4]); return tuple(int(x) for x in cs[n]), mid(b), b[2:], went
 def glide(p, q):
     """How far what is seen has moved to the right: (what is far away, near the horizon; what lies near, on the floor). A turn moves both alike, a step to the side only what is near. None: nothing there to tell by."""
     import numpy as np

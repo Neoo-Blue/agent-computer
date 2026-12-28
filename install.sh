@@ -30,7 +30,7 @@ main() {  # read to its end before any of it is done: a download that breaks off
   echo '2/3 the pc command and its guide'
   rm -rf "$app"; mkdir "$app"
   case "$from" in
-    __*) d=$(cd "$(dirname "$0")" && pwd); [ -f "$d/pc_go.py" ] || stop 'Run it from a copy of the repository: sh agent-computer/install.sh'; cp "$d"/pc*.py "$d/pyproject.toml" "$d/skill/SKILL.md" "$app/" ;;
+    __*) d=$(cd "$(dirname "$0")" && pwd); [ -f "$d/pc_go.py" ] || stop 'Run it from a copy of the repository: sh agent-computer/install.sh'; cp "$d"/pc*.py "$d/pyproject.toml" "$d/skill/SKILL.md" "$d/skill/steps.md" "$app/" ;;
     *) for f in $(echo "$sums" | tr ';' ' '); do get "$from/${f%%=*}" "${f#*=}" "$app/${f%%=*}"; done ;;
   esac
   [ -x "$py" ] || run "$bin/uv" venv --python 3.12 "$root/py"
@@ -41,10 +41,11 @@ main() {  # read to its end before any of it is done: a download that breaks off
   if [ -e "$here/pc" ] && [ "$(readlink "$here/pc" || true)" != "$bin/pc" ]; then other="There is another program called pc: $here/pc. It was left alone; this one is $bin/pc"; else ln -sf "$bin/pc" "$here/pc"; fi
   said=$("$bin/pc" agents 2>&1) || stop "The guide could not be put in its place: $said"  # where each agent on this computer looks for guides
   [ -z "${PC_UPDATE:-}" ] || return 0
-  case ":$PATH:" in *":$here:"*) new='' ;; *) paths; new='Open a NEW terminal, start' ;; esac
+  case ":$PATH:" in *":$here:"*) ;; *) paths ;; esac
   echo '3/3 check'; "$bin/pc" check || true
-  printf '\n%s\n\n%s\n  %s\n' "$said" "Ready. ${new:-Start} your agent, and say for example:" "Use this computer: open a text editor, write a shopping list and save it to my Documents."
   [ -z "$other" ] || printf '\n%s\n' "$other"
+  printf '\n%s\n  %s\n%s\n' 'Ready. Say to your agent, for example:' 'Use this computer: open a text editor, write a shopping list and save it to my Documents.' 'One that was open before and does not know what you mean: close it and start it again.'
+  printf '\n%s\n' "$said"  # its last line tells an agent that has just installed this how to begin at once
 }
 paths() {  # the shells of this person find pc
   line='export PATH="$HOME/.local/bin:$PATH"  # for pc'
@@ -55,18 +56,18 @@ needs() {  # what pc stands on in Linux, and most desktops have already
   lacks=''; lib() { "$py" -c "import ctypes; ctypes.CDLL('$1')" 2>/dev/null; }
   [ -e /usr/share/dbus-1/services/org.a11y.Bus.service ] || lacks="$lacks at-spi2-core"
   lib libXtst.so.6 || lacks="$lacks xtst"; lib libXcomposite.so.1 || lacks="$lacks xcomposite"
-  if lib libgtk-x11-2.0.so.0 && ! ls /usr/lib/gtk-2.0/modules/libatk-bridge.so /usr/lib64/gtk-2.0/modules/libatk-bridge.so /usr/lib/*/gtk-2.0/modules/libatk-bridge.so 2>/dev/null | grep -q .; then lacks="$lacks gtk2"; fi
+  part() { ls "/usr/lib/gtk-2.0/modules/$1" "/usr/lib64/gtk-2.0/modules/$1" /usr/lib/*/gtk-2.0/modules/"$1" 2>/dev/null | grep -q .; }
+  if lib libgtk-x11-2.0.so.0 && ! { part libatk-bridge.so && part libgail.so; }; then lacks="$lacks gtk2"; fi
   if [ -n "$lacks" ]; then
-    if command -v apt-get >/dev/null; then how='apt-get install -y'; names='xtst=libxtst6 xcomposite=libxcomposite1 gtk2=libatk-adaptor'
+    if command -v apt-get >/dev/null; then how='apt-get install -y'; names='xtst=libxtst6 xcomposite=libxcomposite1 gtk2=libatk-adaptor,libgail-common'
     elif command -v dnf >/dev/null; then how='dnf install -y'; names='xtst=libXtst xcomposite=libXcomposite gtk2=at-spi2-atk'
     elif command -v pacman >/dev/null; then how='pacman -S --noconfirm --needed'; names='xtst=libxtst xcomposite=libxcomposite gtk2=at-spi2-core'
     elif command -v zypper >/dev/null; then how='zypper install -y'; names='xtst=libXtst6 xcomposite=libXcomposite1 gtk2=at-spi2-atk-gtk2'
     else how=''; names=''; fi
-    want=''; for x in $lacks; do y=$x; for n in $names; do [ "${n%%=*}" != "$x" ] || y=${n#*=}; done; want="$want $y"; done
+    want=''; for x in $lacks; do y=$x; for n in $names; do [ "${n%%=*}" != "$x" ] || y=$(printf %s "${n#*=}" | tr , ' '); done; want="$want $y"; done
     [ -z "$how" ] || want=" sudo $how$want"
     if [ -n "$how" ] && { [ "$(id -u)" = 0 ] || sudo -n true 2>/dev/null; }; then echo " $want"; [ "$(id -u)" != 0 ] || want="${want# sudo}"; run $want
     else printf '\nSome packages of your system are still missing. Install them, then log in again:\n %s\n\n' "$want"; fi
   fi
-  if [ "${XDG_SESSION_TYPE:-}" = wayland ]; then printf '\nThis desktop runs on Wayland, where pc does not work yet. Log in to a session on X11: the login screen lists it as "Xorg" or "X11". If there is none, install a desktop that has one, for example Xfce.\n\n'; fi
 }
 main "$@"

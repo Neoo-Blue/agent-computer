@@ -26,11 +26,15 @@ jobs:
       - name: the steps on a made-up computer, the drawing planner, the background process, the web helpers
         timeout-minutes: 22
         shell: bash
-        run: for t in agents mcp system steps bell draw live learn play sight awake web inside own again read; do ~/.pc/py/Scripts/python.exe test/test_$t.py || exit 1; done
+        run: for t in names orders task trouble world asks shell ways react view hand yours agents mcp system steps bell draw live learn play reflex sight awake web fetch inside own again read; do ~/.pc/py/Scripts/python.exe test/test_$t.py || exit 1; done
       - name: the skills
         timeout-minutes: 6
         shell: bash
         run: ~/.pc/py/Scripts/python.exe test/parts.py notepad_save notepad_replace notepad_append notepad_two_windows character_map system_information control_panel explorer_folder explorer_rename drawn_program covered_window web_form frozen_program
+      - name: the core in real windows, with a model that only reads out
+        timeout-minutes: 4
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe test/task_told.py
       - name: a program that is new here, mastered with a stop watch
         timeout-minutes: 3
         shell: bash

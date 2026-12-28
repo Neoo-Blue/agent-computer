@@ -55,7 +55,7 @@ def kin(a, b): return bool(a.agent and a.agent == b.agent and (a.going or b.goin
 
 class Lane:
     def __init__(s, name='', out=None, err=None, env=None, cwd=None, up=None):
-        s.name, s.up = name, up; s.out, s.err = out or (up.out if up else sys.__stdout__), err or (up.err if up else sys.__stderr__); s.env, s.cwd = env if env is not None or not up else up.env, cwd or (up.cwd if up else None); s.kept = None; s.gone = False; s.thread = None; s.slot = 0; s.secs = 0; s.idle = 0; s.loose = s.waits = False; s.agent = up.agent if up else None; s.ended = 0; s.going = up.going if up else False; s.why = ''; s.job = None  # SLOT: a small number of its own, for the colour of its pointer. SECS: how long it waits for its first turn at most. IDLE: since when its program has used no word of pc. LOOSE: it goes on without the turn. WAITS: for its turn to come back. AGENT: whose call it is. ENDED: when it was over
+        s.name, s.up = name, up; s.out, s.err = out or (up.out if up else sys.__stdout__), err or (up.err if up else sys.__stderr__); s.env, s.cwd = env if env is not None or not up else up.env, cwd or (up.cwd if up else None); s.kept = None; s.gone = False; s.thread = None; s.slot = 0; s.secs = 0; s.idle = 0; s.loose = s.waits = False; s.agent = up.agent if up else None; s.ended = 0; s.going = up.going if up else False; s.why = ''; s.job = None; s.lent = None; s.yours = False  # LENT: what it does when the person takes the computer over. YOURS: it is waiting for that to end. SLOT: a small number of its own, for the colour of its pointer. SECS: how long it waits for its first turn at most. IDLE: since when its program has used no word of pc. LOOSE: it goes on without the turn. WAITS: for its turn to come back. AGENT: whose call it is. ENDED: when it was over
     def left(s): return s.gone or bool(s.up and s.up.left())  # nobody waits for this any more
     def put(s): s.kept = [c.copy() for c in KEEP]
     def lay(s):
@@ -119,8 +119,12 @@ def program(f, *a):  # what an agent has written: between its words the turn is 
 
 class Way:  # what is printed goes to the lane that prints it
     def __init__(s, which): s.__dict__['which'] = which
-    def write(s, t): return getattr(me(), s.which).write(t)
-    def flush(s): getattr(me(), s.which).flush()
+    def write(s, t):
+        try: return getattr(me(), s.which).write(t)
+        except OSError: return len(t)  # somebody wanted only the first lines (| head) and has gone: the work goes on all the same
+    def flush(s):
+        try: getattr(me(), s.which).flush()
+        except OSError: pass
     def __getattr__(s, n): return getattr(getattr(me(), s.which), n)
 class Named:  # several parts print at the same time: every line says which one it belongs to
     def __init__(s, out, name): s.out, s.name, s.new = out, name, True

@@ -1,6 +1,6 @@
 """Windows' own hands: the window in front, mouse, keys, text, pictures and starting programs. Plain ctypes.
 Nothing is sent before it is proven that the right window is in front and lies under the pointer."""
-import collections, ctypes as C, ctypes.wintypes as W, threading, time
+import collections, ctypes as C, ctypes.wintypes as W, math, threading, time
 U = C.WinDLL('user32', use_last_error=True); K = C.WinDLL('kernel32', use_last_error=True); D = C.WinDLL('dwmapi'); G = C.WinDLL('gdi32'); I = C.WinDLL('imm32')
 for way in (lambda: U.SetProcessDpiAwarenessContext(C.c_void_p(-4)), lambda: C.WinDLL('shcore').SetProcessDpiAwareness(2) == 0, lambda: U.SetProcessDPIAware()):  # so that a point is a real pixel
     try:
@@ -12,7 +12,7 @@ class Fail(Exception):  # sent: whether anything had already reached the program
 
 H, LP = C.c_void_p, C.c_ssize_t
 def sig(f, r, *a): f.restype = r; f.argtypes = a
-sig(U.GetForegroundWindow, H); sig(U.GetAncestor, H, H, C.c_uint); sig(U.WindowFromPoint, H, W.POINT); sig(U.IsIconic, W.BOOL, H); sig(U.IsWindow, W.BOOL, H); sig(U.IsWindowVisible, W.BOOL, H); sig(U.IsWindowEnabled, W.BOOL, H)
+sig(U.GetForegroundWindow, H); sig(U.GetAncestor, H, H, C.c_uint); sig(U.WindowFromPoint, H, W.POINT); sig(U.IsChild, W.BOOL, H, H); sig(U.SetFocus, H, H); sig(U.IsIconic, W.BOOL, H); sig(U.IsWindow, W.BOOL, H); sig(U.IsWindowVisible, W.BOOL, H); sig(U.IsWindowEnabled, W.BOOL, H)
 sig(U.ShowWindowAsync, W.BOOL, H, C.c_int); sig(U.SetForegroundWindow, W.BOOL, H); sig(U.BringWindowToTop, W.BOOL, H); sig(U.GetLastActivePopup, H, H); sig(U.GetWindow, H, H, C.c_uint)
 sig(U.GetWindowThreadProcessId, W.DWORD, H, C.POINTER(W.DWORD)); sig(U.AttachThreadInput, W.BOOL, W.DWORD, W.DWORD, W.BOOL); sig(U.GetClassNameW, C.c_int, H, W.LPWSTR, C.c_int); sig(U.GetWindowTextW, C.c_int, H, W.LPWSTR, C.c_int)
 sig(U.SendMessageTimeoutW, LP, H, C.c_uint, C.c_size_t, H, C.c_uint, C.c_uint, C.POINTER(C.c_size_t)); sig(U.GetWindowLongW, C.c_long, H, C.c_int); sig(U.IsHungAppWindow, W.BOOL, H)
@@ -34,9 +34,17 @@ sig(K.GetTickCount, W.DWORD); sig(U.SendInput, C.c_uint, C.c_uint, C.POINTER(In)
 class Last(C.Structure): _fields_ = [('size', C.c_uint), ('at', W.DWORD)]
 OURS = [0]; LAST = [0]  # when the last input was sent, by the clock of the keyboard and by that of pc
 MARK = 0x7063  # everything that is sent from here carries this, so that it can be told from the hand of the person
+DOWN_HERE = set()  # the keys and buttons that are down because of what was sent from here
+def sort_of(x):  # (which key or button, does it go up?). None: a movement, the wheel, a sign
+    if x.type: return (x.k.vk, bool(x.k.flags & 2)) if x.k.vk else None
+    return next(((-b, u) for b, d, up in ((1, 2, 4), (2, 8, 16), (3, 32, 64)) for m, u in ((d, False), (up, True)) if x.m.flags & m), None)
 def send(*e):
     for x in e: (x.k if x.type else x.m).extra = MARK
-    n = U.SendInput(len(e), (In * len(e))(*e), C.sizeof(In)) if e else 0; end = time.monotonic() + 3
+    if e and yours():  # the person has taken over: what is held goes up, and nothing else is sent
+        up = [x for x in e if (q := sort_of(x)) and q[1] and q[0] in DOWN_HERE]
+        if len(up) < len(e): up and send(*up); raise Fail(THEIRS, 'TAKEN_OVER')
+    for q in filter(None, map(sort_of, e)): (DOWN_HERE.discard if q[1] else DOWN_HERE.add)(q[0])
+    BUSY[0] and BUSY[0](); n = U.SendInput(len(e), (In * len(e))(*e), C.sizeof(In)) if e else 0; end = time.monotonic() + 3
     while e and not n and time.monotonic() < end: time.sleep(.05); n = 0 if locked() else U.SendInput(len(e), (In * len(e))(*e), C.sizeof(In))  # nothing of it has gone out: Windows itself had the screen for a moment
     if n != len(e): raise Fail('Windows refused the input: the screen is locked or another program holds it', 'PERM_DENIED', n > 0)
     OURS[0] = K.GetTickCount(); LAST[0] = time.time()
@@ -45,6 +53,9 @@ def ours():  # was the last key or mouse click made here?
 class Raw(C.Structure): _fields_ = [('page', W.USHORT), ('usage', W.USHORT), ('flags', W.DWORD), ('to', H)]
 class Event(C.Structure): _fields_ = [('type', W.DWORD), ('size', W.DWORD), ('device', H), ('w', C.c_size_t), ('flags', W.USHORT), ('pad', W.USHORT), ('buttons', W.DWORD), ('raw', W.DWORD), ('x', W.LONG), ('y', W.LONG), ('extra', W.DWORD)]  # for a key the first of these are: its code, flags, reserved, number, message, extra
 BY_HAND = collections.deque(maxlen=400); EAR = [None, lambda: False]  # (when, how much) of what did not come from here; the thread that listens, and whether that is still needed
+def touch(e):  # how much that was: a movement as many points as it went, a button or a key 100, and a little less for ctrl, shift, alt or win: that alone does nothing yet, and may become the shortcut for taking over. A key that goes up went down before, and that has counted
+    if e.type: return 0 if e.pad & 1 else 90 if e.buttons >> 16 in (16, 17, 18, 91, 92) else 100
+    return 100 if e.buttons & 0xffff else abs(e.x) + abs(e.y)
 def hear(needed):  # Windows tells everybody who asks what mouse and keyboards do. Only that something was done is kept, never which key
     EAR[1] = needed; BY_HAND.clear()
     if EAR[0] and EAR[0].is_alive(): return
@@ -55,11 +66,31 @@ def hear(needed):  # Windows tells everybody who asks what mouse and keyboards d
         while EAR[1]():
             U.MsgWaitForMultipleObjects(0, None, False, 500, 0x4FF)
             while U.PeekMessageW(C.byref(m), None, 0, 0, 1):
-                if m.message == 0xFF and U.GetRawInputData(H(m.lParam), 0x10000003, C.addressof(e), C.byref(C.c_uint(C.sizeof(e))), 24) not in (0, 0xffffffff) and (e.x if e.type else e.extra) != MARK: BY_HAND.append((time.monotonic(), 100 if e.type or e.buttons & 0xffff else abs(e.x) + abs(e.y)))
+                if m.message == 0xFF and U.GetRawInputData(H(m.lParam), 0x10000003, C.addressof(e), C.byref(C.c_uint(C.sizeof(e))), 24) not in (0, 0xffffffff) and (e.x if e.type else e.extra) != MARK and (n := touch(e)) and time.monotonic() > DEAF[0]: BY_HAND.append((time.monotonic(), n))
                 U.DefWindowProcW(m.hWnd, m.message, m.wParam, m.lParam)
         d[0].flags = d[1].flags = 1; d[0].to = d[1].to = None; U.RegisterRawInputDevices(C.addressof(d), 2, C.sizeof(Raw)); U.DestroyWindow(f)
     EAR[0] = threading.Thread(target=run, name='ear', daemon=True); EAR[0].start()
-def by_hand(secs=1.0): now = time.monotonic(); return sum(n for t, n in list(BY_HAND) if now - t < secs) >= 80  # a push against the table is not yet a person who wants the mouse
+def by_hand(secs=1.0, bare=True): now = time.monotonic(); return sum(n for t, n in list(BY_HAND) if now - t < secs and (bare or n != 90)) >= 80  # a push against the table is not yet a person who wants the mouse. BARE: ctrl, shift, alt or win alone count as well
+# the person takes the computer over with one shortcut, which stands on the screen (pc_show), and gives it back with the same. All pc on this desktop know it from an event of Windows, which is gone with the last of them
+THEIRS = 'the person has taken over the computer, so nothing is pressed'; SWITCH = []; BUSY = [None]; DEAF = [0.0]; TAKES = [None]; COVER = [lambda f: False]  # BUSY: whoever wants to know that something is being sent. DEAF: until when a hand does not count, for it is only letting go of that shortcut. TAKES: the shortcut, as key numbers. COVER: is it the label that lies there? Then it lets the mouse through
+sig(K.CreateEventW, H, H, W.BOOL, W.BOOL, H); sig(K.SetEvent, W.BOOL, H); sig(K.ResetEvent, W.BOOL, H); sig(K.WaitForSingleObject, W.DWORD, H, W.DWORD)
+def switch():
+    if not SWITCH:
+        class Sec(C.Structure): _fields_ = [('size', W.DWORD), ('what', H), ('inherit', W.BOOL)]
+        d = H(); name = C.create_unicode_buffer('Local\\pc-yours'); f = C.WinDLL('advapi32').ConvertStringSecurityDescriptorToSecurityDescriptorW; ok = f(C.c_wchar_p('D:(A;;GA;;;IU)(A;;GA;;;BA)(A;;GA;;;SY)S:(ML;;NW;;;ME)'), 1, C.byref(d), None); s = Sec(C.sizeof(Sec), d, 0)  # also for a pc that runs as administrator, and one that does not
+        SWITCH.append(K.CreateEventW(C.byref(s) if ok else None, True, False, C.cast(name, H)))
+    return SWITCH[0]
+def yours(): return K.WaitForSingleObject(switch(), 0) == 0  # has the person taken over?
+def hand_over(on):  # ON: the computer is the person's, and whatever is held down here goes up. Else they give it back
+    (K.SetEvent if on else K.ResetEvent)(switch())
+    if not on: got_back(); return
+    try: let_go()
+    except Fail: pass  # it goes up as soon as Windows takes keys again
+def got_back(): DEAF[0] = time.monotonic() + .7; BY_HAND.clear()  # the keys of that shortcut are no new touch. Every pc that has waited forgets them for itself: only one of them has the label, and the others hear nothing but the keys
+def shortcut(c):  # as Windows wants to have it: which of alt, ctrl, shift and win, and the key. None: there is no such key
+    q = combo(c, tongue()); return q and (sum({18: 1, 17: 2, 16: 4, 91: 8}[m] for m in set(q[0])) | 0x4000, q[1])
+def not_theirs(c):
+    if TAKES[0] and (q := combo(c, tongue())) and (set(q[0]), q[1]) == TAKES[0]: raise Fail(f'{c} is not pressed: with it the person takes the computer over and gives it back', 'POLICY_DENIED')
 def polite(secs=2.5):  # somebody is typing: what they type next must not land in the window that is about to come up, so wait for a pause. Moving the mouse does not count
     end = time.monotonic() + secs; at = lambda: (U.GetCursorPos(C.byref(p := W.POINT())), p.x, p.y)[1:]; was = at()
     while time.monotonic() < end:
@@ -197,6 +228,7 @@ def through():  # a program with more rights than this one lies in front: then W
 def unfolded(f): return bool(f) and cls(f) == 'Windows.UI.Core.CoreWindow' and file_of(pid(f)[0]).lower().rsplit('\\', 1)[-1] in ('searchhost.exe', 'searchapp.exe', 'startmenuexperiencehost.exe', 'shellexperiencehost.exe')  # the Start menu, the search, the list of notifications: they lie over everything until somebody folds them up
 def front(h, secs=1.2):  # brings the window to the front and proves it
     h = root(h)
+    if yours(): raise Fail(THEIRS, 'TAKEN_OVER')
     if not h or not U.IsWindow(h): raise Fail('that window is gone', 'STALE_REF')
     if cls(h) in EDGE: through(); return h
     if cls(h) in ('Progman', 'WorkerW') and not is_front(h) and cls(root(U.GetForegroundWindow()) or 0) not in ('Progman', 'WorkerW'):  # to the front means here: everything else out of the way. It comes back at the end
@@ -239,27 +271,45 @@ sig(U.SetWindowPos, W.BOOL, H, H, C.c_int, C.c_int, C.c_int, C.c_int, C.c_uint)
 QUESTION = [lambda f: False]  # is it our own question to the person that lies there? Then it is waited for until it has gone, and True comes back
 def inside(h, x, y): l, t, w, u = frame(root(h)); return l <= x < l + w and t <= y < t + u  # what is pulled may well end beyond the window: its own border, for example
 def here(h, x, y):  # the pointer is on the window that is meant, or nothing is pressed
+    COVER[0](under(x, y))
     if (f := under(x, y)) and not family(f, h) and not U.GetWindowLongW(f, -20) & 8: U.SetWindowPos(h, None, 0, 0, 0, 0, 0x13); ask(h, 0, ms=200)  # it is the window in front, and yet one that has just come up lies over it: on top with it. What wants to stay on top of everything stays there
     if not family(f := under(x, y), h) and QUESTION[0](f): front(h); send(move(x, y)); return here(h, x, y)
     if not family(f := under(x, y), h): raise Fail(f'nothing was pressed: at that spot "{title(f)[:60] or cls(f)}" lies over "{title(h)[:60]}"', 'COVERED')
 class Cursor(C.Structure): _fields_ = [('size', W.DWORD), ('flags', W.DWORD), ('cur', H), ('x', W.LONG), ('y', W.LONG)]
 sig(U.LoadCursorW, H, H, H)
+# the way of the hand: quick, slower where it arrives, and never quite a straight line
+def bow(a, b, most=60):  # the place after such a share of the way from A to B. It bends towards the middle of the screen, so it never leaves it, and by MOST points at most. The same places give the same way
+    dx, dy = b[0] - a[0], b[1] - a[1]; d = math.hypot(dx, dy) or 1; x, y = dy / d, -dx / d; l, t, w, u = (U.GetSystemMetrics(i) for i in (76, 77, 78, 79))
+    if x * (2 * l + w - a[0] - b[0]) + y * (2 * t + u - a[1] - b[1]) < 0: x, y = -x, -y
+    c = 4 * min(max(.07 * d, 2), most); return lambda e: (round(a[0] + dx * e + x * c * e * (1 - e)), round(a[1] + dy * e + y * c * e * (1 - e)))
+def travel(a, b, secs, most=60):  # so long on the way from A to B, however busy the computer is. The last step is left to whoever knows what comes then
+    at = bow(a, b, most); t0 = time.perf_counter() - .008
+    while (t := (time.perf_counter() - t0) / secs) < 1: send(move(*at((t * t * (3 - 2 * t)) ** .8))); time.sleep(.008)
+def whereabouts(): p = W.POINT(); U.GetCursorPos(C.byref(p)); return p.x, p.y
+def roams():  # may the pointer go wherever it likes? Not where a program has hidden it and keeps it to itself: there every piece of a way would turn the view. While somebody types it is out of sight as well
+    c = Cursor(C.sizeof(Cursor)); return not U.GetCursorInfo(C.byref(c)) or bool(c.flags & 3) and (bool(c.cur) or unfenced())
+POINTED = [None]  # where somebody points and waits for what comes up there
+def go(h, x, y, most=.12, least=12):  # the pointer goes to a place in the window H, in MOST seconds at most. To what hangs out of that window, a menu or a list, it goes at once, and so it does from what it points at: on a way across its neighbours that would close. LEAST: a step that small is no way
+    a = whereabouts(); d = math.hypot(x - a[0], y - a[1])
+    if d > least and a != POINTED[0] and roams() and (h is None or under(x, y) == root(h)): travel(a, (x, y), min(most, .02 + d / 12000))
+    send(move(x, y)); POINTED[0] = POINTED[0] if POINTED[0] == (x, y) else None
+def follow(x, y): go(None, x, y, .024, 60)  # what a small program points at, picture after picture
 def beam():  # is the pointer over something to write in? There it is the upright bar, in nearly every program
     c = Cursor(C.sizeof(Cursor)); return bool(U.GetCursorInfo(C.byref(c))) and bool(c.cur) and c.cur == U.LoadCursorW(None, 32513)
 def please_wait():  # does the pointer ask for patience? A program that waits for somebody else (a service, a disk, the network) does no work itself, and only that tells it from one that is done
     c = Cursor(C.sizeof(Cursor)); return bool(U.GetCursorInfo(C.byref(c))) and bool(c.cur) and c.cur in (U.LoadCursorW(None, 32514), U.LoadCursorW(None, 32650))
-def pointer_shows(): return not U.GetCursorInfo(C.byref(c := Cursor(C.sizeof(Cursor)))) or bool(c.flags & 1)
+def pointer_shows(): return not U.GetCursorInfo(C.byref(c := Cursor(C.sizeof(Cursor)))) or bool(c.flags & 3)  # 2: only Windows holds it back until the mouse moves, after a touch or where there is none. No program has hidden it
 def wake_pointer(x, y):  # a show, a film or a game hides the pointer when it has not moved for a while, and a click then only brings it back. It shows again when it comes along as from a hand: a small step or a jump is not enough
     for _ in range(2):
         if pointer_shows(): time.sleep(.06); return
-        for i in range(9): send(move(round(x - 160 + 20 * i), round(y - 64 + 8 * i))); time.sleep(.013)
+        at = bow((x - 160, y - 64), (x, y)); [(send(move(*at(i / 8))), time.sleep(.013)) for i in range(9)]
 PRESSED_AT = [0.0, 0, 0]  # when and where a button went down last
 def pressed_at(x, y): PRESSED_AT[:] = time.monotonic(), x, y
 def apart(x, y):  # two presses on the same spot in quick succession are a double click, and a pull that begins with the second one is none. A person takes longer in between
     t, a, b = PRESSED_AT; left = t + U.GetDoubleClickTime() / 1000 + .03 - time.monotonic()
     if left > 0 and abs(a - x) < 8 and abs(b - y) < 8: time.sleep(left)
 def click(h, x, y, which='left', count=1, hold=(), calm=False):  # CALM: on something that is only drawn there (a slide show, a game, a map). It looks where the pointer is only now and then, and takes a click that comes and goes in one moment for nothing
-    h = front(h); send(move(x, y)); here(h, x, y)
+    h = front(h); go(h, x, y); here(h, x, y)
     if not is_front(h) and not family(root(U.GetForegroundWindow()), h): raise Fail('nothing was pressed: another window came to the front', 'NOT_IN_FRONT')
     k = [HELD[q] for q in hold]
     if calm:
@@ -282,11 +332,11 @@ def lies_open(g, x, y):  # is it this very window that can be seen there, or som
         f = U.GetWindow(f, 4)
     return False
 def carry(h, a, g, b, which='left', hold=(), secs=.3):  # takes something at A in the window H and puts it down at B in the window G, the way a hand does it: a small pull that says "I am taking it", the way there, a moment over the place until it is ready, and only then the keys and the button
-    front(h); apart(*a); send(move(*a)); here(h, *a); settle(.02, .3); k = [HELD[q] for q in hold]; n = max(10, round(secs / .012)); dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6); send(move(*a), button(which, 0)); down = []
+    front(h); apart(*a); go(h, *a); here(h, *a); settle(.02, .3); k = [HELD[q] for q in hold]; dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6); send(move(*a), button(which, 0)); down = []
     try:
         time.sleep(.07)
         for i in (1, 2, 3): send(move(a[0] + dx * i // 2, a[1] + dy * i // 2)); time.sleep(.02)
-        for i in range(1, n + 1): t = i / n; e = t * t * (3 - 2 * t); send(move(round(a[0] + dx + (b[0] - a[0] - dx) * e), round(a[1] + dy + (b[1] - a[1] - dy) * e))); time.sleep(.012)
+        travel((a[0] + dx, a[1] + dy), b, secs, 8); send(move(*b))  # only a slight bow: a tab that leaves its row becomes a window of its own
         for q in k: send(key(q, 0, None)); down.append(q)
         if not lies_open(g, *b): raise Fail(f'it was not put down: over that place lies "{title(under(*b))[:60] or cls(under(*b))}"', 'COVERED')
         for i in range(9): send(move(b[0] + (i % 2) * 2, b[1])); time.sleep(.03)
@@ -295,11 +345,11 @@ def carry(h, a, g, b, which='left', hold=(), secs=.3):  # takes something at A i
     finally: send(button(which, 1)); time.sleep(.03); send(*[key(q, 1, None) for q in reversed(down)])
     seen([a, b], True)
 def glide(x, y, secs=.2):  # to a place as a hand goes there, so that whatever waits for a pointer on its way notices it
-    p = W.POINT(); U.GetCursorPos(C.byref(p)); n = max(4, round(secs / .012))
-    for i in range(1, n + 1): t = i / n; e = t * t * (3 - 2 * t); send(move(round(p.x + (x - p.x) * e), round(p.y + (y - p.y) * e))); time.sleep(.012)
-    send(move(x + 1, y)); time.sleep(.01); send(move(x, y)); seen([(x, y)], False)
-def tap_at(h, x, y, which='left', count=1, secs=.02):  # for a program that looks at the screen itself, many times in a second: there at once, down for as long as one picture lasts, and nobody waits for what comes of it
-    h = front(h); send(move(x, y)); here(h, x, y)
+    a = whereabouts(); travel(a, (x, y), secs, 3 if a == POINTED[0] else 60)  # from one entry that unfolds to the next one it stays in its row
+    for q in (x, x + 1, x): send(move(q, y)); time.sleep(.01)
+    POINTED[0] = x, y; seen([(x, y)], False)
+def tap_at(h, x, y, which='left', count=1, secs=.02):  # for a program that looks at the screen itself, many times in a second: there in a fortieth of a second, down for as long as one picture lasts, and nobody waits for what comes of it
+    h = front(h); go(h, x, y, .024); here(h, x, y)
     for i in range(count):
         if i: time.sleep(.03)
         send(move(x, y), button(which, 0))
@@ -314,7 +364,7 @@ def drag(h, points, which='left', steps=0):  # one stroke, in one batch: fast, a
 def pull(h, a, b, which='left'):  # from one place to another, the way a hand does it. Programs draw a frame or the thing itself under the pointer, and what counts is how far that has come when the button goes up: a text box of PowerPoint that was let go too early is as narrow as one letter
     (l, r), (t, u) = sorted((a[0], b[0])), sorted((a[1], b[1])); half = lambda p, q: (p + q) // 2
     spots = [(b[0] - 9, b[1] - 9, 19, 19)] + ([(b[0] - 6, half(t, u) - 6, 13, 13), (half(l, r) - 6, b[1] - 6, 13, 13)] if r - l > 60 and u - t > 60 else [])  # where it goes to, and the far edges of a frame
-    apart(*a); send(move(a[0] + 1, a[1])); here(h, *a); inside(h, *b) and here(h, *b); settle(.016, .3); send(move(*a)); settle(.016, .3)  # a busy program begins somewhere on the way there when the button follows at once
+    apart(*a); go(h, a[0] + 1, a[1]); here(h, *a); inside(h, *b) and here(h, *b); settle(.016, .3); send(move(*a)); settle(.016, .3)  # a busy program begins somewhere on the way there when the button follows at once
     shows = lambda q: [region(*s) for s in q]; whole = (l, t, max(r - l, 1), max(u - t, 1)); was, all_ = shows(spots), region(*whole); here(h, *a); send(move(*a), button(which, 0))  # together, so that nobody who moves the mouse comes in between
     try:
         settle(.016, .3)
@@ -381,10 +431,10 @@ def turn(h, dx, dy=0, secs=0):  # by so many points: looking around in a game, w
         x, y = round(dx * i / n) - done[0], round(dy * i / n) - done[1]; done = [done[0] + x, done[1] + y]; evenly(In(0, Either(m=MouseIn(x, y, 0, 0x2001)))); WENT[0] = time.perf_counter(); out.append((WENT[0], x, y))
     return out
 sig(U.GetClipCursor, W.BOOL, C.POINTER(W.RECT))
-def loose_pointer():  # the pointer is to be seen and may go everywhere: no program has taken the mouse
-    r = W.RECT(); return pointer_shows() and bool(U.GetClipCursor(C.byref(r))) and r.right - r.left >= U.GetSystemMetrics(78) and r.bottom - r.top >= U.GetSystemMetrics(79)
+def unfenced(): r = W.RECT(); return bool(U.GetClipCursor(C.byref(r))) and r.right - r.left >= U.GetSystemMetrics(78) and r.bottom - r.top >= U.GetSystemMetrics(79)
+def loose_pointer(): return pointer_shows() and unfenced()  # the pointer is to be seen and may go everywhere: no program has taken the mouse
 def wheel(h, x, y, clicks, side=False, hold=()):  # SIDE: to the left and right. HOLD: with ctrl held it makes larger and smaller
-    h = front(h); send(move(x, y)); here(h, x, y); k = [HELD[q] for q in hold]
+    h = front(h); go(h, x, y); here(h, x, y); k = [HELD[q] for q in hold]
     try: send(*[key(q, 0, None) for q in k], In(0, Either(m=MouseIn(0, 0, W.DWORD(clicks * 120).value, 0x1000 if side else 0x800)))); k and time.sleep(.05)
     finally: k and send(*[key(q, 1, None) for q in k])
     seen([(x, y)], False)
@@ -410,7 +460,7 @@ def combo(c, l):  # 'ctrl+shift+s' as key numbers. None: not one for here
 def chord(c):  # keys for Windows itself, whichever window is in front: win+e, win+shift+s, volumeup
     q = combo(c, tongue())
     if q is None: raise Fail(f'there is no key called "{c}"')
-    m, v = q
+    m, v = q; not_theirs(c)
     if 0x5B in m and v == 0x4C: raise Fail('win+l is not pressed: it would lock the computer, and only the person can open it again', 'POLICY_DENIED')
     if 18 in m and v == 115: raise Fail('alt+f4 needs a window: pc close APP', 'POLICY_DENIED')
     through(); polite(); send(*loose(), *[key(x, 0, None) for x in m], key(v, 0, None)); time.sleep(.03); send(key(v, 1, None)); time.sleep(.02); send(*[key(x, 1, None) for x in reversed(m)])
@@ -422,7 +472,7 @@ def taken(h, most=.3):  # has the window dealt with the last key? Between two an
 OWN = ('edit', 'richedit', 'button', 'combo', 'listbox', 'sys', 'msctls', 'tool', '#32770', '_ww', 'excel', 'mdiclass', 'paneclass', 'netui', 'directui', 'scintilla', 'consolewindow', 'cascadia', 'windowsforms', 'hwndwrapper', 'bosa', 'fullpage')
 def paints(h): return not cls(h).lower().startswith(OWN)  # no window of a kind that is known to be told about each key: a game may look at the keyboard only once for every picture it paints, and a key that is down for a thousandth of a second was never there
 def press(h, c, mine=False):  # mine: a window that came up during the work, so it may be closed
-    h = front(h); l = tongue(); q = combo(c, l)
+    not_theirs(c); h = front(h); l = tongue(); q = combo(c, l)
     if q is None: return False
     m, v = q
     if not mine and any(a <= set(m) and v == b for a, b in AWAY): raise Fail(f'{c} is not pressed: it would close this window or leave it' + (', and it was open before the work began' if v == 115 else ''), 'POLICY_DENIED')
@@ -455,6 +505,9 @@ def opened(of=None, to=None):  # everything as it was before. OF: only what was 
         SHUT.pop(g, None); LOOKED[0] = None; back()
 EDITS = ('edit', 'richedit', 'tedit', 'tmemo', 'windowsforms10.edit', 'windowsforms10.richedit', 'windowsforms10.window.8.richedit')
 SLOW = ('windows.ui.', 'microsoft.ui.', 'inputsite', 'inputnonclient', 'richeditd2dpt', 'applicationframe')  # these look up a typed sign later, when the next one may already lie in its place
+def unborn(h):  # a window that has only just come up: its text field is there and cannot be seen yet, and the window itself still has the cursor. Until it is shown such a field may be emptied once more, and what was put into it is gone
+    if focus().focus not in (h, None): return False
+    got = []; f = C.WINFUNCTYPE(W.BOOL, H, H)(lambda c, _: not (cls(c).lower().startswith(EDITS) and not U.IsWindowVisible(c) and got.append(c) is None)); U.EnumChildWindows(h, f, None); return bool(got)
 def insert(h, text):  # straight into an ordinary text field, in no time, however long. None: that is not one
     c = cls(h).lower()
     if not c.startswith(EDITS) or c == 'richedit60w': return None
@@ -502,6 +555,14 @@ def tap(h, c):  # a key without ctrl or alt. It takes its place behind everythin
 def says(h):  # what a control of an ordinary window shows, a date field for example. '' when it does not answer
     b = C.create_unicode_buffer(300); r = C.c_size_t(); return b.value if U.SendMessageTimeoutW(h, 13, 300, C.addressof(b), 2, 400, C.byref(r)) else ''
 def child(x, y): return U.WindowFromPoint(W.POINT(x, y))  # the very control under a point, not the window it lies in
+def floats(h): return bool(U.GetWindowLongW(h, -20) & 0x08000000)  # a window that never takes the keyboard, not even when it is clicked
+def pointer(): p = W.POINT(); return (p.x, p.y) if U.GetCursorPos(C.byref(p)) else None
+def belongs(a, b): return a == b or bool(U.IsChild(a, b)) or bool(U.IsChild(b, a))  # is one of these two parts of a window inside the other?
+def give(h):  # the keyboard back to this part of a window, where its cursor still stands
+    me, other = K.GetCurrentThreadId(), pid(h)[1]; tied = other != me and U.AttachThreadInput(me, other, True)
+    try: U.SetFocus(h)
+    finally: tied and U.AttachThreadInput(me, other, False)
+    return belongs(focus().focus or 0, h)
 def holds(h):  # all the text in an ordinary text field. None: it is too long, a password, or it does not tell
     n = ask(h, 0x0E, ms=200)
     if n is None or n > 200000 or U.GetWindowLongW(h, -16) & 0x20: return None
@@ -576,7 +637,7 @@ class Lent:  # the clipboard for several texts one after the other: kept once an
 def state(h=None): g = focus(); f = U.GetForegroundWindow(); return f, g.focus, g.flags & 28, g.menu
 # Windows tells by itself when a window appears, comes to the front, gets the cursor, changes its title or opens a menu: a bell to sleep on, so that nobody has to be asked again and again
 sig(U.SetWinEventHook, H, W.DWORD, W.DWORD, H, H, W.DWORD, W.DWORD, W.DWORD); sig(U.UnhookWinEvent, W.BOOL, H); sig(U.GetMessageW, C.c_int, C.POINTER(W.MSG), H, C.c_uint, C.c_uint); sig(U.SetTimer, C.c_size_t, H, C.c_size_t, C.c_uint, H); sig(U.GetDesktopWindow, H)
-sig(K.CreateEventW, H, H, W.BOOL, W.BOOL, H); sig(K.SetEvent, W.BOOL, H); sig(K.CreateWaitableTimerExW, H, H, H, W.DWORD, W.DWORD); sig(K.SetWaitableTimer, W.BOOL, H, C.POINTER(C.c_longlong), C.c_long, H, H, W.BOOL); sig(K.WaitForMultipleObjects, W.DWORD, W.DWORD, C.POINTER(H), W.BOOL, W.DWORD)
+sig(K.CreateWaitableTimerExW, H, H, H, W.DWORD, W.DWORD); sig(K.SetWaitableTimer, W.BOOL, H, C.POINTER(C.c_longlong), C.c_long, H, H, W.BOOL); sig(K.WaitForMultipleObjects, W.DWORD, W.DWORD, C.POINTER(H), W.BOOL, W.DWORD)
 sig(K.OpenThread, H, W.DWORD, W.BOOL, W.DWORD); sig(K.QueryThreadCycleTime, W.BOOL, H, C.POINTER(C.c_ulonglong)); sig(K.QueryProcessCycleTime, W.BOOL, H, C.POINTER(C.c_ulonglong))
 RINGS = ((3, 7), (0x10, 0x11), (0x8002, 0x8003), (0x8005, 0x8005), (0x800C, 0x800C), (0x8017, 0x8018))  # in front, menus; dialogs; shown, hidden; the cursor; a name; hidden and shown by Windows itself. Never places (0x800B): those ring without end
 class Bell(threading.Thread):  # only while somebody waits: half a minute after the last one Windows is told to keep quiet again
@@ -651,6 +712,7 @@ class Calm:  # the proof that the last key or click has set off nothing more: th
         s.n += 1; return s.n > 1 and now - max(s.since, LAST[0]) >= secs
 PROVEN = [0, None]  # after which input it was proven that nothing had come of it, and how things stood then
 def still(): return PROVEN[0] == LAST[0] and PROVEN[1] == state() and not stirred(pid(U.GetForegroundWindow())[0])
+def late_bars(h): return .42 if cls(h) == 'SALFRAME' else 0  # LibreOffice tells its bars a third of a second after the last key or click what is marked now, and writes over what was put into one of their fields meanwhile
 def settle(quiet=.05, secs=1.0, plain=False):  # what the last key or click set off has come to rest. That is known at once where nothing has happened (Calm), and otherwise when nothing has moved for QUIET. PLAIN: it was no shortcut, nothing is about to open
     end = time.monotonic() + secs; was = state(); since = time.monotonic(); calm = Calm(plain); calm.look()
     while time.monotonic() < end:
@@ -816,6 +878,9 @@ def kin(p, first, since):  # was this process started by pc, or by something pc 
         if b in (K.GetCurrentProcessId(), first): return True
         q = b
     return False
+def opener(f):  # which program opens a file like this one here: its file, or the id of an app that came as a package. '' when Windows does not tell
+    import os; S = C.WinDLL('shlwapi'); b = C.create_unicode_buffer(800); told = lambda k: not S.AssocQueryStringW(0, k, os.path.splitext(f)[1] or '.', None, b, C.byref(W.DWORD(800))) and b.value or ''; p = told(2); i = told(21)
+    return i if '!' in i and ('\\windowsapps\\' in p.lower() or not p) else p
 class Exec(C.Structure): _fields_ = [('size', W.DWORD), ('mask', W.ULONG), ('hwnd', H), ('verb', W.LPCWSTR), ('file', W.LPCWSTR), ('params', W.LPCWSTR), ('dir', W.LPCWSTR), ('show', C.c_int), ('inst', H), ('ids', H), ('cls', W.LPCWSTR), ('key', H), ('hot', W.DWORD), ('icon', H), ('proc', H)]
 WHY = {2: 'there is no such program or file', 3: 'there is no such folder', 5: 'Windows did not allow it', 740: 'it only runs as administrator', 1155: 'no program is set for this kind of file', 1223: 'it asked for administrator rights and nobody said yes'}
 @shell

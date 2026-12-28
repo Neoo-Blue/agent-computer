@@ -19,7 +19,7 @@ def pc(command, lines='', wait=60): r = send('tools/call', wait, name='pc', argu
 r = send('initialize', protocolVersion='2025-06-18', capabilities={}, clientInfo={'name': 'test', 'version': '1'})['result']; check('it says who it is', r['serverInfo']['name'] == 'pc' and r['protocolVersion'] == '2025-06-18' and 'tools' in r['capabilities'], r)
 s.stdin.write(b'{"jsonrpc": "2.0", "method": "notifications/initialized"}\nno message at all\n'); s.stdin.flush()
 r = send('tools/list')['result']['tools']; check('and what it can do', [t['name'] for t in r] == ['guide', 'pc'], r); r = send('something/else'); check('what it does not know it says', r.get('error', {}).get('code') == -32601, r)
-r = send('tools/call', name='guide', arguments={})['result']; check('the guide', '# Using this computer' in r['content'][0]['text'] and 'name: use-this' not in r['content'][0]['text'], r['content'][0]['text'][:300])
+r = send('tools/call', name='guide', arguments={})['result']; check('the guide, with every step', '# Using this computer' in r['content'][0]['text'] and '## Steps' in r['content'][0]['text'] and 'name: use-this' not in r['content'][0]['text'], r['content'][0]['text'][:300])
 e, t, r = pc('py', 'print("\u4f60\u597d", 6 * 7)'); check('a command with its lines; nobody was awake, so one is woken', not e and t == '\u4f60\u597d 42', r)
 e, t, r = pc('pc py', '1 / 0'); check('a mistake is a mistake', e and 'ZeroDivisionError' in t, r); e, t, r = pc('jump'); check('and so is a word it does not know', e and 'pc has no "jump"' in t, t[:200])
 e, t, r = pc('update'); check('what is for the person stays with the person', e and 'for the person' in t, r)

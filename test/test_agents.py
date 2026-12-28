@@ -1,11 +1,18 @@
 # The guide in its place for every agent: a made-up person with a folder of their own, nothing of the real one is touched
-import os, pathlib, shutil, sys, tempfile
+import os, pathlib, re, shutil, sys, tempfile
 sys.stdout.reconfigure(encoding='utf-8'); sys.path.insert(0, str(pathlib.Path(__file__).parents[1])); import pc_agents as A
 bad = 0; H = pathlib.Path(tempfile.mkdtemp(prefix='pcagents')); import atexit; atexit.register(shutil.rmtree, H, True)
 def check(name, ok, more=''): global bad; bad += not ok; print('ok  ' if ok else 'BAD ', name, '' if ok else more)
 pathlib.Path.home = classmethod(lambda c: H); A.shutil = type('Nothing', (), {'which': staticmethod(lambda n: None)}); [os.environ.pop(k, None) for k in {p.split('|')[0] for _, s, o in A.AGENTS for p in [*s, o or ''] if '|' in p}]
-rel = lambda ps: sorted(str(p.relative_to(H)).replace('\\', '/') for p in ps); G = pathlib.Path(__file__).parents[1] / 'skill/SKILL.md'; f = lambda d: H / d / A.NAME / 'SKILL.md'
-check('the name in the guide is that of its folder', f'\nname: {A.NAME}\n' in G.read_text('utf-8').replace('\r\n', '\n'))
+rel = lambda ps: sorted(str(p.relative_to(H)).replace('\\', '/') for p in ps); G, S = (pathlib.Path(__file__).parents[1] / 'skill' / n for n in ('steps.md', 'SKILL.md')); f = lambda d: H / d / A.NAME / 'SKILL.md'; read = lambda p: p.read_text('utf-8').replace('\r\n', '\n'); short = lambda d: '## Steps' not in read(f(d))
+check('the name in both pages is that of their folder', all(f'\nname: {A.NAME}\n' in read(p) for p in (G, S)))
+top, page = read(S).split('---')[1:3]; block = page.split('```')[1].strip()
+check('the short page: what to do stands in its first lines, to be copied as it is, by its whole path: a session that was open before the installation does not know pc', block.startswith('~/.pc/bin/pc task "') and '\n' not in block and page.index('```') < 200, page[:300])
+check('it is read in a moment', len(page) < 3600 and page.count('\n') < 30, (len(page), page.count('\n')))
+check('no command in it goes by a short name', not re.findall(r'(?<![\w/])pc (?:task|look|guide|again|do) ', re.sub(r'`pc task`', '', page)), re.findall(r'.{20}(?<![\w/])pc (?:task|look|guide|again|do) .{20}', page))
+check('what a guide tells it also allows', all(f'{t}({c}:*)' in read(p).split('---')[1] for p in (G, S) for t in ('Bash', 'PowerShell') for c in ('pc', '~/.pc/bin/pc')))
+check('a list of guides shows little of each: what it is for comes first', re.search(r'\ndescription: (.{120})', top)[1].count('computer') and 'Use it when' in re.search(r'\ndescription: (.{120})', top)[1], top)
+check('the page with every step says how to call pc where its short name is not known', '~/.pc/bin/pc' in read(G).split('---', 2)[2][:500])
 check('nobody there: the two folders that most agents read', rel(A.places()) == ['.agents/skills', '.claude/skills'] and A.found() == [], (rel(A.places()), A.found()))
 hermes = 'AppData/Local/hermes' if sys.platform == 'win32' else '.hermes'
 for d in ('.codex', '.gemini/antigravity', '.kiro', f'{hermes}/profiles/work', f'{hermes}/profiles/empty'): (H / d).mkdir(parents=True)
@@ -13,11 +20,17 @@ for d in ('.codex', '.gemini/antigravity', '.kiro', f'{hermes}/profiles/work', f
 check('who is there', [n for n, _ in A.found()] == ['Codex, also in the ChatGPT app', 'Antigravity', 'Hermes Agent', 'Kiro'], A.found())
 want = sorted(['.agents/skills', '.claude/skills', '.gemini/config/skills', f'{hermes}/skills', f'{hermes}/profiles/work/skills', '.kiro/skills']); done = A.put(G)
 check('each gets it where it looks, a profile of Hermes too, and nobody else', rel(done) == want and all(f(d).exists() for d in want) and not (H / '.codex/skills').exists() and not (H / '.trae').exists(), rel(done)); check('the second time there is nothing to do', A.put(G) == [])
+check('nothing here to think with: all have the page with every step', not any(short(d) for d in want))
+check('pc task can think: Claude Code gets the short page, and only Claude Code, for it thinks on the plan of that one', rel(A.put(G, S)) == ['.claude/skills'] and [d for d in want if short(d)] == ['.claude/skills'] and A.put(G, S) == [], [d for d in want if short(d)])
+f('.claude/skills').write_text(read(S).replace('(none yet)', "- `pc again word 1` a letter: name = '..'"), 'utf-8'); check('what stands there about jobs of this computer is no difference here either', '- `pc again word 1`' in read(f('.claude/skills')) and A.put(G, S) == [])
+check('and it goes when that is over', rel(A.put(G)) == ['.claude/skills'] and not short('.claude/skills'))
 f('.claude/skills').write_text(G.read_text('utf-8').replace('(none yet)', "- `pc again word 1` a letter: name = '..'"), 'utf-8'); check('what stands there about jobs of this computer is no difference', A.put(G) == [])
 f('.kiro/skills').write_text('---\nname: use-this-computer\n---\nan older one', 'utf-8'); check('an older one is renewed', rel(A.put(G)) == ['.kiro/skills'])
 old = H / '.agents/skills/pc/SKILL.md'; old.parent.mkdir(); old.write_text('---\nname: pc\n---\n# Using this computer\n`pc` sees and uses every program', 'utf-8'); other = H / '.claude/skills/pc/SKILL.md'; other.parent.mkdir(); other.write_text('---\nname: pc\n---\n# Personal computers\nsomething of the person', 'utf-8'); A.put(G)
 check('the guide under its old name goes, and something of the person that is called the same stays', not old.parent.exists() and other.exists())
 os.environ['HERMES_HOME'] = str(H / 'elsewhere'); (H / 'elsewhere').mkdir(); check('a folder that a variable has moved', 'elsewhere/skills' in rel(A.places()) and f'{hermes}/skills' not in rel(A.places()), rel(A.places())); os.environ.pop('HERMES_HOME')
 t = A.said(); check('what it tells', '4 agents on this computer' in t and 'guide in ~/.gemini/config/skills' in t and 'NO GUIDE' not in t, t)
+check('its last line is for an agent that has just installed it: what it can do now, without a new start', '~/.pc/bin/pc guide' in t.split('\n')[-1] and '~/.pc/bin/pc task "' in A.said(True).split('\n')[-1], (t.split('\n')[-1], A.said(True).split('\n')[-1]))
+A.put(G, S); check('both pages are known as ours', A.ours(f('.claude/skills')) and A.ours(f('.agents/skills')))
 q = A.off(); check('taken away again everywhere, but for what is not ours', sorted(set(rel(q))) == want and not any(f(d).exists() for d in want) and other.exists(), rel(q)); check('and nothing is left of it', not list(H.rglob(A.NAME)))
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))
