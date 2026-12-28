@@ -82,7 +82,7 @@ if sys.platform == 'win32':
     check('nobody looks over their shoulder either', call(lambda: P.main(['see']))[0] == 'TAKEN_OVER'); check('what needs no screen is answered', call(lambda: P.main(['takeover']))[0] == 0); P.PATIENCE = was
     check('meanwhile the label is up, for somebody waits', until(lambda: sign() and sign().up and 'you have taken over' in sign().said().lower())); H.hand_over(False)
     # a program that goes on by itself, in a lane of its own
-    job_ = L.Lane('job'); job_.job = type('Job', (), dict(began=time.time()))(); job_.agent = 'x'; P.ASKED_AT['x'] = time.time(); L.HERE.lane = job_; hand = lambda n: H.BY_HAND.append((time.monotonic(), n))
+    job_ = L.Lane('job'); job_.job = type('Job', (), dict(began=time.time(), whole=False, asks=None))(); job_.agent = 'x'; P.ASKED_AT['x'] = time.time(); L.HERE.lane = job_; hand = lambda n: H.BY_HAND.append((time.monotonic(), n))
     H.hand_over(True); code, said, secs = call(P.wanted, .4); check('a program in the background waits as long as it takes, and goes on by itself', code == 0 and .35 <= secs < 1.5 and not job_.gone, (code, said, secs, job_.why))
     hand(90); code = call(P.wanted)[0]; check('ctrl or alt alone does not end it: that may become the shortcut', code == 0 and not job_.gone, job_.why)
     hand(100); H.hand_over(True); code = call(P.wanted, .2)[0]; check('nor does the shortcut itself', code == 0 and not job_.gone, job_.why); H.DEAF[0] = 0

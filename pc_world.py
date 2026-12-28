@@ -614,11 +614,14 @@ class World(Asks, Views):
                 if not left: return True
             return False
         except s.P.Fail: return False
-    def unasked(s): return s.P.YOLO.exists()   # the person wants to be asked nothing
+    def unasked(s):
+        """Is there nobody who could decide what the job leaves open? The person in a window, where they want windows; else whoever has given the job."""
+        j = L.me().job; return s.P.YOLO.exists() or not s.P.asking() and not (j and j.whole)
     def ask(s, question, choices=()):
-        """What only the person can decide. None: nobody has answered."""
-        t = time.perf_counter(); a = s.P.ask(question, *(choices or ('Yes',))); s.asked += time.perf_counter() - t
-        return None if getattr(s.P.ask, 'silent', False) else a
+        """What only the person can decide. None: nobody has answered. Without windows the question goes to whoever has given the job, an agent most often: that one knows more of what the person wants, and can ask them where they talk with each other."""
+        t = time.perf_counter(); box = s.P.asking(); a = s.P.ask(question, *(choices or ('Yes',))) if box else s.P.put_to(question + (f' ({" / ".join(choices)})' if choices else '')); s.asked += time.perf_counter() - t
+        if a is None or box and getattr(s.P.ask, 'silent', False): return None
+        s.answers = *s.answers, (question, a); return a
 
     # what the hands do
     def failed(f):
@@ -1001,7 +1004,7 @@ def kept(P, job, out, mind, heard, trace=()):
     """The record of a job, on this computer only: every step with its times. The newest forty stay. With PC_TASK_LOG=1 also what the model was told, and what every wait was for."""
     import json, pc_task
     try:
-        out.ended = out.ended or time.perf_counter(); d = P.ROOT / 'tasks'; d.mkdir(exist_ok=True); [f.unlink(missing_ok=True) for f in sorted(d.glob('*.json'))[:-40]]
+        out.ended = out.ended or time.perf_counter(); d = P.ROOT / 'tasks'; d.mkdir(exist_ok=True); P.swept(sorted(d.glob('*.json'))[:-40])
         steps = [dict(order=a.order, at=a.moved and round(a.moved - out.began, 2), ended=round((a.ended or out.ended) - out.began, 2), ok=a.ok, why=a.why, again=a.again) for a in out.acts]
         (d / f'{time.strftime("%Y%m%d-%H%M%S")}.json').write_text(json.dumps(dict(job=job, said=out.said, **pc_task.report(out), steps=steps, model=mind.turns, **(dict(talk=[dict(h, at=round(h['at'] - out.began, 2)) for h in heard], trace=[(round(t - out.began, 2), x) for t, x in trace]) if heard else {})), ensure_ascii=False, indent=1), encoding='utf-8')
     except OSError: pass

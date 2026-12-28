@@ -31,7 +31,7 @@ class Seer(S.Views):   # the part of the world that this is about
     def __init__(s, hall, net=None): s.made.append(s); s.hall = hall; s.raw = {'w-1': dict(id='w-1', hwnd=1, title='Hall')}; s.asked_ = []; s.H = types.SimpleNamespace(turn=hall.turn, is_front=lambda h: True, loose_pointer=lambda: not hall.taken, camera=lambda: types.SimpleNamespace(take=hall.picture), U=types.SimpleNamespace(), DOWN={}); s.P = types.SimpleNamespace(ROOT=pathlib.Path('nowhere')); s.net = net and (lambda: net)
     def scale(s, w): return 1.0
     def level(s, w): return 1
-    def want(s, question, yes, instead, w=None): s.asked_.append(question); raise S.Halt('no')
+    def want(s, question, yes, instead, w=None, **k): s.asked_.append(question); raise S.Halt('no')
 WIN = types.SimpleNamespace(id='w-1', box=(0, 0, 800, 450), title='Hall')
 def play(seer, step, secs, eyes=None):
     """Runs STEP(words) on every picture for SECS, as a small program would be run."""

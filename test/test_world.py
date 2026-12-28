@@ -40,10 +40,10 @@ if sys.platform != 'win32':   # there the list of files is another one
     did.clear(); w = world(P=N(Fail=Fail, ROWS=('option',), itself=lambda r, n: now(n), lies_still=lambda n: now(n) == n, in_reach=lambda r, n, p: p), H=N(front=lambda h: h, carry=carry), E=N(Eyes=Fail, PRESSED=['']), nap=lambda s: None); w.drag([thing('a.jpg', 322), thing('box', 366)])
     check('a list that has moved since it was read, and once more while the hand is on its way: what was meant is taken where it lies by then, and put down where the other one lies by then', did == [False, (True, (137, 289), (137, 333))], str(did))
 
-# 10. The question to the person: a yes to an entry of a menu is lost every time, and it is asked for every new line of a letter and for a tick that is taken away
+# 10. The question to the person, after "pc ask on": a yes to an entry of a menu is lost every time, and it is asked for every new line of a letter and for a tick that is taken away
 did.clear()
 def node(role, name, x, y, b, h, *states, **k): return dict(role=role, name=name, states=list(states), bounds=dict(x=x, y=y, width=b, height=h), available_actions=[], ref_id='u1', pid=9, hwnd=1, **k)
-P = N(Fail=Fail, ONCE=set(), SENT=[False], PLAIN={'ok', 'yes'}, clean=str.lower, wanted=lambda: None, ask=N(), YOLO=pathlib.Path('no such file'), short=lambda r: 'x', unit=lambda r: 1, RISKY=re.compile('Send|Delete'), risk=lambda r, n: re.match('Send|Delete', n), own_press=lambda *a: None, THROWN=None, a_terminal=lambda r: False); P.permit = lambda r, n: P.risk(r, n) and (did.append(n), P.ONCE.add(n)); at = [None]; buttons = []
+P = N(Fail=Fail, ONCE=set(), SENT=[False], PLAIN={'ok', 'yes'}, clean=str.lower, wanted=lambda: None, ask=N(), YOLO=pathlib.Path('no such file'), short=lambda r: 'x', unit=lambda r: 1, RISKY=re.compile('Send|Delete'), risk=lambda r, n: re.match('Send|Delete', n), own_press=lambda *a: None, THROWN=None, a_terminal=lambda r: False, asking=lambda: True, LEAVES=re.compile('Shut down')); P.permit = lambda r, n: P.risk(r, n) and (did.append(n), P.ONCE.add(n)); at = [None]; buttons = []
 w = world(P=P, H=N(ask=lambda *a, **k: 0), E=N(Eyes=Fail, focused=lambda *a: at[0], kind=lambda h, **k: buttons)); entry = T.Thing('entry', 'Delete', ref=dict(ref_id='u1')); o = O.read('click "Delete" => no "a"')
 w.refused(o, entry, [], page, list); w.refused(o, entry, [], page, list); check('a yes holds until it was really pressed: the question had closed the menu', did == ['Delete'], did); w.click(entry, 'click'); w.refused(o, entry, [], page, list); check('and only for this one press', len(did) == 2, did); did.clear()
 buttons[:] = [node('button', 'Send', 10, 590, 70, 24)]; at[0] = node('textfield', 'Message', 10, 200, 700, 380); w.sure('enter', page, list); check('a new line in a letter does not send it', did == [], did)
@@ -130,7 +130,7 @@ def leaf(role, name, x, y, b, value=None): return dict(role=role, name=name, val
 nodes = [dict(leaf('document', 'Tools', 0, 0, 800, 'https://www.tools.example/x'), bounds=dict(x=0, y=0, width=800, height=600)), leaf('statictext', 'Thank you, ', 10, 40, 80), leaf('statictext', 'Mira', 90, 40, 30), leaf('statictext', '!', 120, 40, 6), leaf('statictext', 'Price', 400, 40, 40), leaf('link', 'Download now', 10, 80, 120, 'https://ads.elsewhere.test/get'), leaf('statictext', 'Download', 12, 81, 60), leaf('link', 'Manual', 10, 120, 60, 'https://docs.tools.example/m')]
 w = world(P=N(Fail=Fail, tree=lambda r: nodes), E=N(Eyes=Fail, popups=lambda pid: [], hints=lambda pid: []), arrived=lambda r: None); got = w.things(page); check('a line in several pieces is one text, and words on a link are not told twice', [t.name for t in got] == ['Tools', 'Thank you, Mira!', 'Price', 'Download now', 'Manual'], str([t.name for t in got]))
 k = T.Task('x', w, None); k.front = page; w.spoken = lambda w, x, y: (x, y); k.number(got, page); check('a link that leads to another website says so, one to the same does not', k.line(got[3]).endswith('-> ads.elsewhere.test') and '->' not in k.line(got[4]) and 'http' not in k.line(got[4]), k.line(got[3]) + k.line(got[4]))
-w.want = lambda q, yes, no, *a: did.append(q); w.job = 'Sign in on tools.example as anna'; w.may_sign_in(page); check('a password for the site that the job names', did == [], str(did)); w.job = 'Look at my tools'; w.may_sign_in(page); w.job = 'Sign in on tolls.example'; w.may_sign_in(page); check('for any other one the person is asked', len(did) == 1, str(did))
+w.want = lambda q, yes, instead, *a, **k: did.append(q); w.job = 'Sign in on tools.example as anna'; w.may_sign_in(page); check('a password for the site that the job names', did == [], str(did)); w.job = 'Look at my tools'; w.may_sign_in(page); w.job = 'Sign in on tolls.example'; w.may_sign_in(page); check('for any other one the person is asked', len(did) == 1, str(did))
 
 # 20. A line for commands that closes on return: what was typed there cannot be read again, and what stands in the text behind it says nothing
 doc2, line2 = dict(pid=9, hwnd=1, ref_id='u2', role='document', name='Text', states=['focused']), dict(pid=9, hwnd=1, ref_id='u1', role='textfield', name='Command', states=['focused'])
@@ -186,7 +186,7 @@ for name in ('Reply', 'Report', '文件'): x = k.one(O.Target(name), (), there);
 check('the word that is meant is pressed, and asked about by its own name', did == [(117, 309, 'Reply'), (214, 309, 'Report'), (37, 49, '文件')], str(did))
 
 # 20. A password goes without a question only to the site that the job names, not to every one that has the ending of the same country
-w = world(P=N(Fail=Fail)); did.clear(); w.want = lambda q, yes, no, *a: did.append(w.pages['w-1'])
+w = world(P=N(Fail=Fail)); did.clear(); w.want = lambda q, yes, instead, *a, **k: did.append(w.pages['w-1'])
 for host, text in (('login.other.co.uk', 'Sign in on bank.co.uk as anna'), ('other.com.cn', 'Sign in on https://bank.com.cn/login'), ('bank.example', 'Sign in on mybank.example'), ('login.bank.co.uk', 'Sign in on bank.co.uk as anna'), ('accounts.tools.example', 'Sign in on https://mail.tools.example/'), ('192.168.1.1', 'Sign in on http://192.168.1.1/ as admin')): w.pages = {'w-1': host}; w.job = text; w.may_sign_in(page)
 check('the person is asked about any other site', did == ['login.other.co.uk', 'other.com.cn', 'bank.example'], str(did))
 
@@ -300,8 +300,8 @@ for bar9, want in ((True, 'typed'), (False, 'picked')):
 def opens8(what, job='', programs=('rundll32', 'cmd', 'env', 'notes')):
     did.clear(); asked8 = []; name8 = lambda t: os.path.basename(t).lower().removesuffix('.exe')
     def opened8(a): did.append(list(a)); (name8(a[0]) in programs) or (_ for _ in ()).throw(Fail(f'no program called "{a[0]}" here. Names that come near: none'))
-    w = world(job=job, used=set(), go='', P=N(Fail=Fail, PLAYING=[False], OPENED={}, opened=opened8, clean=str.lower, SENT=[False], on_disk=lambda q: q in programs), E=N(Eyes=Fail), H=N(parts=lambda l: l.split(' ')))
-    w.want = lambda q, yes, instead, w=None: (asked8.append(q), (_ for _ in ()).throw(T.Wrong(instead)))
+    w = world(job=job, used=set(), go='', P=N(Fail=Fail, PLAYING=[False], OPENED={}, opened=opened8, clean=str.lower, SENT=[False], asking=lambda: True, on_disk=lambda q: q in programs), E=N(Eyes=Fail), H=N(parts=lambda l: l.split(' ')))
+    w.want = lambda q, yes, instead, w=None, no='': (asked8.append(q), (_ for _ in ()).throw(T.Wrong(instead)))
     try: w.open(what); return did[1:], asked8
     except T.Wrong as e: return str(e), asked8
 import os; got8 = opens8('rundll32.exe sysdm.cpl,EditEnvironmentVariables'); check('open takes a whole command line', got8 == ([['rundll32.exe', 'sysdm.cpl,EditEnvironmentVariables']], []), got8); got8 = opens8('Remove old things'); check('words that begin with no program are none, and nobody is asked', 'no program called "Remove old things"' in got8[0] and not got8[1], got8)
@@ -365,7 +365,7 @@ check('.. and nothing is told when nothing does, whatever moves by itself', trie
 
 # A field for a password that tells no name, with the word beside it: what goes in there by that word was typed on any website, and nobody was asked
 for name8, field8 in (('a field of that name', T.Thing('field', 'Password', '', secret=True, ref=dict(role='textfield', name='Password', ref_id='u1'))), ('the word beside a field without a name', T.Thing('text', 'Password:', box=(100, 40, 60, 20)))):
-    did.clear(); w = world(P=N(Fail=Fail, by_sight=lambda app, text, field, at=None: did.append('typed'), fill_=lambda *a: did.append('typed'), a_terminal=lambda r: False), E=N(Eyes=Fail), pages={'w-1': 'tolls.example'}, job='Sign in on tools.example as anna', things=lambda w: []); w.want = lambda q, yes, no, *a: did.append('asked')
+    did.clear(); w = world(P=N(Fail=Fail, by_sight=lambda app, text, field, at=None: did.append('typed'), fill_=lambda *a: did.append('typed'), a_terminal=lambda r: False), E=N(Eyes=Fail), pages={'w-1': 'tolls.example'}, job='Sign in on tools.example as anna', things=lambda w: []); w.want = lambda q, yes, instead, *a, **k: did.append('asked')
     w.fill(field8, 'blue-7'); check(f'a password on a website that the job does not name is asked about: {name8}', did == ['asked', 'typed'], did)
 
 # The click into a text was remembered too long: the keyboard was taken back to it although the next order had filled another field (its tab and its return went into the first one), or although a full field had handed the cursor on to the next one by itself
@@ -464,7 +464,7 @@ check('the person clicks elsewhere in the middle of a table: the rest of it is n
 
 # What was written into another window before, without a return key behind it, was taken for the beginning of a command, and the person was asked about it
 asked9 = []; two9 = {f'w-{i}': dict(id=f'w-{i}', hwnd=i, pid=i, title=t, app_name='x.exe', bounds=dict(x=0, y=0, width=800, height=600)) for i, t in ((1, 'Notes'), (2, 'Terminal'))}
-w = world(raw=two9, P=N(Fail=Fail, hides=lambda *a: None, latin_off=lambda: None, came_up=lambda r: False, SENT=[False], CLAIMED={}, OF={}, a_terminal=lambda r: r['id'] == 'w-2'), H=N(is_front=lambda h: True, focus=lambda: N(focus=1), cls=lambda h: 'x', SLOW=('no',), listen=lambda: None, settle=lambda *a: None, press=lambda *a: True, taken=lambda *a: None, belongs=lambda a, b: a == b, beam=lambda: False), E=N(Eyes=Fail, focused=lambda *a: None, PRESSED=['']), used=set(), signs=lambda h, t: None, person=lambda: None, touched=0.0, want=lambda q, *a: asked9.append(q)); w.home_ = lambda: T.Window(w.home, two9[w.home]['title'], 'x', box=(0, 0, 800, 600))
+w = world(raw=two9, P=N(Fail=Fail, asking=lambda: True, hides=lambda *a: None, latin_off=lambda: None, came_up=lambda r: False, SENT=[False], CLAIMED={}, OF={}, a_terminal=lambda r: r['id'] == 'w-2'), H=N(is_front=lambda h: True, focus=lambda: N(focus=1), cls=lambda h: 'x', SLOW=('no',), listen=lambda: None, settle=lambda *a: None, press=lambda *a: True, taken=lambda *a: None, belongs=lambda a, b: a == b, beam=lambda: False), E=N(Eyes=Fail, focused=lambda *a: None, PRESSED=['']), used=set(), signs=lambda h, t: None, person=lambda: None, touched=0.0, want=lambda q, *a, **k: asked9.append(q)); w.home_ = lambda: T.Window(w.home, two9[w.home]['title'], 'x', box=(0, 0, 800, 600))
 for id9, order9 in (('w-1', 'type "How to remove stains"'), ('w-2', 'type "dir" enter'), ('w-2', 'type "del x.txt" enter')): w.to_front(T.Window(id9)); w.type(O.read(order9).keys)
 check('a command is what was typed in its own window', len(asked9) == 1 and asked9[0].endswith('\n\ndel x.txt'), asked9)
 

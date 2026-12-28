@@ -210,7 +210,7 @@ class Views:
         """People are looked for only where they are figures of the computer: the job says so, or the person does."""
         if s.may: return
         if not COMPUTER.search(s.job) or HUMAN.search(s.job):
-            try: s.want(f'The AI wants to find the people in "{s.raw[w.id]["title"][:80]}" and to aim at them. That is only for games against the computer, never against other people. Are all of them computer players?', 'Only computer players', 'nobody was looked for', w)
+            try: s.want(f'The AI wants to find the people in "{s.raw[w.id]["title"][:80]}" and to aim at them. That is only for games against the computer, never against other people. Are all of them computer players?', 'Only computer players', 'nobody was looked for', w, no='people() is only for games against the computer, and the job does not say that all the others are computer players')
             except Wrong as e: raise Halt(str(e)) from None
         s.may = True
     def eyes_shut(s):

@@ -8,6 +8,8 @@ def door(admin=False):
     return r'\\.\pipe\pc-' + ('admin-' + ''.join(c for c in os.environ.get('USERNAME', '') if c.isalnum()) if admin else ''.join(c for c in os.environ.get('USERNAME', '') + '-' + os.path.normcase(os.environ.get('PC_HOME') or HERE) if c.isalnum() or c == '-')[-120:])  # the second one runs as administrator and is only there after "pc admin on"
 def state(): return '-'.join(str(os.stat(os.path.join(HERE, f)).st_mtime_ns) for f in sorted(os.listdir(HERE)) if f.startswith('pc') and f.endswith('.py'))  # another version than the one that is awake
 class Busy(Exception): pass
+AGENTS = ('CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CODEX_THREAD_ID', 'CODEX_SANDBOX', 'ANTIGRAVITY_CONVERSATION_ID', 'GEMINI_CLI', 'GROK_AGENT', 'CURSOR_AGENT', 'HERMES_SESSION_ID', 'OPENCODE', 'OPENCODE_SESSION_ID', 'GOOSE_TERMINAL', 'AGENT_SESSION_ID', 'COPILOT_AGENT_SESSION_ID', 'KIMI_CODE_SESSION_ID', 'QWEN_CODE', 'QWEN_CODE_SESSION_ID', 'PI_SESSION_ID', 'AMP_THREAD_ID', 'AGENT')  # each of them stands in the surroundings of a command that an agent gives
+def by_a_person(env, terminal): return bool(terminal) and not any(env.get(k) for k in AGENTS)  # who sits at a terminal and looks on
 def out_file():  # which file the output goes into
     if sys.platform == 'win32':
         import ctypes, msvcrt; b = ctypes.create_unicode_buffer(1024); f = ctypes.WinDLL('kernel32').GetFinalPathNameByHandleW; f.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_uint]
@@ -44,7 +46,23 @@ def knock(tries=1500, admin=False):  # it does one thing after the other: while 
         except OSError: time.sleep(.02)
     raise Busy('pc is busy with another job. Nothing was done; try again when that is over')
 UNSEEN = """This command runs on a desktop that nobody sees: the agent keeps its commands apart from the windows of the person, as Antigravity and the sandbox of Codex do on Windows. There is no window here, so nothing was done.
-Only the person can change that, and it is for them to decide. Tell them that this page says what there is to be set: https://github.com/Neoo-Blue/agent-computer/blob/main/docs/agents.md"""
+Only the person can change that, and it is for them to decide. Ask them to type this once, in a terminal of their own: ~/.pc/bin/pc hidden on
+From then on pc works for such commands too, in the windows of the person. What else there is to be set: https://github.com/Neoo-Blue/agent-computer/blob/main/docs/agents.md"""
+def lets_through(): return os.path.join(os.environ.get('PC_HOME') or os.path.expanduser('~/.pc'), 'hidden')  # this file is there when the person has said "pc hidden on"
+def begun_on(desk, *cmd):  # Windows: starts a program on that desktop, without a window of its own
+    import ctypes; T = ctypes; K = T.WinDLL('kernel32', use_last_error=True)
+    class Start(T.Structure): _fields_ = [('size', T.c_uint32), ('r1', T.c_wchar_p), ('desk', T.c_wchar_p), ('title', T.c_wchar_p), ('n', T.c_uint32 * 8), ('w', T.c_uint16 * 2), ('r2', T.c_void_p), ('std', T.c_void_p * 3)]
+    line = T.create_unicode_buffer(' '.join(f'"{c}"' for c in cmd)); s = Start(size=T.sizeof(Start), desk=desk); p = (T.c_void_p * 3)()   # two handles, then two numbers in the place of a third
+    if not K.CreateProcessW(None, line, None, None, False, 0x08000000 | 0x200, None, None, T.byref(s), T.byref(p)): raise T.WinError(T.get_last_error())
+    [K.CloseHandle(T.c_void_p(h)) for h in p[:2]]
+def from_there():  # the pc of the person's own desktop, for a call from one that nobody sees
+    if not os.path.exists(lets_through()): return None
+    import time
+    try: begun_on(r'winsta0\default', sys.executable, os.path.join(HERE, 'pc_go.py'), 'serve')
+    except OSError: return None
+    for _ in range(400):
+        if f := knock(): return f
+        time.sleep(.02)
 def hidden():  # is this such a desktop?
     if sys.platform != 'win32': return False
     import ctypes; U, K = ctypes.WinDLL('user32'), ctypes.WinDLL('kernel32'); U.GetThreadDesktop.restype = ctypes.c_void_p; b = ctypes.create_unicode_buffer(256)
@@ -62,6 +80,8 @@ def start():
     if sys.argv[1:2] == ['mcp']: import pc_mcp; return pc_mcp.serve()
     os.environ['PC_UP'] = str(os.getppid())
     os.environ['PC_CALLER'] = str(os.getpid())  # by this pc task knows the window of whoever has called it, and leaves that one alone
+    if by_a_person(os.environ, sys.stdout and sys.stdout.isatty()): os.environ['PC_TERMINAL'] = '1'
+    else: os.environ.pop('PC_TERMINAL', None)
     a = sys.argv[1:]; b = a[1:] if a[:1] == ['then'] else a; alone = not a or a[0] in ALONE or os.environ.get('PC_ALONE') or os.environ.get('PC_NATIVE') == 'off'; text = None
     asks = b[1:] in (['-h'], ['--help'])  # what a command does: nothing is read for that
     if asks: a = b
@@ -72,7 +92,7 @@ def start():
     eyes(a, text)
     try: f = None if alone else knock()
     except Busy as e: print(e, file=sys.stderr); sys.exit(1)  # two of them would type on one keyboard
-    if not f and not alone and a[:1] != ['sleep'] and hidden(): print(UNSEEN, file=sys.stderr); sys.exit(1)
+    if not f and not alone and a[:1] != ['sleep'] and hidden() and not (f := from_there()): print(UNSEEN, file=sys.stderr); sys.exit(1)
     if not f and a[:1] == ['then'] and not alone:  # somebody has to be there who does it after this call has ended
         import pc, time; pc.wake_one()
         for _ in range(250):
