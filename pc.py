@@ -5656,7 +5656,14 @@ def my_words(say):  # the same words as in pc's own browser (pc_web.py), as far 
     def yours():  # what is pressed and typed goes into the tab in front. When the person has put one of their own there meanwhile, nothing is done
         t = front_[0] or at_front(); front_[0] = None
         if TABS and not (t and any(E.same(t['ref_id'], r) for r in TABS + CHOSEN)): raise Fail('the tab in front belongs to the person, so nothing was done there: switch_tab("its title") goes back to yours, new_tab(address) opens one')
-    def tabs_(): return [n for n in tree(window_()) if n['role'] == 'tab' and n.get('ref_id')]
+    def strip(t):  # the tabs of the browser itself. A page may have tabs of its own (settings do), and the one that is on there is not the one in front
+        out, inside = [], None
+        for n in t:
+            if inside is not None and n['depth'] > inside: continue
+            inside = n['depth'] if n.get('aid') == 'RootWebArea' else None
+            if n['role'] == 'tab': out.append(n)
+        return out
+    def tabs_(): return [n for n in strip(tree(window_())) if n.get('ref_id')]
     def at_front(): return next((n for n in tabs_() if 'selected' in n['states']), None)
     def window_():
         nonlocal own; own = browser_pid()  # pc's own browser may have been started meanwhile
@@ -5664,9 +5671,9 @@ def my_words(say):  # the same words as in pc's own browser (pc_web.py), as far 
         if not w: raise Fail("the person's Chrome is not open: new_tab(address) opens it")
         return sorted(w, key=lambda w: not w['is_focused'])[0]
     def page(w=None):  # (window, the page itself, what is on it)
-        wanted(); w = w or window_(); t = labelled_all(E.tree(w['hwnd'], limit=6000, secs=6)); front_[0] = next((n for n in t if n['role'] == 'tab' and n.get('ref_id') and 'selected' in n['states']), None); docs = [i for i, n in enumerate(t) if n.get('aid') == 'RootWebArea' and (n.get('bounds') or {}).get('width', 0) > 100]
+        wanted(); w = w or window_(); t = labelled_all(E.tree(w['hwnd'], limit=6000, secs=6)); front_[0] = next((n for n in strip(t) if n.get('ref_id') and 'selected' in n['states']), None); docs = [i for i, n in enumerate(t) if n.get('aid') == 'RootWebArea' and (n.get('bounds') or {}).get('width', 0) > 100]
         if not docs: raise Fail('no page is to be seen in that window')
-        away = {clean(n['name'])[:40] for n in t if n['role'] == 'tab' and n.get('name') and 'selected' not in n['states']}; i = max(docs, key=lambda i: ('offscreen' not in t[i]['states'], clean(t[i].get('name'))[:40] not in away or clean(t[i].get('name'))[:40] in clean(w['title']), bool(t[i].get('name')) and clean(t[i]['name'])[:40] in clean(w['title']), t[i]['bounds']['width'] * t[i]['bounds']['height'])); j = i + 1  # tabs in the background are in there too
+        away = {clean(n['name'])[:40] for n in strip(t) if n.get('name') and 'selected' not in n['states']}; i = max(docs, key=lambda i: ('offscreen' not in t[i]['states'], clean(t[i].get('name'))[:40] not in away or clean(t[i].get('name'))[:40] in clean(w['title']), bool(t[i].get('name')) and clean(t[i]['name'])[:40] in clean(w['title']), t[i]['bounds']['width'] * t[i]['bounds']['height'])); j = i + 1  # tabs in the background are in there too
         while j < len(t) and t[j]['depth'] > t[i]['depth']: j += 1
         return w, t[i], t[i + 1:j]
     def labelled_all(t): return labelled(t, None)
@@ -5778,16 +5785,16 @@ def my_words(say):  # the same words as in pc's own browser (pc_web.py), as far 
             time.sleep(.1)
     def press_key(key, modifiers=0):
         yours(); w = window_(); H.front(w['hwnd'])
-        try: one_key(w, '+'.join([n for bit, n in ((2, 'ctrl'), (1, 'alt'), (8, 'shift')) if modifiers & bit] + [key.lower().replace('arrow', '')]))
+        try: one_key(w, '+'.join([n for bit, n in ((2, 'ctrl'), (4, 'cmd' if MAC else 'win'), (1, 'alt'), (8, 'shift')) if modifiers & bit] + [key.lower().replace('arrow', '')]))
         finally: latin_off()
     def there(what):  # is it on the page now? A number of see(), or a name
         try: return bool(look_for(what, 0))
         except Fail: return False
     def type_text(text): yours(); put_text(window_(), text)
     def scroll(x=None, y=None, dy=300, dx=0): w, d, t = page(); b = d['bounds']; H.wheel(w['hwnd'], int(b['x'] + b['width'] / 2), int(b['y'] + b['height'] / 2), -round(dy / 100) or (-1 if dy > 0 else 1))
-    def list_tabs(include_chrome=True): return [{'title': n['name'], 'current': 'selected' in n['states']} for n in tree(window_()) if n['role'] == 'tab']
+    def list_tabs(include_chrome=True): return [{'title': n['name'], 'current': 'selected' in n['states']} for n in strip(tree(window_()))]
     def switch_tab(title):
-        w = window_(); n = pick([n for n in tree(w) if n['role'] == 'tab'], title if isinstance(title, str) else title['title'])
+        w = window_(); n = pick(strip(tree(w)), title if isinstance(title, str) else title['title'])
         if not n: raise Fail(f'no tab called {title!r}')
         own_press('click', w, n, {}); CHOSEN[:] = [n['ref_id']]; return n['name']  # chosen on purpose: then it may also be one of the person's
     def close_tab():  # only one that was opened here
