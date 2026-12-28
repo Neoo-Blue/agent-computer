@@ -215,7 +215,7 @@ class H:
     def give_cursor(h, c): return False
     def free_board(most=.04): pass
     SHARED = [lambda: False]
-OWNER = {}; AGAIN = []; pc.NAT = True; pc.E = E; pc.H = H; pc.each_once = lambda: pc.LOOKED_AT; pc.reads = lambda w, want=None, im=None: []; pc.ask = lambda q, *yes: PC.asked.append(q) or (PC.answer if PC.answer in yes else 'No'); pc.library = lambda *a, **k: None; pc.beside = lambda *a: None
+OWNER = {}; AGAIN = []; ASKS_ = pc.ask; pc.NAT = True; pc.E = E; pc.H = H; pc.each_once = lambda: pc.LOOKED_AT; pc.reads = lambda w, want=None, im=None: []; pc.ask = lambda q, *yes: PC.asked.append(q) or (PC.answer if PC.answer in yes else 'No'); pc.library = lambda *a, **k: None; pc.beside = lambda *a: None
 def step(*t, secs=.4):
     out, sys.stdout = sys.stdout, io.StringIO()
     try: return pc.step(list(t), secs)[0]
@@ -1742,5 +1742,31 @@ for k, n, f_ in real_: setattr(k, n, f_) if f_ else delattr(k, n)
 
 # two agents at one computer: what the one adds to its choice, and has looked for in vain, says nothing about the other
 pc.ADDS[0], pc.SLID[:] = True, ((1, 'a.txt'), time.time()); r = [any(x is y for y in pc.L.KEEP) for x in (pc.ADDS, pc.SLID)]; pc.blank(); check('who begins has chosen nothing yet', (r, pc.ADDS, pc.SLID), ([True, True], [False], [None, 0]))
+
+# the window with a question to the person. What draws it (Tcl) works in a thread only when no earlier one had the same number, and Windows gives the number of one that has ended to the next: nothing came up there, no clock ran, and the
+# call hung for good. In the pc that runs as administrator that was one question in sixteen
+class Part_:
+    def __init__(s, up, text='', command=None, **k): s.top = up.top; command and s.top.buttons.update({text: command})
+    def pack(s, **k): pass
+class Top_:
+    def __init__(s): s.top = s; s.buttons, s.told, s.over, s.who = {}, {}, threading.Event(), threading.current_thread(); shown_.append(s)
+    def bind(s, what, f): s.told[what] = f
+    def update(s): none_[0] or [f(types.SimpleNamespace(widget=s)) for f in s.told.values()]
+    def mainloop(s): s.over.wait(3)
+    def destroy(s): s.over.set()
+    def __getattr__(s, n): return lambda *a, **k: None
+if sys.platform != 'darwin':  # there the system shows it
+    shown_, none_, said_ = [], [False], []; was_ = {k: sys.modules.get(k) for k in ('tkinter',)}, os.environ.get('DISPLAY'); sys.modules['tkinter'] = type(sys)('tkinter'); vars(sys.modules['tkinter']).update(Tk=Top_, Label=Part_, Frame=Part_, Button=Part_); os.environ['DISPLAY'] = ':0'
+    def asks_(q): t = threading.Thread(target=lambda: said_.append((q, ASKS_(q, 'Just once')))); t.start(); return t
+    def there_(n, end=5): t0 = time.time(); [time.sleep(.01) for _ in iter(lambda: len(shown_) < n and time.time() - t0 < end, False)]; return len(shown_) >= n
+    for i in range(3): t_ = asks_(i); there_(i + 1) and shown_[i].buttons['Just once'](), shown_[i].destroy(); t_.join(5)
+    check('three questions one after the other are answered', said_, [(i, 'Just once') for i in range(3)])
+    check('.. from a thread that has not ended since: in a new one with the number of an earlier one no window comes up', ([x.who.is_alive() for x in shown_], len({x.who for x in shown_})), ([True] * 3, 1))
+    two_ = asks_('one'), asks_('two'); there_(5); check('two agents ask at the same time: both windows are there', (len(shown_), [x.over.is_set() for x in shown_[3:]]), (5, [False, False])); [x.buttons['No']() for x in shown_[3:]]; [t.join(5) for t in two_]; check('.. and both are answered', sorted(said_[3:]), [('one', 'No'), ('two', 'No')])
+    none_[0] = True; pc.SHOWS = .3; t0 = time.time()
+    try: how_ = ASKS_('three', 'Just once')
+    except pc.Fail as e: how_ = str(e)
+    check('a window that does not come up is told at once, and is no answer', ('did not come up' in how_, time.time() - t0 < 2), (True, True)); shown_[-1].destroy(); none_[0] = False
+    [sys.modules.pop(k) if v is None else sys.modules.__setitem__(k, v) for k, v in was_[0].items()]; os.environ.pop('DISPLAY') if was_[1] is None else os.environ.__setitem__('DISPLAY', was_[1])
 
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))
