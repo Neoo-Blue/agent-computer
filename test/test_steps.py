@@ -215,7 +215,7 @@ class H:
     def give_cursor(h, c): return False
     def free_board(most=.04): pass
     SHARED = [lambda: False]
-OWNER = {}; AGAIN = []; pc.NAT = True; pc.E = E; pc.H = H; pc.each_once = lambda: pc.LOOKED_AT; pc.reads = lambda w, want=None, im=None: []; pc.ask = lambda q, *yes: PC.asked.append(q) or (PC.answer if PC.answer in yes else 'No'); pc.library = lambda *a, **k: None; pc.beside = lambda *a: None
+OWNER = {}; AGAIN = []; ASKS_ = pc.ask; pc.NAT = True; pc.E = E; pc.H = H; pc.each_once = lambda: pc.LOOKED_AT; pc.reads = lambda w, want=None, im=None: []; pc.ask = lambda q, *yes: PC.asked.append(q) or (PC.answer if PC.answer in yes else 'No'); pc.library = lambda *a, **k: None; pc.beside = lambda *a: None
 def step(*t, secs=.4):
     out, sys.stdout = sys.stdout, io.StringIO()
     try: return pc.step(list(t), secs)[0]
@@ -944,6 +944,12 @@ two_ = Window('shelf.exe', 'Shelf', Control('option', 'report', 50), Control('op
 for asked in ('report', *(['report.txt'] if pc.WIN else [])): reset(two_); r = str(step('drag', 'shelf', asked, 'Old things', secs=.5)); check(f'nothing is pulled away as long as it is open which of two is meant: {asked}', (any(x.startswith('carry') for x in PC.did), 'report#2' in r and 'Say which one' in r), (False, True))
 reset(two_); r = step('drag', 'shelf', 'report#2', 'Old things', secs=.5); check('the number is the answer there too', PC.did[-1] if PC.did else r, 'carry report to Old things')
 reset(shelf_); step('key', 'windows', 'win+e', 'volumeup'); check('keys for Windows itself go to no window', PC.did, ['chord win+e', 'chord volumeup'])
+main_ = 'cmd' if pc.MAC else 'ctrl'  # what agents call the keys, wherever they have learned it: never a letter that lands in a text
+for names_, want_ in ((['cmd+a'], [main_ + '+a']), (['Command+S', 'Enter'], [main_ + '+s', 'return']), (['ctrl', 'c'], ['ctrl+c']), (['Page_Down', 'Esc'], ['pagedown', 'escape']), (['ArrowLeft'], ['left']), (['alt', 'h', '1'], ['alt', 'h', '1'])):
+    reset(shelf_); r = step('key', 'shelf', *names_); check(f'pc key shelf {" ".join(names_)}', ([d for d in PC.did if d.startswith('key')], str(r)[:2]), ([f'key {k}' for k in want_], 'ok'))
+press_ = H.press; H.press = lambda h, c, mine=False: press_(h, c, mine) if c.split('+')[-1] != 'numlock' else False; H.known = set()
+for names_ in (['banana+a'], ['a', 'ctrl+banana'], ['numlock']): reset(shelf_); r = step('key', 'shelf', *names_); check(f'pc key shelf {" ".join(names_)}: no such key, and nothing is pressed', ('no' in str(r) and 'key' in str(r) and names_[-1].split('+')[-1 if names_[0] == 'a' else 0] in str(r), [d for d in PC.did if d != 'key a' or names_ != ['a', 'ctrl+banana']]), (True, []))
+H.press = press_; reset(shelf_); step('key', 'windows', 'Meta+E'); check('for the system itself Meta is the key of Windows', PC.did, ['chord cmd+e' if pc.MAC else 'chord win+e'])
 # ---- what is known about a program: from itself, from the web, from what comes with the tool
 reset(shelf_); pc.store(pc.MAPS / 'shelf.json', {'lang': pc.tongue_(), 'items': {'page number': ['Page Number', 'button', [['Insert', 'tab']], '', 'alt n n u'], 'bold': ['Bold', 'switch', [['Home', 'tab']], 'ctrl+b', 'alt h 1'], 'recent': ['Recent', 'button', [], '', '']}, 'web': {'keys': [['Turn the photo to the left', 'ctrl+l'], ['Make it bold', 'ctrl+b']]}})
 check('shortcuts by a word, from the program and from the web', [(a, b) for a, b, _, _ in pc.keys_known('shelf', 'bold')], [('Bold', 'ctrl+b'), ('Make it bold', 'ctrl+b')]); check('what a shortcut does', [a for a, *_ in pc.keys_known('shelf', 'ctrl+l')], ['Turn the photo to the left']); check('the letters that lead there, and where it is', pc.keys_known('shelf', 'page numbers')[0][:3], ('Page Number', 'alt n n u', 'Insert')); check('nothing is made up', pc.keys_known('shelf', 'submarine'), [])
@@ -1244,6 +1250,8 @@ check('and may be read', (me_['page_info']()['title'], 'Next' in me_['see']()), 
 me_['switch_tab']('Mail'); PC.did.clear(); check('one that was gone to by its name', (tried_(me_['click'], 'Next'), PC.did), ('done', ['press Next']))
 next(c for c in w.c if c.name == 'Bank').on(); PC.did.clear(); check('the person has gone to another one', (tried_(me_['click'], 'Next'), PC.did), ('the person', []))
 me_['new_tab']('https://lamps.example/'); PC.did.clear(); check('one that was opened here', (tried_(me_['click'], 'Next'), PC.did), ('done', ['press Next']))
+for key_, bits_, want_ in (('a', 4, main_ + '+a'), ('Command+A', 0, main_ + '+a'), ('Meta+a', 0, main_ + '+a'), ('Ctrl+C', 0, 'ctrl+c'), ('ArrowDown', 8, 'shift+down'), ('Enter', 0, 'return'), ('A', 0, 'shift+a'), ('/', 0, '/')): PC.did.clear(); check(f'press_key in the person\'s browser: {key_} {bits_ or ""}', (tried_(me_['press_key'], key_, bits_), PC.did), ('done', [f'key {want_}']))
+PC.did.clear(); check('and one that does not exist types nothing there', ('banana' in tried_(me_['press_key'], 'Banana+a'), PC.did), (True, []))
 pc.my_words.__dict__.pop('of', None); me_ = pc.my_words(print); PC.did.clear(); check('the list was lost', (tried_(me_['click'], 'Next'), PC.did), ('the person', [])); pc.browser_pid = was_; H.start = start_
 
 # what breaks is told as what it is: words that are missing with the lines of the help about this command, a mistake of our own with its place. Never the whole help
@@ -1742,5 +1750,31 @@ for k, n, f_ in real_: setattr(k, n, f_) if f_ else delattr(k, n)
 
 # two agents at one computer: what the one adds to its choice, and has looked for in vain, says nothing about the other
 pc.ADDS[0], pc.SLID[:] = True, ((1, 'a.txt'), time.time()); r = [any(x is y for y in pc.L.KEEP) for x in (pc.ADDS, pc.SLID)]; pc.blank(); check('who begins has chosen nothing yet', (r, pc.ADDS, pc.SLID), ([True, True], [False], [None, 0]))
+
+# the window with a question to the person. What draws it (Tcl) works in a thread only when no earlier one had the same number, and Windows gives the number of one that has ended to the next: nothing came up there, no clock ran, and the
+# call hung for good. In the pc that runs as administrator that was one question in sixteen
+class Part_:
+    def __init__(s, up, text='', command=None, **k): s.top = up.top; command and s.top.buttons.update({text: command})
+    def pack(s, **k): pass
+class Top_:
+    def __init__(s): s.top = s; s.buttons, s.told, s.over, s.who = {}, {}, threading.Event(), threading.current_thread(); shown_.append(s)
+    def bind(s, what, f): s.told[what] = f
+    def update(s): none_[0] or [f(types.SimpleNamespace(widget=s)) for f in s.told.values()]
+    def mainloop(s): s.over.wait(3)
+    def destroy(s): s.over.set()
+    def __getattr__(s, n): return lambda *a, **k: None
+if sys.platform != 'darwin':  # there the system shows it
+    shown_, none_, said_ = [], [False], []; was_ = {k: sys.modules.get(k) for k in ('tkinter',)}, os.environ.get('DISPLAY'); sys.modules['tkinter'] = type(sys)('tkinter'); vars(sys.modules['tkinter']).update(Tk=Top_, Label=Part_, Frame=Part_, Button=Part_); os.environ['DISPLAY'] = ':0'
+    def asks_(q): t = threading.Thread(target=lambda: said_.append((q, ASKS_(q, 'Just once')))); t.start(); return t
+    def there_(n, end=5): t0 = time.time(); [time.sleep(.01) for _ in iter(lambda: len(shown_) < n and time.time() - t0 < end, False)]; return len(shown_) >= n
+    for i in range(3): t_ = asks_(i); there_(i + 1) and shown_[i].buttons['Just once'](), shown_[i].destroy(); t_.join(5)
+    check('three questions one after the other are answered', said_, [(i, 'Just once') for i in range(3)])
+    check('.. from a thread that has not ended since: in a new one with the number of an earlier one no window comes up', ([x.who.is_alive() for x in shown_], len({x.who for x in shown_})), ([True] * 3, 1))
+    two_ = asks_('one'), asks_('two'); there_(5); check('two agents ask at the same time: both windows are there', (len(shown_), [x.over.is_set() for x in shown_[3:]]), (5, [False, False])); [x.buttons['No']() for x in shown_[3:]]; [t.join(5) for t in two_]; check('.. and both are answered', sorted(said_[3:]), [('one', 'No'), ('two', 'No')])
+    none_[0] = True; pc.SHOWS = .3; t0 = time.time()
+    try: how_ = ASKS_('three', 'Just once')
+    except pc.Fail as e: how_ = str(e)
+    check('a window that does not come up is told at once, and is no answer', ('did not come up' in how_, time.time() - t0 < 2), (True, True)); shown_[-1].destroy(); none_[0] = False
+    [sys.modules.pop(k) if v is None else sys.modules.__setitem__(k, v) for k, v in was_[0].items()]; os.environ.pop('DISPLAY') if was_[1] is None else os.environ.__setitem__('DISPLAY', was_[1])
 
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))

@@ -32,7 +32,7 @@ def one(a):
 if __name__ == '__main__':
     import multiprocessing as P
     a = sys.argv[1:]; o = lambda n, d: a[a.index(n) + 1] if n in a else d; lo, hi = map(int, o('--seeds', '100-104').split('-')); secs = float(o('--secs', 60)); kinds = [k for k in a if k.rstrip('@') in worlds.KINDS] or [*worlds.KINDS, 'catch@', 'dodge@', 'pong@', 'bricks@']; jobs = [(k, i, secs, '-v' in a) for k in kinds for i in range(lo, hi + 1)]; rows = {}; many = int(o('--jobs', P.cpu_count()))
-    with P.Pool(many) as pool:
+    with P.Pool(many, worlds.ends_with_it) as pool:
         for k, i, r, what in (pool.imap(one, jobs) if many > 1 else map(one, jobs)):
             rows.setdefault(k, []).append(r); '-q' in a or print(f'{k:8} {i}: first half {r[0]:5} points {r[1]:3} deaths, second {r[2]:5} {r[3]:3}; by chance {r[4]:5} {r[5]:3}, {r[6]:5} {r[7]:3}; {r[8]:.0f} ms', what, flush=True)
     for k, q in rows.items(): n = len(q); s = [sum(r[i] for r in q) / n for i in range(9)]; better = sum(r[2] > r[6] or r[2] == r[6] and r[3] < r[7] for r in q); print(f'{k:8} mean: {s[0]:6.1f} {s[1]:5.1f} | {s[2]:6.1f} {s[3]:5.1f} || chance {s[4]:6.1f} {s[5]:5.1f} | {s[6]:6.1f} {s[7]:5.1f}   better than chance {better}/{n}   {s[8]:.0f} ms', flush=True)

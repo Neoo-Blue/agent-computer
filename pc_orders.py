@@ -7,7 +7,7 @@
 
 Nothing here touches the computer, and nothing here knows a program. There are no escape signs, because paths are full of backslashes: a text runs from " to the " behind which
 something follows that can stand there."""
-import re
+import re, sys
 from dataclasses import dataclass, field, replace
 
 class Unclear(ValueError): pass
@@ -67,15 +67,21 @@ class Order:
 CLICKS = ('click', 'double', 'right', 'hover')
 VERBS = CLICKS + ('open', 'type', 'fill', 'pick', 'set', 'key', 'hold', 'scroll', 'drag', 'wait', 'look', 'read', 'ask', 'done', 'stop', 'go', 'react', 'end')
 KEYS = {'enter', 'return', 'tab', 'esc', 'escape', 'space', 'backspace', 'delete', 'del', 'insert', 'home', 'end', 'pageup', 'pagedown', 'up', 'down', 'left', 'right', 'ctrl', 'control', 'alt', 'shift', 'win', 'cmd', 'command', 'option', 'super', 'meta', 'menu', 'apps',
-        'printscreen', 'pause', 'capslock', 'numlock', 'scrolllock', 'plus', 'minus', 'comma', 'period', 'numpadplus', 'numpadminus', 'numpadmultiply', 'numpaddivide', 'numpadperiod'} | {f'f{i}' for i in range(1, 25)} | {f'numpad{i}' for i in range(10)}
-SAME = {'return': 'enter', 'escape': 'esc', 'control': 'ctrl', 'del': 'delete', 'command': 'cmd', 'super': 'win', 'meta': 'win', 'page_up': 'pageup', 'page_down': 'pagedown', 'pgup': 'pageup', 'pgdn': 'pagedown', 'arrowup': 'up', 'arrowdown': 'down', 'arrowleft': 'left', 'arrowright': 'right', 'windows': 'win', 'spacebar': 'space', 'ins': 'insert', 'prtsc': 'printscreen', 'prtscn': 'printscreen', 'equal': '=', 'equals': '=', 'slash': '/', 'backslash': '\\', 'grave': '`', 'backtick': '`', 'backquote': '`'}
+        'printscreen', 'pause', 'capslock', 'numlock', 'scrolllock', 'plus', 'minus', 'comma', 'period', 'numpadplus', 'numpadminus', 'numpadmultiply', 'numpaddivide', 'numpadperiod',
+        'volumeup', 'volumedown', 'mute', 'playpause', 'nexttrack', 'prevtrack', 'stoptrack', 'browserback', 'browserforward'} | {f'f{i}' for i in range(1, 25)} | {f'numpad{i}' for i in range(10)}
+SAME = {'return': 'enter', 'escape': 'esc', 'del': 'delete', 'command': 'cmd', 'super': 'win', 'winkey': 'win', 'ctl': 'ctrl', 'strg': 'ctrl', 'umschalt': 'shift', 'opt': 'alt', 'option': 'alt', 'mod': 'cmd', 'primary': 'cmd', 'commandorcontrol': 'cmd', 'cmdorctrl': 'cmd', 'controlormeta': 'cmd', 'page_up': 'pageup', 'page_down': 'pagedown', 'pgup': 'pageup', 'pgdn': 'pagedown', 'arrowup': 'up', 'arrowdown': 'down', 'arrowleft': 'left', 'arrowright': 'right', 'windows': 'win', 'spacebar': 'space', 'ins': 'insert', 'prtsc': 'printscreen', 'prtscn': 'printscreen', 'equal': '=', 'equals': '=', 'slash': '/', 'backslash': '\\', 'grave': '`', 'backtick': '`', 'backquote': '`', 'semicolon': ';', 'quote': "'", 'apostrophe': "'", 'leftbracket': '[', 'bracketleft': '[', 'rightbracket': ']', 'bracketright': ']', 'contextmenu': 'menu', 'forwarddelete': 'delete',
+        'volumemute': 'mute', 'play': 'playpause', 'audiovolumeup': 'volumeup', 'audiovolumedown': 'volumedown', 'audiovolumemute': 'mute', 'mediaplaypause': 'playpause', 'mediatracknext': 'nexttrack', 'mediatrackprevious': 'prevtrack', 'mediastop': 'stoptrack', ' ': 'space', '\t': 'tab', '\n': 'enter', '\r': 'enter',
+        **{n.format(k): v for v, ks in (('shift', ('shift',)), ('ctrl', ('ctrl', 'control')), ('alt', ('alt', 'option')), ('win', ('win', 'super')), ('cmd', ('cmd', 'command'))) for k in ks for n in ('left{}', 'right{}', '{}left', '{}right', 'l{}', 'r{}', '{}_l', '{}_r')}}
 PAD = dict(insert=0, end=1, down=2, next=3, pagedown=3, page_down=3, left=4, begin=5, right=6, home=7, up=8, prior=9, pageup=9, page_up=9, add='plus', subtract='minus', decimal='period', delete='period') | {str(i): i for i in range(10)} | {k: k for k in ('plus', 'minus', 'multiply', 'divide', 'period')}
 SAME |= {f'{a}{sep}{k}': f'numpad{v}' for a in ('kp', 'numpad', 'keypad', 'num') for sep in ('_', '') for k, v in PAD.items() if f'{a}{sep}{k}' != f'numpad{v}'} | {f'{a}enter': 'enter' for a in ('kp_', 'numpad', 'numpad_', 'keypad_')}   # the keys of the number pad, as a manual or a program calls them
-HELD = ('ctrl', 'alt', 'shift', 'win', 'cmd', 'option')
+MAC = sys.platform == 'darwin'
+HELD = ('control', 'ctrl', 'cmd', 'win', 'alt', 'shift')   # held down while another one is pressed, and named in this order. On a Mac ctrl is what it is called elsewhere, which there is cmd; control is the real one
+DRAWN = {'\u2318': 'cmd', '\u2325': 'alt', '\u21e7': 'shift', '\u2303': 'control'}   # as the menus of a Mac draw them
+WITH = '|'.join(sorted({'control', 'ctrl', 'cmd', 'win', 'alt', 'shift', 'meta'} | {k for k, v in SAME.items() if v in HELD}, key=len, reverse=True))   # by all their names
 WAYS = ('down', 'up', 'left', 'right')
 
-PROSE = set('plus minus comma period menu apps pause option command control ctrl alt shift win windows cmd super meta equal equals slash backslash'.split())   # keys, but between two texts they are words: The sum of "a" plus "b"
-KEYWORD = rf'(?:{"|".join(sorted((KEYS | set(SAME)) - PROSE))}|x\d+|(?:ctrl|alt|shift|win|cmd)\+(?:[^\s,]+|,))(?=\s|,|$)'
+PROSE = set('plus minus comma period menu apps pause option command control ctrl alt shift win windows cmd super meta equal equals slash backslash mod primary opt quote apostrophe semicolon play mute'.split()) | {' ', '\t', '\n', '\r'}   # keys, but between two texts they are words: The sum of "a" plus "b"
+KEYWORD = rf'(?:{"|".join(sorted((KEYS | set(SAME)) - PROSE))}|x\d+|(?:{WITH})\+(?:[^\s,]+|,))(?=\s|,|$)'
 THEN = rf'(?:\s*,)?\s*{KEYWORD}(?:(?:\s*,)?\s*(?:{KEYWORD}|(?:-?\d[\d.:]*|[a-z])(?=\s|,|$)))*'   # keys behind a text. They end it only when nothing but keys stands there up to what comes next: He said "no" enter the room. Each sign of it can be read in one way only, or a long line takes for ever
 FILLED = re.compile(rf'(?:{THEN})?\s*(?:$|=>)', re.I)   # behind what goes into a field: also the keys that are pressed after it
 RAW = re.compile(rf'\s*(-?\d(?:[\d.,:]*\d)?(?={THEN}\s*(?:$|=>))|(?:[^\s"=]|=(?!>)).*?(?=\s*(?:$|=>)))', re.I)  # what goes into a field, without ": just as it stands there, 1,250.00
@@ -148,14 +154,35 @@ def one(r, what):
     if words: return Target(' '.join(words))
     raise Unclear(f'{what} is missing')
 
-def chord(word):
-    """ctrl+shift+s, as the hands want it, or Unclear."""
-    w = word.strip().lower(); last = '+' if w == '+' or w.endswith('++') else ''; parts = [SAME.get(p, p) for p in (w[:-2] if last and w != '+' else '' if last else w).split('+') if p] + [last] * bool(last)
+def called(p, meta=''):
+    """One key by the name that the hands know. An agent writes what it has learned somewhere: Cmd, Command, Meta. What a Mac calls cmd is ctrl elsewhere. META: which one that is, where it is clear: cmd on a web page, win for the system itself."""
+    p = SAME.get(p, p); p = p[-1] if re.fullmatch(r'key[a-z]|digit\d', p) else p   # KeyA, as a page calls it
+    if p == 'meta': p = meta or ('cmd' if MAC else p)
+    return p if MAC else {'cmd': 'ctrl', 'control': 'ctrl'}.get(p, p)
+def chord(word, meta=''):
+    """ctrl+shift+s, as the hands want it, or Unclear: a name that is only half understood would type a letter into somebody's text."""
+    w = re.sub('([' + ''.join(DRAWN) + r'])\+?', lambda m: DRAWN[m[1]] + '+', word.strip().lower() or word[:1]); w = re.sub(rf'^(?:(?:{WITH})-)+(?=.)', lambda m: m[0].replace('-', '+'), w) if '+' not in w else w   # Ctrl-A
+    last = '+' if w == '+' or w.endswith('++') else ''; said = [SAME.get(p, p) for p in (w[:-2] if last and w != '+' else '' if last else w).split('+') if p]; parts = [called(p, meta) for p in said] + [last] * bool(last)
     if not parts: raise Unclear(f'no such key: {word}')
     for p in parts[:-1]:
         if p not in HELD and p not in KEYS and len(p) > 1: raise Unclear(f'no such key: {p}')
     if len(parts[-1]) > 1 and parts[-1] not in KEYS: raise Unclear(f'no such key: {parts[-1]}')
-    return '+'.join(parts)
+    if 'meta' in parts: k = parts[-1] if len(parts) > 1 else 'a'; raise Unclear(f'meta may be two keys here: ctrl+{k} is a shortcut of the program, win+{k} one of the system. Write the one that is meant')
+    if parts.count('ctrl') > 1: raise Unclear(f'ctrl and cmd are the same key on this computer: {word}')
+    if said == ['cmd', 'tab'] and not MAC: return 'alt+tab'   # to the program that was used before
+    return '+'.join([*[p for p in HELD if p in parts[:-1]], *[p for p in parts[:-1] if p not in HELD], parts[-1]])
+def joined(ks, k):
+    """KS, keys one after the other, and K behind them. ctrl alone does nothing, so in front of another key it belongs to it: ctrl a is ctrl+a, and no letter in the middle of a text."""
+    had = ks[-1].split('+') if ks else []
+    if not had or not set(had) <= {'control', 'ctrl', 'cmd', 'shift'} or k in had: return [*ks, k]
+    return [*ks[:-1], '+'.join([p for p in HELD if p in {*had, *k.split('+')[:-1]}] + [k.split('+')[-1] if k[-1:] != '+' else '+'])]
+def in_a_row(words, meta=''):
+    """The keys that WORDS name, for the hands."""
+    out = []
+    for i, w in enumerate(words):
+        if w == '+' and out and out[-1].split('+')[-1] in HELD and i + 1 < len(words): continue   # ctrl + s
+        out = joined(out, chord(w, meta))
+    return out
 
 def often(word): m = re.fullmatch(r'[x*](\d+)', word); return max(1, min(int(m[1]), 200)) if m else 0   # key down x5: so often the key before it
 def musts(toks):
@@ -237,7 +264,9 @@ def read(line):
             if r.take('sign', ','): continue
             w = r.take('word')
             if w is None: raise Unclear('type: a text in " or a key is expected, and there stands ' + r.rest())
-            o.keys += [o.keys[-1]] * (often(w) - 1) if often(w) and o.keys and o.keys[-1][0] == 'key' else [('text', w) if re.fullmatch(r'-?\d[\d.:]*', w) else ('key', chord(w))]
+            if often(w) and o.keys and o.keys[-1][0] == 'key': o.keys += [o.keys[-1]] * (often(w) - 1)
+            elif re.fullmatch(r'-?\d[\d.:]*', w): o.keys.append(('text', w))
+            else: had = [o.keys.pop()[1]] if o.keys and o.keys[-1][0] == 'key' else []; o.keys += [('key', k) for k in joined(had, chord(w))]
         if not o.keys: raise Unclear('type what?')
         o.text = ''.join(v for k, v in o.keys if k == 'text')
     elif do in ('fill', 'pick'):
@@ -246,7 +275,7 @@ def read(line):
         t = r.take('text')
         o.text = t or ''
         while do == 'fill' and (r.take('sign', ',') or r.peek('word')):   # fill "Search" = "tea" enter
-            if w := r.take('word'): o.keys += [o.keys[-1]] * (often(w) - 1) if often(w) and o.keys else [chord(w)]
+            if w := r.take('word'): o.keys = o.keys + [o.keys[-1]] * (often(w) - 1) if often(w) and o.keys else joined(o.keys, chord(w))
     elif do == 'set':
         words = [i for i in range(r.i, len(r.t)) if r.t[i][0] == 'word' and str(r.t[i][1]).lower() in ('on', 'off')]
         if not words: raise Unclear('set "box" on or off')
@@ -262,7 +291,7 @@ def read(line):
             if do == 'hold' and re.fullmatch(r'\d*\.?\d+s?', w): o.amount = float(w.rstrip('s')); continue
             if often(w) and o.keys: o.keys += [o.keys[-1]] * (often(w) - 1); continue
             if w == '+' and o.keys and o.keys[-1].split('+')[-1] in HELD and r.peek('word'): w = f'{o.keys.pop()}+{r.take("word")}'   # ctrl + s is ctrl+s, and no + typed into a text
-            o.keys.append(chord(w))
+            o.keys = [*o.keys, chord(w)] if do == 'hold' else joined(o.keys, chord(w))
         if not o.keys: raise Unclear(f'{do} what?')
     elif do == 'scroll':
         w = r.take('word', *WAYS); o.text = (w or '').lower()

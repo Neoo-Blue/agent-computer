@@ -3,6 +3,8 @@ The world has a clock of its own, so a minute of play takes a few seconds, and i
 import math, random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+def ends_with_it():  # each process of a check begins with this: when the check is gone because somebody cut it off, it ends too. Fifteen of them stayed in memory otherwise, for good
+    import multiprocessing, os, threading; threading.Thread(target=lambda: (multiprocessing.parent_process().join(), os._exit(1)), daemon=True).start()
 
 KINDS = 'catch dodge collect maze shoot pong bricks cross snake flap blocks'.split()
 class Pic(np.ndarray): at = 0.0; x = y = 0; scale = 1

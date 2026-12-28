@@ -88,6 +88,14 @@ else:  # where the mouse belongs to the window that the pointer is over, it has 
     H.S = types.SimpleNamespace(WAYLAND=True, pointer=lambda: tuple(at), win=lambda h: types.SimpleNamespace(box=(100, 100, 800, 600))); H.steady, H.send, H.time.sleep, H.inside = (lambda h: None), sent_, (lambda s: None), lambda h, x, y: 100 <= x < 900; H.turn(1, 90); H.turn(1, 90); H.S.WAYLAND = False; at[:] = 5, 5; H.turn(1, 90); H.S, H.steady, H.send, H.time.sleep, H.inside = real
     check('on Wayland the pointer goes into the window before that is turned, once, and elsewhere it stays where it is', [e[0] == 'by' or e[1:] for e in went_] == [(500, 400), True, True, True], went_)
 
+# what the orders call a key the hands can press, by every name
+import pc_orders as O
+if WIN: U.VkKeyScanExW = lambda c, l: {'+': 0x1BB, '=': 0xBB, '-': 0xBD, ',': 0xBC, '.': 0xBE, '/': 0xBF, '`': 0xC0, '\\': 0xDC, ';': 0xBA, "'": 0xDE, '[': 0xDB, ']': 0xDD}.get(c, ord(c.upper()) if c.isascii() and c.isalnum() else -1)
+else: codes = H.S.code, H.S.layout; known = getattr(H.S, 'SIGN', None) or H.S.CODES; H.S.code = known.get; H.S.layout = lambda c, plain=False: (c, 0, 0)
+combo = (lambda c: H.combo(c, 0)) if WIN else H.combo; no = [k for k in sorted(O.KEYS | set(O.SAME)) if k != 'meta' and combo(O.chord(k)) is None]; check('every key that an order can name is one that can be pressed', not no, no)
+check('cmd is the ctrl of this keyboard, on a Mac it is itself', combo('cmd+a') == combo('command+a') == combo('ctrl+a') is not None and combo('cmd+a') != combo('shift+a'), (combo('cmd+a'), combo('ctrl+a'))); check('and a name that nobody knows is none', combo('banana+a') is None)
+if not WIN: H.S.code, H.S.layout = codes
+
 # turning a view
 sent = []; v = V.View(None, lambda dx, dy: sent.append((dx, dy)) or [(time.perf_counter(), dx, dy)], 1000); wrong = []
 for dx, dy in [(x, y) for x in (0, 1, -7, 39, 60, -130, 188, -700, 2711, 16000) for y in (0, 3, -45, 200, -900)]:
