@@ -139,7 +139,7 @@ STEPS
 | **`pc task`**，第二次，换了内容 | 235&nbsp;秒 |
 | **全新的 agent**，一步一步调用 `pc` | 629&nbsp;秒 |
 
-那次测试做了 52 次，51 次是对的，判断依据是做出来的文件和网页。它用你 Claude Code 的登录来思考，算在你的套餐用量里。**这还是第一个样品：** 在它考赢之前，平常仍然用上面说的做法；要瞄准的快节奏游戏，它现在还打不了。[工作原理和每一项用时（英文）](docs/task.md)
+那次测试做了 52 次，51 次是对的，判断依据是做出来的文件和网页。**在 Windows 和 Linux 上，Claude Code 会自己先用它。** 一次做不完的大事，比如做一份演示文稿或在 Blender 里建模，仍然用上面说的做法；其他 agent 也一样。它用你 Claude Code 的登录来思考，算在你的套餐用量里。要瞄准的快节奏游戏，它现在还打不了。[工作原理和每一项用时（英文）](docs/task.md)
 
 ## 从没见过的程序
 
@@ -220,7 +220,7 @@ STEPS
 
 | 系统 | 进展 |
 |---|---|
-| **Windows 11** | 英文版可以用，本页的用时都是在一台装了英文版的笔记本上测的。中文版和其他语言的还没试过 |
+| **Windows 11** | 英文版可以用，在一台笔记本和一台台式机上都测过；本页的用时多数来自那台笔记本。中文版和其他语言的还没试过 |
 | **Windows Server 2025、2022** | 由 GitHub 测试，2022 的测试项目较少 |
 | **Windows 10** | 还没试过。用到的系统组件是一样的，遇到问题请告诉我们 |
 | **Windows on ARM** | 还没试过。安装程序会下载 ARM 版的工具 |
@@ -233,7 +233,7 @@ STEPS
 
 [![Windows 上的测试](https://github.com/Neoo-Blue/agent-computer/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/Neoo-Blue/agent-computer/actions/workflows/windows.yml)
 
-每次改动，GitHub 都会自动测试：用真实的程序、网页和弹窗跑一遍，做一场基本功考试，再在一台模拟电脑上做 340 多项检查。以上都在 Windows 上进行。在 Linux 和 Mac 上，每个新版本发布之前，GitHub 会先安装一遍，再用它做一件简单的事。
+每次改动，GitHub 都会自动测试：用真实的程序、网页和弹窗跑一遍，做一场基本功考试，再做 2,500 多项检查，大多在模拟的电脑上进行。以上都在 Windows 上进行。在 Linux 和 Mac 上，每个新版本发布之前，GitHub 会先安装一遍，再用它做一件简单的事。
 
 装好 `pc` 之后，在你自己的电脑上，进入安装时用 `git clone` 下载的 `agent-computer` 文件夹：
 

@@ -30,6 +30,8 @@ def one(env, name, touch=True):
         except Exception: r['error'] = 'checker: ' + traceback.format_exc()[-1500:]
         return r
     time.sleep(60)   # as OSWorld's own runner does
+    try: requests.get(f'http://{env.vm_ip}:{env.server_port}/terminal', timeout=60)   # it also looks at the machine once before the job begins (_get_obs), and by default asks the programs in it. Here that is the question with which the checker begins: see the README
+    except requests.RequestException: pass
     job = f'{task["instruction"]}\n{PASSWORD}'
     sh(env, f'rm -rf /tmp/pcjob; mkdir -p /tmp/pcjob; printf %s {shlex.quote(job)} > /tmp/pcjob/job')
     t = time.time(); sh(env, f'printf %s {shlex.quote(START)} > /tmp/pcjob/start; (setsid nohup bash /tmp/pcjob/start > /tmp/pcjob/err 2>&1 < /dev/null &)')

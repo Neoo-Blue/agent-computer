@@ -139,7 +139,7 @@ STEPS
 | **`pc task`**, the second time, with other content | 235&nbsp;s |
 | **A fresh agent** that calls `pc` step by step | 629&nbsp;s |
 
-In that exam 51 of 52 runs came out right, judged by the files and pages. It thinks with the sign-in of your Claude Code, so it counts towards your plan. **It is a first sample:** the way described above stays the usual one until this has won against it, and in a fast game that has to be aimed at it still fails. [How it works, and every time](docs/task.md)
+In that exam 51 of 52 runs came out right, judged by the files and pages. **A Claude Code on Windows or Linux begins with it by itself.** What is too large for one job, such as a presentation or a model in Blender, still goes the way described above, and so does everything with other agents. It thinks with the sign-in of your Claude Code, so it counts towards your plan. In a fast game that has to be aimed at it still fails. [How it works, and every time](docs/task.md)
 
 ## A program it has never seen
 
@@ -218,7 +218,7 @@ An agent with `pc` can do on your computer what you can do. There is no sandbox 
 
 | System | How far it is |
 |---|---|
-| **Windows 11** | Works. Measured here, on one laptop with English Windows. Other languages have not been tried |
+| **Windows 11** | Works. Measured here, on a laptop and on a desktop computer, both with English Windows. Other languages have not been tried |
 | **Windows Server 2025, 2022** | Tested by GitHub, the older one with fewer tests |
 | **Windows 10** | Not tried yet. It uses the same parts, so please report what fails |
 | **Windows on ARM** | Not tried yet. The installer fetches the right tools for it |
@@ -231,7 +231,7 @@ An agent with `pc` can do on your computer what you can do. There is no sandbox 
 
 [![Tests on Windows](https://github.com/Neoo-Blue/agent-computer/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/Neoo-Blue/agent-computer/actions/workflows/windows.yml)
 
-GitHub tests every change on Windows with real programs, web pages and popups, with an exam of basic skills, and with more than 340 checks on a made-up computer. On Linux and Mac it installs each new version and does a small first job with it before that version goes out.
+GitHub tests every change on Windows with real programs, web pages and popups, with an exam of basic skills, and with more than 2,500 checks, most of them on made-up computers. On Linux and Mac it installs each new version and does a small first job with it before that version goes out.
 
 On your own computer, in the folder of the copy, once `pc` is installed:
 

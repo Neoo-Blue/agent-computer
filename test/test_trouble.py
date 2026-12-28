@@ -482,6 +482,28 @@ c = made.Computer(); c.reading = 2.5; w = c.window('Boats'); [w.add('link', n) f
 c.reveal = lambda f, name: name == 'Details 80' and (c.after(.4, lambda: w.add('link', 'Details 80')), True)[1]; out, m, r = job(c, lambda n, t: 'scroll "Details 80" => "Details 80"\ndone "x" => "Details 80"' if n == 1 else 'done "x" => "Home"', 'show it')
 check('what a program can bring into sight by itself is brought there before any picture is read', out.done and len(m.heard) == 1 and not any(looks9) and not [d for d in c.did if d[0] == 'scroll'], str((c.t, looks9, c.did)))
 
+# Impress says in the line at its foot which slide is shown, a moment after it has drawn it, and so small a change is seen in no picture. All of its picture was read for that, for two seconds, and from then on after each click at once, as if the program did not say it
+def slide9(orders, late=1.4, linux=True, long='', drawn=False):
+    c = made.Computer(); c.reading = 2.5; w = c.window('Talk'); [w.add('button', n) for n in ('Home', 'Insert', 'View')]; at = w.add('text', f'Slide 1 of 6{long}', drawn=drawn); looks = []; look = c.things; c.things = lambda w, words=False, told=None, secs=None: (looks.append((round(c.t, 2), bool(words))), look(w, words, told, secs))[1]
+    for n in (3, 4, 5): w.add('item', f'Picture {n}', click=lambda n=n: ([c.after(t, lambda: setattr(w, 'paint', w.paint + 1)) for t in (.2, .4)], c.after(late, lambda: setattr(at, 'name', f'Slide {n} of 6{long}'))))
+    c.mark = lambda v: (p := c.pane(v)) and (p.title, p.paint, len(p.things)); linux and c.tells(); out, m, r = job(c, lambda n, t: orders if n == 1 else 'stop "x"', 'turn the pages'); return out, m, [t for t, words in looks if words], [round(a.ended - a.moved, 1) for a in out.acts if a.moved], c
+ONE9 = 'click "Picture 3" => "Slide 3 of 6"\ndone "x" => "Slide 3 of 6"'
+out, m, read9, took9, c = slide9(ONE9); check('what a program says itself, a little late and hardly to be seen, is known at once: nobody reads its picture for that', out.done and len(m.heard) == 1 and not read9 and took9[0] < 1.7, str((took9, read9, m.heard[1:])))
+out, m, read9, took9, c = slide9(ONE9, long=', Title'); check('also when it stands there with more words around it', out.done and not read9 and took9[0] < 1.7, str((took9, read9, m.heard[1:])))
+out, m, read9, took9, c = slide9('click "Picture 3" => "Slide 3", "of 6"\ndone "x" => "Slide 3 of 6"'); check('and when there are two things to wait for', out.done and not read9 and took9[0] < 1.7, str((took9, read9, m.heard[1:])))
+out, m, read9, took9, c = slide9('click "Picture 3" => "Page 3" or "Slide 3 of 6"\ndone "x" => "Slide 3 of 6"'); check('or one of two', out.done and not read9 and took9[0] < 1.7, str((took9, read9, m.heard[1:])))
+def pages9():   # each click brings the next page, a moment later. Meanwhile a click is lost
+    c = made.Computer(); c.tells(); w = c.window('Survey'); at = w.add('text', 'Step 1 of 9'); late = []
+    def on():
+        if late: return
+        late.append(1); n = int(at.name.split()[1]) + 1; c.after(.18, lambda: (setattr(at, 'name', f'Step {n} of 9'), setattr(w, 'paint', n), late.clear()))
+    w.add('button', 'Next', click=on); return c, at
+c, at9 = pages9(); out, m, r = job(c, lambda n, t: 'click "Next" => "Step"\nclick "Next" => "Step"\nclick "Next" => "Step", "of 9"\ndone "x" => "Step 4 of 9"' if n == 1 else 'stop "x"', 'go on', mind=dict(pace=.01)); check('what stood there before the click already proves nothing before everything has come to rest: the next click would be lost', at9.name == 'Step 4 of 9' and out.done, str((at9.name, m.heard[1:], c.did)))
+out, m, read9, took9, c = slide9(ONE9, .9, False, ', Title'); check('where only one thing can be asked for by its name, the whole window is asked once more before its picture is read', out.done and not read9 and took9[0] < 1.7, str((took9, read9, m.heard[1:])))
+TWO9 = 'click "Picture 3" => "Slide 3 of 6"\nclick "Picture 4" => "Slide 4 of 6"\ndone "x" => "Slide 4 of 6"'
+out, m, read9, took9, c = slide9(TWO9, 2.2, False, ', Title'); check('that its picture said it first proves nothing: when the program says it as well by then, the picture is not read at once the next time', out.done and len(read9) == 2 and took9[1] > 3, str((took9, read9, m.heard[1:])))
+out, m, read9, took9, c = slide9(TWO9, .3, True, drawn=True); check('but where only the picture tells it, it is read as soon as it stands still', out.done and len(read9) >= 2 and took9[1] < 3.3, str((took9, read9, m.heard[1:])))
+
 # pick with a label: what it names is a text, and the list beside it has no name
 c = made.Computer(); w = c.window('Print'); w.add('text', 'Paper'); c.pick = lambda spot, text: c.did.append(('pick', spot.name, text)); out, m, r = job(c, lambda n, t: 'pick "Paper" = "A5" => ?\npick "Paper" = "Paper" => ?' if n == 1 else 'done "x" => "Paper"', 'print it'); check('a list beside a label is chosen from', ('pick', 'Paper', 'A5') in c.did and ('pick', 'Paper', 'Paper') not in c.did and len(m.heard) == 2, str((c.did, m.heard[1:])))
 
@@ -743,6 +765,22 @@ def hangs_(ends, works, answers=lambda n, t: 'stop "It hangs."'):
 got_ = hangs_(500, False), hangs_(500, True), hangs_(400, False, lambda n, t: 'wait 600 => "BUILT"\ngo on'), hangs_(30, True)
 check('one that does nothing at all is told after a quarter of a minute, one that works and is only silent later', got_[0][:2] == (False, 2) and 14 <= got_[0][2] <= 19 and 'has not worked either' in got_[0][3][0] and got_[1][:2] == (False, 2) and 38 <= got_[1][2] <= 50 and 'has not worked' not in got_[1][3][0] and got_[3][:2] == (True, 1), str(got_))
 check('.. and who is told to go on asks less and less often', got_[2][0] and got_[2][1] <= 5 and got_[2][2] <= 403, str(got_[2]))
+
+# wait 3 => ? is written ahead, to give a window time to draw itself: until something changes. But that has come already, and nothing changes any more: three seconds went by before a still picture, six times in one job
+def still_(orders, then=lambda n, t: 'stop "x"', late=0, site='', busy=0, first=''):   # LATE: so much later something else comes
+    c = made.Computer(); w = c.window('Photos', 'viewer'); w.site = site; t9 = w.add('text', 'No photo')
+    def show(): setattr(t9, 'name', 'Boat'); setattr(w, 'paint', 1); busy and (setattr(w, 'busy', True), c.after(busy, lambda: setattr(w, 'busy', False))); late and c.after(late, lambda: (setattr(w, 'paint', 2), w.add('text', 'Ready')))
+    w.add('button', 'Open', click=show); w.add('button', 'Send', click=lambda: late and c.after(late, lambda: (setattr(w, 'paint', 2), w.add('text', 'Ready')))); out, m, r = job(c, lambda n, t: orders if n == 1 else then(n, t), 'show it'); return [round(a.ended - a.began, 1) for a in out.acts if a.order.startswith('wait')][0], out.done, len(m.heard)
+SHOW9 = 'click "Open" => "Boat"\nwait 3 => ?\ndone "x" => "Boat"'; got_ = still_(SHOW9), still_(SHOW9, busy=2.5), still_(SHOW9, site='shop.example'), still_('click "Send" => ?\nwait 4 => ?\ndone "x" => "Ready"', late=2.5), still_('click "Open" => "Boat"\nlook', lambda n, t: 'wait 4 => ?\ndone "x" => "Ready"' if n == 2 else 'stop "x"', late=5), still_('click "Open" => ?\nwait 4 => ?\ndone "x" => "Ready"', late=2.5)
+check('what the last order has called up is there and stands still: nobody waits on for something else to change', got_[0][0] <= 1.3 and got_[0][1:] == (True, 1), str(got_))
+check('but while its program is at work, on a website, and as long as nothing has come of the last order at all it is waited as ordered', got_[1][0] >= 2.4 and got_[2][0] >= 2.9 and got_[3][0] >= 1.4 and got_[3][1:] == (True, 1), str(got_))
+check('and when the model has seen the still screen and waits all the same, or did not know itself what would come of the last order', got_[4][0] >= 3 and got_[4][1:] == (True, 2) and got_[5][0] >= 1.4 and got_[5][1:] == (True, 1), str(got_))
+
+# A command of the administrator (sudo) runs in a terminal of its own, into which nobody else can look: whether it waits for an answer cannot be told. While it works it is waited for like any other, and as soon as it does nothing the model has a look, as with a still screen
+def sudo_(ends, works, answers=lambda n, t: 'stop "It asks."'):
+    c = made.Computer(); w = c.window('Terminal', 'terminal'); t9 = w.add('field', 'Terminal', value='$ sudo make', cursor=True); w.runs = (lambda: -1 - c.t) if works else (lambda: -1.0); c.after(ends, lambda: (setattr(w, 'runs', False), setattr(t9, 'value', t9.value + '\nBUILT\n$ '), setattr(w, 'paint', w.paint + 1)))
+    out, m, r = job(c, lambda n, t: 'wait 600 => "BUILT"\ndone "x" => "BUILT"' if n == 1 else answers(n, t), 'build it', limit=900); return out.done, len(m.heard), round(out.ended), m.heard[1:]
+got_ = sudo_(30, True), sudo_(500, False), sudo_(60, False, lambda n, t: 'wait 600 => "BUILT"\ngo on'); check('a command of which nobody can tell whether it asks for something is waited for while it works, and looked at soon when it does nothing', got_[0][:2] == (True, 1) and got_[1][:2] == (False, 2) and 4 <= got_[1][2] <= 8 and got_[2][0] and got_[2][1] <= 5, str(got_))
 
 c = made.Computer(); w = c.window('Terminal', 'terminal'); t9 = w.add('field', 'Terminal', value='$ ', cursor=True); start_ = c.keys
 def make_(ks):   # return starts a command that says nothing for six seconds
