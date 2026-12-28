@@ -53,9 +53,9 @@ def all_of(pid):
     hands.U.EnumWindows(F(one), None); return out
 def dump(why):
     print(f'---- {why}', flush=True); me = os.getpid()
-    for p, up, n in hands.processes():
-        if n == 'pythonw.exe' and "'serve','admin'" in hands.line_of(p).replace(' ', ''): HELPER[0] = p
-    for w in all_of(HELPER[0]): print('     its', w)
+    its = [p for p, up, n in hands.processes() if n == 'pythonw.exe' and "'serve','admin'" in hands.line_of(p).replace(' ', '')]; HELPER[0] = its[-1] if its else None; print('     its processes', its)
+    for p in its:
+        for w in all_of(p): print('     its', p, w)
     r = subprocess.run([str(SPY), 'dump', '--native', '--pid', str(HELPER[0])], capture_output=True, encoding='utf-8', errors='replace', timeout=30); q = r.stdout.split('\nThread '); print('\n'.join(['       ' + x for y in q if 'mainloop' in y or 'attend' in y for x in y.splitlines()])[:7000] or r.stdout[-3000:] + r.stderr[-500:])
     try:
         from PIL import ImageGrab; ImageGrab.grab().save(PICS / f'{int(time.time())}.png')
@@ -91,4 +91,9 @@ def once_():
 try:
     while time.time() < end: once_()
 finally: r = subprocess.run([PC, 'admin', 'off'], capture_output=True, encoding='utf-8', errors='replace', timeout=240)
-print(f'{n} questions, {late} never came up, the slowest of the others after {most:.1f} s'); sys.exit(late > 0)
+print(f'{n} questions, {late} never came up, the slowest of the others after {most:.1f} s')
+log = pathlib.Path(r'C:\ProgramData\pc-asks.log'); lines = log.read_text('utf-8').splitlines() if log.exists() else []
+print(len(lines), 'lines;', sum('CURED' in x for x in lines), 'lines about a cure'); print('\n'.join(lines[:8])); print('....')
+for i, x in enumerate(lines):
+    if 'NOT SEEN' in x or 'CURED' in x or 'one second later' in x or 'after ShowWindow' in x or 'deiconify' in x or 'topmost' in x or 'Error' in x: print('\n'.join(lines[i - 2:i]) if 'NOT SEEN' in x else ''); print(x)
+sys.exit(late > 0)
