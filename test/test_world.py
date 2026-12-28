@@ -597,9 +597,10 @@ said9, t9, did9, w = mute(lambda t: after9, name='Commands', has='tea'); check('
 said9, t9, did9, w = mute(lambda t: after9, name='Commands', has='tea', settled=lambda w: False); check('nor for ever', said9 == '' and t9 < 4.5 and did9 == ['all'], (said9, t9, did9))
 said9, t9, did9, w = mute(lambda t: after9, reading=.1); check('and where that takes no time as well', said9 == '' and t9 < .2 and did9 == ['all'], (said9, t9, did9))
 # The person takes over while half a command stands in a terminal, and gives the computer back. What was typed had been forgotten then, and the return key behind it gave the command without a question
-turns9 = iter((True, False)); w = world(P=N(Fail=Fail), H=N(yours=lambda: next(turns9), let_go=lambda *a, **k: None), typed_='rm -rf x', line_='echo rm -rf x', paused=0.0)
+turns9 = iter((True, False)); back9 = []; w = world(P=N(Fail=Fail), H=N(yours=lambda: next(turns9), let_go=lambda *a, **k: None, got_back=lambda: back9.append(1)), typed_='rm -rf x', line_='echo rm -rf x', paused=0.0)
 try: w.lent(N(yours=False, left=lambda: False)); r = 'it went on as if nothing had been'
 except T.Given: r = w.typed_, w.line_
 check('what stood in the line of a shell when the person took over still counts when they give back, with what was pasted into it and without', r == ('rm -rf x', 'echo rm -rf x'), r)
+check('and the keys with which they give it back are no new touch', back9 == [1], back9)   # with two pc on one desktop the other one had the label: here the keys counted, and the next order was refused
 
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

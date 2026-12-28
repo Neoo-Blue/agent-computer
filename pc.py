@@ -133,6 +133,7 @@ def lent(l):  # the person has taken the computer over. Whoever works lets go, a
             if not l.job and time.time() - t0 > PATIENCE: raise Fail('the person has taken over the computer and has not given it back yet: nothing more was done. That is no mistake, and nothing is to be done about it. Call again, and it waits for them', 'TAKEN_OVER')
             label(l.agent, False); L.aside(time.sleep, .05)  # as long as somebody waits for them the label stays, and the computer does not go back by itself
     finally: l.yours = False
+    H.got_back()
     if l.job: ASKED_AT[l.agent] = time.time()
     if not l.job and not l.left(): raise Fail(f'the person had taken over the computer for {time.time() - t0:.0f} s, and has given it back. Nothing more was done of this. Look at it again before you go on: what they have done themselves is meant so', 'GIVEN_BACK')
 def wanted(watched=False):  # in the background: whoever asked for this has gone away (Esc in the agent, or its time was up). Then nothing more is done. WATCHED: only asked from outside, where nobody may wait

@@ -95,7 +95,7 @@ class World(Asks, Views):
             while s.H.yours() and not l.left(): L.aside(time.sleep, .05)
         finally: l.yours = False
         if l.left(): return   # nobody waits for the job any more, and wanted() ends it
-        secs = time.perf_counter() - t; s.paused += secs; s.touched = time.perf_counter(); s.heard = time.monotonic(); s.filled = s.bar = s.yes = s.side = None; raise Given(secs)   # what was typed into a shell still counts: nobody knows whether they have taken it away
+        s.H.got_back(); secs = time.perf_counter() - t; s.paused += secs; s.touched = time.perf_counter(); s.heard = time.monotonic(); s.filled = s.bar = s.yes = s.side = None; raise Given(secs)   # what was typed into a shell still counts: nobody knows whether they have taken it away
     def person(s):
         """The person has mouse or keyboard: they go first. It goes on when they have let go for a moment. TOUCHED: when they have pressed something, for then the cursor may be somewhere else."""
         s.P.wanted(); now = time.monotonic(); since, s.heard = s.heard, now

@@ -86,6 +86,7 @@ if sys.platform == 'win32':
     H.hand_over(True); code, said, secs = call(P.wanted, .4); check('a program in the background waits as long as it takes, and goes on by itself', code == 0 and .35 <= secs < 1.5 and not job_.gone, (code, said, secs, job_.why))
     hand(90); code = call(P.wanted)[0]; check('ctrl or alt alone does not end it: that may become the shortcut', code == 0 and not job_.gone, job_.why)
     hand(100); H.hand_over(True); code = call(P.wanted, .2)[0]; check('nor does the shortcut itself', code == 0 and not job_.gone, job_.why); H.DEAF[0] = 0
+    H.hand_over(True); threading.Timer(.2, lambda: (hand(90), hand(90), hand(100), H.K.ResetEvent(H.switch()))).start(); code = call(P.wanted)[0]; check('.. also when the label belongs to another pc on this desktop, and this one only hears the keys', code == 0 and not job_.gone and not H.by_hand(), (code, job_.why, list(H.BY_HAND))); H.DEAF[0] = 0; job_.gone = False; H.BY_HAND.clear()
     hand(100); code = call(P.wanted)[0]; check('any other key does, as ever', code == 'exit' and job_.gone and 'mouse or keyboard' in job_.why, (code, job_.why)); L.HERE.lane = None; H.BY_HAND.clear()
     # keys of their own
     P.take_over(['ctrl+alt+f11']); check('they can have other keys', P.TAKES.read_text() == 'ctrl+alt+f11' and S.WISH[0] == 'ctrl+alt+f11'); S.work('other'); check('and the label says them', until(lambda: sign().up and sign().keys == 'ctrl+alt+f11', 25), sign().keys); S.work('other', False, 0)
