@@ -64,6 +64,7 @@ def by_hand(secs=1.0, bare=True): now = time.monotonic(); return sum(n for t, n 
 BUSY = [None]
 def yours(): return False  # taking over with a shortcut that stands on the screen is there on Windows only so far
 def hand_over(on): pass
+def got_back(): pass
 def polite(secs=2.5):  # somebody is typing: what they type next must not land in the window that is about to come up, so wait for a pause. Moving the mouse does not count
     end = time.monotonic() + secs; was = S.pointer()
     while time.monotonic() < end:
