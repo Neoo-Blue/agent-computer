@@ -442,7 +442,7 @@ def wheel(h, x, y, clicks, side=False, hold=()):  # SIDE: to the left and right.
 # ---- keys
 KEYS = {'return': 13, 'enter': 13, 'tab': 9, 'escape': 27, 'esc': 27, 'space': 32, 'backspace': 8, 'delete': 46, 'del': 46, 'forwarddelete': 46, 'insert': 45, 'home': 36, 'end': 35, 'pageup': 33, 'pagedown': 34, 'left': 37, 'up': 38, 'right': 39, 'down': 40, 'apps': 93, 'menu': 93, 'capslock': 20, 'printscreen': 44, 'plus': 0xBB, 'minus': 0xBD, 'comma': 0xBC, 'period': 0xBE, 'slash': 0xBF, 'semicolon': 0xBA, 'quote': 0xDE, 'leftbracket': 0xDB, 'rightbracket': 0xDD, 'backslash': 0xDC, 'equal': 0xBB, 'grave': 0xC0, 'pause': 19, 'numlock': 144, 'scrolllock': 145, 'volumeup': 0xAF, 'volumedown': 0xAE, 'mute': 0xAD, 'volumemute': 0xAD, 'play': 0xB3, 'playpause': 0xB3, 'nexttrack': 0xB0, 'prevtrack': 0xB1, 'stoptrack': 0xB2, 'browserback': 0xA6, 'browserforward': 0xA7, 'win': 0x5B, 'windows': 0x5B,
         **{f'numpad{i}': 0x60 + i for i in range(10)}, 'numpadmultiply': 0x6A, 'numpadplus': 0x6B, 'numpadminus': 0x6D, 'numpadperiod': 0x6E, 'numpaddivide': 0x6F, **{f'f{i}': 111 + i for i in range(1, 25)}}
-HELD = {'ctrl': 17, 'control': 17, 'shift': 16, 'alt': 18, 'option': 18, 'win': 0x5B, 'super': 0x5B}
+HELD = {'ctrl': 17, 'control': 17, 'cmd': 17, 'command': 17, 'shift': 16, 'alt': 18, 'option': 18, 'win': 0x5B, 'super': 0x5B}  # what a Mac calls cmd is ctrl here
 FAR = {33, 34, 35, 36, 37, 38, 39, 40, 44, 45, 46, 91, 92, 93, *range(0xA6, 0xB8)}  # keys with a second code
 def tongue(): return U.GetKeyboardLayout(pid(U.GetForegroundWindow())[1])
 def key(vk, up, l): return In(1, Either(k=KeyIn(vk, U.MapVirtualKeyExW(vk, 0, l), 2 * up | (vk in FAR), 0, 0)))

@@ -4,6 +4,7 @@ What it sees comes from the eyes (P.E) and the camera, what it does goes through
 Everything in here holds for every program: none is known by name. Where a program tells nothing of itself, its picture has to do."""
 import collections, os, re, time
 from pc_asks import Asks, GIVES, PASTING, PRESSED, SHELL, is_heavy
+from pc_orders import called
 from pc_shell import RUNS
 from pc_view import Views
 from pc_task import FILES, Given, Thing, Window, Wrong, plain
@@ -939,7 +940,7 @@ class World(Asks, Views):
             s.play = dict(eyes=eyes, born=time.perf_counter(), words=dict(blobs=eyes.blobs, moving=eyes.moving, at=eyes.at, hold=hold, free=free, press=press, steer=steer, to=to, click=click, number=number, say=lambda *a: say(' '.join(map(str, a))[:200]), stop=stop))
         return {**s.play['words'], **(dict(still=eyes.still, **s.sights(w, eyes)) if s.taken(w) or s.view_ and s.view_.key[0] == w.id else {}), 'now': time.perf_counter() - s.play['born']}
     @staticmethod
-    def key(k): return {'enter': 'return', 'esc': 'escape', 'del': 'delete'}.get(str(k).lower(), str(k).lower())
+    def key(k): return '+'.join({'enter': 'return', 'esc': 'escape'}.get(q, q) for q in map(called, str(k).lower().split('+'))) if len(str(k)) > 1 else str(k).lower()   # ArrowLeft, LeftShift, Cmd: by whatever name
     def number(s, w, area):
         """A number that stands there. It is read beside the program, twice a second at most: the last one read is the answer."""
         import threading
