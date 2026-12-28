@@ -601,27 +601,41 @@ def file(p):
     except PermissionError: a = line(p, True); return os.path.realpath(a) if a.startswith('/') else shutil.which(a) or a  # a program of the administrator does not show its file, only how it was called
     except OSError: return ''
 def running(p):
-    """Is a command at work in the terminal of this program, in the one that was typed into last? The terminal itself tells: while it works it stands as the shell has left it, takes whole lines and shows them, and nobody reads one. A prompt, an editor and a pager take single keys, a question reads a line, and one for a password shows nothing of it. The answer is how much it has done so far, in seconds of work and megabytes, with all that it has started: what changes nothing about that for long may be waiting for something that never comes."""
+    """Is a command at work in the terminal of this program, in the one that was typed into last? The terminal itself tells: while it works it stands as the shell has left it, takes whole lines and shows them, and nobody reads one. A prompt, an editor and a pager take single keys, a question reads a line, and one for a password shows nothing of it. The answer is how much it has done so far, in seconds of work and megabytes, with all that it has started: what changes nothing about that for long may be waiting for something that never comes.
+    Less than nothing: it is at work or asks for something, and nobody can tell which, for sudo runs it in a second terminal behind this one, and that belongs to the administrator."""
     import termios; every = [(n, s) for n in os.listdir('/proc') if n.isdigit() and (s := stat(n))]; last = None
     def waits(n):
         try:
             with open(f'/proc/{n}/wchan') as f: return f.read()
         except OSError: return ''
+    def lines(to):  # does it take whole lines, and show them? None: it cannot be opened
+        try:
+            f = os.open(to, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)
+            try: how = termios.tcgetattr(f)[3]; return bool(how & termios.ICANON and how & termios.ECHO)
+            finally: os.close(f)
+        except (OSError, termios.error): return None
+    def with_all(its):  # and with what they have started
+        while more := {n for n, s in every if s[2].decode() in its} - its: its |= more
+        return its
     for n, s in every:
         if int(s[2]) != p or s[5] == b'0': continue
         try: to = os.readlink(f'/proc/{n}/fd/0'); at = os.stat(to).st_atime
         except OSError: continue
-        if to.startswith('/dev/') and (last is None or at > last[0]): last = at, to, s[6]
-    if not last: return False
+        if to.startswith('/dev/') and (last is None or at > last[0]): last = at, to, s
+    if not last or (whole := lines(last[1])) is None: return False
+    first = front = {n: s for n, s in every if s[3] == last[2][6]}; tty = last[2][5]
+    for _ in range(4):  # it hands every key on to a terminal of its own, as sudo and apt do: then that one tells
+        if whole is not False: break
+        inner = next((s for n, s in every if s[4].decode() == n and s[5] not in (b'0', tty) and n in with_all({*front})), None)
+        if not inner: return False
+        tty = inner[5]; front = {n: s for n, s in every if s[3] == inner[6]}; whole = lines(f'/dev/pts/{(os.major(int(tty)) - 136) * 256 + os.minor(int(tty))}')
+    if not whole and not front or whole is False or whole and any(waits(n) in ('wait_woken', 'n_tty_read') for n in front): return False
+    if whole is None and len(with_all({*front})) == 1 and all(s[1] == b'S' and s[0] in shells() for s in front.values()): return False  # a shell in which nothing runs waits for the next line
+    done = 1 + sum(work(n) + io(n) / 1e6 for n in with_all({*first})); return done if whole else -done
+def shells():  # what this system calls a shell
     try:
-        f = os.open(last[1], os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)
-        try: how = termios.tcgetattr(f)[3]
-        finally: os.close(f)
-    except (OSError, termios.error): return False
-    its = {n for n, s in every if s[3] == last[2]}
-    if not how & termios.ICANON or not how & termios.ECHO or any(waits(n) in ('wait_woken', 'n_tty_read') for n in its): return False
-    while more := {n for n, s in every if s[2].decode() in its} - its: its |= more
-    return 1 + sum(work(n) + io(n) / 1e6 for n in its)
+        with open('/etc/shells') as f: return {l.strip().rsplit('/', 1)[-1] for l in f if l.startswith('/')} | {'sh'}
+    except OSError: return {'sh', 'bash'}
 def work(p, main=False):  # seconds of work so far, exact to the microsecond where the kernel tells. MAIN: only the thread that has the windows
     try:
         if main: return int(open(f'/proc/{p}/schedstat').read().split()[0]) / 1e9

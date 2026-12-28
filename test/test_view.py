@@ -116,10 +116,10 @@ fairly(seen)
 def followed():
     hall, s = begun([(.5, .45, 110)]); off = []; there = []
     def step(w, at):
-        q = w['people'](); there.append(len(q))
+        q = w['people'](); there.append((at, len(q)))
         if q: w['aim'](q[0].x, q[0].y); off.append(at)
-    play(s, step, 2.5); late = [abs(hall.when(0, t) - hall.yaw(t)) * 300 for t in off[-60:]]; yield told(f'somebody who walks is followed, and stays in the middle ({np.median(late) if late else 999:.0f} points off, 44 wide)', len(late) == 60 and np.median(late) < 14 and max(late) < 40, late[-5:])
-    yield told('and is not taken for the own hands, although he keeps his place in the picture', sum(1 for n in there[-80:] if n) > 75, sum(1 for n in there[-80:] if n))
+    play(s, step, 2.5); end = there[-1][0]; late = [abs(hall.when(0, t) - hall.yaw(t)) * 300 for t in off if t > end - 1]; yield told(f'somebody who walks is followed, and stays in the middle ({np.median(late) if late else 999:.0f} points off, 44 wide)', len(late) > 15 and np.median(late) < 14 and max(late) < 40, (len(late), late[-5:]))   # in the last second. A slow computer has fewer pictures in it, and so many of them would reach back to where he has only just been seen
+    then = [n for t, n in there if t > end - 1.3]; yield told('and is not taken for the own hands, although he keeps his place in the picture', sum(1 for n in then if n) > .93 * len(then), (sum(1 for n in then if n), len(then)))
 fairly(followed)
 
 # the same by a clock of its own, whatever this computer does meanwhile: somebody walks past, and one look of the net takes so long
@@ -219,11 +219,11 @@ fairly(walking)
 
 # whoever stays at his place in the picture while the view turns is oneself: the own hands
 def hands():
-    hall, s = begun([(.1, 0, 120)], (520, 260, 60, 90)); mine = []; his = []; last = [0]
+    hall, s = begun([(.1, 0, 120)], (520, 260, 60, 90)); mine = []; his = []; when = []; last = [0]
     def step(w, at):
-        q = w['people'](); mine.append(len([p for p in q if abs(p.x - 550) < 12 and abs(p.y - 305) < 12])); his.append(len(q) - mine[-1])
+        q = w['people'](); mine.append(len([p for p in q if abs(p.x - 550) < 12 and abs(p.y - 305) < 12])); his.append(len(q) - mine[-1]); when.append(at)
         if int(at * 2.5) != last[0]: last[0] = int(at * 2.5); w['turn'](25 if last[0] % 2 else -25)
-    play(s, step, 3); yield told('the own hands are nobody, once the view has turned', sum(mine[-90:]) == 0, sum(mine[-90:])); yield told('and he who stands there still is somebody', sum(1 for n in his[-90:] if n) > 60, his[-20:])
+    play(s, step, 3); i = next(i for i, t in enumerate(when) if t > when[-1] - 1.5); yield told('the own hands are nobody, once the view has turned', sum(mine[i:]) == 0, sum(mine[i:])); yield told('and he who stands there still is somebody', sum(1 for n in his[i:] if n) > .66 * len(his[i:]), his[-20:])
     hall, s = begun([], (520, 260, 60, 90)); got = []; play(s, lambda w, at: got.append(len(w['people']())), .8); yield told('as long as it has not turned nobody can know that, and they are told', got[-1] == 1, got[-5:])
 fairly(hands)
 class Lies(Net):

@@ -47,6 +47,7 @@ class World(Asks, Views):
     echo = 0           # when a window was read last
     rested = True      # had it nothing to do before that?
     cut = False        # was there no time to tell all that is in it?
+    fluent = os.name != 'nt'   # does it take a program no longer to tell all that is in a window than to find one name in it?
     eyed = {}          # window -> how many seconds it has taken to read its picture. The same for all jobs
     showing = {}       # window -> (its title, the file that it shows, when that was looked up)
     lines = {}         # the picture of a list that does not say what it shows -> what stands in it, None as long as that is being read. For all jobs as well
@@ -188,6 +189,13 @@ class World(Asks, Views):
         if s.tip and s.tip[2] and max(abs(p - q) for p, q in zip(s.tip, s.H.S.pointer())) < 4: out.append(Thing('text', s.tip[2][:200], box=(*s.tip[:2], 1, 1)))   # the pointer still lies there
         if words: out += s.written(w, out, words if isinstance(words, str) and w.kind != 'dialog' else None)
         return out
+    def says(s, w):
+        """All that a window tells at this moment, asked in passing while something is waited for (FLUENT). It is no reading after which the work of its program counts for nothing (nap), else nobody would ever know whether it is at work. None: that took long a moment ago."""
+        t0 = time.perf_counter(); at, took = s.sought.get((w.id, ''), (0, 0))
+        if t0 - at < 4 * took > .4: return None
+        echo, rested = s.echo, s.rested
+        try: return s.things(w, secs=.6)
+        finally: s.echo, s.rested = echo, rested; now = time.perf_counter(); s.sought[w.id, ''] = now, now - t0
     def quick(s, w, name):
         """The things of exactly this name that can be seen now. The program looks itself, in hundredths of a second, and need not tell its whole window. None: it has to be read."""
         r = s.raw.get(w.id) if w else None
