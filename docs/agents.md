@@ -22,7 +22,7 @@ The installer looks which agents are here and puts the guide where each of them 
 | OpenClaw | `~/.openclaw/skills`, and it reads `~/.agents/skills` as well |
 | Gemini CLI, Grok Build (once Cursor), GitHub Copilot, Devin (once Windsurf), OpenCode, Goose, Amp, Factory Droid, Cline, Kilo Code, Augment, Junie, Qwen Code, Kimi Code, Mistral Vibe, Crush, Zed, Warp, Pi, OpenHands | `~/.agents/skills` |
 
-**There are two pages.** Claude Code gets [the short one](../skill/SKILL.md) on Windows and Linux: hand the whole job over with one command, [`pc task`](task.md), which thinks with this same Claude Code. All others get [the long one](../skill/steps.md), with which an agent gives every step itself; so does Claude Code on a Mac, where `pc task` has not been tried yet. `pc guide` prints the long one at any time.
+**It is the same page for all of them:** [a short one](../skill/SKILL.md) that says to hand the whole job over with the very first command, [`pc task`](task.md), and how to go on when that takes long (`pc go`). `pc task` thinks with the Claude Code of this computer, whichever agent has given the job, so it counts towards the plan of that one. Where no Claude Code is installed, and on a Mac, where `pc task` has not been tried yet, they get [the long one](../skill/steps.md) instead, with which an agent gives every step itself. `pc guide` prints the long one at any time.
 
 `~` is your user folder. For an agent that reads no guides, give it the file: "Read `~/.agents/skills/use-this-computer/SKILL.md` and then ...".
 
@@ -30,7 +30,7 @@ The installer looks which agents are here and puts the guide where each of them 
 
 ## What an agent may do is up to you
 
-Many agents ask you before they run a command, and offer to allow it from then on. Goose, OpenCode, OpenClaw, Amp and Pi do not ask unless you set them to, and Hermes asks only before commands that it finds dangerous. With `pc` allowed, what asks you is [`pc` itself](../README.md#safety).
+Many agents ask you before they run a command, and offer to allow it from then on: those windows come from the agent, not from `pc`. Goose, OpenCode, OpenClaw, Amp and Pi do not ask unless you set them to, and Hermes asks only before commands that it finds dangerous. `pc` itself does [what you have ordered](../README.md#safety) without another question.
 
 Some keep their commands in a sandbox. That is a good thing, and it also keeps them from your windows: `pc` then finds no window, or is not found at all. Whether `pc` may run outside of it is for you to decide, not for the agent. The guide tells agents to ask you, and never to change such a setting themselves.
 
@@ -39,7 +39,7 @@ Some keep their commands in a sandbox. That is a good thing, and it also keeps t
 | Agent | What stands between `pc` and your windows | What you can set, if you want to |
 |---|---|---|
 | **Codex** and the ChatGPT app | Its sandbox is on | A file `~/.codex/rules/pc.rules` with the line `prefix_rule(pattern = [["pc", "pc.exe"]], decision = "allow")`, then start it again. Plain lines that begin with `pc`, such as `pc do steps.txt`, then run outside the sandbox without a question; a line with `<<`, `>` or a variable does not count as plain. **This in effect lifts the sandbox:** through `pc` an agent can run any program and any code, with your rights. Without this line it can ask you each time |
-| **Antigravity** on Windows | Every command runs on a hidden desktop of its own, also without its sandbox | Nothing in its settings changes that today. Either add [the tool server](#without-a-shell-the-tool-server), or type `pc see` once in a terminal of your own: the `pc` that stays awake there answers its calls too, until half an hour after the last one. For this second way the agent also has to ask to run `pc` outside its sandbox, which is on unless you chose *Turbo* |
+| **Antigravity** on Windows | Every command runs on a hidden desktop of its own, also without its sandbox | Type `pc hidden on` once, in a terminal of your own. From then on a call of `pc` from such a desktop is answered by a `pc` on yours. **This lifts that separation for `pc`:** through it the agent can use every window of yours. `pc hidden off` ends it. The agent also has to ask to run `pc` outside its sandbox, which is on unless you chose *Turbo*. Or add [the tool server](#without-a-shell-the-tool-server) |
 | **Antigravity** on Mac and Linux | A sandbox, unless you chose *Turbo* | `command(pc)` under *Permissions*, and the agent has to ask to run it outside the sandbox |
 | **Zed** | Its sandbox is on | It can ask you to run a command, or a whole thread, without the sandbox |
 | **TRAE** | Its sandbox is on in both usual modes | `"pc"` and `"pc *"`, each with `{"approval": "allow", "execEnv": "host"}`, under `customProfiles.defaultCustomProfile.approval.commandRules` in `~/.trae/permission/global.json` |

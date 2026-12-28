@@ -105,7 +105,7 @@ Somebody installs `pc`, says one sentence, and waits. Until 27 December 2026 Cla
 - **The agent** was Claude Code with Claude Opus 5.6, as it comes, with 153 guides and 234 tools for other things beside this one. `pc` was asleep, and it knew nothing of any program.
 - **The computer** was not the laptop but a desktop with an Intel Core i7 of 24 threads, 64 GB of memory and Windows 11.
 - **What is left is the model:** it takes two answers, one to read the page and one to give the command. `pc` itself needs about one second when it is asleep, and less than half a second when it is awake.
-- **Only Claude Code on Windows was measured.** On Linux it gets the same page. All other agents, and Claude Code on a Mac, get [the long one](../skill/steps.md) as before.
+- **Only Claude Code on Windows was measured.** Since 0.4.1 every other agent gets the same page, on Windows and on Linux, where a Claude Code is installed for it to think with.
 
 ## Does a smaller model make it quicker?
 
@@ -451,8 +451,8 @@ How far Windows 10, ARM, Mac and Linux are stands [on the front page](../README.
 - **Other agents than Claude Code** get the report and the path of a picture, not the picture itself, unless they use `pc mcp`.
 - **`pc admin on`** has never been tried on a computer that somebody uses every day.
 - **Files without a signature:** `pc.exe` and some of the tools it brings are not signed, so Windows or a virus scanner may warn about them. Smart App Control may block them. Nobody has tried that.
-- **The words that ask you first** are known in ten languages. A button in another language, or with other words, is not recognised. What else they do not cover stands under [Safety](../README.md#safety).
-- **A folder or file called like such a word,** "Post" for example, makes `pc` ask before something is dropped on it, as if it were a button that posts.
+- **The words by which it knows** what pays, sends or deletes are those of ten languages. A button in another language, or with other words, is not recognised. What else they do not cover stands under [Safety](../README.md#safety).
+- **A folder or file called like such a word,** "Post" for example, counts as if it were a button that posts when something is dropped on it.
 - **Pictures with Chinese, Japanese or Korean words** are read with Windows' own reader for that language, if it is installed. Whole lines come out well, single buttons with only two characters are sometimes missed.
 - **In Firefox** a field called "Month" beside a date field is not found, because a part of the date field is called Month too.
 - **Printing** was examined with Paint only.

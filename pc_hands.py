@@ -83,9 +83,10 @@ def switch():
 def yours(): return K.WaitForSingleObject(switch(), 0) == 0  # has the person taken over?
 def hand_over(on):  # ON: the computer is the person's, and whatever is held down here goes up. Else they give it back
     (K.SetEvent if on else K.ResetEvent)(switch())
-    if not on: DEAF[0] = time.monotonic() + .7; BY_HAND.clear(); return
+    if not on: got_back(); return
     try: let_go()
     except Fail: pass  # it goes up as soon as Windows takes keys again
+def got_back(): DEAF[0] = time.monotonic() + .7; BY_HAND.clear()  # the keys of that shortcut are no new touch. Every pc that has waited forgets them for itself: only one of them has the label, and the others hear nothing but the keys
 def shortcut(c):  # as Windows wants to have it: which of alt, ctrl, shift and win, and the key. None: there is no such key
     q = combo(c, tongue()); return q and (sum({18: 1, 17: 2, 16: 4, 91: 8}[m] for m in set(q[0])) | 0x4000, q[1])
 def not_theirs(c):

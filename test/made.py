@@ -152,7 +152,8 @@ class Computer:
     def drag(s, spots): s.did.append(('drag', *[x.box[:2] for x in spots])); s.pass_(.2)
     alone = False
     def unasked(s): return s.alone   # the person wants to be asked nothing
-    def ask(s, question, choices=()): s.asked.append(question); s.choices = choices; s.pass_(3); return s.answers.get(question)
+    late_answer = 3
+    def ask(s, question, choices=()): s.asked.append(question); s.choices = choices; s.pass_(s.late_answer); return s.answers.get(question)
     def let_go(s, end=True): pass
 
 class Writer:

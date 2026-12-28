@@ -1,7 +1,9 @@
-"""What the person is asked, by the rules of pc (read out of pc.py, nothing else of it is run) and those of pc_asks. A made-up pc: nothing is opened, nothing is pressed. The person says No, so whatever is done went through without a yes."""
-import ast, os, pathlib, re, sys, time, types; sys.stdout.reconfigure(encoding='utf-8')
+"""What is held back before it is done, by the rules of pc (read out of pc.py, nothing else of it is run) and those of pc_asks. A made-up pc: nothing is opened, nothing is pressed.
+Every case runs twice, at the same time: as it is, where no window ever asks and the model is told what the job does not say (test_asks.py told), and as it is after pc ask on, where a window asks the person. There they say No, so whatever is done went through without a yes."""
+import ast, os, pathlib, re, subprocess, sys, time, types; sys.stdout.reconfigure(encoding='utf-8')
 HERE = pathlib.Path(__file__).resolve().parent.parent; sys.path[:0] = [str(HERE)]; import numpy as np, pc_lanes as L, pc_orders as O, pc_react as R, pc_task as T, pc_world as W
-SRC = (HERE / 'pc.py').read_text('utf-8'); RULES = {'RISKY', 'PLAIN', 'risk', 'permit', 'beside', 'unit', 'clean', 'ALIKE', 'ONCE', 'SENT', 'ASKED', 'THROWN', 'BROWSERS', 'HOST', 'WIN', 'HIDDEN', 'hides', 'DESKS', 'LEAVES', 'short', 'takes_place', 'LAST_KEY', 'ENDING', 'called_for', 'CALLED', 'SHELLS', 'RUN_LINE', 'command_of', 'BOUND', 'is_file_of_program', 'MAC'}
+TOLD = sys.argv[1:] == ['told']; SAID = None if TOLD else __import__('tempfile').TemporaryFile('w+', encoding='utf-8', errors='replace'); twin = None if TOLD else subprocess.Popen([sys.executable, '-X', 'utf8', __file__, 'told'], stdout=SAID, stderr=subprocess.STDOUT); WINDOW = types.SimpleNamespace(exists=lambda: not TOLD)
+SRC = (HERE / 'pc.py').read_text('utf-8'); RULES = {'RISKY', 'PLAIN', 'risk', 'permit', 'beside', 'unit', 'clean', 'ALIKE', 'ONCE', 'SENT', 'ASKED', 'THROWN', 'BROWSERS', 'HOST', 'WIN', 'HIDDEN', 'hides', 'DESKS', 'LEAVES', 'short', 'takes_place', 'LAST_KEY', 'ENDING', 'called_for', 'CALLED', 'SHELLS', 'RUN_LINE', 'command_of', 'BOUND', 'is_file_of_program', 'MAC', 'asking', 'BY_OTHERS'}
 named = lambda n: {n.name} if isinstance(n, ast.FunctionDef) else {x.id for t in getattr(n, 'targets', ()) for x in ast.walk(t) if isinstance(x, ast.Name)}; code = compile(ast.Module([n for n in ast.parse(SRC).body if isinstance(n, (ast.FunctionDef, ast.Assign)) and named(n) & RULES], []), 'pc.py', 'exec')
 class Fail(Exception):
     def __init__(s, text, code='', sent=False): super().__init__(text); s.code, s.sent = code, sent
@@ -19,7 +21,7 @@ def pc(controls, painted=(), title='Window', app='some.exe', owner=0):   # CONTR
         if k == 'tab' and i is not None: nodes[i]['states'].remove('focused'); nodes[(i + 1) % len(nodes)]['states'].append('focused')
     under = lambda x, y, **k: min((n for n in nodes if 0 <= x - n['bounds']['x'] < n['bounds']['width'] and 0 <= y - n['bounds']['y'] < n['bounds']['height']), key=lambda n: n['bounds']['width'], default=None)
     E = types.SimpleNamespace(Eyes=Fail, tree=lambda h, secs=None: [dict(n) for n in nodes], PRESSED=[''], popups=lambda q: [], hints=lambda q: [], clear=lambda *a: True, focused=lambda s=1: next(({**n, 'pid': 9} for n in nodes if has(n)), None), text_of=none, beginning=none, at=under, find=lambda h, name, **k: [dict(n) for n in nodes if (n['name'] or '').lower() == name.lower()], kind=lambda h, **k: [dict(n) for n in nodes if n['role'] == 'button'], act=none); no = types.SimpleNamespace(exists=lambda: False)
-    g = dict(re=re, os=os, sys=sys, time=time, L=L, NAT=True, H=H, Fail=Fail, YOLO=no, ALLOW=0, load=lambda f, d: d, store=none, map_of=lambda app: {}, LOOK=[None, 0, None], look=lambda w=None: Pic(painted), words=lambda im, *a: [dict(name=t, at=(x - im.l, y - im.o), box=(x - im.l - 30, y - im.o - 8, x - im.l + 30, y - im.o + 8)) for t, x, y in im.t], short=lambda w: w['app_name'][:-4], key_of=lambda w: 'x', wanted=none)
+    g = dict(re=re, os=os, sys=sys, time=time, L=L, NAT=True, H=H, Fail=Fail, YOLO=no, WINDOWS=WINDOW, ALLOW=0, shlex=__import__('shlex'), load=lambda f, d: d, store=none, map_of=lambda app: {}, LOOK=[None, 0, None], look=lambda w=None: Pic(painted), words=lambda im, *a: [dict(name=t, at=(x - im.l, y - im.o), box=(x - im.l - 30, y - im.o - 8, x - im.l + 30, y - im.o + 8)) for t, x, y in im.t], short=lambda w: w['app_name'][:-4], key_of=lambda w: 'x', wanted=none)
     exec(code, g); vars(p).update(g); ask = lambda q, *yes: (p.asked.append(' '.join(q.split())), 'No')[1]; p.ask = g['ask'] = ask; p.NAT = True; p.E, p.H, p.GOING, p.CLAIMED, p.OF, p.LEFT, p.PORT = E, H, [], {}, {}, {}, 0
     vars(p).update(CONFIRMED=[], windows=lambda: [w], tree=lambda w: [dict(n) for n in nodes], reads=lambda w, t=None: g['words'](Pic(painted)), again_read=lambda w, t=None: [], labelled=lambda t, q: t, blocks=lambda w: False, main_of=lambda w: w, popups=lambda *a: 0, nap=lambda s: time.sleep(.001), told_by=lambda *a: True, latin_off=none, smaller=none, own_press=do('press'), fill_=do('fill'), chosen=do('pick'), opened=do('open'), start_apps=lambda: [], a_terminal=lambda w: app == 'terminal.exe', PLAYING=[False], OPENED={}, by_sight=do('press'), piece=lambda l, t, b, h: Pic(painted).crop((l, t, l + b, t + h))); return p
 class Mind:
@@ -31,11 +33,13 @@ class Mind:
     def cut(s): s.out = []
 W.World.shot = W.World.glimpse = lambda s, w, level=1: np.full((80, 80, 3), len(s.P.did) * 60 % 250, np.uint8); W.World.picture = lambda s, w: b'x'; W.World.film = lambda s, w: [b'x']; W.World.frame = lambda s, w, after: (np.zeros((350, 500, 3), np.uint8), time.perf_counter())
 def went(p, order, job='a job'): m = Mind(order.split('\n')); T.Task(job, W.World(p, job), m, say=lambda *a: None, limit=5).run(); return [d for d in p.did if d != ('key', 'tab')], p.asked, m
-bad = []
-def check(what, ok, more=''): (ok or bad.append(what)); print('ok   ' if ok else 'WRONG', what, '' if ok else str(more)[:300])
-def asks(what, p, order, **k): did, asked, m = went(p, order, **k); check('asks: ' + what, asked and not [d for d in did if d[0] != 'signs'], (did, asked))
-def ends(what, p, program): did, asked, m = went(p, f'react\n{program}\nend'); check('no work for a program: ' + what, not did and 'no work for a program' in m.heard[1] or 'not held together' in m.heard[1], (did, m.heard[1][:150]))
-def quiet(what, p, order, **k): did, asked, m = went(p, order, **k); check('does not ask: ' + what, did and not asked, (did, asked))
+bad = []; HELD = re.compile(r'(was|were) not (pressed|given|started|typed|done)\b.*\b(the job|your job)\b', re.S)   # what the model is told instead of the window
+def check(what, ok, more='', both=False):   # BOTH: it holds without the window as well. All others are about the window
+    if TOLD and not both: return
+    ok or bad.append(what); print('ok   ' if ok else 'WRONG', what, '' if ok else str(more)[:300])
+def asks(what, p, order, **k): did, asked, m = went(p, order, **k); did = [d for d in did if d[0] != 'signs']; check(('told, not done: ' if TOLD else 'asks: ') + what, not did and (not asked and HELD.search(m.heard[1] if len(m.heard) > 1 else '') if TOLD else asked), (did, asked, m.heard[1:]), True)
+def ends(what, p, program): did, asked, m = went(p, f'react\n{program}\nend'); check('no work for a program: ' + what, not did and 'no work for a program' in m.heard[1] or 'not held together' in m.heard[1], (did, m.heard[1][:150]), True)
+def quiet(what, p, order, **k): did, asked, m = went(p, order, **k); check(('done at once: ' if TOLD else 'does not ask: ') + what, did and not asked and not any(HELD.search(h) for h in m.heard), (did, asked, m.heard[1:]), True)
 MAIL = lambda at='Letter': pc([('textfield', 'Search', 100, 20, 300, 28), ('button', 'Delete', 440, 20, 60, 28), ('textfield', 'Letter', 100, 100, 800, 480), ('button', 'Attach', 100, 600, 60, 28), ('button', 'Send', 200, 600, 80, 28)] if at is None else [(r, n, x, y, b, h, *(['focused'] if n == at else [])) for r, n, x, y, b, h in (('textfield', 'Search', 100, 20, 300, 28), ('button', 'Delete', 440, 20, 60, 28), ('textfield', 'Letter', 100, 100, 800, 480), ('button', 'Attach', 100, 600, 60, 28), ('button', 'Send', 200, 600, 80, 28))], title='Inbox')
 PAY = lambda: pc([], [('Pay now', 440, 310)])
 # what is pressed, however it is named
@@ -268,5 +272,44 @@ for free in (False, True):
         p = make(); p.YOLO.exists = lambda: free; m = Later(p, ['look', order, 'key ctrl+s => change', 'done "x"']); T.Task('a job', W.World(p, 'a job'), m, say=lambda *a: None, limit=5).run()
         done = [d for d in m.then[1] if d != ('key', 'tab')]; check(f'behind a look, {"nobody is asked" if free else "the person is asked"}: {what} {"waits until it was seen" if stops else "goes on"}', (not done and not p.asked and (f'ON HOLD: {order}' in m.heard[1] or order.startswith('type') and 'the command was not given: it cannot be taken back' in m.heard[1]) if stops else done) and 'ON THE WAY you wanted to see' in m.heard[1], str((m.then[1], p.asked, m.heard[1:2])))
 os.remove(setup)
+
+# As it is: no window, whatever is done. What the job orders in its own words is done at once. What it does not say the model is told first, and when it orders the same once more it is done. What it says is not to be done is not done
+class Firm(Mind):   # it writes the next of its lines each time it is told something
+    def say(s, text, pic=None): s.heard.append(text); s.out = [('line', l) for l in [*s.lines, 'stop "x"'][min(len(s.heard) - 1, len(s.lines))].split('\n')] + [('end', '')]
+def told(what, p, job, lines, times, held=(), over=''):
+    """TIMES: so often something is done. HELD: which answers (from 1 on) say that it was not. OVER: what is told in the last one of these."""
+    p.WINDOWS = p.permit.__globals__['WINDOWS'] = types.SimpleNamespace(exists=lambda: False); m = Firm(lines); T.Task(job, W.World(p, job), m, say=lambda *a: None, limit=5).run(); did = [d for d in p.did if d[0] != 'signs']; no = [i for i, h in enumerate(m.heard) if HELD.search(h)]
+    check(what, len(did) == times and not p.asked and no == list(held) and (not over or over in m.heard[no[-1]]), (did, p.asked, no, m.heard[1:]), True)
+SEND, SAY, PRESS = 'click "Send" => change', 'the job does not say', 'once more'
+if TOLD:
+    for job in ('Reply to Anna that I am coming', 'write a mail to Anna: the lamp is ready', 'Post the text on my page', 'Schick Anna eine Nachricht', '给安娜发一封邮件，说灯修好了', '回复张三：明天见', 'アンナにメールを送って', "Envoie un message à Anna", 'Отправь письмо Анне', "don't forget to send Anna the list", '别忘了发给安娜'): told(f'ordered, so it is done at once: {job}', MAIL(), job, [SEND], 1)
+    told('not said in the job: told once, done when it is ordered again, and from then on in this program', MAIL(), 'What is new there?', [SEND, SEND, 'click "Attach" => change', SEND], 3, (1,), PRESS); told('another thing of that kind before the first was ordered again is told as well', MAIL(), 'a job', [SEND, 'click "Delete" => change', SEND], 1, (1, 2), SAY)
+    for job in ('Write a mail to Anna, but do not send it', "Answer Anna's mail. Don't send the answer", 'Schreib Anna eine Mail, aber nicht senden', '给安娜写一封邮件，先不要发送', '写好回复，别发', 'Écris un mail à Anna sans envoyer le mail'): told(f'said not to: never done, however often: {job}', MAIL(), job, [SEND, SEND, SEND], 0, (1, 2), 'the job says')
+    told('a draft is not ordered to be sent', MAIL(), 'Write a mail to Anna and leave it as a draft', [SEND], 0, (1,), SAY); told('to delete is another thing than to send', MAIL(), 'Send the letter', ['click "Delete" => change'], 0, (1,), SAY); told('a deletion that is ordered', MAIL(), 'Delete the oldest mail', ['click "Delete" => change'], 1)
+    told('paid when the job says buy', PAY(), 'Buy two tickets for Friday', ['click "Pay now" => change'], 1); told('and by its place', PAY(), '买两张星期五的票', ['click 440,310 => change'], 1); told('not when it only looks for a price', PAY(), 'What do two tickets for Friday cost?', ['click "Pay now" => change'], 0, (1,), SAY)
+    told('return beside Send, ordered', pc([('textfield', 'Message', 100, 600, 600, 36, 'focused'), ('button', 'Send', 720, 600, 60, 36)]), 'Tell Anna hello in the chat', ['type "hello" enter'], 1); told('the delete key, ordered again', pc([('option', 'thesis.docx', 100, 100, 90, 60, 'selected', 'focused')]), 'make room', ['key delete => change', 'key delete => change'], 1, (1,), PRESS)
+    told('a right that the job gives', BOX('Allow'), 'Start the call and allow the camera', ['click "Allow" => change'], 1); told('and one that it says nothing of', BOX('Allow'), 'What is the weather like?', ['click "Allow" => change', 'click "Allow" => change'], 1, (1,), PRESS)
+    gave = lambda p, job, *lines: (told(f'a command: {job}, {lines[0]}', p, job, list(lines), *((1,) if len(lines) == 1 else (1, (1,), PRESS))))
+    gave(TERM(), 'delete the folder x', 'type "rm -rf x" enter'); gave(TERM(), 'run npm i tool in the terminal', 'type "npm i tool" enter'); gave(TERM(), 'make some room on the disk', 'type "rm -rf x" enter', 'key enter => change')
+    import tempfile; room = tempfile.mkdtemp(prefix='pc-told-')
+    def setup_(name): f = os.path.join(room, name); open(f, 'w').close(); return f
+    for name, job in (('vlc-3.0.21-win64.exe', 'Download and install VLC'), ('VLCSetup.exe', 'get me VLC'), ('driver_2231.exe', 'install the printer driver from my downloads'), ('driver_2231.exe', '安装打印机驱动')): told(f'a program that the job means: {name}, {job}', pc([]), job, [f'open "{setup_(name)}" => change'], 1)
+    for name, job in (('FreeSetup.exe', 'Find a free picture of a cat'), ('update_win64.exe', 'What is new on tools.example?')): told(f'a program that it does not: {name}, never started', pc([]), job, [f'open "{setup_(name)}" => change'] * 2, 0, (1, 2), 'does not name')
+    __import__('shutil').rmtree(room)
+    p = sign_in('elsewhere.test'); told('a password on a website that the job does not name: never typed', p, 'Sign in on tools.example as anna with blue-7', ['fill "Password" = "blue-7"'] * 2, 0, (1, 2), 'elsewhere.test')
+    # a small program may do what the job orders, or what has been ordered in that window before: a game in which towers are bought
+    SHOP = lambda: pc([('button', 'Buy tower', 200, 600, 80, 28)], title='Game'); buys = 'react\nclick(240, 614)\nend'
+    def plays(what, job, lines, goes): p = SHOP(); p.WINDOWS = p.permit.__globals__['WINDOWS'] = types.SimpleNamespace(exists=lambda: False); m = Firm(lines); T.Task(job, W.World(p, job), m, say=lambda *a: None, limit=3).run(); check(what, (len([d for d in p.did if d[0] == 'press']) > goes) and not p.asked, (p.did[:5], m.heard[1:]), True)
+    # what the job leaves open the model asks whoever has given it. What they answer counts like the job itself, and the newest word before all others
+    def answered(what, p, job, question, answer, order, times, held=(), over=''):
+        put = []; p.put_to = lambda q: (put.append(q), answer)[1]; was, L.me().job = L.me().job, types.SimpleNamespace(whole=True, asks=None)
+        try: told(what, p, job, [f'ask "{question}"', order, order], times, held, over); check('and that was asked without a window: ' + question, len(put) == 1 and not p.asked, (put, p.asked), True)
+        finally: L.me().job = was
+    answered('a yes to the question whether it is sent', MAIL(), 'Write to nobody yet, only a draft', 'The draft is ready. Shall I send it to Anna?', 'yes', SEND, 2); answered('a no takes back what the job has ordered', MAIL(), 'Send the letter to Anna', 'There are two Annas. Send it to both?', 'No.', SEND, 0, (2, 3), 'the job says')
+    answered('which of several, answered in words of its own', MAIL(), 'make room in the mailbox', 'Which mails shall I delete?', 'the ones from last year', 'click "Delete" => change', 2); answered('no, but something else: that is no refusal', MAIL(), 'Delete the oldest mail', 'Shall I delete both?', 'no, only the second one', 'click "Delete" => change', 2)
+    answered('and another thing than was asked for is told as before', MAIL(), 'tidy up', 'Which folder?', 'Holidays', SEND, 1, (2,), PRESS); answered('在中文里也一样', MAIL(), '看看邮件', '要把草稿发给安娜吗？', '好的', SEND, 2); answered('不要', MAIL(), '把信发给安娜', '有两个安娜，都发送吗？', '不要', SEND, 0, (2, 3), 'the job says')
+    plays('a small program buys what the job orders', 'Play the game and buy towers', [buys], 0); plays('and what was ordered there before', 'Play the game', ['click "Buy tower" => change', 'click "Buy tower" => change', buys], 1)
+else:
+    twin.wait(600); SAID.seek(0); print('\nThe same without a window:\n' + SAID.read()); twin.returncode and bad.append('without a window')
 
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(bool(bad))

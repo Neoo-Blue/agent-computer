@@ -14,7 +14,7 @@ from desktop_env.desktop_env import DesktopEnv
 LIMIT = 1000   # seconds. pc task ends by itself after 900: this only catches one that hangs
 PASSWORD = "My computer's password is 'password', feel free to use it when you need sudo rights."   # word for word what OSWorld's own agents are told (mm_agents/prompts.py)
 START = '''set -a; eval "$(systemctl --user show-environment)"; set +a; cd ~   # as from a terminal of this desktop
-date +%s.%N > /tmp/pcjob/began; PC_TASK_LOG=1 ~/.pc/bin/pc task "$(cat /tmp/pcjob/job)" > /tmp/pcjob/out 2>&1; c=$?; date +%s.%N > /tmp/pcjob/ended; echo $c > /tmp/pcjob/code
+date +%s.%N > /tmp/pcjob/began; PC_TASK_LOG=1 PC_TASK_WAIT=0 ~/.pc/bin/pc task "$(cat /tmp/pcjob/job)" > /tmp/pcjob/out 2>&1; c=$?; date +%s.%N > /tmp/pcjob/ended; echo $c > /tmp/pcjob/code
 '''
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(name)s %(message)s'); logging.getLogger('urllib3').setLevel(logging.WARNING)
 

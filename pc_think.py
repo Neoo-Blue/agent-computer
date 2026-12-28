@@ -19,6 +19,10 @@ def program():
     p = os.environ.get('PC_CLAUDE') or shutil.which('claude') or next((q for q in (os.path.expanduser('~/.local/bin/claude' + ('.exe' if sys.platform == 'win32' else '')), os.environ.get('CLAUDE_CODE_EXECPATH')) if q and os.path.exists(q)), None)   # the last one: where the Claude Code lies that has called us. The one in its app stands on no path
     if not p: raise OSError('Claude Code is not installed, or not to be found')
     return p
+def ready():
+    """Is there somebody to think with, so that whole jobs can be given away here? On a Mac that has not been tried yet."""
+    try: return sys.platform != 'darwin' and bool(program())
+    except OSError: return False
 def surroundings():
     """What the child gets to know: nothing of a Claude Code that may have called us, and no key that is billed by use."""
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith(('CLAUDE', 'ANTHROPIC')) or k.upper() == 'CLAUDE_CONFIG_DIR'}

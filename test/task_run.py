@@ -14,7 +14,7 @@ if '--forget' in sys.argv: [shutil.rmtree(HOME / d, True) for d in ('ways', 'tas
 if not a: sys.exit()
 if '--old' in sys.argv: cmd = ['claude', '-p', a[0], '--model', 'opus', '--effort', 'low', '--allowedTools', 'Bash(pc *)', 'Skill', '--permission-prompts', 'none', '--no-session-persistence']; env = {k: v for k, v in os.environ.items() if not k.startswith(('CLAUDE', 'ANTHROPIC'))}
 else:
-    code = HOME / 'code'; code.mkdir(parents=True, exist_ok=True); new = {p.name: p.read_bytes() for p in HERE.glob('pc*.py')}; env = {**os.environ, 'PC_HOME': str(HOME)}; cmd = [PY, str(code / 'pc_go.py'), 'task', a[0]]
+    code = HOME / 'code'; code.mkdir(parents=True, exist_ok=True); new = {p.name: p.read_bytes() for p in HERE.glob('pc*.py')}; env = {**os.environ, 'PC_HOME': str(HOME), 'PC_TASK_WAIT': '0'}; cmd = [PY, str(code / 'pc_go.py'), 'task', a[0]]
     if any(not (code / n).exists() or (code / n).read_bytes() != b for n, b in new.items()): subprocess.run([*cmd[:2], 'sleep'], capture_output=True, env=env) if (code / 'pc_go.py').exists() else None; [(code / n).write_bytes(b) for n, b in new.items()]
     subprocess.run([*cmd[:2], 'see'], capture_output=True, env=env, timeout=60); time.sleep(2)   # it is awake in the background, as the installed one is
 w = Watch(); t = time.perf_counter(); p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, encoding='utf-8', errors='replace', env=env); said = []

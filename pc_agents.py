@@ -32,10 +32,10 @@ def ours(f):  # is this the guide of pc, and not something that somebody else ha
     except (OSError, UnicodeDecodeError): return False
     return '# Using this computer' in t and '`pc`' in t
 def plain(t): import re; return re.sub(r'(\n## Done on this computer before\n).*', r'\1', t.replace('\r\n', '\n'), flags=re.S)  # without what is told there about the jobs of this computer
-def put(guide, short=None):  # the guide into every place where it is missing or older. SHORT: the page for Claude Code, one command that does the whole job. Only for that one: pc task thinks with it, and on the plan of its person. -> the folders where something was changed
-    pages = [guide and pathlib.Path(p).read_text('utf-8') for p in (guide, short or guide)]; done = []; its = at('CLAUDE_CONFIG_DIR|~/.claude/skills')
+def put(guide):  # the guide into every place where it is missing or older, the same page for all of them. -> the folders where something was changed
+    new = pathlib.Path(guide).read_text('utf-8'); done = []
     for d in places():
-        f = d / NAME / 'SKILL.md'; new = pages[d == its]
+        f = d / NAME / 'SKILL.md'
         try:
             if not f.exists() or plain(f.read_text('utf-8')) != plain(new): f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(new.encode('utf-8')); done.append(d)
             gone(d / OLD)
@@ -52,5 +52,6 @@ def off(): return [d for d in dict.fromkeys(places() + [at(own) for _, _, own in
 def said(quick=False):  # for pc agents, and the last words of the installer. QUICK: pc task finds Claude Code to think with
     rows = found(); short = lambda p: str(p).replace(str(pathlib.Path.home()), '~').replace('\\', '/'); lies = lambda p: ours(p / NAME / 'SKILL.md')
     out = [f'{len(rows)} agents on this computer that pc knows:'] + [f'  {n:32} ' + (lambda p: ('guide in ' if lies(p) else 'NO GUIDE in ') + short(p))(own or at('~/.agents/skills')) for n, own in rows]
+    if WIN and any(n == 'Antigravity' for n, _ in rows) and not (pathlib.Path(os.environ.get('PC_HOME') or '~/.pc').expanduser() / 'hidden').exists(): out.append('  Antigravity keeps its commands on a desktop that nobody sees. It can use your windows once you have typed this in a terminal of your own: ~/.pc/bin/pc hidden on')
     return '\n'.join(out + ['Any other agent that reads ~/.agents/skills or ~/.claude/skills finds it as well. Some keep their commands in a sandbox, from where no window can be seen: https://github.com/Neoo-Blue/agent-computer/blob/main/docs/agents.md tells the person what they can allow',
         'For an agent that was open before the installation, also the one that has just done it. It needs no new start, and nothing has to be read or tried first: ' + ('one call does a whole job: ~/.pc/bin/pc task "the job, in the words of the person"' if quick else '~/.pc/bin/pc guide prints how a job is done')])
