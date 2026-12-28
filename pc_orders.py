@@ -302,7 +302,7 @@ Every line is carried out the moment you have written it. So write the first one
 ORDERS
 open "program, file or address"   this starts programs, not a terminal that happens to be in front
 click "name"             also: double, right, hover
-type "text"              where the cursor is. Keys may stand between texts: type "North" tab "120" enter
+type "text"              where the cursor is. Keys may stand between texts: type "North" tab "120" enter. A cell keeps just what you type: what its table adds from the cells above is taken away for you
 fill "field" = "text"    replaces what the field holds. With a key after it: fill "Search" = "tea" enter
 pick "list" = "entry"
 set "box" on             or off

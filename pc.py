@@ -3328,6 +3328,9 @@ def takes_place(w, n, had, text):  # is this the name of a file, meant to stand 
     return bool(w.get('cls') == '#32770' and re.match('~?/.', text) and re.search(r'\w$', had) or ENDING.search(text) and ENDING.search(had) and E.marked(n['ref_id']) == (0, had.rindex('.')))
 def rows_in(t, text):  # how often these lines stand in T, one below the other and whatever number or sign a list has put before them. Only the last ones: a long text has pushed its beginning out of sight
     b, q = ([plain(l) for l in x.strip('\n').split('\n')] for x in (t, text)); q = q[-6:]; return sum(all(l in b[i + j] if j == len(q) - 1 else b[i + j].endswith(l) for j, l in enumerate(q)) for i in range(len(b) - len(q) + 1))
+def only_typed(h, n, text):  # a table for sums goes on writing by itself, from the cells above: Eastwood stands there when East was typed, the end of it marked, and tab or return would take it. Delete takes away what nobody has typed. N: the cell that had the cursor before. In a list of files, where letters look for a name, it would delete one
+    if re.match(r'[=+\-@\d]', text) or not (H.cls(H.focus().focus or h).lower().startswith('excel') or n.get('role') == 'cell' and re.fullmatch(r'"?[A-Z]{1,3}\d+"?', n.get('name') or '')): return
+    H.press(h, 'delete')
 def put_text(w, text, again=False, over=False):  # Windows: puts text where the cursor is, by the surest way that this kind of field knows, and looks whether it arrived
     g, n = cursor(w); end = time.time() + 1
     while MAC and (n and n['role'] not in FIELDS or not n and short(w) == 'finder') and time.time() < end and time.time() - LAST_KEY[0] < 1.5: nap(.03); g, n = cursor(w)  # the field that this key has called for, as for the name of a new folder, is still on its way
@@ -3338,7 +3341,7 @@ def put_text(w, text, again=False, over=False):  # Windows: puts text where the 
     if n.get('role') in ('button', 'checkbox', 'radiobutton', 'switch', 'menubutton', 'link', 'slider', 'menuitem') or n.get('role') == 'combobox' and not can: raise Fail(f'nothing was typed: the cursor is on the {n["role"]} "{(n.get("name") or "")[:50]}", where letters press things. Name the field: pc type APP TEXT FIELD')
     if n.get('role') == 'cell' or c.startswith('excel'):  # a cell is always typed into: a value that is set from outside shows, but is gone with the next key
         at = E.cell(n['ref_id'], 'where') if n.get('role') == 'cell' and n.get('ref_id') else None; H.signs(H.front(w['hwnd']), text)
-        if c.startswith('excel') and not re.match(r'[=+\-@\d]', text): H.press(w['hwnd'], 'delete')  # what Excel has added by itself from the cells above
+        only_typed(w['hwnd'], n, text)
         PENDING[:] = [at, n.get('name'), text] if at else []; return 'ok (as keys)'
     if not over and takes_place(w, n, had, text): H.press(H.front(w['hwnd']), 'ctrl+a'); over = True
     taken_up(w); unseen = bool(n.get('bounds')) and n['role'] in FIELDS and (n['bounds']['width'] < 12 or n['bounds']['height'] < 6)  # editors that draw their text themselves (VS Code, windows for SQL, many pages) take the keys in a field nobody sees. What that one holds says nothing
