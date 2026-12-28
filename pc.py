@@ -4026,8 +4026,9 @@ def step(t, secs=3, redo=None):  # one step, with popups out of the way; returns
     c, a = t[0], t[1:]; HINT[:] = [(), 0]
     if NAT and c in ('click', 'double', 'right', 'hover', 'drag', 'scroll') and len(a) > 1 and clean(a[0]) == 'screen' and any(re.fullmatch(POINT, str(q)) for q in a[1:]): a = on_screen(a[1:]); t = [c, *a]
     if UNTOUCHED and c in ('click', 'double', 'right', 'key', 'type', 'drag', 'table') and not PEEKING[0]: UNTOUCHED.clear()  # somebody is at work now
-    ONCE.clear(); wanted()
-    if NAT and c == 'key' and len(a) > 1 and clean(a[0]) in ('windows', 'system'): [(H.chord(k), H.settle(.05, .8)) for k in a[1:]]; return 'ok', 'key'  # for Windows itself, whatever is in front
+    ONCE.clear(); wanted(); system_ = c == 'key' and len(a) > 1 and clean(a[0]) in ('windows', 'system')
+    if NAT and c == 'key' and len(a) > 1: a = [a[0], *keys_meant(a[1:], 'win' if system_ else '')]; t = [c, *a]
+    if NAT and system_: [(H.chord(k), H.settle(.05, .8)) for k in a[1:]]; return 'ok', 'key'  # for Windows itself, whatever is in front
     NAT and H.listen()  # what the last input has moved can only be told by a bell that was there before it
     if c not in STEPS: return take(c, a, secs)
     if NAT or time.time() - SEEN_AT > 1.5: windows()
@@ -4105,6 +4106,11 @@ def lost_key(w):  # has the last shortcut done nothing at all, though there was 
     except Fail: return False
 def latin_off():  # the input method that was shut for the keys is open again. A program of this agent that goes on by itself may still need it shut
     on = next((j.lane for j in going() if j.alive and j.lane is not L.me()), None) if GOING else None; H.opened(of=L.me(), to=on)
+def keys_meant(words, meta=''):  # Cmd+A, Page_Down, ctrl c: by the names they have here. A name that is only half understood would type a letter into somebody's text. META: which key that is, where it is clear
+    import pc_orders as O
+    try: got = O.in_a_row(list(map(str, words)), meta)
+    except O.Unclear as e: raise Fail(f'nothing was pressed: {e}. Letters, digits and signs are written as they are, the others are return, tab, escape, space, backspace, delete, insert, up, down, left, right, home, end, pageup, pagedown, f1 to f24, with ctrl+, alt+, shift+, {"cmd+" if MAC else "win+"} in front')
+    return [re.sub(r'(?<![^+])(enter|esc)$', lambda m: {'enter': 'return', 'esc': 'escape'}[m[1]], k) for k in got]
 def one_key(w, k, again=False):
     kept = not WIN and not again and H.to_desktop(k)  # then the command that these keys stand for is pressed by its name
     if kept and not a_dialog(w) and (n := next((x for x in map_of(key_of(w)).get('items', {}).values() if x[3] and H.among(k, [x[3]])), None)): return re.sub(r' \((it says|found by) [^)]*\)', '', press('click', w['id'], ' > '.join([*(s for s, _ in n[2]), n[0]]), 3)[0]) + f' (by its name, "{n[0]}": the desktop keeps {k} for itself)'
@@ -4122,8 +4128,8 @@ def one_key(w, k, again=False):
         return
     if len(k) == 1: H.shut(H.front(w['hwnd']))
     if not H.press(w['hwnd'], k.lower().replace('enter', 'return'), k.lower() == 'alt+f4' and came_up(w)):
-        if not WIN: raise Fail(f'there is no key called "{k}". Letters, digits and signs are pressed as they are written, the others are return, tab, escape, space, backspace, delete, insert, up, down, left, right, home, end, pageup, pagedown, f1 to f24, with ctrl+, alt+, shift+, {"cmd+" if MAC else "win+"} in front')
-        act('press', combo=k.lower().replace('enter', 'return'), window_id=w['id'])
+        if len(k) > 1: raise Fail(f'there is no key called "{k}" on this keyboard')
+        H.signs(H.front(w['hwnd']), k)  # a sign that lies on no key here
     if re.search(r'ctrl|cmd|alt|f\d', k.lower()): CALLED[:] = [time.time(), {v['id'] for v in windows()}]
     if was_ and k.lower() in ('return', 'enter', 'backspace') and H.many_lines(g):  # what is typed next must not overtake it, and a key can get lost while the computer is busy: then once more
         end = time.time() + .5
@@ -6076,7 +6082,7 @@ def my_words(say):  # the same words as in pc's own browser (pc_web.py), as far 
             time.sleep(.1)
     def press_key(key, modifiers=0):
         yours(); w = window_(); H.front(w['hwnd'])
-        try: one_key(w, '+'.join([n for bit, n in ((2, 'ctrl'), (1, 'alt'), (8, 'shift')) if modifiers & bit] + [key.lower().replace('arrow', '')]))
+        try: [one_key(w, k) for k in keys_meant(['+'.join([n for bit, n in ((2, 'ctrl'), (4, 'cmd'), (1, 'alt'), (8, 'shift')) if modifiers & bit] + ['shift'] * (len(key) == 1 and 'A' <= key <= 'Z' and not modifiers) + [key])], 'cmd')]
         finally: latin_off()
     def there(what):  # is it on the page now? A number of see(), or a name
         try: return bool(look_for(what, 0))
