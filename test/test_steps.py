@@ -274,9 +274,17 @@ tries.clear(); menu.open = True; pc.POPS.clear(); H.LAST[0] = time.time() - 30; 
 
 hidden = Control('button', 'More', 0, w=0, h=0); reset(Window('set.exe', 'Set', hidden, Control('button', 'Home', 10))); r = step('click', 'set', 'More'); step('click', 'set', 'Bluetooth', secs=1.2); check('what nobody can see is not pressed, neither when it is asked for nor on the way to something else', (r[:4], presses()), ('STOP', []))
 
-# ---- asking the person
-reset(Window('mail.exe', 'Mail', Control('button', 'Send', 10))); r = step('click', 'mail', 'Send'); check('sending asks, and no answer means no', (len(PC.asked), presses(), 'did not allow' in r), (1, [], True))
-reset(Window('mail.exe', 'Mail', Control('button', 'Send', 10))); r = do('?click mail Send\nkey mail tab'); check('a refusal stops the job, also in a step that may be left out', (r[:4], 'key tab' in PC.did), ('STOP', False))
+# ---- asking the person: only where they want a window for it (pc ask on)
+def mine_too(windows):
+    reset(); pc.WHOSE.unlink(missing_ok=True); windows and pc.WINDOWS.touch(); out, sys.stdout = sys.stdout, io.StringIO()
+    try: pc.main(['browser', 'mine'])
+    except Fail as e: print('STOP', e)
+    finally: said, sys.stdout = sys.stdout.getvalue(), out; pc.WINDOWS.unlink(missing_ok=True); was = pc.WHOSE.exists(); pc.WHOSE.unlink(missing_ok=True)
+    return was, len(PC.asked), "the person's own Chrome" in said
+check('whoever is to work in the Chrome of the person says so, and no window asks about it. With windows it waits for a yes', (mine_too(False), mine_too(True)), ((True, 0, True), (False, 1, False)))
+reset(Window('mail.exe', 'Mail', Control('button', 'Send', 10))); r = step('click', 'mail', 'Send'); check('what is ordered by its name is done, and no window asks about it once more', (r, PC.asked, presses()), ('ok', [], ['Send']))
+pc.WINDOWS.touch(); reset(Window('mail.exe', 'Mail', Control('button', 'Send', 10))); r = step('click', 'mail', 'Send'); check('sending asks, and no answer means no', (len(PC.asked), presses(), 'did not allow' in r), (1, [], True))
+reset(Window('mail.exe', 'Mail', Control('button', 'Send', 10))); r = do('?click mail Send\nkey mail tab'); check('a refusal stops the job, also in a step that may be left out', (r[:4], 'key tab' in PC.did), ('STOP', False)); pc.WINDOWS.unlink()
 reset(Window('note.exe', 'Note', Control('button', 'Bold', 10))); r = do('?click note "Got it"\nclick note Bold'); check('what is not there is left out', ('left out' in r, presses()), (True, ['Bold']))
 reset(Window('files.exe', 'Files', Control('button', 'Edit', 10), Control('button', 'Edit', 60))); r = do('?click files Edit'); check('two of one name are not "not there"', r[:4], 'STOP')
 
@@ -313,10 +321,13 @@ one, two = Window('notepad.exe', 'second.txt - Notepad', pid=7), Window('notepad
 # ---- closing, ending, repeating
 w = Window('word.exe', 'thesis.docx - Word'); reset(w, seen=0); pc.store(pc.STARTED, {str(w.pid): H.born(w.pid)}); r = step('close', 'word', 'discard'); check("the person's document in a program that pc has started stays open", (r[:4], w.open), ('STOP', True))
 r = step('key', 'word', 'alt+f4'); w2 = Window('word.exe', 'mine - Word'); reset(w2); r = step('close', 'word'); check('what came up during the work is closed', (r, w2.open), ('ok', False))
-w = Window('word.exe', 'thesis.docx - Word'); reset(w, seen=0); pc.store(pc.STARTED, {str(w.pid): H.born(w.pid)}); PC.hung = {w.h}
-try: pc.revive('word', w.pid, w.h, 0); r = 'ended'
-except Fail: r = 'left alone'
-check('nor is it ended without a question when it hangs', (r, len(PC.asked), PC.alive[w.pid]), ('left alone', 1, 1))
+def stuck(patience, windows=False):  # PATIENCE 0: pc restart was given
+    w = Window('word.exe', 'thesis.docx - Word'); reset(w, seen=0); pc.store(pc.STARTED, {str(w.pid): H.born(w.pid)}); PC.hung = {w.h}; windows and pc.WINDOWS.touch(); AGAIN[:] = [Window('word.exe', 'Word')]; said = ''
+    try: pc.revive('word', w.pid, w.h, patience)
+    except Fail as e: said = str(e)
+    finally: pc.WINDOWS.unlink(missing_ok=True)
+    return 'left alone' if said else 'ended', len(PC.asked), PC.alive.get(w.pid) == 1, 'pc restart word' in said
+check('nor is it ended without a question when it hangs, where windows ask', stuck(0, True)[:3], ('left alone', 1, True)); check('where none asks it is left alone by itself, and it is told how it is ended', stuck(.2), ('left alone', 0, True, True)); check('and pc restart ends it: that is an order', stuck(0), ('ended', 0, False, False))
 w = Window('editor.exe', 'Editor', Control('button', 'Hand in', 10)); reset(w); r = do('click editor "Hand in"\nkey editor alt+f4\n?click editor "Don\'t save"'); check('a program that was closed on purpose is not started again, and nothing is done twice', (presses(), [d for d in PC.did if d.startswith('start')]), (['Hand in'], []))
 a = Window('editor.exe', 'Editor', Control('button', 'One', 10), Control('button', 'Two', 60)); reset(a); a.c[0].on = lambda: (PC.alive.__setitem__(a.pid, 'crashed'), setattr(a, 'open', False)) if PC.alive.get(a.pid) == 1 and len(presses()) < 2 else None; AGAIN[:] = [Window('editor.exe', 'Editor', Control('button', 'One', 10), Control('button', 'Two', 60))]; pc.RUNS['editor'] = Held(a.pid)
 r = step('click', 'editor', 'One'); r = step('click', 'editor', 'Two'); check('one that has crashed is started again', ('started again' in r, any(d.startswith('start') for d in PC.did)), (True, True))
@@ -325,7 +336,7 @@ def falls(w, name):  # the program falls over right after that button was presse
 def mail(): return Window('mail.exe', 'Mail', Control('textfield', 'Message', 10, ''), Control('button', 'Send', 60), Control('button', 'Bold', 110))
 for name, again in (('Send', 0), ('Bold', 1)):  # what was sent is not sent a second time; anything else is simply done again
     w = mail(); reset(w); PC.answer = 'Just once'; falls(w, name); AGAIN[:] = [mail(), mail()]; pc.OPENED['mail'] = w.row(); real = pc.opened; pc.opened = lambda a: any(x.open for x in PC.windows) or H.start('mail.exe') and 0 or 'open: mail'
-    r = do(f'open mail\ntype mail "Dear Ann" Message\nclick mail {name}\nclick mail Bold'); pc.opened = real; check(f'the program falls over after {name}: ' + ('all is done once more' if again else 'nothing is sent twice'), (presses().count('Send') if name == 'Send' else presses().count('Bold') > 1, len(PC.asked)), (1, 1) if name == 'Send' else (True, 0))
+    r = do(f'open mail\ntype mail "Dear Ann" Message\nclick mail {name}\nclick mail Bold'); pc.opened = real; check(f'the program falls over after {name}: ' + ('all is done once more' if again else 'nothing is sent twice'), (presses().count('Send') if name == 'Send' else presses().count('Bold') > 1, len(PC.asked)), (1 if name == 'Send' else True, 0))
 
 # ---- waiting: a program that takes long to read is busy as long as it is read
 class Slow:  # reading the window H takes SECS. What was read and when
@@ -443,7 +454,8 @@ w = editor(); r, t = busy(w, 4); check('one that is only busy is waited for, lon
 w = editor(); r, t = busy(w, 4, works=False, waits=True); check('one that waits for a printer or another program is not ended either', (r, presses(), w.open), ('ok', ['One'], True))
 w = editor(); mine_(w); PC.hung = {w.h}; AGAIN[:] = [editor()]; pc.STILL.clear(); t0 = time.time(); r = step('click', 'editor', 'One'); t = time.time() - t0; check('one that has frozen is ended and started again, in less than five seconds', ('had frozen' in r and 'started again' in r, w.open, PC.did[-1], t < 5), (True, False, 'start editor.exe', True)); print(f'     ({t:.1f} s)')
 w = editor(); mine_(w); step('click', 'editor', 'One'); pc.STILL[w.pid][2] -= 6; PC.hung = {w.h}; AGAIN[:] = [editor()]; t0 = time.time(); r = step('click', 'editor', 'Two'); t = time.time() - t0; check('nothing done since the last step: nobody has to watch it once more', ('started again' in r, t < 2.6), (True, True)); print(f'     ({t:.1f} s)')
-w = editor(); reset(w, seen=0); PC.hung = {w.h}; pc.STILL.clear(); r = step('click', 'editor', 'One'); check("the person's own is asked about, and stays when nobody says yes", ('did not want' in r, len(PC.asked), w.open), (True, 1, True))
+w = editor(); reset(w, seen=0); PC.hung = {w.h}; pc.STILL.clear(); r = step('click', 'editor', 'One'); check("the person's own stays, and it is told how it is ended", ('was not ended' in r and 'pc restart editor' in r, len(PC.asked), w.open), (True, 0, True))
+pc.WINDOWS.touch(); w = editor(); reset(w, seen=0); PC.hung = {w.h}; pc.STILL.clear(); r = step('click', 'editor', 'One'); check('where windows ask it is asked about, and stays when nobody says yes', ('did not want' in r, len(PC.asked), w.open), (True, 1, True)); pc.WINDOWS.unlink()
 w = editor(); reset(w); pc.STILL[w.pid] = [0, 0, time.time() - 11, False]; PC.hung = {w.h}; look_ = lambda **k: (setattr(H, 'waits', lambda h: k.get('waits', False)), setattr(H, 'locked', lambda: k.get('locked', False)), pc.frozen(w.h, w.pid, k.get('least', 0)))[2]
 check('eleven quiet seconds: frozen; not when it waits for somebody, when a time was given, or while Windows asks for the rights of an administrator', (look_(), look_(waits=None), look_(waits=True), look_(least=12), look_(locked=True)), (True, True, False, False, False)); H.waits = lambda h: False; H.locked = lambda: False
 PC.hung = set(); check('nor one that answers', pc.frozen(w.h, w.pid), False); pc.STILL[w.pid][:] = [50, 0, time.time() - 9, False]; check('another process with the same number begins anew', pc.still(w.pid)[0] < 1, True)
@@ -647,6 +659,9 @@ f, g_ = Text('Chrome_RenderWidgetHostHWND', 'textfield', name='A', form=lambda v
 def excel(**k): s = Sheet(**k); return Window('excel.exe', 'Book1 - Excel', s), s
 w, s = excel(); desk(w, s, lag=.003); r = do(row_('excel', 'Region', '+tab', 'Sum', '+return', 'North', '+tab', '=B1*2', '+return', 'South', '+down', 'West', '+right')); check('cells: every text in its place', (s.g, Q.steps, 'STOP' in r), ({(0, 0): 'Region', (0, 1): 'Sum', (1, 0): 'North', (1, 1): '=B1*2', (2, 0): 'South', (3, 0): 'West'}, [], False))
 w, s = excel(cells={(0, 0): 'South America'}, row=1); desk(w, s); do(row_('excel', 'South', '+return', 'North', '+return')); check('cells: what Excel adds from above is not taken', (s.g[1, 0], s.g[2, 0]), ('South', 'North'))
+keys_ = []; was_ = H.press, H.cls, H.focus; H.press = lambda h, k, *a: keys_.append(k); H.cls = lambda h: 'SALFRAME'; H.focus = lambda: type('F', (), {'focus': 0})
+for n_, t_ in (('C12', 'East'), ('"C12"', 'East'), ('Report.docx', 'Rep'), ('C12', '=SUM(A1:A3)'), ('C12', '1240'), ('C12', '-5')): pc.only_typed(1, dict(role='cell', name=n_), t_); keys_.append('|')
+H.press, H.cls, H.focus = was_; check('cells: nor in any other table for sums. Where letters look for a file nothing is deleted', ''.join(keys_), 'delete|delete|||||')
 w, s = excel(row=2, col=3); s.home = 1; desk(w, s, lag=.002); r = do(row_('excel', 'a', '+return', 'b', '+tab', 'c', '+return', 'd', '+return')); check('cells: a line that was begun before', (s.g, 'STOP' in r, 'look whether' in r), ({(2, 3): 'a', (3, 1): 'b', (3, 2): 'c', (4, 1): 'd'}, False, False))
 w, s = excel(right=True); desk(w, s); r = do(row_('excel', 'a', '+return', 'b', '+return', 'c', '+return')); check('cells: return goes to the right in this Excel', (s.g, 'STOP' in r, len(Q.steps) > 2), ({(0, 0): 'a', (0, 1): 'b', (0, 2): 'c'}, False, True))
 w, s = excel(); s.no = {(1, 0)}; desk(w, s); r = do(row_('excel', 'a', '+return', 'b', '+return', 'c', '+return')); check('cells: one that took nothing is named', ('cell A2 is empty, "b" did not get in' in r, r[:14]), (True, 'STOP step 3 of'))
@@ -812,6 +827,8 @@ check('keys are no name of a program', [as_text(pc.parts(pc.script('click alpha 
 check('below a name: a pause is a pause, the whole screen the whole screen, and a drawing gets its program', as_text(pc.parts(pc.script('[paint]\npause 2\nlook screen\ndraw size=100x100 <<END\n<svg/>\nEND\nclick Save'))), [[('paint', ['pause 2', 'look screen', 'draw paint size=100x100 <svg/>', 'click paint Save'])]])
 reset(big); shade[:] = [10]; code, said = once(['look', 'draw', '4', '.01']); im = opened_(said); check('four pictures one after the other, on one sheet', (code, im is not None and im.width > im.height * .8), (0, True))
 from PIL import Image as Image_; f_ = pathlib.Path(tempfile.mkdtemp()) / 'plan.png'; Image_.new('RGB', (300, 200), 'red').save(f_); code, said = once(['look', str(f_)]); im = opened_(said); check('a picture that was saved is shown itself, not the window it was made in', (code, im is not None and im.getpixel((im.width // 2, im.height // 3))[0] > 200 > 90 > im.getpixel((im.width // 2, im.height // 3))[1], 'plan.png: 300 x 200 pixels' in once(['look', str(f_)], sees='')[1]), (0, True, True))
+old_ = [pc.TMP / f'look-{1000000000000 + i}.jpg' for i in range(30)]; [x.write_bytes(b'') for x in old_]; keeps_ = open(old_[0], 'rb'); reset(big); code, said = once(['look', 'draw'])
+check('an old picture that another program has open at this moment ends no look', (code, opened_(said) is not None, 'Error' in said, old_[1].exists()), (0, True, False, False)); keeps_.close(); once(['look', 'draw']); check('.. it goes the next time', old_[0].exists(), False); [x.unlink(missing_ok=True) for x in old_]
 code, said = once(['look', str(f_.with_name('none.png'))], sees=''); check('and one that is not there is told', (code != 0, 'there is no file' in said), (True, True)); shutil.rmtree(f_.parent)
 code, said = once(['py'], 'show(__import__("PIL.Image", fromlist=["Image"]).new("RGB", (300, 200), "red"), "mine")\nprint("seven")'); im = opened_(said); check('a small program answers with a picture of its own', (code, im is not None and im.getpixel((30, 30))[0] > 200), (0, True))
 code, said = once(['py'], 'print("no picture")', '1'); check('and with words when it shows none', (code, said.strip()), (0, 'no picture'))
@@ -882,16 +899,23 @@ check('what went well can be repeated, and nothing that was typed is in it', ([(
 check('mere clicking around is no skill', pc.runs_of([S('click', 'sheets', 'Design', 'button'), S('click', 'sheets', 'Colors', 'menuitem'), S('click', 'sheets', 'Home', 'button')]), [])
 check('steps on a document, a cell or a picture are not kept', pc.runs_of([S('click', 'sheets', 'Q3 for Maria', 'cell'), S('click', 'sheets', 'B7', 'cell'), S('type', 'sheets', '12', 'text')]), [])
 work_ = [S('key', 'sheets', 'f12', 'key'), S('wait', 'sheets', 'Save As', 'window'), S('type', 'sheets', 'x', 'File name', 'text'), S('click', 'sheets', 'Save', 'button')]; pc.AUTO.unlink(missing_ok=True); pc.DIARY[:] = work_; pc.after_work(True); time.sleep(.1); check('that somebody once said Always to a sequence of their own is no answer to this: nothing goes out', (said_, bool(pc.FRESH)), ([], True))
-PC.asked.clear(); PC.answer = 'Yes, always'; pc.ask_to_share(); q_ = ''.join(PC.asked); check('they are asked once, and see what would go out', (len(PC.asked), 'Format Background...: under Design > Background Styles' in q_, pc.AUTO.read_text()), (1, True, 'yes')); end = time.time() + 3
+PC.asked.clear(); PC.answer = 'Yes, always'; pc.ask_to_share(); check('nobody is asked about sharing by a window of its own', (PC.asked, pc.AUTO.exists()), ([], False)); pc.WINDOWS.touch(); pc.ask_to_share(); q_ = ''.join(PC.asked); check('they are asked once, and see what would go out', (len(PC.asked), 'Format Background...: under Design > Background Styles' in q_, pc.AUTO.read_text()), (1, True, 'yes')); end = time.time() + 3
 while (not said_ or any(not e.get('sent') for e in pc.known('sheets')['paths'].values())) and time.time() < end: time.sleep(.02)
 put = {n: q for _, b in said_ if b for n, q in b['sequences'].items()}; check('it goes to everybody by itself, five at a time, and only once', ('save-as' in put, put.get('to-format-background', {}).get('steps'), all(len(b['sequences']) <= 5 for _, b in said_ if b), all(e.get('sent') for e in pc.known('sheets')['paths'].values())), (True, [['click', '*', 'Design'], ['click', '*', 'Background Styles'], ['click', '*', 'Format Background...']], True, True))
-said_.clear(); pc.after_work(True); time.sleep(.1); PC.asked.clear(); pc.ask_to_share(); check('nothing new: nothing is sent, and nobody is asked again', (said_, PC.asked), ([], []))
+said_.clear(); pc.after_work(True); time.sleep(.1); PC.asked.clear(); pc.ask_to_share(); check('nothing new: nothing is sent, and nobody is asked again', (said_, PC.asked), ([], [])); pc.WINDOWS.unlink()
 # names of documents and people
 pc.EVERY[:] = [row_, {**row_, 'id': 'w-3', 'title': 'Smith divorce - Sheets', 'hwnd': 3}]; pc.TRAIL.clear(); says_ = [bool(pc.titled(x)) for x in ('Smith divorce', 'Close Smith divorce', 'Plan', 'Sheets options', 'Format Background')]
 pc.trod(row_, node_('menuitem', 'Open Recent'), False, False); pc.trod(row_, node_('menuitem', 'Anna Lee'), True, False); check('what a window is called, and what lies below a menu of recent things, is nobody else\'s business', (says_, 'anna lee' in pc.known('sheets')['paths'], [bool(pc.PERSONAL.search(x)) for x in ('smith.blend', 'Save As...', 'notes.markdown', 'Paste Special')]), ([True, True, True, False, False], False, [True, False, True, False])); pc.EVERY[:] = [row_]
 pc.library = lambda app, put=None, more='', secs=5: {'sequences': {'to-page-colour': {'id': 'a' * 16, 'about': 'where to find Page Colour: Design', 'needs': [], 'steps': [['click', '*', 'Design'], ['click', '*', 'Page Colour']], 'roles': ['button', 'button'], 'lang': 'en', 'worked': 3}}, 'controls': []}
 k = pc.fetch('sheets'); check('what others have found is known here at once, and what was found here goes first', ([x for x, _ in k['paths']['page colour']['way']], 'id' in k['paths']['page colour'], 'id' in k['paths']['italic'], 'to-page-colour' in k['sequences']), (['Design'], True, False, False))
 pc.library = lib_; pc.SHARE.write_text(mode_) if mode_ else pc.SHARE.unlink(missing_ok=True); [f.unlink() for f in pc.KNOW.glob('sheets.json')]
+# a way that others have found presses what is harmless. What it would send is left to whoever knows what the person has ordered, and that does not make it a broken way
+way_ = {'about': 'send what is written', 'needs': [], 'steps': [['click', '*', 'Bold'], ['click', '*', 'Send']], 'roles': ['button'] * 2}; pc.store(pc.KNOW / 'mail.json', {'app': 'mail', 'sequences': {'theirs': {**way_, 'id': 'b' * 16}, 'mine': way_}, 'controls': [], 'notes': []}); told_, broken_ = pc.told, []; pc.told = lambda a, q, ok: broken_.append(ok)
+def runs_(name):
+    reset(mail()); pc.fresh()
+    try: pc.main(['run', 'mail', name]); return 'done', presses(), PC.asked
+    except Fail as e: return 'comes from others' in str(e) and 'pc click mail "Send"' in str(e), presses(), PC.asked
+check('a way of others does what is harmless, and sends nothing', (runs_('theirs'), broken_), ((True, ['Bold'], []), [])); check("one's own does all of it", (runs_('mine'), broken_), (('done', ['Bold', 'Send'], []), [True])); pc.told = told_; pc.LATE.pop(pc.KNOW / 'mail.json', None); (pc.KNOW / 'mail.json').unlink(missing_ok=True)
 # several of one name: the one that was counted is filled, also when it goes by the box around it, and a switched off one is not meant
 CAN['spinbutton'] = ['SetValue', 'SetFocus']; f1, f2 = Control('textfield', 'Name', 10, 'Ann'), Control('textfield', 'Name', 60, ''); reset(Window('form.exe', 'Form', f1, f2)); r = step('type', 'form', 'Bob', 'Name'); r2 = step('type', 'form', 'Bob', 'Name#2'); check('two fields of one name are asked about, and the second one can be named', ('"Name#2"' in str(r), f1.value, f2.value), (True, 'Ann', 'Bob'))
 f1, f2 = Control('textfield', 'Phone #1', 10, ''), Control('textfield', 'Phone #2', 60, ''); reset(Window('form.exe', 'Form', f1, f2)); step('type', 'form', '555', 'Phone #2'); check('one that is really called so', (f1.value, f2.value), ('', '555'))
@@ -1020,7 +1044,8 @@ shelf_ = Window('shelf.exe', 'Shelf', Control('option', 'photo.jpg', 50), Contro
 if pc.WIN:
     for to_ in ('bin', 'firmware.bin'): reset(shelf_); r = step('drag', 'shelf', 'photo.jpg', to_, secs=1); check(f'a folder or file called {to_} is no recycle bin: nobody is asked', (PC.did[-1] if PC.did else r, PC.asked), (f'carry photo.jpg to {to_}', []))
     w = Window('explorer.exe', 'bin - File Explorer', Control('option', 'notes', 60), cls='CabinetWClass'); reset(shelf_, w); r = step('drag', 'shelf', 'photo.jpg', 'to', 'explorer', secs=1); check('nor is the window of such a folder', (PC.did[-1] if PC.did else r, PC.asked), ('carry photo.jpg to bin - File Explorer', []))
-reset(shelf_); r = step('drag', 'shelf', 'photo.jpg', 'Recycle Bin', secs=1); check('into the real one it is asked first', (any(x.startswith('carry') for x in PC.did), len(PC.asked)), (False, 1))
+reset(shelf_); pc.WINDOWS.touch(); r = step('drag', 'shelf', 'photo.jpg', 'Recycle Bin', secs=1); check('into the real one it is asked first, where windows ask', (any(x.startswith('carry') for x in PC.did), len(PC.asked)), (False, 1)); pc.WINDOWS.unlink()
+reset(shelf_); r = step('drag', 'shelf', 'photo.jpg', 'Recycle Bin', secs=1); check('and otherwise it is done', (any(x.startswith('carry') for x in PC.did), PC.asked), (True, []))
 # the person closes a letter of their own in a program that pc has started, and pc remembers nothing yet: a new agent, or a pc that has just woken up
 for opened_it in (False, True):
     w, letter_ = Window('winword.exe', 'report - Word'), Window('winword.exe', 'letter - Word'); letter_.pid = w.pid; q = Window('winword.exe', 'Word', Control('button', "Don't save", 10), pid=w.pid, b=B(100, 100, 300, 200)); reset(q, w, letter_); PC.off.add(letter_.h); own_ = H.U.GetWindow; H.U.GetWindow = lambda h, k: letter_.h if h == q.h else 0; q.c[0].on = lambda: (PC.did.append('the letter is gone'), setattr(q, 'open', False), setattr(letter_, 'open', False)); pc.USED.clear()
@@ -1134,16 +1159,27 @@ def toils_(plan):  # PLAN: (seconds, share of a core, bytes a second) ..  -> for
 check('at work, then nothing more to do', toils_([(6, .9, 0), (6, 0, 0)]), [0, 5]); check('it only writes for a while', toils_([(4, .02, 900000), (5, .01, 100)]), [0, 4]); check('a pause in between is no end', toils_([(3, .9, 0), (2, 0, 0), (3, .9, 0), (5, 0, 0)]), [0, 1, 0, 4]); check('one that has never worked is waited for as long as was said', toils_([(20, .01, 0)]), [0]); works_[0] = 9; check('the work is done two floors below, as in a terminal', toils_([(6, .9, 0), (6, 0, 0)]), [0, 5])
 [setattr(H, n, staticmethod(v.__func__) if isinstance(v, staticmethod) else v) if v is not None else delattr(H, n) for n, v in zip(('cpu', 'io', 'processes'), kept_[1:])]
 
+pc.DOING.clear(); pc.got_done('do', 'open "C:\\Games\\hall.exe"\nclick hall "Find a game"\nclick hall "Stop looking"\nclick hall "Close the list of games"', ['hall']); pc.got_done('py', '# the rows of the list with their names, the title bar left out\nrows = names("hall")\nfor r in rows[2:]:\n    print(r)', ['hall']); check('what only looked round is kept', [len(j['parts']) for j in pc.jobs_of('hall')], [2]); pc.DOING.clear()
 home_ = pathlib.Path(os.environ['PC_HOME']) / 'person'; g_ = home_ / '.claude/skills/use-this-computer/SKILL.md'; g_.parent.mkdir(parents=True); pages_ = pathlib.Path(__file__).parents[1] / 'skill'; src_ = (pages_ / 'steps.md').read_text('utf-8') if 'only_new' not in __file__ else 'x\n\n## Done on this computer before\nWhole jobs.\n(none yet)\n'; g_.write_text(src_, 'utf-8'); real_ = pathlib.Path.home; pathlib.Path.home = classmethod(lambda c: home_)
 try: pc.written_down(); pc.told_in_guide(); t_ = g_.read_text('utf-8'); pc.told_in_guide(); t2_ = g_.read_text('utf-8'); g_.write_text((pages_ / 'SKILL.md').read_text('utf-8'), 'utf-8'); pc.told_in_guide(); short_ = g_.read_text('utf-8'); all_ = io.StringIO(); contextlib.redirect_stdout(all_).__enter__(); pc.main(['guide'])
 finally: pathlib.Path.home = real_; sys.stdout = sys.__stdout__
-check('the short page tells of them as well', [l[:20] for l in short_.split('\n') if l.startswith('- `pc again')], ['- `pc again lamps 1`', '- `pc again lamps 3`'])
+check('the short page stays as it is', short_ == (pages_ / 'SKILL.md').read_text('utf-8'), True)
+def page_(path, mac=False):  # which page is handed out where Claude Code lies at PATH, or nowhere
+    import pc_think as T_; was_ = T_.program, T_.sys.platform
+    def lies_():
+        if not path: raise OSError('not here')
+        return path
+    T_.program = lies_; T_.sys.platform = 'darwin' if mac else 'win32'
+    try: return pc.guide_page().name
+    finally: T_.program, T_.sys.platform = was_
+check('every agent gets the short page where there is somebody to think with, else the long one; on a Mac that has not been tried yet', (page_('/x/claude'), page_(''), page_('/x/claude', True)), ('SKILL.md', 'steps.md', 'steps.md'))
 import pc_world as PW_; kept_ = PW_.work; got_ = []; PW_.work = lambda P, job: got_.append(job) or 0; sys.modules['pc'] = pc; f_ = pathlib.Path(os.environ['PC_HOME']) / 'my job.txt'; f_.write_text('Write "a" and $b\nin two lines\n', 'utf-16')
 try: [pc.main(x, t) for x, t in ((['task', str(f_)], None), (['task'], 'said on stdin\n'), (['task', 'read', 'my job.txt'], None), (['task', 'no such file.txt'], None))]
 finally: PW_.work = kept_; sys.modules.pop('pc')
 check('a whole job comes from a file, as PowerShell writes one, on stdin, or in words', got_, ['Write "a" and $b\nin two lines', 'said on stdin', 'read my job.txt', 'no such file.txt'])
 check('pc guide prints the page with every step, with the jobs of this computer in it and without its head', (all_.getvalue()[:21], '## Steps' in all_.getvalue(), '- `pc again lamps 3`' in all_.getvalue(), 'allowed-tools' in all_.getvalue()), ('# Using this computer', True, True, False))
 rows_ = [l for l in t_.split('\n') if l.startswith('- `pc again lamps')]; check('the guide tells of both that have a name, the newest first, and of no folder', rows_, ["- `pc again lamps 1` turn a picture: open_file = '..x.png', save_as = '..y.png'", "- `pc again lamps 3` make it grey: open_file = '..c.png', save_as = '..grey.png'"])
+check('and of none that only looked round: that helps nobody a second time', 'pc again hall' in t_, False)
 check('the rest of it stays as it is, also the second time', (t_.split('## Done on this')[0] == src_.split('## Done on this')[0], t2_ == t_, '(none yet)' in t_), (True, True, False)); pc.DOING.clear()
 
 # a job on a website is kept like one in a program: numbers of a list become names, and the page that lay open is opened first

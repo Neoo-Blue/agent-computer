@@ -6,9 +6,11 @@ pc task "Write a list with milk, bread and eggs in Notepad and save it as C:\Use
 
 `pc` takes the whole job. It looks, thinks and acts by itself until the job is done, says each step when it is done, and at the end how quick it was. The agent that calls it needs one command and no guide.
 
+**A job may take longer than a call.** Many agents end a command after two minutes, or move it out of their sight. So a call comes back after 100 seconds at the latest: `STILL AT WORK`, and the job goes on by itself. `pc go` goes on following it, as often as it takes. When the job needs to know something it ends the call with `QUESTION`, and `pc go "the answer"` hands it over. Somebody who types it in a terminal of their own sees it through to its end. `PC_TASK_WAIT=600`, set before the call, says how many seconds a call follows a job, 0 for as long as it takes. A job that nobody has asked about for ten minutes ends by itself.
+
 The job can also come out of a text file (`pc task C:\work\job.txt`), or from the command before it (`pc task <<'JOB'`): then no quote and no `$` in it can go wrong.
 
-> **What Claude Code begins with**, on Windows and Linux: [its guide](../skill/SKILL.md) is one short page that says to hand the whole job over. The way before, an agent that gives every step itself, stands beside it for what is too large for one job, and for all other agents: `pc guide` prints [its page](../skill/steps.md).
+> **What every agent begins with**, on Windows and Linux, where a Claude Code is installed: [the guide](../skill/SKILL.md) is one short page that says to hand the whole job over. The way before, an agent that gives every step itself, stands beside it for what is too large for one job, and for computers without a Claude Code: `pc guide` prints [its page](../skill/steps.md).
 
 ![One sentence, and 25 seconds later a table with a chart stands in Excel and is saved](task.gif)
 
@@ -32,7 +34,7 @@ Two halves work at the same time.
 5. **When the screen becomes another one while the model thinks**, it is told at once and thinks anew.
 6. **The work goes on in one window.** What is typed never goes into another one that happens to lie in front, nor to where the cursor is after you have used the mouse yourself. Another window is fetched by its title, and a file by its name alone: when it lies open already its window comes to the front, else it is looked for where the job has to do with files. When two of them are called so the model is told which.
 7. **A program that answers slowly is looked at first**, as a person does it, and asked only for what its picture does not show. On Linux and on a Mac, where it takes seconds to read a picture, it is the other way round: the program is asked once more, and its picture is read only for what it does not tell. An editor that tells nothing of its text at all is read out of the file whose name stands in its title, as it was last saved, and the model is told that it was read there. In front of a screen on which nothing happens it never waits longer than eight seconds without telling the model. A terminal is another matter: there it can be seen whether the command still works, also under `sudo`, and one that does may be silent for 40 seconds.
-8. **What moves by itself** (a game, a machine to watch) is too quick for single orders. There the model writes a small program that runs on every picture, 20 to 60 times a second, and makes it better while it runs. It knows colours, places, speeds and keys, and nothing else: no files, no network, no other code. Where a window has taken the mouse, so that moving it turns the view, it can turn the view, aim, and look straight ahead again as well: how far the mouse turns it, and how late that shows, is measured on the view itself, while it stands still. Who is to be seen there is told by a small net that knows people; it does not come with `pc`, and without it that word is missing. It is for games against the computer: unless the job says that it is one, you are asked first.
+8. **What moves by itself** (a game, a machine to watch) is too quick for single orders. There the model writes a small program that runs on every picture, 20 to 60 times a second, and makes it better while it runs. It knows colours, places, speeds and keys, and nothing else: no files, no network, no other code. Where a window has taken the mouse, so that moving it turns the view, it can turn the view, aim, and look straight ahead again as well: how far the mouse turns it, and how late that shows, is measured on the view itself, while it stands still. Who is to be seen there is told by a small net that knows people; it does not come with `pc`, and without it that word is missing. It is for games against the computer: unless the job says that it is one, the word does nothing.
 9. **What was learned is what happened**: in this window, this step, that came of it. The next time the model gets to read it before it begins, also what did *not* work, and every step is checked again.
 
 No program, no website and no kind of game stands in this code by name. [A test](../test/test_names.py) looks for that.
@@ -46,24 +48,31 @@ No program, no website and no kind of game stands in this code by name. [A test]
 | [pc_view.py](../pc_view.py) | turning the view, aiming, seeing who is there |
 | [pc_ways.py](../pc_ways.py) | what is remembered |
 | [pc_world.py](../pc_world.py) | the real screen: eyes, hands and camera of `pc` |
-| [pc_asks.py](../pc_asks.py) | what you are asked before it is done |
+| [pc_wish.py](../pc_wish.py) | what a job orders in its own words: to pay, to send, to delete, to install, or not to |
+| [pc_asks.py](../pc_asks.py) | what is done at once, what the model hears of first, and what is not done |
 | [pc_shell.py](../pc_shell.py) | what a command does that is given in a terminal of Linux or of a Mac |
 
-## What asks you
+## What is done, and what is not
 
-Paying, buying, deleting, sending and publishing, by the [rules](../README.md#safety) that `pc` has had all along. New here:
+**What the job orders in its own words is done at once:** paying, buying, sending, publishing, deleting, installing, granting a right. No window asks you about it once more. The job is read for that in ten languages: "send the letter to Anna", "lösch die alten Mails", "把草稿发给安娜". What it says is not to be done ("only a draft, do not send it") is refused, every time.
 
+**Of everything else of that kind the model hears before it is done:** what stands there, and that the job does not speak of it. Nothing is pressed then. When it has thought about that and gives the same order again it goes through, and counts as ordered from then on, for that program. This holds for
+
+- a button that pays, buys, sends, publishes or deletes, by the words on it
 - whatever grants a right or installs something ("Allow", "Install", "Run anyway"), also a bare "Yes" below such a question
-- a password on a website that the job does not name: it goes only to the one that was meant
-- a program or a script that is not installed here and that the job does not name
-- a command in a terminal that deletes, sends, installs or grants a right, also one that was copied from somewhere. Other commands are given without a question, as before. On Linux and on a Mac the line is taken apart the way the shell does it, and a word counts only where it is an order: `rm old.txt` asks, `echo rm` and `grep -r delete .` do not. What a script does is not looked into, nor a line that comes from the list of earlier ones or is finished with the tab key
+- a command in a terminal that deletes, sends, installs or grants a right, also one that was copied from somewhere. On Linux and on a Mac the line is taken apart the way the shell does it, and a word counts only where it is an order: `rm old.txt` counts, `echo rm` and `grep -r delete .` do not. What a script does is not looked into, nor a line that comes from the list of earlier ones or is finished with the tab key
 - on Linux and on a Mac also: commands in the line that the desktop puts up with alt+f2, shortcuts by what the menus of that very program call them (cmd+shift+d sends the letter in one program and is harmless in the next), and files that are programs although no ending says so
 - a page that is nothing but a question, such as a sign-in that asks whether a stranger may read what is yours
-- more words for what has been asked all along: into the trash, uninstall, order, subscribe, publish, also in German, French, Spanish, Italian and Chinese
 
-**What is only opened asks nothing**, even when such a word stands in its name: a tab ("Send / Receive"), a file or a folder (`payment 2026.xlsx`), a message in which somebody asks for something to be sent, a hit that explains how to delete something. An entry of a list that is called like an order still asks, whatever it says it is: "Delete", "Send to Anna", "Delete this conversation and all of its messages". So does every button, every entry of a menu, the delete key on such a file, and pulling it into the bin.
+**Not done until the job names it:** a password goes only to a website that the job names; a program or a script that is not installed here is started only when the job names it; people in a game are looked for only when the job says that all the others are computer players. The answer says what the job has to say.
 
-It counts what is pressed, whichever way: by its name, by a place in the picture, with the return key beside a button that sends, with alt and a letter, with a letter alone in a question. A program that is too busy to say which buttons it has is read off its picture before a key goes down. The small programs for games press nothing of the kind, they end there. What you have said no to, or not answered, is not done; it is not asked again, and the job ends with what is ready.
+**When something is left open that only you can know,** the model asks whoever has given the job: an agent reads `QUESTION` and answers with `pc go "the answer"`, after asking you if need be. In a terminal you do that yourself. The answer counts like the job.
+
+`pc ask on` brings [windows that ask you](commands.md#the-questions-it-can-ask-you) instead, before each of these. What you say no to there, or do not answer, is not done, and the job ends with what is ready.
+
+**What is only opened does not count**, even when such a word stands in its name: a tab ("Send / Receive"), a file or a folder (`payment 2026.xlsx`), a message in which somebody asks for something to be sent, a hit that explains how to delete something. An entry of a list that is called like an order does count, whatever it says it is: "Delete", "Send to Anna", "Delete this conversation and all of its messages". So does every button, every entry of a menu, the delete key on such a file, and pulling it into the bin.
+
+It counts what is pressed, whichever way: by its name, by a place in the picture, with the return key beside a button that sends, with alt and a letter, with a letter alone in a question. A program that is too busy to say which buttons it has is read off its picture before a key goes down. The small programs for games press nothing of the kind, they end there.
 
 Move the mouse and it stops until you have let go. To do something yourself in between, take over: ctrl+alt+esc, as it stands on the screen while the job runs (Windows). It waits for as long as you like. The same keys give the computer back, and it looks at the screen as it is then and goes on with the job; your time does not count as its own. [More about that](commands.md#what-happens-by-itself). Esc in your agent, or ctrl+c, ends it.
 

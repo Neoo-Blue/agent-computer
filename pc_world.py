@@ -95,7 +95,7 @@ class World(Asks, Views):
             while s.H.yours() and not l.left(): L.aside(time.sleep, .05)
         finally: l.yours = False
         if l.left(): return   # nobody waits for the job any more, and wanted() ends it
-        secs = time.perf_counter() - t; s.paused += secs; s.touched = time.perf_counter(); s.heard = time.monotonic(); s.filled = s.bar = s.yes = s.side = None; raise Given(secs)   # what was typed into a shell still counts: nobody knows whether they have taken it away
+        s.H.got_back(); secs = time.perf_counter() - t; s.paused += secs; s.touched = time.perf_counter(); s.heard = time.monotonic(); s.filled = s.bar = s.yes = s.side = None; raise Given(secs)   # what was typed into a shell still counts: nobody knows whether they have taken it away
     def person(s):
         """The person has mouse or keyboard: they go first. It goes on when they have let go for a moment. TOUCHED: when they have pressed something, for then the cursor may be somewhere else."""
         s.P.wanted(); now = time.monotonic(); since, s.heard = s.heard, now
@@ -614,11 +614,14 @@ class World(Asks, Views):
                 if not left: return True
             return False
         except s.P.Fail: return False
-    def unasked(s): return s.P.YOLO.exists()   # the person wants to be asked nothing
+    def unasked(s):
+        """Is there nobody who could decide what the job leaves open? The person in a window, where they want windows; else whoever has given the job."""
+        j = L.me().job; return s.P.YOLO.exists() or not s.P.asking() and not (j and j.whole)
     def ask(s, question, choices=()):
-        """What only the person can decide. None: nobody has answered."""
-        t = time.perf_counter(); a = s.P.ask(question, *(choices or ('Yes',))); s.asked += time.perf_counter() - t
-        return None if getattr(s.P.ask, 'silent', False) else a
+        """What only the person can decide. None: nobody has answered. Without windows the question goes to whoever has given the job, an agent most often: that one knows more of what the person wants, and can ask them where they talk with each other."""
+        t = time.perf_counter(); box = s.P.asking(); a = s.P.ask(question, *(choices or ('Yes',))) if box else s.P.put_to(question + (f' ({" / ".join(choices)})' if choices else '')); s.asked += time.perf_counter() - t
+        if a is None or box and getattr(s.P.ask, 'silent', False): return None
+        s.answers = *s.answers, (question, a); return a
 
     # what the hands do
     def failed(f):
@@ -763,6 +766,7 @@ class World(Asks, Views):
                 ref = g and g.get('ref_id'); bare = lambda t: re.sub(r'\s+', '', t or '')
                 if s.H.paste(h, v, (lambda: bare(v)[-80:] in bare(s.E.text_of(ref))) if ref and s.E.text_of(ref) is not None else None): continue
             s.signs(h, v)
+            if g and g['role'] == 'cell': s.P.only_typed(h, g, v)
         if s.bar: s.H.taken(h, 3); f = s.H.focus().focus; s.bar = None if f and not s.H.belongs(f, s.bar[0]) and s.H.cls(f) == s.H.cls(s.bar[0]) else s.bar   # a field that is full hands the keyboard on to the next one of its kind. That is no pane, and nothing goes back
     def elsewhere(s, keys):
         """Return has taken the cursor to the window behind the small one that was filled: the text belongs there."""
@@ -1001,7 +1005,7 @@ def kept(P, job, out, mind, heard, trace=()):
     """The record of a job, on this computer only: every step with its times. The newest forty stay. With PC_TASK_LOG=1 also what the model was told, and what every wait was for."""
     import json, pc_task
     try:
-        out.ended = out.ended or time.perf_counter(); d = P.ROOT / 'tasks'; d.mkdir(exist_ok=True); [f.unlink(missing_ok=True) for f in sorted(d.glob('*.json'))[:-40]]
+        out.ended = out.ended or time.perf_counter(); d = P.ROOT / 'tasks'; d.mkdir(exist_ok=True); P.swept(sorted(d.glob('*.json'))[:-40])
         steps = [dict(order=a.order, at=a.moved and round(a.moved - out.began, 2), ended=round((a.ended or out.ended) - out.began, 2), ok=a.ok, why=a.why, again=a.again) for a in out.acts]
         (d / f'{time.strftime("%Y%m%d-%H%M%S")}.json').write_text(json.dumps(dict(job=job, said=out.said, **pc_task.report(out), steps=steps, model=mind.turns, **(dict(talk=[dict(h, at=round(h['at'] - out.began, 2)) for h in heard], trace=[(round(t - out.began, 2), x) for t, x in trace]) if heard else {})), ensure_ascii=False, indent=1), encoding='utf-8')
     except OSError: pass

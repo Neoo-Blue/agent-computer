@@ -19,7 +19,7 @@ MAC = sys.platform == 'darwin'; D = B.D; SHOW = '--show' in sys.argv; desk = os.
 def play(name, *orders, secs=150):
     """-> (what went wrong, seconds)"""
     f = D / f'{name}.play'; f.write_text('\n'.join(orders), 'utf-8'); me = D / 'model'; me.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{HERE}" "$@"\n'); me.chmod(0o755)
-    t = time.time(); r = subprocess.run([str(B.PC), 'task', f'The play {name}'], capture_output=True, encoding='utf-8', errors='replace', timeout=secs, env={**os.environ, 'PC_CLAUDE': str(me), 'PC_PLAY': str(f)}); said = r.stdout + r.stderr
+    t = time.time(); r = subprocess.run([str(B.PC), 'task', f'The play {name}'], capture_output=True, encoding='utf-8', errors='replace', timeout=secs, env={**os.environ, 'PC_CLAUDE': str(me), 'PC_PLAY': str(f), 'PC_TASK_WAIT': '0'}); said = r.stdout + r.stderr
     if SHOW: print(re.sub(r'(?m)^', '     ', said.strip())[:9000], flush=True)
     return [l.strip()[:260] for l in said.splitlines() if '<-' in l], time.time() - t
 def window():
