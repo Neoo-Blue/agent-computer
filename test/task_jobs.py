@@ -223,7 +223,7 @@ def done(sentence):
     t = time.perf_counter()
     if OLD: r = subprocess.run(['claude', '-p', sentence, '--model', 'opus', '--effort', 'low', '--allowedTools', 'Bash(pc *)', 'Bash(cat *)', 'Bash(ls *)', 'Read', 'Write', 'Skill', '--add-dir', str(T), '--permission-prompts', 'none', '--no-session-persistence'], capture_output=True, encoding='utf-8', errors='replace', timeout=420, env={k: v for k, v in os.environ.items() if not k.startswith(('CLAUDE', 'ANTHROPIC'))}, stdin=subprocess.DEVNULL)
     else:
-        q = subprocess.Popen([*PC, 'task', sentence], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace'); said = []; end = threading.Timer(420, q.kill); end.start()
+        q = subprocess.Popen([*PC, 'task', sentence], env={**os.environ, 'PC_TASK_WAIT': '0'}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace'); said = []; end = threading.Timer(420, q.kill); end.start()
         for l in q.stdout: said.append(l); '--show' in sys.argv and print(f'    {time.perf_counter() - t:5.1f}  {l.rstrip()[:230]}', flush=True)   # with the moment it came, from the outside
         q.wait(); end.cancel(); return time.perf_counter() - t, ''.join(said)
     return time.perf_counter() - t, (r.stdout or '') + (r.stderr or '')

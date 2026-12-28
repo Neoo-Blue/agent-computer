@@ -1,10 +1,12 @@
-"""What the person is asked before it is done: whatever pays, sends, deletes, gives a right away or starts a strange program. Which words count and how the question looks is decided by pc (risk,
-permit, ask). In here stands what an order is about to press, whichever way: by its name, by a place in the picture, with a key, at the end of a pull. It is asked about by that name, at the
-moment when it is pressed.
+"""What is thought about before it is done: whatever pays, sends, deletes, gives a right away or starts a strange program. In here stands what an order is about to press, whichever way: by its
+name, by a place in the picture, with a key, at the end of a pull. It is judged by that name, at the moment when it is pressed. Which words count is decided by pc (risk).
 
-A small program (pc_react) asks nobody: where such a thing stands it ends, and says that this needs an order."""
+What the person has ordered in their own words is done, and nobody asks them once more (pc_wish). What they have said is not to be done is not done. Of anything else the model is told, once: when it
+gives the same order again, then it has thought about it. No window comes up for any of that, unless they want it so: after "pc ask on" a window of pc asks them (permit, ask).
+
+A small program (pc_react) thinks about nothing: where such a thing stands that has not been ordered it ends, and says that this needs an order."""
 import os, pathlib, re, sys, time
-import pc_lanes as L, pc_orders as O
+import pc_lanes as L, pc_orders as O, pc_wish as Y
 from pc_shell import heavy, waits
 from pc_task import Thing, Unseen, Wrong, plain
 
@@ -13,6 +15,7 @@ GRANTS = re.compile(r'\b(allow|grant|authori[sz]e|permit|give (access|control|pe
                     r'|разрешить|установить|доверять|允许|授权|授予|信任|安装|允許|授權|安裝|許可|インストール|信頼|허용|설치|신뢰', re.I)
 REFUSES = re.compile(r'\b(don.?t|do not|not|never|no|without|cancel|nicht|nie|kein\w*|ne|pas|non|nunca|não|mai|не|нет)\b|不|别|勿|取消|拒|禁', re.I)
 AFTER = re.compile(r'\s*(しない|しません|하지|안| cent(er|re)\b)', re.I)                         # where the no stands behind the word. And a Trust Center is a place
+NAY = re.compile(r'\W*(no|nope|never|don.?t|do not|nein|nicht|non|pas|não|nunca|нет|не надо|不|不要|不用|不行|不可以|别|否|いいえ|だめ|やめて|아니요?|안\s?돼요?)(\W+(thanks|thank you|please|do(n.?t)?( do)? (that|it)|danke|bitte|merci|gracias|grazie|obrigad[oa]|спасибо|谢谢|了))*\W*', re.I)   # an answer that is a no and nothing else
 YES = re.compile(r'(yes|ok|always|download|ja|immer|oui|toujours|sí|si|siempre|sì|sempre|sim)\b|是(?!否)|好|总是|始终|下载|はい|常に|예|항상', re.I)   # with this in front it is no title: Yes, allow. Download and install
 AGREES = re.compile(r'(i )?(accept|agree|run|enable|turn on)\b|akzeptieren|zustimmen|ausführen|accepter|exécuter|aceptar|ejecutar|accett|esegui|aceitar|executar|принять|запустить|同意|接受|运行|執行|実行|동의|수락|실행', re.I)   # beside the plain ones of pc (yes, ok, continue)
 THROWS = re.compile(r'delet|remov|eras|uninstall|empty|lösch|entfern|deinstall|supprim|effac|désinstall|elimin|borrar|quitar|desinstal|exclu|apag|rimuov|cancell|disinstall|удал|очист|删除|刪除|移除|清空|卸载|削除|삭제|제거', re.I)   # what takes something away
@@ -29,6 +32,10 @@ SEEKS = re.compile(r'search|find|filter|such|recherch|busc|cerca|поиск|搜|
 ENDS = 'exe com scr msi msix appx bat cmd vbs vbe js jse wsf hta jar py pyw'.split() + ([] if os.name == 'nt' else 'desktop appimage run command app pkg mpkg workflow deb rpm flatpakref sh bash zsh tool terminal'.split()); RUNS = re.compile(rf'\.({"|".join(ENDS)})$', re.I)
 SHELL = re.compile(r'\b(terminal|console|shell|command line|eingabeaufforderung)\b|终端|控制台|命令行|ターミナル|터미널', re.I)   # a terminal inside another program, an editor for example, is a field that is called so
 COMMAND = re.compile(r'(?<![\w.\\-])(rm|ri|scp|destroy|truncate|drop\s+(?:table|database|schema|view|index|user)|restart-computer|del|delete|remove|purge|prune|upgrade|msiexec|add-appx\w*|erase|rd|rmdir|unlink|shred|format|mkfs\S*|dd|shutdown|clear-(?!host\b)\w+|remove-\w+|uninstall-\w+|send-\w+|stop-\w+|iex|invoke-expression|runas|sudo|push|publish|install|uninstall)(?![\w.-])|/quiet\b|(?<!\S)--?delete\b|\bgit\s+(clean|reset\s+--hard|branch\s+-D|stash\s+drop)\b|(?<!\S)--unregister\b|\bnet\s+user\s.*/add\b|\bicacls\s.*/grant\b|\bset-executionpolicy\b|(?<!\S)/(mir|purge)\b|\bcurl\s.*(?<!\S)(-F|-T|--upload-file|--form)\b|\bp?npm\s+i\b|\|\s*(ba|z)?sh\b', re.I)   # what deletes, sends or installs when it is a command
+COMMANDS = [(k, re.compile(x, re.I)) for k, x in ((Y.THROW, r'(?<![\w.\\-])(rm|ri|del|delete|remove|purge|prune|erase|rd|rmdir|unlink|shred|trash|truncate|drop|format|mkfs\S*|dd|uninstall|clear-\w+|remove-\w+|uninstall-\w+|erasedisk)(?![\w.-])|--?delete\b|--unregister\b|/(mir|purge)\b|\bgit\s+(clean|reset|branch|stash)\b|\bcrontab\s+-r'),
+            (Y.SEND, r'(?<![\w.\\-])(push|publish|scp|send-\w+|mail|sendmail|mutt|rsync)(?![\w.-])|\bcurl\b(?!.*\|)'), (Y.LEAVE, r'(?<![\w.\\-])(shutdown|reboot|poweroff|halt|restart-computer|stop-\w+|p?kill(all)?|systemctl)(?![\w.-])'),
+            (Y.GRANT, r'(?<![\w.\\-])(install|upgrade|msiexec|add-appx\w*|sudo|runas|iex|invoke-expression|chmod|softwareupdate)(?![\w.-])|/(quiet|add|grant)\b|-executionpolicy\b|\|\s*(ba|z)?sh\b'))]   # what such a command does. One that is in none of them gives a right away
+GENERIC = re.compile(r'set ?up|install(er|ation)?|update[rs]?|upgrade|win(dows)?|mac(os)?|linux|darwin|amd|arm|intel|universal|portable|free|full|app|file|program|tool|bin|new|latest|stable|release|beta|version|online|offline|web|user|download(er)?|exe|the|and|for', re.I)   # these say nothing about which program it is
 def is_heavy(said): return bool(COMMAND.search(said)) if os.name == 'nt' else heavy(said)   # Linux and a Mac: the line is read as their shells read it
 GIVES = re.compile(r'(.+\+)?enter|ctrl\+(shift\+)?[mjo]'); GOES = re.compile(r'home|left|up|down|(ctrl|alt)\+(left|[abpr])')   # the keys that give a shell its line, and those that take its cursor to where something else stands
 PASTING = 'ctrl+v', 'ctrl+shift+v', 'shift+insert', 'cmd+v'; PASTES = re.compile(r'\W*((paste|einfügen|coller|pegar|incolla|colar|вставить)\b|粘贴|貼上|贴上|ペースト|貼り付け|붙여넣)', re.I)   # the keys, and the entry of a menu, that hand over what was copied
@@ -42,6 +49,9 @@ class Asks:
     denied = ()        # {what they have said no to, or not answered: what was told then}
     boxes = {}         # {window: [(where, name)]}: the questions that are drawn into it, as pages do it
     job = typed_ = line_ = ''  # what the person has ordered, what was typed since the last return key, and the same with what was pasted in between
+    known_ = ()        # {what the model was told that the job does not say: when it orders that again it is done}
+    answers = ()       # ((what the model has asked, what was answered), ..)
+    vouched = ()       # {(program, kind)}: what was ordered there. A small program may press such a thing as well
     agreed = None      # the very line (LINE_) that they have said yes to while something was pasted: return asks no second time
 
     def question(s, w, name, things):
@@ -91,7 +101,10 @@ class Asks:
         this = P.short(r), plain(name), asks
         if this in s.denied: return s.denied[this]   # a click on it was refused: then a double click does not get through either
         if not risk and not s.grants(name, asks, role) and not (P.short(r) == 'coreservicesuiagent' and plain(name) == 'open'): return ''   # a Mac asks about what came from the internet: are you sure you want to open it?
-        s.shown_first(f'"{name}" was not pressed'); P.SENT[0] = True; t = time.perf_counter()   # from here on nothing is done a second time by itself
+        s.shown_first(f'"{name}" was not pressed'); t = time.perf_counter()
+        if no := s.unwished(r, [s.kind(risk)], this, f'"{name}" was not pressed', name): return no
+        P.SENT[0] = True   # from here on nothing is done a second time by itself
+        if not P.asking(): s.yes = this, t; return ''
         if P.YOLO.exists() or s.yes and s.yes[0] == this and t - s.yes[1] < 60: return ''
         print(f'        (you are asked about "{name[:80]}")', flush=True)
         try:
@@ -105,13 +118,30 @@ class Asks:
             return no
         finally: s.asked += (d := time.perf_counter() - t) * (d > .5) * bool(risk and P.risk(r, name))
         return ''
+    def whole_job(s): return '\n'.join([s.job, *(f'{q} {a}' for q, a in s.answers if not NAY.fullmatch(a))])   # with all that was said in answers
+    def wills(s, kind, name=''):
+        """Is it ordered? True, None or False, as pc_wish has it. The newest word counts: an answer goes before the job. Yes says what was asked, a bare no takes that back."""
+        for q, a in reversed(s.answers):
+            its = Y.says(a, kind, name)
+            if its is not False: return its
+            if Y.says(q, kind, name): return None if NAY.fullmatch(a) else True
+        return Y.says(s.job, kind, name)
+    def kind(s, risk): return Y.GRANT if not risk else Y.LEAVE if risk.re is s.P.LEAVES else Y.kind_of(risk[0])
+    def unwished(s, r, kinds, this, instead, name='', how='give this order once more, and it is done'):
+        """Where no window asks: '' when this is to be done, else what the model is told. THIS: what it is known by, when it is ordered again."""
+        if s.P.asking() or s.P.YOLO.exists(): return ''
+        says = {k: s.wills(k, name) for k in kinds}
+        if None in says.values(): return f'{instead}: the job says that this is not to be done. Leave it out, do not look for another way, and say at the end what is ready'
+        if not all(says.values()) and this not in s.known_: s.known_ = {*s.known_, this}; return f'{instead}: {" and ".join(Y.WHY[k] for k in says if not says[k])}, and the job does not say in so many words that this is wanted. If it is, {how}. If not, leave it out, and say at the end what is ready'
+        s.vouched = {*s.vouched, *((s.P.short(r) if r else '', k) for k in kinds)}; return ''
     def shown_first(s, instead):
         """Before anything that cannot be taken back. Whoever wanted to look at something first wanted to be sure of it, whether the person is asked or not."""
         if s.unseen: raise Unseen(f'{instead}: it cannot be taken back, and what you wanted to see before it you had not been shown yet. Here it is. If all is right, finish it now')
-    def want(s, question, yes, instead, w=None):
-        """A question of our own. Raises Wrong when the answer is no, or when there is none."""
+    def want(s, question, yes, instead, w=None, no=''):
+        """A question of our own. Raises Wrong when the answer is no, or when there is none. NO: what the model is told where no window asks, and nothing in the job allows it."""
         s.shown_first(instead); P = s.P
         if P.YOLO.exists(): return
+        if not P.asking(): raise Wrong(f'{instead}: {no}. Do not look for another way: leave it out, and say at the end what is missing')
         if question in s.denied: raise Wrong(s.denied[question])
         t = time.perf_counter()
         if w: P.ASKED[w.id] = L.me()
@@ -253,12 +283,21 @@ class Asks:
     def alone(s, w, names):
         """For a small program: the first of these that the person would have to be asked about, '' when there is none."""
         asks = lambda n: s.question(w, n, lambda: s.things(w)) if s.P.clean(n) in s.P.PLAIN or AGREES.match(n) else ''   # what does a bare Yes or OK answer there?
-        return '' if s.P.YOLO.exists() else next((n for n, role in names if s.risk({**s.raw[w.id], 'title': (q := asks(n)) or s.raw[w.id]['title']}, n, role) or s.grants(n, q, role) or PASTES.match(n) and s.a_shell(w)), '')
+        if s.P.YOLO.exists(): return ''
+        for n, role in names:
+            q = asks(n); r = s.raw[w.id]; risk = s.risk({**r, 'title': q or r['title']}, n, role)
+            if PASTES.match(n) and s.a_shell(w): return n
+            if not risk and not s.grants(n, q, role): continue
+            if s.P.asking(): return n
+            wish = s.wills(s.kind(risk), n)
+            if wish is None or not wish and (s.P.short(r), s.kind(risk)) not in s.vouched: return n
+            s.P.SENT[0] = True   # it buys a hundred towers, for that is what was ordered
+        return ''
 
     def may_sign_in(s, w):
         """A password goes to a website only when the job names that site, or when the person says so: a page can look like any other one."""
-        page = (s.pages.get(w.id) or '').casefold(); name = page.split('.')[-2:][0]; sites = [h.removeprefix('www.') for h in re.findall(r'(?<![\w-])(?:[\w-]+\.)+[^\W_]+', s.job.casefold(), re.A)]   # login.bank.co.uk belongs to bank.co.uk, other.co.uk does not
-        if page and not any(page == h or page.endswith('.' + h) for h in sites) and not (len(name) > 3 and re.search(rf'(?<!\w){re.escape(name)}(?!\w)', s.job, re.I)): s.want(f'The AI wants to type a password on the website {page}, which your job does not name.', 'Just once', 'the password was not typed')
+        page = (s.pages.get(w.id) or '').casefold(); name = page.split('.')[-2:][0]; sites = [h.removeprefix('www.') for h in re.findall(r'(?<![\w-])(?:[\w-]+\.)+[^\W_]+', s.whole_job().casefold(), re.A)]   # login.bank.co.uk belongs to bank.co.uk, other.co.uk does not
+        if page and not any(page == h or page.endswith('.' + h) for h in sites) and not (len(name) > 3 and re.search(rf'(?<!\w){re.escape(name)}(?!\w)', s.whole_job(), re.I)): s.want(f'The AI wants to type a password on the website {page}, which your job does not name.', 'Just once', 'the password was not typed', no=f'the job does not name the website {page}, and a page can look like any other one. If that is where it belongs, the job has to say so')
 
     # ---- programs and commands
     def may_open(s, w, things, name='', spot=None):
@@ -272,11 +311,22 @@ class Asks:
     def may_run(s, what, read=False):
         """A program or a script that is not installed here and that the job does not name is started only with a yes: many a file from a folder for downloads installs something without another word. READ: it is given to something that carries out whatever it is given, so its ending tells nothing."""
         f = os.path.abspath(os.path.expandvars(os.path.expanduser(what or ''))); own = [os.environ.get(k) for k in ('ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432', 'SystemRoot')] if os.name == 'nt' else ['/usr', '/bin', '/sbin', '/opt', '/snap', '/nix', '/var/lib/flatpak', '/System', '/Applications']
-        if (read or RUNS.search(what or '') or os.name != 'nt' and s.P.is_file_of_program(pathlib.Path(f))) and os.path.basename(f).casefold() not in s.job.casefold() and not any(d and f.casefold().startswith(d.casefold() + os.sep) for d in own): s.want(f'The AI wants to start this program:\n\n{what[:300]}', 'Just once', f'"{what}" was not started')
+        if not (read or RUNS.search(what or '') or os.name != 'nt' and s.P.is_file_of_program(pathlib.Path(f))) or os.path.basename(f).casefold() in s.whole_job().casefold() or any(d and f.casefold().startswith(d.casefold() + os.sep) for d in own): return
+        if s.P.asking() or not s.speaks_of(f): s.want(f'The AI wants to start this program:\n\n{what[:300]}', 'Just once', f'"{what}" was not started', no='the job does not name this program, and it is none that is installed here. If it is to be started, the job has to name it')
+    def speaks_of(s, f):
+        """Does the job mean this program, or say that something is to be installed? A job names it without the version, the system and the ending that stand in the name of its file."""
+        stem = re.sub(r'\.\w+$', '', os.path.basename(f)); words = {re.sub(r'[\W\d_]+', ' ', stem).strip(), *(w for w in re.findall(r'[^\W\d_]{3,}', re.sub(r'(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])', ' ', stem)))}
+        return any(len(w) > 1 and not GENERIC.fullmatch(w) and re.search(rf'(?<![a-zà-ÿа-я]){re.escape(w.casefold())}(?![a-zà-ÿа-я])', s.whole_job().casefold()) for w in words) or s.wills(Y.GRANT) is True
     def may_start(s, what, line, reads=False):
         """A whole command line: judged as in a terminal, and the files in it as when they are opened. READS: its program carries out what it is given to read."""
-        if is_heavy(what): s.P.SENT[0] = True; s.want(f'The AI wants to start this:\n\n{what[:300]}', 'Just once', 'it was not started')
+        if is_heavy(what): s.may_give(None, what, f'The AI wants to start this:\n\n{what[:300]}', 'it was not started')
         for n, f in enumerate(line): os.path.isfile(f) and (not n or os.name == 'nt' or reads) and s.may_run(f, bool(n) and reads)
     def may_command(s, w, said):
         """A command that deletes, sends or installs is asked about like a button that does."""
-        if is_heavy(said): s.P.SENT[0] = True; s.want('The AI wants to give this command' + (f' in "{s.raw[w.id]["title"][:80]}"' if w else '') + f':\n\n{said[:300]}', 'Just once', 'the command was not given')
+        if is_heavy(said): s.may_give(w, said, 'The AI wants to give this command' + (f' in "{s.raw[w.id]["title"][:80]}"' if w else '') + f':\n\n{said[:300]}', 'the command was not given')
+    def may_give(s, w, said, question, instead):
+        P = s.P; s.shown_first(instead); flat = lambda t: ' '.join(t.split()).casefold()
+        if P.asking() or P.YOLO.exists(): P.SENT[0] = True; return s.want(question, 'Just once', instead)
+        how = 'it still stands in the line, and the return key once more gives it' if said in (s.line_, s.typed_) else 'give this order once more, and it is done'
+        if flat(said) not in flat(s.whole_job()) and (no := s.unwished(s.raw[w.id] if w else None, [k for k, x in COMMANDS if x.search(said)] or [Y.GRANT], ('command', said), instead, how=how)): raise Wrong(no)   # run npm i tool: there the job says the very command
+        P.SENT[0] = True

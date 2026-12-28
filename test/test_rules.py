@@ -1,6 +1,6 @@
 # The rules on made-up windows: which button fits a name, what asks the person, which popups may be closed and, more important, which may not,
 # and what is kept and shared. Runs anywhere, no screen needed
-import importlib.util, os, pathlib, sys, tempfile; sys.stdout.reconfigure(encoding='utf-8')
+import importlib.util, io, os, pathlib, sys, tempfile; sys.stdout.reconfigure(encoding='utf-8')
 os.environ['PC_HOME'] = tempfile.mkdtemp(); import atexit, shutil; atexit.register(shutil.rmtree, os.environ['PC_HOME'], True); os.environ['PC_NATIVE'] = 'off'; [os.environ.pop(k, None) for k in ('PC_ONLY', 'PC_POPUPS')]  # without the real eyes and hands, also where they are installed: those are tested in test_steps.py
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1])); s = importlib.util.spec_from_file_location('pc', str(pathlib.Path(__file__).parents[1] / 'pc.py')); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); m.SHARE.write_text('off')
 bad = 0
@@ -96,8 +96,27 @@ for name, key in [('Notepad.exe', 'notepad'), ('facebook.com', 'web_facebook.com
 good = {'id': 'a', 'about': 'save it', 'needs': ['x'], 'steps': [['type', '*', '{x}'], ['click', '*', 'Save']], 'roles': ['text', 'button']}
 for name, change, right in [('plain', {}, 1), ('fixed text', {'steps': [['type', '*', 'rm all'], ['click', '*', 'Save']]}, 0), ('another program', {'steps': [['type', 'terminal', '{x}'], ['click', '*', 'Save']]}, 0), ('a command', {'steps': [['open', '*', 'cmd'], ['click', '*', 'Save']]}, 0), ('win+r', {'steps': [['key', '*', 'win+r'], ['click', '*', 'Save']]}, 0), ('no steps', {'steps': None}, 0)]: check('from the library: ' + name, bool(m.sound({**good, **change})), bool(right))
 
-# one question per step
-asked = []; m.ask = lambda q, *yes: asked.append(q) or 'Just once'; m.permit(main, 'Send'); m.permit(main, 'Send'); check('one question', len(asked), 1); m.ONCE.clear(); m.permit(main, 'Send'); check('and again in the next step', len(asked), 2)
+# one question per step, for who wants a window that asks
+asked = []; m.ask = lambda q, *yes: asked.append(q) or 'Just once'; m.WINDOWS.touch(); m.permit(main, 'Send'); m.permit(main, 'Send'); check('one question', len(asked), 1); m.ONCE.clear(); m.permit(main, 'Send'); check('and again in the next step', len(asked), 2)
+m.YOLO.touch(); m.ONCE.clear(); m.permit(main, 'Send'); check('who wants to be asked nothing at all is not asked', (len(asked), m.asking()), (2, False)); m.YOLO.unlink(); m.WINDOWS.unlink(); m.ONCE.clear(); asked.clear()
+# without that nobody is asked: whoever presses a button by its name means it. What was called by its place or by something else is named first, and the word of a stranger is no order
+def pressing(name, by=None, others=False):
+    m.SENT[0] = False; m.BY_OTHERS[0] = others
+    try: m.permit(main, name, by); return 'pressed' + ', counts as sent' * m.SENT[0]
+    except m.Fail as e: return str(e)
+    finally: m.BY_OTHERS[0] = False
+for what, a, want in [('by its name', ('Send',), 'pressed, counts as sent'), ('by its name, written otherwise', ('Send', 'send...'), 'pressed, counts as sent'), ('by a part of it that sends as well', ('Send now', 'Send'), 'pressed, counts as sent'), ('a harmless one at a place', ('Bold', '30,40'), 'pressed'), ('a harmless one of others', ('Bold', None, True), 'pressed')]: check('no window: ' + what, pressing(*a), want)
+r = pressing('Send', '30,40'); check('no window: at a place there is one that sends', [q in r for q in ('nothing was pressed', 'at 30,40', '"Send"', 'pc click editor "Send"')], [True] * 4)
+r = pressing('Delete all', 'All'); check('no window: under a harmless name there is one that deletes', [q in r for q in ('nothing was pressed', 'for All', '"Delete all"')], [True] * 3)
+r = pressing('Send', None, True); check('no window: a way that comes from others sends nothing', [q in r for q in ('comes from others', 'was not pressed', 'pc click editor "Send"')], [True] * 3); check('and nobody was asked about any of it', asked, [])
+# pc ask: on by whoever wants it, off again only with a yes of the person
+def told_(*a):
+    out, sys.stdout = sys.stdout, io.StringIO()
+    try: m.main(['ask', *a]); return sys.stdout.getvalue()
+    except m.Fail as e: return 'STOP ' + str(e)
+    finally: sys.stdout = out
+r = [told_()[:13], told_('on')[:13], m.asking(), told_('off')[:4], m.asking(), len(asked)]; m.ask = lambda q, *yes: asked.append(q) or yes[0]; r += [told_('off')[:13], m.asking(), len(asked)]
+check('pc ask: off as it comes, on at once, off again with a yes', r, ['no window ask', 'a window asks', True, 'STOP', True, 1, 'no window ask', False, 2])
 # files written by PowerShell
 f = m.TMP / 'steps'
 for code in ('utf-8', 'utf-8-sig', 'utf-16'): f.write_bytes('click 保存'.encode(code)); check('steps in ' + code, m.written(f), 'click 保存')
@@ -186,7 +205,7 @@ parts_ = sorted(f_.stem for f_ in _p.Path(__file__).resolve().parent.parent.glob
 for f_, n_ in (('install.ps1', 1), ('pyproject.toml', 1)):  # build.sh and install.sh take them from pyproject.toml
     text_ = (_p.Path(__file__).resolve().parent.parent / f_).read_text('utf-8'); check(f'{f_} names every part', [p for p in parts_ if len(re.findall(rf'(?<![\w-]){p}(?!\w)', text_)) < n_], [])
 # a pc that goes to sleep in the very moment somebody knocks: nothing is done yet, so the call goes on by itself. One that had taken the work and then ended is told
-import io, pc_go
+import pc_go
 in9, sys.stdin = sys.stdin, io.StringIO()   # the empty input of Windows calls itself a terminal, and at one of those nobody is waited for
 check('whose words are read before the call goes out: a whole job may come on stdin too', [pc_go.reads(x.split()) for x in ('task', 'task open_word', 'do', 'do steps.txt', 'py', 'web', 'again word 1', 'draw paint size=9x9', 'draw paint a.svg', 'look', 'see word', '')], [True, False, True, False, True, True, True, True, False, False, False, False]); sys.stdin = in9
 class Line:

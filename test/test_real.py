@@ -22,7 +22,11 @@ def blind():
     log = T / 'blind.log'; py = sys.executable; subprocess.Popen([py, str(pathlib.Path(__file__).with_name('blind.py')), str(log)]); time.sleep(4); read = lambda: log.read_text('utf-8') if log.exists() else ''
     pc('see', 'Blind App'); pc('click', 'Blind App', 'CONTINUE'); time.sleep(.5); check('pressed a drawn button by its word', 'clicked CONTINUE' in read())
     pc('type', 'Blind App', 'hello'); time.sleep(.5); check('typed into a program with no fields', 'typed hello' in read())
-    p = subprocess.Popen([PC, 'click', 'Blind App', 'SEND'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace'); time.sleep(12)
+    r, _ = pc('click', 'Blind App', '308,203'); check('at a place where SEND stands nothing is pressed: that is told first, without a window', r.returncode == 1 and '"SEND"' in r.stderr and 'clicked SEND' not in read())
+    os.environ.get('CI') and windows(log, read)  # only on a computer that is nobody's: whether windows ask, and YOLO, is for the person to say
+    n = read().count('clicked SEND'); r, _ = pc('click', 'Blind App', 'SEND'); time.sleep(.5); check('called by its name it is pressed at once, and no window asks', r.returncode == 0 and read().count('clicked SEND') == n + 1)
+def windows(log, read):  # after "pc ask on"
+    pc('ask', 'on'); p = subprocess.Popen([PC, 'click', 'Blind App', 'SEND'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace'); time.sleep(12)
     ad = str(BIN / 'agent-desktop'); w = [x for x in json.loads(subprocess.run([ad, 'list-windows'], capture_output=True, encoding='utf-8').stdout)['data'] if x['title'] == 'pc asks']
     check('SEND asks the person first', bool(w) and 'clicked SEND' not in read()); r, _ = pc('see'); check('the question window is hidden from agents', 'pc asks' not in r.stdout)
     u = __import__('ctypes').windll.user32; u.PostMessageW(u.FindWindowW(None, 'pc asks'), 0x10, 0, 0)  # the person closes the question without an answer
@@ -30,10 +34,9 @@ def blind():
     p = subprocess.Popen([PC, 'click', 'Blind App', '308,203'], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding='utf-8', errors='replace'); time.sleep(10)
     w = [x for x in json.loads(subprocess.run([ad, 'list-windows'], capture_output=True, encoding='utf-8').stdout)['data'] if x['title'] == 'pc asks']; check('pressing that spot asks too', bool(w) and 'clicked SEND' not in read())
     subprocess.run(['taskkill', '/PID', str(p.pid), '/T', '/F'], capture_output=True); time.sleep(1)
-    if os.environ.get('CI'):  # only on a computer that is nobody's: YOLO belongs to the person
-        (HOME / '.pc' / 'yolo').touch()
-        try: pc('click', 'Blind App', 'SEND'); time.sleep(.5); check('YOLO does not ask', 'clicked SEND' in read())
-        finally: pc('yolo', 'off')
+    (HOME / '.pc' / 'yolo').touch()
+    try: pc('click', 'Blind App', 'SEND'); time.sleep(.5); check('YOLO does not ask', 'clicked SEND' in read())
+    finally: pc('yolo', 'off'); (HOME / '.pc' / 'ask').unlink(missing_ok=True)
 def web():
     code = 'new_tab("https://example.com")\nwait_for_load()\nprint(js("document.title"), "|", js("navigator.platform"), "|", js("navigator.userAgentData.platform"))\n'
     r, _ = pc('web', stdin=code); check('browser: opened a page and read it', 'Example Domain' in r.stdout); pc('web-as', 'mac'); r, _ = pc('web', stdin=code); check('websites are told Mac', 'macOS' in r.stdout); pc('web-as', 'real')
