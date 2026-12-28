@@ -1257,25 +1257,45 @@ DESKS = {'gnome-shell', 'plasmashell', 'ksmserver-logout-greeter', 'xfce4-panel'
 LEAVES = re.compile(r'^(lock|suspend|sleep|hibernate|log ?out|sign out|shut ?down|power off(?! menu)|restart|reboot|switch user|sperren|bereitschaft|abmelden|herunterfahren|ausschalten|neu ?starten|verrouiller|mettre en veille|se déconnecter|éteindre|redémarrer|bloquear|suspender|cerrar (la )?sesión|apagar|reiniciar|锁定|挂起|注销|关机|重新?启动|重启)\b', re.I)  # there this ends the work of everybody here, or needs the person's password to go on
 ONCE = set()  # what "Just once" was said to, until the step is over
 SENT = [False]  # something was sent, paid or deleted in this job: it must not be done a second time
+ASKERS = []  # threads that have shown a question and wait for the next one. None of them ever ends: what draws the window (Tcl) works in a thread only if no earlier one had the same number, and Windows gives the number of one that has ended to the next. There no window came up and no clock ran, and the call hung for good
+SHOWS = 15  # seconds, and a window is there at the latest
+def drawn_there(f):  # F shows a window, calls what it is given as soon as that can be seen, and comes back with the answer: all of it in one of those threads
+    try: line = ASKERS.pop()
+    except IndexError:
+        import queue; line = queue.SimpleQueue()
+        def goes_on():
+            while True: line.get()()
+        threading.Thread(target=goes_on, daemon=True).start()
+    up, over, got = threading.Event(), threading.Event(), []
+    def job():
+        try: got[:] = f(up.set), None
+        except BaseException as e: got[:] = None, e
+        ASKERS.append(line); over.set()
+    line.put(job); end = time.time() + SHOWS
+    while not over.wait(.1):
+        if not up.is_set() and time.time() > end: raise Fail('the person could not be asked: the window with the question did not come up. Nothing was done')
+    if got[1]: raise got[1]
+    return got[0]
 def ask(q, *yes):  # our own question window; no answer means no
     a = 'No'; l = L.me(); ask.silent = False  # SILENT: nobody has answered
     if MAC:
         names = ', '.join(f'"{x}"' for x in ('No', *yes)); r = subprocess.run(['osascript', '-e', 'on run a', '-e', f'display dialog (item 1 of a) with title "{ASKS}" buttons {{{names}}} default button "No" giving up after 100', '-e', 'end run', q], capture_output=True, text=True).stdout
         a = next((x for x in yes if f'returned:{x}' in r), 'No'); ask.silent = 'gave up:true' in r
     elif WIN or os.environ.get('DISPLAY'):
-        def question():
+        def question(up):
             import gc, tkinter as tk
-            t = tk.Tk(); t.title(ASKS); t.attributes('-topmost', True); got = ['']; tk.Label(t, text=q, font=('', 12), wraplength=460, justify='left', padx=24, pady=20).pack(); f = tk.Frame(t, pady=14); f.pack()
-            for x in ('No', *yes): tk.Button(f, text=x, width=max(13, min(len(x) + 2, 40)), command=lambda x=x: (got.__setitem__(0, x), t.destroy())).pack(side='left', padx=6)
-            def still(): (got.__setitem__(0, 'No'), t.destroy()) if l.left() else t.after(300, still)  # whoever asked has gone: then there is nothing to allow any more
-            try: still(); t.after(100000, t.destroy); t.update(); L.aside(t.mainloop); ask.silent = not got[0]; return got[0] or 'No'
+            try:
+                t = tk.Tk(); t.bind('<Map>', lambda e: e.widget is t and up()); t.title(ASKS); t.attributes('-topmost', True); got = ['']; tk.Label(t, text=q, font=('', 12), wraplength=460, justify='left', padx=24, pady=20).pack(); f = tk.Frame(t, pady=14); f.pack()
+                for x in ('No', *yes): tk.Button(f, text=x, width=max(13, min(len(x) + 2, 40)), command=lambda x=x: (got.__setitem__(0, x), t.destroy())).pack(side='left', padx=6)
+                def still(): (got.__setitem__(0, 'No'), t.destroy()) if l.left() else t.after(300, still)  # whoever asked has gone: then there is nothing to allow any more
+                still(); t.after(100000, t.destroy); t.update(); t.mainloop(); ask.silent = not got[0]; return got[0] or 'No'
             finally: still = f = t = None; gc.collect()  # nothing of that window may be left over for another thread to tidy up: the library that draws it ends the whole process then
         ask.open = getattr(ask, 'open', 0) + 1
         if NAT: H.BY_HAND = collections.deque(maxlen=0)  # the hand that answers does not take the mouse away from anybody: no program in the background ends for that, neither the one that asks nor another
         def over():
             ask.open -= 1
             if NAT and not ask.open: H.BY_HAND = collections.deque(maxlen=400)
-        try: a = question()
+        try: a = L.aside(drawn_there, question)
         finally: t_ = threading.Timer(2, over); t_.daemon = True; t_.start()  # nor for the way back
         wanted()  # the person may take a minute. Others go on meanwhile
     return a
