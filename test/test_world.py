@@ -143,7 +143,7 @@ box2, cell2, next2 = (dict(pid=9, hwnd=1, ref_id=i, role=r, name=q, states=['foc
 for into2, text2, then2, want in ((box2, 'C:C', 'C1:C1048576', True), (box2, '3:3', 'A3:AMJ3', True), (box2, '1/2', '01/02/2026', True), (box2, 'b3', 'B3', True), (cell2, 'Total', 'Total', True), (box2, 'C:C', 'A1', False), (box2, 'Quarterly report', 'Quartely report', False), (box2, 'Total', 'Tootal', False), (box2, '123', '1223', False), (cell2, '123', '1223', False), (cell2, 'C:C', 'C1:C9', False)):
     at = [into2]; has = {'u1': 'A1', 'u2': 'Purpose'}; did.clear()
     def away(ks, then2=then2): at[0] = next2; has['u1'] = then2
-    w = world(P=N(Fail=Fail, same_number=lambda a, b: False, told_by=lambda *a: False, reads=lambda *a: did.append('picture') or [], again_read=lambda *a: [], hides=lambda *a: None, a_terminal=lambda r: False), H=N(is_front=lambda h: True, focus=lambda: N(focus=1), cls=lambda h: 'x', SLOW=('no',)), E=N(Eyes=Fail, focused=lambda *a: at[0], text_of=lambda ref, *a: has[ref]), things=lambda w: did.append('window') or [], nap=lambda s: time.sleep(.004), changed=lambda *a: True, signs=lambda h, t: None, keys=away, typed_='', line_='')
+    w = world(P=N(Fail=Fail, same_number=lambda a, b: False, told_by=lambda *a: False, reads=lambda *a: did.append('picture') or [], again_read=lambda *a: [], hides=lambda *a: None, only_typed=lambda *a: None, a_terminal=lambda r: False), H=N(is_front=lambda h: True, focus=lambda: N(focus=1), cls=lambda h: 'x', SLOW=('no',)), E=N(Eyes=Fail, focused=lambda *a: at[0], text_of=lambda ref, *a: has[ref]), things=lambda w: did.append('window') or [], nap=lambda s: time.sleep(.004), changed=lambda *a: True, signs=lambda h, t: None, keys=away, typed_='', line_='')
     w.type([('text', text2), ('key', 'enter')]); said2 = w.typed(page, [text2], None); check(f'{text2}, typed into a {into2["role"]} that shows {then2} after return, {"has arrived, and nothing else is asked" if want else "has not"}', (said2 == '' and not did) if want else said2 != '', (said2, did))
 
 for shell in (True, False):
@@ -457,6 +457,9 @@ def fields(**k):
 for do9 in ('fill', 'pick', 'drag'):
     h9, w = fields(person=lambda: None); x9 = T.Thing('list' if do9 == 'pick' else 'field', 'Search', box=(500, 20, 200, 24), ref=dict(role='combobox' if do9 == 'pick' else 'textfield', ref_id='u2', states=[])); w.click(T.Thing('document', 'Text', box=(50, 50, 300, 300), ref=dict(role='document', ref_id='u1')), 'click'); w.nap(.01)
     w.drag([T.Thing('place', box=(500, 20, 1, 1)), T.Thing('place', box=(600, 20, 1, 1))]) if do9 == 'drag' else getattr(w, do9)(x9, 'tea'); w.nap(.01); w.keys(['enter']); check(f'the key behind {do9} goes to where that was done, and not back into the text that was clicked before', h9.got == [(3, 'return')], (h9.got, h9.given))
+# A table for sums goes on writing by itself, from the cells above: East became Eastwood, tab took it, and nobody noticed
+cells9 = []; h9, w = fields(person=lambda: None); w.E.focused = lambda *a: dict(pid=9, role='cell', name=f'B{len(h9.got)}', ref_id='u1', states=[]); w.E.text_of = lambda *a: None; w.P.only_typed = lambda h, n, v: cells9.append((n['name'], v, h9.got[-1][1])); w.type(O.read('type "Kanye" tab "East" enter').keys)
+check('what is typed into a cell stays as it was typed: that is seen to before the next key', cells9 == [('B0', 'Kanye', 'Kanye'), ('B2', 'East', 'East')], (cells9, h9.got))
 h9, w = fields()
 try: w.type(O.read('type "Month" tab "Sales" enter "Jan" tab "120" enter "Feb" tab "130" enter').keys); how9 = 'typed to the end'
 except T.Wrong as e: how9 = str(e)

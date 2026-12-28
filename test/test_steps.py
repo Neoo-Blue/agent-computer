@@ -215,7 +215,7 @@ class H:
     def give_cursor(h, c): return False
     def free_board(most=.04): pass
     SHARED = [lambda: False]
-OWNER = {}; AGAIN = []; pc.NAT = True; pc.E = E; pc.H = H; pc.each_once = lambda: pc.LOOKED_AT; pc.reads = lambda w, want=None, im=None: []; pc.ask = lambda q, *yes: PC.asked.append(q) or (PC.answer if PC.answer in yes else 'No'); pc.library = lambda *a, **k: None; pc.beside = lambda *a: None
+OWNER = {}; AGAIN = []; ASKS_ = pc.ask; pc.NAT = True; pc.E = E; pc.H = H; pc.each_once = lambda: pc.LOOKED_AT; pc.reads = lambda w, want=None, im=None: []; pc.ask = lambda q, *yes: PC.asked.append(q) or (PC.answer if PC.answer in yes else 'No'); pc.library = lambda *a, **k: None; pc.beside = lambda *a: None
 def step(*t, secs=.4):
     out, sys.stdout = sys.stdout, io.StringIO()
     try: return pc.step(list(t), secs)[0]
@@ -659,6 +659,9 @@ f, g_ = Text('Chrome_RenderWidgetHostHWND', 'textfield', name='A', form=lambda v
 def excel(**k): s = Sheet(**k); return Window('excel.exe', 'Book1 - Excel', s), s
 w, s = excel(); desk(w, s, lag=.003); r = do(row_('excel', 'Region', '+tab', 'Sum', '+return', 'North', '+tab', '=B1*2', '+return', 'South', '+down', 'West', '+right')); check('cells: every text in its place', (s.g, Q.steps, 'STOP' in r), ({(0, 0): 'Region', (0, 1): 'Sum', (1, 0): 'North', (1, 1): '=B1*2', (2, 0): 'South', (3, 0): 'West'}, [], False))
 w, s = excel(cells={(0, 0): 'South America'}, row=1); desk(w, s); do(row_('excel', 'South', '+return', 'North', '+return')); check('cells: what Excel adds from above is not taken', (s.g[1, 0], s.g[2, 0]), ('South', 'North'))
+keys_ = []; was_ = H.press, H.cls, H.focus; H.press = lambda h, k, *a: keys_.append(k); H.cls = lambda h: 'SALFRAME'; H.focus = lambda: type('F', (), {'focus': 0})
+for n_, t_ in (('C12', 'East'), ('"C12"', 'East'), ('Report.docx', 'Rep'), ('C12', '=SUM(A1:A3)'), ('C12', '1240'), ('C12', '-5')): pc.only_typed(1, dict(role='cell', name=n_), t_); keys_.append('|')
+H.press, H.cls, H.focus = was_; check('cells: nor in any other table for sums. Where letters look for a file nothing is deleted', ''.join(keys_), 'delete|delete|||||')
 w, s = excel(row=2, col=3); s.home = 1; desk(w, s, lag=.002); r = do(row_('excel', 'a', '+return', 'b', '+tab', 'c', '+return', 'd', '+return')); check('cells: a line that was begun before', (s.g, 'STOP' in r, 'look whether' in r), ({(2, 3): 'a', (3, 1): 'b', (3, 2): 'c', (4, 1): 'd'}, False, False))
 w, s = excel(right=True); desk(w, s); r = do(row_('excel', 'a', '+return', 'b', '+return', 'c', '+return')); check('cells: return goes to the right in this Excel', (s.g, 'STOP' in r, len(Q.steps) > 2), ({(0, 0): 'a', (0, 1): 'b', (0, 2): 'c'}, False, True))
 w, s = excel(); s.no = {(1, 0)}; desk(w, s); r = do(row_('excel', 'a', '+return', 'b', '+return', 'c', '+return')); check('cells: one that took nothing is named', ('cell A2 is empty, "b" did not get in' in r, r[:14]), (True, 'STOP step 3 of'))
@@ -824,6 +827,8 @@ check('keys are no name of a program', [as_text(pc.parts(pc.script('click alpha 
 check('below a name: a pause is a pause, the whole screen the whole screen, and a drawing gets its program', as_text(pc.parts(pc.script('[paint]\npause 2\nlook screen\ndraw size=100x100 <<END\n<svg/>\nEND\nclick Save'))), [[('paint', ['pause 2', 'look screen', 'draw paint size=100x100 <svg/>', 'click paint Save'])]])
 reset(big); shade[:] = [10]; code, said = once(['look', 'draw', '4', '.01']); im = opened_(said); check('four pictures one after the other, on one sheet', (code, im is not None and im.width > im.height * .8), (0, True))
 from PIL import Image as Image_; f_ = pathlib.Path(tempfile.mkdtemp()) / 'plan.png'; Image_.new('RGB', (300, 200), 'red').save(f_); code, said = once(['look', str(f_)]); im = opened_(said); check('a picture that was saved is shown itself, not the window it was made in', (code, im is not None and im.getpixel((im.width // 2, im.height // 3))[0] > 200 > 90 > im.getpixel((im.width // 2, im.height // 3))[1], 'plan.png: 300 x 200 pixels' in once(['look', str(f_)], sees='')[1]), (0, True, True))
+old_ = [pc.TMP / f'look-{1000000000000 + i}.jpg' for i in range(30)]; [x.write_bytes(b'') for x in old_]; keeps_ = open(old_[0], 'rb'); reset(big); code, said = once(['look', 'draw'])
+check('an old picture that another program has open at this moment ends no look', (code, opened_(said) is not None, 'Error' in said, old_[1].exists()), (0, True, False, False)); keeps_.close(); once(['look', 'draw']); check('.. it goes the next time', old_[0].exists(), False); [x.unlink(missing_ok=True) for x in old_]
 code, said = once(['look', str(f_.with_name('none.png'))], sees=''); check('and one that is not there is told', (code != 0, 'there is no file' in said), (True, True)); shutil.rmtree(f_.parent)
 code, said = once(['py'], 'show(__import__("PIL.Image", fromlist=["Image"]).new("RGB", (300, 200), "red"), "mine")\nprint("seven")'); im = opened_(said); check('a small program answers with a picture of its own', (code, im is not None and im.getpixel((30, 30))[0] > 200), (0, True))
 code, said = once(['py'], 'print("no picture")', '1'); check('and with words when it shows none', (code, said.strip()), (0, 'no picture'))
@@ -1737,5 +1742,31 @@ for k, n, f_ in real_: setattr(k, n, f_) if f_ else delattr(k, n)
 
 # two agents at one computer: what the one adds to its choice, and has looked for in vain, says nothing about the other
 pc.ADDS[0], pc.SLID[:] = True, ((1, 'a.txt'), time.time()); r = [any(x is y for y in pc.L.KEEP) for x in (pc.ADDS, pc.SLID)]; pc.blank(); check('who begins has chosen nothing yet', (r, pc.ADDS, pc.SLID), ([True, True], [False], [None, 0]))
+
+# the window with a question to the person. What draws it (Tcl) works in a thread only when no earlier one had the same number, and Windows gives the number of one that has ended to the next: nothing came up there, no clock ran, and the
+# call hung for good. In the pc that runs as administrator that was one question in sixteen
+class Part_:
+    def __init__(s, up, text='', command=None, **k): s.top = up.top; command and s.top.buttons.update({text: command})
+    def pack(s, **k): pass
+class Top_:
+    def __init__(s): s.top = s; s.buttons, s.told, s.over, s.who = {}, {}, threading.Event(), threading.current_thread(); shown_.append(s)
+    def bind(s, what, f): s.told[what] = f
+    def update(s): none_[0] or [f(types.SimpleNamespace(widget=s)) for f in s.told.values()]
+    def mainloop(s): s.over.wait(3)
+    def destroy(s): s.over.set()
+    def __getattr__(s, n): return lambda *a, **k: None
+if sys.platform != 'darwin':  # there the system shows it
+    shown_, none_, said_ = [], [False], []; was_ = {k: sys.modules.get(k) for k in ('tkinter',)}, os.environ.get('DISPLAY'); sys.modules['tkinter'] = type(sys)('tkinter'); vars(sys.modules['tkinter']).update(Tk=Top_, Label=Part_, Frame=Part_, Button=Part_); os.environ['DISPLAY'] = ':0'
+    def asks_(q): t = threading.Thread(target=lambda: said_.append((q, ASKS_(q, 'Just once')))); t.start(); return t
+    def there_(n, end=5): t0 = time.time(); [time.sleep(.01) for _ in iter(lambda: len(shown_) < n and time.time() - t0 < end, False)]; return len(shown_) >= n
+    for i in range(3): t_ = asks_(i); there_(i + 1) and shown_[i].buttons['Just once'](), shown_[i].destroy(); t_.join(5)
+    check('three questions one after the other are answered', said_, [(i, 'Just once') for i in range(3)])
+    check('.. from a thread that has not ended since: in a new one with the number of an earlier one no window comes up', ([x.who.is_alive() for x in shown_], len({x.who for x in shown_})), ([True] * 3, 1))
+    two_ = asks_('one'), asks_('two'); there_(5); check('two agents ask at the same time: both windows are there', (len(shown_), [x.over.is_set() for x in shown_[3:]]), (5, [False, False])); [x.buttons['No']() for x in shown_[3:]]; [t.join(5) for t in two_]; check('.. and both are answered', sorted(said_[3:]), [('one', 'No'), ('two', 'No')])
+    none_[0] = True; pc.SHOWS = .3; t0 = time.time()
+    try: how_ = ASKS_('three', 'Just once')
+    except pc.Fail as e: how_ = str(e)
+    check('a window that does not come up is told at once, and is no answer', ('did not come up' in how_, time.time() - t0 < 2), (True, True)); shown_[-1].destroy(); none_[0] = False
+    [sys.modules.pop(k) if v is None else sys.modules.__setitem__(k, v) for k, v in was_[0].items()]; os.environ.pop('DISPLAY') if was_[1] is None else os.environ.__setitem__('DISPLAY', was_[1])
 
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))

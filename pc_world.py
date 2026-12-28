@@ -766,6 +766,7 @@ class World(Asks, Views):
                 ref = g and g.get('ref_id'); bare = lambda t: re.sub(r'\s+', '', t or '')
                 if s.H.paste(h, v, (lambda: bare(v)[-80:] in bare(s.E.text_of(ref))) if ref and s.E.text_of(ref) is not None else None): continue
             s.signs(h, v)
+            if g and g['role'] == 'cell': s.P.only_typed(h, g, v)
         if s.bar: s.H.taken(h, 3); f = s.H.focus().focus; s.bar = None if f and not s.H.belongs(f, s.bar[0]) and s.H.cls(f) == s.H.cls(s.bar[0]) else s.bar   # a field that is full hands the keyboard on to the next one of its kind. That is no pane, and nothing goes back
     def elsewhere(s, keys):
         """Return has taken the cursor to the window behind the small one that was filled: the text belongs there."""
