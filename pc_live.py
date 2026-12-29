@@ -323,8 +323,8 @@ class View:
             for i in (1, 2):  # what trembles does not go anywhere: only as much of it counts as is beyond doubt
                 m = sum(p[i] for p in q) / n; a = sum((p[0] - t) * p[i] for p in q) / d; e = sum((p[i] - m - a * (p[0] - t)) ** 2 for p in q) / (n - 2) / d; v.append(a * max(0, 1 - 4 * e / (a * a + 1e-12)))
         s.path.append((at, x, y, *v)); return v
-    def circle(s):
-        """How many points of the mouse are once round. One small turn tells it roughly, by how much further the edges go than the middle; then it goes round once, looks from where the beginning may come into sight again, and turns until it stands before it: about a second. .sure: it has found that place again. If not, the rough number is taken."""
+    def circle(s, tries=3):
+        """How many points of the mouse are once round. One small turn tells it roughly, by how much further the edges go than the middle; then it goes round once, looks from where the beginning may come into sight again, and turns until it stands before it: about a second. .sure: it has found that place again. If not, because something moves there, it begins once more a sixth further on; and when that does not help either the rough number is taken."""
         if s.round: return s.round
         if not s.k: s.measure()
         time.sleep(max(0, s.sent[-1][0] + s.delay[1] - time.perf_counter())); a = s.newest()[1]; w = s.wide; k = abs(s.k[0]); start = s.sent[-1][1]; gone = first = max(1, round(.2 * w * k)); s.turn(gone); time.sleep(s.delay[1]); aside = s.newest()[1]
@@ -346,7 +346,9 @@ class View:
             elif gone < hi: s.turn(step); gone += step; end = time.perf_counter() + s.delay[1]
         if best[0] > .5 and s.span[1] > 1.5 * s.span[0]:  # hardly anything told how much further the edges go: then it may have gone round twice
             fit, near = seen(round(best[1] / 2)); fit, near = seen(near) if fit > .3 else (0, 0); best = (fit, near) if fit > .9 * best[0] else best
-        s.sure = best[0] > .5; s.round = best[1] if s.sure else round(whole); seen(best[1] if s.sure else 0)
+        s.sure = best[0] > .5
+        if not s.sure and tries > 1: seen(gone + round(whole / 6)); return s.circle(tries - 1)
+        s.round = best[1] if s.sure else round(whole); seen(best[1] if s.sure else 0)
         if s.sure and (f := middle(a[0], aside[0], 2 * math.pi * first / s.round, s.far * w / a[1])): s.far = f * a[1] / w; s.votes = None; k = s.round / 2 / math.pi / (f * a[1]); s.k = math.copysign(k, s.k[0]), math.copysign(k, s.k[1]) if s.k[1] and .8 < abs(s.k[1] / s.k[0]) < 1.25 else s.k[1]
         return s.round
 
