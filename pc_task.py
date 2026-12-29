@@ -833,7 +833,7 @@ class Task:
         if pic and part: a, b = s.w.spoken(s.front, *part[:2]), s.w.spoken(s.front, part[0] + part[2], part[1] + part[3]); text += f'\nThe picture shows a part of this window, enlarged. Its corner at the top left is {a[0]},{a[1]}, the one at the bottom right {b[0]},{b[1]}.'
         elif pic: text += '\nThe picture shows this window. Places in it are X,Y.' + (' The second one shows the last seconds, with the keys below.' if isinstance(pic, list) and len(pic) > 1 else '')
         if pic and s.lively and (more := s.w.obeys(s.front)): text += '\n' + more
-        if blind and (more := s.w.offer(s.front)): text += '\n' + more
+        if s.front and (more := s.w.offer(s.front, blind)): text += '\n' + more
         return text, pic
     def text(s, o):
         """The whole text of a document, a page or a field, piece by piece. Every line has a sign in front: it was written by others."""

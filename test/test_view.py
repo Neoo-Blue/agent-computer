@@ -252,6 +252,10 @@ hall = Hall(); s = Seer(hall); w = s.sights(WIN, R.Eyes()); check('without the n
 hall.taken = False; check('where the pointer is free there is nothing to turn', s.sights(WIN, R.Eyes()) == {}, s.sights(WIN, R.Eyes()))
 t = s.offer(WIN); check('and the model hears nothing of it', t == '', t); hall.taken = True; t = s.offer(WIN); check('where the mouse is taken it is told what it can do there, once', 'turn(' in t and 'aim(' in t and 'people(' not in t and s.offer(WIN) == '', t)
 s = Seer(hall, Net(hall)); check('and of people when the net is there', 'people(' in s.offer(WIN), '')
+# words of somebody's own (pc_extra): the model hears of them once for each window, whether that has taken the mouse or not
+import pathlib as P_, tempfile as T_; D_ = P_.Path(T_.mkdtemp()); (D_ / 'words').mkdir(); (D_ / 'words/dig.py').write_text('"""dig(deep)     digs down"""\ndef fits(window): return "Hall" in window.title\ndef words(world, window, eyes, say): return dict(dig=lambda deep: deep, turn=1)\n', 'utf-8')
+s = Seer(hall); s.P.ROOT = D_; hall.taken = False; t = s.offer(WIN); check('a word of the own is told where the pointer is free too, and nothing of turning', 'dig(deep)     digs down' in t and 'turn(' not in t, t); check('.. once', s.offer(WIN) == '', ''); hall.taken = True; t = s.offer(WIN); check('.. and not again with the words for a view', 'turn(' in t and 'dig(' not in t, t)
+s = Seer(hall); s.P.ROOT = D_; t = s.offer(WIN); check('both together where the view is there from the beginning', 'turn(' in t and 'dig(deep)' in t, t); s = Seer(hall); s.P.ROOT = D_; t = s.offer(WIN, False); check('and in a window that tells what is in it only its own ones', 'dig(deep)' in t and 'turn(' not in t, t); hall.taken = True
 
 # only against computer players: the job has to say so, or the person
 for job, ask in (('play against the computer players for two minutes', False), ('beat the bots', False), ('打五个电脑玩家', False), ('practice offline', False), ('spiele gegen die Bots', False), ('play it and win', True), ('shoot the other players', True), ('play online against people', True), ('beat the bots and the people on this server', True)):

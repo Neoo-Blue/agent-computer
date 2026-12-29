@@ -46,11 +46,32 @@ No program, no website and no kind of game stands in this code by name. [A test]
 | [pc_think.py](../pc_think.py) | the model |
 | [pc_react.py](../pc_react.py) | the small programs for what moves by itself |
 | [pc_view.py](../pc_view.py) | turning the view, aiming, seeing who is there |
+| [pc_extra.py](../pc_extra.py) | words of your own for the small programs |
 | [pc_ways.py](../pc_ways.py) | what is remembered |
 | [pc_world.py](../pc_world.py) | the real screen: eyes, hands and camera of `pc` |
 | [pc_wish.py](../pc_wish.py) | what a job orders in its own words: to pay, to send, to delete, to install, or not to |
 | [pc_asks.py](../pc_asks.py) | what is done at once, what the model hears of first, and what is not done |
 | [pc_shell.py](../pc_shell.py) | what a command does that is given in a terminal of Linux or of a Mac |
+
+## Words of your own
+
+A small program knows colours, places, speeds and keys. When one machine, one game or one instrument needs more, you can add a word: a piece of Python that reads a certain dial, or that does a whole piece of work on every picture. It lies in the folder `words` beside the other things of `pc` (`~/.pc/words`), and there it counts from the next job on, without any restart.
+
+```python
+"""gauge(area)     how high the bar in this area stands, 0 to 100"""
+def fits(window): return 'Boiler' in window.title       # for which windows. Leave it out, and it is there in all of them
+def words(world, window, eyes, say):                    # asked once for every run of small programs
+    def gauge(area):
+        l, t, r, b = eyes.cut(area); part = eyes.now[t:b, l:r]     # the picture: rows, columns, red green blue
+        return 100 * (part[..., 0] > 200).any(1).mean()
+    return dict(gauge=gauge)
+```
+
+- **The model reads what stands at the top of the file**, once, when such a window lies in front. Say there what the word does, what it gives back, and how a small program should use it.
+- **A word is called on every picture** and has to come back quickly. What takes longer belongs into a thread of its own.
+- A file is read once and stays ready for the next job, until it is written anew. One that begins with `_` is only there for the others.
+- When a file is not right the model is told what is wrong with it, and the others work all the same. No word of `pc` can be replaced.
+- **It is code like any other on your computer.** It may do whatever you may, and `pc` does not look into it: put nothing there that you do not know. None comes with `pc`, none is fetched, and none is sent anywhere.
 
 ## What is done, and what is not
 

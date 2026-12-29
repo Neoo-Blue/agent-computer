@@ -119,6 +119,11 @@ class Views:
     people_ = ()       # who was to be seen last
     may = False        # it is clear that there are only computer players
     offered = ()       # the windows of which the model has heard already what it can do in them
+    shelf = None       # words that somebody has written for this computer (pc_extra)
+    shown_own = ()     # the windows for which the model has read of them
+    def extra(s):
+        if s.shelf is None: import pc_extra; s.shelf = pc_extra.Own(s.P.ROOT / 'words')
+        return s.shelf
     def taken(s, w):
         """Has this window taken the mouse? The pointer is gone then, or may not leave it."""
         try: return bool(s.H.is_front(s.raw[w.id]['hwnd'])) and not s.H.loose_pointer()
@@ -216,11 +221,13 @@ class Views:
     def eyes_shut(s):
         if s.eye: s.eye.on = False
         s.eye = s.crowd = None; s.people_ = ()   # what was measured of the view still holds
-    def offer(s, w):
-        """What the model is told about a window that has taken the mouse, once."""
-        if w is None or w.id in s.offered or not s.taken(w): return ''
+    def offer(s, w, blind=True):
+        """What the model is told about a window that has taken the mouse, once; and of the words that somebody has written for this window, once, whatever it is. BLIND: it does not tell what is in it."""
+        if w is None: return ''
+        own = '' if w.id in s.shown_own else s.extra().told(w); s.shown_own = (*s.shown_own, w.id); own = own and f'For this window there are words of its own on this computer, for a small program (react). They know more of it than you can see: use them first, and as they say.\n{own}'
+        if not blind or w.id in s.offered or not s.taken(w): return own
         s.offered = (*s.offered, w.id); q = s.scale(w); x, y, b, h = s.inside(w)
-        return (f'This window has taken the mouse: the pointer is gone, and moving the mouse turns the view. It looks at its middle, {(x - w.box[0] + b / 2) / q:.0f},{(y - w.box[1] + h / 2) / q:.0f}. click and hover are of no use in it. A small program (react) can use this here as well:\n'
+        return (f'{own}\n' * bool(own) + f'This window has taken the mouse: the pointer is gone, and moving the mouse turns the view. It looks at its middle, {(x - w.box[0] + b / 2) / q:.0f},{(y - w.box[1] + h / 2) / q:.0f}. click and hover are of no use in it. A small program (react) can use this here as well:\n'
                 'turn(right, down)     turns the view by so many degrees: turn(-90), turn(180)\n'
                 'aim(x, y)             turns it so that this place comes to the middle, also when it moves. Gives how far off it was, in points\n'
                 'level()               looks straight ahead, neither up nor down, wherever it looked before\n'
