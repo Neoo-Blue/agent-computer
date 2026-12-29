@@ -126,7 +126,7 @@ What that changes was measured with an imitation: Claude Sonnet 5.6 with medium 
 | commands that failed, all together | 13 | 0 |
 
 - **The three commands** are: read the page, hand the job over, and for a job that takes longer than 100 seconds `pc go` once or twice more.
-- **These twelve tasks were used for practising** while `pc` was being made. How it does with tasks that it has not seen stands [on the page about OSWorld](../osworld/README.md).
+- **These twelve tasks were used for practising** while `pc` was being made. How it does with tasks that it has not seen stands [on the page about OSWorld](osworld.md).
 - **It is an imitation.** The real ones think at their own speed and have habits of their own.
 
 ## Does a smaller model make it quicker?

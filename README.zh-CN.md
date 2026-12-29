@@ -36,7 +36,7 @@ curl -fsSL https://github.com/Neoo-Blue/agent-computer/releases/latest/download/
 
 > 用这台电脑：打开记事本，写一个购物清单，存到我的文档里。
 
-你不用学任何东西：agent 会自己读[说明书](skill/SKILL.md)。说完这样一句话，新开的 Claude Code [四到七秒后](docs/measured.md#how-soon-a-fresh-agent-begins)就会在屏幕上动手，刚替你装好 `pc` 的那个会话也一样。安装之前就开着的其他 agent 可能需要在**新**终端里重新启动；有自己窗口的 agent（如 ChatGPT 应用）要完全关闭后重新打开。
+你不用学任何东西：agent 会自己读[说明书](skill/SKILL.md)。说完这样一句话，新开的 Claude Code [三到七秒后](docs/measured.md#how-soon-a-fresh-agent-begins)就会在屏幕上动手，刚替你装好 `pc` 的那个会话也一样。安装之前就开着的其他 agent 可能需要在**新**终端里重新启动；有自己窗口的 agent（如 ChatGPT 应用）要完全关闭后重新打开。
 
 > [!WARNING]
 > agent 用的是你真实的电脑和你的权限。**你吩咐过的事，它会直接做，不再弹窗问你**，付款、发送、删除也一样。你没吩咐的事，说明书要它别碰，但最后拦着它的只有它自己的判断。想让它每次先问你，就运行 `pc ask on`。第一次让它做正事之前，请先读[安全](#安全)。

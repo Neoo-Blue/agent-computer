@@ -36,7 +36,7 @@ Then say to your agent what you want. For example:
 
 > Use this computer: open Notepad, write a shopping list and save it to my Documents.
 
-There is nothing to learn: the agent reads [its guide](skill/SKILL.md) by itself. A fresh Claude Code moves the first thing on the screen [four to seven seconds](docs/measured.md#how-soon-a-fresh-agent-begins) after such a sentence, also the one that has just installed `pc` for you. Another agent that was open before the installation may have to be started again, in a **new** terminal. One with a window of its own, such as the ChatGPT app, has to be closed completely for that.
+There is nothing to learn: the agent reads [its guide](skill/SKILL.md) by itself. A fresh Claude Code moves the first thing on the screen [three to seven seconds](docs/measured.md#how-soon-a-fresh-agent-begins) after such a sentence, also the one that has just installed `pc` for you. Another agent that was open before the installation may have to be started again, in a **new** terminal. One with a window of its own, such as the ChatGPT app, has to be closed completely for that.
 
 > [!WARNING]
 > The agent then works on your real computer, with your rights. **What you have ordered is done without another question,** also when that pays, sends or deletes. What you have not ordered it is told to leave alone, and nothing but its own judgement keeps it from that in the end. Would you rather be asked each time? `pc ask on`. Please read [Safety](#safety) before the first real job.
