@@ -8,6 +8,7 @@ By what the page says:   see(words)  click("text" or number)  fill("label" or nu
 As agents know them:     new_tab  goto_url  wait_for_load  wait_for_element  wait_for_network_idle  wait  page_info  js  click_at_xy  type_text  press_key  scroll
                          fill_input  list_tabs  current_tab  switch_tab  activate_tab  close_tab  ensure_real_tab  capture_screenshot  upload_file  dispatch_key  http_get  cdp"""
 import ast, base64, io, json, os, re, socket, struct, sys, time, weakref
+import pc_orders as O
 
 FLAGS = ('--disable-features=CalculateNativeWinOcclusion', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--hide-crash-restore-bubble')  # a page in a window that is covered stays awake
 ELSEWHERE = {'drain_events', 'release_tabs', 'list_browsers', 'use_browser', 'name_session', 'mark_tab', 'iframe_target', 'solve_captcha', 'captcha_note'}  # helpers only browser-use has
@@ -220,10 +221,15 @@ for(const[e]of P.all(P.ANY))if(P.shown(e)&&P.can(e)){add(e,P.role(e),P.name(e));
 P.state=()=>[location.href,document.title,(document.body||{}).innerText?document.body.innerText.length:0,document.querySelectorAll('*').length,!!document.querySelector('dialog[open],[role=dialog],[aria-modal=true]')];})()'''
 
 KEYS = {'enter': ('Enter', 13, '\r'), 'return': ('Enter', 13, '\r'), 'tab': ('Tab', 9, ''), 'escape': ('Escape', 27, ''), 'esc': ('Escape', 27, ''), 'backspace': ('Backspace', 8, ''), 'delete': ('Delete', 46, ''), 'space': (' ', 32, ' '), ' ': (' ', 32, ' '), 'arrowleft': ('ArrowLeft', 37, ''), 'arrowup': ('ArrowUp', 38, ''), 'arrowright': ('ArrowRight', 39, ''),
-        'arrowdown': ('ArrowDown', 40, ''), 'left': ('ArrowLeft', 37, ''), 'up': ('ArrowUp', 38, ''), 'right': ('ArrowRight', 39, ''), 'down': ('ArrowDown', 40, ''), 'home': ('Home', 36, ''), 'end': ('End', 35, ''), 'pageup': ('PageUp', 33, ''), 'pagedown': ('PageDown', 34, '')}
+        'arrowdown': ('ArrowDown', 40, ''), 'left': ('ArrowLeft', 37, ''), 'up': ('ArrowUp', 38, ''), 'right': ('ArrowRight', 39, ''), 'down': ('ArrowDown', 40, ''), 'home': ('Home', 36, ''), 'end': ('End', 35, ''), 'pageup': ('PageUp', 33, ''), 'pagedown': ('PageDown', 34, ''), 'insert': ('Insert', 45, ''), 'menu': ('ContextMenu', 93, ''), 'apps': ('ContextMenu', 93, ''), 'capslock': ('CapsLock', 20, ''), 'numlock': ('NumLock', 144, ''), 'scrolllock': ('ScrollLock', 145, ''), 'pause': ('Pause', 19, ''), 'printscreen': ('PrintScreen', 44, ''),
+        'ctrl': ('Control', 17, ''), 'control': ('Control', 17, ''), 'alt': ('Alt', 18, ''), 'shift': ('Shift', 16, ''), 'win': ('Meta', 91, ''), 'cmd': ('Meta', 91, ''), 'volumeup': ('AudioVolumeUp', 175, ''), 'volumedown': ('AudioVolumeDown', 174, ''), 'mute': ('AudioVolumeMute', 173, ''), 'playpause': ('MediaPlayPause', 179, ''), 'nexttrack': ('MediaTrackNext', 176, ''), 'prevtrack': ('MediaTrackPrevious', 177, ''), 'stoptrack': ('MediaStop', 178, ''),
+        'browserback': ('BrowserBack', 166, ''), 'browserforward': ('BrowserForward', 167, ''), **{f'f{i}': (f'F{i}', 111 + i, '') for i in range(1, 25)}, **{f'numpad{n}': (c, vk, c) for n, c, vk in (*((i, str(i), 96 + i) for i in range(10)), ('multiply', '*', 106), ('plus', '+', 107), ('minus', '-', 109), ('period', '.', 110), ('divide', '/', 111))}}
+PLACES = {'space': 'Space', 'ctrl': 'ControlLeft', 'control': 'ControlLeft', 'alt': 'AltLeft', 'shift': 'ShiftLeft', 'win': 'MetaLeft', 'cmd': 'MetaLeft', **{f'numpad{i}': f'Numpad{i}' for i in range(10)}, 'numpadmultiply': 'NumpadMultiply', 'numpadplus': 'NumpadAdd', 'numpadminus': 'NumpadSubtract', 'numpadperiod': 'NumpadDecimal', 'numpaddivide': 'NumpadDivide'}  # where a key lies, when that is not its name
+BITS = {'alt': 1, 'ctrl': 4, 'cmd': 4, 'win': 4, 'control': 2, 'shift': 8} if O.MAC else {'alt': 1, 'ctrl': 2, 'win': 4, 'shift': 8}
+EDITING = {'cmd+a': 'selectAll', **({'cmd+c': 'copy', 'cmd+x': 'cut', 'cmd+v': 'paste', 'cmd+z': 'undo', 'cmd+shift+z': 'redo'} if O.MAC else {})}  # on a Mac the system does these, and it never hears of a key that is sent to a page alone
 
 SIGNS = {';': (186, 'Semicolon'), '=': (187, 'Equal'), ',': (188, 'Comma'), '-': (189, 'Minus'), '.': (190, 'Period'), '/': (191, 'Slash'), '`': (192, 'Backquote'), '[': (219, 'BracketLeft'), '\\': (220, 'Backslash'), ']': (221, 'BracketRight'), "'": (222, 'Quote')}
-SHIFTED = dict(zip(')!@#$%^&*(:+<_>?~{|}"', "0123456789;=,-./`[\\]'"))  # what stands above a key: the page is told the key, and that shift is held
+SHIFTED = dict(zip(')!@#$%^&*(:+<_>?~{|}"', "0123456789;=,-./`[\\]'")); ABOVE = {v: k for k, v in SHIFTED.items()}  # what stands above a key: the page is told the key, and that shift is held
 def key_for(c):  # one sign as a keyboard sends it: (number of the key, its name, shift). The number is not the one of the sign: 40 is the key down, and also the sign (
     k = SHIFTED.get(c, c); up = c in SHIFTED or c.isalpha() and c.isupper() and c.isascii()
     if k in SIGNS: return *SIGNS[k], up
@@ -364,11 +370,15 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
         plain = len(text) > 400 or '\n' in text or raw("(()=>{let e=document.activeElement;while(e&&(e.shadowRoot&&e.shadowRoot.activeElement||e.tagName=='IFRAME'&&(()=>{try{return e.contentDocument&&e.contentDocument.activeElement}catch(x){}})()))e=e.shadowRoot?e.shadowRoot.activeElement:e.contentDocument.activeElement;if(!e||e.tagName=='IFRAME')return true;const r=e.getBoundingClientRect(),s=getComputedStyle(e);return(/^(INPUT|TEXTAREA)$/.test(e.tagName)||e.isContentEditable)&&r.width>12&&r.height>8&&s.visibility!='hidden'&&+s.opacity>.02&&r.right>0&&r.bottom>0})()")
         if plain: return b.do('Input.insertText', text=text) and None
         for c in text: press_key(c); b.pump(now() + .012)  # such a page works on each of them before it takes the next
-    def press_key(key, modifiers=0):
-        *held, key = key.split('+') if len(key) > 1 and '+' in key[:-1] else [key]; modifiers |= sum({'alt': 1, 'ctrl': 2, 'control': 2, 'meta': 4, 'cmd': 4, 'shift': 8}.get(h.lower(), 0) for h in held)
-        vk, code, up = key_for(key) if len(key) == 1 else (0, '', False); modifiers |= 8 if up else 0
-        k, vk, t = KEYS.get(key.lower(), (key, vk, key if len(key) == 1 else '')); t = '' if modifiers & 7 else t; q = dict(key=k, windowsVirtualKeyCode=vk, nativeVirtualKeyCode=vk, code=code or k, modifiers=modifiers)
-        extra = {'commands': ['selectAll']} if modifiers & 6 and key.lower() == 'a' else {}; b.do('Input.dispatchKeyEvent', type='keyDown' if t else 'rawKeyDown', **q, **({'text': t} if t else {}), **extra); b.do('Input.dispatchKeyEvent', type='keyUp', **q)
+    def press_key(key, modifiers=0):  # by whatever name an agent knows it: Cmd+A, Control+Shift+ArrowRight, ctrl+enter. One that is not there types nothing: a letter would be left of it, in the middle of a text
+        c = ''; key = str(key)
+        if len(key) != 1 or modifiers:
+            try: c = O.chord('+'.join([n for bit, n in ((1, 'alt'), (2, 'ctrl'), (4, 'cmd'), (8, 'shift')) if modifiers & bit] + [key]), 'cmd')
+            except O.Unclear as e: raise Fail(f'{e}. Nothing was pressed' + (f'. type_text({json.dumps(key, ensure_ascii=False)}) types a text' if '+' not in key else ''))
+            key = '+' if c[-1:] == '+' else c.split('+')[-1]; modifiers = sum({BITS[h] for h in c[:-len(key)].split('+') if h in BITS}); key = ABOVE.get(key, key.upper()) if modifiers & 8 and len(key) == 1 else key
+        vk, code, up = key_for(key) if len(key) == 1 else (0, PLACES.get(key, ''), False); modifiers |= 8 if up else 0
+        k, vk, t = KEYS[key] if len(key) > 1 else (key, vk, key); t = '' if modifiers & 7 else t; q = dict(key=k, windowsVirtualKeyCode=vk, nativeVirtualKeyCode=vk, code=code or k, modifiers=modifiers, isKeypad=key.startswith('numpad'))
+        extra = {'commands': [EDITING[e]]} if (e := re.sub(r'^ctrl', 'cmd', c)) in EDITING else {}; b.do('Input.dispatchKeyEvent', type='keyDown' if t else 'rawKeyDown', **q, **({'text': t} if t else {}), **extra); b.do('Input.dispatchKeyEvent', type='keyUp', **q)
     def scroll(x, y, dy=-300, dx=0): b.do('Input.dispatchMouseEvent', type='mouseWheel', x=x, y=y, deltaX=dx, deltaY=dy)
     def wait_for_element(selector, timeout=10.0, visible=False):
         end = now() + timeout; q = json.dumps(selector); c = f'(()=>{{const e=document.querySelector({q});return !!e' + ('&&!!(e.offsetWidth||e.getClientRects().length)' if visible else '') + '})()'
@@ -473,7 +483,7 @@ def helpers(b, say, ask_first, popups, pictures, folder='.'):  # FOLDER: where t
         return ' -> ' + ('a dialog opened' if q[4] and not was[4] else 'the page has changed' if not row else 'came up') + (': ' + ' | '.join(row) + (f' .. and {len(new) - len(row)} more' if len(row) < len(new) else '') if row else '')
     def click(what, secs=6):
         if type(what) in (int, float) and type(secs) in (int, float) and (type(what) is float or type(secs) is float or secs > 30): click_at_xy(what, secs); wait(.05); return f'clicked at {what:.0f},{secs:.0f}'  # click(300, 420) means the point, and not number 300 of the list within 420 seconds
-        r = look_for(what, False, secs); ask_first and ask_first(r['name'], raw('document.title')); was = page('__pc.state()'); p = page('__pc.spot(__pcE)')
+        r = look_for(what, False, secs); ask_first and ask_first(r['name'], raw('document.title'), what if isinstance(what, str) else None); was = page('__pc.state()'); p = page('__pc.spot(__pcE)')
         if p: wait(.02); p = page('__pc.spot(__pcE)') or p; click_at_xy(*p)
         else: page('__pc.snap();__pcE.click()')  # something lies over all of it
         return f'clicked {r["role"]} "{r["name"][:80]}"' + after(was) + ('' if r['twins'] < 2 else f' (there are {r["twins"]} like it, this was the first: see() numbers them)')

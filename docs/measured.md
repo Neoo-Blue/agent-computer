@@ -4,13 +4,14 @@ Most times come from **one laptop** with an Intel Core i7, 14 GB of memory and E
 
 A lot else was running on that laptop, and it was often short of memory. The same job can take two to three times as long there from one day to the next. A time is a single run, not an average, unless something else is said.
 
-**The tool alone** means: without the thinking of a model, with steps that were known beforehand. **An agent** means Claude Code, with all its thinking. Nobody has measured another agent yet.
+**The tool alone** means: without the thinking of a model, with steps that were known beforehand. **An agent** means Claude Code, with all its thinking. No agent of another maker has been measured yet, only [an imitation of one](#an-agent-of-another-maker).
 
 **A job is right** when the right thing came out: the file, the page, the setting of Windows. What `pc` says about itself does not count. Only where reading itself is tested does the test look at what `pc` has read.
 
 - [A program it has never seen](#a-program-it-has-never-seen)
 - [A real agent, its thinking included](#a-real-agent-its-thinking-included)
 - [How soon a fresh agent begins](#how-soon-a-fresh-agent-begins)
+- [An agent of another maker](#an-agent-of-another-maker)
 - [Does a smaller model make it quicker?](#does-a-smaller-model-make-it-quicker)
 - [A website it has never seen](#a-website-it-has-never-seen)
 - [A game it has never played](#a-game-it-has-never-played)
@@ -105,7 +106,27 @@ Somebody installs `pc`, says one sentence, and waits. Until 27 December 2026 Cla
 - **The agent** was Claude Code with Claude Opus 5.6, as it comes, with 153 guides and 234 tools for other things beside this one. `pc` was asleep, and it knew nothing of any program.
 - **The computer** was not the laptop but a desktop with an Intel Core i7 of 24 threads, 64 GB of memory and Windows 11.
 - **What is left is the model:** it takes two answers, one to read the page and one to give the command. `pc` itself needs about one second when it is asleep, and less than half a second when it is awake.
-- **Only Claude Code on Windows was measured.** On Linux it gets the same page. All other agents, and Claude Code on a Mac, get [the long one](../skill/steps.md) as before.
+- **With 0.4.1, on 28 December 2026,** three of them were done once more, this time with `pc` awake: the list after 3.8 seconds and done after 7.9, a sum after 2.9 and 5.7, the sign after 2.9 and 9.6.
+- **Only Claude Code on Windows was measured here.** Since 0.4.1 every other agent gets the same page, on Windows and on Linux, where a Claude Code is installed for it to think with.
+
+## An agent of another maker
+
+With 0.4.0 only Claude Code got the short page. All others got the long one about single steps. Grok Build and Antigravity read it, never called `pc task`, and pressed one button a call. Since 0.4.1 they all get the short page.
+
+What that changes was measured with an imitation: Claude Sonnet 5.6 with medium effort, and nothing but a shell as those agents have it. A command is ended after 120 seconds, 10,000 characters of an answer are shown, and the guide lies in `~/.agents/skills`, where such agents look for it. It was given twelve tasks of [OSWorld](../osworld/README.md), the same ones for both pages, four machines at once, on 28 December 2026.
+
+| Twelve tasks | 0.4.0, the long page | 0.4.1, the short page |
+|---|---:|---:|
+| right | 11 | 11 |
+| time for a task, in the middle | 42.5 s | 30.7 s |
+| time for a task, on average | 97.6 s | 49.3 s |
+| the longest | 505 s | 258 s |
+| commands for a task | 15.8 | 3.2 |
+| commands that failed, all together | 13 | 0 |
+
+- **The three commands** are: read the page, hand the job over, and for a job that takes longer than 100 seconds `pc go` once or twice more.
+- **These twelve tasks were used for practising** while `pc` was being made. How it does with tasks that it has not seen stands [on the page about OSWorld](../osworld/README.md).
+- **It is an imitation.** The real ones think at their own speed and have habits of their own.
 
 ## Does a smaller model make it quicker?
 
@@ -451,8 +472,8 @@ How far Windows 10, ARM, Mac and Linux are stands [on the front page](../README.
 - **Other agents than Claude Code** get the report and the path of a picture, not the picture itself, unless they use `pc mcp`.
 - **`pc admin on`** has never been tried on a computer that somebody uses every day.
 - **Files without a signature:** `pc.exe` and some of the tools it brings are not signed, so Windows or a virus scanner may warn about them. Smart App Control may block them. Nobody has tried that.
-- **The words that ask you first** are known in ten languages. A button in another language, or with other words, is not recognised. What else they do not cover stands under [Safety](../README.md#safety).
-- **A folder or file called like such a word,** "Post" for example, makes `pc` ask before something is dropped on it, as if it were a button that posts.
+- **The words by which it knows** what pays, sends or deletes are those of ten languages. A button in another language, or with other words, is not recognised. What else they do not cover stands under [Safety](../README.md#safety).
+- **A folder or file called like such a word,** "Post" for example, counts as if it were a button that posts when something is dropped on it.
 - **Pictures with Chinese, Japanese or Korean words** are read with Windows' own reader for that language, if it is installed. Whole lines come out well, single buttons with only two characters are sometimes missed.
 - **In Firefox** a field called "Month" beside a date field is not found, because a part of the date field is called Month too.
 - **Printing** was examined with Paint only.

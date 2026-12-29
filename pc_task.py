@@ -983,7 +983,7 @@ class Task:
             if o.do == 'stop': raise Stop(o.text)
             if alone: s.hold(); s.talk(ALONE); continue
             if o.do == 'ask':
-                said = s.w.ask(o.text, o.keys); s.hold()
+                t = s.w.now(); said = s.w.ask(o.text, o.keys); s.limit += s.w.now() - t; s.hold()   # nobody has worked meanwhile
                 if said is None: raise Stop(f'It needs an answer that nobody has given: {o.text}')
                 s.talk(f'The person says: {said}'); continue
             try:

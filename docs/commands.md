@@ -6,7 +6,7 @@ Nobody has to learn this page: the agent reads [its guide](../skill/SKILL.md) by
 - Whole jobs: [a letter](#a-letter), [three programs at the same time](#three-programs-at-the-same-time), [a new program, and then the same job again](#a-new-program-and-then-the-same-job-again), [a long job, piece by piece](#a-long-job-piece-by-piece), [when a window gets in the way](#when-a-window-gets-in-the-way)
 - [All commands](#all-commands)
 - [What happens by itself](#what-happens-by-itself)
-- [The questions it asks you](#the-questions-it-asks-you)
+- [The questions it can ask you](#the-questions-it-can-ask-you)
 - [The public library](#the-public-library)
 
 ## How a job is written
@@ -188,6 +188,7 @@ The offer of a new version came a moment too late for line 2, and swallowed the 
 | Command | What it does |
 |---|---|
 | `pc task "JOB"` | [does a whole job by itself](task.md), from one sentence: it looks, thinks and acts until it is done. Also from a text file, or from what is sent into it |
+| `pc go` | goes on following a job that takes longer than a call: after 100 seconds the answer says `STILL AT WORK`, and the job goes on by itself. `pc go "ANSWER"` answers what the job has asked |
 | `pc guide` | one page for an agent that gives every step itself, with the commands below |
 | `pc do` | many steps in one call, one per line |
 | `pc then COMMAND` | sends it ahead: the word comes back at once, and it is done behind what was sent before. `pc then` alone waits for all of it |
@@ -285,10 +286,12 @@ A race begins with one line: `steer("Racer", road(), gas="up", brake="down")`. W
 | Command | What it does |
 |---|---|
 | `pc admin on` | lets it use programs that run as administrator. Sets up a second `pc` in `%ProgramFiles%\pc`, started by a Windows task. Windows asks you, for `on` and for `off`. On a Mac and on Linux it takes the password away from `sudo` instead, for every program that you start, and `pc` does not ask before each one |
-| `pc yolo on` | the agent pays, sends and deletes, uses your Chrome, ends a program that hangs, and shares steps it has saved, all without asking. Claude Code, Codex and OpenCode, when `pc agent` starts them, then skip their own questions too, and Codex runs without its sandbox. You are asked once, before it is on. `pc yolo off` ends it |
-| `pc allowed` | what you have allowed for good. `pc allowed none` takes it back. What you allowed for programs that run as administrator goes with `pc admin off` |
+| `pc ask on` | a window asks you before something is paid, sent or deleted, or a right is given ([which questions](#the-questions-it-can-ask-you)). Without it, and that is how it comes, what you have ordered is done without another question. `pc ask off` ends it |
+| `pc hidden on` | Windows: agents that keep their commands on a desktop that nobody sees (Antigravity) may use your windows through `pc`. Only you can switch it on, in a terminal of your own. `pc hidden off` ends it |
+| `pc yolo on` | nothing is held back any more, also not what you have not ordered. Claude Code, Codex and OpenCode, when `pc agent` starts them, then skip their own questions too, and Codex runs without its sandbox. You are asked once, before it is on. `pc yolo off` ends it |
+| `pc allowed` | what you have allowed for good in such windows. `pc allowed none` takes it back. What you allowed for programs that run as administrator goes with `pc admin off` |
 | `pc popups` | lists the windows it has put off or closed by itself during the work. `pc popups off` leaves them to you, but not what stands before a program that it has just started |
-| `pc library` | whether what is learned is shared: `on` always, `ask` asks you first, `read` only takes, `off` nothing at all. Or the address of a [library of your own](../library/README.md#run-your-own) |
+| `pc library` | whether what is learned is shared: `on` always, `ask` only what you allow in a window (after `pc ask on`), `read` only takes, `off` nothing at all. Or the address of a [library of your own](../library/README.md#run-your-own) |
 | `PC_ONLY=notepad,excel` | set before the agent starts, keeps `pc` to the windows of those programs. A guard rail, not a lock: keys for Windows itself, the taskbar, the desktop and code in `pc py` are not held back |
 
 ### `pc` itself
@@ -327,7 +330,7 @@ Nobody has to press anything: without the shortcut it all goes on as before. Onl
 
 **It finds what is hidden.** Once a program is known, `click "Page Number"` goes there by itself, wherever that command is. Menus that show up only later are learned when they appear. A few programs get more: nine programs and one website come with advice for the agent ([pc_tips.py](../pc_tips.py)), twelve programs with a list of shortcuts.
 
-**It keeps jobs that went well.** The last eight of each program or website stay on this computer, in `.pc\done`, with what was typed, but without what went into a password field. The newest ones are named at the end of the agent's guide, with the names of their files but not their folders. So an agent can do a job like one of them with its very first call, and the AI service that runs it sees these names.
+**It keeps jobs that went well.** The last eight of each program or website stay on this computer, in `.pc\done`, with what was typed, but without what went into a password field. The newest ones are named at the end of the long guide, with the names of their files but not their folders. So an agent that gives every step itself can do a job like one of them with its very first call, and the AI service that runs it sees these names.
 
 **It answers with a picture in Claude Code:** what came of the job, with the report of the steps below it. Other agents get the report and the path of the picture.
 
@@ -339,26 +342,27 @@ It never agrees to anything: no terms, no sign-in, nothing bought. Meeting remin
 
 **It helps programs that are stuck.** `pc` waits a moment, asks the program to close, ends it if that does not help, and starts it again. The steps are done once more when that is safe: never after something was sent or deleted. A program that is only busy is left to finish.
 
-You are asked first if anything in it was open before the work began, because what is not saved is lost. A program that has crashed is started again without a question.
+If anything in it was open before the work began, it is left as it is, because what is not saved would be lost: the agent is told so, and how it can be ended when you have ordered that (`pc restart APP`). A program that has crashed is started again.
 
 **It stops when you stop.** Press Esc in your agent, or close it, and the work ends. If you only want the computer for a while, take over instead. What goes on by itself, a game player or what was sent ahead with `pc then`, stops when you touch mouse or keyboard, and at the latest ten minutes after the agent's last call.
 
 **It leaves some things to you.** Passwords, codes and CAPTCHAs, as far as the guide can see to that. It does not try to get past checks that ask whether you are a person.
 
-## The questions it asks you
+## The questions it can ask you
 
-They come in a small window of their own. No answer means no.
+**As it comes, it asks you nothing:** what you have ordered is done, and [what you have not ordered is held back](../README.md#safety) by other means. `pc ask on` brings the questions, `pc ask off` takes them away again. They come in a small window of their own. No answer means no.
 
 | Question | When | Your answers |
 |---|---|---|
 | May it press this button? | before one that pays, sends or deletes | *No*, *Just once* or *Always here* |
-| May it open this as administrator? (Windows) | each time, after `pc admin on`, until you say *Always* for that program. With another file behind it you are asked again | *No*, *Just once* or *Always* |
+| May it open this as administrator? (Windows) | also without `pc ask on`: each time, after `pc admin on`, until you say *Always* for that program. With another file behind it you are asked again | *No*, *Just once* or *Always* |
 | End this program and start it again? | it has frozen, and something in it was open before the work began | *No* or *End and restart* |
-| May `pc web` use your own Chrome? | at `pc browser mine`. A page that `pc open` opens comes up in your own Chrome or Edge without this question, and can be used there like any program | *No* or *Allow* |
+| May `pc web` use your own Chrome? | at `pc browser mine`. Without `pc ask on` that command is the yes. A page that `pc open` opens comes up in your own Chrome or Edge without this question, and can be used there like any program | *No* or *Allow* |
 | May it share what it learns? | once, when there is something to share | *No* or *Yes, always* |
 | May it share these steps? | an agent has kept steps with `pc save` | *No*, *Just this* or *Always* |
-| Take the label away? | at `pc takeover off`: nothing on the screen would tell you any more how to take over | *No* or *Take away* |
-| Switch the questions off? | at `pc yolo on` | *No* or *Turn on* |
+| Take the label away? | also without `pc ask on`, at `pc takeover off`: nothing on the screen would tell you any more how to take over | *No* or *Take away* |
+| No more questions? | at `pc ask off` | *No* or *No more questions* |
+| Hold nothing back any more? | also without `pc ask on`, at `pc yolo on` | *No* or *Turn on* |
 
 **The first question goes by the words on the button,** in English, German, French, Spanish, Portuguese, Italian, Russian, Chinese, Japanese and Korean. For a plain OK or Yes the title of the window counts. In a browser *Always here* is offered only when `pc` can tell which website it is.
 
@@ -376,7 +380,7 @@ One agent finds out that *Format Background* in PowerPoint is under *Design > Ba
 
 **It looks first.** With `pc open`, `pc` asks the library what is known about a program, at most once a day for each, and with `pc know` every time. `pc study` and an `open` inside a job do not ask: they use what is here already.
 
-**It shares only after your yes.** `pc library on` counts as one, and no window asks about it. The first time there is something to share, `pc` shows you how it would begin (twelve things at most, and how many more there are) and asks once: *No*, or *Yes, always*. After a yes it goes on in the background without a word.
+**It shares only after your yes.** `pc library on` is one. After `pc ask on` it also asks you by itself, the first time there is something to share: `pc` shows you how it would begin (twelve things at most, and how many more there are) and asks once: *No*, or *Yes, always*. After a yes it goes on in the background without a word.
 
 ### What goes out
 

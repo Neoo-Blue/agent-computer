@@ -1,5 +1,6 @@
 """pc: one command for an AI agent to use this computer (Windows, macOS, Linux).
   pc task "THE WHOLE JOB"    does it by itself, from the first click to the file that is saved: it looks, acts, and thinks with the Claude Code that is installed here, on the plan of its person. Also on stdin, or as a text file: pc task FILE.txt
+  pc go ["ANSWER"]           goes on following that job, when the answer has come back before it was done (STILL AT WORK), or answers what it has asked (QUESTION)
   pc guide                   one page on giving every step yourself, with the commands below
   pc open PROGRAM|FILE|FOLDER|SITE.com [ARG]   start it, and hand over everything it can do with the keys for it: learned in seconds the first time, known at once ever after. ms-settings:display opens that page of the Settings
   pc see [APP] [WORD]        open windows; with APP, its controls (filter by WORD)
@@ -50,24 +51,26 @@
   pc admin on|off            programs that run as administrator: a second pc with those rights. Windows asks the person once
   pc web-as windows|mac|linux|real      which system websites are told this is
   pc popups [on|off]         what was closed by itself: popups nobody asked for, always with "later" or "not now"
-  pc library [on|ask|read|off|URL]   the public library: what others learned comes from there, what you learn goes there. on: always share, ask: ask the person, read: only take
+  pc library [on|ask|read|off|URL]   the public library: what others learned comes from there, what you learn goes there. on: always share, ask: only what the person allows in a window (pc ask on), read: only take
   pc pointer on|off|film     the blue pointer that shows where something is being done; one in another colour for everybody who works at the same time. film: larger, and seen in recordings of the screen
+  pc hidden on|off           for the person: agents that keep their commands on a desktop that nobody sees (Antigravity) may use the windows of the person through pc
   pc takeover [KEYS|on|off]  the shortcut with which the person takes the computer over and gives it back: ctrl+alt+esc, it stands on the screen while pc works (Windows). Meanwhile a call waits for them
   pc wake                    wake the screen; opens it when it has no password
   pc system                  this computer and how its system works: settings, installing, where files and settings lie, what is dangerous. Read it before you change anything outside a program
-  pc yolo on|off             on: nothing asks the person        pc allowed   what the person has allowed; pc allowed none takes it back
+  pc ask on|off              on: a window asks the person before something is paid, sent, deleted or given a right. Off, as it comes: what they have ordered is done, without another question
+  pc yolo on|off             on: nothing is held back at all        pc allowed   what the person has allowed in such windows for good; pc allowed none takes it back
   pc agent claude|codex|hermes|.. TASK   start an agent that uses this computer        pc agents [off]   which agents are here, and the guide for each of them
   pc mcp                     the same as a tool server (MCP), for an agent without a shell on this computer: the person adds it to the settings of that agent
   pc check   is everything working
   pc update [on|off]         get the newest version now; it also looks once a day by itself unless that is off"""
-VERSION = '0.4.0'
+VERSION = '0.4.1'
 import atexit, collections, io, json, locale, os, pathlib, re, shlex, subprocess, sys, threading, time, urllib.parse  # what takes long to load (network, comparing words, pictures) is loaded where it is needed
 WIN, MAC = sys.platform == 'win32', sys.platform == 'darwin'
 SYS = 'windows' if WIN else 'mac' if MAC else 'linux'
 HOME = pathlib.Path.home(); ROOT = pathlib.Path(os.environ.get('PC_HOME') or HOME / '.pc'); BIN = ROOT / 'bin'
 KNOW = ROOT / 'know'; KNOW.mkdir(parents=True, exist_ok=True); TMP = ROOT / 'tmp'; TMP.mkdir(exist_ok=True)
 WIN and os.environ.setdefault('AGENT_DESKTOP_HOME', str(ROOT / 'tools' / 'agent-desktop'))  # it keeps its things with ours, not in a folder of its own beside them
-AD = os.environ.get('PC_AD') or str(BIN / ('agent-desktop.exe' if WIN else 'agent-desktop')); YOLO = ROOT / 'yolo'; ALLOW = ROOT / 'allowed.json'; LAST = ROOT / 'last.json'; PAST = ROOT / 'steps.json'
+AD = os.environ.get('PC_AD') or str(BIN / ('agent-desktop.exe' if WIN else 'agent-desktop')); YOLO = ROOT / 'yolo'; WINDOWS = ROOT / 'ask'; ALLOW = ROOT / 'allowed.json'; LAST = ROOT / 'last.json'; PAST = ROOT / 'steps.json'
 if MAC: os.environ.setdefault('SSL_CERT_FILE', '/etc/ssl/cert.pem')  # some Pythons on a Mac come without the list of trusted sites
 QUIET = {'creationflags': 0x08000000} if WIN else {}; EXE = '.exe' if WIN else ''
 ASKS = 'pc asks'  # the title of our own question window; no agent may touch it
@@ -140,8 +143,8 @@ def wanted(watched=False):  # in the background: whoever asked for this has gone
     l = L.me()
     if NAT and H.yours() and not (watched or l.yours or l.gone): (l.lent or lent)(l)
     if l.job and not l.gone and not (NAT and H.yours()):  # it goes on without anybody waiting for it
-        if NAT and H.by_hand(bare=False) and not (time.sleep(.04), H.yours())[1]: l.why, l.gone = 'the person took mouse or keyboard', True  # and not the shortcut for taking over: that is a key as well
-        elif time.time() - ASKED_AT.get(l.agent, l.job.began) > 600: l.why, l.gone = 'no word from its agent for ten minutes', True
+        if NAT and not (l.lent or l.job.whole) and H.by_hand(bare=False) and not (time.sleep(.04), H.yours())[1]: l.why, l.gone = 'the person took mouse or keyboard', True  # and not the shortcut for taking over: that is a key as well. A whole job (LENT) waits until they have let go
+        elif time.time() - ASKED_AT.get(l.agent, l.job.began) > (3600 if l.job.asks else 600): l.why, l.gone = 'nobody has answered its question for an hour' if l.job.asks else 'no word from its agent for ten minutes', True
     if l.left():
         l.no = getattr(l, 'no', 0) + 1
         if l.no > 50:  # it catches everything, the word to stop as well (a bare "except:" in a loop without an end). It gets no further than this: going round for ever it would keep all others out, and after a quarter of a minute watch() would end all of pc for it
@@ -154,15 +157,16 @@ BOARDS = {}  # boards that pc play has just found, for the program that asks for
 GOING = []  # programs that go on after the call that began them has ended
 class Going:
     """A program of an agent that goes on by itself: .alive, .secs, .rounds of every(), .said (all its lines), .result (what it gave back), .why (how it ended when it did not come to its end), .stop()"""
-    encoding = 'utf-8'
+    encoding = 'utf-8'; whole = False; asks = None
     def __init__(s, f, a, name):
-        l = L.me(); s.name, s.f, s.a = name, f, a; s.said = []; s.told = s.rounds = 0; s.part = ''; s.began = time.time(); s.over = 0; s.why = ''; s.result = None; s.known = False; s.app = None
+        l = L.me(); s.name, s.f, s.a = name, f, a; s.lines = threading.Lock(); s.said = []; s.told = s.rounds = 0; s.part = ''; s.began = time.time(); s.over = 0; s.why = ''; s.result = None; s.known = False; s.app = None
         s.lane = g = L.Lane(name, s, s, l.env, l.cwd); g.agent, g.going, g.job, g.since, g.went = l.agent, True, s, 0, 0; s.thread = threading.Thread(target=s.run, name=name, daemon=True)
     alive = property(lambda s: not s.over); secs = property(lambda s: (s.over or time.time()) - s.began)
     def __repr__(s): return f'<{s.name}: ' + (f'goes on, {s.secs:.0f} s>' if s.alive else f'ended after {s.secs:.1f} s, {s.why or "result " + repr(s.result)[:200]}>')
     def write(s, t):
-        *lines, s.part = (s.part + t).split('\n'); s.said += lines
-        if len(s.said) > 4000: cut = len(s.said) - 3000; del s.said[:cut]; s.told = max(0, s.told - cut)
+        with s.lines:   # somebody may be reading them at this moment
+            *lines, s.part = (s.part + t).split('\n'); s.said += lines
+            if len(s.said) > 4000: cut = len(s.said) - 3000; del s.said[:cut]; s.told = max(0, s.told - cut)
         return len(t)
     def flush(s): pass
     def isatty(s): return False
@@ -184,7 +188,7 @@ class Going:
         while s.alive and time.time() < end: L.aside(s.thread.join, .05)
         return s
     def news(s):  # what its agent has not heard yet
-        n = s.said[s.told:] + ([s.part] if s.part and not s.alive else []); s.told = len(s.said); return n
+        with s.lines: n = s.said[s.told:] + ([s.part] if s.part and not s.alive else []); s.told = len(s.said); return n
 TABLES = {}  # what every agent had before it when its last call ended: the tabs that are its own, the key it has pressed last
 def lay_table(l):  # what lies there is from whoever had the turn last: another agent, or a program in the background
     l.kept = TABLES.get(l.agent); L.LAID[1] = None; l.lay()
@@ -229,7 +233,7 @@ class Ahead(Going):  # pc then ..: what an agent has sent ahead. It is done piec
 def row_of(agent): return next((j for j in reversed(GOING) if isinstance(j, Ahead) and not j.known and j.lane.agent == agent), None)
 def ahead(a, text):  # pc then COMMAND: the answer comes at once, the work goes on
     l = L.me(); q = row_of(l.agent); ASKED_AT[l.agent] = time.time()
-    if a and (a[0] in ('then', 'stop', 'sleep', 'update', 'agent', 'admin', 'serve', 'yolo', 'allowed', 'takeover')): raise Fail(f'pc {a[0]} is not for sending ahead: give it alone')
+    if a and (a[0] in ('then', 'go', 'stop', 'sleep', 'update', 'agent', 'admin', 'serve', 'hidden', 'ask', 'yolo', 'allowed', 'takeover')): raise Fail(f'pc {a[0]} is not for sending ahead: give it alone')
     if q and not q.alive and (q.broke or q.why):
         q.tell_all()
         if a: print(f'NOT BEGUN: pc {" ".join(a)[:60]}. What was sent before it has stopped, see above. Put that right first; send this again if it still fits')
@@ -244,10 +248,64 @@ def ahead(a, text):  # pc then COMMAND: the answer comes at once, the work goes 
     elif not q: print('nothing was sent ahead'); return 0
     while not a and q.alive and not l.left(): time.sleep(.03)
     q.tell_all(); return int(q.broke or bool(q.why))
+class Job(Going):  # pc task: a whole job. Its call may be over long before it is, for many an agent ends a command after two minutes, a tool after one. So a call only follows it, and the next one (pc go) follows it on
+    whole = True
+    def __init__(s, a, text): super().__init__(None, (), 'task'); s.order = a, text; s.answer = None; s.by = None; s.code = 1; s.lane.going, s.lane.secs = False, 30; s.title = ' '.join(' '.join(a[1:]).split() or (text or '').split())[:80]  # BY: the call that follows it
+    def run(s):
+        l = s.lane
+        try:
+            if 'pythoncom' in sys.modules: sys.modules['pythoncom'].CoInitializeEx(0)
+            with l:
+                lay_table(l)
+                try: fresh(); s.code = once(*s.order)
+                finally: keep_table(l); NAT and (H.let_go(of=l), H.opened(of=l))
+                s.why, s.over = l.why if s.code else '', time.time()  # whoever follows it hears the end now, and not only when new menus have been learned
+                if any(x[2] == l.agent for x in list(AFTER_CALL)): after_call()
+        except L.Busy: s.write('nothing was done: another job has had mouse and keyboard for half a minute without a break. Try again in a moment\n')
+        except SystemExit: s.why = l.why or 'it was stopped'
+        except BaseException as e: s.write(broken(e, 'task') + '\n')
+        finally: s.over = s.over or time.time()
+def patience(env):  # so many seconds a call follows a job before it comes back and says that it goes on. 0: to its end, for a person who looks on
+    try: return float(env['PC_TASK_WAIT'])
+    except (KeyError, ValueError): return 0 if env.get('PC_TERMINAL') else 100
+def put_to(q):  # a job asks whoever has given it: their call ends with the question, and pc go "ANSWER" brings what they say. None: there is nobody who could be asked that way
+    j = L.me().job
+    if not j or not j.whole: return None
+    j.answer = None; j.asks = q
+    while j.answer is None: wanted(); L.aside(time.sleep, .05)
+    return j.answer
+def follow(a, text):  # pc task begins a job, pc go goes on with the one that is there. What it does is told, until it is done, has a question, or the agent has to hear something
+    l = L.me(); ASKED_AT[l.agent] = time.time(); jobs = [j for j in GOING if j.whole and not j.known and not j.by]
+    if a[0] == 'task':
+        for j in [j for j in jobs if j.lane.agent == l.agent and j.alive]: j.lane.why = 'another job was begun'; j.stop(); j.known = True; print(f'(The job before this one, "{j.title}", was still at work, and nobody followed it: it was ended.)')
+        j = Job(a, text); GOING.append(j); j.thread.start()
+        if NAT: H.hear(lambda: any(j.alive for j in GOING))
+    else:
+        jobs = [j for j in jobs if j.lane.agent == l.agent] or [j for j in jobs if j.lane.agent == j.lane.cwd and l.agent == l.cwd]  # nothing but their folders tells these two agents apart, and it may have gone into another one
+        if not jobs: raise Fail('there is no job at work that you have begun, and none is over that you have not heard of. A new one: pc task "the whole job"')
+        j = next((j for j in jobs if j.asks), jobs[0])
+        if a[1:] and j.asks: j.asks, j.answer = None, ' '.join(a[1:])
+        elif a[1:]: print('(It has asked nothing at this moment, so nobody has heard your words. When it is done, give it what is still to be done as a new job.)')
+    j.by = l; secs = patience(l.env); end = time.time() + secs
+    try:
+        while True:
+            over = j.over; [print(x) for x in j.news()]; ASKED_AT[j.lane.agent] = time.time()
+            if over: break
+            if l.left(): j.lane.why = 'nobody waits for it any more'; j.stop(); j.known = True; return 130
+            if j.asks: print(f'QUESTION: {j.asks}\nThe job waits for the answer. What you cannot know, ask the person. Then call this: ~/.pc/bin/pc go "the answer"'); return 0
+            if secs and time.time() > end: print('STILL AT WORK: the job goes on by itself. Call this at once, and nothing else, to see how it goes on: ~/.pc/bin/pc go'); return 0
+            time.sleep(.03)
+    finally: j.by = None
+    j.known = True
+    if j.why: print(f'NOT DONE: {j.why}'); return 1
+    return j.code
 def going(): return [j for j in GOING if j.lane.agent == L.me().agent]
 def goings():  # at the end of every answer: how the programs of this agent that go on by themselves are doing
     for j in going():
-        if j.known or isinstance(j, Ahead): continue
+        if j.known or isinstance(j, Ahead) or j is L.me().job: continue
+        if j.whole:
+            if not j.by: print(f'[the job "{j.title}" ' + (f'has a question: {j.asks} Answer it with pc go "the answer"' if j.asks else 'is at work: pc go follows it' if j.alive else 'is over: pc go tells what came of it') + ']')
+            continue
         if j.alive and j.secs < .4: L.aside(j.thread.join, .4)  # a mistake in the first round is heard of at once
         n = j.news(); j.known = not j.alive; print(f'[{j.name} ' + (f'goes on: {j.secs:.0f} s' + (f', {j.rounds / max(j.secs, .1):.0f} rounds a second' if j.rounds else '') if j.alive else f'has ended after {j.secs:.1f} s: ' + (j.why or f'result {j.result!r}'[:400])) + ']')
         if tell := getattr(j, 'tell', None):
@@ -955,14 +1013,17 @@ def answered(a, text, want):  # a call whose answer is a picture: what was print
         if k in had and had[k].get('size') == v['size']: new[k] = {**{q: had[k][q] for q in ('at', 'all', 'part') if q in had[k]}, **v}
     mine_ = {o[0] for p_ in pics for o in p_[3] if o[4] != 'all'}  # what was looked at itself is the newest: a point without a title means that window
     store(VIEWS, dict([*((k, new.get(k, v)) for k, v in had.items() if k not in mine_), *((k, v) for k, v in new.items() if k not in had or k in mine_)][-60:])); im.save(f, quality=85)
-    for old in sorted(TMP.glob('look-*.*'))[:-24]: old.unlink(missing_ok=True)
+    swept(sorted(TMP.glob('look-*.*'))[:-24])
     if in_:
         if l is L.MAIN: import pc_go; pc_go.alone_on_it()
         print(K.as_text(im), end=''); return 0
     print(said.rstrip() + ('\n' if said.strip() else '') + f'picture: {f}'); return code
+def swept(old):  # files of our own that nobody needs any more. One that is open in some program at this moment goes the next time
+    for f in old:
+        try: f.unlink(missing_ok=True)
+        except OSError: pass
 def shot(w=None):
-    p = str(TMP / f'shot-{int(time.time() * 1000)}.png')
-    for old in sorted(TMP.glob('shot-*.png'))[:-12]: old.unlink(missing_ok=True)
+    p = str(TMP / f'shot-{int(time.time() * 1000)}.png'); swept(sorted(TMP.glob('shot-*.png'))[:-12])
     if NAT: look(w).save(p, compress_level=1); return p
     ad('screenshot', output_path=p, **({'window_id': w['id']} if w else {'screen': 0}))
     if MAC and w: subprocess.run([str(BIN / 'hand'), 'trim', p, str(w['bounds']['width'])], check=True)  # cut the shadow, so points match the window
@@ -1174,19 +1235,21 @@ def sight_of(w, want=None, im=None, other=False):  # what stands in the picture 
 def warmed():  # the reader reads one word before anybody asks. A white picture is given back without a look, and on Linux it was still to be loaded, up to fifteen seconds, when it was needed first
     from PIL import Image, ImageDraw; im = Image.new('RGB', (200, 60), 'white'); ImageDraw.Draw(im).text((20, 20), 'ready', fill='black'); return words(im)
 
-# ---- the person's yes: paying, sending and deleting ask once, unless they already allowed it
+# ---- the person's yes. What they have ordered is done, and no window asks about it once more: whoever presses a button by its name means it. Held back is only what nobody here has called by its name. After "pc ask on" a window asks
+def asking(): return WINDOWS.exists() and not YOLO.exists()
+BY_OTHERS = [False]  # a way out of the library is played: nobody here has thought about each of its steps
 RISKY = re.compile(r"\b(pay|payment|buy|purchase|donate|(place|submit|complete|confirm) (your |the |my )?order|order now|check ?out|subscribe|send|post|publish|tweet|transfer|delete|remove|erase|unsubscribe|uninstall|empty (the )?(trash|(recycle )?bin)"
     r"|(ab)?senden|löschen|entfernen|kaufen|(be)?zahlen|bestellen|überweisen|envoyer|supprimer|acheter|payer|commander|publier|virer|enviar|eliminar|borrar|comprar|pagar|publicar|excluir|apagar|invia|elimina|acquista|paga|pubblica|отправить|удалить|купить|оплатить|заказать)\b"
     r"|支付|付款|购买|購買|下单|下單|转账|轉帳|结账|結帳|发送|發送|傳送|送出|发布|發佈|删除|刪除|移除|清空|卸载|送信|削除|購入|注文|支払|投稿|보내기|전송|삭제|결제|구매|주문", re.I)
 PLAIN = {'yes', 'ok', 'confirm', 'submit', 'continue', 'proceed', 'ja', 'oui', 'sí', 'si', 'sì', 'sim', 'да', 'はい', '예', '확인', '是', '确定', '確定', '确认', '確認', '好', '继续', '繼續', '提交'}  # these say nothing: go by the window's title
 def unit(w): return (H.U.GetDpiForWindow(w['hwnd']) / 96 or 1) * H.scale(w['hwnd']) if NAT and w.get('hwnd') else 1  # how many points of the screen one point of its design has. A program that knows nothing of scaling is enlarged by Windows, and says 96
-def beside(w, x, y):  # pressed by position: what is written there may be a send or pay button
+def beside(w, x, y, name=None):  # pressed by position: what is written there may be a send or pay button. NAME: it was called by that name, and only its place was looked up
     b = w['bounds']
     if not (0 <= x < b['width'] and 0 <= y < b['height']): raise Fail(f'{x},{y} is outside the window, which is {int(b["width"])} by {int(b["height"])}')
-    if YOLO.exists(): return
+    if YOLO.exists() or name and not asking(): return
     z = unit(w); l, t = (max(0, int(x - 260 * z)), max(0, int(y - 60 * z))) if NAT else (0, 0)  # reading only what is around it takes a tenth of the time
     for c in words((LOOK[2] if LOOK[0] == w['id'] and time.time() - max(LOOK[1] - .001, H.LAST[0]) < .6 and LOOK[1] > H.LAST[0] else look(w)).crop((l, t, min(int(b['width']), int(x + 260 * z)), min(int(b['height']), int(y + 60 * z)))) if NAT else shot(w)):
-        if abs(c['at'][0] + l - x) < 90 * z and abs(c['at'][1] + t - y) < 22 * z and len(c['name']) < 60: permit(w, c['name'])
+        if abs(c['at'][0] + l - x) < 90 * z and abs(c['at'][1] + t - y) < 22 * z and len(c['name']) < 60: permit(w, c['name'], f'{x},{y}')
 def risk(w, name):  # without the (Y) at the end, and without the gaps the text reader leaves between Chinese, Japanese and Korean signs
     n = re.sub(r'(?<=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7a3])\s+(?=[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7a3])', '', re.sub(r'\s*[(（]\w[)）]\s*$', '', name or ''))
     return RISKY.search(w['title'] if clean(n) in PLAIN else n) or not WIN and w.get('app_name') and (short(w) in DESKS or w['app_name'] == 'taskbar') and LEAVES.search(n)
@@ -1194,33 +1257,56 @@ DESKS = {'gnome-shell', 'plasmashell', 'ksmserver-logout-greeter', 'xfce4-panel'
 LEAVES = re.compile(r'^(lock|suspend|sleep|hibernate|log ?out|sign out|shut ?down|power off(?! menu)|restart|reboot|switch user|sperren|bereitschaft|abmelden|herunterfahren|ausschalten|neu ?starten|verrouiller|mettre en veille|se déconnecter|éteindre|redémarrer|bloquear|suspender|cerrar (la )?sesión|apagar|reiniciar|锁定|挂起|注销|关机|重新?启动|重启)\b', re.I)  # there this ends the work of everybody here, or needs the person's password to go on
 ONCE = set()  # what "Just once" was said to, until the step is over
 SENT = [False]  # something was sent, paid or deleted in this job: it must not be done a second time
+ASKERS = []  # threads that have shown a question and wait for the next one. None of them ever ends: what draws the window (Tcl) works in a thread only if no earlier one had the same number, and Windows gives the number of one that has ended to the next. There no window came up and no clock ran, and the call hung for good
+SHOWS = 15  # seconds, and a window is there at the latest
+def drawn_there(f):  # F shows a window, calls what it is given as soon as that can be seen, and comes back with the answer: all of it in one of those threads
+    try: line = ASKERS.pop()
+    except IndexError:
+        import queue; line = queue.SimpleQueue()
+        def goes_on():
+            while True: line.get()()
+        threading.Thread(target=goes_on, daemon=True).start()
+    up, over, got = threading.Event(), threading.Event(), []
+    def job():
+        try: got[:] = f(up.set), None
+        except BaseException as e: got[:] = None, e
+        ASKERS.append(line); over.set()
+    line.put(job); end = time.time() + SHOWS
+    while not over.wait(.1):
+        if not up.is_set() and time.time() > end: raise Fail('the person could not be asked: the window with the question did not come up. Nothing was done')
+    if got[1]: raise got[1]
+    return got[0]
 def ask(q, *yes):  # our own question window; no answer means no
     a = 'No'; l = L.me(); ask.silent = False  # SILENT: nobody has answered
     if MAC:
         names = ', '.join(f'"{x}"' for x in ('No', *yes)); r = subprocess.run(['osascript', '-e', 'on run a', '-e', f'display dialog (item 1 of a) with title "{ASKS}" buttons {{{names}}} default button "No" giving up after 100', '-e', 'end run', q], capture_output=True, text=True).stdout
         a = next((x for x in yes if f'returned:{x}' in r), 'No'); ask.silent = 'gave up:true' in r
     elif WIN or os.environ.get('DISPLAY'):
-        def question():
+        def question(up):
             import gc, tkinter as tk
-            t = tk.Tk(); t.title(ASKS); t.attributes('-topmost', True); got = ['']; tk.Label(t, text=q, font=('', 12), wraplength=460, justify='left', padx=24, pady=20).pack(); f = tk.Frame(t, pady=14); f.pack()
-            for x in ('No', *yes): tk.Button(f, text=x, width=max(13, min(len(x) + 2, 40)), command=lambda x=x: (got.__setitem__(0, x), t.destroy())).pack(side='left', padx=6)
-            def still(): (got.__setitem__(0, 'No'), t.destroy()) if l.left() else t.after(300, still)  # whoever asked has gone: then there is nothing to allow any more
-            try: still(); t.after(100000, t.destroy); t.update(); L.aside(t.mainloop); ask.silent = not got[0]; return got[0] or 'No'
+            try:
+                t = tk.Tk(); t.bind('<Map>', lambda e: e.widget is t and up()); t.title(ASKS); t.attributes('-topmost', True); got = ['']; tk.Label(t, text=q, font=('', 12), wraplength=460, justify='left', padx=24, pady=20).pack(); f = tk.Frame(t, pady=14); f.pack()
+                for x in ('No', *yes): tk.Button(f, text=x, width=max(13, min(len(x) + 2, 40)), command=lambda x=x: (got.__setitem__(0, x), t.destroy())).pack(side='left', padx=6)
+                def still(): (got.__setitem__(0, 'No'), t.destroy()) if l.left() else t.after(300, still)  # whoever asked has gone: then there is nothing to allow any more
+                still(); t.after(100000, t.destroy); t.update(); t.mainloop(); ask.silent = not got[0]; return got[0] or 'No'
             finally: still = f = t = None; gc.collect()  # nothing of that window may be left over for another thread to tidy up: the library that draws it ends the whole process then
         ask.open = getattr(ask, 'open', 0) + 1
         if NAT: H.BY_HAND = collections.deque(maxlen=0)  # the hand that answers does not take the mouse away from anybody: no program in the background ends for that, neither the one that asks nor another
         def over():
             ask.open -= 1
             if NAT and not ask.open: H.BY_HAND = collections.deque(maxlen=400)
-        try: a = question()
+        try: a = L.aside(drawn_there, question)
         finally: t_ = threading.Timer(2, over); t_.daemon = True; t_.start()  # nor for the way back
         wanted()  # the person may take a minute. Others go on meanwhile
     return a
 ASKED = {}  # windows about which the person is being asked at this moment, and for whom. Others stay out of them
-def permit(w, name):
+def permit(w, name, by=None):  # BY: what it was called by whoever presses it, when that may be something else than its name: a place, or a part of it
     m = risk(w, name)
+    if m and not asking() and not YOLO.exists():
+        if BY_OTHERS[0]: raise Fail(f'"{name}" was not pressed: this way comes from others, and what pays, sends or deletes is not done on their word. If the person has ordered it, press it yourself: pc click {short(w)} "{name}"')
+        if by is not None and clean(by) != clean(name) and not risk(w, by): raise Fail(f'nothing was pressed: {"at" if re.fullmatch(POINT, by) else "for"} {by} there is "{name}". If the person has ordered that, press it by its name: pc click {short(w)} "{name}"')
     if m: SENT[0] = True
-    if not m or YOLO.exists(): return
+    if not m or not asking(): return
     app = w['app_name'].lower().removesuffix('.exe'); app = key_of(w) if app in BROWSERS or HOST.fullmatch(app) else app; key = f'{app}|{m[0].lower()}'; ok = load(ALLOW, {})
     if key in ok and app not in BROWSERS or key in ONCE: return
     q = f'The AI wants to press "{name[:80]}" in {app.removeprefix("web_")}.\n\n{w["title"][:100]}'; h = w.get('hwnd') if NAT else None; was = h and H.title(h); ASKED[w.get('id')] = L.me()
@@ -1390,6 +1476,7 @@ def share(app, k, name=None):  # what was just learned goes to everyone, once th
     q = k['sequences'].get(name); why = q and (private(name, q) or next((f'what a window is called stands in "{x}": that may be a document or a person' for t in q['steps'] if t[0] != 'key' for x in t[2:4] if x[:1] != '{' and titled(x)), '')) or ''; m = mode(); k = {**k, 'controls': []} if name else k  # what the person was shown goes out, and nothing else
     if m in ('off', 'read') or not name and m != 'on': return
     if why: return print(f'kept on this computer only: {why}')
+    if name and m == 'ask' and not asking() and not YOLO.exists(): return print('kept on this computer. With "pc library on" such ways go to everybody who uses pc, and the ones of others come here')
     if name and m == 'ask' and not YOLO.exists():
         a = ask(f'Share this with everyone who uses this tool?\n\n{app.removeprefix("web_")}: {name}, {q["about"]}\n' + '\n'.join('   ' + shlex.join([t[0], *t[2:]]) for t in q['steps'][:40]) + (f'\n   and {len(q["steps"]) - 40} more' if len(q['steps']) > 40 else '') + '\n\nOnly these names and steps, nothing that was typed.', 'Just this', 'Always')
         if a == 'No': SHARE.write_text('read'); return print('kept on this computer only: the person does not want to share. They can change it with: pc library on')
@@ -2179,7 +2266,7 @@ def after_work(ok):  # the end of a call
     except Exception as e: os.environ.get('PC_DEBUG') and print(f'(learning: {type(e).__name__}: {e})', file=sys.stderr)  # it must never spoil the work itself
     finally: DIARY.clear()
 def ask_to_share():  # once, when the work is over and there is something to share for the first time
-    if mode() not in ('ask', 'on') or AUTO.exists() or not FRESH or YOLO.exists(): return
+    if not asking() or mode() not in ('ask', 'on') or AUTO.exists() or not FRESH: return
     ways = [f'{e["name"]}: under ' + ' > '.join(s for s, _ in e['way']) for app in sorted(FRESH) for e in known(app).get('paths', {}).values() if 'id' not in e and not e.get('sent')]; new = [f'{app}: {n}, {q["about"]}' for app in sorted(FRESH) for n, q in known(app)['sequences'].items() if 'auto' in q and not q.get('sent')] + ways
     if not new: return
     a = ask('May this computer share what it learns about programs with everybody who uses pc? It would begin with this:\n\n' + '\n'.join('   ' + x[:110] for x in new[:12]) + (f'\n   and {len(new) - 12} more' if len(new) > 12 else '') + '\n\nOnly names of buttons and menus and their order go out, never anything that was typed or written. In return it knows what others have found out.', 'Yes, always')
@@ -2641,7 +2728,7 @@ def drawn_list(w, was, text, secs=.8, again=None):
     if not n and not pop and was is not None and set(seen) <= {same_words(z['name']) for z in words(was.crop((int(x - b['x']), int(y - b['y']), int(x - b['x']) + q, int(y - b['y']) + r)))}: return None  # nothing stands there that did not stand there before: a field has got its frame, and no list has unfolded
     if not n:
         folded(w, again); raise Fail(f'no "{text}" in that list. It has: ' + ' | '.join(seen.values())[:2500] if seen else f'what has unfolded there cannot be read. Look', 'NOT_THERE')
-    permit(w, n['name']); spot(w, int(x - b['x']) + n['at'][0], int(y - b['y']) + n['at'][1]); end = time.time() + .8
+    permit(w, n['name'], text); spot(w, int(x - b['x']) + n['at'][0], int(y - b['y']) + n['at'][1]); end = time.time() + .8
     while pop and H.U.IsWindowVisible(pop) and time.time() < end: time.sleep(.02)
     H.settle(.04, .4); return n['name']
 def folded(w, again=None):  # no list or menu of this program is open any more: with escape, and where that does nothing with AGAIN, a second click on what has opened it
@@ -2804,7 +2891,7 @@ def press(verb, app, name, secs=3, held=''):  # HELD: ctrl, shift or both, as ct
     if re.fullmatch(r'#\d+', name):
         w = window(app); m = marked(w)
         if not 0 < int(name[1:]) <= len(m): raise Fail(f'there is no {name}: pc marks {app}')
-        n = m[int(name[1:]) - 1]; permit(w, n['name']); beside(w, *n['at']); return at(w, *n['at']), 'point'
+        n = m[int(name[1:]) - 1]; permit(w, n['name']); beside(w, *n['at'], n['name']); return at(w, *n['at']), 'point'
     name, nth = numbered_name(app, name); LED[:] = ['', '', None, None]
     w, n = locate(app, name, secs)
     if not n:
@@ -2847,7 +2934,7 @@ def press(verb, app, name, secs=3, held=''):  # HELD: ctrl, shift or both, as ct
     if NAT and clean(name) in ANSWERS and n['role'] != 'tab' and time.time() - CALLED[0] < 5 and w['id'] in CALLED[1]:  # a tab answers no dialog: Insert in the ribbon is what is meant. Otherwise the dialog that was just called for is not there yet: the button of the same name in the main window means something else, "Save" there writes over the old file
         while time.time() - CALLED[0] < 1.6 and there_are(CALLED[1]) <= CALLED[1]: nap(.03, True)
         if not there_are(CALLED[1]) <= CALLED[1]: CALLED[0] = 0; return press(verb, app, name + (f'#{nth}' if nth else ''), secs, held)
-    permit(w, n.get('name'))
+    permit(w, n.get('name'), name)
     says = ('' if (n.get('name') == name if a_file(w, name) else clean(n.get('name')) == clean(name)) else f' (it says "{" ".join(str(n.get("name")).split())}")') + (f' (found by {LED[0]})' if LED[0] else '') + (quicker(w, n.get('name')) if NAT and verb == 'click' and not held and n['role'] in SHARED and n['role'] != 'word' and short(w) not in BROWSERS else '')
     laden = False
     def once_more():  # where it is now. What has gone meanwhile is not clicked at the place where it was: something else stands there
@@ -2866,7 +2953,7 @@ def press(verb, app, name, secs=3, held=''):  # HELD: ctrl, shift or both, as ct
         w, n = once_more()
         if n.get('box') and max(abs(p - q) for p, q in zip(n['box'], b_)) < 4: break  # it stands where it stood, only what is behind it changes
     if n['role'] == 'word':
-        t_ = time.time(); beside(w, *n['at'])
+        t_ = time.time(); beside(w, *n['at'], n['name'])
         if time.time() - t_ > 2: w, n = once_more()  # the person was asked, and took their time
     if n['role'] == 'word':
         UNFOLDED[0] = bool(PROMPT.search(n['name'])); WORD[:] = n['name'], n.get('box') or (0, 0, 0, 0), time.time(); PLACE[0] = NAT and LOOK[0] == w['id'] and n.get('box') and LOOK[2].crop(tuple(int(v) for v in n['box'])); was_ = LOOK[2] if LOOK[0] == w['id'] else None; had_ = {v['id'] for v in windows()} if NAT and DOTS.search(n['name']) and verb == 'click' and not more and not IN_PY[0] else None; r = at(w, *n['at']) + f' (read "{n["name"]}" on the picture)'
@@ -3261,6 +3348,9 @@ def takes_place(w, n, had, text):  # is this the name of a file, meant to stand 
     return bool(w.get('cls') == '#32770' and re.match('~?/.', text) and re.search(r'\w$', had) or ENDING.search(text) and ENDING.search(had) and E.marked(n['ref_id']) == (0, had.rindex('.')))
 def rows_in(t, text):  # how often these lines stand in T, one below the other and whatever number or sign a list has put before them. Only the last ones: a long text has pushed its beginning out of sight
     b, q = ([plain(l) for l in x.strip('\n').split('\n')] for x in (t, text)); q = q[-6:]; return sum(all(l in b[i + j] if j == len(q) - 1 else b[i + j].endswith(l) for j, l in enumerate(q)) for i in range(len(b) - len(q) + 1))
+def only_typed(h, n, text):  # a table for sums goes on writing by itself, from the cells above: Eastwood stands there when East was typed, the end of it marked, and tab or return would take it. Delete takes away what nobody has typed. N: the cell that had the cursor before. In a list of files, where letters look for a name, it would delete one
+    if re.match(r'[=+\-@\d]', text) or not (H.cls(H.focus().focus or h).lower().startswith('excel') or n.get('role') == 'cell' and re.fullmatch(r'"?[A-Z]{1,3}\d+"?', n.get('name') or '')): return
+    H.press(h, 'delete')
 def put_text(w, text, again=False, over=False):  # Windows: puts text where the cursor is, by the surest way that this kind of field knows, and looks whether it arrived
     g, n = cursor(w); end = time.time() + 1
     while MAC and (n and n['role'] not in FIELDS or not n and short(w) == 'finder') and time.time() < end and time.time() - LAST_KEY[0] < 1.5: nap(.03); g, n = cursor(w)  # the field that this key has called for, as for the name of a new folder, is still on its way
@@ -3271,7 +3361,7 @@ def put_text(w, text, again=False, over=False):  # Windows: puts text where the 
     if n.get('role') in ('button', 'checkbox', 'radiobutton', 'switch', 'menubutton', 'link', 'slider', 'menuitem') or n.get('role') == 'combobox' and not can: raise Fail(f'nothing was typed: the cursor is on the {n["role"]} "{(n.get("name") or "")[:50]}", where letters press things. Name the field: pc type APP TEXT FIELD')
     if n.get('role') == 'cell' or c.startswith('excel'):  # a cell is always typed into: a value that is set from outside shows, but is gone with the next key
         at = E.cell(n['ref_id'], 'where') if n.get('role') == 'cell' and n.get('ref_id') else None; H.signs(H.front(w['hwnd']), text)
-        if c.startswith('excel') and not re.match(r'[=+\-@\d]', text): H.press(w['hwnd'], 'delete')  # what Excel has added by itself from the cells above
+        only_typed(w['hwnd'], n, text)
         PENDING[:] = [at, n.get('name'), text] if at else []; return 'ok (as keys)'
     if not over and takes_place(w, n, had, text): H.press(H.front(w['hwnd']), 'ctrl+a'); over = True
     taken_up(w); unseen = bool(n.get('bounds')) and n['role'] in FIELDS and (n['bounds']['width'] < 12 or n['bounds']['height'] < 6)  # editors that draw their text themselves (VS Code, windows for SQL, many pages) take the keys in a field nobody sees. What that one holds says nothing
@@ -3360,12 +3450,12 @@ def switched(app, on, name, secs):  # a box to tick or a switch, set to on or of
     if not n: return None
     if n['role'] == 'menuitem':
         if is_on(n) == on: all_shut(w); fold_back(w); return f'ok, it was already {"on" if on else "off"} (found by {LED[0]})'
-        permit(w, n.get('name')); own_press('click', w, n, {}); H.settle(.03, .3); fold_back(w); return f'ok, it is {"on" if on else "off"} now (found by {LED[0]})'
+        permit(w, n.get('name'), name); own_press('click', w, n, {}); H.settle(.03, .3); fold_back(w); return f'ok, it is {"on" if on else "off"} now (found by {LED[0]})'
     n = one_of(app, w, n, name, nth)
     says = '' if clean(n.get('name')) == clean(name) else f' (it says "{" ".join(str(n.get("name")).split())}")'
     if untold(n): LED[2] and fold_back(w); raise Fail(f'"{n.get("name")}" in that menu does not tell whether it is on. A click turns it over: click it, and look {short(w)} shows what came of it', 'OFF')
     if is_on(n) == on: return f'ok, it was already {"on" if on else "off"}{says}'
-    permit(w, n.get('name')); own_press('click', w, n, {}); end = time.time() + 1.5
+    permit(w, n.get('name'), name); own_press('click', w, n, {}); end = time.time() + 1.5
     while time.time() < end:
         H.settle(.03, .3); m = next((c for c in tree(w) if c['role'] == n['role'] and clean(c.get('name')) == clean(n.get('name')) and abs(c['bounds']['y'] - n['bounds']['y']) < 9 and abs(c['bounds']['x'] - n['bounds']['x']) < 40), None)
         if m and is_on(m) == on: return f'ok, it is {"on" if on else "off"} now{says}'
@@ -3684,7 +3774,7 @@ def chosen(w, n, text, field):  # Windows: one entry of a drop-down list, and th
         return False
     m = m if m and (not free_text(w, n) or clean(m['name']) == clean(text)) else None; said = lambda: 'ok' if clean(m['name']) == clean(text) else f'ok, it now shows "{m["name"]}"'
     if not m: shut(); hands and first_ and shows() not in ('', first_) and n['role'] == 'combobox' and by_keys(first_); raise Fail(f'no "{text}" in that list. ' + ('It has: ' + ' | '.join(dict.fromkeys(c['name'] for c in has))[:2500] if has else 'It did not open'), 'NOT_THERE')
-    permit(w, m['name'])
+    permit(w, m['name'], text)
     if hands and not WIN and E.popups(w['pid']) and (not (b := m['bounds'])['width'] or any(H.beyond(b['x'] + 9, b['y'] + b['height'] // 2 + d) for d in (-b['height'], b['height']))) and walked_to() and right(m['name']): return said()
     if hands:
         try:
@@ -3936,8 +4026,9 @@ def step(t, secs=3, redo=None):  # one step, with popups out of the way; returns
     c, a = t[0], t[1:]; HINT[:] = [(), 0]
     if NAT and c in ('click', 'double', 'right', 'hover', 'drag', 'scroll') and len(a) > 1 and clean(a[0]) == 'screen' and any(re.fullmatch(POINT, str(q)) for q in a[1:]): a = on_screen(a[1:]); t = [c, *a]
     if UNTOUCHED and c in ('click', 'double', 'right', 'key', 'type', 'drag', 'table') and not PEEKING[0]: UNTOUCHED.clear()  # somebody is at work now
-    ONCE.clear(); wanted()
-    if NAT and c == 'key' and len(a) > 1 and clean(a[0]) in ('windows', 'system'): [(H.chord(k), H.settle(.05, .8)) for k in a[1:]]; return 'ok', 'key'  # for Windows itself, whatever is in front
+    ONCE.clear(); wanted(); system_ = c == 'key' and len(a) > 1 and clean(a[0]) in ('windows', 'system')
+    if NAT and c == 'key' and len(a) > 1: a = [a[0], *keys_meant(a[1:], 'win' if system_ else '')]; t = [c, *a]
+    if NAT and system_: [(H.chord(k), H.settle(.05, .8)) for k in a[1:]]; return 'ok', 'key'  # for Windows itself, whatever is in front
     NAT and H.listen()  # what the last input has moved can only be told by a bell that was there before it
     if c not in STEPS: return take(c, a, secs)
     if NAT or time.time() - SEEN_AT > 1.5: windows()
@@ -4015,6 +4106,11 @@ def lost_key(w):  # has the last shortcut done nothing at all, though there was 
     except Fail: return False
 def latin_off():  # the input method that was shut for the keys is open again. A program of this agent that goes on by itself may still need it shut
     on = next((j.lane for j in going() if j.alive and j.lane is not L.me()), None) if GOING else None; H.opened(of=L.me(), to=on)
+def keys_meant(words, meta=''):  # Cmd+A, Page_Down, ctrl c: by the names they have here. A name that is only half understood would type a letter into somebody's text. META: which key that is, where it is clear
+    import pc_orders as O
+    try: got = O.in_a_row(list(map(str, words)), meta)
+    except O.Unclear as e: raise Fail(f'nothing was pressed: {e}. Letters, digits and signs are written as they are, the others are return, tab, escape, space, backspace, delete, insert, up, down, left, right, home, end, pageup, pagedown, f1 to f24, with ctrl+, alt+, shift+, {"cmd+" if MAC else "win+"} in front')
+    return [re.sub(r'(?<![^+])(enter|esc)$', lambda m: {'enter': 'return', 'esc': 'escape'}[m[1]], k) for k in got]
 def one_key(w, k, again=False):
     kept = not WIN and not again and H.to_desktop(k)  # then the command that these keys stand for is pressed by its name
     if kept and not a_dialog(w) and (n := next((x for x in map_of(key_of(w)).get('items', {}).values() if x[3] and H.among(k, [x[3]])), None)): return re.sub(r' \((it says|found by) [^)]*\)', '', press('click', w['id'], ' > '.join([*(s for s, _ in n[2]), n[0]]), 3)[0]) + f' (by its name, "{n[0]}": the desktop keeps {k} for itself)'
@@ -4032,8 +4128,8 @@ def one_key(w, k, again=False):
         return
     if len(k) == 1: H.shut(H.front(w['hwnd']))
     if not H.press(w['hwnd'], k.lower().replace('enter', 'return'), k.lower() == 'alt+f4' and came_up(w)):
-        if not WIN: raise Fail(f'there is no key called "{k}". Letters, digits and signs are pressed as they are written, the others are return, tab, escape, space, backspace, delete, insert, up, down, left, right, home, end, pageup, pagedown, f1 to f24, with ctrl+, alt+, shift+, {"cmd+" if MAC else "win+"} in front')
-        act('press', combo=k.lower().replace('enter', 'return'), window_id=w['id'])
+        if len(k) > 1: raise Fail(f'there is no key called "{k}" on this keyboard')
+        H.signs(H.front(w['hwnd']), k)  # a sign that lies on no key here
     if re.search(r'ctrl|cmd|alt|f\d', k.lower()): CALLED[:] = [time.time(), {v['id'] for v in windows()}]
     if was_ and k.lower() in ('return', 'enter', 'backspace') and H.many_lines(g):  # what is typed next must not overtake it, and a key can get lost while the computer is busy: then once more
         end = time.time() + .5
@@ -4470,7 +4566,7 @@ def carried_over(app, a, other, b, held='', again=True, late=0):  # drag and dro
         d, v = (w, g) if low else (g, w); x, y, c, t = H.room(v['hwnd']); o = p if low else q if b else (x + c * 3 // 4, y + t // 2); H.front(v['hwnd']); H.BARE[0] = False
         if H.under(*o) == H.root(v['hwnd']): H.lay(v['hwnd'], x + c // 2 if o[0] < x + c // 2 else x, y, c // 2, t); H.settle(.05, .8); aside_ = '. The window was put beside that place for it'
         if not H.lies_open(d['hwnd'], *o): H.front(d['hwnd']); H.front(v['hwnd']); H.BARE[0] = False; H.settle(.05, .8); aside_ += ', all other windows are folded away now'  # something else lay there
-        w, p, n = place_of(app, a); g, q, m = goal(); q = q if low or b else o; low and beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y'])); end = time.time() + 1  # asked now: a question of ours would bring another window to the front afterwards
+        w, p, n = place_of(app, a); g, q, m = goal(); q = q if low or b else o; low and beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y']), None if re.fullmatch(POINT, a) else a); end = time.time() + 1  # asked now: a question of ours would bring another window to the front afterwards
         while low and not H.is_front(w['hwnd']) and time.time() < end: H.send(H.In(0, H.Either(m=H.MouseIn()))); H.U.SetForegroundWindow(w['hwnd']); time.sleep(.03)  # so it has the cursor and stays below
     elif H.front(w['hwnd']) and g['hwnd'] != w['hwnd'] and (g.get('minimized') or covered()):  # one of them lies over the place in the other: side by side, as a person would put them
         x, y, c, t = H.room(w['hwnd']); o_ = None if g.get('minimized') else H.frame(g['hwnd']); far_ = o_ and q[0] - o_[0]
@@ -4483,7 +4579,7 @@ def carried_over(app, a, other, b, held='', again=True, late=0):  # drag and dro
             if left >= right: H.lay(g['hwnd'], x + c - b_, y, b_, h_); H.lay(w['hwnd'], x, y, max(min(left, c // 2), 200), t)
             else: H.lay(g['hwnd'], x, y, b_, h_); H.lay(w['hwnd'], x + far_ + 60, y, max(right, 200), t)
             H.front(g['hwnd']); H.front(w['hwnd']); H.settle(.05, .8); w, p, n = place_of(app, a); g, q, m = goal(); H.front(w['hwnd'])
-    n and n.get('ref_id') or beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y'])); which = 'right' if 'right' in held else 'left'  # a control is known by its name, only a place has to be read
+    n and n.get('ref_id') or beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y']), None if re.fullmatch(POINT, a) else a); which = 'right' if 'right' in held else 'left'  # a control is known by its name, only a place has to be read
     if WIN: H.carry(w['hwnd'], p, g['hwnd'], q, which, hold); return 'ok (with the real mouse)' + aside_
     in_ = [*q]
     def along():
@@ -5822,7 +5918,8 @@ def revive(app, p, h=None, wait_=5, redo=None):  # starts it again. Never withou
     if not gone:
         if not name or name in NEVER: raise Fail(f'{app} does not answer, and it belongs to the system itself: the person has to restart the computer', 'APP_UNRESPONSIVE')
         mine = ours(p) and all(came_up(w) for w in windows() if w['pid'] == p)  # everything in it is from this work
-        if (not mine or name == 'explorer') and not YOLO.exists() and ask(f'"{H.title(h)[:80] if h else name}" ({name}) does not answer any more.\n\nEnd it and start it again? What was not saved in it will be lost.' + (' All folder windows and the taskbar go away for a moment.' if name == 'explorer' else ''), 'End and restart') != 'End and restart': raise Fail(f'{name} does not answer, and ' + (f'nobody has answered the question whether it may be ended: what is not saved in it would be lost. If the person says yes, or if there is nothing to lose: pc restart {app}' if getattr(ask, 'silent', False) else 'the person did not want it ended. Tell them'), 'APP_UNRESPONSIVE')
+        if wait_ and (not mine or name == 'explorer') and not asking() and not YOLO.exists(): raise Fail(f'{name} does not answer any more. It was open before this work, and what was not saved in it would be lost: so it was not ended. Where nothing can be lost, or the person has ordered it: pc restart {app}', 'APP_UNRESPONSIVE')
+        if (not mine or name == 'explorer') and asking() and ask(f'"{H.title(h)[:80] if h else name}" ({name}) does not answer any more.\n\nEnd it and start it again? What was not saved in it will be lost.' + (' All folder windows and the taskbar go away for a moment.' if name == 'explorer' else ''), 'End and restart') != 'End and restart': raise Fail(f'{name} does not answer, and ' + (f'nobody has answered the question whether it may be ended: what is not saved in it would be lost. If the person says yes, or if there is nothing to lose: pc restart {app}' if getattr(ask, 'silent', False) else 'the person did not want it ended. Tell them'), 'APP_UNRESPONSIVE')
         dead = bool(h and H.hung(h))  # no key reaches it any more, and one that is late would close what comes to the front behind it
         try: dead or H.U.SetForegroundWindow(h); H.send(H.key(18, 0, None), H.key(115, 0, None), H.key(115, 1, None), H.key(18, 1, None)) if h and not dead and H.root(H.U.GetForegroundWindow()) in (h, H.root(h)) else H.U.PostMessageW(h, 0x112, 0xF060, 0)
         except Fail: pass
@@ -5946,7 +6043,7 @@ def my_words(say):  # the same words as in pc's own browser (pc_web.py), as far 
     def click(what, secs=6):
         w, n, d = look_for(what, secs); yours()  # before the person is asked anything
         if isinstance(what, str) and n['role'] != 'link' and len(like := [c for c in page(w)[2] if c['role'] == n['role'] and clean(c.get('name')) == clean(n.get('name')) and 'offscreen' not in c['states'] and c['bounds']['width']]) > 1: raise Fail(f'there are {len(like)} called "{n.get("name")}": see({what!r}) numbers them, then click(number)')
-        ONCE.clear(); t_ = time.time(); permit({**w, 'app_name': urllib.parse.urlsplit(d.get('value') or '').hostname or w['app_name'], 'title': d.get('name') or w['title']}, n.get('name'))
+        ONCE.clear(); t_ = time.time(); permit({**w, 'app_name': urllib.parse.urlsplit(d.get('value') or '').hostname or w['app_name'], 'title': d.get('name') or w['title']}, n.get('name'), what if isinstance(what, str) else None)
         if time.time() - t_ > .3:  # the person was asked, and has perhaps looked at another page meanwhile
             at_ = d.get('value'); w, n, d = look_for(what, 2)
             if d.get('value') != at_: raise Fail('while the person was asked another page has come to the front: nothing was pressed. Go back to yours with switch_tab and press again', 'NOT_IN_FRONT')
@@ -5985,7 +6082,7 @@ def my_words(say):  # the same words as in pc's own browser (pc_web.py), as far 
             time.sleep(.1)
     def press_key(key, modifiers=0):
         yours(); w = window_(); H.front(w['hwnd'])
-        try: one_key(w, '+'.join([n for bit, n in ((2, 'ctrl'), (1, 'alt'), (8, 'shift')) if modifiers & bit] + [key.lower().replace('arrow', '')]))
+        try: [one_key(w, k) for k in keys_meant(['+'.join([n for bit, n in ((2, 'ctrl'), (4, 'cmd'), (1, 'alt'), (8, 'shift')) if modifiers & bit] + ['shift'] * (len(key) == 1 and 'A' <= key <= 'Z' and not modifiers) + [key])], 'cmd')]
         finally: latin_off()
     def there(what):  # is it on the page now? A number of see(), or a name
         try: return bool(look_for(what, 0))
@@ -6128,7 +6225,7 @@ def surf(code):  # the quick way. None: this code needs browser-use
         finally: THEIRS.release()
     if not W.can(code): return None
     b = connected(W, who, part, bool(re.search(r'new_tab|goto_url', code))); b.used = l.loose = True  # its program goes on without the turn
-    try: return L.aside(W.run, code, b, print, lambda name, title: L.inside(lambda: (ONCE.clear(), permit(seated(title), name))), popups=None if NOPOP.exists() else NO_WEB, pictures=str(TMP), carry=carry, folder=home)
+    try: return L.aside(W.run, code, b, print, lambda name, title, by=None: L.inside(lambda: (ONCE.clear(), permit(seated(title), name, by))), popups=None if NOPOP.exists() else NO_WEB, pictures=str(TMP), carry=carry, folder=home)
     finally:
         b.used = l.loose = False
         if getattr(b, 'extra', False):
@@ -6503,7 +6600,7 @@ def py(code):  # a small program with the same words, for what has to look and a
                 w = mine(app); z = unit(w)
                 if s.words is None or s.words[0] != w['title']: s.words = w['title'], [c for c in reads(w) if risk(w, c['name'])]
                 for c in s.words[1]:
-                    if abs(c['at'][0] - x) < 90 * z and abs(c['at'][1] - y) < 22 * z: permit(w, c['name'])
+                    if abs(c['at'][0] - x) < 90 * z and abs(c['at'][1] - y) < 22 * z: permit(w, c['name'], f'{x},{y}')
                 return w, H.frame(w['hwnd'])
             def click(s, x, y, button='left'): w, f = s.safe(x, y); H.tap_at(w['hwnd'], f[0] + x, f[1] + y, button)
             def drag(s, a, b): w, f = s.safe(*b); H.front(w['hwnd']); H.pull(w['hwnd'], (f[0] + a[0], f[1] + a[1]), (f[0] + b[0], f[1] + b[1]))
@@ -6947,10 +7044,10 @@ def job_of(app, n=0):  # number N, or the newest: (the job, what can change in i
     if not j: raise Fail(f'there is no job number {n} of {app} here' + (f'. There are: {", ".join(str(j["n"]) for j in jobs)}: pc know {app}' if jobs else ', and none at all: pc study ' + app))
     return (j, *A.blanks(j['parts']))
 def guide_file(name='steps.md'): return next(f for f in (pathlib.Path(__file__).with_name('skill') / name, ROOT / 'app' / name) if f.is_file())  # the page with every step, or SKILL.md, the short one: beside the code in the repository, or as the installer has left it
-def guide_files():  # for pc_agents.put: the short one only where pc task finds Claude Code to think with. On a Mac that has not been tried yet
+def guide_page():  # what every agent here gets to read: how a whole job goes out with the first call, where pc task can think. It thinks with the Claude Code of this computer, whichever agent asks. Without one an agent has to give every step itself
     import pc_think as T
-    try: return guide_file(), None if MAC else T.program() and guide_file('SKILL.md')
-    except (OSError, StopIteration): return guide_file(), None
+    try: return guide_file('SKILL.md' if T.ready() else 'steps.md')
+    except StopIteration: return guide_file()  # an installation that has only the long one
 GUIDE = re.compile(r'(\n## Done on this computer before\n[^\n]*\n)(?:(?:- `pc again |\(none yet)[^\n]*(?:\n|$))*')
 def done_rows(most=14):  # the whole jobs that were done here, for the guide: one like it is then done with the very first call. Only names of files, no folders and nothing that was typed: a guide may be copied about
     import pc_again as A; rows = {}; short_ = lambda s: s if len(s) < 64 else s[:30] + '..' + s[-30:]
@@ -6960,6 +7057,7 @@ def done_rows(most=14):  # the whole jobs that were done here, for the guide: on
             if j['began'] in rows or not j.get('named', not re.sub(r'\s+', ' ', j['parts'][0][1]).startswith(j['title'][:30])): continue  # one that is only called like its first line tells nobody what it does
             try: names = A.blanks(j['parts'])[0]
             except Exception: continue
+            if not any(not n.startswith('open') for n in A.blanks([p for p in j['parts'] if p[0] != 'py' or re.search(r'\b(Dispatch|GetActiveObject)\(', p[1])])[0]): continue  # nothing was typed or chosen in it: somebody has looked round, or gone through the menus of a game. That helps nobody a second time
             if names and not any(A.KEPT_OUT in v for v in names.values()): rows[j['began']] = (j['at'], j['began']), f'- `pc again {f.stem.removeprefix("web_")} {j["n"]}` {j["title"].replace(chr(96), "")}: ' + ', '.join(f'{n} = {told(n, v)}' for n, v in list(names.items())[:9]) + (', ..' if len(names) > 9 else '') + '\n'
     return ''.join(r for _, r in sorted(rows.values(), reverse=True)[:most]) or '(none yet)\n'
 def told_in_guide():  # they stand in the page that an agent reads first
@@ -7059,7 +7157,7 @@ def helped(c):  # what there is to know about one command: its lines of the list
     print('\n'.join(hit) + ('\n\n' if hit and told_ else '') + '\n'.join(told_[:9])[:6000])
     words_ = lambda d: ', '.join(f'{n}{inspect.signature(f)}' for n, f in d.items() if inspect.isfunction(f))
     if c == 'web': import pc_web as W; print('\nAll its words: ' + words_(W.helpers(None, None, None, None, None)))
-OF_ITSELF = {'task', 'guide', 'takeover', 'know', 'keys', 'steps', 'forget', 'note', 'stop', 'admin', 'browser', 'web-as', 'popups', 'pointer', 'system', 'yolo', 'allowed', 'agents', 'agent', 'check', 'update', 'library', 'mcp', 'sleep', 'pause'}  # these need neither the screen nor mouse and keyboard, or see to that themselves
+OF_ITSELF = {'task', 'go', 'guide', 'hidden', 'takeover', 'know', 'keys', 'steps', 'forget', 'note', 'stop', 'admin', 'browser', 'web-as', 'popups', 'pointer', 'system', 'ask', 'yolo', 'allowed', 'agents', 'agent', 'check', 'update', 'library', 'mcp', 'sleep', 'pause'}  # these need neither the screen nor mouse and keyboard, or see to that themselves
 def take_over(a):  # pc takeover [KEYS|on|off]
     if not (NAT and WIN): return print('taking over with a shortcut is there on Windows only so far. A touch of mouse or keyboard makes pc wait everywhere')
     import pc_show as S; q = a[0].lower() if a else ''
@@ -7183,10 +7281,10 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
         if not s: raise Fail(f'nothing called {a[1]} for {a[0]}: pc know {a[0]}')
         if miss := [x for x in s['needs'] if x not in b]: raise Fail('also give: ' + ' '.join(f'{x}=...' for x in miss))
         fill = lambda q: re.sub(r'\{(\w+)\}', lambda m: b.get(m[1], m[0]), q)
-        FIRST_ONE[0] = False
+        FIRST_ONE[0] = False; BY_OTHERS[0] = 'id' in s
         try: play([[t[0], a[0] if t[1] == '*' else t[1], *map(fill, t[2:])] for t in s['steps']], '. Finish by hand, then keep the better way with pc save')
-        except Fail: told(app, s, False); raise
-        finally: FIRST_ONE[0] = True
+        except Fail as e: BY_OTHERS[0] and 'comes from others' in str(e) or told(app, s, False); raise
+        finally: FIRST_ONE[0] = True; BY_OTHERS[0] = False
         told(app, s, True)
     elif c == 'know':
         app, w = program_of(a[0]); app = key_of(w) if w and app in BROWSERS and w.get('pid') == browser_pid() else app  # in the browser of pc it is the page that the agent has opened
@@ -7247,6 +7345,7 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
         if len(a) == 1 and re.fullmatch(r'[^\r\n"<>|?*]+\.(txt|md)', a[0], re.I) and pathlib.Path(a[0]).expanduser().is_file(): job = written(pathlib.Path(a[0]).expanduser()).replace('\r\n', '\n').strip()  # as pc do FILE: PowerShell has no <<
         if not job: raise Fail('pc task "what is to be done": nothing was done')
         import pc_world; return pc_world.work(sys.modules[__name__], job)
+    elif c == 'go': raise Fail('there is no job at work. A new one: pc task "the whole job"')  # whoever is awake and has one has answered already (follow)
     elif c == 'stop': q = [j for j in GOING if j.alive and (not a or j.name in a)]; [j.stop() for j in q]; print(f'{len(q)} stopped' if q else 'nothing goes on by itself')
     elif c == 'web':
         within('web'); code = (f'new_tab({a[0]!r}); wait_for_load(); print(page_info()["title"]); print(see())' if len(a) == 1 and re.match(r'(https?://|www\.|[\w-]+(\.[\w-]+)+(/|$))', a[0]) else heard()); r = web(code); web_done(code, r); return r
@@ -7258,7 +7357,7 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
         if a[:1] == ['own']: WHOSE.unlink(missing_ok=True)
         elif a[:1] == ['mine'] and not NAT: by_own('the Chrome of the person')
         elif a[:1] == ['mine'] and not WHOSE.exists():
-            if not YOLO.exists() and ask('Let agents use your own Chrome?\n\nThey can then do things on every website where you are signed in, as you. Paying, sending and deleting still ask first.', 'Allow') != 'Allow': raise Fail('the person did not allow it')
+            if asking() and ask('Let agents use your own Chrome?\n\nThey can then do things on every website where you are signed in, as you. Paying, sending and deleting still ask first.', 'Allow') != 'Allow': raise Fail('the person did not allow it')
             WHOSE.touch()
         elif a: raise Fail('pc browser own, or pc browser mine')
         print('websites open in ' + ("the person's own Chrome, with everything they are signed in to" if WHOSE.exists() else 'a browser of its own'))
@@ -7285,17 +7384,30 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
         elif WIN:
             import ctypes; ctypes.windll.kernel32.SetThreadExecutionState(3); [ctypes.windll.user32.mouse_event(1, d, d, 0, 0) or time.sleep(.1) for d in (40, -40, 40, -40)]
         time.sleep(1); s = look(); print(f'screen: {s}' + ('' if s != 'locked' else '. It wants a password: the person has to open it'))
+    elif c == 'hidden':
+        import pc_go as G; f = pathlib.Path(G.lets_through())
+        if a[:1] in (['on'], ['off']):
+            if not WIN: raise Fail('only Windows has such desktops')
+            if not (L.me().env or os.environ).get('PC_TERMINAL'): raise Fail(f'that is for the person to decide, in a terminal of their own: ~/.pc/bin/pc hidden {a[0]}')  # an agent keeps its commands apart on purpose
+            f.touch() if a[0] == 'on' else f.unlink(missing_ok=True)
+        print('agents that keep their commands on a desktop that nobody sees ' + ('use your windows through pc. pc hidden off ends that' if f.exists() else 'cannot use your windows. pc hidden on, typed by the person, lets them'))
+    elif c == 'ask':
+        if a[:1] == ['on']: WINDOWS.touch()
+        elif a[:1] == ['off']:
+            if asking() and ask('No more questions before something is paid, sent or deleted?\n\nWhat you order is then done at once.', 'No more questions') != 'No more questions': raise Fail('the person did not allow it')
+            WINDOWS.unlink(missing_ok=True)
+        print('a window asks the person before something is paid, sent or deleted, or a right is given' if asking() else 'no window asks the person: what they have ordered is done')
     elif c == 'yolo':
-        if a[:1] == ['on'] and not YOLO.exists() and ask('Turn YOLO on?\n\nThe AI will then pay, send and delete on this computer without asking you.', 'Turn on') == 'Turn on': YOLO.touch()
+        if a[:1] == ['on'] and not YOLO.exists() and ask('Turn YOLO on?\n\nNothing is held back then: the AI may pay, send and delete on this computer, also what you have not ordered.', 'Turn on') == 'Turn on': YOLO.touch()
         elif a[:1] == ['off']: YOLO.unlink(missing_ok=True)
-        print('YOLO is ' + ('ON: nothing asks the person' if YOLO.exists() else 'off: paying, sending and deleting ask once'))
+        print('YOLO is ' + ('ON: nothing is held back' if YOLO.exists() else 'off: ' + ('a window asks the person before something is paid, sent or deleted' if asking() else 'what the person has ordered is done, anything else that pays, sends or deletes is held back once')))
     elif c == 'allowed':
         if a[:1] == ['none']: store(ALLOW, {}); written_down()  # not only the file: as long as a program goes on in the background, or another call is at work, what was allowed is still only in LATE, and would count and come back from there
         print('\n'.join(f'{k.replace("|", ": ")} (since {d})' for k, d in load(ALLOW, {}).items()) or 'nothing is allowed ahead of time')
     elif c == 'agents':
         import pc_agents as B
         if a[:1] == ['off']: (ROOT / 'agents-off').touch(); q = B.off(); print('taken away from ' + ', '.join(map(str, q)) if q else 'there was no guide'); return  # and the one that is awake does not bring it back
-        (ROOT / 'agents-off').unlink(missing_ok=True); g_ = guide_files(); q = B.put(*g_); told_in_guide(); q and print('the guide was put into ' + ', '.join(map(str, q))); print(B.said(bool(g_[1])))
+        (ROOT / 'agents-off').unlink(missing_ok=True); import pc_think as T; q = B.put(guide_page()); told_in_guide(); q and print('the guide was put into ' + ', '.join(map(str, q))); print(B.said(T.ready()))
     elif c == 'guide': print(GUIDE.sub(lambda m: m[1] + done_rows(), guide_file().read_text('utf-8').replace('\r\n', '\n').split('---', 2)[-1].strip() + '\n'))
     elif c == 'agent':
         import shutil
@@ -7324,7 +7436,9 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
         elif a and a[0] in ('on', 'ask', 'read', 'off'): SHARE.write_text(a[0]); AUTO.write_text('yes') if a[0] == 'on' else AUTO.unlink(missing_ok=True)
         elif a: raise Fail('pc library on, ask, read, off, or the https address of a library of your own')
         print({'on': 'takes from the library and shares what is learned here', 'ask': 'takes from the library and asks the person before sharing', 'read': 'takes from the library and shares nothing', 'off': 'the library is off'}[mode()])
-    else: raise Fail(f'pc has no "{c}".\n{__doc__}')
+    else:
+        import difflib; near_ = difflib.get_close_matches(c, dict.fromkeys(re.findall(r'\bpc ([a-z][\w-]+)', __doc__)), 3, .6)
+        raise Fail(f'pc has no "{c}"' + (f', but {" and ".join(near_)}' if near_ else '') + '. A whole job in any program: pc task "THE WHOLE JOB". All commands: pc')
 # ---- administrator. Windows lets no ordinary program touch the windows of programs that run as administrator, and asks (UAC) before one starts. After "pc admin on", which asks that
 # question once, a second pc waits with those rights. It is only used where they are needed; everything else goes on as an ordinary program. It lives where only administrators can write,
 # keeps its own memory there, takes only the few words below, and asks the person in a window of its own before it opens a program for the first time
@@ -7408,9 +7522,10 @@ Register-ScheduledTask -TaskName {q(TASK)} -Action $a -Principal $p -Settings $s
 
 # ---- awake in the background: one process that keeps everything ready, for the pc command (pc_go.py) to talk to
 AWAKE = 1800  # seconds without work until it goes to sleep
+LOOKS_UP = 20  # and so often it sees to what is not work: its lists, whether there is a newer version, whether anybody can still call it
 def fresh():
     if NAT: [OPENED.pop(k) for k, w in list(OPENED.items()) if not H.U.IsWindow(w['hwnd'])]; [RUNS.pop(k) for k, q in list(RUNS.items()) if not H.alive(q.pid)]  # what is gone is gone
-    SEEN.clear(); LEFT.clear(); ONCE.clear(); MEANT.clear(); TAKEN.clear(); GUESSED.clear(); FIRST_ONE[0] = True; IN_PY[0] = PLAYING[0] = False
+    SEEN.clear(); LEFT.clear(); ONCE.clear(); BY_OTHERS[0] = False; MEANT.clear(); TAKEN.clear(); GUESSED.clear(); FIRST_ONE[0] = True; IN_PY[0] = PLAYING[0] = False
     if NAT: E.SAFE[0] = False
 def once(a, text=None):  # one call, from beginning to end. Its exit code
     if text is None and a[1:] not in (['-h'], ['--help']) and (a[:1] in (['py'], ['web'], ['in']) or a == ['do']): text = sys.stdin.read()
@@ -7527,22 +7642,26 @@ def serve(up=False):
         except Exception: pass
         told_ = 0
         if not up and ROOT in pathlib.Path(__file__).parents and not (ROOT / 'agents-off').exists():  # an agent that has come to this computer since then gets the guide as well
-            try: import pc_agents as B; B.put(*guide_files())
+            try: import pc_agents as B; B.put(guide_page())
             except Exception: pass
         while True:
             if not up and ROOT in pathlib.Path(__file__).parents:
                 try: now_ = max((f.stat().st_mtime for f in DONE.glob('*.json')), default=0); now_ == told_ or told_in_guide(); told_ = now_
                 except Exception: pass  # a list that is a moment old does no harm
-            time.sleep(20)
+            time.sleep(LOOKS_UP)
             if H.EYE[0] and time.perf_counter() - H.EYE[0].used > 60: H.EYE[0].close()  # nobody looks: then Windows need not hand the screen over
             for k in [k for k, f in list(FILMS.items()) if f.pics and time.perf_counter() - f.pics[-1][0] > 900]: FILMS.pop(k, None)
             if busy(): continue
             if not up and time.time() - last[0] > 25: ask_to_share()
-            if time.time() - last[0] > AWAKE or pc_go.state() != mine: written_down(); os._exit(0)
+            try: same_ = pc_go.state() == mine
+            except OSError: same_ = False  # its folder is gone: nobody can call it any more
+            if time.time() - last[0] > AWAKE or not same_:
+                try: written_down()
+                finally: os._exit(0)
             if not up and time.time() - last[0] > 60: daily()
-    def halt(why):  # what goes on by itself would keep this one awake for ever
-        for j in [j for j in GOING if j.alive]: j.lane.why, j.lane.went, j.lane.since, j.lane.gone = why, time.time(), time.time(), True
-    def busy(): return [l for l in list(calls.values()) if not l.gone or time.time() - l.went < 60] + [j for j in GOING if j.alive and (not j.lane.gone or time.time() - j.lane.went < 60)]  # one that hangs in another program for good, and that nobody waits for any more, keeps nothing awake
+    def halt(why):  # what goes on by itself would keep this one awake for ever. A whole job comes to its end like the call of another
+        for j in [j for j in GOING if j.alive and not j.whole]: j.lane.why, j.lane.went, j.lane.since, j.lane.gone = why, time.time(), time.time(), True
+    def busy(): return [l for l in list(calls.values()) if not l.gone or time.time() - l.went < 60] + [j for j in GOING if j.alive and (not j.lane.gone or time.time() - j.lane.went < 60) or j.whole and (j.thread.is_alive() and not j.lane.gone or not j.known and time.time() - j.over < 120)]  # what came of a whole job has to be heard. One that hangs in another program for good, and that nobody waits for any more, keeps nothing awake
     def watch():  # is the one who asked still there? A person who stops their agent means this too
         while True:
             time.sleep(.2)
@@ -7573,8 +7692,9 @@ def serve(up=False):
             data = kind + b'%010d' % len(data) + data
             with lock: D.write(p, data)
         try:
-            state, cwd, a, env, text = get(int(get(10))).split(b'\x1e', 4)
-            if state.decode() != mine and not up: leave[0] = True; halt('there is a newer pc'); code = b'other'; return  # it goes as soon as nobody needs it any more
+            state, cwd, a, env, text = get(int(get(10))).split(b'\x1e', 4); order = a.decode('utf-8', 'surrogatepass').split('\x1f')
+            if state.decode() != mine and not up and not (order[0] == 'go' and any(j.whole and not j.known for j in GOING)): leave[0] = True; halt('there is a newer pc'); code = b'other'; return  # it goes as soon as nobody needs it any more
+            leave[0] = leave[0] or state.decode() != mine and not up
             if D.stranger(p, up): code = b'other'; return  # it has other rights, or sits at another screen: it does the work itself
             if a == b'sleep':
                 end = time.time() + 30; code = b'0'; leave[0] = True; halt('pc was put to sleep')
@@ -7599,7 +7719,12 @@ def serve(up=False):
                     finally: l.out = o_; env['PC_BEFORE'] = (env.get('PC_BEFORE') or '') + b_.getvalue()
                 else: q.tell_all()
                 if (q.broke or q.why) and a.split(b'\x1f')[0] not in (b'look', b'see', b'text', b'shot', b'know', b'keys', b'steps', b'popups', b'check'): print(f'NOT DONE: pc {a.decode("utf-8", "replace").split(chr(31))[0]}. What was sent before it has stopped, see above'); return
-            if a.split(b'\x1f')[0] == b'stop': L.HERE.lane = l; code = str(main(a.decode('utf-8', 'surrogatepass').split('\x1f')) or 0).encode(); goings(); return  # it needs neither mouse nor keyboard, and who has them for good may be the very one that is to be stopped
+            if order[0] in ('task', 'go') and order[1:] not in (['-h'], ['--help']):  # it has a lane of its own, and this call only looks on
+                L.HERE.lane = l
+                try: code = str(follow(order, text.decode('utf-8-sig', 'replace'))).encode()
+                except Fail as e: print(e, file=sys.stderr)
+                return
+            if a.split(b'\x1f')[0] == b'stop': L.HERE.lane = l; code = str(main(order) or 0).encode(); goings(); return  # it needs neither mouse nor keyboard, and who has them for good may be the very one that is to be stopped
             with l:
                 lay_table(l)  # every agent finds its own, as it has left it, and its own folder
                 try: fresh(); code = str(once([x for x in a.decode('utf-8', 'surrogatepass').split('\x1f')], text.decode('utf-8-sig', 'replace'))).encode()
@@ -7649,7 +7774,7 @@ def start(text=None):
     if NAT: os._exit(code)
     if a[:1] not in (['update'], ['agent'], ['agents'], ['check']): daily()  # nobody stays awake here who could do it later. The last two are what an installer asks for
     sys.exit(code)
-L.KEEP += [HINT, BROWSE_, TWICE, DIARY, TRAIL, TAKEN, LED, NAGGED, UNFOLDED, SHOT, IN_PY, SEEN, EVERY, FREE, TIED, PLAYING, LAST_KEY, CALLED, COMING, PENDING, WORD, ONCE, SENT, LEFT, LOOKED_AT, FIRST_ONE, GROWN, PICKED, MEANT, USED, PROVEN, TIRED, OPENED, TABS, CHOSEN, SHOWN, STEPPED, BROUGHT, ADDS, DRAGS, SLID, *([H.LAST, H.PROVEN, E.SAFE] if NAT else [])]  # what belongs to one who works, and not to all
+L.KEEP += [HINT, BROWSE_, TWICE, DIARY, TRAIL, TAKEN, LED, NAGGED, UNFOLDED, SHOT, IN_PY, SEEN, EVERY, FREE, TIED, PLAYING, LAST_KEY, CALLED, COMING, PENDING, WORD, ONCE, SENT, BY_OTHERS, LEFT, LOOKED_AT, FIRST_ONE, GROWN, PICKED, MEANT, USED, PROVEN, TIRED, OPENED, TABS, CHOSEN, SHOWN, STEPPED, BROUGHT, ADDS, DRAGS, SLID, *([H.LAST, H.PROVEN, E.SAFE] if NAT else [])]  # what belongs to one who works, and not to all
 def asked_there(f):  # does our own question lie there? Then it is waited for
     if H.title(f) != ASKS: return False
     def gone():

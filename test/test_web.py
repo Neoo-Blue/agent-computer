@@ -27,6 +27,7 @@ P['two.html'] = '''<title>Two</title><button onclick="document.title='behind'">A
 <div id=d role=dialog style="display:none;position:fixed;inset:60px;background:#eee"><button onclick="document.title='in the window'">Add</button></div>'''
 P['mute.html'] = '''<title>Mute</title><style>button{width:30px;height:30px}</style><button aria-haspopup=menu data-testid=main-menu-trigger onclick="document.title='menu'"><svg width=20 height=20></svg></button><button onclick="document.title='down'"><i class="fa fa-lg fa-cloud-download"></i></button>
 <button onclick="document.title='bin'"><svg width=20 height=20><use href="#icon-trash"></use></svg></button><button class="css-1x2y3z round"><svg width=20 height=20></svg></button><button aria-label=Undo data-testid=other><svg width=20 height=20></svg></button><button class="toolbarButton zoomIn"></button>'''
+P['told.html'] = '''<title>Told</title><input id=i><input id=j><script>got=[];addEventListener('keydown',e=>{if(!/^(Control|Meta|Alt|Shift)$/.test(e.key))got.push([e.ctrlKey&&'ctrl',e.metaKey&&'meta',e.altKey&&'alt',e.shiftKey&&'shift',e.key,e.code].filter(Boolean).join(' '))},true)</script>'''
 for f, h in P.items(): (T / f).write_text('<!doctype html><meta charset=utf-8>' + h, 'utf-8')
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(s, *a): pass
@@ -100,6 +101,14 @@ go(code('mute.html', 'print(see())\nprint(click("main menu"), js("document.title
 # what draws its own text listens to the keys only: a line comes sign by sign, each with the key it lies on. The sign ( has the number of the key down
 go(code('keys.html', 'click_at_xy(100,40)\ntype_text("c: Circle((1, 2), 3) & 50% - \'x\'.")\npress_key("Enter")\nfor k in "(.)": press_key(k)\nprint(js("o.textContent"))'), 'a line for something that only listens to the keys', r"^c: Circle\(\(1, 2\), 3\) & 50% - 'x'\./\(\.\) moved 0$")
 go('click("Plain")\ntype_text("all at once (1)")\nprint(js("i.value"), "|", js("document.title"))', 'into a field it goes all at once', r'^all at once \(1\) \| Keys$')
+# shortcuts, whatever the agent calls the keys: a name that is not known types no letter. What a Mac calls cmd is ctrl elsewhere, and a page asks for the one of its system
+main = 'meta' if sys.platform == 'darwin' else 'ctrl'; again = 'got.length=0;i.value="one two three";i.focus()'
+go(code('told.html', f'js("""{again}""")\nfor k in ("cmd+a", "Command+a", "Meta+a", "\u2318a", "ControlOrMeta+A", "Ctrl+A", "ctrl-a"): press_key(k)\npress_key("a", 4)\npress_key("a", 2)\nprint(js("got.join(String.fromCharCode(44))"), js("i.value"))'), 'everything is marked, by any name', '^' + ','.join([f'{main} a KeyA'] * 9) + ' one two three$')
+go(f'js("""{again}""")\npress_key("Command+A")\ntype_text("new")\nprint(js("i.value"))', 'and what is typed takes its place', '^new$')
+go(f'js("""{again}""")\npress_key("Ctrl+C")\npress_key("ctrl+shift+c")\npress_key("Shift+Tab")\npress_key("Control+Enter")\npress_key("F2")\npress_key("Escape")\npress_key("A")\npress_key("space")\npress_key("Insert")\npress_key("Page_Down")\npress_key("Ctrl++")\nprint(js("got.join(String.fromCharCode(44))"))', 'a capital letter in a shortcut is no shift, and each key has its name',
+   '^' + re.escape(f'{main} c KeyC,{main} shift C KeyC,shift Tab Tab,ctrl Enter Enter,F2 F2,Escape Escape,shift A KeyA,  Space,Insert Insert,PageDown PageDown,{main} shift + Equal') + '$')
+go(f'js("""{again}""")\nfor k in ("Banana+a", "Hello", "ctrl+banana"):\n    try: press_key(k)\n    except Fail as e: print(e)\nprint(js("i.value"), js("got.length"))', 'a key that does not exist types nothing', r'^no such key: banana.*\nno such key: hello.*type_text.*\nno such key: banana.*\none two three 0$')
+if os.environ.get('CI'): go(f'js("""{again}""")\npress_key("cmd+a")\npress_key("cmd+c")\njs("j.focus()")\npress_key("cmd+v")\nprint(js("j.value"))\npress_key("cmd+z")\nprint(repr(js("j.value")))', 'copied, pasted and taken back', r"^one two three\n''$")   # not where somebody may have something on the clipboard
 print('can:', W.can('new_tab("x"); js("1")'), W.can('solve_captcha()')); W.can('js("1")') and not W.can('solve_captcha()') or bad.append('can'); t = time.perf_counter(); [b.do('Runtime.evaluate', expression='1') for _ in range(50)]; print(f'one question to the page: {20 * (time.perf_counter() - t):.2f} ms')
 try: b.call('Browser.close', secs=2)
 except (W.Fail, OSError): pass
