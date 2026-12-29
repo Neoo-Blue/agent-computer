@@ -202,6 +202,8 @@ Never seen before, one run each unless it says otherwise. What was drawn, filled
 
 ### On Linux
 
+A public test of a hundred jobs with checkers of its own has a page for itself: [OSWorld](osworld.md).
+
 The same exam in the programs of another desktop ([test/task_linux.py](../test/task_linux.py)), 26 and 27 December 2026: Ubuntu 22.04 with Xfce on a rented computer with four slow cores and no graphics card, where every question to the model takes a way over a second computer. Five rounds, **each of them with an empty memory**, one run each, judged by the file, the page or the clipboard. Between the rounds `pc` was mended, so they are not five tries of the same thing.
 
 **28 of 28 were right in each of the first three rounds, 27 of 28 in each of the last two.** What was wrong both times is the archive, and there a doubt remains about the first three rounds as well (3). Without the games, which are played for a minute, a job took 13, 16, 12, 12 and 12 s in the middle. The whole round took 591, 665, 647, 684 and 557 s.

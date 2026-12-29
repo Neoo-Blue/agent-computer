@@ -36,7 +36,7 @@ Then say to your agent what you want. For example:
 
 > Use this computer: open Notepad, write a shopping list and save it to my Documents.
 
-There is nothing to learn: the agent reads [its guide](skill/SKILL.md) by itself. A fresh Claude Code moves the first thing on the screen [four to seven seconds](docs/measured.md#how-soon-a-fresh-agent-begins) after such a sentence, also the one that has just installed `pc` for you. Another agent that was open before the installation may have to be started again, in a **new** terminal. One with a window of its own, such as the ChatGPT app, has to be closed completely for that.
+There is nothing to learn: the agent reads [its guide](skill/SKILL.md) by itself. A fresh Claude Code moves the first thing on the screen [three to seven seconds](docs/measured.md#how-soon-a-fresh-agent-begins) after such a sentence, also the one that has just installed `pc` for you. Another agent that was open before the installation may have to be started again, in a **new** terminal. One with a window of its own, such as the ChatGPT app, has to be closed completely for that.
 
 > [!WARNING]
 > The agent then works on your real computer, with your rights. **What you have ordered is done without another question,** also when that pays, sends or deletes. What you have not ordered it is told to leave alone, and nothing but its own judgement keeps it from that in the end. Would you rather be asked each time? `pc ask on`. Please read [Safety](#safety) before the first real job.
@@ -139,7 +139,18 @@ STEPS
 | **`pc task`**, the second time, with other content | 235&nbsp;s |
 | **A fresh agent** that calls `pc` step by step | 629&nbsp;s |
 
-In that exam 51 of 52 runs came out right, judged by the files and pages. **Every agent on Windows or Linux begins with it by itself,** if Claude Code is installed as well: that is what it thinks with, and it counts towards your plan, also when another agent has given the job. What is too large for one job, such as a long presentation or a model in Blender, still goes the way described above. In a fast game that has to be aimed at it still fails. [How it works, and every time](docs/task.md)
+In that exam 51 of 52 runs came out right, judged by the files and pages.
+
+[OSWorld](docs/osworld.md) is a public test of everyday jobs on a Linux desktop, with checkers of its own. A hundred of its tasks, done by two versions on the same day:
+
+| 100 tasks of OSWorld | Right | Time of a task, in the middle | All together |
+|---|---|---|---|
+| **0.4.0** | 86 | 17&nbsp;s | 40&nbsp;min |
+| The state two days before it | 83 | 29&nbsp;s | 66&nbsp;min |
+
+[The page about it](docs/osworld.md) names all hundred, and says of each of the fourteen why it was not right.
+
+**Every agent on Windows or Linux begins with it by itself,** if Claude Code is installed as well: that is what it thinks with, and it counts towards your plan, also when another agent has given the job. What is too large for one job, such as a long presentation or a model in Blender, still goes the way described above. In a fast game that has to be aimed at it still fails. [How it works, and every time](docs/task.md)
 
 ## A program it has never seen
 
