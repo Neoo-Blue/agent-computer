@@ -86,6 +86,13 @@ check('in a game where the mouse walks it has not looked up or down', S.V.moved(
 wide = np.random.default_rng(5).integers(40, 215, (30, 100), dtype=np.uint8).repeat(8, 0).repeat(8, 1); a, b = (wide[:, np.rint((np.arctan((np.arange(360) - 179.5) / 180) + t) * 240 + 400).astype(int)].copy() for t in (0, .2))
 for p in (a, b): p[60:, 90:270] = held
 got = S.V.turned(a, b, (.5,), True); check('nor does it hide a turn to the side', abs(got[0] + 180 * math.tan(.2)) < 4 and got[1] > .5, got[:2])
+def round_(far, per):
+    """One whole turn in a hall that is so far away: how wrong the distance and the turn of one point of the mouse are afterwards"""
+    hall = Hall(per, .03); hall.F = far * 800; look = lambda after=None, secs=0: None if (q := hall.picture(0, 0, 800, 450, after, secs))[0] is None else shot(*q); v = S.V.View(look, lambda dx, dy: hall.turn(1, dx, dy), 800); v.measure(); v.circle(); return v.far / far, v.k[0] * per * far * 800, v.sure
+def shot(raw, at): p = np.frombuffer(raw, np.uint8).reshape(450, 800, 4)[:, :, :3].view(S.Seen); p.at = at; return p
+def rounds():
+    got = [round_(*q) for q in ((.3, .0009), (.375, .0012), (.525, .002), (.3, .0015))]; yield told('once round tells exactly how far away the picture is, and how far a point of the mouse turns it', all(q[2] and abs(q[0] - 1) < .015 and abs(q[1] - 1) < .015 for q in got), [tuple(round(float(z), 3) for z in q) for q in got])
+fairly(rounds)
 def odd(n, _):   # with two of the sizes the way back seems shorter, as before a fence: there the same two pictures say the same wrong thing every time
     return (0 if abs(n) < 10 else n * (-.3 if n in (-24, -60) else -.5)), .9, {f: .9 - abs(f - .5) for f in S.V.View.FS}
 v = S.V.View(None, lambda *a: [(0.0, *a)], 800); v.try_, v.stirs, v.until, v.pole = odd, 9, math.inf, False

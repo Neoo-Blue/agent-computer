@@ -183,6 +183,22 @@ def turned(a, b, fs=(.38, .5, .62, .8), loose=False):
         if c[j] > best[0]: z = .5 * (c[j - 1] - c[j + 1]) / (c[j - 1] - 2 * c[j] + c[j + 1] - 1e-9) if 0 < j < len(S) - 1 and min(c[j - 1], c[j + 1]) > -.5 else 0.0; best = float(c[j]), float(S[j] + max(-.5, min(.5, z))), g  # and between two points
     return best[1] * k, max(0.0, best[0]), best[2], each
 
+def middle(a, b, t, f0):
+    """How far away the picture is, in its own points, when the view has turned to the right by T (radians) from picture A to picture B: what was in the middle has moved to the left by that distance times the tangent of T. Only the middle is asked, a fifth of the width: there it hardly matters which distance is meant, while the edges fit several of them nearly alike. F0: the distance it is thought to be. None when nothing fits well."""
+    import numpy as np
+    g = lambda p: np.asarray(p).reshape(*p.shape[:2], -1).mean(2, dtype=np.float32); u, v = g(a), g(b); h, w = u.shape; m = max(4, round(.1 * w)); X = np.arange(-m, m + 1); Y = np.arange(-int(.3 * h), int(.14 * h), 2); cx, cy = (w - 1) / 2, (h - 1) / 2; x0 = np.rint(cx + X).astype(int); p = u[np.rint(cy + Y).astype(int)][:, x0]; p = p - p.mean(1, keepdims=True); n = float((p * p).sum()); best = []
+    if n < 4 * p.size: return None
+    for f in f0 * np.exp(np.linspace(-.3, .3, 121)):
+        turn = np.arctan(X / f) - t; x = cx + f * np.tan(turn); i = np.floor(x).astype(int)
+        if x[0] < 0 or x[-1] >= w - 1: best.append((-1.0, f)); continue
+        e = x - i; c = []
+        for tall in (np.ones(len(X)), np.cos(np.arctan(X / f)) / np.cos(turn)):   # what goes to the edge grows there; not in every program
+            y = np.clip(cy + Y[:, None] * tall[None], 0, h - 2); j = np.floor(y).astype(int); d = y - j; q = (v[j, i] * (1 - e) + v[j, i + 1] * e) * (1 - d) + (v[j + 1, i] * (1 - e) + v[j + 1, i + 1] * e) * d; q = q - q.mean(1, keepdims=True); c.append(float((p * q).sum()) / (math.sqrt(n * float((q * q).sum())) + 1e-6))
+        best.append((max(c), f))
+    c = [q[0] for q in best]; i = int(np.argmax(c))
+    if c[i] < .5 or not 0 < i < len(c) - 1: return None
+    z = .5 * (c[i - 1] - c[i + 1]) / (c[i - 1] - 2 * c[i] + c[i + 1] - 1e-9); return float(best[i][1] * math.exp(.005 * max(-.5, min(.5, z))))
+
 def arc(dx, dy, most=187):
     """A turn of the view as a wrist makes it, in pieces that follow one another: never quite straight, but a little further up in the middle, by a twentieth, and never much. Together they are exactly as much."""
     d = math.hypot(dx, dy); n = 1 if d < 40 else max(2 if d < 120 else 3, math.ceil(d / most)); up = math.copysign(4 * min(.05, 150 / max(d, 1)), dx + .5); at = [(round(dx * e + dy * up * e * (1 - e)), round(dy * e - dx * up * e * (1 - e))) for e in (i / n for i in range(n + 1))]
@@ -311,8 +327,8 @@ class View:
         """How many points of the mouse are once round. One small turn tells it roughly, by how much further the edges go than the middle; then it goes round once, looks from where the beginning may come into sight again, and turns until it stands before it: about a second. .sure: it has found that place again. If not, the rough number is taken."""
         if s.round: return s.round
         if not s.k: s.measure()
-        time.sleep(max(0, s.sent[-1][0] + s.delay[1] - time.perf_counter())); a = s.newest()[1]; w = s.wide; k = abs(s.k[0]); start = s.sent[-1][1]; gone = max(1, round(.2 * w * k)); s.turn(gone); time.sleep(s.delay[1])
-        if s.votes: far, s.far = s.far, None; S, fit, each = s.side(a, s.newest()[1]); part = .04 if fit > .3 else 0; s.votes = {q: c + part * each.get(q, 0) for q, c in s.votes.items()}; s.votes_ += part; s.elect()  # a fifth of the width shows best how much further the edges go
+        time.sleep(max(0, s.sent[-1][0] + s.delay[1] - time.perf_counter())); a = s.newest()[1]; w = s.wide; k = abs(s.k[0]); start = s.sent[-1][1]; gone = first = max(1, round(.2 * w * k)); s.turn(gone); time.sleep(s.delay[1]); aside = s.newest()[1]
+        if s.votes: far, s.far = s.far, None; S, fit, each = s.side(a, aside); part = .04 if fit > .3 else 0; s.votes = {q: c + part * each.get(q, 0) for q, c in s.votes.items()}; s.votes_ += part; s.elect()  # a fifth of the width shows best how much further the edges go
         else: s.far = s.far or .5; s.span = s.far / 1.3, s.far * 1.3
         f = s.far * w; whole = 2 * math.pi * f * k; step = max(1, round(whole / 24)); lo, hi = (2 * math.pi * q * w * k for q in s.span); best = 0.0, 0
         def seen(to):  # it turns there and looks: how well that fits the first picture, and where that picture would lie
@@ -330,7 +346,9 @@ class View:
             elif gone < hi: s.turn(step); gone += step; end = time.perf_counter() + s.delay[1]
         if best[0] > .5 and s.span[1] > 1.5 * s.span[0]:  # hardly anything told how much further the edges go: then it may have gone round twice
             fit, near = seen(round(best[1] / 2)); fit, near = seen(near) if fit > .3 else (0, 0); best = (fit, near) if fit > .9 * best[0] else best
-        s.sure = best[0] > .5; s.round = best[1] if s.sure else round(whole); seen(best[1] if s.sure else 0); return s.round
+        s.sure = best[0] > .5; s.round = best[1] if s.sure else round(whole); seen(best[1] if s.sure else 0)
+        if s.sure and (f := middle(a[0], aside[0], 2 * math.pi * first / s.round, s.far * w / a[1])): s.far = f * a[1] / w; s.votes = None; k = s.round / 2 / math.pi / (f * a[1]); s.k = math.copysign(k, s.k[0]), math.copysign(k, s.k[1]) if s.k[1] and .8 < abs(s.k[1] / s.k[0]) < 1.25 else s.k[1]
+        return s.round
 
 def find(p, piece, least=.8, most=8):
     """Where a small picture is to be found in a large one: [(x, y, how alike from 0 to 1)], the best first, X and Y the middle. PIECE: cut out of an earlier picture, such as p[100:140, 200:260]. For a symbol, a figure, a button that only exists as a picture."""
