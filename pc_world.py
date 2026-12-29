@@ -938,6 +938,7 @@ class World(Asks, Views):
             def number(area): return s.number(w, tuple(int(v) for v in area))
             def stop(text='it is over'): raise R.Halt(str(text))
             s.play = dict(eyes=eyes, born=time.perf_counter(), words=dict(blobs=eyes.blobs, moving=eyes.moving, at=eyes.at, hold=hold, free=free, press=press, steer=steer, to=to, click=click, number=number, say=lambda *a: say(' '.join(map(str, a))[:200]), stop=stop))
+            s.play['words'].update(s.extra().words(s, w, eyes, say, {*s.play['words'], 'still', 'turn', 'aim', 'level', 'people', 'now'}))
         return {**s.play['words'], **(dict(still=eyes.still, **s.sights(w, eyes)) if s.taken(w) or s.view_ and s.view_.key[0] == w.id else {}), 'now': time.perf_counter() - s.play['born']}
     @staticmethod
     def key(k): return '+'.join({'enter': 'return', 'esc': 'escape'}.get(q, q) for q in map(called, str(k).lower().split('+'))) if len(str(k)) > 1 else str(k).lower()   # ArrowLeft, LeftShift, Cmd: by whatever name
