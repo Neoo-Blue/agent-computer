@@ -26,3 +26,8 @@ The first part was written and published before anything was run. The second par
 - **The internet**: as GitHub's computer has it. OSWorld would send some tasks through a paid proxy, because websites turn away computers in data centres. There is none here, those tasks run without it.
 
 No score of Skydive is published for the original OSWorld, so this says nothing about being better or worse than Skydive.
+
+## Results
+
+- **530682f**, the state for which these rules were written: 41 of 50 right, 32 seconds a task in the middle. [Every task, with what `pc` said at its end](https://github.com/Neoo-Blue/agent-computer/blob/osworld-results/osworld/results.md).
+- **0.4.0**, beside the older state on another computer, and with fifty further tasks that nobody had opened before: 86 of 100 right, 17 seconds a task in the middle. [The page about it](../docs/osworld.md).

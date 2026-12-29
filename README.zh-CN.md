@@ -36,7 +36,7 @@ curl -fsSL https://github.com/Neoo-Blue/agent-computer/releases/latest/download/
 
 > 用这台电脑：打开记事本，写一个购物清单，存到我的文档里。
 
-你不用学任何东西：agent 会自己读[说明书](skill/SKILL.md)。说完这样一句话，新开的 Claude Code [四到七秒后](docs/measured.md#how-soon-a-fresh-agent-begins)就会在屏幕上动手，刚替你装好 `pc` 的那个会话也一样。安装之前就开着的其他 agent 可能需要在**新**终端里重新启动；有自己窗口的 agent（如 ChatGPT 应用）要完全关闭后重新打开。
+你不用学任何东西：agent 会自己读[说明书](skill/SKILL.md)。说完这样一句话，新开的 Claude Code [三到七秒后](docs/measured.md#how-soon-a-fresh-agent-begins)就会在屏幕上动手，刚替你装好 `pc` 的那个会话也一样。安装之前就开着的其他 agent 可能需要在**新**终端里重新启动；有自己窗口的 agent（如 ChatGPT 应用）要完全关闭后重新打开。
 
 > [!WARNING]
 > agent 用的是你真实的电脑和你的权限。**你吩咐过的事，它会直接做，不再弹窗问你**，付款、发送、删除也一样。你没吩咐的事，说明书要它别碰，但最后拦着它的只有它自己的判断。想让它每次先问你，就运行 `pc ask on`。第一次让它做正事之前，请先读[安全](#安全)。
@@ -139,7 +139,18 @@ STEPS
 | **`pc task`**，第二次，换了内容 | 235&nbsp;秒 |
 | **全新的 agent**，一步一步调用 `pc` | 629&nbsp;秒 |
 
-那次测试做了 52 次，51 次是对的，判断依据是做出来的文件和网页。**在 Windows 和 Linux 上，每个 agent 都会自己先用它，** 前提是电脑上也装了 Claude Code：它靠 Claude Code 来思考，用量算在你的套餐里，任务是别的 agent 交来的也一样。一次做不完的大事，比如做一份很长的演示文稿或在 Blender 里建模，仍然用上面说的做法。要瞄准的快节奏游戏，它现在还打不了。[工作原理和每一项用时（英文）](docs/task.md)
+那次测试做了 52 次，51 次是对的，判断依据是做出来的文件和网页。
+
+[OSWorld](docs/osworld.md) 是一套公开测试，内容是 Linux 桌面上的日常工作，对错由它自带的检查程序判断。同一天里，两个版本各做了其中的 100 个任务：
+
+| OSWorld 的 100 个任务 | 做对 | 每个任务用时（中位数） | 合计用时 |
+|---|---|---|---|
+| **0.4.0** | 86 个 | 17&nbsp;秒 | 40&nbsp;分钟 |
+| 两天前的版本 | 83 个 | 29&nbsp;秒 | 66&nbsp;分钟 |
+
+[详细说明（英文）](docs/osworld.md)列出了全部 100 个任务，没做对的 14 个也逐个写明了原因。
+
+**在 Windows 和 Linux 上，每个 agent 都会自己先用它，** 前提是电脑上也装了 Claude Code：它靠 Claude Code 来思考，用量算在你的套餐里，任务是别的 agent 交来的也一样。一次做不完的大事，比如做一份很长的演示文稿或在 Blender 里建模，仍然用上面说的做法。要瞄准的快节奏游戏，它现在还打不了。[工作原理和每一项用时（英文）](docs/task.md)
 
 ## 从没见过的程序
 
