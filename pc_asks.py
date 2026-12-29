@@ -240,7 +240,7 @@ class Asks:
     @staticmethod
     def at_once(ks):
         """What it does to hold these together, as the shortcuts that the questions know: ctrl, and then return while it is down, is ctrl+enter."""
-        all_ = [O.SAME.get(p, p) for k in ks for p in ([k] if k[-1:] == '+' else k.split('+'))]; held = sorted({p for p in all_ if p in O.HELD}); return ['+'.join([*held, p]) for p in all_ if p not in O.HELD and not p.startswith('mouse')]
+        all_ = [O.called(p) for k in ks for p in ([k] if k[-1:] == '+' else k.split('+'))]; held = sorted({p for p in all_ if p in O.HELD}); return ['+'.join([*held, p]) for p in all_ if p not in O.HELD and not p.startswith('mouse')]
     def counts(s, k):
         """What is typed key by key is a part of the line as well. Where the cursor is taken elsewhere something new begins: a sudo in front of it is an order."""
         sign = ' ' if k == 'space' else k if len(k) == 1 else k[-1].upper() if re.fullmatch(r'shift\+.', k) else '\n' if GIVES.fullmatch(k) or GOES.fullmatch(k) else ''

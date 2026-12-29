@@ -141,7 +141,7 @@ if __name__ == '__main__':
     import multiprocessing as P
     t0 = time.time(); names = {'pong@': 'pong with the pointer', 'pong': 'pong with keys', 'bricks@': 'bricks with the pointer', 'bricks': 'bricks with keys', 'pong+': 'pong on a large screen', 'bricks+': 'bricks on a large screen', 'blocks_': 'a runner over blocks', 'birds': 'a runner over blocks and under what flies', 'snake': 'a snake', 'garden': 'a snake whose food looks like itself and turns round', 'garden+': 'the same over a whole page'}; rows = {}
     only = [x for x in sys.argv[1:] if x in names]; names = {k: v for k, v in names.items() if not only or k in only}
-    with P.Pool(min(10, P.cpu_count())) as pool:
+    with P.Pool(min(10, P.cpu_count()), worlds.ends_with_it) as pool:
         for kind, seed, r, said in pool.imap(one, [(k, i) for k in names for i in range(1, 4 if k.endswith('+') or os.environ.get('CI') else 7)]): rows.setdefault(kind, []).append(r); VERBOSE and print(f'    {kind:8} {seed}: {r[0]:.0f}, {r[1]} lost; nobody: {r[2]}, {r[3]} | {said}')
     # what counts is how few balls are lost. The bricks only show that it plays: somebody who loses every ball gets more of them, because each new ball flies straight into the wall
     for k, q in rows.items():
