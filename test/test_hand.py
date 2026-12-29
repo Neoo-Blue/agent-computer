@@ -92,7 +92,7 @@ else:  # where the mouse belongs to the window that the pointer is over, it has 
 import pc_orders as O
 if WIN: U.VkKeyScanExW = lambda c, l: {'+': 0x1BB, '=': 0xBB, '-': 0xBD, ',': 0xBC, '.': 0xBE, '/': 0xBF, '`': 0xC0, '\\': 0xDC, ';': 0xBA, "'": 0xDE, '[': 0xDB, ']': 0xDD}.get(c, ord(c.upper()) if c.isascii() and c.isalnum() else -1)
 else: codes = H.S.code, H.S.layout; known = getattr(H.S, 'SIGN', None) or H.S.CODES; H.S.code = known.get; H.S.layout = lambda c, plain=False: (c, 0, 0)
-combo = (lambda c: H.combo(c, 0)) if WIN else H.combo; no = [k for k in sorted(O.KEYS | set(O.SAME)) if k != 'meta' and combo(O.chord(k)) is None]; check('every key that an order can name is one that can be pressed', not no, no)
+combo = (lambda c: H.combo(c, 0)) if WIN else H.combo; lacks = [] if WIN or not O.MAC else ['f21', 'f22', 'f23', 'f24', 'mediastop', 'stoptrack']; no = [k for k in sorted(O.KEYS | set(O.SAME)) if k != 'meta' and combo(O.chord(k)) is None]; check('every key that an order can name is one that can be pressed, but for those that a Mac does not have', no == lacks, no)
 check('cmd is the ctrl of this keyboard, on a Mac it is itself', combo('cmd+a') == combo('command+a') == combo('ctrl+a') is not None and combo('cmd+a') != combo('shift+a'), (combo('cmd+a'), combo('ctrl+a'))); check('and a name that nobody knows is none', combo('banana+a') is None)
 if not WIN: H.S.code, H.S.layout = codes
 

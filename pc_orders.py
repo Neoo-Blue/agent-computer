@@ -157,7 +157,7 @@ def one(r, what):
 def called(p, meta=''):
     """One key by the name that the hands know. An agent writes what it has learned somewhere: Cmd, Command, Meta. What a Mac calls cmd is ctrl elsewhere. META: which one that is, where it is clear: cmd on a web page, win for the system itself."""
     p = SAME.get(p, p); p = p[-1] if re.fullmatch(r'key[a-z]|digit\d', p) else p   # KeyA, as a page calls it
-    if p == 'meta': p = meta or ('cmd' if MAC else p)
+    if p == 'meta': p = 'cmd' if MAC else meta or p   # a Mac has only that one
     return p if MAC else {'cmd': 'ctrl', 'control': 'ctrl'}.get(p, p)
 def chord(word, meta=''):
     """ctrl+shift+s, as the hands want it, or Unclear: a name that is only half understood would type a letter into somebody's text."""
@@ -170,6 +170,7 @@ def chord(word, meta=''):
     if 'meta' in parts: k = parts[-1] if len(parts) > 1 else 'a'; raise Unclear(f'meta may be two keys here: ctrl+{k} is a shortcut of the program, win+{k} one of the system. Write the one that is meant')
     if parts.count('ctrl') > 1: raise Unclear(f'ctrl and cmd are the same key on this computer: {word}')
     if said == ['cmd', 'tab'] and not MAC: return 'alt+tab'   # to the program that was used before
+    if MAC and said[-1:] in (['browserback'], ['browserforward']): return 'cmd+[' if said[-1] == 'browserback' else 'cmd+]'   # no key of a Mac does that, but these two do it in every browser and in the windows of the system
     return '+'.join([*[p for p in HELD if p in parts[:-1]], *[p for p in parts[:-1] if p not in HELD], parts[-1]])
 def joined(ks, k):
     """KS, keys one after the other, and K behind them. ctrl alone does nothing, so in front of another key it belongs to it: ctrl a is ctrl+a, and no letter in the middle of a text."""
