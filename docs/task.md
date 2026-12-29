@@ -69,7 +69,7 @@ def words(world, window, eyes, say):                    # asked once for every r
 
 - **The model reads what stands at the top of the file**, once, when such a window lies in front. Say there what the word does, what it gives back, and how a small program should use it.
 - **A word is called on every picture** and has to come back quickly. What takes longer belongs into a thread of its own.
-- **A word that does the whole work** needs no better program. Say so at the top of the file, and that the model may answer `go on 600`: then nobody looks at it for 600 seconds, the job may take that much longer, and whoever follows it reads now and then what the word `say`s.
+- **A word that does the whole work** needs no better program. Say so at the top of the file, and that the model may answer `go on 600`: then nobody looks at it for 600 seconds, unless nothing moves in the window for ten. The job may take that much longer, and whoever follows it reads now and then what the word `say`s. Best is a program that ends by itself: `if n >= 20: stop('twenty are done')`.
 - A file is read once and stays ready for the next job, until it is written anew. One that begins with `_` is only there for the others.
 - When a file is not right the model is told what is wrong with it, and the others work all the same. No word of `pc` can be replaced.
 - **It is code like any other on your computer.** It may do whatever you may, and `pc` does not look into it: put nothing there that you do not know. None comes with `pc`, none is fetched, and none is sent anywhere.

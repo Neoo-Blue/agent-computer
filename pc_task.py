@@ -26,6 +26,7 @@ AT_ONCE = 6000   # of one that it has not seen yet it is told so many without as
 ENDS = 'done', 'stop', 'ask'   # what nobody does before he has seen what he wanted to look at
 ROUND = 4.0      # so often it is told how a program of its own is doing (react)
 ALONE_FOR = re.compile(r'go on(?: for)? (\d+)\s*(s|sec\w*|m|min\w*)?$')   # but not before that time is over
+MOTIONLESS = 10.0   # unless nothing has moved in the window for so long: then it is over there, or stuck
 
 @dataclass
 class Thing:
@@ -752,13 +753,13 @@ class Task:
         m = s.SIZE.match(text); return bool(m) and s.w.fit(s.front, (int(m[1]), int(m[2]))) and bool(s.glance())
     def quick(s, first):
         """Runs a small program of the model on every new picture, tells it now and then what came of it, and puts the better one in its place without a pause. What it has written behind the program waits until that has ended."""
-        a = Act('react', s.w.now()); s.acts.append(a); s.there(); s.w.to_front(s.front); s.sized(first); w = s.home = s.front; eyes = R.Eyes(s.w.grain(w)); said, heard = [], []; block = old = last = p = None; told = then = fine = False; bad = odd = ''; beats = 0; held = 0; t0 = came = born = s.w.now(); due = t0 + ROUND; quiet = shown = 0; heeded = ''; lame = None, 0; calm = 1; hits = s.w.hits; lasted = None   # LASTED: the last program that played for a while. LAME: a program that goes wrong in every picture, and since when. CALM: as long as all goes well it is asked more and more seldom
+        a = Act('react', s.w.now()); s.acts.append(a); s.there(); s.w.to_front(s.front); s.sized(first); w = s.home = s.front; eyes = R.Eyes(s.w.grain(w)); said, heard = [], []; block = old = last = p = None; told = then = fine = False; bad = odd = ''; beats = 0; held = 0; t0 = came = born = s.w.now(); due = t0 + ROUND; quiet = shown = glanced = 0; heeded = ''; face = None; stirred, stood = t0, False; lame = None, 0; calm = 1; hits = s.w.hits; lasted = None   # LASTED: the last program that played for a while. LAME: a program that goes wrong in every picture, and since when. CALM: as long as all goes well it is asked more and more seldom
         def make(text, last=None): q = R.Program(text, s.w.words(w, eyes, said.append), last); q.size = w.box[2:]; return q
         try:
             p = make(first, s.ran); a.moved = born = s.w.now()   # one that begins later in the job knows the helpers of the one before as well
             while not heard:
                 try: pic, t = s.w.frame(w, last)
-                except Given as e: s.limit += e.secs; due += e.secs; quiet += e.secs; born += e.secs; held += e.secs; last = None; said.append(f'(the person had the game for {e.secs:.0f} s)'); continue   # it was only held up: it goes on by itself, and nobody has to be asked how
+                except Given as e: s.limit += e.secs; due += e.secs; quiet += e.secs; stirred = s.w.now(); born += e.secs; held += e.secs; last = None; said.append(f'(the person had the game for {e.secs:.0f} s)'); continue   # it was only held up: it goes on by itself, and nobody has to be asked how
                 now = s.w.now()
                 if pic is not None: last, came = t, now; beats += 1
                 elif last is not None and now - came > .25: pic, t = eyes.now, last + now - came   # the picture stands still, but time goes on: a title page, a move that led nowhere. It may be the program that has to do something before the next one comes
@@ -794,9 +795,13 @@ class Task:
                     else: odd = f'WRONG: "{what[:80]}" is no order. The program goes on.\n'   # a remark, the marks around its lines
                     if kind == 'end': bad, odd, fine = bad or ('' if fine else odd), '', False   # beside an order that was understood it does no harm: to ask again for it only costs time
                     if kind == 'end' and not bad: due = max(now + ROUND * calm, quiet)
-                if not busy and not heard and beats and (now > due or not told and first == (s.ways and s.ways.program) and now - born > 1.5 and s.w.hits == hits and not s.w.down()):   # a remembered program that presses nothing was made for another moment, or for other colours
+                if quiet > now and now - glanced > 1 and beats:
+                    glanced = now; look = eyes.now[::max(1, eyes.now.shape[1] // 160), ::max(1, eyes.now.shape[1] // 160)].astype(int)
+                    if face is None or face.shape != look.shape or abs(look - face).max() > 24: face, stirred, stood = look, now, False
+                stuck = quiet > now and not stood and now - stirred > MOTIONLESS
+                if not busy and not heard and beats and (now > due or stuck or not told and first == (s.ways and s.ways.program) and now - born > 1.5 and s.w.hits == hits and not s.w.down()):   # a remembered program that presses nothing was made for another moment, or for other colours
                     none = [str(c) for c, had in eyes.looked.items() if not had]; eyes.looked.clear()
-                    s.tell(bad + f'It has run for {now - t0 - held:.0f} s, {beats / max(now - t0 - held, .1):.0f} pictures a second.' + ('' if s.w.hits > hits or s.w.down() else ' It has pressed nothing.') + (f' Of {", ".join(none[:6])} there was nothing to be found.' if none else '') + (' It said: ' + ' | '.join(map(str, said[-12:])) if said else '') + '\nHere is how it looks now. A better program, go on, or another order (that ends it).' + ('\nWaiting until it has ended: ' + ' / '.join(o.line for o in s.queue) if s.queue else '') + (f'\n{more}' if (more := s.w.offer(w)) else ''), s.w.film(w)); told, then = True, False; said.clear(); bad = ''; due = now + ROUND; hits = s.w.hits
+                    stood = stood or stuck; s.tell(bad + (f'Nothing has moved in it for {now - stirred:.0f} s. ' if stuck else '') + f'It has run for {now - t0 - held:.0f} s, {beats / max(now - t0 - held, .1):.0f} pictures a second.' + ('' if s.w.hits > hits or s.w.down() else ' It has pressed nothing.') + (f' Of {", ".join(none[:6])} there was nothing to be found.' if none else '') + (' It said: ' + ' | '.join(map(str, said[-12:])) if said else '') + '\nHere is how it looks now. A better program, go on, or another order (that ends it).' + ('\nWaiting until it has ended: ' + ' / '.join(o.line for o in s.queue) if s.queue else '') + (f'\n{more}' if (more := s.w.offer(w)) else ''), s.w.film(w)); told, then = True, False; said.clear(); bad = ''; due = now + ROUND; hits = s.w.hits
                 if said and str(said[-1]) != heeded and now - shown > 15: shown, heeded = now, str(said[-1]); s.say(f'{now - s.t0:6.1f}  it says: {s.hush(flat(heeded))[:160]}')   # for whoever follows the job: a long one says nothing else
                 if now - s.t0 > s.limit: raise Stop(f'not done after {s.limit:.0f} s')
         except R.Unclear as e: a.ok = False; a.why = f'the program: {e}'; raise Wrong(a.why)
