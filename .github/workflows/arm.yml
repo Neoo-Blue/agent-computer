@@ -1,0 +1,68 @@
+name: arm
+on: { push: { branches: ["win-arm-try**"] } }
+permissions: { contents: read }
+jobs:
+  fake:
+    strategy: { fail-fast: false, matrix: { part: [1, 2] } }
+    runs-on: windows-11-arm
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+      - { name: traces, shell: bash, run: "python -X utf8 test/t38.py patch" }
+      - name: install from this copy
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1; Stop-Process -Name WWAHost -Force -ErrorAction SilentlyContinue
+      - name: only the letter arrives, and another window comes up
+        if: always()
+        timeout-minutes: 10
+        shell: bash
+        run: python -X utf8 -c "import tkinter" && python -X utf8 test/t38.py fake
+  letter:
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, 4, 5, 6] } }
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - { name: traces, shell: bash, run: "python -X utf8 test/t38.py patch" }
+      - name: install from this copy
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1; Stop-Process -Name WWAHost -Force -ErrorAction SilentlyContinue
+      - name: the tabs
+        if: always()
+        timeout-minutes: 7
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe -X utf8 test/t38.py letter
+  shows:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-2025] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: install from this copy
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1; Stop-Process -Name WWAHost -Force -ErrorAction SilentlyContinue
+      - name: when does a new file show
+        if: always()
+        timeout-minutes: 8
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe -X utf8 test/t38.py shows 330 1
+  exam:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-2025], ref: [new, old], part: [1, 2] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - { name: the released one, if: "matrix.ref == 'old'", shell: bash, run: "git fetch --depth 1 origin main && git checkout FETCH_HEAD -- . ':!test' && git status --short | head -20" }
+      - name: install from this copy
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1; Stop-Process -Name WWAHost -Force -ErrorAction SilentlyContinue
+      - name: another window comes up again and again
+        if: always()
+        timeout-minutes: 9
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe -X utf8 test/t38.py exam 1${{ matrix.part }} controls mouse keys drops files crowd errand windows starts lists reading system
+      - name: once more
+        if: always()
+        timeout-minutes: 9
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe -X utf8 test/t38.py exam 2${{ matrix.part }} controls mouse keys drops files crowd errand windows starts lists reading system
