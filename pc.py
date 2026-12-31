@@ -2722,6 +2722,7 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
         return n
     while True:
         wanted(); begun = time.time(); had and had.clear()
+        if HUNG[0] and shut_since(HUNG[0]) and came_by(HUNG[0]): raise Fail(f'a window that came up has shut the menu in which "{name}" was looked for, so nothing was pressed', 'OFF')  # step() opens it again. Looked for elsewhere it would be found under another name: "New folder" in the tree for "Folder"
         if k or NAT or time.time() - SEEN_AT > 2: windows()
         found, top, at = None, 0, None; LOOKED_AT.clear(); drawn_ = False
         try: all_ = matching(app, SEEN); ws = around(app, all_)[:4]; ws = [v for v in ws if not NAT or H.U.IsWindowEnabled(v['hwnd']) or not any(u['pid'] == v['pid'] and v['id'] in owners(u) and H.U.IsWindowEnabled(u['hwnd']) for u in ws)]  # a window that a dialog has locked takes nothing: a field of that name in it is not the one that is meant, though the dialog may not show its own yet
@@ -3337,7 +3338,9 @@ def own_press(verb, w, n, more):  # Windows
                 had = not WIN and verb == 'click' and n['role'] == 'menu' and getattr(H.S, 'kit', lambda h: '')(w['hwnd']) != 'GTK' and set(E.popups(w['pid']))  # an entry of an open menu that unfolds more. GTK 4 shows that in the same little window
                 menu_ = WIN and n['role'] == 'menuitem' and {'collapsed', 'haspopup'} <= set(n.get('states') or []) and set(E.popups(w['pid']))
                 stay = {'until': lambda: set(E.popups(w['pid'])) - had} if had and getattr(H.S, 'WAYLAND', False) else {'on': on_} if WIN and (on_ := H.under(*p)) in E.popups(w['pid']) else {}  # GNOME 46 refuses the further menu when the button is up again before the program has asked for it, and then all of them shut
-                turns_ = WIN and verb == 'click' and n['role'] in ROWS and n.get('ref_id') and 'ctrl' in more.get('hold', ()) and (lambda: 'selected' in ((E.now(n['ref_id']) or {}).get('states') or [])); was_, t_ = turns_ and turns_(), time.time()
+                if WIN and not stay and UNFOLDED[1] and verb == 'click' and n['role'] in ('menuitem', 'menubutton') and not H.foreign(w['hwnd'], *p) and not any((r := E.box(h))['x'] <= p[0] < r['x'] + r['width'] and r['y'] <= p[1] < r['y'] + r['height'] for h in hanging(w)): raise Fail(f'"{n.get("name")}" is there but not to be seen, so it was not pressed', 'OFF')  # a window has shut its menu since it was looked for, and what lies below it would get the click
+                adds_ = n['role'] in ROWS and 'ctrl' in more.get('hold', ()); turns_ = adds_ or n['role'] in ('checkbox', 'switch', 'togglebutton'); sure_ = WIN and verb == 'click' and n.get('ref_id') and not UNFOLDED[1] and (adds_ or not held_(more) and (turns_ or n['role'] in (*ROWS, 'radiobutton', 'tab')))  # does it say of itself whether it has been chosen?
+                on_ = lambda c: {'selected', 'checked', 'pressed'} & set(c.get('states') or []); was_, t_ = sure_ and on_(E.now(n['ref_id']) or n if adds_ else n), time.time()
                 try: H.click(w['hwnd'], *arrived(w, n, p, spot_), more.get('button', 'left'), more.get('count', 1), more.get('hold', ()), **stay)
                 except Fail as e:
                     if e.sent or e.code != 'COVERED' or verb != 'click' or not can: raise
@@ -3351,10 +3354,14 @@ def own_press(verb, w, n, more):  # Windows
                         while set(E.popups(w['pid'])) == menu_ and time.time() < end: nap(.015, True)
                         if once or set(E.popups(w['pid'])) != menu_ or others_front(w) or 'collapsed' not in ((E.now(n['ref_id']) or {}).get('states') or []): break
                         H.click(w['hwnd'], *p, **stay)
-                    if turns_ and (others_front(w) or H.fronted(w['pid'], t_ - .1)):  # a window came up while it was pressed: has it been chosen, or let go of?
-                        end = time.time() + .4
-                        while (same_ := turns_() == was_) and time.time() < end: nap(.02)
-                        if same_: H.click(w['hwnd'], *arrived(w, n, p, spot_), more.get('button', 'left'), 1, more['hold'])
+                    if sure_ and (others_front(w) or H.fronted(w['pid'], t_ - .1)):  # a window came up while it was pressed: has it been chosen, or let go of?
+                        lost_ = lambda: bool(c := E.now(n['ref_id'])) and (on_(c) == was_ if turns_ else not on_(c)); end = time.time() + .4
+                        while (gone_ := lost_()) and time.time() < end: nap(.02)
+                        if gone_: H.click(w['hwnd'], *arrived(w, n, p, spot_), 'left', 1, more.get('hold', ()))
+                    if WIN and verb == 'click' and n['role'] in ROWS and n.get('ref_id') and not held_(more) and H.of_files(*p):  # the File Explorer has shut its field for a name behind another window, and since then the keys go to its window itself: a click on the file that is chosen already does not change that, and f2 or ctrl+c would be lost
+                        end = time.time() + .15
+                        while not H.at_files(w['hwnd']) and time.time() < end: nap(.01)
+                        if not H.at_files(w['hwnd']): E.act(n['ref_id'], 'focus')
                     if stay: time.sleep(.06)
                     if had and shut(.3): H.glide(p[0], p[1] + int(b['height']), .03); H.glide(*p, .03); shut(.6)  # Audacity shuts its first one again as soon as the button is let go. Every one opens under a pointer that has come and rests there
                     return 'ok'
@@ -3363,6 +3370,7 @@ def own_press(verb, w, n, more):  # Windows
     if (verb != 'click' or not can or held_(more)) and hands and over_: raise over_
     if verb != 'click' or not can or held_(more): raise Fail(f'"{n.get("name")}" cannot be reached with the mouse: ' + ('something lies over it' if hands else 'the real mouse is off (PC_HANDS)'))
     if not b.get('width') or not b.get('height'): raise Fail(f'"{n.get("name")}" is there but not to be seen, so it was not pressed', 'OFF')
+    if WIN and n['role'] in ('menuitem', 'menubutton') and UNFOLDED[1] and not hanging(w): raise Fail(f'"{n.get("name")}" is there but not to be seen, so it was not pressed', 'OFF')  # its menu was shut in this very moment. WinUI goes on telling the entry, takes the press, and nothing comes of it
     a_file_ = not WIN and n['role'] in (*ROWS, 'cell') and short(w) in getattr(H, 'FILES', ())  # pressed, it would be opened: a click only chooses it
     E.act(n['ref_id'], 'select' if a_file_ else 'press'); H.seen([spot_(b)]) if inside(spot_(b)) else None; end = time.time() + .5
     while a_file_ and 'selected' not in ((E.now(n['ref_id']) or {}).get('states') or []):
@@ -3549,8 +3557,9 @@ def in_field(g, n):  # the text is for the field N, when one was named, and the 
     if n and strays(g, n): raise Fail(f'nothing was typed: the field "{n.get("name")}" does not keep the cursor, it has gone to {g["role"]} "{(g.get("name") or "")[:50]}"', 'ASTRAY')
 def put_text(w, text, again=False, over=False, meant=None):  # Windows: puts text where the cursor is, by the surest way that this kind of field knows, and looks whether it arrived. MEANT: the field that was named for it
     g, n = cursor(w); end = time.time() + 1; list_ = WIN and w.get('cls') in ('CabinetWClass', 'Progman', 'WorkerW')  # the File Explorer and the desktop
-    while (MAC and (n and n['role'] not in FIELDS or not n and short(w) == 'finder') and time.time() - LAST_KEY[0] < 1.5 or list_ and n and n['role'] in (*ROWS, 'tab') and time.time() - H.LAST[0] < 1.5) and time.time() < end: nap(.03); g, n = cursor(w)  # the field that this key or click has called for, as for the name of a new folder, is still on its way
-    if list_ and n and n['role'] in (*ROWS, 'tab'): raise Fail(f'nothing was typed: the cursor is in no field, it is on "{(n.get("name") or "")[:60]}". There letters only choose another file. A file gets a new name so: click it, key f2, type', 'NO_FIELD')
+    beside = lambda: list_ and n and n['role'] in (*ROWS, 'tab', 'listbox', 'list', 'window', 'pane')
+    while (MAC and (n and n['role'] not in FIELDS or not n and short(w) == 'finder') and time.time() - LAST_KEY[0] < 1.5 or beside() and time.time() - H.LAST[0] < 1.5) and time.time() < end: nap(.03); g, n = cursor(w)  # the field that this key or click has called for, as for the name of a new folder, is still on its way
+    if beside(): raise Fail(f'nothing was typed: the cursor is in no field, it is on "{(n.get("name") or "")[:60]}". There letters only choose another file. A file gets a new name so: click it, key f2, type', 'NO_FIELD')
     in_field(n, meant)
     c = H.cls(g).lower() if g else ''; n = n or {}; hides(n, text); had = str(n.get('value') or ''); can = 'SetValue' in (n.get('available_actions') or []) and 'readonly' not in (n.get('states') or [])
     if n.get('role') in ('tab', 'tablist') and not again and (f := on_page(w, n, over)): own_press('click', w, f, {}); return put_text(w, text, True, over, meant)
@@ -4255,6 +4264,10 @@ def step(t, secs=3, redo=None):  # one step, with popups out of the way; returns
     if NAT and UNROLLED[1] and len(a) > 1 and c in ('click', 'double', 'right', 'hover', 'scroll', 'type', 'key'):  # a menu hangs open since the last step. Or it did
         try: v_ = matching(a[0], SEEN)[0]; hung = UNROLLED[0] == v_['id'] and H.LAST[0] <= UNROLLED[2]; gone = hung and (never_came(v_, target) if UNROLLED[3] is None else shut_since(v_) and (UNROLLED[3] != 'pressed' or bool(target) and came_by(v_) and not exact(v_, target))) and not (c == 'key' and any(re.search(r'\+|^f\d', str(k).lower()) for k in a[1:])); hung = hung and bool(UNROLLED[1])  # a shortcut is meant for the window itself
         except Fail: pass
+    shut_ = False
+    if WIN and NAT and NAMING[0] and c in ('type', 'key') and len(a) > 1:  # asked before this step touches anything
+        try: shut_ = name_shut(matching(a[0], SEEN)[0]) and (c == 'key' or len(a) == 2 or clean(a[2]) == clean(NAMING[1]))
+        except Fail: pass
     popups(a[0], target)
     def done(r):
         q = [*t, r[1]]
@@ -4266,8 +4279,10 @@ def step(t, secs=3, redo=None):  # one step, with popups out of the way; returns
     def go():
         begun.append(1)
         for i in range(3):
+            HUNG[0] = w_ if hung else None
             try: return take(c, a, secs)
             except Fail as e:
+                HUNG[0] = None
                 if hung and w_ and not e.sent and i < 2 and e.code in ('OFF', 'NOT_THERE', 'STALE_REF', 'COVERED') and (shut_since(w_, True) or 'not to be seen' in str(e) and came_by(w_)) and unroll(w_): anew.append(1); continue  # a window came up in the very moment between
                 if WIN and NAT and w_ and i < 2 and str(e).startswith(('nothing was pressed', 'it was not put down')) and e.code in ('COVERED', 'NOT_IN_FRONT') and others_front(w_): time.sleep(.1 + .4 * i); continue  # another program has just put a window there: ours to the front again, as a person does it
                 if e.code == 'NOT_THERE' and str(e).startswith('no open window matches') and not i and NAT and a and ((r_ := None if c == 'close' else RUNS.get(a[0])) and H.alive(r_.pid) or time.time() - H.LAST[0] < 3):  # it runs, and between its first window and the next there is none for a moment. Or something has just been pressed: the window that this brings up is a target like any other, and is waited for
@@ -4281,6 +4296,7 @@ def step(t, secs=3, redo=None):  # one step, with popups out of the way; returns
                     continue
                 if e.code not in ('WINDOW_NOT_FOUND', 'TIMEOUT', 'STALE_REF') or e.sent or i == 2: raise
                 time.sleep(.15 if e.code != 'TIMEOUT' else .4); windows()  # it was only busy for a moment, or it closed in this very moment: what is open now?
+            finally: HUNG[0] = None
     try:
         if NAT and a and c not in ('open', 'wait'):
             try: w_ = matching(a[0], SEEN)[0]
@@ -4298,7 +4314,7 @@ def step(t, secs=3, redo=None):  # one step, with popups out of the way; returns
             if i is not None: UNROLLED[1] = UNROLLED[1][:i]  # the same one is meant once more: only what lies before it
             if UNROLLED[1] and unroll(w_): anew.append(1)
         named_ = ''
-        if WIN and NAT and w_ and c in ('type', 'key') and name_shut(w_) and (c == 'key' or len(a) == 2 or clean(a[2]) == clean(NAMING[1])):
+        if shut_ and w_:
             if c == 'key' and clean(a[1]) in ('return', 'enter', 'tab', 'escape', 'esc'):  # that would open the file
                 named_ = f' (the field for the name was shut meanwhile, as by every window that comes up: the file is called "{NAMING[1][:60]}", and {a[1]} was not pressed)'; NAMING[0] = None; a = [a[0], *a[2:]]
                 if len(a) < 2: return done(('ok' + named_, 'key'))
@@ -4388,6 +4404,7 @@ def hanging(w): return {h for h in pops(w['pid']) if not E.a_hint(h)}  # what ha
 UNFOLDED = [False, False, set()]  # did the last click only unfold something, or put the cursor on a prompt? Then it may be done once more. Did it go into a menu that hung open, and which menus and lists were open before it?
 # Every window that comes up shuts the menu of the one that was in front. Whoever was just told what is in it goes on as if it still hung there: so it is opened again first, by the same steps
 UNROLLED = [None, [], 0, False, set()]  # the menu that hangs open: in which window, the steps that have opened it (only such as do nothing else), when the last thing was pressed, whether it was seen open (None: not yet, and nobody has come in between. 'pressed': something in it was pressed that may shut it), and what else hung open before it
+HUNG = [None]  # the window whose menu hung open when the step began that is being done now
 def only_moves(t): return t[0] in ('hover', 'scroll') or t[0] == 'key' and all(str(k).lower() in ('up', 'down', 'left', 'right', 'home', 'end', 'pageup', 'pagedown') for k in t[2:])
 def only_escapes(t): return t[0] == 'key' and {str(k).lower() for k in t[2:]} <= {'escape', 'esc'}
 def shut_some(way, n):  # N times escape: each shuts the last one
@@ -4428,11 +4445,12 @@ def freed(w):  # shuts one of these: with the first one open again both go with 
     all_shut(w); return True
 def never_came(w, target):  # when the last step was over nothing had unfolded, and nobody had come in between. It may have come up since then, or have been shut before anybody saw it: then the thing says of itself that it is folded up, and what is asked for now is nowhere to be seen. Is it to be opened once more?
     if not hangs(w):
-        t = UNROLLED[1][-1]; folded = lambda: not (n := exact(w, t[2])) or n['role'] in OPENS and 'collapsed' in (n.get('states') or [])  # or it was found only in a larger window, and that is small again
+        t = UNROLLED[1][-1]; inside = lambda: WIN and bool(m := exact(w, target)) and m['role'] == 'menuitem' and not (m.get('bounds') or {}).get('width')  # Windows Forms says nothing of that, and tells the entries of a menu all the time: as long as it is shut they have no place
+        folded = lambda: not (n := exact(w, t[2])) or n['role'] in OPENS and 'collapsed' in (n.get('states') or [])  # or it was found only in a larger window, and that is small again
         try:
-            if t[0] == 'click' and target and not exact(w, target) and folded():
+            if t[0] == 'click' and target and (inside() or not exact(w, target) and folded()):
                 while time.time() - UNROLLED[2] < 1 and not hangs(w): nap(.03, True)
-                if not hangs(w) and folded(): return True
+                if not hangs(w) and (inside() or folded()): return True
         except Fail: pass
     if hangs(w): UNROLLED[3] = True
     else: UNROLLED[1] = []
@@ -4440,22 +4458,25 @@ def never_came(w, target):  # when the last step was over nothing had unfolded, 
 # The File Explorer gives a file its new name in a little field over the list, and shuts that as soon as another window comes to the front. What stood in it by then is the name from there on. Whoever was just told that the cursor is in it goes on as if it were still there
 NAMING = [None, '', 0]  # in which window it was open when the last step was over, what stood in it, and when that was
 def names_a_file(w):
-    if LAST_KEY[1] in ('return', 'enter', 'tab', 'escape', 'esc') and time.time() - LAST_KEY[0] < 1.5: NAMING[0] = None  # that shuts it, though maybe not at once
+    if LAST_KEY[1] in ('return', 'enter', 'tab', 'escape', 'esc') and time.time() - LAST_KEY[0] < 1.5 and H.LAST[0] <= LAST_KEY[0]: NAMING[0] = None  # that shuts it, though maybe not at once. What was pressed since may have opened the next one
     elif WIN and NAT and (f := H.naming(w['hwnd'])): NAMING[:] = w['id'], H.holds(f) or '', time.time()
 def name_shut(w): return NAMING[0] == w['id'] and H.LAST[0] <= NAMING[2] and time.time() - NAMING[2] < 120 and not H.naming(w['hwnd'])  # nothing was pressed since, and it is gone
-def name_again(w):  # opens it once more, as a person does it. The cursor may lie elsewhere in the window by now: then the file is clicked first
-    said = NAMING[1]; NAMING[0] = None
+def name_again(w):  # opens it once more, as a person does it. The cursor may lie elsewhere in the window by now, or nowhere, for the field that had it is gone: then the file is clicked first
+    said = NAMING[1]; NAMING[0] = None; h = H.front(w['hwnd'])
     for clicked in (False, True):
         try: clicked and take('click', [w['id'], said], 2)
         except Fail: break
-        H.press(H.front(w['hwnd']), 'f2'); end = time.time() + .9
-        while not (f := H.naming(w['hwnd'])) and time.time() < end: nap(.03)
+        end = time.time() + (.8 if clicked else .05)
+        while not H.at_files(h) and time.time() < end: nap(.02)  # the list gets the keys a moment after the click
+        if not H.at_files(h): continue
+        H.press(H.front(h), 'f2'); end = time.time() + .9
+        while not (f := H.naming(h)) and time.time() < end: nap(.03)
         if f and plain(H.holds(f) or '') == plain(said): return
-        if f: H.press(w['hwnd'], 'escape'); break  # another file has the cursor
+        if f: H.press(h, 'escape'); break  # another file has the cursor
     raise Fail(f'nothing was typed: the field for the name was shut meanwhile, as by every window that comes up, and it does not open again. The file is called "{said[:60]}" now. A file gets a new name so: click it, key f2, type', 'NO_FIELD')
 def others_front(w): f = H.root(H.U.GetForegroundWindow()); return bool(f) and f != w['hwnd'] and not H.family(f, w['hwnd'])  # does a window of another program have the keys now?
 def hangs(w): return hanging(w) - UNROLLED[4]  # what hangs open beyond what was open before the menu
-def came_by(w): return others_front(w) or WIN and H.fronted(w['pid'], UNROLLED[2])  # .. or has had them since the last step?
+def came_by(w): return others_front(w) or WIN and H.fronted(w['pid'], UNROLLED[2] - .1)  # .. or has had them since the last press, or right before it?
 def torn(w): return WIN and bool(hs := hangs(w)) and (len(hs) < sum(q[0] in ('click', 'right') for q in UNROLLED[1]) or bool(alone(w))) and came_by(w)  # a window came up while one menu hung behind the other: the first one goes, and WinUI leaves the further one behind. No key shuts that any more, and what is pressed beside it is swallowed, until the first one is there again
 def shut_since(w, pressed=False):  # is the menu gone that the last steps have opened, though nothing was pressed since? Then somebody else has shut it. PRESSED: whether something was is known already
     return bool(UNROLLED[1]) and UNROLLED[0] == w['id'] and (pressed or H.LAST[0] <= UNROLLED[2]) and time.time() - UNROLLED[2] < 120 and bool(H.U.IsWindowVisible(w['hwnd'])) and (not hangs(w) or torn(w))
@@ -4732,14 +4753,18 @@ def scrolled(app, way='down', much=None, over=None):  # where the pointer is of 
     if way not in ways or not re.fullmatch(r'\d+', much): raise Fail('pc scroll APP up|down|left|right|top|bottom [5], or in|out [1] for larger and smaller')
     w = window(app); b = w['bounds']; x, y = int(b['x'] + b['width'] / 2), int(b['y'] + b['height'] / 2)
     if over: w, (x, y), _ = place_of(app, over)
+    new_ = WIN and NAT and not far and (others_front(w) or H.fronted(w['pid'], time.time() - .5))  # a window has just come up there. One of 32 times nothing came of the wheel then, though that window had not got it either: so it is looked at, and done once more
+    if new_: H.front(w['hwnd']); H.settle(.03, .4)
     def pic(rest=False):
-        try: return (unmoved(w, .6) if rest else look(w)) if far else None
+        try: return (unmoved(w, .6) if rest else look(w)) if far or new_ else None
         except Fail: return None
-    for i in range(12 if far else 1):  # a long text goes on after so many notches: once more, until nothing moves any more
-        was = pic(i > 0); H.wheel(w['hwnd'], x, y, ways[way] * (1 if far else int(much)), way in ('left', 'right'), ('ctrl',) if way in ('in', 'out') else ()); H.settle(); end = time.time() + .4; went = False
+    for i in range(12 if far else 2 if new_ else 1):  # a long text goes on after so many notches: once more, until nothing moves any more
+        was = pic(far and i > 0); H.wheel(w['hwnd'], x, y, ways[way] * (1 if far else int(much)), way in ('left', 'right'), ('ctrl',) if way in ('in', 'out') else ()); H.settle(); end = time.time() + .4; went = False
         while was is not None and not went and time.time() < end: wanted(); now_ = pic(); went = now_ is not None and seen_change(was, now_); went or lend(time.sleep, .03)
+        if new_ and (went or was is None): return 'ok'
+        if new_: continue
         if not went: return 'ok' if i or was is None else f'ok, but nothing has moved: that is the {way} already, or something else there has to be scrolled'
-    return f'ok, but something was still moving at the end: the {way} may be further on'
+    return 'ok, but nothing has moved there' if new_ else f'ok, but something was still moving at the end: the {way} may be further on'
 KEEP_NOT = {"don't save", 'no', 'discard', 'discard changes', 'close without saving', 'quit without saving', 'ohne speichern schließen', 'schließen ohne speichern', 'fermer sans enregistrer', 'cerrar sin guardar', 'chiudi senza salvare', 'fechar sem salvar', '不保存直接关闭', '关闭而不保存', '保存せずに閉じる', 'nicht speichern', 'nein', 'ne pas enregistrer', 'non', 'no guardar', 'não salvar', 'non salvare', '不保存', '否', '儲存しない', '保存しない', '저장 안 함', '아니요', 'не сохранять', 'нет'}
 BACK_ = {'cancel', 'abbrechen', 'annuler', 'cancelar', 'annulla', 'annuleren', '\u53d6\u6d88', '\u30ad\u30e3\u30f3\u30bb\u30eb', '\ucde8\uc18c', '\u043e\u0442\u043c\u0435\u043d\u0430'}
 def painted_not(v):  # the same button where a program draws its question itself (Blender): only beside one that says Cancel, or below a line that asks
@@ -5244,7 +5269,7 @@ def take(c, a, secs):
                 if not WIN and k.lower() in ('return', 'enter') and w.get('cls') == '#32770' and time.time() - max(H.LAST[0], getattr(E, 'WROTE', [0])[0]) < 1.5: ready_for(w)
                 try: r = one_key(w, k) or r
                 except Fail as e: latin_off(); e.sent = e.sent or i > 0; raise
-                if WIN and k.lower() not in ('escape', 'esc') and others_front(w) and H.U.IsWindowVisible(w['hwnd']): lost_.append((k, H.known_as(H.root(H.U.GetForegroundWindow()))))  # what a key brings up takes longer than this
+                if WIN and k.lower() not in ('escape', 'esc') and others_front(w) and H.U.IsWindowVisible(w['hwnd']) and H.cls(w['hwnd']) not in H.EDGE: lost_.append((k, H.known_as(H.root(H.U.GetForegroundWindow()))))  # what a key brings up takes longer than this
                 if a[1].lower() == 'alt' and len(a) > 2: H.settle(.05, .8)  # through the menus by letters: each one opens what the next one is meant for
                 elif len(a) > 2: time.sleep(.01)
             latin_off(); H.settle(.016, .6, not any(re.search(r'\+|^f\d|esc', k.lower()) for k in a[1:])); SEEN.clear()
@@ -5527,7 +5552,7 @@ def place(w, g):  # what kind of place this control is, as far as Windows knows 
     c = H.cls(g).lower() if g else ''; return 'word' if c.startswith('_wwg') else 'cells' if c.startswith('excel') else 'lines' if g and c != 'richedit60w' and H.mark(g) else 'drawn' if short(w) == 'powerpnt' else ''
 def stands(h, g): f = H.focus(); return H.is_front(h) and f.focus == g and not f.flags & 28
 def burst(steps):  # what came of the first steps, [what happened, role] each, as many as went through together; [] when they have to be done one by one. The last one may be a Fail
-    if not NAT or os.environ.get('PC_HANDS') == 'off' or (n := in_a_row(steps)) < 2 or PENDING or time.time() - COMING[0] < 3 or UNROLLED[1] and H.LAST[0] <= UNROLLED[2]: return []
+    if not NAT or os.environ.get('PC_HANDS') == 'off' or (n := in_a_row(steps)) < 2 or PENDING or time.time() - COMING[0] < 3 or UNROLLED[1] and H.LAST[0] <= UNROLLED[2] or NAMING[0] and H.LAST[0] <= NAMING[2]: return []  # a menu or a field for a name may have been shut meanwhile: step() knows about that
     row = steps[:n]; app = row[0][1]; ONCE.clear(); wanted()
     try:
         windows()
@@ -8196,7 +8221,7 @@ def start(text=None):
     if NAT: os._exit(code)
     if a[:1] not in (['update'], ['agent'], ['agents'], ['check']): daily()  # nobody stays awake here who could do it later. The last two are what an installer asks for
     sys.exit(code)
-L.KEEP += [HINT, BROWSE_, TWICE, DIARY, TRAIL, TAKEN, LED, NAGGED, UNFOLDED, UNROLLED, SHOT, IN_PY, SEEN, EVERY, FREE, TIED, PLAYING, LAST_KEY, CALLED, COMING, PENDING, WORD, ONCE, SENT, BY_OTHERS, LEFT, LOOKED_AT, FIRST_ONE, GROWN, PICKED, MEANT, USED, PROVEN, TIRED, OPENED, TABS, CHOSEN, SHOWN, STEPPED, BROUGHT, ADDS, DRAGS, SLID, *([H.LAST, H.PROVEN, E.SAFE] if NAT else [])]  # what belongs to one who works, and not to all
+L.KEEP += [HINT, BROWSE_, TWICE, DIARY, TRAIL, TAKEN, LED, NAGGED, UNFOLDED, UNROLLED, HUNG, SHOT, IN_PY, SEEN, EVERY, FREE, TIED, PLAYING, LAST_KEY, CALLED, COMING, PENDING, WORD, ONCE, SENT, BY_OTHERS, LEFT, LOOKED_AT, FIRST_ONE, GROWN, PICKED, MEANT, USED, PROVEN, TIRED, OPENED, TABS, CHOSEN, SHOWN, STEPPED, BROUGHT, ADDS, DRAGS, SLID, *([H.LAST, H.PROVEN, E.SAFE] if NAT else [])]  # what belongs to one who works, and not to all
 def asked_there(f):  # does our own question lie there? Then it is waited for
     if H.title(f) != ASKS: return False
     def gone():

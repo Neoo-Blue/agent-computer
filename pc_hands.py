@@ -230,7 +230,7 @@ def through():  # a program with more rights than this one lies in front: then W
 def unfolded(f): return bool(f) and cls(f) == 'Windows.UI.Core.CoreWindow' and file_of(pid(f)[0]).lower().rsplit('\\', 1)[-1] in ('searchhost.exe', 'searchapp.exe', 'startmenuexperiencehost.exe', 'shellexperiencehost.exe')  # the Start menu, the search, the list of notifications: they lie over everything until somebody folds them up
 def titles_in(h, kind):  # the titles of the windows of one kind that lie in H. The File Explorer has one for each of its tabs, called like the folder in it: told at once, where reading the whole window takes a third of a second
     out = []; f = C.WINFUNCTYPE(W.BOOL, H, H)(lambda c, _: cls(c) == kind and out.append(title(c)) or True); U.EnumChildWindows(h, f, None); return out
-def read_anew(h):  # the File Explorer misses now and then that a file has come, on a slow computer one in a hundred, and then shows it no sooner than with F5. This is the same without the keyboard: what is chosen stays chosen, and nothing is scrolled. Is there such a list in H?
+def read_anew(h):  # the File Explorer misses now and then that a file has come (of 2,256 five were not there after four seconds), and then shows it no sooner than with F5. This is the same without the keyboard: what is chosen stays chosen, and nothing is scrolled. Is there such a list in H?
     out = []; f = C.WINFUNCTYPE(W.BOOL, H, H)(lambda c, _: cls(c) == 'SHELLDLL_DefView' and U.IsWindowVisible(c) and out.append(c) or True); U.EnumChildWindows(h, f, None); [U.PostMessageW(c, 0x111, 28931, 0) for c in out]; return bool(out)
 def known_as(h): return title(h)[:60] or (file_of(pid(h)[0]) or cls(h)).rsplit('\\', 1)[-1]  # some windows have no title, the one that asks which program is to open a file for example
 def set_up():  # at the first sign-in, and sometimes after an update, Windows asks people about themselves (privacy, an account): pages of its own over the whole screen, and nothing comes in front of them before they are answered
@@ -357,8 +357,9 @@ def in_files(f):  # is this control part of a list of files: in the Explorer, on
     while f and cls(f) != 'SHELLDLL_DefView': f = U.GetAncestor(f, 1)
     return bool(f)
 def of_files(x, y): return in_files(U.WindowFromPoint(W.POINT(x, y)))  # does such a list lie there? What is taken out of it Windows always carries
-def naming(h):  # the little field in which a file of the window H gets its name just now
-    g = Focus(size=C.sizeof(Focus)); f = g.focus if U.GetGUIThreadInfo(pid(h)[1], C.byref(g)) else None; return f if f and cls(f) == 'Edit' and in_files(f) else None
+def at_files(h):  # the control of the window H that has the keys, when it is part of a list of files. When another window was in front meanwhile, it may be the window itself, and then no key does anything in the list
+    g = Focus(size=C.sizeof(Focus)); f = g.focus if U.GetGUIThreadInfo(pid(h)[1], C.byref(g)) else None; return f if f and in_files(f) else None
+def naming(h): f = at_files(h); return f if f and cls(f) == 'Edit' else None  # the little field in which a file of the window H gets its name just now
 def carry(h, a, g, b, which='left', hold=(), secs=.3, sure=None):  # takes something at A in the window H and puts it down at B in the window G, the way a hand does it: a small pull that says "I am taking it", the way there, a moment over the place until it is ready, and only then the keys and the button. SURE: it is an entry of a list, and does it still lie at A? False comes back when the place at B takes nothing, and COVERED when another window came up there after the button had been let go
     front(h); apart(*a); go(h, *a); here(h, *a); settle(.02, .3); k = [HELD[q] for q in hold]; dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6)
     if sure and not sure(): raise Fail('its list has moved in the very moment in which it was to be taken, and something else lies there now', 'MOVED')
