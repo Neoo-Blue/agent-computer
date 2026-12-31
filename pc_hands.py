@@ -226,6 +226,11 @@ def through():  # a program with more rights than this one lies in front: then W
     if U.GetForegroundWindow() == f: raise Fail(f'"{title(f)[:60]}" lies in front and runs as administrator: as long as it does, Windows lets neither mouse nor keys through. The person can put another window in front, or allow it once and for all: pc admin on', 'NOT_IN_FRONT')
     time.sleep(.15); return True  # a list that is called for in the very moment of the change is shut again with it
 def unfolded(f): return bool(f) and cls(f) == 'Windows.UI.Core.CoreWindow' and file_of(pid(f)[0]).lower().rsplit('\\', 1)[-1] in ('searchhost.exe', 'searchapp.exe', 'startmenuexperiencehost.exe', 'shellexperiencehost.exe')  # the Start menu, the search, the list of notifications: they lie over everything until somebody folds them up
+def titles_in(h, kind):  # the titles of the windows of one kind that lie in H. The File Explorer has one for each of its tabs, called like the folder in it: told at once, where reading the whole window takes a third of a second
+    out = []; f = C.WINFUNCTYPE(W.BOOL, H, H)(lambda c, _: cls(c) == kind and out.append(title(c)) or True); U.EnumChildWindows(h, f, None); return out
+def known_as(h): return title(h)[:60] or (file_of(pid(h)[0]) or cls(h)).rsplit('\\', 1)[-1]  # some windows have no title, the one that asks which program is to open a file for example
+def set_up():  # at the first sign-in, and sometimes after an update, Windows asks people about themselves (privacy, an account): pages of its own over the whole screen, and nothing comes in front of them before they are answered
+    o = U.FindWindowW('Shell_OOBEProxy', None); return ': Windows itself asks the person something there, as at a first sign-in, and lets nothing in front of it until that is answered. It is for them to decide. Tell them what it says (pc see shows it), and go on afterwards' if o and U.IsWindowVisible(o) else ''
 def front(h, secs=1.2):  # brings the window to the front and proves it
     h = root(h)
     if yours(): raise Fail(THEIRS, 'TAKEN_OVER')
@@ -242,7 +247,7 @@ def front(h, secs=1.2):  # brings the window to the front and proves it
     end = time.monotonic() + secs; k = 0
     while not is_front(h):
         if time.monotonic() > end:
-            raise Fail(f'"{title(h)[:60]}" runs as administrator: it can be seen but not controlled' if above(h) else f'"{title(h)[:60]}" could not be brought to the front, "{title(root(U.GetForegroundWindow()))[:60]}" stays there', 'NOT_IN_FRONT')
+            raise Fail(f'"{title(h)[:60]}" runs as administrator: it can be seen but not controlled' if above(h) else f'"{title(h)[:60]}" could not be brought to the front, "{known_as(root(U.GetForegroundWindow()))}" stays there{set_up()}', 'NOT_IN_FRONT')
         me, other = K.GetCurrentThreadId(), pid(U.GetForegroundWindow())[1] if U.GetForegroundWindow() else 0
         send(In(0, Either(m=MouseIn())))  # an empty mouse event: whoever made the last input may choose the window in front
         tied = k % 3 == 1 and other and other != me and U.AttachThreadInput(me, other, True)
@@ -274,7 +279,7 @@ def here(h, x, y):  # the pointer is on the window that is meant, or nothing is 
     COVER[0](under(x, y))
     if (f := under(x, y)) and not family(f, h) and not U.GetWindowLongW(f, -20) & 8: U.SetWindowPos(h, None, 0, 0, 0, 0, 0x13); ask(h, 0, ms=200)  # it is the window in front, and yet one that has just come up lies over it: on top with it. What wants to stay on top of everything stays there
     if not family(f := under(x, y), h) and QUESTION[0](f): front(h); send(move(x, y)); return here(h, x, y)
-    if not family(f := under(x, y), h): raise Fail(f'nothing was pressed: at that spot "{title(f)[:60] or cls(f)}" lies over "{title(h)[:60]}"', 'COVERED')
+    if not family(f := under(x, y), h): raise Fail(f'nothing was pressed: at that spot "{known_as(f)}" lies over "{title(h)[:60]}"{set_up()}', 'COVERED')
 class Cursor(C.Structure): _fields_ = [('size', W.DWORD), ('flags', W.DWORD), ('cur', H), ('x', W.LONG), ('y', W.LONG)]
 sig(U.LoadCursorW, H, H, H); sig(U.GetIconInfoExW, W.BOOL, H, H)
 class Picture(C.Structure): _fields_ = [('size', W.DWORD), ('icon', W.BOOL), ('x', W.DWORD), ('y', W.DWORD), ('mask', H), ('color', H), ('number', W.WORD), ('module', W.WCHAR * 260), ('name', W.WCHAR * 260)]  # of a pointer, and where it comes from

@@ -1408,6 +1408,87 @@ if not pc.WIN:
         check('a desktop that does not answer is no fault of pc, and what came of it has to be looked at', ('pc itself' in r, 'Look first' in r), (False, True))
     E.in_bar = staticmethod(lambda ref: False)
 
+# what only Windows has: looked at on every system
+import contextlib, io, shutil, tempfile
+# Windows 11: several documents in one window, a tab for each. The title names only the one in front, and Notepad brings back what lay in it when it was closed
+class Tab(Control):
+    def __init__(s, up, name, text='', saved=True): super().__init__('tab', '', 10, x=10 + 100 * len(up.tabs), w=98); s.up, s.doc, s.text, s.saved, s.cls = up, name, text, saved, 'ListViewItem'
+    def node(s): return {**super().node(), 'name': s.doc + (f'. {"Unmodified" if s.saved else "Modified"}.' if s.up.app == 'notepad' else ''), 'states': ['selected'] * (s.up.on is s)}
+class Tabbed(Window):
+    def __init__(s, app, *tabs):
+        super().__init__(app, ''); s.tabs = []; s.asks = []; s.deaf = 0; s.page = Control('textfield', 'Text editor', 60); s.page.cls = 'RichEditD2DPT'; s.add = Control('button', 'Add New Tab', 10, x=700, w=30, press=lambda: s.new('Untitled')); s.add.aid = 'AddButton'; s.shuts = {}; [s.new(*x) if isinstance(x, tuple) else s.new(x) for x in tabs]; s.on = s.tabs[0]
+    def new(s, name, text='', saved=True): t = Tab(s, name, text, saved); s.tabs.append(t); s.on = t; x = s.shuts[t] = Control('button', 'Close Tab', 12, x=t.b['x'] + 60, w=20, h=20, press=lambda: s.gone(t)); x.aid = 'CloseButton'; return t
+    def gone(s, t): s.asks = []; i = s.tabs.index(t); s.tabs.remove(t); s.on = s.on if s.on in s.tabs else s.tabs[max(0, i - 1)] if s.tabs else None; s.open = bool(s.tabs)
+    def key(s, c):  # as long as the question is fading away it swallows every key
+        if c == 'escape': s.deaf = time.time() + .25 if s.asks else 0; s.asks = []
+        elif time.time() < s.deaf: PC.did.append('swallowed')
+        elif c == 'ctrl+w' and s.on.saved: s.gone(s.on)
+        elif c == 'ctrl+w': t = s.on; s.asks = [Control('button', n, 300, x=100 * i, w=90, press=p) for i, (n, p) in enumerate((('Save', None), ("Don't save", lambda: s.gone(t)), ('Cancel', lambda: s.asks.clear())))]
+    title = property(lambda s: ('*' * (not s.on.saved) + s.on.doc + {'notepad': ' - Notepad', 'explorer': ' - File Explorer'}.get(s.app, '')) if s.__dict__.get('on') else '', lambda s, v: None)
+    c = property(lambda s: s.all_(), lambda s, v: None)
+    def all_(s): s.page.value = s.on.text if s.__dict__.get('on') else ''; return [*s.tabs, *([s.page, s.add] if s.app == 'notepad' else [s.shuts[t] for t in s.tabs]), *s.asks]
+kept_ = pc.WIN, E.act, H.press, pc.is_program; pc.WIN = True; pc.is_program = lambda q: q in ('notepad', 'file explorer', 'explorer', 'windowsterminal', 'terminal')
+def act_(ref, what, *a): w, c = by_ref(ref); return setattr(w, 'on', c) if what == 'select' and isinstance(c, Tab) else kept_[1](ref, what, *a)
+E.act = staticmethod(act_); H.press = staticmethod(lambda h, c, mine=False: (PC.did.append(f'key {c}'), win(h).key(c)) if isinstance(win(h), Tabbed) else kept_[2](h, c, mine)); H.titles_in = staticmethod(lambda h, kind: [t.doc for t in win(h).tabs] if isinstance(win(h), Tabbed) and win(h).app == 'explorer' else [])
+names_ = lambda w: [t.doc for t in w.tabs]
+def tried_(f, *a):
+    try: return str(f(*a))
+    except Fail as e: return 'FAIL ' + str(e)
+try:
+    n_ = Tabbed('notepad', ('a.txt', 'one'), ('b.txt', 'two')); reset(n_); check('a document behind another one goes by its name', (pc.window('b.txt')['title'], n_.on.doc, tried_(pc.window, 'c.txt')[:32]), ('b.txt - Notepad', 'b.txt', 'FAIL no open window matches "c.txt"'[:32]))
+    n_.on = n_.tabs[0]; r = step('click', 'b.txt', 'Text editor'); check('.. in every step', (r, n_.on.doc, presses()), ('ok', 'b.txt', ['Text editor']))
+    r = tried_(pc.closed, 'b.txt'), tried_(pc.closed, 'a.txt', True); check('a file that nobody has opened from here is not closed', (['was open before' in x for x in r], names_(n_)), ([True] * 2, ['a.txt', 'b.txt']))
+    pc.lies_in(n_.row(), ['a.txt'], ['b.txt']); n_.on = n_.tabs[0]; check('one that was goes alone', (tried_(pc.closed, 'b.txt'), names_(n_), n_.open), ('ok: only that. The window stays, with "a.txt"', ['a.txt'], True))
+    n_ = Tabbed('notepad', ('mine.txt', 'x', False), ('their.txt', 'y', False)); reset(n_); pc.lies_in(n_.row(), ['their.txt'], ['mine.txt']); r = tried_(pc.closed, 'mine.txt'); check('what is not saved is asked about, and nothing is left lying over the page', ('is not saved. pc close mine.txt discard' in r, names_(n_), n_.asks), (True, ['mine.txt', 'their.txt'], []))
+    n_.deaf = time.time() + .4; r = tried_(pc.closed, 'notepad', True); check('keys that a question swallowed while it was fading away are pressed once more', PC.did.count('swallowed'), 1); check('thrown away when that is said, and only what is ours: Notepad keeps the rest by itself', (r, names_(n_), n_.open, PC.did[-1]), ('ok', ['their.txt'], False, 'close *their.txt - Notepad'))
+    n_ = Tabbed('notepad', ('their.txt', 'y', False)); reset(n_, seen=0); pc.lies_in(n_.row(), ['their.txt'], ['more.txt']); n_.new('more.txt', 'z'); n_.new('new of theirs.txt', 'z', False); r = tried_(pc.closed, 'notepad', True), tried_(pc.closed, 'notepad', True)
+    check('in a window of the person only what was opened from here', (r[0], 'was open before' in r[1], names_(n_), n_.open), ('ok: only what came up with the work. The window stays, with "their.txt", "new of theirs.txt"', True, ['their.txt', 'new of theirs.txt'], True))
+    n_ = Tabbed('notepad', 'Shopping list', ('v1.2', '', False)); reset(n_); r = tried_(pc.closed, 'notepad', True); check('a text without a file is ours in a window of ours, also when its first line has a dot in it', (r, n_.open), ('ok', False))
+    n_ = Tabbed('notepad', ('a.txt', 'one'), ('last week', 'old', False)); reset(n_); w_, r = pc.a_page(n_.row(), {}, None); check('whoever opens Notepad gets an empty page, and hears what has come back', (n_.on.doc, w_['title'], 'an empty page' in r and '"a.txt", "last week"' in r, pc.lay_in(w_)), ('Untitled', 'Untitled - Notepad', True, [['a.txt', 'last week'], []]))
+    r = tried_(pc.closed, 'last week', True); n_.on.text, n_.on.saved, n_.on.doc = 'milk', False, 'milk'; r2 = tried_(pc.closed, 'notepad'), tried_(pc.closed, 'notepad', True); check('.. and what has come back stays', ('was open before' in r, 'is not saved' in r2[0], r2[1], names_(n_)), (True, True, 'ok', ['a.txt', 'last week']))
+    n_ = Tabbed('notepad', 'Untitled'); reset(n_); r = pc.a_page(n_.row(), {}, None); check('an empty one is taken as it is', (names_(n_), r[1]), (['Untitled'], ''))
+    n_ = Tabbed('notepad', ('a.txt', 'one'), ('b.txt', 'two')); reset(n_, seen=0); n_.on = n_.tabs[1]; r = pc.a_page(n_.row(), {n_.row()['id']: ['a.txt']}, 'b.txt'); check('a file that was opened in a window of the person is noted as ours', (r[1], pc.lay_in(n_.row()), names_(n_)), ('', [['a.txt'], ['b.txt']], ['a.txt', 'b.txt']))
+    n_ = Tabbed('notepad', 'x.txt', 'a.txt', 'a.txt'); reset(n_); n_.on = n_.tabs[0]; r = tried_(pc.window, 'a.txt'); check('two of one name are told apart', ('2 tabs are called "a.txt"' in r, '"a.txt. Unmodified.#1"' in r and '"a.txt. Unmodified.#2"' in r), (True, True))
+    n_ = Tabbed('explorer', 'Home', 'Pictures'); reset(n_); r = tried_(pc.closed, 'Pictures'), names_(n_), tried_(pc.closed, 'Home'), n_.open; check('a folder among several is closed alone, the last one with its window', r, ('ok: only that. The window stays, with "Home"', ['Home'], 'ok', False))
+    n_ = Tabbed('explorer', 'Home', 'Pictures'); reset(n_); r = tried_(pc.closed, 'explorer'), names_(n_), n_.open; check('the program closes with all of them', r, ('ok', ['Home', 'Pictures'], False))
+    n_ = Tabbed('windowsterminal', 'PowerShell', 'cmd'); reset(n_); plus_ = Control('button', '+', 10, x=300, w=31); plus_.aid = 'PrimaryButton'; more_ = [Control('button', n, 300, x=x, w=130, press=p) for n, x, p in (('Close all', 100, lambda: setattr(n_, 'open', False)), ('Cancel', 240, None))]; more_[0].aid, more_[1].aid = 'PrimaryButton', 'CloseButton'
+    kept2_ = H.U.PostMessageW; H.U.PostMessageW = lambda h, *a: n_.asks.extend(more_); n_.shuts[n_.tabs[0]].b['x'] = 400; n_.all_ = lambda: [*Tabbed.all_(n_), plus_]
+    try: r = tried_(pc.closed, 'terminal'), n_.open, presses()
+    finally: H.U.PostMessageW = kept2_
+    check('the terminal asks whether all of its tabs are meant: yes', r, ('ok', False, ['Close all']))
+finally: pc.WIN, E.act, H.press, pc.is_program = kept_; pc.TABS_OF.unlink(missing_ok=True)
+
+# a kind of file for which Windows has no program: it would ask in a window that lies over everything
+kept_ = pc.WIN, pc.start_apps, H.__dict__.get('opener'), H.__dict__.get('able'); pc.WIN = True; pc.start_apps = lambda fresh=False: [{'name': n, 'id': n} for n in ('Notepad', 'WinRAR', 'Calendar')]; H.opener = staticmethod(lambda f: 'C:\\WINDOWS\\system32\\OpenWith.exe'); H.able = staticmethod(lambda k: [*{'.7z': ['WinRAR', 'Office XML Handler'], '.ics': ['Calendar']}.get(k, []), 'Notepad', 'Adobe Acrobat'])
+d_ = pathlib.Path(tempfile.mkdtemp()); [(d_ / n).write_bytes(b) for n, b in (('a.toml', b'x = 1\r\n'), ('b.7z', b'7z\xbc\xaf\x27\x1c\x00\x04'), ('c.ics', 'BEGIN:\u00fc'.encode()), ('d', b''), ('e.qqq', b'\x00\x01'), ('f.txt', 'h\u00e9'.encode('utf-16')), ('g.log', 'gr\u00fc\u00df'.encode('latin-1')))]
+try:
+    out_ = io.StringIO()
+    with contextlib.redirect_stdout(out_): r = [tried_(pc.settled, d_ / n) for n in ('a.toml', 'c.ics', 'd', 'b.7z', 'e.qqq')]
+    check('a plain text goes to Notepad', ([eval(x)[0] for x in r[:3]], 'no program for .toml files. This one is plain text' in out_.getvalue(), 'Calendar could open it as well' in out_.getvalue(), 'files without an ending' in out_.getvalue()), (['notepad'] * 3, True, True, True))
+    check('for anything else the program has to be named, with those that can', ('no program for .7z files. WinRAR can open them' in r[3] and f'pc open "WinRAR" "{d_ / "b.7z"}"' in r[3], 'Handler' in r[3], 'none of those here says' in r[4] and 'pc open "PROGRAM"' in r[4]), (True, False, True))
+    check('what is text, and what is not', [pc.is_text(d_ / n) for n in ('a.toml', 'b.7z', 'c.ics', 'd', 'e.qqq', 'f.txt', 'g.log')], [True, False, True, True, False, True, True])
+finally: pc.WIN, pc.start_apps = kept_[:2]; [setattr(H, n, f) if f else delattr(H, n) for n, f in zip(('opener', 'able'), kept_[2:])]; shutil.rmtree(d_, True)
+
+# a window that takes its time to tell what is in it is not asked again as long as it looks the same. What comes up in it is seen all the same: a question of Notepad lay over the page for five seconds, and was taken for a new text in it
+from PIL import Image, ImageDraw
+page_ = Control('textfield', 'Page', 60, x=10, w=560, h=300, value='old'); s_ = Window('slowly', 'Slowly', Control('tab', 'a.txt', 10, x=10, w=90), Control('textfield', 'Name', 35, x=10, w=200), page_); reset(s_); marks_ = []; many_ = [0]; kept_ = pc.look, E.tree, pc.slow_to_tell; o_ = s_.b
+def drawn_(w=None): im = Image.new('RGB', (600, 400), 'white'); d = ImageDraw.Draw(im); [d.rectangle((x, y, x + b - 1, y + h - 1), fill=(c,) * 3) for x, y, b, h, c in marks_]; return im
+def told_(h, *a, **k): many_[0] += 1; return kept_[1](h, *a, **k)
+def shown_(marks, *more, value=None):  # how often it was asked for all of it once it looks like that, and what it tells
+    s_.c[3:] = []; marks_.clear(); page_.value = 'old'; pc.SLOW.clear(); pc.SLUGS.add(s_.h); pc.tree(s_.row()); many_[0] = 0; s_.c.extend(more); s_.c[1].value = value; page_.value = 'new'; got = [marks_.__setitem__(slice(None), m) or pc.tree(s_.row()) for m in marks][-1]; return many_[0], [n['name'] for n in got][3:], str(next(n for n in got if n['name'] == 'Name')['value'])[:4], str(next(n for n in got if n['name'] == 'Page')['value'])[:3]
+pc.look = drawn_; E.tree = staticmethod(told_); pc.slow_to_tell = lambda *a: None; at_ = lambda x, y, b, h, c: (x - o_['x'], y - o_['y'], b, h, c)
+try:
+    check('a slow window that looks the same is not asked', shown_([[]])[:2], (0, []))
+    check('.. nor for a cursor that blinks', shown_([[at_(40, 64, 1, 16, 0)]])[:2], (0, []))
+    check('.. and where only a field looks different that one alone', shown_([[at_(20, 40, 60, 10, 0)]], value='Anna'), (0, [], 'Anna', 'old'))
+    check('a question that lies over a large text is seen', shown_([[(0, 0, 600, 400, 170), (180, 100, 260, 160, 255)]], Control('button', "Don't save", 200, x=300, w=90)), (1, ["Don't save"], 'None', 'new'))
+    check('.. also one that fades in', shown_([[(0, 0, 600, 400, 255 - 14 * i)] for i in range(7)], Control('button', "Don't save", 200, x=300, w=90))[1], ["Don't save"])
+    check('.. and a small list over it', shown_([[at_(60, 100, 90, 18, 120)]], Control('option', 'Paste', 100, x=60, w=90))[:2], (1, ['Paste']))
+    check('with another tab everything is another one', shown_([[at_(20, 14, 40, 8, 90), at_(20, 66, 40, 10, 0)]])[::3], (1, 'new'))
+finally: pc.look, E.tree, pc.slow_to_tell = kept_[0], staticmethod(kept_[1]), kept_[2]; pc.SLOW.clear(); pc.SLUGS.clear()
+was_ = pc.WIN; pc.WIN = True; r = s_.row(); pc.slow_to_tell(r, 1.2); a_ = pc.sluggish(r), pc.sluggish({**r, 'hwnd': 5}); pc.slow_to_tell(r, .2); b_ = pc.sluggish(r); pc.slow_to_tell(r, .05); check('one that only took its time while it was starting is asked every time', (a_, b_, pc.sluggish(r), pc.sluggish({**r, 'hwnd': 5})), ((True, True), True, False, False)); pc.WIN = was_; pc.SLUGS.clear()
+
+
 # Preview hands the cursor on from the name to the tags, right after the kind of file was chosen: the whole path became a tag, and pc said ok
 def wanders(times, after='ctrl+a', grows=False):  # a field that takes no text from outside. Right after it was marked the cursor is in the next one, so many times
     name_ = Control('textfield', 'Export As:', 10, 'photo', takes=False); tags_ = Control('textfield', 'Tags:', 60, 'red'); reset(Window('preview', 'Export', name_, tags_)); left_ = [times]; press_, focused_ = H.press, E.focused; asked_ = [0]

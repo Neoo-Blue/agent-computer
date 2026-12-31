@@ -468,7 +468,7 @@ def windows():
     SEEN[:] = [w for w in d if not o or short(w) in o]; SEEN_AT = time.time(); return list(SEEN)
 WHOSE = ROOT / 'browser-mine'
 NAMES = TMP / 'names.json'  # what a program was called when it was opened, and what its file is called: Clock is time.exe
-KNOWN = {'word': 'winword', 'powerpoint': 'powerpnt', 'access': 'msaccess', 'paint': 'mspaint', 'edge': 'msedge', 'microsoft edge': 'msedge', 'google chrome': 'chrome', 'calculator': 'calculatorapp', 'settings': 'systemsettings', 'file explorer': 'explorer', 'clock': 'time', 'terminal': 'windowsterminal', 'snipping tool': 'snippingtool', '7-zip': '7zfm', 'visual studio code': 'code', 'vs code': 'code', 'character map': 'charmap', 'system information': 'msinfo32', 'task manager': 'taskmgr'} if WIN else {'google chrome': 'chrome', 'visual studio code': 'code', 'vs code': 'code'}
+KNOWN = {'word': 'winword', 'powerpoint': 'powerpnt', 'access': 'msaccess', 'paint': 'mspaint', 'edge': 'msedge', 'microsoft edge': 'msedge', 'google chrome': 'chrome', 'calculator': 'calculatorapp', 'settings': 'systemsettings', 'file explorer': 'explorer', 'clock': 'time', 'terminal': 'windowsterminal', 'wt': 'windowsterminal', 'snipping tool': 'snippingtool', '7-zip': '7zfm', 'visual studio code': 'code', 'vs code': 'code', 'character map': 'charmap', 'system information': 'msinfo32', 'task manager': 'taskmgr'} if WIN else {'google chrome': 'chrome', 'visual studio code': 'code', 'vs code': 'code'}
 RUNNING = [0, frozenset()]
 def runs(q):  # does a program of that name run, with or without a window?
     if not NAT: return False
@@ -632,9 +632,86 @@ def matched(app, ws):
         if old and m[0]['id'] in old[1] and all(w['id'] != old[0]['id'] for w in ws) and getattr(CLAIMED.get(m[0]['id']), 'agent', 0) != l.agent: raise Fail(f'"{old[0]["title"][:60]}" has closed. What is left of {app} was open beside it, "{m[0]["title"][:60]}": name it by its title if that one is meant', 'NOT_THERE')
         at[q] = m[0], {v['id'] for v in ws} - {m[0]['id'], *owners(m[0])}
     return m
+TABBED = 'notepad', 'explorer', 'windowsterminal'  # Windows 11: Notepad, the File Explorer and the Terminal keep several documents, folders and shells in one window
+def tabs_in(w): return [{**n, 'nth': i} for i, n in enumerate(n for n in tree(w) if n['role'] == 'tab' and n.get('cls') == 'ListViewItem' and n.get('ref_id') and n.get('name'))] if WIN and NAT and short(w) in TABBED else []  # the tabs of a ribbon or of a page are others
+def of_tab(n): return re.sub(r'[.\u3002]\s[^.\u3002]*[.\u3002]?$', '', n['name'])  # what lies in it: Notepad calls the tab "letter.txt. Modified."
+def on_tab(n, q): return q in (clean(n['name']), clean(of_tab(n)))
+def tab_named(app):  # (the window, the tab) of a document that lies behind another one: the title of the window names only the one in front. None: there is none of that name
+    if not WIN or not NAT: return None
+    q = clean(re.split(r'[\\/]', str(app))[-1]); got = [(w, n) for w in windows() if not foreign(w) and (short(w) != 'explorer' or q in map(clean, H.titles_in(w['hwnd'], 'ShellTabWindowClass'))) for n in tabs_in(w) if on_tab(n, q)]
+    if len(got) > 1: k = [w['id'] + n['name'] for w, n in got]; raise Fail(f'{len(got)} tabs are called "{app}". Bring the one that is meant to the front: ' + ', '.join(f'click {w["id"]} "{n["name"]}{"#" + str(k[:i].count(k[i]) + 1) if k.count(k[i]) > 1 else ""}"' for i, (w, n) in enumerate(got)))
+    return got[0] if got else None
+def anew(w): return next((v for v in windows() if v['id'] == w['id']), None)  # this window as it is now, None when it has gone
+def to_tab(w, n):  # its tab is brought to the front, as a person does it. The window as it is then
+    E.act(n['ref_id'], 'select'); end = time.time() + 1.5
+    while (v := anew(w)) and not any(x['nth'] == n['nth'] and 'selected' in x['states'] for x in tabs_in(v)) and time.time() < end: nap(.02)
+    H.settle(.02, .3); return anew(w)
+def from_tab(app): got = tab_named(app); return to_tab(*got) if got else None  # such a document goes by its name all the same. None: there is none
+TABS_OF = TMP / 'tabs-of.json'  # {a window of Notepad: [its process, what lay in it before the work began or came back by itself, the files that were opened in it from here]}
+def lay_in(w): k = load(TABS_OF, {}).get(w['id']); return k[1:] if k and k[0] == w['pid'] else None
+def lies_in(w, theirs, mine): k = load(TABS_OF, {}); k.pop(w['id'], None); store(TABS_OF, {**dict(list(k.items())[-30:]), w['id']: [w['pid'], theirs, mine]})
+A_FILE = re.compile(r'\.[a-z]\w{0,7}$', re.I)
+def ours_in(w, t):  # which of these tabs have come up during the work. What lay there before it, or came back by itself, is the person's. So is a file that was neither opened nor written from here: they may have opened it there meanwhile
+    theirs, mine = lay_in(w) or ([], []); theirs = [*theirs]; mine = {clean(x) for x in mine} | {clean(re.split(r'[\\/]', f)[-1]) for f in load(WRITTEN, {})}; new = came_up(w); out = []
+    for n in t:
+        if (q := of_tab(n)) in theirs: theirs.remove(q)
+        elif clean(q) in mine or new and (short(w) != 'notepad' or not A_FILE.search(q)): out.append(n)
+    return out
+def a_page(w, was, f):  # the Notepad of Windows 11 brings back what lay in it when it was closed, saved or not. Whoever opens it to write wants an empty page: typed into the old one, it would be part of an old text. WAS: what lay in the windows that were open before. F: a file was opened. (the window as it is now, what to say about it)
+    t = tabs_in(w); its = lambda: anew(w) or w; all_ = lambda ns: [of_tab(n) for n in ns]
+    if not t: return w, ''  # an older one: a window for every document
+    end = time.time() + 1
+    while time.time() < end and w['id'] not in was:  # they come back one after the other
+        nap(.05, True); k = tabs_in(its())
+        if len(k) == len(t): break
+        t = k
+    on = next((n for n in t if 'selected' in n['states']), t[-1]); old = lay_in(w) or (was.get(w['id'], []), [])
+    if w['id'] in was:
+        if f and of_tab(on) not in was[w['id']]: lies_in(w, old[0], [*old[1], of_tab(on)])
+        return w, ''
+    behind = lambda ns: ', '.join(f'"{x[:40]}"' for x in all_(ns)[:6]) + (f' and {len(ns) - 6} more' if len(ns) > 6 else '')
+    if not f and (A_FILE.search(of_tab(on)) or any(c.get('value') for c in tree(its()) if str(c.get('cls') or '').startswith('RichEdit'))):
+        b = next((c for c in tree(its()) if c.get('aid') == 'AddButton' and c.get('ref_id')), None); E.act(b['ref_id'], 'press') if b else H.press(w['hwnd'], 'ctrl+n'); end = time.time() + 2; lies_in(w, all_(t), [])
+        while time.time() < end and len(tabs_in(its())) <= len(t): nap(.03, True)
+        H.settle(.05, .5); return its(), f'. This is an empty page: Notepad has brought back what lay in it the last time as well, {behind(t)}. That goes by its name'
+    rest = [n for n in t if n is not on]; lies_in(w, all_(rest), [of_tab(on)] if f else []); return its(), f'. What lay in it the last time has come back as well and goes by its name: {behind(rest)}' if rest else ''
+def tab_shut(w, n, app, discard):  # one document of several in this window: it alone is closed
+    if 'selected' not in n['states'] and not (w := to_tab(w, n)): return
+    t = tabs_in(w); k = len(t); b = next((x['bounds'] for x in t if x['nth'] == n['nth']), n['bounds']); x = next((c for c in tree(w) if c.get('aid') == 'CloseButton' and c.get('ref_id') and b['x'] < c['bounds']['x'] < b['x'] + b['width'] and b['y'] <= c['bounds']['y'] < b['y'] + b['height']), None) if short(w) != 'notepad' else None  # Notepad has a dot there as long as something is not saved
+    def go(): E.act(x['ref_id'], 'press') if x else H.press(w['hwnd'], 'ctrl+shift+w' if short(w) == 'windowsterminal' else 'ctrl+w')
+    keeps_not(w, False) or go(); begun = time.time(); said = 0; again = not x; looks = 0  # it may be asking already
+    while time.time() < begun + 5:
+        nap(.04, True)
+        try:
+            if not (v := anew(w)) or 0 < len(t := tabs_in(v)) < k: return
+            no = keeps_not(v, False); looks += 1
+            if no and discard and time.time() - said > .6: E.act(no['ref_id'], 'press'); said = time.time()
+        except Fail: continue  # it is just closing
+        if no and not discard:
+            H.press(w['hwnd'], 'escape'); end = time.time() + 1
+            while time.time() < end and (v := anew(w)) and keeps_not(v, False): nap(.04, True)
+            H.settle(.2, .8); raise Fail(f'"{of_tab(n)}" is not saved. pc close {app} discard throws it away; or save it first', sent=True)  # as long as that question is fading away the window takes no key
+        if again and not no and not said and looks > 3 and time.time() - begun > .8 and any(x['nth'] == n['nth'] and 'selected' in x['states'] and of_tab(x) == of_tab(n) for x in t): again = False; go()  # one that was just fading away has swallowed the keys
+    raise Fail(f'"{of_tab(n)}" is still open', sent=True)
+def shut_tabs(w, n, app, discard):  # Windows 11 holds several documents in one window. Only the one that was named is closed, or what has come up during the work. '' when the window may go as a whole. N: the tab that was named, where it lies behind another one
+    t = tabs_in(w); q = clean(app).removesuffix('.exe'); last = re.split(r' [-|\u2013\u2014] ', w['title'])
+    if not t: return ''
+    all_ = not n and (q in (w['id'], short(w), also_called(w), KNOWN.get(q)) or is_program(q) or load(GOES_BY, {}).get(w['id'], [''])[0] == q or len(last) > 1 and clean(last[-1]) == q)
+    if not n and not all_: n = next((x for x in t if 'selected' in x['states']), None)  # the title of the window has named it
+    mine = ours_in(w, t)
+    if n and n['nth'] not in [x['nth'] for x in mine]: raise Fail(f'"{of_tab(n)}" was open before the work began: the person closes it')
+    if len(t) < 2 and short(w) != 'notepad' or not n and (short(w) != 'notepad' or not mine): return ''
+    for i in range(1 if n else len(mine)):
+        v = anew(w); t = tabs_in(v) if v else []; x = n or next(iter(ours_in(v, t) if v else ()), None)
+        if not x: break
+        tab_shut(v, x, app, discard)
+    v = anew(w); t = tabs_in(v) if v else []; theirs = [*(lay_in(w) or ([],))[0]]
+    if t and all_ and came_up(w) and all(of_tab(x) in theirs for x in t): return ''  # only what Notepad has brought back lies in it now, and that it keeps by itself for the next time
+    return 'ok' + (f': only {"that" if n else "what came up with the work"}. The window stays, with ' + ', '.join(f'"{of_tab(x)[:40]}"' for x in t[:4]) + (' ..' if len(t) > 4 else '') if t else '')
 def window(app):
     try: return matching(app, windows())[0]
     except Fail as e:
+        if e.code == 'NOT_THERE' and (w := from_tab(app)): return w
         q = clean(app).removesuffix('.exe'); p = next((a for a, _, n in H.processes() if n.lower() == q + EXE and time.time() - H.born(a) < 40 and not (MAC and a in H.S.SHOWN)), None) if NAT and e.code == 'NOT_THERE' and runs(q) else None  # on a Mac a program goes on when its last window is closed
         if not p: raise
         end = time.time() + 20; did = H.cpu(p), H.io(p); last = time.time()  # it has just been started, and its window is still on its way
@@ -660,18 +737,23 @@ def as_before(w):  # such a window is not asked again for every step. As long as
     if not s or E.popups(w['pid']) or MAC and s[2] - s[4] < 3 and time.time() - s[2] > .8: return None  # a page that has just come is drawn before it tells what is in it: only what is said 3 seconds later is taken for all
     try:
         import numpy as np, pc_live as V
-        im = look(w); area = lambda n: n['bounds']['width'] * n['bounds']['height']; o = w['bounds']; again = {}
+        im = look(w); area = lambda n: n['bounds']['width'] * n['bounds']['height']; o = w['bounds']; again = {}; new = []
         if time.time() - s[2] > 90 or im.size != s[0].size or s[3] != (o['x'], o['y']): raise LookupError
         d = np.abs(np.asarray(im).astype(np.int16) - np.asarray(s[0]).astype(np.int16)).max(2) > 24
         for x, y, b, h in V.boxes(d, 1, 0, 3) if d.any() else ():
             if b < 3 and h > 4 * b and h < 48: continue  # the cursor, blinking
             X, Y = o['x'] + x + b / 2, o['y'] + y + h / 2; c = min((n for n in s[1] if n.get('ref_id') and n.get('bounds') and n['bounds']['x'] - 4 <= X < n['bounds']['x'] + n['bounds']['width'] + 4 and n['bounds']['y'] - 4 <= Y < n['bounds']['y'] + n['bounds']['height'] + 4), key=area, default=None)
-            if not c or c['role'] in ('group', 'document', 'table', 'list', 'tree', 'tablist', 'toolbar', 'image') or b * h > 1.5 * area(c) or len(again) > 6: raise LookupError  # something else is there now
-            again[id(c)] = c
+            if not c or c['role'] in ('group', 'document', 'table', 'list', 'tree', 'tablist', 'tab', 'toolbar', 'image') or b * h > 1.5 * area(c) or min(b, h) > 60 or len(new) > 8 or E.hits(c['ref_id'], int(X), int(Y)) is False: raise LookupError  # something else is there now: a question lies over a large text, or another tab was chosen
+            again[id(c)] = c; new.append((x, y, x + b, y + h))
         for c in again.values(): now = E.now(c['ref_id']); c.update({k: now[k] for k in ('value', 'states', 'bounds')})
-        s[0] = im; return [dict(n) for n in s[1]]
+        if new: s[0] = s[0].copy(); [s[0].paste(im.crop(q), q[:2]) for q in new]  # only what was asked again. With all of the new picture a question that fades in would be a little brighter each time, and never something new
+        return [dict(n) for n in s[1]]
     except (LookupError, TypeError, OSError, Fail): SLOW.pop(w['hwnd'], None); return None
-def slow_to_tell(w, took): took > .25 and short(w) not in BROWSERS and SLUGS.update((w['hwnd'], (w['app_name'], w.get('cls')))); len(SLUGS) > 300 and SLUGS.clear()
+def slow_to_tell(w, took):
+    k = w['hwnd'], (w['app_name'], w.get('cls'))
+    if took > .25 and short(w) not in BROWSERS: SLUGS.update(k)
+    elif WIN and took < .12: SLUGS.difference_update(k)  # it only took its time while it was starting
+    len(SLUGS) > 300 and SLUGS.clear()
 def sluggish(w): return w['hwnd'] in SLUGS or (w['app_name'], w.get('cls')) in SLUGS  # what it says is kept as long as it looks the same. Its next window will take its time as well
 def coming(w, end=1e99): return MAC and sluggish(w) and time.time() < min(end, H.LAST[0] + 2.4)  # on a Mac a page that has just been called for is drawn before it tells what is in it. So long a name is not taken from the picture: there it is only the label of the switch that is meant
 def flat(n, out, inside=''):  # inside: the name of the box around it, for a field that has no name of its own
@@ -686,8 +768,8 @@ def tree(w, page=None, view='useful'):
         try:
             if page: return labelled([n] if (n := E.focused()) else [], page)
             if (was := as_before(w)) is not None: return was
-            pic = look(w) if sluggish(w) and not w.get('minimized') else None; got = E.tree(w['hwnd']) if view == 'useful' else E.tree(w['hwnd'], view=view); cut_ = getattr(got, 'cut', ''); (PARTLY.add if cut_ else PARTLY.discard)(w['id']); r = labelled(got, page); slow_to_tell(w, time.time() - t0); seen_controls(w, r)
-            if pic and not cut_ and len(r) < 1500 and (view == 'useful' or not any(n['role'] == 'document' for n in r)) and not seen_change(pic, look(w)): s = SLOW.pop(w['hwnd'], None); SLOW[w['hwnd']] = [pic, [dict(n) for n in r], time.time(), (w['bounds']['x'], w['bounds']['y']), s[4] if s and not seen_change(s[0], pic) else t0]; len(SLOW) > 8 and SLOW.pop(next(iter(SLOW)))
+            pic = look(w) if sluggish(w) and not w.get('minimized') else None; t1 = time.time(); got = E.tree(w['hwnd']) if view == 'useful' else E.tree(w['hwnd'], view=view); slow_to_tell(w, time.time() - t1); cut_ = getattr(got, 'cut', ''); (PARTLY.add if cut_ else PARTLY.discard)(w['id']); r = labelled(got, page); seen_controls(w, r)
+            if pic and sluggish(w) and not cut_ and len(r) < 1500 and (view == 'useful' or not any(n['role'] == 'document' for n in r)) and not seen_change(pic, look(w)): s = SLOW.pop(w['hwnd'], None); SLOW[w['hwnd']] = [pic, [dict(n) for n in r], time.time(), (w['bounds']['x'], w['bounds']['y']), s[4] if s and not seen_change(s[0], pic) else t0]; len(SLOW) > 8 and SLOW.pop(next(iter(SLOW)))
             return r
         except Fail as e:
             if e.code == 'TIMEOUT' and not page and time.time() - t0 > 3: len(MUTE) > 40 and MUTE.clear(); k = w['hwnd'], w['title']; at, n = MUTE.get(k, (0, 0)); MUTE[k] = time.time(), n + 1 if time.time() - at < 90 else 1
@@ -4139,6 +4221,9 @@ def step(t, secs=3, redo=None):  # one step, with popups out of the way; returns
         try: shut_ = [v for v in matching(a[0], EVERY) if v.get('hwnd') and not H.U.IsWindowEnabled(v['hwnd'])]
         except Fail: shut_ = []
         if shut_ and any(v['pid'] == browser_pid() for v in shut_) and stayed(): windows()
+    if WIN and NAT and a and c != 'close':  # that finds it for itself
+        try: matching(a[0], EVERY)
+        except Fail as e: e.code == 'NOT_THERE' and from_tab(a[0])
     had = {v['id'] for v in EVERY}
     if NAT and a: brought('', list(EVERY)); q_ = clean(a[0]).removesuffix('.exe'); STEPPED[:] = [next((BROUGHT[v['id']] for v in EVERY if v['id'] in BROUGHT and (short(v) == q_ or q_ in clean(v['title']))), q_), had, time.time()]  # a step in such a window goes on with the program that has called for it
     target = a[2] if c == 'type' and len(a) > 2 else a[1] if c not in ('type', 'key', 'place') and len(a) > 1 and not re.fullmatch(r'#\d+|\+?\d+,\d+', a[1]) else None
@@ -4516,6 +4601,9 @@ def painted_not(v):  # the same button where a program draws its question itself
 def keeps_not(v, asks=True):  # the button that throws away what was not saved. ASKS: this window has come up to ask. In that of the program itself it only counts beside one that says Cancel: VS Code has a Discard Changes that puts the file itself back
     t = [n for n in tree(v) if n['role'] == 'button' and n.get('name')]; mid = lambda n: (n['bounds']['x'] + n['bounds']['width'] / 2, n['bounds']['y'] + n['bounds']['height'] / 2); u = unit(v)
     return next((n for n in t if n.get('ref_id') and (clean(n['name']) in KEEP_NOT or n.get('aid') == 'DontSaveButton') and (asks or any(clean(m['name']) in BACK_ and abs(mid(m)[0] - mid(n)[0]) < 420 * u and abs(mid(m)[1] - mid(n)[1]) < 160 * u for m in t))), None)
+def shuts_all(v):  # the terminal of Windows asks whether all of its tabs are to be closed: that is what was asked for. The button that says so stands left of the one that goes back, in one row. Beside its tabs there is another pair with these names
+    t = [n for n in tree(v) if n['role'] == 'button' and n.get('ref_id') and n.get('bounds')] if short(v) == 'windowsterminal' else []; b = [n['bounds'] for n in t if n.get('aid') == 'CloseButton']
+    return next((n for n in t if n.get('aid') == 'PrimaryButton' and (o := n['bounds'])['width'] > 60 and any(c['y'] == o['y'] and o['x'] < c['x'] < o['x'] + 2 * o['width'] for c in b)), None)
 def closed_from_bar(w):  # one that runs with more rights takes no word from here. The taskbar closes it for a person, and for us: its button, the right one, and the last entry
     bar = of_windows('taskbar'); q = clean(w['title']); b = [c for c in E.tree(bar['hwnd']) if c['role'] == 'button' and (m := re.match(r'(.{2,}?) - 1 \w', c.get('name') or '')) and (clean(m[1]) in q or q in clean(m[1]))]
     if len(b) != 1: raise Fail(f'"{w["title"][:60]}" runs as administrator: the person closes it', 'PERM_DENIED')
@@ -4531,8 +4619,12 @@ def lets_go(v):  # the button that goes on with closing, whatever has not been d
     t = tree(v); b = {clean(n['name']): n for n in t if n['role'] == 'button' and n.get('ref_id') and n.get('name')}; says = clean(f'{v["title"]} ' + ' '.join(str(n.get('name') or '') for n in t if n['role'] in ('statictext', 'textarea', 'dialog')))
     return next((b[x] for x in ('quit anyway', 'close anyway', 'exit anyway', 'quit', 'exit', 'leave', *(('yes', 'ok') if re.search(r'\b(quit|exit|leave|close|abandon|discard|lose|lost)\b', says) and not re.search(r'\bsav(e|ing)\b', says) else ())) if x in b), None) if len(b) > 1 else None
 def closed(app, discard=False):  # a window that came up during the work. What is not saved in it is only thrown away when that was said
-    by_own('pc close', 'Use the keys of the program, for example cmd+w on a Mac')
-    w = matching(app, windows())[0]; q = None  # one that has no window any more is not waited for
+    by_own('pc close', 'Use the keys of the program, for example cmd+w on a Mac'); q = n = None
+    try: w = matching(app, windows())[0]  # one that has no window any more is not waited for
+    except Fail as e:
+        if e.code != 'NOT_THERE' or not (n := tab_named(app)): raise
+        w, n = n
+    if r := shut_tabs(w, n, app, discard): return r
     if discard and w.get('cls') == '#32770' and not WIN and short(w) == clean(app) and H.U.IsWindowEnabled(main_of(w)['hwnd']): w = main_of(w)  # the program, and not the word of welcome that lies in front of it
     if (own := next((v for v in windows() if v['id'] in owners(w)), None)) and blocks(w) and keeps_not(w):  # a question about saving is open. The one from the last time, or has the person just closed something of their own?
         k = clean(app).removesuffix('.exe'); was = USED.get(k, (None,))[0]
@@ -4551,7 +4643,9 @@ def closed(app, discard=False):  # a window that came up during the work. What i
         if time.time() < asked and not any(v['id'] not in had and v['pid'] == w['pid'] for v in windows()) or pace.left(w['pid'], {v['id'] for v in EVERY}): continue  # a question that has come up is answered at once
         v = next((v for v in windows() if v['pid'] == w['pid'] and v['hwnd'] != h and (H.U.GetWindow(v['hwnd'], 4) or v.get('cls') == '#32770') and its(v)), None) or next((v for v in windows() if v['hwnd'] == h), None)
         if not v: break
-        try: n = pace.read(lambda: discard and v['hwnd'] != h and lets_go(v) or keeps_not(v, v['hwnd'] != h), {v['id'] for v in EVERY})
+        try:
+            if v['hwnd'] == h and (n := shuts_all(v)): E.act(n['ref_id'], 'press'); end = time.time() + 4; nap(.1, True); continue
+            n = pace.read(lambda: discard and v['hwnd'] != h and lets_go(v) or keeps_not(v, v['hwnd'] != h), {v['id'] for v in EVERY})
         except Fail: continue  # it is just closing
         if not n and drawn_ and v['hwnd'] == h and time.time() - begun > .5:
             drawn_ = False; end = max(end, time.time() + 3)
@@ -4978,7 +5072,7 @@ def take(c, a, secs):
     if c == 'scroll': return scrolled(a[0], *a[1:]), 'point'
     if c == 'place': return placed(a[0], *a[1:2]), 'point'
     if c == 'close': return closed(a[0], a[1:] == ['discard']), 'window'
-    if c == 'save': return saved(*a[:3]), 'cell'  # like a name in a document: what others could repeat ends here
+    if c == 'save': return saved(*to_write(a)[:3]), 'cell'  # like a name in a document: what others could repeat ends here
     if c == 'type': return typing(a[0], *(a[2:0:-1] if len(a) > 2 and isinstance(a[2], Block) else a[1:3]), secs=secs), 'text'  # a text of several lines is never the name of a field, whatever stands first
     if c == 'key':
         w = same(a[0])
@@ -5610,8 +5704,17 @@ def start_apps(fresh=False):  # what the Start menu can start. Kept for a day; a
         d = json.loads(r or '[]'); d = [{'name': x['Name'], 'id': x['AppID']} for x in (d if isinstance(d, list) else [d])]
     if d: store(MENU, {'at': time.time(), 'list': d})
     return d
-def in_words(a):  # ['libreoffice', 'writer', 'a letter'] -> ['libreoffice writer', 'a letter']: the name of a program may have several words, and not everybody puts them in quotes
-    names = {clean(x['name']) for x in start_apps()} if NAT and len(a) > 1 else (); k = next((k for k in range(min(5, len(a)), 1, -1) if clean(' '.join(a[:k])) in names), 1)
+A_PATH = re.compile(r'(?:[a-z]:|~|\.{1,2})?[\\/]', re.I)
+def a_path(a):  # ['C:\\my', 'files\\a', 'b.txt'] -> ['C:\\my files\\a b.txt'], where that is there and its first piece alone is not
+    a = [*a]; there = lambda x: os.path.exists(os.path.expanduser(' '.join(map(str, x))))
+    for i in range(len(a)):
+        if i < len(a) - 1 and A_PATH.match(str(a[i])) and not there(a[i:i + 1]) and (j := next((j for j in range(len(a), i + 1, -1) if there(a[i:j])), 0)): a[i:j] = [' '.join(map(str, a[i:j]))]
+    return a
+def to_write(a):  # APP C:\my files\a b.txt [over]: the same for one that is only to be written
+    o = a[-1:] if a[-1:] == ['over'] else []; p = ' '.join(map(str, a[1:len(a) - len(o)]))
+    return [a[0], p, *o] if len(a) > 2 + len(o) and A_PATH.match(p) and (f := pathlib.Path(p).expanduser()).parent.is_dir() and re.fullmatch(r'\.\w+', f.suffix) else a
+def in_words(a):  # ['libreoffice', 'writer', 'a letter'] -> ['libreoffice writer', 'a letter']: the name of a program may have several words, and not everybody puts them in quotes. Nor a path with blanks in it
+    a = a_path(a); names = {clean(x['name']) for x in start_apps()} if NAT and len(a) > 1 else (); k = next((k for k in range(min(5, len(a)), 1, -1) if clean(' '.join(a[:k])) in names), 1)
     return [' '.join(a[:k]), *a[k:]]
 def on_disk(name):  # a program by its file name: the ones Windows knows by name, and those on the PATH
     import shutil
@@ -5667,6 +5770,17 @@ class Handed(str): id = ''  # an app that came as a package, which is given a fi
 class Shown(str): pass  # a file that is opened by itself, although a program was named: it is the right one anyway
 def opens_with(f):  # what the program is called that Windows opens such a file with
     import ctypes; b, n = ctypes.create_unicode_buffer(300), ctypes.c_ulong(300); ctypes.windll.shlwapi.AssocQueryStringW(0, 4, pathlib.Path(f).suffix, None, b, ctypes.byref(n)); return b.value
+def nobody_for(f): return WIN and NAT and H.opener(str(f)).lower().endswith('\\openwith.exe')  # Windows has no program for this kind of file
+def of_kind(f): k = pathlib.Path(f).suffix; return f'{k} files' if k else 'files without an ending'
+def could(f):  # the programs here that have named themselves for this kind of file. Some do so for every file there is
+    k = pathlib.Path(f).suffix; every = H.able('.no-such-kind'); menu = {clean(m['name']) for m in start_apps()}; return [n for n in H.able(k or '.') if n not in every and clean(n) in menu][:4]
+def is_text(f):  # does a file hold nothing but text, so that every editor shows it?
+    with open(f, 'rb') as x: b = x.read(65536)
+    return b[:2] in (b'\xff\xfe', b'\xfe\xff') or not re.search(rb'[\x00-\x08\x0e-\x1a\x1c-\x1f]', b)
+def settled(f):  # which program is to open it? Windows would ask that in a window that lies over everything until somebody answers. A person takes the editor for a text; anything else needs a program that has been named
+    c = could(f); them = ' or '.join(c)
+    if not is_text(f): raise Fail(f'Windows has no program for {of_kind(f)}' + (f'. {them} can open them' if c else ', and none of those here says that it can open them') + f'. Name the program: pc open "{c[0] if c else "PROGRAM"}" "{f}"', 'NOT_THERE')
+    print(f'(Windows has no program for {of_kind(f)}. This one is plain text: here it is in Notepad' + (f'. {them} could open it as well: pc open "{c[0]}" "{f}"' if c else '') + ')'); return ['notepad', str(f)]
 def target(name, args=()):  # Windows: (what to start, how to tell its window)
     p = pathlib.Path(name).expanduser(); q = clean(name).removesuffix('.exe'); exe = lambda n: lambda w: n.lower() in (short(w), also_called(w))
     if re.match(r'ms-settings:', name): return name, exe('systemsettings')
@@ -5678,14 +5792,14 @@ def target(name, args=()):  # Windows: (what to start, how to tell its window)
     for fresh in (False, True):
         menu = start_apps(fresh); hit = next((m for m in menu if clean(m['name']) == q), None) or next((m for m in menu if short_(m)), None); disk = None if hit else on_disk(q)  # Linux: the entry of the menu knows how it is meant to be started (synaptic asks for its rights there)
         if disk and not args: disk = leads_to(disk) or disk
-        if disk: real_ = os.path.basename(os.path.realpath(disk)); return disk, (lambda w: {pathlib.Path(disk).stem.lower(), pathlib.Path(real_).stem.lower(), real_.lower()} & {short(w), also_called(w)})
+        if disk: real_ = os.path.basename(os.path.realpath(disk)); return disk, (lambda w: {pathlib.Path(disk).stem.lower(), pathlib.Path(real_).stem.lower(), real_.lower(), KNOWN.get(q)} & {short(w), also_called(w)})
         if not hit and not WIN and (m := H.meant(q)): hit = {'name': m[0], 'id': m[1]}; print(f'({m[0]} is the {q} here)')
         if hit := hit or pick(menu, name): break
     if not hit: import difflib; raise Fail(f'no program called "{name}" here. Names that come near: ' + (', '.join(difflib.get_close_matches(name, [m['name'] for m in menu], 6, .4)) or 'none'))
     i = hit['id']; go = 'shell:AppsFolder\\' + i; file, own = H.aimed(i) if not WIN or '!' not in i else ('', ''); e = re.search(r'([^\\/]+)\.exe$', i, re.I) or re.search(r'\.(\w+)\.EXE\.\d+$', i)
     if WIN and args and file.lower().endswith('.exe') and os.path.isfile(file): go = Aimed(file); go.own = H.parts('x ' + own)[1:]  # an entry of the menu takes no words along: they would be dropped without a sound
     elif e and args: real = real_path(go); go = real if os.path.isfile(real) else on_disk(e[1].lower()) or go
-    if WIN and '!' in i and len(args) == 1 and os.path.isfile(args[0]) and clean(hit['name']) not in map(clean, H.able(pathlib.Path(args[0]).suffix)): f_ = pathlib.Path(args[0]).resolve(); print(f'({hit["name"]} takes no {f_.suffix} files: Windows shows them in {opens_with(f_)})'); return Shown(f_), lambda w: re.search(r'(?<!\w)' + re.escape(clean(f_.stem)) + r'(?!\w)', clean(w['title']))  # Photos in the Start menu is the gallery, and pictures are shown by another app: the one that a person gets who opens the file
+    if WIN and '!' in i and len(args) == 1 and os.path.isfile(args[0]) and clean(hit['name']) not in map(clean, H.able(pathlib.Path(args[0]).suffix)) and not nobody_for(args[0]): f_ = pathlib.Path(args[0]).resolve(); print(f'({hit["name"]} takes no {f_.suffix} files: Windows shows them in {opens_with(f_)})'); return Shown(f_), lambda w: re.search(r'(?<!\w)' + re.escape(clean(f_.stem)) + r'(?!\w)', clean(w['title']))  # Photos in the Start menu is the gallery, and pictures are shown by another app: the one that a person gets who opens the file
     if WIN and '!' in i and args and args[-1] != 'admin': go = Handed(go); go.id = i; return go, lambda w: H.who(w['pid'])[1].split('!')[0].lower() == i.split('!')[0].lower()  # what shows the file may be another app of the same package
     if WIN and '!' in i: return go, lambda w: H.who(w['pid'])[1].lower() == i.lower()
     if e: return go, exe(e[1])
@@ -5708,7 +5822,7 @@ def opened_(a):
         UNTOUCHED.pop(i)
         if len(a) > 1 and OPENED.get(n, v)['title'] != v['title']: continue  # it is called something else by now: somebody has worked in it
         if len(a) < 2: OPENED[a[0]] = v; H.front(v['hwnd']); return f'open: {short(v)} ({v["title"][:50]})'
-        H.U.PostMessageW(v['hwnd'], 16, 0, 0); H.settle(.05, .6)  # one with a file is wanted: the empty one goes
+        if not tabs_in(v): H.U.PostMessageW(v['hwnd'], 16, 0, 0); H.settle(.05, .6)  # one with a file is wanted: the empty one goes
     bare_ = re.fullmatch(r'([\w-]+\.)+[a-z]{2,}(/\S*)?', a[0], re.I) and not NO_SITE.search(a[0].lower().split('/')[0]) and not os.path.exists(a[0]) and not is_program(a[0].lower()) and not any(clean(m['name']) == clean(a[0]) for m in start_apps())  # example.com
     if len(a) < 2 and (bare_ or re.match(r'https?://[^/]', a[0], re.I)):
         if here_ := own_page(a[0]): return here_
@@ -5852,7 +5966,10 @@ def is_of(w, f):  # does this window belong to the program F (its file, or the i
     if '!' in f: return H.who(w['pid'])[1].lower() == f.lower()
     return n in (short(w), also_called(w)) or bool(own(f)) and not re.fullmatch(r'(/usr(/local)?)?/(s?bin|games)|[a-z]:\\windows(\\sys\w+)?', own(f)) and own(f) == own(H.file_of(w['pid']))
 def started_(a, before):  # the window is told by its program, never by just being new: something else may come up at the same moment
-    go, meant_ = target(a[0], a[1:]); t0 = time.time(); file_ = next((pathlib.PurePath(x) for x in map(str, a) if re.search(r'\w\.\w+$', x) and os.path.isfile(os.path.expanduser(x)) and not re.search(r'\.(exe|app)$', x, re.I)), None); fits = lambda w: meant_(w) and not (file_ and w['id'] in before and namesake(w['title'], file_)); EXPECTED[L.me()] = fits, before; guessed = set(); shown_ = next((clean(pathlib.PureWindowsPath(str(x)).stem) for x in a[1:] if re.search(r'\.\w{2,5}$', str(x)) and not str(x).startswith(('/', '-')) and '://' not in str(x)), None)  # the file it is to show: first there is a window that only says that it is opening
+    go, meant_ = target(a[0], a[1:])
+    if WIN and os.path.isfile(go) and not is_file_of_program(pathlib.Path(go)) and nobody_for(go): a = settled(go); go, meant_ = target(a[0], a[1:])
+    was_ = {v['id']: [of_tab(n) for n in tabs_in(v)] for v in EVERY if v['id'] in before and short(v) == 'notepad'} if WIN and NAT and (len(a) > 1 or os.path.isfile(go) or clean(a[0]).startswith('notepad')) else {}  # it is read only there where it may matter
+    t0 = time.time(); file_ = next((pathlib.PurePath(x) for x in map(str, a) if re.search(r'\w\.\w+$', x) and os.path.isfile(os.path.expanduser(x)) and not re.search(r'\.(exe|app)$', x, re.I)), None); fits = lambda w: meant_(w) and not (file_ and w['id'] in before and namesake(w['title'], file_)); EXPECTED[L.me()] = fits, before; guessed = set(); shown_ = next((clean(pathlib.PureWindowsPath(str(x)).stem) for x in a[1:] if re.search(r'\.\w{2,5}$', str(x)) and not str(x).startswith(('/', '-')) and '://' not in str(x)), None)  # the file it is to show: first there is a window that only says that it is opening
     def theirs(w): return foreign(w) if w['id'] in CLAIMED or not fits(w) else False  # another part of the job, or another agent, has started something too
     up = len(a) > 1 and 'admin' in (a[1], a[-1]); a = [a[0], *(a[2:] if a[1] == 'admin' else a[1:-1])] if up else a; plain_ = False  # open NAME admin, open NAME FILE admin
     if up and not RAISED and WIN: return by_admin(['open', *a, 'admin'])
@@ -5927,7 +6044,10 @@ def started_(a, before):  # the window is told by its program, never by just bei
             return 'started, but no window of it came up within 20 s: pc see'
         nap(.018, True, .012)
     FREE[0] = 0
-    if short(w) == 'openwith': raise Fail('Windows asks which program should open this kind of file. Choose with pc see openwith, or open the program first and the file from there')
+    if short(w) == 'openwith':  # left there, this question would lie over everything that comes after it
+        H.U.PostMessageW(w['hwnd'], 16, 0, 0); end = time.time() + 1.5
+        while H.U.IsWindow(w['hwnd']) and H.U.IsWindowVisible(w['hwnd']) and time.time() < end: nap(.03, True)
+        c = could(go); raise Fail(f'Windows asked which program is to open {of_kind(go)}, and that question was closed again. Name the program: pc open "{c[0] if c else "PROGRAM"}" "{go}"', 'NOT_THERE')
     w = next((v for v in windows() if v['id'] == w['id']), w); named(w)  # its title may be another one by now
     if box_ and w['id'] not in before: BOXES[w['pid']] = box_; f_ = TMP / 'boxes.json'; store(f_, {**{p: b for p, b in load(f_, {}).items() if H.alive(int(p))}, str(w['pid']): box_})
     is_ours(w['pid'], t0, w['id'] if w['id'] not in before else ''); [RUNS.pop(k) for k, q in list(RUNS.items()) if not H.alive(q.pid)]; RUNS[a[0]] = H.Held(w['pid']); OPENED[a[0]] = w
@@ -5940,7 +6060,9 @@ def started_(a, before):  # the window is told by its program, never by just bei
         if H.free_rights(): H.end(w['pid']); return started_([a[0], 'admin', *a[1:]], before)
         print(f'(it says that it lacks the rights of an administrator: pc open {shlex.quote(str(a[0]))} admin starts it with them, once the person has typed the password)')
     if w['id'] not in before and (n := gone_past(w))['id'] != w['id']: w = OPENED[a[0]] = n; CLAIMED[w['id']] = L.me(); USED[clean(a[0]).removesuffix('.exe')] = USED[short(w)] = w['id'], {v['id'] for v in EVERY}, time.time(), ()
-    return f"{'open' if w['id'] not in before else 'already open'}: {short(w)} ({w['title'][:60]})" + (', with ordinary rights, so that it can be used from here' if plain_ and w['id'] not in before else '')
+    if WIN and NAT and short(w) == 'notepad': w, page_ = a_page(w, was_, any(os.path.isfile(os.path.expanduser(str(x))) for x in (a[1:] or [go]))); OPENED[a[0]] = w
+    else: page_ = ''
+    return f"{'open' if w['id'] not in before else 'already open'}: {short(w)} ({w['title'][:60]}){page_}" + (', with ordinary rights, so that it can be used from here' if plain_ and w['id'] not in before else '')
 
 # ---- a program that has frozen or fallen over: wait, close it with alt+f4, end its process, start it again
 NEVER = {'csrss', 'winlogon', 'wininit', 'services', 'lsass', 'smss', 'dwm', 'svchost', 'system', 'registry', 'logonui', 'fontdrvhost', 'systemd', 'init', 'launchd', 'loginwindow', 'windowserver', 'xorg', 'xwayland', 'gnome-shell', 'gnome-session-binary', 'kwin_x11', 'kwin_wayland', 'plasmashell', 'xfwm4', 'xfce4-session', 'cinnamon', 'marco', 'mutter', 'dbus-daemon'}  # the system itself
@@ -7300,7 +7422,7 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
     heard = lambda: sys.stdin.read() if text is None else text
     if not a or a[0] in ('-h', '--help', 'help'): return helped(a[1]) if len(a) > 1 else print(__doc__)
     if a[1:] in (['-h'], ['--help']): return helped(a[0])
-    c, a = a[0], a[1:]; c, a = ('see', []) if c in ('windows', 'list', 'ls') and not a else (c, a)
+    c, a = a[0], a[1:]; c, a = ('see', []) if c in ('windows', 'list', 'ls') and not a else (c, to_write(a) if c == 'save' else a)
     if NAT and c not in OF_ITSELF and H.yours(): wanted()  # as long as the person has the computer nobody looks over their shoulder either
     if c == 'see' and not a:
         for w in windows(): print(f"{w['app_name']}: {w['title']}{'  (in front)' if w.get('is_focused') else '  (put away)' if w.get('minimized') else ''}" + ('  (runs as administrator: can only be looked at)' if NAT and not RAISED and H.above(w['hwnd']) else ''))
