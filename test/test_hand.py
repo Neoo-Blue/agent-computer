@@ -69,6 +69,13 @@ p, _ = went(desk.at, (1300, 420), lambda: H.click('window', 1300, 420)); check('
 p, _ = went(desk.at, (300, 420), lambda: H.click('window', 300, 420)); check('and the next one goes its way again', bowed(p, (1300, 420), (300, 420), 10), p)
 H.click('window', 1400, 300); p, _ = went(desk.at, (300, 420), lambda: H.click('window', 300, 420)); check('also from where something was pointed at some time ago', bowed(p, (1400, 300), (300, 420), 10), p)
 H.glide(1400, 300); H.click('window', 1400, 300); p, _ = went(desk.at, (1300, 420), lambda: H.click('window', 1300, 420)); check('but not when it was only clicked where it was pointed at', set(p) == {(1300, 420)}, p)
+if WIN:  # the last look before the button goes down
+    U.IsWindowVisible = lambda h: h != 'menu' or bool(desk.menu); r = []
+    for menu, on in (((1200, 380, 1500, 700), 'menu'), (None, 'menu'), (None, None)):
+        desk.menu = menu; desk.clear(1250, 500)
+        try: H.click('window', 1300, 420, on=on); r.append(order())
+        except Exception as e: r.append((getattr(e, 'code', repr(e)), getattr(e, 'sent', None), order()))
+    desk.menu = None; check('an entry of a menu is pressed only while that menu is there: what lies below it would get the click', r == [['down', 'up'], ('STALE_REF', False, []), ['down', 'up']], r)
 p, _ = went((200, 900), (1400, 300), lambda: H.carry('window', (500, 500), 'window', (1100, 520))); n = next(i for i, q in enumerate(desk.did) if q[1] == 'down'); a = [q[2:] for q in desk.did[:n] if q[1] == 'to']; b = [q[2:] for q in desk.did[n:] if q[1] == 'to']
 check('to what is carried away it goes in a bow', bowed(a, (200, 900), (500, 500), 8) and a[-1] == (500, 500), a); off = max(beside(q, (506, 506), (1100, 520)) for q in b); check('and carries it in a bow of a few points: whoever leaves the row with it takes it out of there', 2 <= off <= 9 and b[-1] == (1100, 520) and order() == ['down', 'up'], (off, b[-3:]))
 if WIN:  # Windows says when it truly has something in its hand, and the place says whether it takes it: the button waits for both

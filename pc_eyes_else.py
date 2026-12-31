@@ -38,6 +38,7 @@ def _hint(s): return s.kind == 'hint' or s.kind == 'menu' and hasattr(S, 'mute')
 def popups(pid): return [s.h for s in S.stack() if s.kind == 'menu' and s.pid == pid and not _hint(s)]  # open menus and drop-down lists of a process, the topmost first
 def open_menus(pid): return popups(pid)  # on Windows popups() tells floating tools as well
 def hints(pid): return [s.h for s in S.stack() if s.pid == pid and _hint(s)]  # the little explanations that come up under the pointer
+def a_hint(h): return False  # popups() leaves them out
 def _belongs(k, h):  # was the window K called up by the window H?
     for _ in range(5):
         if not k or k == h: return bool(k)

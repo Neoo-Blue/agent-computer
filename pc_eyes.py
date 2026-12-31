@@ -141,6 +141,16 @@ def in_menu(h, home):  # what is in the menu H. One of Windows Forms tells nothi
     return max(held.values(), key=len, default=[])
 def open_menus(pid): return [h for h in popups(pid) if _class(h) in POPUP or _of_forms(h)]  # without the tools that some programs let float beside their window all the time
 def hints(pid): return [h for h in _handles() if _pid(h) == pid and _shown(h) and (_style(h) & CLICK_THROUGH or _class(h) in NO_POPUP)]  # the little explanations that come up under the pointer, and shadows
+HINTS = {}  # window of WinUI: where it was when it was asked last, and whether it only explains something
+def a_hint(h):  # WinUI shows its explanations in the same kind of window as its menus, and often in the very same one, one after the other: only what stands in it tells them apart
+    if _class(h) not in (BRIDGE, 'Xaml_WindowedPopupClass'): return False
+    b = tuple(box(h).values())
+    if HINTS.get(h, ('',))[0] != b:
+        try: its = {n['role'] for n in tree(h, secs=.3)} - {'group', 'window'}
+        except Eyes: return False
+        if not its: return False  # it has come up this very moment and is still empty
+        len(HINTS) > 200 and HINTS.clear(); HINTS[h] = b, 'tooltip' in its
+    return HINTS[h][1]
 
 
 # ---- UI Automation. Places in the tables of functions, numbers and structures are those of the type library inside UIAutomationCore.dll;

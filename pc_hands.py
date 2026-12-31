@@ -318,9 +318,10 @@ def pressed_at(x, y): PRESSED_AT[:] = time.monotonic(), x, y
 def apart(x, y):  # two presses on the same spot in quick succession are a double click, and a pull that begins with the second one is none. A person takes longer in between
     t, a, b = PRESSED_AT; left = t + U.GetDoubleClickTime() / 1000 + .03 - time.monotonic()
     if left > 0 and abs(a - x) < 8 and abs(b - y) < 8: time.sleep(left)
-def click(h, x, y, which='left', count=1, hold=(), calm=False):  # CALM: on something that is only drawn there (a slide show, a game, a map). It looks where the pointer is only now and then, and takes a click that comes and goes in one moment for nothing
+def click(h, x, y, which='left', count=1, hold=(), calm=False, on=None):  # ON: the open menu in which that place lies. CALM: on something that is only drawn there (a slide show, a game, a map). It looks where the pointer is only now and then, and takes a click that comes and goes in one moment for nothing
     h = front(h); go(h, x, y); here(h, x, y)
     if not is_front(h) and not family(root(U.GetForegroundWindow()), h): raise Fail('nothing was pressed: another window came to the front', 'NOT_IN_FRONT')
+    if on and (not U.IsWindowVisible(on) or under(x, y) != on): raise Fail('nothing was pressed: the menu in which it lies was shut in this very moment', 'STALE_REF')  # what lies below it would get the click: "Home" where "Folder" was meant
     k = [HELD[q] for q in hold]
     if calm:
         if not pointer_shows(): wake_pointer(x, y)
@@ -711,7 +712,7 @@ def listen(secs=0):  # SECS: for so long nobody will ask, and it is to stay awak
     if not b or not b.is_alive():
         with HANGS: b = BELL[0] if BELL[0] and BELL[0].is_alive() else Bell(); BELL[0] = b
     b.used = max(b.used, time.time() + secs); return b
-def fronted(p, since): b = BELL[0]; return bool(b and b.up) and any(t > since for q, t in list(b.front.items()) if q != p)  # has a window of another program than P come to the front since then?
+def fronted(p, since): b = BELL[0]; return b and b.up and next((q for q, t in list(b.front.items()) if q != p and t > since), 0)  # has a window of another program than P come to the front since then? Which program that is
 def stirred(p): b = BELL[0]; return not b or not b.up or b.up >= LAST[0] or b.stir.get(p, 0) >= LAST[0]  # has it shown, hidden or handed on something since the last input? True also when nobody could hear it
 def topped(): return BELL[0].topped if BELL[0] and BELL[0].up else 9e9  # when a window of its own has last come, gone or changed its name. Unknown: as if it were now
 def told(p): return BELL[0].told.get(p, 0) if BELL[0] else 0  # when this program has last told that something is new

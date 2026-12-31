@@ -61,8 +61,9 @@ class E:
     def popups(pid): return [w.h for w in PC.windows if w.open and w.pid == pid and w.cls in ('menu', 'tools')]
     def open_menus(pid): return [w.h for w in PC.windows if w.open and w.pid == pid and w.cls == 'menu']  # TOOLS lie there all the time
     def hints(pid): return []
+    def a_hint(h): return getattr(win(h), 'hint', False)
     def box(h): return dict(win(h).b)
-    def inside(ref, secs=1.0, most=80): return []
+    def inside(ref, secs=1.0, most=80): return getattr(by_ref(ref)[1], 'has', [])
     def shelf(ref): return None
     def file_at(ref): return None
     def focused(secs=1.0): c = PC.cursor; w = next((w for w in PC.windows if c in w.c), None); return {**c.node(), 'pid': w.pid, 'hwnd': w.h} if c and w else None
@@ -182,7 +183,7 @@ class H:
     RANG = {}  # when a program has last told that something in it is new. In most checks it never tells: then everything has to work by looking again, as with programs that do not ring
     def listen(secs=0): pass
     FRONTS = []  # (when, the window of which program came to the front by itself)
-    def fronted(p, since): return any(t > since and q != p for t, q in H.FRONTS)
+    def fronted(p, since): return next((q for t, q in H.FRONTS if t > since and q != p), 0)
     def told(p): return H.RANG.get(p, 0)
     def nap(secs, top=False, least=.004): time.sleep(min(secs, .01)); return False
     def still(): return False
@@ -1028,6 +1029,26 @@ if pc.WIN:  # WinUI shows one menu after the other in the same window, and no me
     H.press = alone_; paper(); once_ = [1]; file_.c[0].on = lambda: (opens(sub_), once_ and once_.pop() and tears()); pc.OPEN_[sub_.h] = ['As picture'], True; r = do('click paper File\nclick paper Export'); file_.c[0].on = lambda: opens(sub_); check('of two menus only the further one is left: both are opened again, and what is in them is told once more', (presses(), 'it was opened again' in r, 'As picture' in r[r.find('open in it'):]), (['File', 'Export', 'File', 'Export'], True, True))
     paper(); S_('click', 'File'); S_('click', 'Export'); tears(); S_('key', 'escape'); check('.. escape would not shut that one alone: it finds both of them, and shuts the further one', (presses(), file_.open, sub_.open), (['File', 'Export', 'File', 'Export'], True, False))
     paper(); S_('click', 'File'); S_('click', 'Export'); tears(); other_.open = False; PC.windows.remove(other_); PC.front = paper_; r = S_('click', 'As picture'); check('.. also when the other window has gone again since', (presses(), again_ in r), (['File', 'Export', 'File', 'Export', 'As picture'], True)); H.press = key_
+    # its entry is told all the same, without a place, and what lies behind it hangs there alone
+    ghost_ = Control('menuitem', 'Export', 0); ghost_.b = B(0, 0, 0, 0); shown_, act_ = [], E.act; E.act = lambda ref, what, *a, **k: (what == 'show' and shown_.append(ref), act_(ref, what, *a, **k))[1]; had_ = pc.rested
+    def leaves(): comes_up(); opens(sub_); PC.front = other_; paper_.c.append(ghost_)
+    folds_.on = lambda: (ghost_ in paper_.c and paper_.c.remove(ghost_), opens(file_)); H.press = alone_; paper(); S_('click', 'File'); pc.rested = lambda w: (setattr(pc, 'rested', had_), leaves()); t0 = time.time(); r = S_('click', 'Export'); pc.rested, E.act, H.press = had_, act_, key_; ghost_ in paper_.c and paper_.c.remove(ghost_); folds_.on = lambda: opens(file_); check('the menu went in the very moment before, and its entry is still told: it is not asked to come into sight, and the menu is opened again', (presses(), again_ in r, shown_), (['File', 'File', 'Export'], True, []))
+    # an explanation is no menu, though WinUI shows it in the same kind of window
+    tip_ = Window('paper.exe', '', Control('statictext', 'Hands it to somebody', 300), pid=91, cls='menu', b=B(0, 470, 200, 40)); tip_.hint = True
+    plus_ = Control('button', 'Plus', 440); plus_.on = lambda: opens(tip_); paper_.c.append(plus_); paper(); S_('click', 'Plus'); shuts(tip_); comes_up(); r = S_('click', 'New sheet'); paper_.c.remove(plus_); check('an explanation has come up under the pointer while something was pressed: that has opened no menu, and is not pressed again', (r[:4], presses()), ('STOP', ['Plus']))
+    paper(); S_('click', 'File'); comes_up(); opens(tip_); PC.front = other_; r = S_('click', 'New sheet'); check('.. and one that is there still does not mean that the menu hangs there still', (presses(), again_ in r), (['File', 'File', 'New sheet'], True))
+    PC.did.clear(); pc.all_shut(pc.window('paper')); check('.. nor is escape pressed for it, which would shut a dialog', (tip_.open, PC.did), (True, [])); shuts(tip_)
+    # older programs do not say of an entry that it unfolds more: what lies in it does
+    exp_ = file_.c[0]; exp_.role = 'menuitem'; exp_.has = [{'role': 'menuitem', 'name': 'As picture'}]; once_ = [1]; exp_.on = lambda: comes_up() if once_ and once_.pop() else opens(sub_); paper(); S_('click', 'File'); r = S_('click', 'Export'); r2 = S_('click', 'As picture'); check('an entry that unfolds more and does not say so: a window came up while it was pressed, and both menus are opened again', (presses(), 'in the same moment' in r, again_ in r2), (['File', 'Export', 'File', 'Export', 'As picture'], False, True)); exp_.role, exp_.on, exp_.has = 'menubutton', lambda: opens(sub_), []
+    # in the very moment in which the button goes down
+    had_ = H.under; H.under = lambda x, y: next((v.h for v in PC.windows if v.open and v.cls == 'menu' and at(v, x, y)), paper_.h); ons_, once_ = [], [1]
+    def gone_(h, x, y, *a, **k):
+        ons_.append(k.get('on'))
+        if k.get('on') and once_ and once_.pop(): comes_up(); raise Fail('nothing was pressed: the menu in which it lies was shut in this very moment', 'STALE_REF')
+        click_(h, x, y, *a, **k)
+    H.click = gone_; paper(); S_('click', 'File'); r = S_('click', 'New sheet'); H.click, H.under = click_, had_; check('the hand is told in which menu the entry lies, and when that has gone before the button is down the menu is opened again', (presses(), again_ in r, ons_), (['File', 'File', 'New sheet'], True, [None, file_.h, None, file_.h]))
+    was_ = file_.c[2].on; file_.c[2].on = lambda: (comes_up(), H.PRESSED_AT.__setitem__(slice(None), [time.monotonic(), 50, 120])); paper(); S_('click', 'File'); r = S_('click', 'New sheet'); file_.c[2].on = lambda: (shuts(), H.PRESSED_AT.__setitem__(slice(None), [time.monotonic(), 50, 120])); paper(); S_('click', 'File'); r2 = S_('click', 'New sheet'); file_.c[2].on = was_; check('a window comes up elsewhere while an entry is pressed: that shuts the menu too, and nobody knows what was first', ('in the same moment "An update" came up there' in r, 'in the same moment' in r2), (True, False))
+    tells_, once_ = pc.told_open, [1]; pc.told_open = lambda w: (once_.pop(), comes_up(), [])[2] if once_ else tells_(w); paper(); r = do('click paper File'); pc.told_open = tells_; check('it is shut while somebody looks what is in it: it is opened again, and then told', (presses(), 'it was opened again' in r, 'New sheet' in r[r.find('open in it'):]), (['File', 'File'], True, True))
     was_ = file_.c[2].on; file_.c[2].on = lambda: threading.Timer(.25, shuts).start(); paper(); S_('click', 'File'); time.sleep(.9); S_('click', 'New sheet'); time.sleep(.4); S_('click', 'Send'); check('a menu that goes only a moment after its entry was pressed was shut by nobody else: it stays shut', presses(), ['File', 'New sheet', 'Send']); file_.c[2].on = was_
 if pc.WIN:  # another window right where the mouse is pressed
     had_ = H.foreign, H.under; H.foreign = lambda h, x, y: other_.open and other_ in PC.windows; H.under = lambda x, y: other_.h; paper(); paper_.c[1].on = lambda: (comes_up(), H.PRESSED_AT.__setitem__(slice(None), [time.monotonic(), 50, 310])); r = S_('click', 'Send'); r2 = S_('click', 'Send'); check('a window that comes up right where something was pressed: that nobody knows who has got it is told, and only of one that was not there before', ('in the same moment "An update" came up there' in r, 'in the same moment' in r2), (True, False))
@@ -2090,6 +2111,8 @@ if pc.WIN:  # a menu of Windows Forms is a bare window of no known kind, tells n
     X._handles = lambda: list(WS); X._pid = lambda h: 7; X._shown = lambda h: True; X._class = lambda h: WS[h][0]; X._style = lambda h: WS[h][2]; X.user32 = types.SimpleNamespace(GetWindowLongW=lambda h, i: WS[h][1], GetWindowTextLengthW=lambda h: len(WS[h][3]), IsHungAppWindow=lambda h: 0); X.box = lambda h: B(74, 92, 173, 48); X.tree = lambda h, **k: rows_ if h == 2 else [row_('menu', 'FileDropDown', None, 92)]
     try: r = X.popups(7), X.open_menus(7), [(c['name'], c['states']) for c in pc.labelled(X.in_menu(1, 2), 'menu')], [c['name'] for c in X.in_menu(6, 2)]
     finally: [setattr(X, n, v) for n, v in had_.items()]
+    had_ = {n: getattr(X, n) for n in ('_class', 'tree', 'box')}; asked_ = []; at_, in_ = [(0, 0, 60, 40)], [['group', 'window']]; X._class = lambda h: X.BRIDGE if h == 1 else '#32768'; X.box = lambda h: dict(zip(('x', 'y', 'width', 'height'), at_[0])); X.tree = lambda h, **k: (asked_.append(h), [{'role': q} for q in in_[0]])[1]; r2 = [X.a_hint(1)]; in_[0] = ['group', 'window', 'tooltip', 'statictext']; r2 += [X.a_hint(1), X.a_hint(1)]; at_[0], in_[0] = (0, 0, 170, 250), ['group', 'window', 'menu', 'menuitem']; r2 += [X.a_hint(1), X.a_hint(1), X.a_hint(6)]; [setattr(X, n, v) for n, v in had_.items()]
+    check('an explanation of WinUI is told from a menu by what is in it, also when both come in the same window, and is asked once', (r2, asked_), ([False, True, True, False, False, False], [1, 1, 1]))
     check('a menu of Windows Forms is known as one, and what is in it is found in the window of its program', r, ([1, 6], [1, 6], [('New sheet', []), ('Export', [])], ['FileDropDown']))
 
 # two agents at one computer: what the one adds to its choice, and has looked for in vain, says nothing about the other
