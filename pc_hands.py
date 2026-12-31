@@ -251,7 +251,7 @@ def front(h, secs=1.2):  # brings the window to the front and proves it
         me, other = K.GetCurrentThreadId(), pid(U.GetForegroundWindow())[1] if U.GetForegroundWindow() else 0
         send(In(0, Either(m=MouseIn())))  # an empty mouse event: whoever made the last input may choose the window in front
         tied = k % 3 == 1 and other and other != me and U.AttachThreadInput(me, other, True)
-        if k % 3 == 2: send(In(1, Either(k=KeyIn(0x12, 0, 0))), In(1, Either(k=KeyIn(0x12, 0, 2))))
+        if k % 3 == 2: send(*(In(1, Either(k=KeyIn(vk, 0, up))) for vk, up in ((0x12, 0), (0xE8, 0), (0xE8, 2), (0x12, 2))))  # Alt opens the way past a program that keeps the front for itself. With a key that means nothing in between: Alt alone opens the menu of the window that has come up in this very moment, and ctrl+h went into the text of Notepad as an h
         U.BringWindowToTop(h); U.SetForegroundWindow(h)
         if tied: U.AttachThreadInput(me, other, False)
         k += 1; soon = time.monotonic() + .08

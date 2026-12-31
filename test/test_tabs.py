@@ -24,8 +24,8 @@ def theirs(f): os.startfile(str(f)); until(lambda: f.name in str(tabs()), 15); t
 for x in ('a.txt', 'second one.txt', 'other/a.txt', 'third.txt', 'x.toml', 'notes', 'theirs.txt'): (T / x).write_text(f'this is {x}', 'utf-8')
 (T / 'data.qqq').write_bytes(bytes(range(256)) * 8)
 
-print('== nothing lies in it yet', flush=True); r = pc('open', 'notepad'); until(wins); time.sleep(1)
-if not tabs() or not tabs()[0]: pc('close', 'notepad', 'discard'); sys.exit(print('left out: the Notepad of this Windows holds one document in each window'))
+print('== nothing lies in it yet', flush=True); r = pc('open', 'notepad'); until(wins, 60); time.sleep(1)  # the very first time it takes up to half a minute there
+if not tabs()[0]: pc('close', 'notepad', 'discard'); sys.exit(print('left out: the Notepad of this Windows holds one document in each window'))
 check('an empty Notepad is taken as it is', tabs() == [['Untitled <-']] and 'last time' not in r, tabs()); pc('type', 'notepad', 'hello'); r = pc('close', 'notepad'); check('what is not saved is asked about', 'is not saved' in r and len(wins()) == 1, r); check('.. and that question is gone again', not m.keeps_not(wins()[0]) and tabs() == [['hello <-']], tabs())
 r = pc('close', 'notepad', 'discard'); check('it is thrown away when that is said', r.startswith('ok') and not wins(), (r, tabs())); pc('open', 'notepad'); check('.. and does not come back', tabs() == [['Untitled <-']] and not text(), (tabs(), text())); r = pc('close', 'notepad'); check('an empty one is just closed', r.startswith('ok') and not wins(), r)
 

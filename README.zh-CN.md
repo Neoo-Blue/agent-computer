@@ -247,7 +247,7 @@ STEPS
 | **Windows 11** | 英文版可以用，在一台笔记本和一台台式机上都测过；本页的用时多数来自那台笔记本。中文版和其他语言的还没试过 |
 | **Windows Server 2025、2022** | 由 GitHub 测试，2022 的测试项目较少 |
 | **Windows 10** | 还没试过。用到的系统组件是一样的，遇到问题请告诉我们 |
-| **Windows on ARM** | 还没试过。安装程序会下载 ARM 版的工具 |
+| **Windows on ARM** | 由 GitHub 在 Windows 11（25H2）上测试：基本功考试，以及在系统自带程序里的单项技能。还没有人在日常使用的电脑上试过 |
 | **Mac** | 新支持。GitHub 在 macOS 15 和 26（Apple 芯片）以及 macOS 15（Intel）上安装过。在那里用 macOS 自带的程序做九件完整的事，每台 Mac 做两遍，54 次中 53 次做对。还没有人在日常使用的 Mac 上试过。macOS 需要你授予两项权限，见[安装](#安装) |
 | **Linux** | 新支持：**X11 桌面**，**Wayland 上的 GNOME**，试过 GNOME 42、46 和 50，以及 **Wayland 上的 KDE Plasma 6**，试过 Plasma 6.6。其他 Wayland 桌面还不行。GitHub 在 Ubuntu 22.04、24.04、26.04、Debian 13、Fedora、Arch 和 openSUSE 上装了一个小的 X11 桌面，安装 `pc`，写一段文字并存成文件。学习程序、完整的工作，以及在 20 个程序里保存 52 个文件，都只在测试机上试过（[数据](docs/measured.md#linux-and-mac)），还没有在日常使用的电脑上试过 |
 
