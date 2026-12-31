@@ -110,7 +110,7 @@ def windows():
     for h in all_:
         if not _shown(h) or _style(h) & TOOL and not _own_bar(h) and (h != front or _little(h)): continue  # the window in front counts, whatever it calls itself: Windows asks in such a one which program shall open a file
         cls = _class(h); pid = cls == 'ApplicationFrameWindow' and _hosted(h) or _pid(h)
-        if not pid or cls == BRIDGE and h != front: continue  # closed this very moment. Or only the frame around a menu or an explanation, which popups() tells
+        if not pid or cls == BRIDGE and h != front or _of_forms(h): continue  # closed this very moment. Or only the frame around a menu or an explanation, which popups() tells
         title = create_unicode_buffer(512); user32.GetWindowTextW(h, title, 512); small = bool(user32.IsIconic(h)); r = RECT()
         if small or dwmapi.DwmGetWindowAttribute(h, VISIBLE_FRAME, byref(r), sizeof(r)) or r.right <= r.left: r = _rect(h)
         out.append({'id': f'w-{h}', 'app_name': _program(pid), 'title': title.value, 'pid': pid, 'bounds': _box(r), 'is_focused': h == front,

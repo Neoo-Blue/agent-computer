@@ -54,7 +54,7 @@ def controls():
     check('a box to tick', is_('check', True), r); check('one of two', is_('large', True), r); check('a drop-down list', is_('combo', 'Chile'), r); check('a number field', is_('num', 7), r); check('a slider', is_('track', 40), r); check('a text field', is_('name', 'Anna Bell'), r); check('a field of several lines', is_('long', 'just a remark'), r)
     r = do(f'click "{A}" "Second page"', f'click "{A}" "On the second page"'); check('pages with tabs', is_('tab', 1) and last('second'), r); r = do(f'type "{A}" 2027-03-14 Day'); check('a date', is_('date', '2027-03-14'), r)
     r = do(f'click "{A}" red', f'click "{A}" blue ctrl', f'click "{A}" black ctrl'); check('several entries with ctrl held', is_('list', ['red', 'blue', 'black']), r); r = do(f'click "{A}" green', f'click "{A}" yellow shift'); check('from one to another with shift held', is_('list', ['green', 'blue', 'yellow']), r)
-    if WIN: r = pc('click', A, 'File'); check('what is in the menu of an older program is told as soon as it is open', 'open in it' in r and 'Export' in r, r); pc('key', A, 'escape')  # Windows Forms: such a menu tells nothing itself
+    if WIN: r = pc('click', A, 'File'); q = pc('see'); check('what is in the menu of an older program is told as soon as it is open, and it is no window of its own', 'open in it' in r and 'Export' in r and '""' not in q, (r, q)); pc('key', A, 'escape')  # Windows Forms: such a menu tells nothing itself
     r = do(f'click "{A}" File', f'click "{A}" "New sheet"'); check('a menu', last('new'), r); r = do(f'click "{A}" File', f'click "{A}" Export', f'click "{A}" "As picture"'); check('a menu inside a menu', last('picture'), r); r = do(f'click "{A}" Rome') if 0 else do(f'double "{A}" Europe', f'double "{A}" Italy', f'click "{A}" Rome'); check('a tree that unfolds', is_('node', 'Rome'), r)
 def mouse():
     r = pc('click', A, 'Press me'); check('a click', last('Left1'), r); r = pc('right', A, 'Press me'); check('the right button', last('Right1'), r); pc('key', A, 'escape'); r = pc('click', A, 'Press me', 'middle'); check('the middle button', last('Middle1'), r); r = pc('double', A, 'Press me'); check('a double click', last('Left2'), r)
@@ -164,12 +164,13 @@ def words():
     r = do('open winword', 'wait word "Blank document" 20', 'click word "Blank document"', 'wait winword Document 15', 'type winword "The quick brown fox jumps over the lazy dog. The end of the story."', 'mark winword "brown fox"', 'key winword ctrl+b', 'mark winword "The end" to "story."', 'click winword Italic'); q = pc('py', text='w = GetActiveObject("Word.Application"); d = w.ActiveDocument; t = d.Range().Text; b = [x.Text.strip() for x in d.Words if x.Bold]; i = [x.Text.strip() for x in d.Words if x.Italic]; print(b, i)')
     check('words marked and made bold', "['brown', 'fox']" in q, (r, q)); check('from one word to another, in italics', "'end'" in q and "'story'" in q, (r, q)); r = pc('hover', 'winword', 'Underline', 3); check('its explanation names the shortcut', 'Ctrl+U' in r, r); pc('close', 'winword', 'discard')
 if __name__ == '__main__':
-    own = begin(); t0 = time.time()
+    own = begin(); t0 = time.time(); log = D / 'intruder.log'; it = subprocess.Popen([sys.executable, str(HERE / 'intruder.py'), str(log), '3600', os.environ['PC_DISTURB']]) if WIN and os.environ.get('PC_DISTURB') else None  # another window comes up again and again
     try:
         for n in sys.argv[1:] or (['controls', 'mouse', 'keys', 'drops', 'files', 'crowd', 'errand', 'windows', 'starts', 'lists', 'pages', 'reading', 'system', 'words'] if WIN else ['controls', 'mouse', 'keys', 'drops', 'files', 'crowd', 'windows', 'pages', 'system']):
             print(f'== {n}', flush=True); t = time.time()
             try: globals()[n]()
             except Exception as e: check(f'{n}: {type(e).__name__}: {e}', False)
             print(f'     {time.time() - t:.1f} s', flush=True)
-    finally: own.kill()
+    finally: own.kill(); it and (pathlib.Path(f'{log}.stop').write_text(''), it.wait(20))
+    if it: ev = log.read_text('utf-8').splitlines(); up = [l for l in ev if ' up ' in l]; got = [l for l in ev if ' GOT ' in l and not re.search(r'GOT (alt )?key (16|17|18|232|91|16[0-5]) ', l)]; print(f'another window came up {len(up)} times, {sum("in front" in l for l in up)} times in front, and {len(got)} keys and clicks went into it')
     shutil.rmtree(D, True); print(f'{len(bad)} wrong: ' + '; '.join(bad) if bad else f'all right, {time.time() - t0:.0f} s'); sys.exit(bool(bad))
