@@ -1,5 +1,6 @@
 # Drives real programs on a real desktop through the installed pc command, and checks what truly happened (files, not messages).
 import json, os, pathlib, subprocess, sys, tempfile, time
+if not os.environ.get('CI') and 'anyway' not in sys.argv: sys.exit('This is for a computer that is nobody\'s. It writes into Notepad and the browser on the screen, and deletes what the installed pc has learned about Notepad. With the word "anyway" it does so all the same. On your own computer: test/basics.py')
 sys.stdout.reconfigure(encoding='utf-8'); os.environ['PC_TIME'] = '1'; HOME = pathlib.Path.home(); BIN = HOME / '.pc' / 'bin'; PC = os.environ.get('PC') or str(BIN / ('pc.exe' if sys.platform == 'win32' else 'pc')); T = pathlib.Path(tempfile.mkdtemp()); bad = []; NOTE = 'notepad' if sys.platform == 'win32' else 'text editor'
 def pc(*a, stdin=None, secs=40):
     s = time.time(); r = subprocess.run([PC, *a], input=stdin, capture_output=True, encoding='utf-8', errors='replace', timeout=secs); t = time.time() - s
@@ -60,6 +61,6 @@ def shelf():  # learned on one computer, there on the next. On a shelf for tests
 def website():  # a website is learned the same way, with the same words
     pc('library', 'read'); pc('web', stdin='new_tab("https://example.com")\nwait_for_load()\n'); time.sleep(1); pc('see', 'chrome', 'xample'); pc('see', 'chrome', 'link'); r, _ = pc('do', stdin='click chrome "Learn more"\nwait chrome "Example Domains"\n'); check('a link pressed by its name', r.returncode == 0)
     pc('web', stdin='new_tab("https://example.com")\nwait_for_load()\n'); time.sleep(1); r, _ = pc('save', 'chrome', 'more', 'open the page with more about it', '1'); r, _ = pc('know', 'example.com'); check('kept under the name of the website', 'pc run example.com more' in r.stdout); r, _ = pc('run', 'chrome', 'more'); check('and repeated', r.returncode == 0)
-pc('library', 'read'); pc('check', secs=60); names = sys.argv[1:] or ['notepad', 'blind', 'web', 'website', 'popup', 'shelf']
+pc('library', 'read'); pc('check', secs=60); names = [x for x in sys.argv[1:] if x != 'anyway'] or ['notepad', 'blind', 'web', 'website', 'popup', 'shelf']
 for n in names: part(globals()[n])
 print('\nFAILED: ' + ', '.join(bad) if bad else '\nall passed'); sys.exit(bool(bad))

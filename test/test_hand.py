@@ -2,7 +2,9 @@
 import math, pathlib, sys, time, types; sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent)); import pc_live as V
 WIN = sys.platform == 'win32'; H = __import__('pc_hands' if WIN else 'pc_hands_else')
-if WIN: import pc_show   # as long as Windows is the real one: the label asks it what the keys are called
+if WIN:  # as long as Windows is the real one: the label asks it what the keys are called, and it has the pictures of all pointers
+    import ctypes, pc_show
+    k = ctypes.WinDLL('kernel32').GetModuleHandleW; k.restype = ctypes.c_void_p; ctypes.WinDLL('ole32'); its = k('ole32.dll'); SIGNS = [H.forbids(c) for c in (H.U.LoadCursorW(None, 32648), H.U.LoadCursorW(its, 1), H.U.LoadCursorW(its, 2), H.U.LoadCursorW(its, 3), H.U.LoadCursorW(None, 32512), None)]
 bad = []
 def check(what, ok, more=''): (ok or bad.append(what)); print('ok   ' if ok else 'WRONG', what, '' if ok else str(more)[:400])
 def beside(p, a, b): d = math.hypot(b[0] - a[0], b[1] - a[1]); return abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / d   # how far a point lies from the straight line
@@ -21,7 +23,7 @@ class Desk:
     def clear(s, *at): s.did.clear(); s.at = at or s.at
 desk = Desk(); size = {0: 1920, 1: 1080, 76: 0, 77: 0, 78: 1920, 79: 1080, 23: 0}
 U = types.SimpleNamespace(GetSystemMetrics=size.get, GetCursorInfo=desk.cursor, GetCursorPos=desk.pos, GetClipCursor=desk.clipped, GetDoubleClickTime=lambda: 0, GetForegroundWindow=lambda: 'window', GetWindowLongW=lambda *a: 0)
-if WIN: H.U = U
+if WIN: H.U = U; H.carriers = lambda *a: {1}; H.carrying = lambda its: False; H.refused = lambda: False; H.of_files = lambda *a: False
 H.send = desk.send; H.move = lambda x, y: ('to', x, y); H.button = lambda b, i: ('up' if i else 'down', b); H.key = lambda k, up, l=None: ('key', k, up); H.under = desk.under; H.root = lambda h: h; H.front = lambda h, *a: h; H.is_front = lambda h: True; H.here = lambda h, x, y: None; H.inside = lambda h, x, y: False
 H.settle = lambda *a: 0; H.region = lambda *a: b''; H.lies_open = lambda *a: True; H.taken = lambda *a: True; H.In = lambda kind, e: ('wheel', 0)
 if not WIN:  # there the file of each system is asked, and a button says itself whether it goes down
@@ -67,6 +69,22 @@ H.click('window', 1400, 300); p, _ = went(desk.at, (300, 420), lambda: H.click('
 H.glide(1400, 300); H.click('window', 1400, 300); p, _ = went(desk.at, (1300, 420), lambda: H.click('window', 1300, 420)); check('but not when it was only clicked where it was pointed at', set(p) == {(1300, 420)}, p)
 p, _ = went((200, 900), (1400, 300), lambda: H.carry('window', (500, 500), 'window', (1100, 520))); n = next(i for i, q in enumerate(desk.did) if q[1] == 'down'); a = [q[2:] for q in desk.did[:n] if q[1] == 'to']; b = [q[2:] for q in desk.did[n:] if q[1] == 'to']
 check('to what is carried away it goes in a bow', bowed(a, (200, 900), (500, 500), 8) and a[-1] == (500, 500), a); off = max(beside(q, (506, 506), (1100, 520)) for q in b); check('and carries it in a bow of a few points: whoever leaves the row with it takes it out of there', 2 <= off <= 9 and b[-1] == (1100, 520) and order() == ['down', 'up'], (off, b[-3:]))
+if WIN:  # Windows says when it truly has something in its hand, and the place says whether it takes it: the button waits for both
+    def carried(takes=0., says=0., ends=0., files=False, far=False, sure=lambda: True, hold=()):  # so many seconds after the button went down the program has it in its hand, and so many after that the place says yes. None: never
+        down = lambda k: next((q[0] for q in desk.did if q[1] == k), None); t = lambda k: time.perf_counter() - down(k); up = lambda: down('up') is not None
+        has = lambda: takes is not None and down('down') is not None and t('down') >= takes and not (up() and t('up') >= ends); H.carrying = lambda its: has(); H.refused = lambda: has() and (says is None or t('down') < takes + says); H.of_files = lambda *a: files; desk.clear(500, 500); x = None; a, b = (500, 500), (1100, 520)
+        try: x = H.carry('window', a, 'other' if far else 'window', b, 'left', hold, sure=sure)
+        except H.Fail as e: x = e.code
+        finally: H.carrying = lambda its: False; H.refused = lambda: False; H.of_files = lambda *a: False
+        at = {}; [at.setdefault(' '.join(map(str, q[1:])), round(q[0] - (down('down') or q[0]), 2)) for q in desk.did if q[1] != 'to']; leaves = next((round(q[0] - down('down'), 2) for q in desk.did if q[1] == 'to' and down('down') and q[0] > down('down') and math.dist(q[2:], a) > 20), None); return x, leaves, at
+    x, leaves, at = carried(1., files=True); check('several files that the Explorer needs a second to take: only then the hand leaves with them', x is True and 1 <= leaves < 1.3 and at['up left'] > 1.5, (x, leaves, at)); quick = carried(.1, files=True); check('and where they are taken at once nothing is waited for', quick[0] is True and quick[2]['up left'] < .95, quick)
+    x, leaves, at = carried(None, files=True); check('files that are never taken: it says so, goes back with escape and has not carried anything about', (x, leaves) == ('NOT_TAKEN', None) and 3 <= at['key 27 0'] <= at['up left'] < 3.6, (x, leaves, at))
+    x, leaves, at = carried(1.1, far=True); check('another program that begins late: the button stays down until it has begun', x is True and at['up left'] >= 1.1, (x, at)); x, leaves, at = carried(None, far=True); check('one that never tells, as for a page of a browser that is carried over: not for longer than a second there', x is True and 1.2 < at['up left'] < 1.9, (x, at))
+    x, leaves, at = carried(None); check('and inside of one window not at all', x is True and at['up left'] < .95, (x, at))
+    x, leaves, at = carried(.1, says=1.2); check('the place is slow to say that it takes it: the button waits', x is True and at['up left'] >= 1.3, (x, at)); x, leaves, at = carried(.1, says=None); check('a place that takes nothing is told', x is False and at['up left'] < 2.4, (x, at))
+    x, leaves, at = carried(.1, ends=.4, hold=('ctrl',)); check('ctrl stays down until the program has dealt with it: a copy would become a move', x is True and at[f"key {H.HELD['ctrl']} 1"] - at['up left'] >= .4, (x, at)); x, leaves, at = carried(.1, ends=9, hold=('ctrl',)); check('but not for ever', 1.9 < at[f"key {H.HELD['ctrl']} 1"] - at['up left'] < 2.4, at)
+    check('the sign for a place that takes nothing: that of Windows 11 and that of Windows 10, and neither an arrow nor the signs for moving and copying', SIGNS == [True, True, False, False, False, False], SIGNS)
+    x, leaves, at = carried(.1, files=True, sure=lambda: False); check('a list that has moved just now: nothing is pressed', (x, at) == ('MOVED', {}), (x, at))
 p, _ = went((200, 900), (1400, 300), lambda: H.pull('window', (500, 500), (900, 800))); n = next(i for i, q in enumerate(desk.did) if q[1] == 'down'); a = [q[2:] for q in desk.did[:n] if q[1] == 'to']; b = [q[2:] for q in desk.did[n:] if q[1] == 'to']
 check('to where a line begins it goes in a bow', bowed(a, (200, 900), (500, 500), 8), a); check('the line itself is as straight as it was asked for', max(beside(q, (500, 500), (900, 800)) for q in b) < 1.5, b)
 p, _ = went((400, 400), (1200, 500), lambda: H.follow(1200, 500)); check('what a small program points at is reached in a bow', bowed(p, (400, 400), (1200, 500), 5), p); p, secs = went((400, 400), (430, 405), lambda: H.follow(430, 405)); check('and followed without any delay', p == [(430, 405)] and secs < .01, (p, secs))

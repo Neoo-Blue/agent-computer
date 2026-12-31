@@ -232,14 +232,14 @@ The offer of a new version came a moment too late for line 2, and swallowed the 
 |---|---|
 | `pc click notepad "Save"` | presses a control by its name, a word on the picture, or a point. At the end also `ctrl`, `shift`, `middle` or `triple` |
 | `pc double APP NAME`, `pc right APP NAME` | double click, right click |
-| `pc drag explorer photo.jpg to word` | drag and drop by names or points, inside a program or into another one. Also a frame round several things, or a line |
+| `pc drag explorer photo.jpg to word` | drag and drop by names or points, inside a program or into another one. Also a frame round several things, or a line. On Windows it says so when the place takes nothing |
 | `pc hover APP NAME` | rests on something and reads what comes up |
 | `pc scroll APP down 5` | scrolls to every side, to the top or bottom. `in` and `out` make larger and smaller |
 | `pc mark APP "these words"` | marks words in a text, also from here `to` there |
 | `pc type notepad "hello"` | types where the cursor is. With a field's name it fills that field: text, an entry of a list, a box, a slider, a date |
 | `pc table excel "Month\|Sales" "May\|120"` | fills a whole table from the cursor on, formulas too |
 | `pc key APP ctrl+s` | presses keys. `pc key windows win+e` presses them for Windows itself |
-| `pc wait APP "word"` | waits until a word shows, nothing moves any more (`still`), the program is done (`idle`), or a file is whole (`pc wait file PATH`) |
+| `pc wait APP "word"` | waits until a word shows, nothing moves any more (`still`), the program is done (`idle`), or a file is whole (`pc wait file PATH`). In a folder `setup.exe.crdownload` is not `setup.exe` |
 
 ### Windows, clipboard, sound
 
