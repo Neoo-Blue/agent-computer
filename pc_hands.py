@@ -256,7 +256,7 @@ def front(h, secs=1.2):  # brings the window to the front and proves it
         if tied: U.AttachThreadInput(me, other, False)
         k += 1; soon = time.monotonic() + .08
         while not is_front(h) and time.monotonic() < soon: time.sleep(.004)
-        if k in (2, 5) and not is_front(h) and unfolded(U.GetForegroundWindow()): send(key(27, 0, None), key(27, 1, None)); time.sleep(.2); end = time.monotonic() + secs  # as a person does it: escape. What was typed into the search goes first, then the window
+        if k in (2, 5, 12, 20, 30, 40) and not is_front(h) and unfolded(U.GetForegroundWindow()): send(key(27, 0, None), key(27, 1, None)); time.sleep(.2); end = time.monotonic() + secs  # as a person does it: escape. What was typed into the search goes first, then the window
         if k == 3 and not is_front(h) and not above(h) and through(): end = time.monotonic() + secs
     if k: ask(h, 0, ms=400)  # it has taken notice
     if k and SHARED[0](): was = LAST[0]; send(In(1, Either(k=KeyIn(0xE8, 0, 0))), In(1, Either(k=KeyIn(0xE8, 0, 2)))); LAST[0] = was  # a key that means nothing. Whoever got the last input may push a window of its own in front, and that would be the program left behind, just when its dialog is ready: what is typed here would go in there
