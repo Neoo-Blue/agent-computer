@@ -239,7 +239,7 @@ The offer of a new version came a moment too late for line 2, and swallowed the 
 | `pc type notepad "hello"` | types where the cursor is. With a field's name it fills that field: text, an entry of a list, a box, a slider, a date |
 | `pc table excel "Month\|Sales" "May\|120"` | fills a whole table from the cursor on, formulas too |
 | `pc key APP ctrl+s` | presses keys. `pc key windows win+e` presses them for Windows itself |
-| `pc wait APP "word"` | waits until a word shows, nothing moves any more (`still`), the program is done (`idle`), or a file is whole (`pc wait file PATH`) |
+| `pc wait APP "word"` | waits until a word shows, nothing moves any more (`still`), the program is done (`idle`), or a file is whole (`pc wait file PATH`). In a folder `setup.exe.crdownload` is not `setup.exe` |
 
 ### Windows, clipboard, sound
 

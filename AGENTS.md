@@ -280,9 +280,14 @@ GNOME on Wayland (`pc_gnome.py`):
 
 From one file that got lost on its way (31 December 2026). On GitHub's computer `drag` had said ok once in 41 runs, and nothing had arrived. That could not be brought about again in 959 tries, so its cause is not known. What the search has shown all the same:
 - Windows tells itself when something is really carried: the mouse then belongs to a window of the class `CLIPBRDWNDCLASS` in the program it is taken from (`H.carrying`). Mostly that is so a tenth of a second after the button went down, but 0.65 s were seen too. The hand waits for that sign and counts no time.
-- Over a place that takes nothing the pointer is the "no" sign (`H.refused`). What is let go there is lost, and `drag` says so now.
+- Over a place that takes nothing the pointer is the "no" sign (`H.refused`). What is let go there is lost, and `drag` says so now. Windows 11 takes the sign that every program can have for that, Windows 10 one of its own, the first pointer in `OLE32.dll`: known was only the first, until the exam ran on Windows Server 2022.
 - Whether ctrl is held is asked only when the thing is put down. The keys stay down until the carrying is over.
 - What was read of windows (`LOOKED_AT`) outlives a step. Whoever counts how many there are of one name takes only the look that was just made at this window: a file in a folder that was closed long ago had been counted as a second one, and the agent was asked which of the two it meant.
+
+From a folder with 300 files (31 December 2026). That part of the exam had only ever run on Linux and Mac. On Windows 11 seven of its eleven checks were wrong. And while that was mended something worse came to light: asked for `report.txt`, which was not there, `pc` took `report.txt.bak` and said ok. What only some of the systems are examined in is not known of the others.
+- The File Explorer, WPF and WinUI tell only of the entries in sight. But their lists find any entry by its exact name in about a thousandth of a second (the pattern `ItemContainer`) and bring it into sight (`VirtualizedItem`). `E.far` asks them, nobody has to scroll. It tells the names of all 300 in a tenth of a second.
+- The File Explorer of Windows 11 falls silent. Once one of its own popups has been up, be it only the explanation under the pointer, the window tells every program of 8 controls instead of some 380, and that stays so. The windows in it still tell everything (`_hushed`).
+- A file goes by its whole name in a list of files. One that is only called much like it is named in the answer, and not taken.
 
 ## Not done yet
 Wayland without GNOME and KDE: sway, Hyprland, niri. They let every program at the mouse, the keys and pictures with protocols like those that `pc_kde.py` speaks already (`Way`), and each tells by a socket of its own where its windows are. A game whose picture scrolls sideways: the pupil takes the moving ground for something that comes. A home screen that asks "How can I help you?" by voice. An Android phone as one more screen. Optional stricter checks for personal information on the computer itself.
