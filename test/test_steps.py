@@ -654,6 +654,24 @@ w, c = word(); desk(w, c); do('type word "a"\n?type word "b"\nkey word return\nt
 
 n = Text('RichEditD2DPT', name='Text editor'); w = Window('notepad.exe', 'list.txt - Notepad', n); desk(w, n, lag=.006); r = do(row_('notepad', '[ ] milk', '+return', '[ ] bread \u9e21\u86cb', '+return', '+return', 'end')); check('Notepad: a message never overtakes the return before it', (n.value, Q.steps, 'STOP' in r), ('[ ] milk\n[ ] bread \u9e21\u86cb\n\nend', [], False))
 n = Text('RichEditD2DPT', name='Text editor'); w = Window('notepad.exe', 'list.txt - Notepad', n); desk(w, n); n.deaf = 0; real_took = n.took; lost = [1]; n.took = lambda k, x: lost.pop() and None if x == 'return' and lost else real_took(k, x); do(row_('notepad', 'a', '+return', 'b')); check('a return that got lost is pressed once more', n.value, 'a\nb')
+# The very first shortcut on a Windows 11 that was just set up: Notepad asks for ctrl only when that is up again, and an h stands in the text. The box for finding never came, and pc looked for it in the menus
+def first(keys, letter='h', at=0, value='the cat', late=.04, more=''):  # KEYS: the steps. LETTER: what the first shortcut writes AT this place of the text, LATE seconds later. MORE: what is written there as well
+    n = Text('RichEditD2DPT', name='Text editor', value=value); box = Text('Edit', 'textfield', y=60, name='Find'); box.gone = True; w = Window('notepad.exe', 'list.txt - Notepad', n, box); desk(w, n); n.at = at; got = []; real_took = n.took
+    def write_(t): n.value = n.value[:n.at] + t + n.value[n.at:]; n.at += len(t)
+    def took(kind, x):
+        if kind == 'sign': return write_(x)
+        got.append(x)
+        if x == 'backspace': n.value = n.value[:n.at - 1] + n.value[n.at:]; n.at -= 1
+        elif len([k for k in got if k == x]) < 2 and letter: threading.Timer(late, write_, (letter + more,)).start()
+        elif x == 'ctrl+h': box.gone = False; PC.cursor = box
+    n.took = took; had = H.mark, H.root, H.press; H.mark = staticmethod(lambda h: (len(c.value), c.at * 0x10001) if (c := by_number(h)) is n else had[0](h)); H.root = staticmethod(lambda h: w.h); H.press = staticmethod(lambda h, k, mine=False: (took('key', k), H.LAST.__setitem__(0, time.time())) and True)
+    try: r = do(keys)
+    finally: H.mark, H.root, H.press = map(staticmethod, had)
+    return n.value, box.value, got, r.split('\n')[0][:6]
+FIND = 'key notepad ctrl+h\ntype notepad "cat" "Find"'
+check('only the letter of a shortcut has come, as text: it is taken out, and the shortcut pressed once more', [first(FIND), first(FIND, at=4), first(FIND, 'H', at=7, late=.4)], [('the cat', 'cat', ['ctrl+h', 'backspace', 'ctrl+h'], '1 ok: ')] * 3)
+check('.. also when it is the last step', first('key notepad ctrl+n', 'n')[::2], ('the cat', ['ctrl+n', 'backspace', 'ctrl+n']))
+check('.. never anything else: another letter, more than one, or what was pasted', [first('key notepad ctrl+h', 'x')[::2], first('key notepad ctrl+h', 'h', more='i')[::2], first('key notepad ctrl+v', 'v')[::2]], [('xthe cat', ['ctrl+h']), ('hithe cat', ['ctrl+h']), ('vthe cat', ['ctrl+v'])])
 f, g_ = Text('Edit', 'textfield', name='Name'), Text('Edit', 'textfield', 'old', y=60, name='Street'); ok = Control('button', 'OK', 110); f.next = g_; w = Window('form.exe', 'Form', f, g_, ok); f.enter = lambda: hit(w, ok); g_.enter = lambda: hit(w, ok); desk(w, f, lag=.01); do(row_('form', 'Mia', '+tab', '4 Mill Lane')); check('fields of a dialog, one after the other', (f.value, g_.value, presses()), ('Mia', '4 Mill Lane', []))
 f = Text('Edit', 'textfield', name='Name'); ok = Control('button', 'OK', 110); w = Window('form.exe', 'Form', f, ok); f.next = ok; ok.took = lambda k, x: hit(w, ok); desk(w, f); r = do(row_('form', 'Mia', '+tab', 'yes')); check('no letters for a button', (f.value, presses(), 'the cursor is on the button' in r), ('Mia', [], True))
 sent = []; f = Text('Chrome_RenderWidgetHostHWND', 'textfield', name='Message'); w = Window('chat.exe', 'Chat', f, cls='Chrome_WidgetWin_1'); f.enter = lambda: (sent.append(f.value), setattr(f, 'value', '')); desk(w, f); do(row_('chat', 'Hello', '+return', 'how are you', '+return')); check('a chat: every message is whole before it is sent', (sent, f.value), (['Hello', 'how are you'], ''))
