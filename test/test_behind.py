@@ -119,7 +119,7 @@ r = clicked(True), clicked(False), clicked(True, 'ctrl')[:1]; check('a bubble of
 for k, v in kept.items(): setattr(HE, k, v)
 pressed = HE.press  # a whole path in the window for saving of a Mac
 S.opening = lambda h, name='': None; HE.MAC, HE.S, keys, at, text = True, S, [], ['name', 1], {'name': 'photo', 'folder': '/old'}; HE.stuck = lambda h: False; HE.time = types.SimpleNamespace(monotonic=lambda: time.monotonic() * 60, sleep=lambda s: time.sleep(s / 60), time=time.time)
-S.win = lambda h: types.SimpleNamespace(kind=h); told = []; S.write = lambda t, *a: told.append(t); HE.is_front = lambda h: True; HE.locked = lambda: False; HE.shut = lambda *a: None; HE.loose = lambda: []; HE.send = lambda *a: None
+S.win = lambda h: types.SimpleNamespace(kind=h, app='preview'); told = []; S.write = lambda t, *a: told.append(t); HE.is_front = lambda h: True; HE.locked = lambda: False; HE.shut = lambda *a: None; HE.loose = lambda: []; HE.send = lambda *a: None
 def in_line(): told.append('?'); r = said.pop(0); return r
 def typed(h, text, *a): told.clear(); said[:] = a; HE.signs(h, text); return ''.join(told)
 clock, now = HE.time, [0]; HE.time = types.SimpleNamespace(monotonic=lambda: now[0], sleep=lambda s: now.__setitem__(0, now[0] + max(s, .001)), time=time.time)  # one that only moves on when somebody sleeps
@@ -141,11 +141,12 @@ def press(h, k):
     if k == 'return': at[:] = 'name', 1
 HE.press = press; HE.paste = lambda *a: keys.append('pasted'); S.for_name = lambda: at[0] if at[0] == 'name' else None; S.focused = lambda: tuple(at); S.text = lambda e: text[e]; S.act = lambda e, what, v: text.update({e: v}) or True; S.there = lambda h: h == at[1]; S.saves_in = lambda e, folder: text['folder'] == folder; S.save_on = lambda e: lit.pop(0) if lit else None; lit = []
 d = tempfile.gettempdir(); r = HE.insert(1, d + '/new.png'); way('the way to a folder: a shortcut that got lost is pressed again, and the path is set, not pasted', (r, keys, text) == (True, ['cmd+shift+g', 'cmd+shift+g', 'return'], {'name': 'new.png', 'folder': d}), str((r, keys, text)))
-def lights(*l):  # what the button that saves says, one look after the other
-    lit[:] = l; keys.clear(); at[:] = 'name', 1
+def lights(*l, mac=False):  # what the button that saves says, one look after the other
+    lit[:] = l; keys.clear(); at[:] = 'name', 1; was, HE.MAC = HE.MAC, mac
     try: return HE.insert(1, d + '/new.png'), len(lit)
-    except HE.Fail as e: return e.code, e.sent, 'open the file once more' in str(e)
-got = lights(True, 'not asked again'), lights(False, False, True), lights(None), lights(*[False] * 500); way('and that window is only done when its button is switched on. Where it stays off that is told, for return would do nothing', got == ((True, 1), (True, 0), (True, 0), ('OFF', True, True)), str(got))
+    except HE.Fail as e: return e.code, e.sent, 'open the file once more' in str(e), 'click preview "Quit preview"' in str(e)
+    finally: HE.MAC = was
+got = lights(True, 'not asked again'), lights(False, False, True), lights(None), lights(*[False] * 500), lights(*[False] * 500, mac=True); way('and that window is only done when its button is switched on. Where it stays off that is told, for return would do nothing', got == ((True, 1), (True, 0), (True, 0), ('OFF', True, True, False), ('OFF', True, True, True)), str(got))
 f_ = pathlib.Path(d) / 'pc to open.txt'; f_.write_text('x'); keys.clear(); at[:] = 'list', 1; had_ = S.for_name; S.for_name = lambda: None; S.opening = lambda h, name='': bool(name) and at[0] != 'folder' and text['folder'] == str(f_) and name == f_.name; r = HE.insert(1, str(f_)); f_.unlink()
 try: no = HE.insert(1, str(f_))
 except HE.Fail as e: no = str(e)
