@@ -1,0 +1,21 @@
+name: arm
+on: { push: { branches: ["win-arm-try**"] } }
+permissions: { contents: read }
+jobs:
+  menus:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-2025], seed: [1, 2, 3, 0] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: traces
+        shell: bash
+        run: python test/t43.py trace
+      - name: install from this copy
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1; Stop-Process -Name WWAHost -Force -ErrorAction SilentlyContinue
+      - name: menus again and again
+        if: always()
+        timeout-minutes: 9
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe -X utf8 test/t43.py menus 400 ${{ matrix.seed }}
