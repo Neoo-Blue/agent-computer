@@ -374,15 +374,16 @@ def carry(h, a, g, b, which='left', hold=(), secs=.3, sure=None):  # takes somet
         if not lies_open(g, *b): covered()
         i = 0; t0 = time.monotonic(); late = lambda: time.monotonic() - t0 < 1.5 and refused() if carrying(its) else root(g) != root(h) and time.monotonic() - t0 < 1  # the place has not said yet that it takes it, or the program still has not got it in its hand
         while i < 9 or late(): send(move(b[0] + (i % 2) * 2, b[1])); time.sleep(.03); i += 1; foreign(g, *b) and covered()  # one that comes up in the very last moment would get it: a file was dropped on a Terminal that way
-        send(move(*b)); time.sleep(.02); no = carrying(its) and refused()
+        send(move(*b)); time.sleep(.02); no = carrying(its) and refused(); foreign(g, *b) and covered()
     except BaseException:
+        send(*[key(q, 1, None) for q in reversed(down)]); down.clear()  # escape together with ctrl opens the Start menu, and with ctrl and shift the Task Manager
         if not is_front(h): U.SetForegroundWindow(h); time.sleep(.02)  # the window that has come up has the keyboard now, and escape would shut it unread
         send(key(27, 0, None), key(27, 1, None)); raise  # it goes back to where it was
     finally:
-        had = carrying(its); send(button(which, 1)); time.sleep(.03); t0 = time.monotonic(); slow = False
-        while (carrying(its) or not had and busy()) and time.monotonic() - t0 < 2: slow = True; time.sleep(.01)  # the program looks at the keys only when it deals with the drop: let go before that, what was to be copied is moved
+        had = carrying(its); send(button(which, 1)); time.sleep(.03); t0 = time.monotonic()
+        while (carrying(its) or not had and busy()) and time.monotonic() - t0 < 2: time.sleep(.01)  # the program looks at the keys only when it deals with the drop: let go before that, what was to be copied is moved
         send(*[key(q, 1, None) for q in reversed(down)])
-    lost = slow and foreign(g, *b); seen([a, b], True); return 'COVERED' if lost else not no
+    lost = foreign(g, *b); seen([a, b], True); return 'COVERED' if lost else not no
 def glide(x, y, secs=.2):  # to a place as a hand goes there, so that whatever waits for a pointer on its way notices it
     a = whereabouts(); travel(a, (x, y), secs, 3 if a == POINTED[0] else 60)  # from one entry that unfolds to the next one it stays in its row
     for q in (x, x + 1, x): send(move(q, y)); time.sleep(.01)
@@ -682,12 +683,13 @@ sig(K.CreateWaitableTimerExW, H, H, H, W.DWORD, W.DWORD); sig(K.SetWaitableTimer
 sig(K.OpenThread, H, W.DWORD, W.BOOL, W.DWORD); sig(K.QueryThreadCycleTime, W.BOOL, H, C.POINTER(C.c_ulonglong)); sig(K.QueryProcessCycleTime, W.BOOL, H, C.POINTER(C.c_ulonglong))
 RINGS = ((3, 7), (0x10, 0x11), (0x8002, 0x8003), (0x8005, 0x8005), (0x800C, 0x800C), (0x8017, 0x8018))  # in front, menus; dialogs; shown, hidden; the cursor; a name; hidden and shown by Windows itself. Never places (0x800B): those ring without end
 class Bell(threading.Thread):  # only while somebody waits: half a minute after the last one Windows is told to keep quiet again
-    def __init__(s): super().__init__(name='bell', daemon=True); s.up = 0; s.used = time.time(); s.stir, s.told = {}, {}; s.topped = 0; s.start()  # UP: since when it is heard, 0 when it is not. STIR: when each program has last shown, hidden or handed on something. TOLD: also when only a name has changed
+    def __init__(s): super().__init__(name='bell', daemon=True); s.up = 0; s.used = time.time(); s.stir, s.told, s.front = {}, {}, {}; s.topped = 0; s.start()  # UP: since when it is heard, 0 when it is not. STIR: when each program has last shown, hidden or handed on something. TOLD: also when only a name has changed. FRONT: when one of its windows has last come to the front
     def ring(s, hook, what, h, thing, child, thread, ms):
         if thing in (-8, -9): return  # the blinking line in a text, which is hidden and shown again with every sign, and the pointer of the mouse: neither is news
         try:
             now = time.time(); p = pid(h)[0] if h else 0; s.told[p] = now
             if what != 0x800C: s.stir[p] = now
+            if what == 3: s.front[p] = now
             top = what < 0x8000 or not thing and not child and U.GetAncestor(h, 1) == U.GetDesktopWindow()  # a window of its own, not something in one
             if top: s.topped = now
             for e in tuple(EARS): K.SetEvent(e[1]); top and K.SetEvent(e[2])
@@ -704,11 +706,12 @@ def ear():  # everybody who waits has one of their own: a single one for two wou
             gone = [e for e in EARS if not e[0].is_alive()]; EARS[:] = [e for e in EARS if e[0].is_alive()]; [K.CloseHandle(x) for e in gone for x in e[1:] if x]
             CLOCK.e = threading.current_thread(), K.CreateEventW(None, False, False, None), K.CreateEventW(None, False, False, None), K.CreateWaitableTimerExW(None, None, 2, 0x1F0003) or K.CreateWaitableTimerExW(None, None, 0, 0x1F0003); EARS.append(CLOCK.e)
     return CLOCK.e
-def listen():
+def listen(secs=0):  # SECS: for so long nobody will ask, and it is to stay awake all the same
     b = BELL[0]
     if not b or not b.is_alive():
         with HANGS: b = BELL[0] if BELL[0] and BELL[0].is_alive() else Bell(); BELL[0] = b
-    b.used = time.time(); return b
+    b.used = max(b.used, time.time() + secs); return b
+def fronted(p, since): b = BELL[0]; return bool(b and b.up) and any(t > since for q, t in list(b.front.items()) if q != p)  # has a window of another program than P come to the front since then?
 def stirred(p): b = BELL[0]; return not b or not b.up or b.up >= LAST[0] or b.stir.get(p, 0) >= LAST[0]  # has it shown, hidden or handed on something since the last input? True also when nobody could hear it
 def topped(): return BELL[0].topped if BELL[0] and BELL[0].up else 9e9  # when a window of its own has last come, gone or changed its name. Unknown: as if it were now
 def told(p): return BELL[0].told.get(p, 0) if BELL[0] else 0  # when this program has last told that something is new

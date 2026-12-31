@@ -263,7 +263,7 @@ def carry(h, a, g, b, which='left', hold=(), secs=.3, along=None, sure=None):  #
         send(move(*b)); time.sleep(.02); over = looks()
         f = next((s for s in S.stack() if s.kind not in ('hint', 'menu', 'splash') and s.x <= b[0] < s.x + s.w and s.y <= b[1] < s.y + s.t), None)  # what is carried hangs under the pointer as a small window of its own
         if not f or not hangs_on(f.h, g): raise Fail(f'it was not put down: over that place lies "{f and (f.title[:60] or f.cls)}"', 'COVERED')
-    except BaseException: send(key(code('escape'), 0), key(code('escape'), 1)); time.sleep(.15); raise  # it goes back to where it was, when that has been heard before the button comes up
+    except BaseException: send(*[key(q, 1) for q in reversed(down)]); down.clear(); send(key(code('escape'), 0), key(code('escape'), 1)); time.sleep(.15); raise  # it goes back to where it was, when that has been heard before the button comes up. Without the keys: together with one of them escape is a shortcut of the desktop
     finally:
         send(button(which, 1)); time.sleep(.03); end = time.monotonic() + (1.5 if over != free else .3)
         while MAC and down and time.monotonic() < end and looks() == over: time.sleep(.02)  # the Finder asks for the keys only when it deals with the drop, and the first time that takes a while: let go too early, what was to be copied was moved. Until then the pointer has its green plus

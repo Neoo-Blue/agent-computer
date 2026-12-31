@@ -128,9 +128,18 @@ def popups(pid):
         if _pid(h) != pid or not _shown(h): return False
         s, c = _style(h), _class(h)
         if s & CLICK_THROUGH or c in NO_POPUP or user32.IsHungAppWindow(h): return False  # shadows and hints; and WinUI leaves dead popups behind
-        return bool(s & (TOOL | NOACTIVATE)) and not _own_bar(h) or c in POPUP
+        return bool(s & (TOOL | NOACTIVATE)) and not _own_bar(h) or c in POPUP or _of_forms(h)
     return [h for h in _handles() if is_one(h)]
-def open_menus(pid): return [h for h in popups(pid) if _class(h) in POPUP]  # without the tools that some programs let float beside their window all the time
+def _of_forms(h):  # a menu of Windows Forms: a bare window without a name, on top of everything. The style of a class stands in its name there, and only a menu throws a shadow or keeps the picture of what lies behind it
+    m = re.match(r'WindowsForms10\.Window\.([0-9a-f]+)\.', _class(h)); return bool(m) and bool(int(m[1], 16) & 0x20800) and user32.GetWindowLongW(h, -16) & 0x80C00000 == 0x80000000 and bool(_style(h) & 8) and not user32.GetWindowTextLengthW(h)
+def in_menu(h, home):  # what is in the menu H. One of Windows Forms tells nothing itself: that stands in the tree of the window HOME, below the thing that has unfolded it, and most of it is said to be out of sight
+    if not _of_forms(h): return tree(h, secs=.4)
+    r, t, held = box(h), tree(home, secs=.6), {}
+    for n in t:
+        b, up = n['bounds'], n.get('up')
+        if up is not None and b['width'] and r['x'] <= b['x'] + b['width'] / 2 < r['x'] + r['width'] and r['y'] <= b['y'] + b['height'] / 2 < r['y'] + r['height'] and t[up]['role'] in ('menuitem', 'menubutton', 'splitbutton', 'button'): held.setdefault(up, []).append({**n, 'up': None, 'states': [s for s in n['states'] if s != 'offscreen']})
+    return max(held.values(), key=len, default=[])
+def open_menus(pid): return [h for h in popups(pid) if _class(h) in POPUP or _of_forms(h)]  # without the tools that some programs let float beside their window all the time
 def hints(pid): return [h for h in _handles() if _pid(h) == pid and _shown(h) and (_style(h) & CLICK_THROUGH or _class(h) in NO_POPUP)]  # the little explanations that come up under the pointer, and shadows
 
 
