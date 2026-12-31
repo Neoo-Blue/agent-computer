@@ -48,6 +48,7 @@ def send(*e):
     while e and not n and time.monotonic() < end: time.sleep(.05); n = 0 if locked() else U.SendInput(len(e), (In * len(e))(*e), C.sizeof(In))  # nothing of it has gone out: Windows itself had the screen for a moment
     if n != len(e): raise Fail('Windows refused the input: the screen is locked or another program holds it', 'PERM_DENIED', n > 0)
     OURS[0] = K.GetTickCount(); LAST[0] = time.time()
+    if any(x.type and x.k.vk for x in e): g_ = focus(); open(__import__('os').path.expanduser('~/keys.log'), 'a', encoding='utf-8').write(f'{time.time():.4f} SENT {[(x.k.vk, "up" if x.k.flags & 2 else "down") for x in e if x.type]} focus {g_.focus and cls(g_.focus)} {g_.focus}\n')
 def ours():  # was the last key or mouse click made here?
     U.GetLastInputInfo(C.byref(i := Last(8))); return (i.at - OURS[0] - 16) & 0xffffffff > 0x7fffffff
 class Raw(C.Structure): _fields_ = [('page', W.USHORT), ('usage', W.USHORT), ('flags', W.DWORD), ('to', H)]
