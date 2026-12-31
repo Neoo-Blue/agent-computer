@@ -1,6 +1,6 @@
 # A made-up computer: windows, controls, a cursor, a keyboard. What is really pressed, typed, closed, ended and repeated by the steps on Windows, without a screen. Runs anywhere.
 # Every check here was a mistake once, found by using it or by reviewers.
-import importlib.util, io, os, pathlib, re, sys, tempfile, time, types
+import importlib.util, io, os, pathlib, re, sys, tempfile, threading, time, types
 os.environ['PC_HOME'] = tempfile.mkdtemp(); import atexit, shutil; atexit.register(shutil.rmtree, os.environ['PC_HOME'], True); os.environ['PC_NATIVE'] = 'off'; [os.environ.pop(k, None) for k in ('PC_ONLY', 'PC_POPUPS', 'PC_HANDS')]; sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, str(pathlib.Path(__file__).parents[1])); s = importlib.util.spec_from_file_location('pc', str(pathlib.Path(__file__).parents[1] / 'pc.py')); pc = importlib.util.module_from_spec(s); s.loader.exec_module(pc); pc.SHARE.write_text('off'); Fail = pc.Fail
 bad = 0
@@ -1051,15 +1051,17 @@ if pc.WIN:
     r = step('click', 'explorer', 'only one.url'); check('the right one is', r[:2], 'ok')
     check('nor is it what is waited for', 'ok' == step('wait', 'explorer', 'only one.txt', '1')[:2], False)
     class Long(Window):  # the File Explorer of today: it tells only of the files in sight, yet its list finds each of them by its name, and brings it into sight
+        late = 0  # so many seconds pass until it shows, and tells of, what it was to bring into sight
         def __init__(s, *names, sight=6, app='explorer.exe'):
             s.its = [Control('option', n, 0, w=600) for n in names]; s.sight = sight; super().__init__(app, 'papers - File Explorer', Control('listbox', 'Items View', 50, w=700, h=40 * sight), *s.its, cls='CabinetWClass'); s.c[0].cls = 'UIItemsView'; [setattr(c, 'cls', 'UIItem') for c in s.its]; s.to(0)
         def to(s, at): at = max(0, min(at, len(s.its) - s.sight)); [(setattr(c, 'gone', not at <= i < at + s.sight), c.b.update(y=55 + 40 * (i - at))) for i, c in enumerate(s.its)]
     def far(h, secs=.6, want=''): got = [{**c.node(), 'ref_id': f'far {c.ref}', 'states': ['offscreen'], 'available_actions': ['ScrollTo'], 'bounds': B(0, 0, 0, 0)} for c in getattr(win(h), 'its', []) if not want or c.name.lower() == want.lower()]; PC.did.append(f'asked for {want or "all"}'); return got[:3] if want else got
     def act(ref, what, *a, **k):
         if not str(ref).startswith('far '): return act_(ref, what, *a, **k)
-        w, i = next((w, i) for w in PC.windows for i, c in enumerate(getattr(w, 'its', [])) if c.ref == ref[4:]); w.to(i - 2); PC.did.append(f'show {w.its[i].name}')
+        w, i = next((w, i) for w in PC.windows for i, c in enumerate(getattr(w, 'its', [])) if c.ref == ref[4:]); threading.Timer(w.late, w.to, [i - 2]).start() if w.late else w.to(i - 2); PC.did.append(f'show {w.its[i].name}')
     far_, act_, E.far, E.act = E.far, E.act, far, act; many = [f'f{i:03}.txt' for i in range(90)]; wheels = lambda: [x for x in PC.did if x.startswith('wheel')]
     w = Long('box', *many); reset(w); r = step('click', 'explorer', 'f070.txt'); check('a file far down in a folder of today: its list is asked for it by name, and shows it', (r, presses(), [x for x in PC.did if x.startswith(('show', 'wheel'))]), ('ok', ['f070.txt'], ['show f070.txt']))
+    w = Long('box', *many); w.late = .25; reset(w); r = step('click', 'explorer', 'f070.txt', 'ctrl'); check('.. also when the list needs a moment until it tells of what it has brought into sight', (r, presses()), ('ok', ['f070.txt']))
     w = Long('report.txt.bak', 'old report.txt', *many, 'report.txt'); reset(w); r = step('click', 'explorer', 'report.txt'); check('one that is called much like it lies in sight, and the very one far down: that one is meant', (r, presses()), ('ok', ['report.txt']))
     for names in (('report.txt.bak', *many), (*many, 'report.txt.bak'), ('old report.txt', *many)):
         w = Long(*names); reset(w); t = time.time(); r = step('click', 'explorer', 'report.txt', secs=1.2); q = 'old report.txt' if 'old report.txt' in names else 'report.txt.bak'; check(f'where only {q} is, {"in sight" if names[0] == q else "far down"}, there is no report.txt: that is said, and nothing is pressed', (r[:41], f'only "{q}"' in r, presses(), wheels(), time.time() - t < 4), ('STOP there is no "report.txt" in explorer', True, [], [], True))

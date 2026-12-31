@@ -138,6 +138,7 @@ def reading():  # one control that refuses, and the question for all of them at 
     E._get, E.Worker.question = refuse, asked
     try: got = says()
     finally: E._get, E.Worker.question = get, question
+    n = next(n for n in E.tree(h) if n['ref_id'] and n['role'] == 'button'); m = E.now(n['ref_id']); check('a control that is asked again is the same one', m and m['ref_id'] is n['ref_id'] and m['name'] == n['name'], (n, m))
     check('a window that refuses to be read as a whole is read box by box', len(usual) > 20 and got == usual and whole, (len(usual), len(got), len(whole)))
 def system():
     v = pc('volume').split(); r = pc('volume', 23); check('how loud the computer is', 'volume 23' in r or 'no loudspeaker' in r, r)

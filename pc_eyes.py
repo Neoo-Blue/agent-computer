@@ -1315,7 +1315,7 @@ def now(ref_id, secs=1.0):  # how a control is at this moment, without looking f
     def work(w):
         w.client(secs); n = _get('IUIAutomationElement.BuildUpdatedCache', e, w.question(ELEMENT, 'all'))
         if not n: return None
-        try: return _reader(c_void_p.from_address(n).value)(n)[0]
+        try: return {**_reader(c_void_p.from_address(n).value)(n)[0], 'ref_id': ref_id}
         finally: _drop(n)
     try: e, _ = _find(ref_id); r = _ask(work, secs)
     except Eyes: return None

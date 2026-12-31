@@ -2384,7 +2384,8 @@ def further(w, name, role=None):  # further down in a long list: brought into si
     if WIN and len(its) > 1: raise Fail(f'"{name}" stands {"three times or more" if len(its) > 2 else "twice"} in that list, and nowhere in sight. Scroll to the one that is meant (pc scroll {short(w)} down 5), then name it again')
     n = pick(its, name)
     if not n: return (r := slid(w, lambda: (m := exact(w, name, role)) and (w, m), name)) and r[1] if a_file(w, name) else None  # no use in looking through the menus first
-    try: bring_in(w, n); H.settle(.05, .5); return exact(w, n['name'], role) or not WIN and (time.sleep(.08) or exact(w, n['name'], role)) or not WIN and (r := slid(w, lambda: (m := exact(w, n['name'], role)) and (w, m), n['name'])) and r[1] or {**(E.now(n['ref_id']) or n), 'name': n['name']}  # GNOME's older Files says yes and does not move
+    again = lambda: next((m for _ in range(6 if WIN else 1) if (time.sleep(.08) or (m := exact(w, n['name'], role)))), None)  # it takes a moment until a list tells of what it has just brought into sight
+    try: bring_in(w, n); H.settle(.05, .5); return exact(w, n['name'], role) or again() or not WIN and (r := slid(w, lambda: (m := exact(w, n['name'], role)) and (w, m), n['name'])) and r[1] or {**(E.now(n['ref_id']) or n), 'name': n['name']}  # GNOME's older Files says yes and does not move
     except Fail as e:
         if e.code == 'FAR': raise
         return None if WIN or not (r := rolled(w, n)) else exact(w, n['name'], role) or {**(E.now(n['ref_id']) or n), 'name': n['name'], 'bounds': r['bounds']}
