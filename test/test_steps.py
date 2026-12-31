@@ -130,6 +130,7 @@ class H:
     def under(x, y): return PC.front.h if PC.front else 0
     def toil(h): return 0
     def topped(): return 9e9
+    def read_anew(h): return False
     def frame(h): b = win(h).b; return b['x'], b['y'], b['width'], b['height']
     def region(*a): return b''
     def picture(h=None): raise Fail('nothing is drawn on this computer', 'MINIMIZED')
@@ -1125,6 +1126,13 @@ if pc.WIN:
     w = Long(*many, 'plan.txt', 'plan.txt'); reset(w); r = step('click', 'explorer', 'plan.txt'); check('two of one name, and both out of sight: nobody can say which is meant, and nothing is pressed', ('stands twice in that list' in r, presses()), (True, []))
     w = Long(*many, 'Invoice 2024.pdf'); reset(w); r = step('click', 'explorer', 'Invoice', secs=1.2); check('half a name is enough far down as well, and nobody scrolls for it', (r, presses(), wheels()), ('ok (it says "Invoice 2024.pdf")', ['Invoice 2024.pdf'], []))
     w = Long(*many); reset(w); r = step('click', 'explorer', 'f777.txt', secs=1.2); check('and one that is not there at all is not looked for in the menus, nor with the wheel', ('nothing called "f777.txt"' in r, presses(), wheels()), (True, [], []))
+    def misses(*names, new): w = Long(*names, *new); w.new, w.its = w.its[len(names):], w.its[:len(names)]; [setattr(c, 'gone', True) for c in w.new]; reset(w); told.clear(); return w  # NEW has come, and the File Explorer has not noticed it
+    def anew(h): told.append(h); w = win(h); [setattr(c, 'gone', False) for c in getattr(w, 'new', [])]; w.its += [c for c in getattr(w, 'new', []) if c not in w.its]; return True
+    told, anew_, H.read_anew = [], H.read_anew, anew
+    for names in (['a.txt'], ['report.txt.bak', 'old report.txt']): w = misses(*names, new=['report.txt']); t = time.time(); r = step('click', 'explorer', 'report.txt', secs=3); check(f'the File Explorer has missed that a file has come (it shows {names}): its list is read anew before it is said that there is none', (r, presses(), len(told), time.time() - t < 6), ('ok', ['report.txt'], 1, True))
+    w = misses('box', new=['report.txt']); r = step('drag', 'explorer', 'report.txt', 'box'); check('.. also for one that is to be taken somewhere', (r[:4], [x for x in PC.did if x.startswith('carry')], len(told)), ('ok (', ['carry report.txt to box'], 1))
+    w = misses('a.txt', new=['report.txt']); t = time.time(); r = step('wait', 'explorer', 'report.txt', '9'); check('.. and for whoever waits for it', (r, len(told), time.time() - t < 5), ('ok', 1, True))
+    w = misses('a.txt', new=[]); r = step('click', 'explorer', 'report.txt', secs=1.2); check('one that truly is not there is looked for once more, and not again and again', ('nothing called "report.txt"' in r, presses(), len(told)), (True, [], 1)); H.read_anew = anew_
     w = Long('version 2.5', *many); reset(w); r = step('click', 'explorer', 'version 2.5'); check('a dot in the name of a folder does no harm', (r, presses()), ('ok', ['version 2.5']))
     # a click on a file: where it goes, and whether it has chosen the file
     spots, click_, inside_ = [], H.click, E.inside; H.click = lambda h, x, y, *a, **k: (spots.append((x, y)), click_(h, x, y, *a, **k))[1]

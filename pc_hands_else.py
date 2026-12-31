@@ -478,6 +478,7 @@ def insert(h, text):  # straight into an ordinary text field: only Windows has s
     return True
 def mark(h): return None
 def take_out(h, at): return False
+def read_anew(h): return False
 def unborn(h): return False
 def says(h): return ''
 def child(x, y): return under(x, y)

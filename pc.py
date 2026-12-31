@@ -2696,8 +2696,14 @@ def button_drawn(w, n, name):  # a menu and a button of the same name, and the b
     if not b.get('width') or not draws_itself(w): return None
     low = b['y'] + b['height'] - w['bounds']['y']; hits = [x for x in reads(w) if same_words(x['name']) == same_words(name) and not x.get('part') and x['at'][1] > low + 6]; return hits[0] if len(hits) == 1 else None
 def locate(app, name, secs, role=None, menus=True):  # the control called NAME in the APP's windows, dialogs and open menus; None if there is none
+    anew_ = 0  # when the list of the File Explorer was read anew
     end = time.time() + secs; k = 0; was = one = None; calm = since = t0 = asked_at = time.time(); unfolded = os.environ.get('PC_HANDS') == 'off'; short_ = lambda x: re.sub(r'\d+', '', str(x))  # numbers that count are no change
     q = clean(name); way = [None]; came_ = [False, 0]; had = None if WIN else {}; draws = only = False; in_menu = ''; pace = Pace(); meant_ = lambda n: not only or clean(n.get('name')).rstrip('.\u2026') == q.split(' > ')[-1].rstrip('.\u2026')
+    def list_anew():  # before it is said that a file is not there: the File Explorer may only have missed that it has come. Its list is read anew, once, and gets a moment for it. Is it worth looking on?
+        nonlocal anew_, was, calm, since, end
+        if not WIN or secs < 1 or not ws or not manages_files(ws[0]): return False
+        if not anew_ and H.read_anew(ws[0]['hwnd']): anew_ = calm = since = time.time(); was = None; end = anew_ + 1.5
+        time.sleep(.03); return time.time() < end if anew_ else False
     def on_picture(w, strict=True):  # read what is written there. Where that is the only place a name can be found, it is looked for there first the next time. STRICT: only a line that says just this, as long as it may still be in a folded menu
         try:
             f = MAC and E.focused() or {}; f, o = f.get('role') in ('textfield', 'searchfield', 'combobox') and q in clean(f.get('value')) and f['bounds'], w['bounds']; but = lambda r: [x for x in r if not f or not (0 <= o['x'] + x['at'][0] - f['x'] < f['width'] and 0 <= o['y'] + x['at'][1] - f['y'] < f['height'])]  # what was just typed into the field to search in is not what is searched for
@@ -2780,6 +2786,7 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
             asked_at = t
             if n := further(ws[0], name, role): return ws[0], n
         if found and (top >= 3 or (t - max(calm, H.LAST[0]) > .4 or t - max(since, H.LAST[0]) > .9 if NAT else k)):  # a name that is only close gets a second look first: the right window may still be opening
+            if WIN and top < 3 and re.search(r'\S\.\w{1,8}$', name) and among_files(at, found) and list_anew(): k += 1; continue  # another file is there, which is only called much like it
             if NAT and not WIN and not only and ws and menus and clean(found.get('name')) != q and map_of(key_of(ws[0])).get('items', {}).get(q, [0, 0, 0])[2]: only = True; found = None; k = 0; continue  # the very one lies in a menu, and that was just closing when it was looked for
             if NAT and top < 2.4 and not unfolded and short(ws[0]) not in BROWSERS and not E.popups(ws[0]['pid']) and folded_up(LOOKED_AT) and (got := larger(ws[0], name, role, 2.4)): return got  # and the right one may lie in a part of the window that is folded up
             return at, found
@@ -2800,6 +2807,7 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
             was = None; continue
         k += 1
         if t > end or NAT and t - calm > min(2.5, secs) and t - H.LAST[0] > 2.5:
+            if not found and list_anew(): continue
             if NAT and not found and menus and role is None and ws:  # a mere text or picture of that name, which may react to a click all the same
                 n, sc = best([c for c in LOOKED_AT if not c.get('ref_id') and c.get('win') == ws[0]['id'] and (c.get('bounds') or {}).get('width') and 'offscreen' not in (c.get('states') or [])], name)
                 if n and sc >= 2.3: b, o = n['bounds'], ws[0]['bounds']; x, y = b['x'] - o['x'], b['y'] - o['y']; return ws[0], {'name': n['name'], 'role': 'word', 'at': (int(x + b['width'] / 2), int(y + b['height'] / 2)), 'box': (x, y, x + b['width'], y + b['height'])}
@@ -4098,7 +4106,7 @@ def waited(app, word, secs=None):
     def written():  # can it be read on the picture? A file only where its list tells of none, and then sign by sign
         if not whole or not manages_files(w): return legible(w, word, lambda: tells(app, word))
         b = files_drawn(w); return bool(b and file_on(w, word, reads(w, word), b))
-    file_ = as_shown(clean(word)); painted = None; asked_ = []; peek_ = 0; nagged = NAGGED[0] if (not NAT or NAGGED[0] > H.LAST[0]) and time.time() - NAGGED[0] < 2 else 0
+    file_ = as_shown(clean(word)); painted = None; anew_ = 0; asked_ = []; peek_ = 0; nagged = NAGGED[0] if (not NAT or NAGGED[0] > H.LAST[0]) and time.time() - NAGGED[0] < 2 else 0
     t0 = time.time(); end = t0 + secs; was = None; calm = t0; ws = []; cs = []; read = 0; pace = before_ = None; force = False; work = Work(); toil = Toil(); idle_ = 0; peek = 0; early = NAT and time.time() - CALLED[0] < .4 and clean(word) in ANSWERS | {'find', 'replace', 'save as', 'options', 'properties', 'page setup', 'font', 'paragraph', 'format cells', 'export', 'import', '另存为', '查找', '选项'} and not (clean(word) in ('find', 'replace', '查找', '替换') and H.modern(H.U.GetForegroundWindow())); pressed = bool(NAT and t0 - LAST_KEY[0] < 1 and re.search(r'ctrl|alt|^f\d', LAST_KEY[1]) and not re.search(r'ctrl\+(shift\+)?(v|x|z|y|d|w|t|n|b|i|u|return|enter|delete|backspace)$|^f5$|alt\+f4', LAST_KEY[1]))  # not one that would do something twice
     while True:
         wanted()
@@ -4169,6 +4177,7 @@ def waited(app, word, secs=None):
                     except Fail: pass
                 pressed = None
         still = time.time() - calm; stop = False
+        if WIN and ws and still > 2.5 and time.time() - anew_ > 8 and manages_files(ws[0]): anew_ = time.time(); H.read_anew(ws[0]['hwnd'])  # it may have come long ago, and the File Explorer has missed it
         if NAT and ws and cs and new and still > .5 and (q := question(ws[0], cs)) and still > (1.6 if q[1] else .5) and work.still(ws[0]) > .2 and not late(app): raise Fail(f'"{word}" cannot show in {app} now: {q[0]}', 'NOT_THERE')  # also when somebody has given a time: nothing comes before that is answered
         if NAT and not firm and still > min(2.5, secs):  # nothing has moved for a while: it will not come. Sooner when a question of its own lies in front, for nothing else can come before that is answered; later while the program is busy
             stop = still > min(5, secs) or any(not H.U.IsWindowEnabled(v['hwnd']) for v in ws); stop = stop and (not ws or idle(ws[0]) or still > min(10, secs))
