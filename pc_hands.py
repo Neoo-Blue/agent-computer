@@ -251,12 +251,12 @@ def front(h, secs=1.2):  # brings the window to the front and proves it
         me, other = K.GetCurrentThreadId(), pid(U.GetForegroundWindow())[1] if U.GetForegroundWindow() else 0
         send(In(0, Either(m=MouseIn())))  # an empty mouse event: whoever made the last input may choose the window in front
         tied = k % 3 == 1 and other and other != me and U.AttachThreadInput(me, other, True)
-        if k % 3 == 2: send(*(In(1, Either(k=KeyIn(vk, 0, up))) for vk, up in ((0x12, 0), (0xE8, 0), (0xE8, 2), (0x12, 2))))  # Alt opens the way past a program that keeps the front for itself. With a key that means nothing in between: Alt alone opens the menu of the window that has come up in this very moment, and ctrl+h went into the text of Notepad as an h
+        if k % 3 == 2: send(*(In(1, Either(k=KeyIn(vk, 0, up))) for vk, up in ((0x12, 0), (0xE8, 0), (0xE8, 2), (0x12, 2))))  # Alt opens the way past a program that keeps the front for itself. With a key that means nothing in between: Alt alone goes into the menu of the window that has come up in this very moment, and the cursor is no longer in its text (Notepad of Windows 11: 96 of 96 times, with that key never)
         U.BringWindowToTop(h); U.SetForegroundWindow(h)
         if tied: U.AttachThreadInput(me, other, False)
         k += 1; soon = time.monotonic() + .08
         while not is_front(h) and time.monotonic() < soon: time.sleep(.004)
-        if k in (2, 5, 12, 20, 30, 40) and not is_front(h) and unfolded(U.GetForegroundWindow()): send(key(27, 0, None), key(27, 1, None)); time.sleep(.2); end = time.monotonic() + secs  # as a person does it: escape. What was typed into the search goes first, then the window
+        if k in (2, 5, 12, 20, 30, 40) and not is_front(h) and unfolded(U.GetForegroundWindow()): send(key(27, 0, None), key(27, 1, None)); time.sleep(.2); end = time.monotonic() + secs  # as a person does it: escape. What was typed into the search goes first, then the window. More than twice, for a search that is busy hears none of them: when it had not answered for 2.5 to 4 s, two were never enough (0 of 24), six always
         if k == 3 and not is_front(h) and not above(h) and through(): end = time.monotonic() + secs
     if k: ask(h, 0, ms=400)  # it has taken notice
     if k and SHARED[0](): was = LAST[0]; send(In(1, Either(k=KeyIn(0xE8, 0, 0))), In(1, Either(k=KeyIn(0xE8, 0, 2)))); LAST[0] = was  # a key that means nothing. Whoever got the last input may push a window of its own in front, and that would be the program left behind, just when its dialog is ready: what is typed here would go in there
