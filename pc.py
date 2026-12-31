@@ -786,11 +786,14 @@ def cells_of(t, c):  # what stands in the other columns of a row: [(the column a
     return r
 def other_kind(t, c, name):  # the file that is shown under this name is of another kind than the ending that was asked for: its kind, or '' when it may be the one
     kind = kind_of(clean(name).rsplit('.', 1)[1]); says = next((s for a, s in cells_of(t, c) if a == 'System.ItemTypeText'), ''); return says if kind and clean(says) not in ('', clean(kind)) else ''
+def only_a_file(w, name): return WIN and bool(re.search(r'\S\.\w{1,8}$', name)) and any(c.get('cls') == 'UIItemsView' and c.get('win') == w['id'] for c in LOOKED_AT)  # can NAME only be a file of the list that this window was just seen to have? Then it is in none of its menus, and whether it is there the list itself says
+def manages_files(w): return short(w) == 'explorer' if WIN else short(w) in getattr(H, 'FILES', ())  # is it the window of a file manager?
+def among_files(w, n): return WIN and (n.get('cls') == 'UIItem' or n.get('role') == 'option' and w.get('cls') in ('Progman', 'WorkerW'))  # an entry of a list of files on Windows: in the File Explorer, in the windows for opening and saving, on the desktop
 def the_file(app, w, n, name):  # Windows hides the endings: two files may be shown under one name, or the one that is there is of another kind. (the one that is meant, its number among those of that name). The column Type tells it where there is one; whatever that leaves open is asked, for the wrong file would be gone
     its, ending, stem = str(n.get('name') or ''), lambda s: re.search(r'\S\.\w{1,8}$', s), lambda s: clean(re.sub(r'(?<=\S)\.\w{1,8}$', '', s))
     another = clean(its) != clean(name) and (not MAC or clean(its) != stem(name) if ending(name) else stem(its) != clean(name)) if n.get('role') in (*ROWS, 'cell') or DRAGS[0] and n.get('role') != 'word' else ending(name) and ending(its) and same_words(its) != same_words(name)  # the Finder may hide an ending. Only an ending may be left away: "photos 2023" is not photos. And "Open box" is a button on the note about what was moved last, and not the folder box
-    if another and a_file(w, name): raise Fail(f'there is no "{name}" in {app}, only "{its}". If that is the one, call it so', 'NOT_THERE')
     short_ = as_shown(clean(name))
+    if another and (a_file(w, name) or among_files(w, n) and ending(name) and clean(its) != short_): raise Fail(f'there is no "{name}" in {app}, only "{its}". If that is the one, call it so', 'NOT_THERE')
     if not NAT or not short_ or n.get('role') not in ROWS or not n.get('ref_id') or clean(n.get('name')) != short_: return n, 0
     t = tree(w); rows = [c for c in t if c['role'] == n['role'] and c.get('ref_id') and clean(c.get('name')) == short_ and 'offscreen' not in (c.get('states') or []) and (c.get('bounds') or {}).get('width')] or [n]
     others = [other_kind(t, c, name) for c in rows]; may = [i for i, s in enumerate(others) if not s]; its = n['name']
@@ -2377,7 +2380,9 @@ def bring_in(w, n):  # into sight. GTK 3 does that by giving it the cursor, and 
     E.act(n['ref_id'], 'show')
     if not WIN and not MAC and n['role'] == 'cell' and short(w).startswith(('soffice', 'libreoffice')) and 'offscreen' in ((E.now(n['ref_id']) or {}).get('states') or []): H.press(w['hwnd'], 'ctrl+backspace')  # its cursor is there now, and only this key makes the sheet follow
 def further(w, name, role=None):  # further down in a long list: brought into sight, as if somebody had scrolled there
-    n = pick([c for c in (E.far(w['hwnd']) if WIN else E.far(w['hwnd'], want=name)) if fits(role, c)], name)
+    its = [c for c in E.far(w['hwnd'], want=name) if fits(role, c)] or WIN and (s := as_shown(clean(name))) and [c for c in E.far(w['hwnd'], want=s) if fits(role, c)] or []  # Windows may hide the ending
+    if WIN and len(its) > 1: raise Fail(f'"{name}" stands {"three times or more" if len(its) > 2 else "twice"} in that list, and nowhere in sight. Scroll to the one that is meant (pc scroll {short(w)} down 5), then name it again')
+    n = pick(its, name)
     if not n: return (r := slid(w, lambda: (m := exact(w, name, role)) and (w, m), name)) and r[1] if a_file(w, name) else None  # no use in looking through the menus first
     try: bring_in(w, n); H.settle(.05, .5); return exact(w, n['name'], role) or not WIN and (time.sleep(.08) or exact(w, n['name'], role)) or not WIN and (r := slid(w, lambda: (m := exact(w, n['name'], role)) and (w, m), n['name'])) and r[1] or {**(E.now(n['ref_id']) or n), 'name': n['name']}  # GNOME's older Files says yes and does not move
     except Fail as e:
@@ -2400,6 +2405,9 @@ def reach(w, name, role=None):  # looks where small windows put what does not fi
         H.settle(.06, 1); t0 = time.time()
         while clean(c.get('name')) in lids and not E.popups(w['pid']) and time.time() - t0 < .5: nap(.03, True)
         return True
+    def by_list():  # (where the lists lie that tell the names of all that is in them, what is called most like NAME there, brought into sight)
+        its = E.far(w['hwnd']) if WIN and not E.popups(w['pid']) else []; n, sc = best([{**c, 'states': []} for c in its if fits(role, c)], name); n = further(w, n['name'], role) if sc >= 1.2 else None; return [c.get('of') for c in its], n and (w, n)
+    if only_a_file(w, name) and (got := by_list())[0]: return got[1]
     had = {v['id'] for v in windows()}; lids = []  # LIDS: buttons with a menu of which nothing is known yet
     if lead(w, name, role):
         for h in E.popups(w['pid']):
@@ -2424,7 +2432,9 @@ def reach(w, name, role=None):  # looks where small windows put what does not fi
             if not press_it(c): continue
             if got := there(): learn('tab ' + clean(c['name'])); return got
         if now_: press_it(now_)
-    for c in [c for c in tree(w) if 'Scroll' in (c.get('available_actions') or []) and c['role'] in ('list', 'listbox', 'outline', 'grid', 'table', 'group', 'menu') and c.get('bounds') and c['bounds']['height'] > 80][:3]:  # lists that only hold what is on the screen
+    all_told, got = by_list()
+    if got: return got
+    for c in [c for c in tree(w) if 'Scroll' in (c.get('available_actions') or []) and c['role'] in ('list', 'listbox', 'outline', 'grid', 'table', 'group', 'menu') and c.get('bounds') and c['bounds']['height'] > 80 and c['bounds'] not in all_told][:3]:  # lists that only hold what is on the screen
         b = c['bounds']; x, y = int(b['x'] + b['width'] / 2), int(b['y'] + b['height'] / 2); last = None
         for _ in range(25):
             if time.time() > end: break
@@ -2629,7 +2639,7 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
                 if n := exact(ws[0], name, role, had): key = key_of(ws[0]); k_ = known(key); k_.get('ways', {}).pop(q, None); store(KNOW / f'{key}.json', k_); return ws[0], n  # it is a control after all, and that is surer than a word on a picture
                 if not coming(ws[0]) and (n := on_picture(ws[0])): return ws[0], n
             if way[0] == 'larger window' and not E.popups(ws[0]['pid']) and not exact(ws[0], name, role):  # there it was the last time
-                if not WIN and (n := further(ws[0], name, role)): return ws[0], n
+                if n := further(ws[0], name, role): return ws[0], n
                 if got := larger(ws[0], name, role): return got
                 key = key_of(ws[0]); k_ = known(key); k_.get('ways', {}).pop(q, None); store(KNOW / f'{key}.json', k_)  # that was no way to it
             begun = time.time()
@@ -2670,19 +2680,22 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
             p = [c for c in pages(ws[0], MAC and k > 0) if c.get('ref_id')]; LOOKED_AT.extend(p); n, sc = best(p, name)
             if sc > top and meant_(n): found, top, at = n, sc, ws[0]
         if NAT and not WIN and ws and not found and role is None and len(says := [c for c in LOOKED_AT if c.get('ref_id') and c.get('win') and c['role'] in ('textfield', 'document') and not c.get('name') and clean(c.get('value')) == q and 'offscreen' not in (c.get('states') or [])]) == 1: return next(v for v in ws if v['id'] == says[0]['win']), {**says[0], 'name': name}  # a line that says just this, as LibreOffice has a control for each: nobody has to read it from the picture
-        if not WIN and k == 0 and ws and secs and top < 2 and (n := further(ws[0], name, role)): return ws[0], n
+        if NAT and k == 0 and ws and secs and top < (3 if WIN else 2) and (n := further(ws[0], name, role)): return ws[0], n  # Windows finds the very name there and no other: report.txt further down is meant, and not report.txt.bak, which is in sight
         t = time.time(); asked_at = asked_at if k else t; pace.took(t - begun); drew = False; now = [v['id'] for v in ws], [short_(v['title']) for v in ws], hash(tuple((c['role'], short_(c.get('name'))) for c in LOOKED_AT if c['role'] in PARTS))
         if now != was: was, calm = now, t
         if not WIN and secs >= 1 and t < t0 + secs + 10 and any(c.get('cls') == '3' and c['role'] == 'image' and 'offscreen' not in (c.get('states') or []) and 0 < c['bounds']['width'] < 90 for c in LOOKED_AT): calm, end = t, max(end, t + 1)  # a small wheel that turns: what is looked for may still be on its way
         if one != (one := found and (at['id'], found['role'], found.get('name'))): since = t
+        if WIN and found and top < 3 and secs and calm > asked_at and t - max(calm, H.LAST[0]) > .25:  # that list has changed since it was asked
+            asked_at = t
+            if n := further(ws[0], name, role): return ws[0], n
         if found and (top >= 3 or (t - max(calm, H.LAST[0]) > .4 or t - max(since, H.LAST[0]) > .9 if NAT else k)):  # a name that is only close gets a second look first: the right window may still be opening
             if NAT and not WIN and not only and ws and menus and clean(found.get('name')) != q and map_of(key_of(ws[0])).get('items', {}).get(q, [0, 0, 0])[2]: only = True; found = None; k = 0; continue  # the very one lies in a menu, and that was just closing when it was looked for
             if NAT and top < 2.4 and not unfolded and short(ws[0]) not in BROWSERS and not E.popups(ws[0]['pid']) and folded_up(LOOKED_AT) and (got := larger(ws[0], name, role, 2.4)): return got  # and the right one may lie in a part of the window that is folded up
             return at, found
-        if NAT and not WIN and secs >= 1 and top < 2 and ws and calm > asked_at and (t > end or t - max(calm, H.LAST[0]) > .25):  # at the last look that folder was still being read. This costs less than the picture, which shows only what is in sight
+        if NAT and secs >= 1 and top < 2 and ws and calm > asked_at and (t > end or t - max(calm, H.LAST[0]) > .25):  # at the last look that folder was still being read. This costs less than the picture, which shows only what is in sight
             asked_at = t
             if n := further(ws[0], name, role): return ws[0], n
-        if (drawn_ or (t - max(calm, H.LAST[0]) > .25 or not k and t - max(H.LAST[0], t0 - 1) > .5 if NAT else k)) and ws and menus and not found and (drawn_ or not coming(ws[0], end)):  # no such control, and nothing is on its way any more: read the words on the picture
+        if (drawn_ or (t - max(calm, H.LAST[0]) > .25 or not k and t - max(H.LAST[0], t0 - 1) > .5 if NAT else k)) and ws and menus and not found and not only_a_file(ws[0], name) and (drawn_ or not coming(ws[0], end)):  # no such control, and nothing is on its way any more: read the words on the picture
             drew = True
             if n := on_picture(ws[0], NAT and not unfolded and not drawn_): return ws[0], n
             if came_[0]: came_[0] = False; was = None; k += 1; continue
@@ -3940,6 +3953,11 @@ def tells(app, word):  # does the title of a window or one of its controls have 
 def waited(app, word, secs=None):
     firm = secs is not None; secs = 20 if secs is None else secs; calls = None; kinds = lambda cs: {(c['role'], re.sub(r'\d+', '', str(c.get('name')))) for c in cs if c['role'] in ('button', 'menuitem', 'menubutton', 'tab', 'option', 'listitem', 'link', 'checkbox', 'combobox')}
     def idle(w): n = H.cpu(w['pid']); time.sleep(.17); return H.cpu(w['pid']) - n < .02  # nothing moves, and the program does no work either. Looked at while nobody asks it anything: being read is work too
+    whole = re.search(r'\S\.\w{1,8}$', word) and re.compile(re.escape(clean(word)) + r'(?!\.\w)')  # among files setup.exe.crdownload is not setup.exe
+    def shows(s): return clean(word) in clean(s) and not (whole and manages_files(w) and not whole.search(clean(s)))
+    def written():  # can it be read on the picture? A file only where its list tells of none, and then sign by sign
+        if not whole or not manages_files(w): return legible(w, word, lambda: tells(app, word))
+        b = files_drawn(w); return bool(b and file_on(w, word, reads(w, word), b))
     file_ = as_shown(clean(word)); painted = None; asked_ = []; peek_ = 0; nagged = NAGGED[0] if (not NAT or NAGGED[0] > H.LAST[0]) and time.time() - NAGGED[0] < 2 else 0
     t0 = time.time(); end = t0 + secs; was = None; calm = t0; ws = []; cs = []; read = 0; pace = before_ = None; force = False; work = Work(); toil = Toil(); idle_ = 0; peek = 0; early = NAT and time.time() - CALLED[0] < .4 and clean(word) in ANSWERS | {'find', 'replace', 'save as', 'options', 'properties', 'page setup', 'font', 'paragraph', 'format cells', 'export', 'import', '另存为', '查找', '选项'} and not (clean(word) in ('find', 'replace', '查找', '替换') and H.modern(H.U.GetForegroundWindow())); pressed = bool(NAT and t0 - LAST_KEY[0] < 1 and re.search(r'ctrl|alt|^f\d', LAST_KEY[1]) and not re.search(r'ctrl\+(shift\+)?(v|x|z|y|d|w|t|n|b|i|u|return|enter|delete|backspace)$|^f5$|alt\+f4', LAST_KEY[1]))  # not one that would do something twice
     while True:
@@ -3975,21 +3993,21 @@ def waited(app, word, secs=None):
             if not early and NAT and time.time() - peek > .09 and (time.time() - max(CALLED[0], LAST_KEY[0]) < 3) and (not pace.cost or pace.cost > .05) and work.still(w) < .3 and in_view(w):
                 peek = time.time()
                 try:
-                    if (r := legible(w, word, lambda: tells(app, word))) is True: return 'ok', 'text'
+                    if (r := written()) is True: return 'ok', 'text'
                     force = force or bool(r)
                 except Fail: pass
             heavy = not pace.cost or pace.cost > .12; called_ = heavy and time.time() - CALLED[0] < 2.2 and there_are(CALLED[1]) <= CALLED[1]
             new = force or not called_ and (work.still(w) > .02 or not heavy or time.time() - max(t0, pace.end) > 1.2) and not pace.left(w['pid'], sign, (not calls or time.time() - CALLED[0] > 1.6) and (pace.sign is not None or bool(pressed) or t0 - LAST_KEY[0] > 1)); force = False  # after a return it may be saving a file: that goes before
             if new: cs = pace.read(lambda: controls(w), sign)
-            has = [c for c in cs if clean(word) in clean(c.get('name')) or file_ and clean(c.get('name')) == file_ and c['role'] in ('option', 'listitem', 'row', 'cell', 'dataitem', 'treeitem') and not other_kind(cs, c, word)] if new else []  # what was read a while ago says nothing about now
+            has = [c for c in cs if shows(c.get('name')) or file_ and clean(c.get('name')) == file_ and c['role'] in ('option', 'listitem', 'row', 'cell', 'dataitem', 'treeitem') and not other_kind(cs, c, word)] if new else []  # what was read a while ago says nothing about now
             if c := next((c for c in has if c['role'] in SHARED), None): return 'ok', c['role']
             if v := next((v for v in ws if v is not max(ws, key=lambda v: v['bounds']['width'] * v['bounds']['height']) and clean(word) in clean(v['title'])), None): return 'ok', 'window' if a_dialog(v) else 'text'
-            if title or has or new and any(clean(word) in clean(c.get('value')) for c in cs): return 'ok', 'text'
-            if NAT and new and len(ws) > 1 and pace.more(lambda: any(clean(word) in clean(f"{c.get('name')} {c.get('value')}") for v in ws[1:3] for c in tree(v))): return 'ok', 'text'
+            if title or has or new and any(shows(c.get('value')) for c in cs): return 'ok', 'text'
+            if NAT and new and len(ws) > 1 and pace.more(lambda: any(shows(c.get('name')) or shows(c.get('value')) for v in ws[1:3] for c in tree(v))): return 'ok', 'text'
             if NAT and painted is None and cs: painted = draws_itself(ws[0], cs)
             if cs and (NAT and (bare(cs) or painted and time.time() - read > .15 or time.time() - max(read, calm + .5) > .4) or not any(c.get('ref_id') for c in cs)) or new and not cs:  # what is drawn is in no control
                 read = time.time()
-                if (r := legible(w, word, lambda: tells(app, word))) is True: return 'ok', 'text'
+                if (r := written()) is True: return 'ok', 'text'
                 force = force or bool(r)
         except Fail as e:
             if e.code in ('APP_UNRESPONSIVE', 'TIMEOUT') and time.time() < end:  # it is at work, or stuck
@@ -7230,7 +7248,7 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
             p = shot(w); print(f'{w["title"]}: no controls, read from the picture instead ({p}). Click by word or X,Y:'); t = words(p); why_silent(w)
         if len(a) > 1: t = [n for n in rowed(t) if a[1].lower() in f"{n.get('name') or ''} {n.get('value') or ''} {n['role']}".lower()]
         print('\n'.join(listed(t, 160)))
-        if len(a) > 1 and not t and not WIN and (far_ := [c['name'][:80] for c in E.far(w['hwnd']) if a[1].lower() in c['name'].lower()]): print('further down in the list, and brought into sight when it is clicked: ' + ' | '.join(dict.fromkeys(far_[:40])))
+        if len(a) > 1 and not t and NAT and (far_ := [c['name'][:80] for c in E.far(w['hwnd']) if a[1].lower() in c['name'].lower()]): print('further down in the list, and brought into sight when it is clicked: ' + ' | '.join(dict.fromkeys(far_[:40])))
         elif len(a) > 1 and not t and files_drawn(w): print('this list tells nothing of its files, so only those in sight can be read. A click on a name goes to it, also when it is further along')  # typed, the name would choose it: whoever looks changes nothing
         elif len(a) > 1 and not t and not WIN and (got := slid(w, lambda: next(((w, c) for c in tree(w) if c['role'] in (*ROWS, 'cell') and a[1].lower() in str(c.get('name')).lower()), None), a[1])): print(f'further along in the list, and in sight now: {got[1]["name"][:80]}')
         if (said_ := in_terminal(w)) is not None: ls_ = [l for l in said_.split('\n') if len(a) < 2 or a[1].lower() in l.lower()][-30:]; print('what stands in it:' + ''.join('\n' + l for l in ls_))

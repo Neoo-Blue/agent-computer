@@ -12,7 +12,7 @@ CAN = {'button': ['Click'], 'option': ['Click', 'Select'], 'tab': ['Click', 'Sel
 class Control:
     n = 0
     def __init__(s, role, name, y, value=None, x=10, w=200, h=30, press=None, takes=True, entries=(), form=None): Control.n += 1; s.ref = f'r{Control.n}'; s.role, s.name, s.value, s.b, s.on, s.takes, s.entries, s.form, s.gone = role, name, value, B(x, y, w, h), press, takes, list(entries), form, False
-    def node(s): return {'ref_id': s.ref if s.role in CAN else None, 'role': s.role, 'name': s.name, 'value': s.value, 'states': [], 'bounds': dict(s.b), 'available_actions': [a for a in CAN.get(s.role, []) if a != 'SetValue' or s.takes], 'aid': getattr(s, 'aid', None), 'cls': '', 'depth': 1, 'up': None, 'hwnd': None}
+    def node(s): return {'ref_id': s.ref if s.role in CAN else None, 'role': s.role, 'name': s.name, 'value': s.value, 'states': [], 'bounds': dict(s.b), 'available_actions': [a for a in CAN.get(s.role, []) if a != 'SetValue' or s.takes], 'aid': getattr(s, 'aid', None), 'cls': getattr(s, 'cls', ''), 'depth': 1, 'up': None, 'hwnd': None}
 class Window:
     n = 0
     def __init__(s, app, title, *controls, pid=None, b=None, cls='App'): Window.n += 1; s.h = 100 + Window.n; s.app, s.title, s.c, s.pid, s.b, s.cls, s.open = app, title, list(controls), pid or 1000 + Window.n, b or B(0, 0, 900, 700), cls, True
@@ -1050,6 +1050,35 @@ if pc.WIN:
     w = shelf_of(('only one', link)); reset(w); r = str(step('click', 'explorer', 'only one.txt', secs=.5)); check('one of another kind is not taken for it', (presses(), link in r, text in r), ([], True, True))
     r = step('click', 'explorer', 'only one.url'); check('the right one is', r[:2], 'ok')
     check('nor is it what is waited for', 'ok' == step('wait', 'explorer', 'only one.txt', '1')[:2], False)
+    class Long(Window):  # the File Explorer of today: it tells only of the files in sight, yet its list finds each of them by its name, and brings it into sight
+        def __init__(s, *names, sight=6, app='explorer.exe'):
+            s.its = [Control('option', n, 0, w=600) for n in names]; s.sight = sight; super().__init__(app, 'papers - File Explorer', Control('listbox', 'Items View', 50, w=700, h=40 * sight), *s.its, cls='CabinetWClass'); s.c[0].cls = 'UIItemsView'; [setattr(c, 'cls', 'UIItem') for c in s.its]; s.to(0)
+        def to(s, at): at = max(0, min(at, len(s.its) - s.sight)); [(setattr(c, 'gone', not at <= i < at + s.sight), c.b.update(y=55 + 40 * (i - at))) for i, c in enumerate(s.its)]
+    def far(h, secs=.6, want=''): got = [{**c.node(), 'ref_id': f'far {c.ref}', 'states': ['offscreen'], 'available_actions': ['ScrollTo'], 'bounds': B(0, 0, 0, 0)} for c in getattr(win(h), 'its', []) if not want or c.name.lower() == want.lower()]; PC.did.append(f'asked for {want or "all"}'); return got[:3] if want else got
+    def act(ref, what, *a, **k):
+        if not str(ref).startswith('far '): return act_(ref, what, *a, **k)
+        w, i = next((w, i) for w in PC.windows for i, c in enumerate(getattr(w, 'its', [])) if c.ref == ref[4:]); w.to(i - 2); PC.did.append(f'show {w.its[i].name}')
+    far_, act_, E.far, E.act = E.far, E.act, far, act; many = [f'f{i:03}.txt' for i in range(90)]; wheels = lambda: [x for x in PC.did if x.startswith('wheel')]
+    w = Long('box', *many); reset(w); r = step('click', 'explorer', 'f070.txt'); check('a file far down in a folder of today: its list is asked for it by name, and shows it', (r, presses(), [x for x in PC.did if x.startswith(('show', 'wheel'))]), ('ok', ['f070.txt'], ['show f070.txt']))
+    w = Long('report.txt.bak', 'old report.txt', *many, 'report.txt'); reset(w); r = step('click', 'explorer', 'report.txt'); check('one that is called much like it lies in sight, and the very one far down: that one is meant', (r, presses()), ('ok', ['report.txt']))
+    for names in (('report.txt.bak', *many), (*many, 'report.txt.bak'), ('old report.txt', *many)):
+        w = Long(*names); reset(w); t = time.time(); r = step('click', 'explorer', 'report.txt', secs=1.2); q = 'old report.txt' if 'old report.txt' in names else 'report.txt.bak'; check(f'where only {q} is, {"in sight" if names[0] == q else "far down"}, there is no report.txt: that is said, and nothing is pressed', (r[:41], f'only "{q}"' in r, presses(), wheels(), time.time() - t < 4), ('STOP there is no "report.txt" in explorer', True, [], [], True))
+        r = step('wait', 'explorer', 'report.txt', '1'); q.endswith('.bak') and check('.. and it has not come yet for whoever waits for it', r[:4], 'STOP')
+    w = Long('setup.exe.crdownload', 'notes.txt'); reset(w); r = step('wait', 'explorer', 'setup.exe', '1')[:4]; w.its[0].name = 'setup.exe'; check('half a download is not what is waited for, and the whole of it is', (r, step('wait', 'explorer', 'setup.exe', '1')[:2]), ('STOP', 'ok'))
+    w = Long(*many, 'a.txt', 'letter'); reset(w); r = step('click', 'explorer', 'letter.docx'); check('Windows hides the ending of one far down: it is found all the same', (r[:2], presses()), ('ok', ['letter']))
+    w = Long(*many, 'plan.txt', 'plan.txt'); reset(w); r = step('click', 'explorer', 'plan.txt'); check('two of one name, and both out of sight: nobody can say which is meant, and nothing is pressed', ('stands twice in that list' in r, presses()), (True, []))
+    w = Long(*many, 'Invoice 2024.pdf'); reset(w); r = step('click', 'explorer', 'Invoice', secs=1.2); check('half a name is enough far down as well, and nobody scrolls for it', (r, presses(), wheels()), ('ok (it says "Invoice 2024.pdf")', ['Invoice 2024.pdf'], []))
+    w = Long(*many); reset(w); r = step('click', 'explorer', 'f777.txt', secs=1.2); check('and one that is not there at all is not looked for in the menus, nor with the wheel', ('nothing called "f777.txt"' in r, presses(), wheels()), (True, [], []))
+    w = Long('version 2.5', *many); reset(w); r = step('click', 'explorer', 'version 2.5'); check('a dot in the name of a folder does no harm', (r, presses()), ('ok', ['version 2.5']))
+    E.far, E.act = far_, act_
+    import pc_eyes as Eyes, ctypes.wintypes as WT
+    def hushed(*rows, parts=((0, 40, 900, 600), (0, 0, 900, 40))):  # what a window of the size 900 x 640 tells: (class, depth, states, where) -> the parts that are read in its place
+        had, box = (Eyes._parts, Eyes._rect), lambda b: WT.RECT(b[0], b[1], b[0] + b[2], b[1] + b[3]); Eyes._parts, Eyes._rect = lambda h: list(range(len(parts))), lambda k: box(parts[k])
+        try: return Eyes._hushed(1, [{'cls': c, 'depth': d, 'states': list(s), 'bounds': B(*b)} for c, d, s, b in rows])
+        finally: Eyes._parts, Eyes._rect = had
+    all_ = ('CabinetWClass', 0, (), (0, 0, 900, 640)); bar = ('', 1, (), (0, 0, 900, 30)); host = (Eyes.BRIDGE, 1, (), (0, 0, 0, 0)); tip = ('ToolTip', 2, (), (50, 60, 90, 20)); entry = ('MenuItem', 3, ('modal',), (50, 90, 200, 30)); files_ = ('UIItemsView', 2, (), (0, 40, 900, 600))
+    check('the File Explorer has shown an explanation and tells of nothing else any more: then its parts are read', hushed(all_, bar, host, tip), [0, 1]); check('.. not while a menu is open, which is what counts then', hushed(all_, bar, host, entry), [])
+    check('.. nor as long as it tells of its files', (hushed(all_, bar, host, tip, ('', 1, (), (0, 40, 900, 600)), files_), hushed(all_, bar, ('', 1, (), (0, 40, 900, 600)), files_)), ([], []))
 
 # ---- one rule for every system: what looks like something else on another one is told apart here
 shelf_ = Window('shelf.exe', 'Shelf', Control('option', 'photo.jpg', 50), Control('option', 'bin', 90), Control('option', 'firmware.bin', 130), Control('option', 'Recycle Bin', 170))

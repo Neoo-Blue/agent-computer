@@ -142,8 +142,9 @@ INTERFACE = {
     'IUIAutomationSelectionItemPattern': 'A8EFA66A-0FDA-421A-9194-38021F3578EA', 'IUIAutomationValuePattern': 'A94CD8B1-0844-4CD6-9D2D-640537AB39E9',
     'IUIAutomationRangeValuePattern': '59213F4F-7346-49E5-B120-80555987A148', 'IUIAutomationLegacyIAccessiblePattern': '828055AD-355B-4435-86D5-3B51C14A9B1B',
     'IUIAutomationGridPattern': '414C3CDC-856B-4F5B-8538-3131C6302550', 'IUIAutomationGridItemPattern': '78F8EF57-66C3-4E09-BD7C-E79B2004894D',
-    'IUIAutomationScrollItemPattern': 'B488300F-D015-4F19-9C29-BB595E3645EF', 'IUIAutomationScrollPattern': '88F4D42A-E881-459D-A77C-73BBBB7E02DC', 'IUIAutomationTextPattern': '32EBA289-3583-42C9-9C59-3B6D9A1E9B6A'}
-PATTERN = {'Invoke': 10000, 'Value': 10002, 'RangeValue': 10003, 'ExpandCollapse': 10005, 'Grid': 10006, 'GridItem': 10007, 'SelectionItem': 10010, 'Scroll': 10004, 'Text': 10014, 'Toggle': 10015, 'ScrollItem': 10017, 'LegacyIAccessible': 10018}
+    'IUIAutomationScrollItemPattern': 'B488300F-D015-4F19-9C29-BB595E3645EF', 'IUIAutomationScrollPattern': '88F4D42A-E881-459D-A77C-73BBBB7E02DC', 'IUIAutomationTextPattern': '32EBA289-3583-42C9-9C59-3B6D9A1E9B6A',
+    'IUIAutomationItemContainerPattern': 'C690FDB2-27A8-423C-812D-429773C9084E', 'IUIAutomationVirtualizedItemPattern': '6BA3D7A6-04CF-4F11-8793-A8D1CDE9969F'}
+PATTERN = {'Invoke': 10000, 'Value': 10002, 'RangeValue': 10003, 'ExpandCollapse': 10005, 'Grid': 10006, 'GridItem': 10007, 'SelectionItem': 10010, 'Scroll': 10004, 'Text': 10014, 'Toggle': 10015, 'ScrollItem': 10017, 'LegacyIAccessible': 10018, 'ItemContainer': 10019, 'VirtualizedItem': 10020}
 PROPERTY = {  # fetched along with every control
     'BoundingRectangle': 30001, 'ControlType': 30003, 'Name': 30005, 'HasKeyboardFocus': 30008, 'IsKeyboardFocusable': 30009, 'IsEnabled': 30010, 'AutomationId': 30011,
     'ProcessId': 30002, 'ClassName': 30012, 'HelpText': 30013, 'LabeledBy': 30018, 'IsPassword': 30019, 'NativeWindowHandle': 30020, 'IsOffscreen': 30022, 'IsRequiredForForm': 30025, 'IsGridItemPatternAvailable': 30029, 'IsGridPatternAvailable': 30030,
@@ -173,7 +174,7 @@ METHOD = {'IUIAutomationElement.get_CurrentBoundingRectangle': (43, OUT),
     'IUIAutomationTreeWalker.GetParentElement': (3, c_void_p, OUT), 'IUIAutomationTreeWalker.GetParentElementBuildCache': (9, c_void_p, c_void_p, OUT), 'IUIAutomationElementArray.get_Length': (3, OUT), 'IUIAutomationElementArray.GetElement': (4, c_int, OUT),
     'IUIAutomationElement.SetFocus': (3,), 'IUIAutomationElement.FindFirst': (5, c_int, c_void_p, OUT), 'IUIAutomationElement.FindAll': (6, c_int, c_void_p, OUT),
     'IUIAutomationElement.BuildUpdatedCache': (9, c_void_p, OUT), 'IUIAutomationElement.GetCachedPropertyValue': (12, c_int, OUT), 'IUIAutomationElement.GetCachedPropertyValueEx': (13, c_int, c_int, OUT),
-    'IUIAutomationElement.GetCurrentPatternAs': (14, c_int, OUT, OUT), 'IUIAutomationElement.GetCachedChildren': (19, OUT), 'IUIAutomationElement.get_CurrentProcessId': (20, OUT),
+    'IUIAutomationElement.GetCurrentPatternAs': (14, c_int, OUT, OUT), 'IUIAutomationElement.GetCachedChildren': (19, OUT), 'IUIAutomationElement.get_CurrentProcessId': (20, OUT), 'IUIAutomationElement.get_CurrentControlType': (21, OUT),
     'IUIAutomationElement.get_CurrentName': (23, OUT), 'IUIAutomationElement.get_CurrentIsPassword': (35, OUT), 'IUIAutomationElement.get_CurrentNativeWindowHandle': (36, OUT),
     'IUIAutomationElement.get_CachedControlType': (53, OUT), 'IUIAutomationElement.get_CachedName': (55, OUT), 'IUIAutomationElement.get_CachedHasKeyboardFocus': (58, OUT),
     'IUIAutomationElement.get_CachedIsKeyboardFocusable': (59, OUT), 'IUIAutomationElement.get_CachedIsEnabled': (60, OUT), 'IUIAutomationElement.get_CachedAutomationId': (61, OUT),
@@ -183,6 +184,7 @@ METHOD = {'IUIAutomationElement.get_CurrentBoundingRectangle': (43, OUT),
     'IUIAutomationSelectionItemPattern.Select': (3,), 'IUIAutomationValuePattern.SetValue': (3, c_void_p), 'IUIAutomationRangeValuePattern.SetValue': (3, c_double),
     'IUIAutomationLegacyIAccessiblePattern.Select': (3, c_long), 'IUIAutomationLegacyIAccessiblePattern.DoDefaultAction': (4,), 'IUIAutomationScrollItemPattern.ScrollIntoView': (3,), 'IUIAutomationScrollPattern.SetScrollPercent': (4, c_double, c_double), 'IUIAutomationScrollPattern.get_CurrentHorizontallyScrollable': (9, OUT),
     'IUIAutomationGridPattern.GetItem': (3, c_int, c_int, OUT), 'IUIAutomationGridItemPattern.get_CurrentContainingGrid': (3, OUT), 'IUIAutomationGridItemPattern.get_CurrentRow': (4, OUT), 'IUIAutomationGridItemPattern.get_CurrentColumn': (5, OUT),
+    'IUIAutomationItemContainerPattern.FindItemByProperty': (3, c_void_p, c_int, VARIANT, OUT), 'IUIAutomationVirtualizedItemPattern.Realize': (3,),
     'IUIAutomationTextPattern.get_DocumentRange': (7, OUT), 'IUIAutomationTextRange.GetText': (12, c_int, OUT), 'IUIAutomationTextRange.Clone': (3, OUT), 'IUIAutomationTextRange.FindText': (8, c_void_p, c_int, c_int, OUT),
     'IUIAutomationTextRange.MoveEndpointByRange': (15, c_int, c_void_p, c_int), 'IUIAutomationTextRange.Select': (16,), 'IUIAutomationTextRange.ScrollIntoView': (19, c_int)}
 
@@ -762,6 +764,15 @@ def _paid(h, k, secs):  # may it be asked again?
     OWES.pop(h, None); return True
 def _too_slow(c): return bool(c) and c[0] > .7 and time.time() - c[1] < (40 if c[0] < 9 else (4, 60, 3600)[max(0, min(int(c[0]) - 9, 2))])  # once it was perhaps only busy: 9 for the first time, 10 for the second, 11 when it is always like that
 def _again_slow(cost, k): c, now = cost.get(_bare_class(k)), time.time(); cost[_bare_class(k)] = (min(11, int(c[0]) + (now - c[1] > 60)) if c and c[0] >= 9 else 9), now  # three times in a row within one busy minute count once
+BRIDGE, HUSHED = 'Microsoft.UI.Content.PopupWindowSiteBridge', set()  # windows that tell only of their last popup
+def _hushed(h, nodes):
+    """The File Explorer of Windows 11: once a popup of its own has come up, be it only the explanation under the pointer, the window tells of nothing else, and that stays so when the popup has long gone. The parts of the window still tell
+    everything: here they are. None of them when that is not so, or while a menu is open: then it is the menu that counts"""
+    hosts = [i for i, n in enumerate(nodes) if n['cls'] == BRIDGE and n['depth'] == 1]
+    if not hosts or any('modal' in n['states'] for n in nodes): return []
+    of_popup = {j for i in hosts for j in range(i, next((j for j in range(i + 1, len(nodes)) if nodes[j]['depth'] <= 1), len(nodes)))}; parts = _parts(h); size = lambda b: b['width'] * b['height']
+    big = max((_box(_rect(k)) for k in parts), key=size, default=None); lies = lambda b: b['width'] and big['x'] <= b['x'] + b['width'] / 2 < big['x'] + big['width'] and big['y'] <= b['y'] + b['height'] / 2 < big['y'] + big['height']
+    return [] if not big or any(lies(n['bounds']) for i, n in enumerate(nodes) if n['depth'] and i not in of_popup) else parts
 def _by_pieces(h, limit, secs, view, full):
     kind = _program(_pid(h)).lower(), _bare_class(h); fresh = kind not in PIECED; cost = PIECED.setdefault(kind, {}); end = time.monotonic() + secs; out = Nodes(); size = lambda k: (r := _rect(k)) and (r.right - r.left) * (r.bottom - r.top)
     if fresh: OWES[h] = time.monotonic()
@@ -838,7 +849,13 @@ def tree(hwnd, limit=4000, secs=4.0, view='useful', full=False):
     elif careful and v and v[0] and not r[0].cut and not v[2]: v[2] = _slower(h, took); _noted() if v[2] else STRAYS.pop(k, None)  # all of it, and sooner than the other way: so that was right
     elif not careful and not web and took > .8 and len(r[0]) < 1500 and _built(h) not in STRAYS and not _crowded(load): _leaks(h, took)  # so few controls and so slow: the next time the other way is tried
     if len(r[0]) < 2 and _rank(_pid(h)) > _rank(kernel32.GetCurrentProcessId()) > 0: raise Eyes('PERM_DENIED', 'that program runs as administrator: its controls can be neither read nor pressed from here')
-    return _remember(h, h, *r)
+    r = _remember(h, h, *r); HUSHED.discard(h)
+    if not web and (parts := _hushed(h, r)):
+        HUSHED.add(h); out = Nodes(); out.cut = r.cut; out.took = r.took
+        for got in [*(tree(k, limit, max(end - time.monotonic(), .5), view, full) for k in parts), r]: n = len(out); out.extend({**x, 'up': x['up'] + n if x.get('up') is not None else None} for x in got); out.cut = out.cut or got.cut
+        return out
+    if not web and not careful: HOLDERS.pop(h, None); HOLDERS[h] = [(n['ref_id'], n['bounds']) for n in sorted((n for n in r if n['ref_id'] and n['role'] in HOLD and 'Select' in n['available_actions']), key=lambda n: -n['bounds']['width'] * n['bounds']['height'])[:6]]; len(HOLDERS) > 12 and HOLDERS.pop(next(iter(HOLDERS)))
+    return r
 
 
 # ---- what was read last, so that act() finds the control behind a reference
@@ -846,7 +863,7 @@ _count = 0
 class Ref(str):
     """What act() and text_of() take: a name for a control that holds on to the control itself, so it cannot go stale while anybody still has it."""
     def __new__(cls, name, element, window): r = super().__new__(cls, name); r.element, r.window = element, window; return r
-    def __del__(self): _trash.append(self.element)
+    def __del__(self): _trash is not None and _trash.append(self.element)  # nothing is left of it at the very end
 def _remember(key, h, nodes, held):
     global _count
     with _guard:
@@ -889,6 +906,13 @@ class Gate:
     def close(self):
         with self.lock: self.shut = True; return self.sent
 
+def _part(e, name):  # what a control can do beside its own things, or None
+    p = c_void_p(); return p.value if _call('IUIAutomationElement.GetCurrentPatternAs', e, PATTERN[name], byref(_guid(INTERFACE[f'IUIAutomation{name}Pattern'])), byref(p)) >= 0 else None
+def _made(e, gate):  # an entry of a long list that far() has told of is only a name until it is made
+    if p := _part(e, 'VirtualizedItem'):
+        gate.through()
+        try: _check_sent(_call('IUIAutomationVirtualizedItemPattern.Realize', p), 'Realize')
+        finally: _drop(p)
 class Hand:
     def __init__(self, worker, element, gate=None, full=True):
         self.w, self.e, self.gate = worker, element, gate; now = _get('IUIAutomationElement.BuildUpdatedCache', element, worker.question(ELEMENT, full=full))
@@ -1031,7 +1055,7 @@ def act(ref_id, what, value=None, secs=2.0):
     e, h = _find(ref_id); end = time.monotonic() + secs; gate = Gate(); value = None if value is None else str(value)
     if '\0' in (value or ''): raise Eyes('INVALID_ARGS', 'a text cannot hold the sign 0')
     if user32.IsHungAppWindow(h): raise Eyes('APP_UNRESPONSIVE', SAYS['APP_UNRESPONSIVE'])
-    def work(w): w.client(end - time.monotonic() - .05); way(Hand(w, e, gate), value); return 'ok'
+    def work(w): w.client(end - time.monotonic() - .05); what == 'show' and _made(e, gate); way(Hand(w, e, gate), value); return 'ok'
     waits = lambda: gate.sent and _answers(h)  # it took the press and has not come back from it, yet its window answers: it shows a dialog or a menu and waits for the person
     may_wait = what in ('press', 'expand', 'collapse') or what == 'select' and value is None
     if _ask(work, secs, enough=waits if may_wait else None) is not LEFT or may_wait and waits(): return 'ok'
@@ -1184,6 +1208,7 @@ def find(hwnd, name, secs=2.0, most=12, by='Name'):
     if by == 'Name' and not kind[1].startswith('Chrome_WidgetWin') and (r := _row(h, name)):
         try: return Nodes([{**r.node(), 'depth': 0, 'up': None}])
         except Eyes: pass
+    if h in HUSHED and (hits := [x for k in _parts(h) for x in find(k, name, min(secs, .6), most, by)]): return Nodes(hits[:most])
     parts = _parts(h) if kind in PARTED else None; what = lambda k: (_class(k), _title(k)); parts and parts.sort(key=lambda k: -PARTED[kind].get(what(k), 0))
     if (cost := _pieced(h, app)) is not None:
         hits = Nodes()
@@ -1218,6 +1243,34 @@ def find(hwnd, name, secs=2.0, most=12, by='Name'):
         _open.pop(h, None); r = None
     if r is None: q = name.lower(); return [{**n, 'up': None, 'depth': 0} for n in tree(h) if n['ref_id'] and (n['name' if by == 'Name' else 'aid'] or '').lower() == q][:most]  # taken out of the tree they stand alone
     return _remember(f'find {h}', h, *r)
+HOLDERS, DULL, HOLD = {}, set(), {'list', 'listbox', 'table', 'grid', 'outline', 'group'}  # {window: the lists in it, as it was read last, and where they lie}; the programs that take too long to look into theirs
+def far(hwnd, secs=.6, want='', most=4000):
+    """Entries of the long lists in a window that was just read, out of sight as well: [node], of which no more is known than the name. The File Explorer and most programs of today tell only of the entries that they show.
+    The list itself knows them all, and finds one by its name in a thousandth of a second. act(ref, 'show') brings it into sight. WANT: only those of that name, three at most. 'of': where the list lies that it stands in"""
+    h = _handle(hwnd); app = _program(_pid(h)).lower(); its = [r for k in dict.fromkeys((h, *_parts(h), *_pieces(h))) for r in HOLDERS.get(k, ())]
+    if not its or app in DULL or app in CAREFUL or app in FREEZES or _by_level(h): return []
+    def work(w):
+        w.client(secs); nodes, held, end = Nodes(), {}, time.monotonic() + secs - .1
+        try:
+            for r, box in its:
+                if not (p := _part(r.element, 'ItemContainer')): continue
+                try:
+                    last, before = None, len(nodes)
+                    while len(nodes) < (3 if want else most) and time.monotonic() < end:
+                        v = VARIANT(TEXT, value=_bstr(want)) if want else VARIANT(); e, name, k = c_void_p(), c_void_p(), c_int()
+                        try: hr = _call('IUIAutomationItemContainerPattern.FindItemByProperty', p, last, NUMBER['Name'] if want else 0, v, byref(e))
+                        finally: oleaut32.VariantClear(byref(v))
+                        if hr < 0 or not e.value: break
+                        last = held[len(nodes)] = e.value; _call('IUIAutomationElement.get_CurrentName', last, byref(name)); _call('IUIAutomationElement.get_CurrentControlType', last, byref(k))
+                        nodes.append({'ref_id': None, 'role': 'option' if k.value in (0, CUSTOM) else ROLE.get(k.value, 'option'), 'name': _string(name.value)[:LONGEST], 'value': None, 'states': ['offscreen'], 'bounds': _box(RECT()), 'available_actions': ['ScrollTo'], 'aid': None, 'cls': '', 'depth': 0, 'up': None, 'of': box})
+                    if want and len(nodes) > before: break
+                finally: _drop(p)
+            return nodes, held
+        except BaseException: _drop(*held.values()); raise
+    try: r = _ask(work, secs, undo=lambda r: _drop(*r[1].values()), about=h)
+    except Eyes as e: e.code == 'TIMEOUT' and DULL.add(app); return []
+    if r is LEFT: DULL.add(app); return []
+    return _remember(f'far {h}', h, *r)
 def kind(hwnd, number=50000, secs=1.0, most=80, whole=True):
     """The controls of one kind in a window, by the number that UI Automation has for it (50000: a button, 50030: a document), without reading the rest of the window. When that is not possible the whole of it is read, which may take seconds; WHOLE False: never."""
     h = _handle(hwnd); app = _program(_pid(h)).lower()

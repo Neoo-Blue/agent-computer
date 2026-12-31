@@ -276,7 +276,8 @@ def here(h, x, y):  # the pointer is on the window that is meant, or nothing is 
     if not family(f := under(x, y), h) and QUESTION[0](f): front(h); send(move(x, y)); return here(h, x, y)
     if not family(f := under(x, y), h): raise Fail(f'nothing was pressed: at that spot "{title(f)[:60] or cls(f)}" lies over "{title(h)[:60]}"', 'COVERED')
 class Cursor(C.Structure): _fields_ = [('size', W.DWORD), ('flags', W.DWORD), ('cur', H), ('x', W.LONG), ('y', W.LONG)]
-sig(U.LoadCursorW, H, H, H)
+sig(U.LoadCursorW, H, H, H); sig(U.GetIconInfoExW, W.BOOL, H, H)
+class Picture(C.Structure): _fields_ = [('size', W.DWORD), ('icon', W.BOOL), ('x', W.DWORD), ('y', W.DWORD), ('mask', H), ('color', H), ('number', W.WORD), ('module', W.WCHAR * 260), ('name', W.WCHAR * 260)]  # of a pointer, and where it comes from
 # the way of the hand: quick, slower where it arrives, and never quite a straight line
 def bow(a, b, most=60):  # the place after such a share of the way from A to B. It bends towards the middle of the screen, so it never leaves it, and by MOST points at most. The same places give the same way
     dx, dy = b[0] - a[0], b[1] - a[1]; d = math.hypot(dx, dy) or 1; x, y = dy / d, -dx / d; l, t, w, u = (U.GetSystemMetrics(i) for i in (76, 77, 78, 79))
@@ -334,7 +335,10 @@ def lies_open(g, x, y):  # is it this very window that can be seen there, or som
 def carriers(h, x, y): return {pid(q)[1] for q in (h, U.WindowFromPoint(W.POINT(x, y))) if q}  # the threads that may be the ones to carry what is taken there
 def carrying(threads):  # has it been taken? Nearly every program lets Windows itself carry its files, words and pictures, and as long as that goes on a window of this kind has caught the mouse
     return any(U.GetGUIThreadInfo(t, C.byref(g := Focus(size=C.sizeof(Focus)))) and g.capture and cls(g.capture) == 'CLIPBRDWNDCLASS' for t in threads)
-def refused(): return bool(U.GetCursorInfo(C.byref(c := Cursor(C.sizeof(Cursor))))) and bool(c.cur) and c.cur == U.LoadCursorW(None, 32648)  # while something is carried: the place under the pointer takes nothing. Windows shows the same sign for all programs
+def forbids(cur):  # is that the sign for "not here"? Windows 11 shows the one that every program can have, Windows 10 its own for what is carried: the first picture of a pointer in OLE32.dll
+    if not cur or cur == U.LoadCursorW(None, 32648): return bool(cur)
+    i = Picture(size=C.sizeof(Picture)); ok = U.GetIconInfoExW(cur, C.byref(i)); [G.DeleteObject(b) for b in (i.mask, i.color) if b]; return bool(ok) and i.number == 1 and i.module.lower().endswith('ole32.dll')
+def refused(): return bool(U.GetCursorInfo(C.byref(c := Cursor(C.sizeof(Cursor))))) and forbids(c.cur)  # while something is carried: the place under the pointer takes nothing. Windows shows its sign for all programs
 def of_files(x, y):  # does a list of files lie there: in the Explorer, on the desktop, in a window for opening and saving? What is taken out of it Windows always carries
     f = U.WindowFromPoint(W.POINT(x, y))
     while f and cls(f) != 'SHELLDLL_DefView': f = U.GetAncestor(f, 1)

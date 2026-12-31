@@ -2,7 +2,9 @@
 import math, pathlib, sys, time, types; sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent)); import pc_live as V
 WIN = sys.platform == 'win32'; H = __import__('pc_hands' if WIN else 'pc_hands_else')
-if WIN: import pc_show   # as long as Windows is the real one: the label asks it what the keys are called
+if WIN:  # as long as Windows is the real one: the label asks it what the keys are called, and it has the pictures of all pointers
+    import ctypes, pc_show
+    k = ctypes.WinDLL('kernel32').GetModuleHandleW; k.restype = ctypes.c_void_p; ctypes.WinDLL('ole32'); its = k('ole32.dll'); SIGNS = [H.forbids(c) for c in (H.U.LoadCursorW(None, 32648), H.U.LoadCursorW(its, 1), H.U.LoadCursorW(its, 2), H.U.LoadCursorW(its, 3), H.U.LoadCursorW(None, 32512), None)]
 bad = []
 def check(what, ok, more=''): (ok or bad.append(what)); print('ok   ' if ok else 'WRONG', what, '' if ok else str(more)[:400])
 def beside(p, a, b): d = math.hypot(b[0] - a[0], b[1] - a[1]); return abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / d   # how far a point lies from the straight line
@@ -81,6 +83,7 @@ if WIN:  # Windows says when it truly has something in its hand, and the place s
     x, leaves, at = carried(None); check('and inside of one window not at all', x is True and at['up left'] < .95, (x, at))
     x, leaves, at = carried(.1, says=1.2); check('the place is slow to say that it takes it: the button waits', x is True and at['up left'] >= 1.3, (x, at)); x, leaves, at = carried(.1, says=None); check('a place that takes nothing is told', x is False and at['up left'] < 2.4, (x, at))
     x, leaves, at = carried(.1, ends=.4, hold=('ctrl',)); check('ctrl stays down until the program has dealt with it: a copy would become a move', x is True and at[f"key {H.HELD['ctrl']} 1"] - at['up left'] >= .4, (x, at)); x, leaves, at = carried(.1, ends=9, hold=('ctrl',)); check('but not for ever', 1.9 < at[f"key {H.HELD['ctrl']} 1"] - at['up left'] < 2.4, at)
+    check('the sign for a place that takes nothing: that of Windows 11 and that of Windows 10, and neither an arrow nor the signs for moving and copying', SIGNS == [True, True, False, False, False, False], SIGNS)
     x, leaves, at = carried(.1, files=True, sure=lambda: False); check('a list that has moved just now: nothing is pressed', (x, at) == ('MOVED', {}), (x, at))
 p, _ = went((200, 900), (1400, 300), lambda: H.pull('window', (500, 500), (900, 800))); n = next(i for i, q in enumerate(desk.did) if q[1] == 'down'); a = [q[2:] for q in desk.did[:n] if q[1] == 'to']; b = [q[2:] for q in desk.did[n:] if q[1] == 'to']
 check('to where a line begins it goes in a bow', bowed(a, (200, 900), (500, 500), 8), a); check('the line itself is as straight as it was asked for', max(beside(q, (500, 500), (900, 800)) for q in b) < 1.5, b)
