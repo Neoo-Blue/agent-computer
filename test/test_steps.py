@@ -185,6 +185,8 @@ class H:
     FRONTS = []  # (when, the window of which program came to the front by itself)
     def fronted(p, since): return next((q for t, q in H.FRONTS if t > since and q != p), 0)
     def told(p): return H.RANG.get(p, 0)
+    def naming(h): return None
+    def holds(h): return None
     def nap(secs, top=False, least=.004): time.sleep(min(secs, .01)); return False
     def still(): return False
     def modern(h): return False
@@ -1032,7 +1034,7 @@ if pc.WIN:  # WinUI shows one menu after the other in the same window, and no me
     # its entry is told all the same, without a place, and what lies behind it hangs there alone
     ghost_ = Control('menuitem', 'Export', 0); ghost_.b = B(0, 0, 0, 0); shown_, act_ = [], E.act; E.act = lambda ref, what, *a, **k: (what == 'show' and shown_.append(ref), act_(ref, what, *a, **k))[1]; had_ = pc.rested
     def leaves(): comes_up(); opens(sub_); PC.front = other_; paper_.c.append(ghost_)
-    folds_.on = lambda: (ghost_ in paper_.c and paper_.c.remove(ghost_), opens(file_)); H.press = alone_; paper(); S_('click', 'File'); pc.rested = lambda w: (setattr(pc, 'rested', had_), leaves()); t0 = time.time(); r = S_('click', 'Export'); pc.rested, E.act, H.press = had_, act_, key_; ghost_ in paper_.c and paper_.c.remove(ghost_); folds_.on = lambda: opens(file_); check('the menu went in the very moment before, and its entry is still told: it is not asked to come into sight, and the menu is opened again', (presses(), again_ in r, shown_), (['File', 'File', 'Export'], True, []))
+    folds_.on = lambda: (ghost_ in paper_.c and paper_.c.remove(ghost_), opens(file_)); H.press = alone_; paper(); S_('click', 'File'); pc.rested = lambda w: (setattr(pc, 'rested', had_), leaves()); t0 = time.time(); r = S_('click', 'Export'); pc.rested, E.act, H.press = had_, act_, key_; ghost_ in paper_.c and paper_.c.remove(ghost_); folds_.on = lambda: opens(file_); check('the menu went in the very moment before, and its entry is still told: it is not asked to come into sight, and the menu is opened again: once so that the further one goes, and once for the entry', (presses(), again_ in r, shown_), (['File', 'File', 'File', 'Export'], True, []))
     # an explanation is no menu, though WinUI shows it in the same kind of window
     tip_ = Window('paper.exe', '', Control('statictext', 'Hands it to somebody', 300), pid=91, cls='menu', b=B(0, 470, 200, 40)); tip_.hint = True
     plus_ = Control('button', 'Plus', 440); plus_.on = lambda: opens(tip_); paper_.c.append(plus_); paper(); S_('click', 'Plus'); shuts(tip_); comes_up(); r = S_('click', 'New sheet'); paper_.c.remove(plus_); check('an explanation has come up under the pointer while something was pressed: that has opened no menu, and is not pressed again', (r[:4], presses()), ('STOP', ['Plus']))
@@ -1059,6 +1061,44 @@ if pc.WIN:  # another window right where the mouse is pressed
     def told_(n): times_[0] = n; paper(); r = S_('double', 'photo.jpg'); return r[:4], presses(), times_[0]
     H.click = covered_; r = told_(2), told_(9); H.click = clicked_; check('a window comes up over the place in the moment before something is pressed there: ours to the front once more, twice at most', r, (('ok', ['photo.jpg'], 0), ('STOP', [], 6)))
     H.foreign, H.under = had_; paper_.c[1].on = lambda: opens(fly_)
+    # one key after the other, and one of them goes to somebody else
+    def pressed_(*comes):  # after so many of them a window comes up
+        paper(); H.press = lambda h, c, mine=False: (setattr(PC, 'front', paper_), PC.did.append(f'key {c}'), len([x for x in PC.did if x.startswith('key')]) in comes and comes_up())[0] or True; r = S_('key', 'ctrl+home', 'shift+ctrl+right', 'ctrl+c'); H.press = key_; return 'in the same moment "An update"' in r, 'If ctrl+shift+right was not' in r, 'If ctrl+c was not' in r
+    check('a window comes to the front while one key is pressed after the other: which of them it may have got is told', [pressed_(), pressed_(2), pressed_(3)], [(False, False, False), (True, True, False), (True, False, True)])
+    paper(); H.press = lambda h, c, mine=False: (PC.did.append(f'key {c}'), comes_up()); r = S_('key', 'escape'); H.press = key_; check('.. but not of escape: what lies behind comes to the front then', 'in the same moment' in r, False)
+    # a menu that is too young takes no click, also when its entry looks pressed
+    exp_ = file_.c[0]; kept_ = exp_.role, exp_.node, exp_.on, H.region, H.click; exp_.role = 'menuitem'; node_ = exp_.node; exp_.node = lambda: {**node_(), 'states': ['expanded' if sub_.open and sub_ in PC.windows else 'collapsed', 'haspopup'], 'available_actions': ['Click', 'Expand']}; once_ = [1]; exp_.on = lambda: None if once_ and once_.pop() else opens(sub_); H.region = lambda *a: str(len(PC.did)).encode()
+    paper(); S_('click', 'File'); S_('click', 'Export'); check('the further menu does not come, and its entry says that it is still folded up: once more', (presses(), sub_.open), (['File', 'Export', 'Export'], True)); paper(); once_[:] = []; S_('click', 'File'); S_('click', 'Export'); check('.. and where it comes the entry is pressed once', presses(), ['File', 'Export']); exp_.role, exp_.node, exp_.on, H.region, H.click = kept_
+    # the last escape finds the first menu gone and the further one alone
+    H.press = lambda h, c, mine=False: (PC.did.append(f'key {c}'), torn_ and torn_.pop() and (shuts(file_), None) or c == 'escape' and (file_.open or not sub_.open) and shuts(*[v for v in (sub_, file_) if v.open and v in PC.windows][:1])) and True
+    torn_ = [1]; paper(); S_('click', 'File'); S_('click', 'Export'); S_('key', 'escape', 'escape'); check('escape has shut the first menu, and the further one is left alone: the first one is opened for it, and then both are shut', (presses(), file_.open, sub_.open), (['File', 'Export', 'File'], False, False)); H.press = alone_
+    def orphan_(*a): paper(); S_('click', 'File'); S_('click', 'Export'); tears(); other_.open = False; PC.windows.remove(other_); PC.front = paper_; pc.UNROLLED[:] = None, [], 0, False, set(); PC.did.clear(); r = S_(*a); return r[:2], [q for q in PC.did if q != 'key escape'], PC.did.count('key escape'), file_.open, sub_.open
+    r = orphan_('click', 'Send'), orphan_('key', 'escape'), orphan_('click', 'File'); shuts(); check('a further menu that hangs there alone, and nobody knows since when: it is shut before anything else is done in that window', r, (('ok', ['press File', 'press Send'], 2, False, False), ('ok', ['press File'], 2, False, False), ('ok', ['press File', 'press File'], 2, True, False)))
+    torn_ = [1]; paper(); S_('click', 'File'); S_('click', 'Export'); H.press = lambda h, c, mine=False: (torn_ and torn_.pop() and (tears(), opens(sub_)), alone_(h, c))[1]; S_('key', 'escape'); H.press = alone_; S_('key', 'escape'); check('.. also when that has happened between two times escape', (presses(), file_.open, sub_.open), (['File', 'Export', 'File', 'File'], False, False))
+    paper(); S_('click', 'File'); opens(sub_); pc.UNROLLED[:] = None, [], 0, False, set(); PC.did.clear(); S_('click', 'Send'); check('.. but not where its first one is there', PC.did, ['press Send']); H.press = key_
+    # one more is to be chosen, with ctrl held
+    row_ = paper_.c[2]; kept_ = row_.node, row_.on; node_ = row_.node; marked_ = [False]; row_.node = lambda: {**node_(), 'states': ['selected'] * marked_[0]}
+    for how_, on_, want_ in (('the click was lost', lambda: comes_up() if len(presses()) < 2 else marked_.__setitem__(0, True), (['photo.jpg'] * 2, True)), ('the click has arrived', lambda: (marked_.__setitem__(0, not marked_[0]), comes_up()), (['photo.jpg'], True))): marked_[0] = False; row_.on = on_; paper(); S_('click', 'photo.jpg', 'ctrl'); check(f'a window comes up while one more is chosen with ctrl held: {how_}', (presses(), marked_[0]), want_)
+    row_.node, row_.on = kept_
+    # the little field in which a file gets its name: every window that comes up shuts it
+    kept_ = H.front, H.signs, CAN['option']; new_ = Control('option', 'New folder', 50); old_ = Control('option', 'report.txt', 90); bar_ = Control('tab', 'Things', 5); things_ = Window('explorer.exe', 'Things', bar_, new_, old_, pid=93, cls='CabinetWClass'); field_ = Control('textfield', 'Name', 300); its_ = [new_]; H.naming = lambda h: 7 if h == things_.h and field_ in things_.c else None; H.holds = lambda f: field_.value
+    def ends_(): field_ in things_.c and (things_.c.remove(field_), setattr(its_[0], 'name', field_.value)); PC.cursor = things_.cursor = its_[0]
+    def keys_(h, c, mine=False):
+        PC.did.append(f'key {c}'); H.LAST[0] = time.time()
+        if c == 'f2' and PC.cursor in (new_, old_): its_[:] = [PC.cursor]; field_.value = PC.cursor.name; PC.marked = True; things_.c.append(field_); PC.cursor = things_.cursor = field_
+        elif c == 'escape' and field_ in things_.c: field_.value = its_[0].name; ends_()
+        elif c == 'return': PC.did.append('opens ' + its_[0].name) if field_ not in things_.c else ends_()
+        return True
+    def begins_(name='New folder', cursor=None): things_.c[:] = [bar_, new_, old_]; new_.name = name; old_.name = 'report.txt'; shuts(); H.FRONTS.clear(); reset(things_); PC.cursor = things_.cursor = new_; pc.NAMING[:] = None, '', 0; T_('key', 'f2')
+    def T_(*a): r = str(step(a[0], 'things', *a[1:])); time.sleep(.01); return r
+    def away_(on=None): ends_(); on and setattr(things_, 'cursor', on); other_.open = True; other_ in PC.windows or PC.windows.append(other_); PC.front = other_; PC.cursor = None; pc.windows()
+    new_.on = lambda: setattr(things_, 'cursor', new_) or setattr(PC, 'cursor', new_); old_.on = lambda: setattr(things_, 'cursor', old_) or setattr(PC, 'cursor', old_); H.press = keys_; H.signs = lambda h, t, gap=0: (kept_[1](h, t), setattr(H, 'LAST', [time.time()]))
+    begins_(); away_(); r = T_('type', 'Invoices'); away_(); r2 = T_('key', 'return'); check('a window has shut the field for the name of a file: it is opened again for the text, and return would open the folder afterwards', (new_.name, 'opened again first' in r, 'return was not pressed' in r2, PC.did), ('Invoices', True, True, ['key f2', 'key f2']))
+    begins_(); away_(bar_); r = T_('type', 'Invoices'); T_('key', 'return'); check('.. the cursor lies elsewhere by then: the file is clicked first', (new_.name, PC.did), ('Invoices', ['key f2', 'key f2', 'press New folder', 'key f2', 'key return']))
+    begins_(); away_(old_); r = T_('type', 'Invoices'); check('.. and on another file: that one does not get the name', (r[:4], 'The file is called "New folder" now' in r, new_.name, old_.name, field_ in things_.c), ('STOP', True, 'New folder', 'report.txt', False))
+    begins_(); away_(); T_('key', 'delete'); check('.. a key that was meant for the text in it', PC.did, ['key f2', 'key f2', 'key delete']); begins_(); away_(); T_('key', 'f5'); check('.. and one that was not', PC.did, ['key f2', 'key f5'])
+    begins_(); T_('type', 'Invoices'); T_('key', 'return'); r = T_('type', 'x'); check('a name that we have finished ourselves stays as it is', (r[:4], new_.name, PC.did), ('STOP', 'Invoices', ['key f2', 'key return'])); begins_(); away_(); H.LAST[0] = time.time() + 1; r = T_('type', 'x'); check('.. and one after which something else was pressed', (r[:4], PC.did), ('STOP', ['key f2']))
+    H.front, H.signs, CAN['option'] = kept_; H.press = key_; H.LAST = [0]; H.naming = lambda h: None; paper()
 def seen_(what):
     out, sys.stdout = sys.stdout, io.StringIO()
     try: pc.main(['see', what])

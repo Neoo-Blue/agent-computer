@@ -333,7 +333,10 @@ def click(h, x, y, which='left', count=1, hold=(), calm=False, on=None):  # ON: 
         finally: send(*([button(which, 1)] if down else []), *[key(q, 1, None) for q in reversed(k)]); pressed_at(x, y)
         return seen([(x, y)])
     if not k: send(move(x, y), *[button(which, i) for _ in range(count) for i in (0, 1)]); pressed_at(x, y); return seen([(x, y)])
-    try: send(*[key(q, 0, None) for q in k], move(x, y)); time.sleep(.015); send(*[button(which, i) for _ in range(count) for i in (0, 1)]); pressed_at(x, y); time.sleep(.02); taken(h, .3)  # ctrl stays down until the click has been taken: a slow program looks at it only then
+    try:
+        send(*[key(q, 0, None) for q in k], move(x, y)); time.sleep(.015)
+        if foreign(h, x, y): raise Fail('nothing was pressed: another window came up there in this very moment', 'COVERED')
+        send(*[button(which, i) for _ in range(count) for i in (0, 1)]); pressed_at(x, y); time.sleep(.02); taken(h, .3)  # ctrl stays down until the click has been taken: a slow program looks at it only then
     finally: send(*[key(q, 1, None) for q in reversed(k)])
     seen([(x, y)])
 def lies_open(g, x, y):  # is it this very window that can be seen there, or something that hangs on it? Another window of the same program is not
@@ -350,15 +353,18 @@ def forbids(cur):  # is that the sign for "not here"? Windows 11 shows the one t
     if not cur or cur == U.LoadCursorW(None, 32648): return bool(cur)
     i = Picture(size=C.sizeof(Picture)); ok = U.GetIconInfoExW(cur, C.byref(i)); [G.DeleteObject(b) for b in (i.mask, i.color) if b]; return bool(ok) and i.number == 1 and i.module.lower().endswith('ole32.dll')
 def refused(): return bool(U.GetCursorInfo(C.byref(c := Cursor(C.sizeof(Cursor))))) and forbids(c.cur)  # while something is carried: the place under the pointer takes nothing. Windows shows its sign for all programs
-def of_files(x, y):  # does a list of files lie there: in the Explorer, on the desktop, in a window for opening and saving? What is taken out of it Windows always carries
-    f = U.WindowFromPoint(W.POINT(x, y))
+def in_files(f):  # is this control part of a list of files: in the Explorer, on the desktop, in a window for opening and saving?
     while f and cls(f) != 'SHELLDLL_DefView': f = U.GetAncestor(f, 1)
     return bool(f)
+def of_files(x, y): return in_files(U.WindowFromPoint(W.POINT(x, y)))  # does such a list lie there? What is taken out of it Windows always carries
+def naming(h):  # the little field in which a file of the window H gets its name just now
+    g = Focus(size=C.sizeof(Focus)); f = g.focus if U.GetGUIThreadInfo(pid(h)[1], C.byref(g)) else None; return f if f and cls(f) == 'Edit' and in_files(f) else None
 def carry(h, a, g, b, which='left', hold=(), secs=.3, sure=None):  # takes something at A in the window H and puts it down at B in the window G, the way a hand does it: a small pull that says "I am taking it", the way there, a moment over the place until it is ready, and only then the keys and the button. SURE: it is an entry of a list, and does it still lie at A? False comes back when the place at B takes nothing, and COVERED when another window came up there after the button had been let go
     front(h); apart(*a); go(h, *a); here(h, *a); settle(.02, .3); k = [HELD[q] for q in hold]; dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6)
     if sure and not sure(): raise Fail('its list has moved in the very moment in which it was to be taken, and something else lies there now', 'MOVED')
     its = carriers(h, *a); files = sure and of_files(*a); down = []; no = False; p = pid(h)[0]; rests = not files and (at_rest(p, its) or time.sleep(.03) or at_rest(p, its))
     busy = lambda: rests and not carrying(its) and at_rest(p, its) is False  # it has not dealt with the hand yet. Said only of a program of which Windows could tell before the press that it had nothing to do
+    if foreign(h, *a): raise Fail('nothing was taken: another window came up there in this very moment', 'NOT_TAKEN')  # the button would go down in that one, and the hand would carry nothing
     send(move(*a), button(which, 0))
     try:
         time.sleep(.07)

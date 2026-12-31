@@ -264,7 +264,7 @@ STEPS
 ```powershell
 $py = "$HOME\.pc\py\Scripts\python.exe"
 & $py test\mastery.py "character map"    # 学会一个程序，再在里面做一整件事
-& $py test\basics.py                     # 96 项基本功考试（没有 Word 则为 93 项）
+& $py test\basics.py                     # 97 项基本功考试（没有 Word 则为 94 项）
 ```
 
 两个都需要英文版 Windows。它们会打开真实的窗口，占用你的鼠标和键盘，测试期间请两样都不要碰。[全部测试](docs/measured.md#run-it-yourself)

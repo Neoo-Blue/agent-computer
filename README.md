@@ -262,7 +262,7 @@ On your own computer, in the folder of the copy, once `pc` is installed:
 ```powershell
 $py = "$HOME\.pc\py\Scripts\python.exe"
 & $py test\mastery.py "character map"    # learns one program, then does a whole job in it
-& $py test\basics.py                     # an exam of 96 basic skills (93 without Word)
+& $py test\basics.py                     # an exam of 97 basic skills (94 without Word)
 ```
 
 Both expect English Windows. They open real windows and use your mouse and keyboard, so leave both alone meanwhile. [All tests](docs/measured.md#run-it-yourself)

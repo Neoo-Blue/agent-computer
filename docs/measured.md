@@ -261,11 +261,11 @@ The checking of the results is not in these times. The steps were known beforeha
 
 **Nine everyday things that belong to no program** ([test/everyday.py](../test/everyday.py)): printing to a PDF, a folder made, filled and packed by its menus, a file made read only, a piece cut out of the screen, the Run window, the Start menu, a symbol, a terminal, a second desktop. 9 of 9 were right, in 49 s. Six of them had failed when the test was new.
 
-**An exam of basic skills** ([test/basics.py](../test/basics.py)) with 96 checks: what everybody does at a computer, each once, in the window, the folder or the page. Three of them need Word. GitHub runs the other 93.
+**An exam of basic skills** ([test/basics.py](../test/basics.py)) with 97 checks: what everybody does at a computer, each once, in the window, the folder or the page. Three of them need Word. GitHub runs the other 94.
 
 | Part | Checks | For example |
 |---|---:|---|
-| Controls | 14 | a drop-down list, a slider, a date, a menu inside a menu |
+| Controls | 15 | a drop-down list, a slider, a date, a menu inside a menu |
 | Mouse | 11 | the right and the middle button, resting on something, a button far outside of what can be seen |
 | Keys | 7 | shortcuts, letters of every kind, marking and copying |
 | Drag and drop | 4 | inside a window, and as a copy with ctrl held |
@@ -432,8 +432,8 @@ So the goal, a program mastered within 30 to 60 seconds, is met by the tool. A w
 | Job | What it does | Windows |
 |---|---|---|
 | real-desktop, seven times | Notepad; a program that draws its own buttons; web pages; a website that is learned; popups; the library, on a shelf of its own for tests | Server 2025, Notepad also on Server 2022 |
-| basics | the exam of basic skills without Word: 93 checks, on the older one 86 | Server 2025 and 2022 |
-| windows-11 | the same 93 checks; documents in tabs, and kinds of files without a program; 17 single skills in the programs that come with it | 11, on ARM |
+| basics | the exam of basic skills without Word: 94 checks, on the older one 87 | Server 2025 and 2022 |
+| windows-11 | the same 94 checks; documents in tabs, and kinds of files without a program; 17 single skills in the programs that come with it | 11, on ARM |
 | skills | the made-up computer and the other tests that open no visible window; single skills in real programs; Character Map learned and used with a stopwatch | Server 2025 |
 | admin | programs that run as administrator | Server 2025 |
 | over-an-old-one | the installer over the first version, while its files are in use | Server 2025 |
