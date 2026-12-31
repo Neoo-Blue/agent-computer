@@ -1,0 +1,38 @@
+name: arm
+on: { push: { branches: ["win-arm-try**"] } }
+permissions: { contents: read }
+jobs:
+  shows:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-2025], part: [1, 2, 3, 4] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v5
+      - name: install from this copy
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1; Stop-Process -Name WWAHost -Force -ErrorAction SilentlyContinue
+      - name: when does a new file show
+        if: always()
+        timeout-minutes: 11
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe -X utf8 test/t38.py shows 540 ${{ matrix.part }}
+  exam:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-2025], ref: [new, before], part: [1, 2] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - { name: without what is new, if: "matrix.ref == 'before'", shell: bash, run: "git fetch --depth 1 origin right-field && git checkout FETCH_HEAD -- . ':!test' && git status --short | head -20" }
+      - name: install from this copy
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1; Stop-Process -Name WWAHost -Force -ErrorAction SilentlyContinue
+      - name: another window comes up again and again
+        if: always()
+        timeout-minutes: 9
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe -X utf8 test/t38.py exam 1${{ matrix.part }} controls mouse keys drops files crowd errand windows starts lists reading system
+      - name: once more
+        if: always()
+        timeout-minutes: 9
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe -X utf8 test/t38.py exam 2${{ matrix.part }} controls mouse keys drops files crowd errand windows starts lists reading system
