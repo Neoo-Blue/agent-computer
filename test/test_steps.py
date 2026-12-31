@@ -101,6 +101,8 @@ class H:
     def menus(h, deep=3): return []
     def told_in(h): return 0
     def to_desktop(c): return False
+    @staticmethod
+    def leads_away(c): return c.lower() in ('alt+f4', 'cmd+q')
     def among(c, those): return c.lower() in those
     def chord(c): PC.did.append(f'chord {c}')
     def carry(h, a, g, b, which='left', hold=(), secs=.3, along=None, sure=None): PC.did.append(f'carry {at(win(h), *a).name} to {(at(win(g), *b) or win(g)).name if at(win(g), *b) else win(g).title}' + (' with ' + '+'.join(hold) if hold else ''))
@@ -1226,10 +1228,10 @@ if sys.platform != 'win32':  # a sheet that completes what is typed makes Januar
     finally: H.paste = kept_
 # keys that the desktop keeps for itself never reach a window: the command is pressed by its name, and when nobody knows one that is said
 w_ = Window('pages', 'Letter', Control('document', 'text', 60)); reset(w_); kept_ = pc.WIN, pc.map_of, pc.press, pc.quicker; pc.WIN = False; H.to_desktop = staticmethod(lambda k: k.lower() in ('ctrl+f12', 'ctrl+f11')); by_name_ = []
-pc.map_of = lambda k: {'items': {'insert table...': ['Insert Table...', 'menuitem', [['Table', 'menuitem']], 'ctrl+f12', ''], 'bold': ['Bold', 'menuitem', [['Format', 'menuitem']], 'ctrl+b', '']}}; pc.press = lambda verb, app, name, *a: by_name_.append(name) or ('ok (it says "Insert Table...") (found by Table)', 'menu')
+pc.map_of = lambda k: {'items': {'insert table...': ['Insert Table...', 'menuitem', [['Table', 'menuitem']], 'ctrl+f12', ''], 'bold': ['Bold', 'menuitem', [['Format', 'menuitem']], 'ctrl+b', ''], 'quit pages': ['Quit Pages', 'menuitem', [['Pages', 'menuitem']], 'cmd+q', '']}}; pc.press = lambda verb, app, name, *a: by_name_.append(name) or ('ok (it says "Insert Table...") (found by Table)', 'menu')
 try:
     r_ = [pc.one_key(w_.row(), k) for k in ('Ctrl+F12', 'ctrl+f11', 'ctrl+b')]; check('by its name, or said', (by_name_, r_, [x for x in PC.did if x.startswith('key')]), (['Table > Insert Table...'], ['ok (by its name, "Insert Table...": the desktop keeps Ctrl+F12 for itself)', 'ok, but the desktop keeps ctrl+f11 for itself, and pages has not seen it', None], ['key ctrl+f11', 'key ctrl+b']))
-    pc.TOLD_OF.clear(); check('and nobody is told to use such keys', [bool(pc.quicker(w_.row(), n)) for n in ('Insert Table...', 'Bold')], [False, True])
+    pc.TOLD_OF.clear(); check('and nobody is told to use such keys, nor those that are refused because they end the program', [bool(pc.quicker(w_.row(), n)) for n in ('Insert Table...', 'Bold', 'Quit Pages')], [False, True, False])
 finally: pc.WIN, pc.map_of, pc.press, pc.quicker = kept_; H.to_desktop = staticmethod(lambda c: False)
 # a page that asks "Leave site?" in the window of the browser itself: the answer that has not the cursor is the one that loses nothing
 b_ = Window('chrome', 'Shop'); reset(b_); q_ = [[{'role': 'button', 'name': n, 'states': s, 'bounds': B(x, 0, 60, 20), 'ref_id': n} for n, s, x in (('Leave', ['focused'], 200), ('Cancel', [], 100))]]; pressed_ = []; kept_ = pc.WIN, pc.NAT, pc.browser_pid, E.__dict__['act']

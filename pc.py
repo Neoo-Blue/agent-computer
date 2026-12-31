@@ -2050,7 +2050,7 @@ def quicker(w, name):  # there is a shortcut for what was just clicked: said onc
     try:
         app = key_of(w); q = clean(name); e = map_of(app).get('items', {}).get(q)
         k = e and e[3] or next((b for a, b in table(app) if clean(a) == q), ''); who = L.me().agent, app, q
-        if not k or who in TOLD_OF or not WIN and H.to_desktop(k) or not re.search(r'ctrl|cmd|alt\+|^f\d', k) or sum(x[:2] == who[:2] for x in TOLD_OF if len(x) > 2) > 40: return ''
+        if not k or who in TOLD_OF or H.leads_away(k) or not WIN and H.to_desktop(k) or not re.search(r'ctrl|cmd|alt\+|^f\d', k) or sum(x[:2] == who[:2] for x in TOLD_OF if len(x) > 2) > 40: return ''
         TOLD_OF.add(who); return f' (quicker the next time: key {k})'
     except (Fail, OSError, KeyError): return ''
 def say_keys(rows, most=40): [print(f'  {a}: {b}' + (f'   ({c})' if c else '')) for a, b, c, _ in rows[:most]]; len(rows) > most and print(f'  and {len(rows) - most} more: pc keys APP WORD')

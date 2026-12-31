@@ -10,6 +10,8 @@ def check(what, ok, more=''): (ok or bad.append(what)); print('ok   ' if ok else
 def beside(p, a, b): d = math.hypot(b[0] - a[0], b[1] - a[1]); return abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / d   # how far a point lies from the straight line
 def along(p, a, b): d = math.hypot(b[0] - a[0], b[1] - a[1]); return ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / d
 
+check('the keys that end a program or leave it are known: they are refused, so nobody is told to use them', [H.leads_away(c) for c in (*(('cmd+q', 'cmd+tab') if sys.platform == 'darwin' else ('alt+f4', 'alt+tab')), 'ctrl+s', 'f5')] == [True, True, False, False])
+
 # a screen of 1920 by 1080 with one window, and a menu that hangs out of it
 class Desk:
     def __init__(s): s.did = []; s.at = 0, 0; s.flags = 1; s.cur = 7; s.clip = 0, 0, 1920, 1080; s.menu = None
