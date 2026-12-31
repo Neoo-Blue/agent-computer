@@ -331,19 +331,37 @@ def lies_open(g, x, y):  # is it this very window that can be seen there, or som
         if not f or f == g: return bool(f)
         f = U.GetWindow(f, 4)
     return False
-def carry(h, a, g, b, which='left', hold=(), secs=.3):  # takes something at A in the window H and puts it down at B in the window G, the way a hand does it: a small pull that says "I am taking it", the way there, a moment over the place until it is ready, and only then the keys and the button
-    front(h); apart(*a); go(h, *a); here(h, *a); settle(.02, .3); k = [HELD[q] for q in hold]; dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6); send(move(*a), button(which, 0)); down = []
+def carriers(h, x, y): return {pid(q)[1] for q in (h, U.WindowFromPoint(W.POINT(x, y))) if q}  # the threads that may be the ones to carry what is taken there
+def carrying(threads):  # has it been taken? Nearly every program lets Windows itself carry its files, words and pictures, and as long as that goes on a window of this kind has caught the mouse
+    return any(U.GetGUIThreadInfo(t, C.byref(g := Focus(size=C.sizeof(Focus)))) and g.capture and cls(g.capture) == 'CLIPBRDWNDCLASS' for t in threads)
+def refused(): return bool(U.GetCursorInfo(C.byref(c := Cursor(C.sizeof(Cursor))))) and bool(c.cur) and c.cur == U.LoadCursorW(None, 32648)  # while something is carried: the place under the pointer takes nothing. Windows shows the same sign for all programs
+def of_files(x, y):  # does a list of files lie there: in the Explorer, on the desktop, in a window for opening and saving? What is taken out of it Windows always carries
+    f = U.WindowFromPoint(W.POINT(x, y))
+    while f and cls(f) != 'SHELLDLL_DefView': f = U.GetAncestor(f, 1)
+    return bool(f)
+def carry(h, a, g, b, which='left', hold=(), secs=.3, sure=None):  # takes something at A in the window H and puts it down at B in the window G, the way a hand does it: a small pull that says "I am taking it", the way there, a moment over the place until it is ready, and only then the keys and the button. SURE: it is an entry of a list, and does it still lie at A? False comes back when the place at B takes nothing
+    front(h); apart(*a); go(h, *a); here(h, *a); settle(.02, .3); k = [HELD[q] for q in hold]; dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6)
+    if sure and not sure(): raise Fail('its list has moved in the very moment in which it was to be taken, and something else lies there now', 'MOVED')
+    its = carriers(h, *a); files = sure and of_files(*a); send(move(*a), button(which, 0)); down = []; no = False
     try:
         time.sleep(.07)
         for i in (1, 2, 3): send(move(a[0] + dx * i // 2, a[1] + dy * i // 2)); time.sleep(.02)
+        taken(h, 3); t0 = time.monotonic()  # it may have been busy until now
+        while files and not carrying(its):  # with several files, or for the first time, the Explorer needs a while until it has them in its hand. When the button comes up before that, nothing is put down anywhere
+            if time.monotonic() - t0 > 3: raise Fail('it could not be taken: it was pulled at for three seconds and stayed where it was', 'NOT_TAKEN')
+            i += 1; send(move(a[0] + dx * 3 // 2 + i % 2, a[1] + dy * 3 // 2)); time.sleep(.02)
         travel((a[0] + dx, a[1] + dy), b, secs, 8); send(move(*b))  # only a slight bow: a tab that leaves its row becomes a window of its own
         for q in k: send(key(q, 0, None)); down.append(q)
         if not lies_open(g, *b): raise Fail(f'it was not put down: over that place lies "{title(under(*b))[:60] or cls(under(*b))}"', 'COVERED')
-        for i in range(9): send(move(b[0] + (i % 2) * 2, b[1])); time.sleep(.03)
-        send(move(*b)); time.sleep(.02)
+        i = 0; t0 = time.monotonic(); late = lambda: time.monotonic() - t0 < 1.5 and refused() if carrying(its) else root(g) != root(h) and time.monotonic() - t0 < 1  # the place has not said yet that it takes it, or the program still has not got it in its hand
+        while i < 9 or late(): send(move(b[0] + (i % 2) * 2, b[1])); time.sleep(.03); i += 1
+        send(move(*b)); time.sleep(.02); no = carrying(its) and refused()
     except BaseException: send(key(27, 0, None), key(27, 1, None)); raise  # escape: it goes back to where it was
-    finally: send(button(which, 1)); time.sleep(.03); send(*[key(q, 1, None) for q in reversed(down)])
-    seen([a, b], True)
+    finally:
+        send(button(which, 1)); time.sleep(.03); end = time.monotonic() + 2
+        while carrying(its) and time.monotonic() < end: time.sleep(.01)  # the program looks at the keys only when it deals with the drop: let go before that, what was to be copied is moved
+        send(*[key(q, 1, None) for q in reversed(down)])
+    seen([a, b], True); return not no
 def glide(x, y, secs=.2):  # to a place as a hand goes there, so that whatever waits for a pointer on its way notices it
     a = whereabouts(); travel(a, (x, y), secs, 3 if a == POINTED[0] else 60)  # from one entry that unfolds to the next one it stays in its row
     for q in (x, x + 1, x): send(move(q, y)); time.sleep(.01)

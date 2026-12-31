@@ -4606,7 +4606,13 @@ def carried_over(app, a, other, b, held='', again=True, late=0):  # drag and dro
             else: H.lay(g['hwnd'], x, y, b_, h_); H.lay(w['hwnd'], x + far_ + 60, y, max(right, 200), t)
             H.front(g['hwnd']); H.front(w['hwnd']); H.settle(.05, .8); w, p, n = place_of(app, a); g, q, m = goal(); H.front(w['hwnd'])
     n and n.get('ref_id') or beside(w, p[0] - int(w['bounds']['x']), p[1] - int(w['bounds']['y']), None if re.fullmatch(POINT, a) else a); which = 'right' if 'right' in held else 'left'  # a control is known by its name, only a place has to be read
-    if WIN: H.carry(w['hwnd'], p, g['hwnd'], q, which, hold); return 'ok (with the real mouse)' + aside_
+    if WIN:
+        still = lambda: E.now(n['ref_id']) is None or lies_still(n)  # what cannot be asked any more has not moved for that
+        try: took = H.carry(w['hwnd'], p, g['hwnd'], q, which, hold, sure=still if n and n.get('ref_id') and n['role'] in (*ROWS, 'cell') else None)
+        except Fail as x:
+            if x.code not in ('MOVED', 'NOT_TAKEN') or late > 2 * (x.code == 'MOVED'): raise
+            time.sleep(.3); return carried_over(app, a, other, b, held, again, late + 1)  # nothing was taken yet
+        return 'ok (with the real mouse)' + aside_ + (', but the pointer said there that this place takes nothing: look whether it has arrived' if took is False else '')
     in_ = [*q]
     def along():
         c = m and m.get('ref_id') and not m.get('hwnd') and E.now(m['ref_id']); r = c and c.get('name') == m.get('name') and 'offscreen' not in (c.get('states') or []) and c['bounds']
