@@ -1,0 +1,51 @@
+name: arm
+on: { push: { branches: ["win-arm-try**"] } }
+permissions: { contents: read }
+jobs:
+  errand:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-2025], seed: [1, 2, 3, 0] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: install from this copy
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1; Stop-Process -Name WWAHost -Force -ErrorAction SilentlyContinue
+      - name: the small job in the File Explorer again and again
+        if: always()
+        timeout-minutes: 13
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe -X utf8 test/t38.py errand 600 ${{ matrix.seed }}
+  exam:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-2025], part: [1, 2, 3, 4] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: install from this copy
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1; Stop-Process -Name WWAHost -Force -ErrorAction SilentlyContinue
+      - name: another window comes up again and again
+        if: always()
+        timeout-minutes: 9
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe -X utf8 test/t38.py exam 1${{ matrix.part }} controls mouse keys drops files crowd errand windows starts lists reading system
+      - name: once more
+        if: always()
+        timeout-minutes: 9
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe -X utf8 test/t38.py exam 2${{ matrix.part }} controls mouse keys drops files crowd errand windows starts lists reading system
+  tabs:
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3] } }
+    runs-on: windows-11-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: install from this copy
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1; Stop-Process -Name WWAHost -Force -ErrorAction SilentlyContinue
+      - name: several documents in one window
+        if: always()
+        timeout-minutes: 15
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe -X utf8 test/test_tabs.py
