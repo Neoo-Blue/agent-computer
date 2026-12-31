@@ -4821,12 +4821,14 @@ def loudness(a):  # volume [0-100 | mute | unmute]
     x = a[0].lower() if a else ''; n = re.sub(r'%$', '', x)
     if x and not n.isdigit() and x not in ('mute', 'unmute', 'on', 'off'): raise Fail('pc volume [0-100|mute|unmute]')
     v, m = H.shell(H.volume)(int(n) if n.isdigit() else None, {'mute': True, 'off': True, 'unmute': False, 'on': False}.get(x)); return f'volume {v}' + (', muted' if m else '')
-def ready_for(w):  # a window for saving looks first whether there is such a folder as was just typed. Until then its button is off, and return does nothing
-    end = time.time() + .8
-    while time.time() < end:
+def ready_for(w):  # a window for saving looks first whether there is such a folder as was just typed. Until then its button is off, and return does nothing. With the cursor in the field for the name return has no other use: when that button stays off nothing is pressed, and nobody hears "ok"
+    named = getattr(getattr(H, 'S', None), 'for_name', None); named = named and named(); end = time.time() + (3 if named else .8)
+    while True:
         b = [c for c in tree(w) if c['role'] == 'button' and clean(c.get('name')) in ANSWERS - NOT - {'close'} and c['bounds']['width']]  # the one in the title bar is always on
         if not b or any('disabled' not in c['states'] for c in b): return
+        if time.time() > end: break
         nap(.03)
+    if named: raise Fail(f'nothing was pressed: "{b[0]["name"]}" is switched off in "{w["title"][:60]}", and that is what return presses there. Look at what it still wants. When nothing is missing it has come up broken, and so will the next one: end the program' + (f' (click {short(w)} "Quit {w["app_name"]}")' if MAC else '') + ' and open the file once more', 'OFF')
 WRITTEN = TMP / 'written.json'  # the files that pc save has written, and when: over these it may write again
 def saved(app, path, over=''):  # the document goes into this file: the command for it, the entry in the list of kinds, the name, and what is asked after that. pc_save.py knows what each window wants
     import pc_save as V
@@ -4898,7 +4900,7 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
                 raise Fail(f'{app} asks: {q[1][:500] if q[0] == "says" else v["title"]}. Its buttons: ' + ' | '.join(str(c['name']) for c in cs if c['role'] == 'button' and c.get('name'))[:200] + f'. Answer it, then pc wait file "{f}"', sent=True)
             if q[0] == 'name':
                 try: why = named(v, cs, q[1])
-                except Fail as x: why = str(x)
+                except Fail as x: why = str(x); broken[:] = [why] * (x.code == 'OFF' and x.sent)
                 if why:  # the window goes again, also one that was open before: it would lie in the way of the next command. The first escape may only fold up its list
                     for _ in range(3):
                         if WIN and v['id'] in had or not any(u['id'] == v['id'] for u in windows()): break
@@ -4931,7 +4933,7 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
         if WIN or as_: out = [x for x in out if not re.fullmatch(V.SAVES + '|save (project|document|file|image|picture)', V.bare(x[1].split(' > ')[-1]))]  # what has a name already is written over by the plain Save, without a question
         if not as_: out.insert(sum(V.fits(x.split(' > ')[-1], e) > 0 for _, x in out), ('key', ('cmd+s' if MAC else 'ctrl+s') if short(v) in BROWSERS else 'cmd+shift+s' if MAC else 'f12' if short(v) in ('winword', 'excel', 'powerpnt', 'mspaint') else 'ctrl+shift+s'))  # it tells of no such command: then the usual keys. A browser always asks for a name
         return out
-    todo = [None]; no = {}; tries = 1; last = False
+    todo = [None]; no = {}; tries = 1; last = False; broken = []
     for i, way in enumerate(todo):  # first of all: is its window open already? At the end once more where the list did not name this kind
         had = {v['id'] for v in windows()}; last = i >= tries; why = ''; still = 0
         if way:
@@ -4942,6 +4944,7 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
             H.settle(.05, .8)
         elif not a_dialog(top()) and not (still := int(lies_open())): todo += ways(); tries = len(todo); continue
         why = through(had, way, still)
+        if broken: raise Fail(f'{app} was not brought to write "{f.name}". {why}', 'OFF', sent=True)  # no other command helps: all of them bring up the same window
         if not why:
             size = -1; end = time.time() + 60
             while (x := f.stat()).st_size != size and time.time() < end: size = x.st_size; nap(.12, True)
