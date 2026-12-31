@@ -57,7 +57,7 @@ class Screen:  # one monitor. Its newest picture stays on the card, so that part
         if hr == TIMEOUT: return False
         need(hr, 'the screen was taken away')
         try:
-            if not i.shown and s.full: return False  # only the pointer has moved
+            if not i.shown: return False  # only the pointer has moved. Or it has just begun: the very first thing Windows hands over is empty and black, the screen itself comes a few milliseconds after it
             t = P(); need(call(r, 0, (P, C.addressof(TEXTURE)), (P, C.addressof(t))), 'no picture')
             try:
                 if not s.full:
@@ -67,7 +67,7 @@ class Screen:  # one monitor. Its newest picture stays on the card, so that part
                 C.WINFUNCTYPE(None, P, P, P)(C.cast(C.cast(s.ctx, C.POINTER(P))[0], C.POINTER(P))[47])(s.ctx, s.full, t)
             finally: drop(t)
             s.fresh = True
-            s.when = s.zero + (i.shown - s.count) / s.rate if i.shown else time.perf_counter(); return True
+            s.when = s.zero + (i.shown - s.count) / s.rate; return True
         finally: drop(r); call(s.dup, 14)
     def less(s, x, y, w, h, level):  # the same, but half, a quarter or an eighth as wide and high: the card itself makes it smaller, each point the middle of those it stands for. A sixteenth of the points is a sixteenth of the work for whoever looks at it
         if not s.mips:

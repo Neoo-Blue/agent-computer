@@ -36,5 +36,8 @@ if sys.platform == 'win32':
         c = V.Camera(); a, at = c.take(0, 0, 200, 100); ts = []
         for i in range(40): t = time.perf_counter(); c.take(10, 10, 64, 64); ts.append(1000 * (time.perf_counter() - t))
         check('the camera: a part of the screen, and when it came there', len(a) == 200 * 100 * 4 and 0 <= time.perf_counter() - at < 9e5, (len(a), at)); print(f'     a small part in {sorted(ts)[20]:.2f} ms'); t = time.perf_counter(); r = c.take(0, 0, 64, 64, after=time.perf_counter() + 5, secs=.2); check('nothing newer came: it says so in time', r[0] is None and time.perf_counter() - t < .6); c.close(); check('and it can begin again', len(c.take(0, 0, 8, 8)[0]) == 256); c.close()
+        import pc_hands; X, Y = (pc_hands.U.GetSystemMetrics(i) // 8 * 8 for i in (0, 1)); old = max(pc_hands.region(0, 0, X, Y)); first = []; c.close()
+        for i in range(5): t = time.perf_counter(); c = V.Camera(); a = c.take(0, 0, X, Y)[0]; first.append((max(a[::4001]), round(1000 * (time.perf_counter() - t)))); c.close()
+        check('the first picture of a camera is the screen, not an empty one', not old or all(m for m, _ in first), first); print('     it is there after', sorted(t for _, t in first)[2], 'ms')
     except OSError as e: print('     no camera on this screen:', e)
 print(f'{bad} wrong' if bad else 'all right'); sys.exit(bool(bad))
