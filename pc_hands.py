@@ -351,11 +351,11 @@ def of_files(x, y):  # does a list of files lie there: in the Explorer, on the d
 def carry(h, a, g, b, which='left', hold=(), secs=.3, sure=None):  # takes something at A in the window H and puts it down at B in the window G, the way a hand does it: a small pull that says "I am taking it", the way there, a moment over the place until it is ready, and only then the keys and the button. SURE: it is an entry of a list, and does it still lie at A? False comes back when the place at B takes nothing
     front(h); apart(*a); go(h, *a); here(h, *a); settle(.02, .3); k = [HELD[q] for q in hold]; dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6)
     if sure and not sure(): raise Fail('its list has moved in the very moment in which it was to be taken, and something else lies there now', 'MOVED')
-    its = carriers(h, *a); files = sure and of_files(*a); send(move(*a), button(which, 0)); down = []; no = False
+    its = carriers(h, *a); files = sure and of_files(*a); send(move(*a), button(which, 0)); down = []; no = False; PRESSED_ = time.monotonic()
     try:
         time.sleep(.07)
         for i in (1, 2, 3): send(move(a[0] + dx * i // 2, a[1] + dy * i // 2)); time.sleep(.02)
-        taken(h, 3); t0 = time.monotonic()  # it may have been busy until now
+        t_ = time.monotonic(); taken(h, 3); t0 = time.monotonic(); TAKEN_ = t0 - t_  # it may have been busy until now
         while files and not carrying(its):  # with several files, or for the first time, the Explorer needs a while until it has them in its hand. When the button comes up before that, nothing is put down anywhere
             if time.monotonic() - t0 > 3: raise Fail('it could not be taken: it was pulled at for three seconds and stayed where it was', 'NOT_TAKEN')
             i += 1; send(move(a[0] + dx * 3 // 2 + i % 2, a[1] + dy * 3 // 2)); time.sleep(.02)
@@ -363,8 +363,9 @@ def carry(h, a, g, b, which='left', hold=(), secs=.3, sure=None):  # takes somet
         for q in k: send(key(q, 0, None)); down.append(q)
         if not lies_open(g, *b): raise Fail(f'it was not put down: over that place lies "{title(under(*b))[:60] or cls(under(*b))}"', 'COVERED')
         i = 0; t0 = time.monotonic(); late = lambda: time.monotonic() - t0 < 1.5 and refused() if carrying(its) else root(g) != root(h) and time.monotonic() - t0 < 1  # the place has not said yet that it takes it, or the program still has not got it in its hand
-        while i < 9 or late(): send(move(b[0] + (i % 2) * 2, b[1])); time.sleep(.03); i += 1
-        send(move(*b)); time.sleep(.02); no = carrying(its) and refused()
+        T_ = []; say_ = lambda: (lambda c: (U.GetCursorInfo(C.byref(c)), T_.append((round(time.monotonic() - PRESSED_, 3), 'carrying' if carrying(its) else '-', c.flags, c.cur, 'NO' if forbids(c.cur) else '-', {U.LoadCursorW(None, q): q for q in (32512, 32513, 32514, 32648, 32649, 32650)}.get(c.cur, '?')))))(Cursor(C.sizeof(Cursor)))
+        while i < 9 or late(): send(move(b[0] + (i % 2) * 2, b[1])); time.sleep(.03); i += 1; say_()
+        send(move(*b)); time.sleep(.02); no = carrying(its) and refused(); say_(); open(__import__('os').path.expanduser('~/carry.log'), 'a', encoding='utf-8').write(f'{time.time():.3f} no={no} same={root(g) == root(h)} taken={TAKEN_:.3f} {T_}\n')
     except BaseException: send(key(27, 0, None), key(27, 1, None)); raise  # escape: it goes back to where it was
     finally:
         send(button(which, 1)); time.sleep(.03); end = time.monotonic() + 2

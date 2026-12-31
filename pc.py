@@ -4288,8 +4288,11 @@ def lost_key(w):  # has the last shortcut done nothing at all, though there was 
         if seen_change(SHOT[1], look(w)): return False
     except Fail: return False
     one_key(w, LAST_KEY[1], True); return True
+def LOG_(*a): open(os.path.expanduser('~/letter.log'), 'a', encoding='utf-8').write(f'{time.time():.3f} ' + ' '.join(map(str, a)) + '\n')
 def as_letter():  # or has only its letter arrived, as text? That happens to the very first one on a Windows 11 that was just set up: its Notepad asks for ctrl later, when that is up again. The letter is taken out of the text, and the shortcut pressed once more
-    t, k, was, g = (*LAST_KEY, None)[:4]; m = re.fullmatch(r'(?:ctrl|alt)\+(?:shift\+)?([a-z0-9])', k or '')
+    t, k, was, g = (*LAST_KEY, None)[:4]
+    if k == 'ctrl+h': f_ = H.focus().focus; LOG_('ASK', f'{time.time() - t:.3f} s later', 'last input', round(H.LAST[0] - t, 3), 'focus', f_, f_ and H.cls(f_), 'same', f_ == g, 'mark of g', g and H.mark(g), 'mark of it', f_ and H.mark(f_), 'holds', repr((f_ and H.mark(f_) and H.holds(f_) or '')[:40]), 'title', H.title(H.U.GetForegroundWindow()))
+    m = re.fullmatch(r'(?:ctrl|alt)\+(?:shift\+)?([a-z0-9])', k or '')
     if not m or m[1] in 'vyz' or not was or not g or time.time() - t > 8 or H.LAST[0] > t + .5 or H.focus().focus != g or H.mark(g) != (was[0] + 1, was[1] + 0x10001): return False  # one sign more, right where the cursor was. What is pasted or brought back may look the same
     text, at = H.holds(g) or '', was[1] & 0xFFFF; LAST_KEY[2] = None
     if m[1] not in (text[at:at + 1].lower(), text.replace('\r\n', '\n')[at:at + 1].lower()): return False
@@ -4314,6 +4317,7 @@ def one_key(w, k, again=False):
         try: SHOT[:] = w['id'], look(w)  # what it looked like before: whether a shortcut has done anything can be seen from that
         except Fail: pass
     LAST_KEY[:] = time.time(), k.lower(), was_, g
+    if k.lower() == 'ctrl+h': LOG_('KEY', k, 'again', again, 'was', was_, 'g', g, g and H.cls(g), 'title', H.title(w['hwnd']), 'holds', repr((g and was_ and H.holds(g) or '')[:40]))
     if k.lower() in ('escape', 'esc'):  # what it closes takes a moment to go, and only then gives the cursor back. Whoever types on at once types into the thing that is closing
         spot_ = lambda: (H.U.GetForegroundWindow(), H.focus().focus, H.focus().flags & 28); was = spot_(); calm_ = H.cls(g).lower().startswith(('_wwg', 'excel7', 'mdiclass', 'paneclassdc')) and not E.popups(w['pid']); H.press(w['hwnd'], 'escape'); end = time.time() + (.05 if calm_ else .35)  # with the cursor in the document itself, and no menu or list hanging out of it, nothing can close and hand it back
         calm = H.Calm()
@@ -4758,9 +4762,16 @@ def carried_over(app, a, other, b, held='', again=True, late=0):  # drag and dro
     def covered():  # W has been brought to the front: what its frame takes in is covered, also when the list of windows does not say so yet. Only a bar at the edge lies above everything
         x, y, c, t = H.frame(w['hwnd']); return x <= q[0] < x + c and y <= q[1] < y + t and clean(to) not in ('taskbar', 'tray') or not H.lies_open(g['hwnd'], *q)
     was = stands(n); g, q, m = goal(); aside_ = ''
-    if g['hwnd'] == w['hwnd'] and left_(n, stands(n), was):  # on the way to the one the other has been scrolled out of its place
-        goes = stands(m); w, p, n = place_of(app, a)
-        if left_(m, stands(m), goes): raise Fail(f'"{a}" and "{b}" are never in sight together there, so nothing was carried. ' + (f'With the clipboard: click {app} "{a}", then key {app} {"cmd+c" if MAC else "ctrl+x (for a copy ctrl+c)"}, double {app} "{b}", key {app} {"cmd+alt+v (for a copy cmd+v)" if MAC else "ctrl+v"}' if short(w) in getattr(H, 'FILES', ()) else 'Make the window larger, or cut the one and put it in at the other'), 'APART')
+    def seen_(c):  # still in sight, though maybe at another place
+        if not c.get('ref_id'): return bool(stands(c))
+        k = E.now(c['ref_id']) or {}; return clean(k.get('name')) == clean(c.get('name')) and 'offscreen' not in (k.get('states') or []) and not cut_away(k.get('bounds') or {}, w['bounds'])
+    for more in (2, 1, 0):  # on the way to the one the other may have been scrolled out of its place
+        if g['hwnd'] != w['hwnd'] or not left_(n, stands(n), was): break
+        goes = stands(m); w, p, n = place_of(app, a); was = stands(n)
+        if not left_(m, stands(m), goes): break
+        H.settle(.1, 1)  # a list glides to where it was sent, and on a slow computer it was still on its way: then both are in sight, only a little further on
+        if more and seen_(m): g, q, m = goal()
+        else: raise Fail(f'"{a}" and "{b}" are never in sight together there, so nothing was carried. ' + (f'With the clipboard: click {app} "{a}", then key {app} {"cmd+c" if MAC else "ctrl+x (for a copy ctrl+c)"}, double {app} "{b}", key {app} {"cmd+alt+v (for a copy cmd+v)" if MAC else "ctrl+v"}' if short(w) in getattr(H, 'FILES', ()) else 'Make the window larger, or cut the one and put it in at the other'), 'APART')
     if THROWN.search(f'{b or ""} {m and m.get("name") or ""}'): permit(w, f'Delete {a}')
     elif m: permit(g, m.get('name'))
     low = clean(app) == 'desktop'
@@ -4786,8 +4797,8 @@ def carried_over(app, a, other, b, held='', again=True, late=0):  # drag and dro
         still = lambda: E.now(n['ref_id']) is None or lies_still(n)  # what cannot be asked any more has not moved for that
         try: took = H.carry(w['hwnd'], p, g['hwnd'], q, which, hold, sure=still if n and n.get('ref_id') and n['role'] in (*ROWS, 'cell') else None)
         except Fail as x:
-            if x.code not in ('MOVED', 'NOT_TAKEN') or late > 2 * (x.code == 'MOVED'): raise
-            time.sleep(.3); return carried_over(app, a, other, b, held, again, late + 1)  # nothing was taken yet
+            if x.code not in ('MOVED', 'NOT_TAKEN', 'COVERED') or late > 2 * (x.code == 'MOVED'): raise
+            time.sleep(.3); return carried_over(app, a, other, b, held, again, late + 1)  # nothing was taken yet, or it is back where it was: another window came up over the goal while the hand was on its way
         return 'ok (with the real mouse)' + aside_ + (', but the pointer said there that this place takes nothing: look whether it has arrived' if took is False else '')
     in_ = [*q]
     def along():
@@ -4811,8 +4822,8 @@ def carried_over(app, a, other, b, held='', again=True, late=0):  # drag and dro
     was_ = names(); had = {v['id'] for v in windows()}
     try: H.carry(w['hwnd'], p, g['hwnd'], q, which, hold, along=along, sure=(lambda: lies_still(n)) if n and n.get('ref_id') and n['role'] in (*ROWS, 'cell') else None); end = time.time() + 2
     except Fail as x:
-        if x.code != 'MOVED' or late > 2: raise
-        time.sleep(.3); return carried_over(app, a, other, b, held, again, late + 1)  # nothing was taken yet: its list has moved in this very moment, and another file lies under the hand
+        if x.code not in ('MOVED', 'COVERED') or late > 2 * (x.code == 'MOVED'): raise
+        time.sleep(.3); return carried_over(app, a, other, b, held, again, late + 1)  # nothing was taken yet: its list has moved in this very moment, and another file lies under the hand. Or it is back where it was: another window came up over the goal
     but = ''; shows = lambda: next((v['title'] for v in windows() if v['id'] == g['id']), g['title'])
     while stood_ and there_are(had) <= had:  # what was moved is gone from its place when that is done
         now_ = stands(n); gone = not now_ or now_[0] != stood_[0] and (n['name'] not in was_ or not (l_ := names()) or has_left(n['name'], was_, l_))
@@ -4984,6 +4995,7 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
             if late(app): t1 = time.time(); continue  # a word of welcome that comes up only now lies over the window for the name
             if way and v['id'] in had: v = next((x for x in windows() if x['pid'] == v['pid'] and x['id'] not in had and a_dialog(x)), v)  # what the command has opened, also when something else lies in front of it
             d = a_dialog(v) and (v['id'] not in had or not way)
+            if way and not d and not begun and as_letter(): t1 = time.time(); continue  # or that letter would be saved with the rest, by the next way
             if begun and not d and new(): return ''
             if begun and not d and (x := next((x for x in f.parent.iterdir() if x.name.startswith(f.name + '.') and x.stat().st_mtime > t1 - 2), None)): return f'it has written {x.name}: its own kind, and with that ending'
             if not d and not begun and (time.time() - t1 > 1.2 or not way or still):  # no window came up: some have a page for it at the side (Inkscape), and it may lie open already
