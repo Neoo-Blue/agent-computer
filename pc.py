@@ -2753,7 +2753,7 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
             asked_ = q in ANSWERS  # a shortcut may have called for a dialog, and its Print or Save is meant, not the entry of that name in a menu, which prints or writes over the old file: the menu only when no dialog has come. And a step with ? answers a question that may not have come up: it does not go looking for one in the menus
             while asked_ and secs >= 1 and (asked_ := ws[0]['id'] in CALLED[1] and time.time() - CALLED[0] < 4 and not re.search(r'(ctrl|cmd)\+[abciuvxyz]$|(home|end|left|right|up|down|pageup|pagedown|space|tab|delete|backspace)$', LAST_KEY[1])):
                 if not there_are(CALLED[1]) <= CALLED[1] or E.popups(ws[0]['pid']) or exact(ws[0], name, role): break
-                if SHOT[0] and lost_key(ws[0]): one_key(ws[0], LAST_KEY[1], True); SHOT[:] = [None, None]
+                lost_key(ws[0])
                 wanted(); nap(.05, True); had and had.clear()
             if not asked_ and (got := by_map(ws[0], name, role)): LED[0] = LED[0] + f'; there is also {t_[1][1]}' if LED[0] and len(t_ := twins(ws[0], name)) > 1 else LED[0]; return got
             only = not WIN; had and had.clear()  # it is known where the very one lies: another that is only called much like it is not meant
@@ -2790,7 +2790,7 @@ def locate(app, name, secs, role=None, menus=True):  # the control called NAME i
             drew = True
             if n := on_picture(ws[0], NAT and not unfolded and not drawn_): return ws[0], n
             if came_[0]: came_[0] = False; was = None; k += 1; continue
-        if NAT and k and not found and ws and SHOT[0] and lost_key(ws[0]): one_key(ws[0], LAST_KEY[1], True); SHOT[:] = [None, None]; was = None; calm = since = time.time(); continue
+        if NAT and k and not found and ws and lost_key(ws[0]): was = None; calm = since = time.time(); continue
         if PICKED and not found and ws and ws[0]['id'] == PICKED[0]['id'] and t - max(PICKED[2], t0) > .4 and t - PICKED[2] < 9 and H.LAST[0] <= PICKED[2]:
             v, m, _ = PICKED; PICKED.clear(); now_ = E.now(m['ref_id'])
             if now_ and not {'selected', 'checked'} & set(now_['states']): own_press('click', v, {**m, 'bounds': now_.get('bounds') or m['bounds']}, {}); H.settle(.03, .6); was = None; continue  # the program was busy, and has gone back to the page it had before
@@ -4151,17 +4151,16 @@ def waited(app, word, secs=None):
             ws = []
         now = [(v['id'], v['title']) for v in ws], len(cs), hash(tuple((c.get('name'), str(c.get('value'))) for c in cs))
         if now != was: was, calm = now, time.time()
+        if NAT and ws and as_letter(): calm = time.time(); pressed = None
         if pressed and ws and (new or before_ or pressed == 'again'):  # the shortcut before this one has done nothing at all, and the program is not busy: it got lost on the way. Once more, as a person would
             parts = kinds(cs); pressed = pressed if isinstance(pressed, (tuple, str)) else before_ or (parts, H.state()[:2]); answers = lambda: H.ask(ws[0]['hwnd'], 0, ms=200) is not None
             if time.time() - LAST_KEY[0] > 1.7 and answers() and idle(ws[0]) and (new or idle(ws[0])) and answers():  # one that waits for a disk or the network does no work either: it does not answer, and the key still lies before it. When its controls were not read just now it is looked at twice
-                m = H.mark(H.focus().focus) if pressed != 'again' else None; old = LAST_KEY[2]; more = m[0] - old[0] if m and old else 0
+                m = H.mark(H.focus().focus) if pressed != 'again' else None; old = LAST_KEY[2]
                 if before_:
                     try: parts = before_[0] if in_view(ws[0]) and not seen_change(before_[0], look(ws[0])) else None  # it looks the same as before
                     except Fail: parts = None
-                if (pressed == 'again' or pressed == (parts, H.state()[:2])) and there_are(CALLED[1]) <= CALLED[1] and not E.popups(ws[0]['pid']) and more in (0, 1):
-                    try:
-                        if more: H.press(ws[0]['hwnd'], 'backspace'); H.settle()  # only its letter had arrived, as text
-                        one_key(ws[0], LAST_KEY[1])
+                if (pressed == 'again' or pressed == (parts, H.state()[:2])) and there_are(CALLED[1]) <= CALLED[1] and not E.popups(ws[0]['pid']) and not (m and old and m[0] != old[0]):
+                    try: one_key(ws[0], LAST_KEY[1])
                     except Fail: pass
                 pressed = None
         still = time.time() - calm; stop = False
@@ -4282,10 +4281,22 @@ def step(t, secs=3, redo=None):  # one step, with popups out of the way; returns
         raise
 SHOT = [None, None]  # the window and its picture before the last shortcut
 ONCE_MORE = lambda k: bool(re.search(r'ctrl|alt|^f\d', k)) and not re.search(r'ctrl\+(shift\+)?(v|x|z|y|d|w|t|n|b|i|u|return|enter|delete|backspace)$|^f5$|alt\+f4', k)  # a shortcut that does no harm when it is pressed twice
-def lost_key(w):  # has the last shortcut done nothing at all, though there was time enough? Then it got lost on its way, as happens in the first moments of a window
+def lost_key(w):  # has the last shortcut done nothing at all, though there was time enough? Then it got lost on its way, as happens in the first moments of a window, and is pressed once more
+    if as_letter(): return True
     if SHOT[0] != w['id'] or not .7 < time.time() - LAST_KEY[0] < 8 or H.LAST[0] > LAST_KEY[0] + .3 or not there_are(CALLED[1]) <= CALLED[1] or E.popups(w['pid']) or not in_view(w) or H.ask(w['hwnd'], 0, ms=150) is None: return False
-    try: return not seen_change(SHOT[1], look(w))
+    try:
+        if seen_change(SHOT[1], look(w)): return False
     except Fail: return False
+    one_key(w, LAST_KEY[1], True); return True
+def as_letter():  # or has only its letter arrived, as text? That happens to the very first one on a Windows 11 that was just set up: its Notepad asks for ctrl later, when that is up again. The letter is taken out of the text, and the shortcut pressed once more
+    t, k, was, g = (*LAST_KEY, None)[:4]; m = re.fullmatch(r'(?:ctrl|alt)\+(?:shift\+)?([a-z0-9])', k or '')
+    if not m or m[1] in 'vyz' or not was or not g or time.time() - t > 8 or H.LAST[0] > t + .5 or H.focus().focus != g or H.mark(g) != (was[0] + 1, was[1] + 0x10001): return False  # one sign more, right where the cursor was. What is pasted or brought back may look the same
+    text, at = H.holds(g) or '', was[1] & 0xFFFF; LAST_KEY[2] = None
+    if m[1] not in (text[at:at + 1].lower(), text.replace('\r\n', '\n')[at:at + 1].lower()): return False
+    H.press(H.root(g), 'backspace'); end = time.time() + .5
+    while H.mark(g) != was and time.time() < end: nap(.005)
+    if H.mark(g) == was: H.press(H.root(g), k); LAST_KEY[:] = [time.time(), k, None]; CALLED[0] = time.time(); SHOT[:] = [None, None]; return True
+    return False
 def latin_off():  # the input method that was shut for the keys is open again. A program of this agent that goes on by itself may still need it shut
     on = next((j.lane for j in going() if j.alive and j.lane is not L.me()), None) if GOING else None; H.opened(of=L.me(), to=on)
 def keys_meant(words, meta=''):  # Cmd+A, Page_Down, ctrl c: by the names they have here. A name that is only half understood would type a letter into somebody's text. META: which key that is, where it is clear
@@ -4302,7 +4313,7 @@ def one_key(w, k, again=False):
     if ONCE_MORE(k.lower()) and not again and in_view(w):
         try: SHOT[:] = w['id'], look(w)  # what it looked like before: whether a shortcut has done anything can be seen from that
         except Fail: pass
-    LAST_KEY[:] = time.time(), k.lower(), was_
+    LAST_KEY[:] = time.time(), k.lower(), was_, g
     if k.lower() in ('escape', 'esc'):  # what it closes takes a moment to go, and only then gives the cursor back. Whoever types on at once types into the thing that is closing
         spot_ = lambda: (H.U.GetForegroundWindow(), H.focus().focus, H.focus().flags & 28); was = spot_(); calm_ = H.cls(g).lower().startswith(('_wwg', 'excel7', 'mdiclass', 'paneclassdc')) and not E.popups(w['pid']); H.press(w['hwnd'], 'escape'); end = time.time() + (.05 if calm_ else .35)  # with the cursor in the document itself, and no menu or list hanging out of it, nothing can close and hand it back
         calm = H.Calm()
@@ -5309,7 +5320,8 @@ def news(before, app=None):  # what the last steps have changed: new windows wit
         if m - n > .15 * (u - t) + .001: since = now  # it is at work
         n, t = m, u
         if u - old[1] > .13: steady = m - old[0] < .02; old = m, u  # or it works only for a moment now and then, as one does that shows something moving
-        if (steady or now - since > long) and now - H.LAST[0] > .12 and not H.stuck(H.U.GetForegroundWindow()) or {w['id'] for w in windows() if w['pid'] == p} - before: break
+        if (steady or now - since > long) and now - H.LAST[0] > .12 and not H.stuck(H.U.GetForegroundWindow()) or {w['id'] for w in windows() if w['pid'] == p} - before:
+            if not as_letter(): break
     if (q := wants_password()) and q['id'] not in before: return print(waits_for(q))
     ws = windows(); own_names = {short(w) for w in OPENED.values()}; own = {w['pid'] for w in ws if app and app.lower().removesuffix('.exe') in short(w)}
     for w in [w for w in ws if w['id'] not in before and (w['is_focused'] or w['pid'] in own) and w['bounds']['width'] > 90][:2]:
