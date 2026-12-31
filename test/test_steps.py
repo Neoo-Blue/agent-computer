@@ -57,8 +57,8 @@ class E:
     def find(h, name, secs=2.0, most=12): return [n for n in E.tree(h) if (n['name'] or '').lower() == name.lower()]
     def far(h, secs=2.0, want=''): return []
     def entries(ref, *a): return []
-    def popups(pid): return [w.h for w in PC.windows if w.open and w.pid == pid and w.cls == 'menu']
-    def open_menus(pid): return E.popups(pid)
+    def popups(pid): return [w.h for w in PC.windows if w.open and w.pid == pid and w.cls in ('menu', 'tools')]
+    def open_menus(pid): return [w.h for w in PC.windows if w.open and w.pid == pid and w.cls == 'menu']  # TOOLS lie there all the time
     def hints(pid): return []
     def box(h): return dict(win(h).b)
     def inside(ref, secs=1.0, most=80): return []
@@ -1114,7 +1114,13 @@ if pc.WIN:
         know_(**known_); only_open(*those); pc.CLAIMED[w.row()['id']] = pc.L.me(); pc.FACES.clear(); pc.AFTER_CALL.clear()
         with contextlib.redirect_stdout(io.StringIO()): pc.new_face(w.row())
         return len(pc.AFTER_CALL)
-    check('new menus are learned, but never while one is open: learning closes it before anybody has chosen something. The menu that every title bar has is none of them', (learns({'quit': 'File'}), learns({'quit': 'File'}, sort_), learns({'name': 'Sort'})), (1, 0, 0)); pc.AFTER_CALL.clear(); pc.CLAIMED.pop(w.row()['id']); pc.LATE.pop(pc.MAPS / 'explorer.json', None); (pc.MAPS / 'explorer.json').unlink(missing_ok=True)
+    check('new menus are learned, but never while one is open: learning closes it before anybody has chosen something. The menu that every title bar has is none of them', (learns({'quit': 'File'}), learns({'quit': 'File'}, sort_), learns({'name': 'Sort'})), (1, 0, 0))
+    tools_, own_ = Window('explorer.exe', '', Control('button', 'Brush', 60), pid=w.pid, cls='tools'), Window('explorer.exe', '', pid=w.pid, cls='tools'); reset(w, tools_, own_); own_.open = False; tree_, looked_ = E.tree, []; E.tree = lambda h, *a, **k: looked_.append(h) or tree_(h, *a, **k)
+    r = [told() for _ in range(3)], looked_.count(tools_.h), learns({'quit': 'File'}); check('tools that lie over a window all the time are looked into once, are told as no menu, and keep nobody from learning', r, ([[], [], []], 1, 1))
+    own_.open = True; r = [told()]; own_.c += [Control('menuitem', 'Crop', 60), Control('menuitem', 'Turn', 100)]; r += [told(), learns({'quit': 'File'})]; E.tree = tree_; check('a menu that a program draws in a window of its own kind is one as soon as there is something in it', r, [[], ['[menu] menuitem: Crop | Turn'], 0])
+    more_ = Window('explorer.exe', '', Control('menuitem', 'Left', 100, x=300), Control('menuitem', 'Right', 140, x=300), pid=w.pid, cls='tools'); up_ = Control('button', 'Turn', 0); up_.b.update(width=0, height=0); PC.windows.insert(0, more_); own_.c += [Control('menuitem', 'Left', 100, x=300), Control('menuitem', 'Right', 140, x=300), up_]
+    check('WPF tells the entries of a further menu in the first one as well, and names nameless buttons: they are told once', told(), ['[menu] menuitem: Left | Right']); reset(w, sort_, sub_, tip_)
+    pc.AFTER_CALL.clear(); pc.CLAIMED.pop(w.row()['id']); pc.LATE.pop(pc.MAPS / 'explorer.json', None); (pc.MAPS / 'explorer.json').unlink(missing_ok=True)
     plain_ = Window('explorer.exe', 'papers - File Explorer', title_, bar_[2], cls='CabinetWClass'); reset(plain_); know_(quit='File'); pc.CLAIMED[plain_.row()['id']] = pc.L.me(); pc.VAIN.clear(); tree_, looked_ = pc.tree, []; pc.tree = lambda *a, **k: looked_.append(1) or tree_(*a, **k)
     def after(n): looked_.clear(); [pc.new_face(plain_.row()) for _ in range(n)]; return len(looked_)
     r = after(6); plain_.title = 'box - File Explorer'; check('a window that has no row of menus is read for one three times, not after every step, and again when it shows something else', (r, after(6), after(6)), (3, 3, 0)); pc.tree = tree_; pc.CLAIMED.pop(plain_.row()['id']); pc.LATE.pop(pc.MAPS / 'explorer.json', None); (pc.MAPS / 'explorer.json').unlink(missing_ok=True)

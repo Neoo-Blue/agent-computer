@@ -1959,7 +1959,7 @@ def web_face(app, name, want=''):  # a page as a program: everything that can be
 FACES, VAIN = {}, {}  # how each window was built when its menus were looked at last; and how often that was in vain: {window: (how it was built and called, times)}
 def new_face(w):  # a known program shows something of itself that it has not shown before: the ribbon behind its first page, the menus of another of its windows. Learned at once, and told
     if not NAT or not w or w.get('cls') == '#32770' or short(w) in BROWSERS or w['bounds']['width'] < 400 or os.environ.get('PC_ALONE') or not came_up(w) or w['id'] not in CLAIMED or foreign(w) or blocks_(w): return  # not one that the person has opened meanwhile and is writing in
-    if E.popups(w['pid']): return  # one of its menus is open: what stands in it is no row of menus, and learning would close it before anybody has chosen something
+    if (hs := E.popups(w['pid'])) and (E.open_menus(w['pid']) or any(OPEN_[h][1] for h in hs if h in OPEN_)): return  # one of its menus is open: what stands in it is no row of menus, and learning would close it before anybody has chosen something
     built = E._built(w['hwnd'])[1] if WIN else w['title']  # a document that is opened or closed changes the title
     app = key_of(w); k = map_of(app); items = k.get('items', {}) if k.get('lang') == tongue_() else {}
     if 0 < k.get('cut', 0) < 4 and not WIN: (w['id'], app) in [x[:2] for x in AFTER_CALL] or AFTER_CALL.append((w['id'], app, L.me().agent, set(items))); return  # somebody was in a hurry when it was learned: on with it
@@ -5168,14 +5168,16 @@ def laid_over(w): return getattr(E, 'over', lambda h: None)(w['hwnd'])  # a dial
 def in_the_way(w):
     o = laid_over(w) if NAT else None; n = o[1] if o else None if a_dialog(w) else next((c['name'] for c in LOOKED_AT if c['role'] == 'dialog' and c.get('name') and c.get('win') == w['id'] and (c.get('bounds') or w['bounds'])['width'] < w['bounds']['width']), None)
     return '' if n is None else f'. The dialog "{n[:60]}" lies over the rest of that window: answer or close it first'
-NO_ENTRY = ('menu', 'window', 'group', 'separator', 'list', 'listbox', 'pane'); OPEN_ = {}  # {window of an open menu: what was told of it}, on Windows
+NO_ENTRY = ('menu', 'window', 'group', 'separator', 'list', 'listbox', 'pane'); OPEN_ = {}  # {window of an open menu: (what was told of it, is it a menu)}, on Windows
 def told_open(w):  # on Windows: what is in a menu or a list that has opened, line by line. Told once as long as it stays open, and never when pc open has told it already
-    hs = [h for h in E.popups(w['pid']) if h != w['hwnd']] if short(w) not in BROWSERS else []; [OPEN_.pop(h) for h in list(OPEN_) if h not in hs]; out = []; k = map_of(key_of(w)).get('items', {}) if hs else {}
+    hs = [h for h in E.popups(w['pid']) if h != w['hwnd']] if short(w) not in BROWSERS else []; [OPEN_.pop(h) for h in list(OPEN_) if h not in hs]; out = []; k = map_of(key_of(w)).get('items', {}) if hs else {}; sure = E.open_menus(w['pid']) if hs else []; said = set(); entry = ('menuitem', 'option', 'listitem', 'treeitem', 'radiobutton')
     for h in hs[:3]:
-        try: its = [c for c in labelled(E.tree(h, secs=.4), 'menu') if c['role'] not in NO_ENTRY and c.get('name')]
-        except Fail: continue
-        if not any(c['role'] in ('menuitem', 'option', 'listitem', 'treeitem', 'radiobutton') for c in its): continue  # an explanation, or tools that lie there all the time
-        if (names_ := [c['name'] for c in its]) != OPEN_.get(h): OPEN_[h] = names_; out += [] if sum(clean(x) in k for x in names_) > .7 * len(names_) else listed(its, 12)
+        if h not in sure and OPEN_.get(h) == ([], False): continue  # tools that a program lets lie over its window all the time: looked into once
+        try: its = [c for c in labelled(E.tree(h, secs=.4), 'menu') if c['role'] not in NO_ENTRY and c.get('name') and (c['role'] in entry or (c.get('bounds') or {}).get('width'))]
+        except Fail: OPEN_.setdefault(h, ([], False)); continue
+        if not any(c['role'] in entry for c in its): its and OPEN_.__setitem__(h, ([], False)); continue  # an explanation, or tools. With nothing in it yet it may still become a menu
+        names_, old = [c['name'] for c in its], OPEN_.get(h, ([],))[0]; new = [c for c in its if c['name'] not in said and not (c['name'] in old and set(old) <= set(names_))]; said |= set(names_)  # WPF tells what is in the further menu once more in the first one
+        if names_ != old: OPEN_[h] = names_, any(c['role'] == 'menuitem' for c in its); out += [] if not new or sum(clean(x) in k for x in names_) > .7 * len(names_) else listed(new, 12)
     return out
 def news(before, app=None):  # what the last steps have changed: new windows with what they say, and where the cursor is
     if not NAT or getattr(L.me(), 'hushed', False): return  # between the parts of a job that is done again nobody reads it, and the next step waits for what it needs

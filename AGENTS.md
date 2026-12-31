@@ -293,7 +293,7 @@ From a folder with 300 files (31 December 2026). That part of the exam had only 
 - What stands beside a thing is never pressed in place of it (`in_reach`): there lies the list that holds it, and that counts as within reach.
 - A click on the NAME of a file that is chosen already begins to rename it, and ctrl+c then copies letters. A file is pressed on its picture (`on_picture`).
 - A click on a file is ok only when that file is chosen afterwards (`not_chosen`). Until then `pc` had looked for that only in the first seconds of a window.
-- Whatever moves a window or changes its size closes its open menu. Learning its menus (`new_face`) and putting back a window that was made larger (`smaller`) wait until no menu is open. A further menu comes up half a second after the click, and the click waits for it.
+- Whatever moves a window or changes its size closes its open menu. Learning its menus (`new_face`) and putting back a window that was made larger (`smaller`) wait until no menu is open. A further menu comes up half a second after the click, and the click waits for it. `E.popups` also tells tools without a title that some programs let lie over their window all the time: those are looked into once and are no menu (`OPEN_`).
 - What was learned from a silent window goes on doing harm: that names are found only on the picture had been noted, and from then on the picture was read first, .4 s at every step.
 - Two versions that are compared get the same memory (`PC_HOME`). One that knows a program looks for its menus, one that does not know it has nothing to look for: that alone was .1 s a step, and looked like a slower version.
 
