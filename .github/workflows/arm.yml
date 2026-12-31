@@ -1,0 +1,19 @@
+name: arm
+on: { push: { branches: ["win-arm-try**"] } }
+permissions: { contents: read }
+jobs:
+  suites:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, macos-26] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - name: every test that opens no window
+        shell: bash
+        run: |
+          pip install -q pillow numpy
+          one() { n=$1; t=$SECONDS; perl -e 'alarm shift; exec @ARGV' 420 python -u test/$n.py > log-$n.txt 2>&1; c=$?; echo "== $n: exit $c, $((SECONDS - t)) s: $(grep -c '^ok' log-$n.txt) ok, $(grep -c '^BAD\|^WRONG' log-$n.txt) bad; $(tail -1 log-$n.txt | cut -c1-200)"; grep '^BAD\|^WRONG' log-$n.txt | cut -c1-900; [ $c != 0 ] && tail -14 log-$n.txt | grep -v '^BAD\|^ok' | cut -c1-500; return 0; }
+          one test_steps & one test_world & one test_asks & wait
+          for t in names rules read inside own save behind shell task trouble react orders ways hand system menus names wish learn again fetch web board play reflex sight bell extra; do one test_$t; done
