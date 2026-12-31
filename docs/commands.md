@@ -379,15 +379,15 @@ It goes by words alone. So it also asks when something is dropped on a folder th
 
 From then on every question stands in both places with the same answers, and the first answer counts. When you have not answered at the computer within four seconds, the phone gets a notification that says what is asked: which button, in which program or on which website. A tap on it opens the whole question.
 
-**You can take your time.** The window at the computer goes away after 100 seconds, or after ten minutes in a [`pc task`](task.md), which goes on by itself. On the phone the question stays for half an hour, and the agent is told so. What you answer later counts once, when the agent comes back to the same question. Until then you can take it back.
+**You can take your time.** The window at the computer goes away after 100 seconds, or after ten minutes in a [`pc task`](task.md), which goes on by itself. On the phone the question stays for half an hour, and the agent is told so. What you answer later counts once, when the agent comes back to the same question. Until then you can take it back: a No counts before any yes, also when it comes from another phone of yours.
 
 **Only you can answer.** The phone signs every answer, together with the words of the question, with a key that never leaves it. `pc` has only the half of that key with which it can check the answer, so no agent can give one, or have you say yes to other words than those that count. The page gives answers on phones and tablets only: on the computer an agent could press its buttons. As everywhere here this stops mistakes, not bad will: an agent has a shell, and with that it could change `pc` itself.
 
-**Nobody on the way can read it.** Questions and answers are sealed with a key that only the phone and the computer have. In between are the [letter box](../letterbox/README.md) of this project at `pc.cooli.ai`, which keeps the sealed letters for twelve hours, and the service that brings notifications to your phone, which is Google's, Apple's or Mozilla's. They see when something is sent, how long it is, and from which network address. On the lock screen of the phone a notification can be read like any other, unless you have told the phone to hide them.
+**Nobody on the way can read it.** Questions and answers are sealed with a key that the phone and the computer agree on when they meet, and that nobody else has. In between are the [letter box](../letterbox/README.md) of this project at `ask.cooli.ai`, which keeps the sealed letters for twelve hours, and the service that brings notifications to your phone, which is Google's, Apple's or Mozilla's. They see when something is sent, how long it is, and from which network address. They could hold a letter back, but not read or write one. The page on your phone comes from this project as well, like `pc` itself. On the lock screen of the phone a notification can be read like any other, unless you have told the phone to hide them.
 
-**Asked at the computer only:** whether a program may run as administrator, whether a phone is yours, and a question that is too long to be read whole on a phone.
+**Asked at the computer only:** whether a program may run as administrator, whether a phone is yours, and a question that is too long to be read whole on a phone. On Windows also whatever an agent does from a terminal that runs as administrator while your other programs do not.
 
-**A letter box of your own** is any server with [ntfy](https://docs.ntfy.sh/install/): `pc phone new https://ntfy.example.org`. The public one, ntfy.sh, does not take letters from web pages.
+**A letter box of your own** is any server with [ntfy](https://docs.ntfy.sh/install/): `pc phone new https://ntfy.example.org`. The public one, ntfy.sh, does not take letters from web pages. You can also [run the one of this project yourself](../letterbox/README.md#run-it-yourself), together with the page.
 
 ## The public library
 

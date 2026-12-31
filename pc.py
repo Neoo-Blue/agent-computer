@@ -1281,35 +1281,40 @@ def drawn_there(f):  # F shows a window, calls what it is given as soon as that 
 def ask(q, *yes, here=False):
     """Our own question window. No answer means no. When the person has connected their phone (pc phone), the question goes there as well, and the first answer counts. HERE: only at this computer.
     Afterwards it says how it went: SILENT nobody has answered, THERE it was answered on the phone, TROUBLE why that was not told, REST what an agent has to know when nobody has answered, HINT how they could have been reached."""
-    l = L.me(); a, by = '', False; far = None; ask.silent, ask.there, ask.trouble, ask.rest, ask.hint = False, False, '', '', '' if PHONE.exists() else '. Such questions can come to their phone as well: pc phone'
-    if not here and not RAISED and PHONE.exists(): import pc_phone; far = pc_phone.asked(q, yes)  # never with the rights of an administrator: any program of the person could write another phone into that file
-    there = lambda: far.answer if far else None; shown = True; secs = IN_A_JOB if far and l.job and l.job.whole else ASKS_FOR; end = time.time() + secs
-    try:
-        if there(): pass  # the question of an earlier call, which has been answered since
-        elif MAC:
-            names = ', '.join(f'"{x}"' for x in ('No', *yes)); p = subprocess.Popen(['osascript', '-e', 'on run a', '-e', f'display dialog (item 1 of a) with title "{ASKS}" buttons {{{names}}} default button "No" giving up after {secs}', '-e', 'end run', q], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    q = str(q).encode('utf-16', 'surrogatepass').decode('utf-16', 'replace'); l = L.me(); a, by = '', False; far = None; here = here or ABOVE; ask.silent, ask.there, ask.trouble, ask.rest, ask.hint = False, False, '', '', '' if here or PHONE.exists() else '. Such questions can come to their phone as well: pc phone'  # Q: half a sign in the title of a window (one that was cut off in the middle) can be neither shown nor sent
+    there = lambda: far.answer if far else None; shown = True; secs = ASKS_FOR; end = time.time() + secs
+    def on_a_mac():
+        names = ', '.join(f'"{x}"' for x in ('No', *yes)); p = subprocess.Popen(['osascript', '-e', 'on run a', '-e', f'display dialog (item 1 of a) with title "{ASKS}" buttons {{{names}}} default button "No" giving up after {secs}', '-e', 'end run', q], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        try:
             while p.poll() is None and not there() and not l.left(): time.sleep(.05)
-            if p.poll() is None: p.terminate()  # the window goes with it
-            r = p.communicate()[0]; shown = 'returned:' in r or bool(there()); a = next((x for x in (*yes, 'No') if f'returned:{x}' in r), '')
-        elif WIN or os.environ.get('DISPLAY'):
-            def question(up):
-                import gc, tkinter as tk
-                try:
-                    t = tk.Tk(); t.bind('<Map>', lambda e: e.widget is t and up()); t.title(ASKS); t.attributes('-topmost', True); got = ['']; tk.Label(t, text=q, font=('', 12), wraplength=460, justify='left', padx=24, pady=20).pack(); f = tk.Frame(t, pady=14); f.pack()
-                    for x in ('No', *yes): tk.Button(f, text=x, width=max(13, min(len(x) + 2, 40)), command=lambda x=x: (got.__setitem__(0, x), t.destroy())).pack(side='left', padx=6)
-                    def still(): t.destroy() if l.left() or there() else t.after(200, still)  # whoever asked has gone: then there is nothing to allow any more
-                    still(); t.after(secs * 1000, t.destroy); t.update(); t.mainloop(); return got[0]
-                finally: still = f = t = None; gc.collect()  # nothing of that window may be left over for another thread to tidy up: the library that draws it ends the whole process then
+        finally: p.poll() is None and p.terminate()  # the window goes with it
+        r = p.communicate()[0]; return next((x for x in (*yes, 'No') if f'returned:{x}' in r), '') if 'returned:' in r or there() else None
+    def question(up):
+        import gc, tkinter as tk
+        try:
+            t = tk.Tk(); t.bind('<Map>', lambda e: e.widget is t and up()); t.title(ASKS); t.attributes('-topmost', True); got = ['']; tk.Label(t, text=q, font=('', 12), wraplength=460, justify='left', padx=24, pady=20).pack(); f = tk.Frame(t, pady=14); f.pack()
+            for x in ('No', *yes): tk.Button(f, text=x, width=max(13, min(len(x) + 2, 40)), command=lambda x=x: (got.__setitem__(0, x), t.destroy())).pack(side='left', padx=6)
+            def still(): t.destroy() if l.left() or there() else t.after(200, still)  # whoever asked has gone: then there is nothing to allow any more
+            still(); t.after(secs * 1000, t.destroy); t.update(); t.mainloop(); return got[0]
+        finally: still = f = t = None; gc.collect()  # nothing of that window may be left over for another thread to tidy up: the library that draws it ends the whole process then
+    def over():
+        ask.open -= 1
+        if NAT and not ask.open: H.BY_HAND = collections.deque(maxlen=400)
+    try:
+        if not here and PHONE.exists():  # not with rights that the other programs of the person do not have: any of these could write another phone into that file
+            try: import pc_phone; far = L.aside(pc_phone.asked, q, yes)
+            except Exception: pass  # whatever is wrong there, the window comes up all the same
+        if far and l.job and l.job.whole: secs = IN_A_JOB; end = time.time() + secs
+        if there(): pass  # the question of an earlier call, which has been answered since
+        elif MAC or WIN or os.environ.get('DISPLAY'):
             ask.open = getattr(ask, 'open', 0) + 1
             if NAT: H.BY_HAND = collections.deque(maxlen=0)  # the hand that answers does not take the mouse away from anybody: no program in the background ends for that, neither the one that asks nor another
-            def over():
-                ask.open -= 1
-                if NAT and not ask.open: H.BY_HAND = collections.deque(maxlen=400)
-            try: a = L.aside(drawn_there, question)
-            except Fail:
+            try: a = L.aside(on_a_mac) if MAC else L.aside(drawn_there, question)
+            except Exception:
                 if not far: raise
-                shown = False
+                a = None
             finally: t_ = threading.Timer(2, over); t_.daemon = True; t_.start()  # nor for the way back
+            a, shown = a or '', a is not None
         else: shown = False
         if far and not shown:  # no window can come up here, but the phone has it
             while not there() and time.time() < end and not l.left(): L.aside(time.sleep, .1)
@@ -1317,6 +1322,7 @@ def ask(q, *yes, here=False):
     finally: far and far.done(a)
     wanted()  # the person may take a minute. Others go on meanwhile, and may have asked something themselves: so this is written down last
     ask.silent, ask.there, ask.trouble = not a and (shown or bool(far)), by, far.trouble if far else ''; ask.rest = f'. The question stays open on their phone for half an hour{" (but " + far.trouble + ")" if far.trouble else ""}: give the same order again when they have answered there, or now, to go on waiting. It does not ring a second time' if far and far.sent and not a else ''
+    if far and not far.sent and far.trouble: ask.hint = f'. It did not get to their phone either: {far.trouble}'
     return a or 'No'
 ASKED = {}  # windows about which the person is being asked at this moment, and for whom. Others stay out of them
 def permit(w, name, by=None):  # BY: what it was called by whoever presses it, when that may be something else than its name: a place, or a part of it
@@ -1328,7 +1334,7 @@ def permit(w, name, by=None):  # BY: what it was called by whoever presses it, w
     if not m or not asking(): return
     app = w['app_name'].lower().removesuffix('.exe'); app = key_of(w) if app in BROWSERS or HOST.fullmatch(app) else app; key = f'{app}|{m[0].lower()}'; ok = load(ALLOW, {})
     if key in ok and app not in BROWSERS or key in ONCE: return
-    q = f'The AI wants to press "{name[:80]}" in {app.removeprefix("web_")}.\n\n{w["title"][:100]}'; h = w.get('hwnd') if NAT else None; was = h and H.title(h); ASKED[w.get('id')] = L.me()
+    line = lambda t, n: ' '.join(t.split())[:n]; q = f'The AI wants to press "{line(name, 80)}" in {app.removeprefix("web_")}.\n\n{line(w["title"], 100)}'; h = w.get('hwnd') if NAT else None; was = h and H.title(h); ASKED[w.get('id')] = L.me()  # LINE: a page may give a button a name of several lines, with a question of its own in it
     try: a = ask(q, 'Just once', *(['Always here'] if app not in BROWSERS else []))  # which website it is could not be told: then a yes is for this one time
     finally: ASKED.pop(w.get('id'), None)
     if a == 'Always here': store(ALLOW, {**load(ALLOW, {}), key: time.strftime('%Y-%m-%d')})
@@ -5703,6 +5709,14 @@ def framed(w):  # with a title bar like the window of a program. A welcome pictu
     if not ok or WIN or not getattr(H.S, 'BY_HAND', False) or not (s := H.S.win(w['hwnd'])) or not s.fixed or s.owner: return ok
     try: return any(c.get('ref_id') and c['role'] in ('button', 'menuitem', 'menubutton', 'tab', 'switch', 'link', 'listitem', 'option', *FIELDS) and clean(c.get('name')) not in FRAME for c in tree(w))  # Wayland is not told that a window is only the picture shown while a program starts. It has one size, and nothing to press
     except Fail: return False
+def brought_up(title, secs=9.0):  # a window that another program opens for us, to the front. Windows lets nobody push one there who has not just been clicked, and so it would lie behind all the others
+    end = time.time() + secs
+    while NAT and time.time() < end:
+        if w := next((w for w in windows() if w['title'].startswith(title)), None):
+            try: H.front(w['hwnd'])
+            except Fail: pass  # something else insists on being there
+            return
+        lend(time.sleep, .15); wanted()
 def started(a, before):
     if re.match(r'https?://', a[0]) and len(a) == 1: a = [('chrome' if on_disk('chrome') else 'msedge') if WIN else (H.meant('browser') or ('chrome',))[0], a[0]]  # a page: in the browser of this computer
     if clean(a[0]).removesuffix('.exe') in ('chrome', 'google chrome', 'edge', 'msedge', 'microsoft edge', 'chromium', 'brave') and not MAC: a = [a[0], '--hide-crash-restore-bubble', *a[1:]]  # no question about the pages of the last time over what is shown now
@@ -7417,7 +7431,7 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
             if asking() and ask('No more questions before something is paid, sent or deleted?\n\nWhat you order is then done at once.', 'No more questions') != 'No more questions': raise Fail('the person did not allow it')
             WINDOWS.unlink(missing_ok=True)
         print('a window asks the person before something is paid, sent or deleted, or a right is given' if asking() else 'no window asks the person: what they have ordered is done')
-    elif c == 'phone': import pc_phone; pc_phone.command(a, ask, asking, Fail, (L.me().env or os.environ).get('PC_PHONE_PAGE'), 75 if L.me() is not L.MAIN else 660)  # by itself nobody goes on waiting when the call is over
+    elif c == 'phone': import pc_phone; L.aside(pc_phone.command, a, ask, asking, Fail, 75 if L.me() is not L.MAIN else 660, ABOVE, lambda t: L.inside(brought_up, t))  # by itself nobody goes on waiting when the call is over
     elif c == 'yolo':
         if a[:1] == ['on'] and not YOLO.exists() and ask('Turn YOLO on?\n\nNothing is held back then: the AI may pay, send and delete on this computer, also what you have not ordered.', 'Turn on') == 'Turn on': YOLO.touch()
         elif a[:1] == ['off']: YOLO.unlink(missing_ok=True)
@@ -7463,7 +7477,7 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
 # ---- administrator. Windows lets no ordinary program touch the windows of programs that run as administrator, and asks (UAC) before one starts. After "pc admin on", which asks that
 # question once, a second pc waits with those rights. It is only used where they are needed; everything else goes on as an ordinary program. It lives where only administrators can write,
 # keeps its own memory there, takes only the few words below, and asks the person in a window of its own before it opens a program for the first time
-TASK = 'pc (admin)'; ADMIN = NAT and sys.argv[1:3] == ['serve', 'admin']; RAISED = NAT and (H.level(0) or 0) >= 0x3000  # ADMIN: this is the second one. RAISED: it has those rights, for example in a terminal that runs as administrator
+TASK = 'pc (admin)'; ADMIN = NAT and sys.argv[1:3] == ['serve', 'admin']; RAISED = NAT and (H.level(0) or 0) >= 0x3000; ABOVE = bool(RAISED and H.raised_here())  # ADMIN: this is the second one. RAISED: it has those rights, for example in a terminal that runs as administrator. ABOVE: and the other programs of the person do not. Where everything runs as administrator there is no difference
 ITS = {'see', 'text', 'open', 'allowed', 'sleep'} | STEPS
 def admin_there():  # a line to it, woken when it sleeps; None when it was never set up
     import pc_go
@@ -7659,7 +7673,7 @@ def serve(up=False):
         for e_ in (os.environ, own): e_.pop('OPENBLAS_NUM_THREADS', None) if many is None else e_.update(OPENBLAS_NUM_THREADS=many)  # the programs that are started from here are not to have it
         try: import pc_draw, pc_web; warmed(); start_apps(); E.focused()  # all parts now, so that none comes from a newer version later
         except Exception: pass
-        try: import pc_world, pc_think, pc_ways
+        try: import pc_world, pc_think, pc_ways, pc_phone
         except Exception: pass
         told_ = 0
         if not up and ROOT in pathlib.Path(__file__).parents and not (ROOT / 'agents-off').exists():  # an agent that has come to this computer since then gets the guide as well
@@ -7775,7 +7789,7 @@ def serve(up=False):
                 if leave[0]: os._exit(0)
     threading.Thread(target=keep, daemon=True).start(); threading.Thread(target=watch, daemon=True).start(); sys.stdout = sys.stderr = open(os.devnull, 'w', encoding='utf-8'); L.ways()
     while True: threading.Thread(target=attend, args=(D.wait(),), daemon=True).start()
-def may_wake(): return NAT and not (RAISED and H.raised_here()) and not os.environ.get('PC_ALONE') and os.environ.get('PC_HANDS') != 'off'  # not with rights that only this one terminal was given. Where everything runs as administrator there is no difference
+def may_wake(): return NAT and not ABOVE and not os.environ.get('PC_ALONE') and os.environ.get('PC_HANDS') != 'off'  # not with rights that only this one terminal was given
 def wake_one():  # for the next call
     if may_wake(): subprocess.Popen([sys.executable, str(pathlib.Path(__file__).with_name('pc_go.py')), 'serve'], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=str(ROOT), close_fds=True, **({'creationflags': 0x08000000 | 0x200} if WIN else {'start_new_session': True}))
 def start(text=None):
@@ -7792,6 +7806,7 @@ def start(text=None):
     with L.MAIN: code = once(a, text.decode('utf-8-sig', 'replace') if isinstance(text, bytes) else text)
     if NAT and a and a[0] not in ('update', 'agent', 'agents', 'sleep'): wake_one()
     written_down(); sys.stdout.flush(); sys.stderr.flush()
+    if p_ := sys.modules.get('pc_phone'): p_.ends()  # the phone has to hear that its question is over
     if NAT: os._exit(code)
     if a[:1] not in (['update'], ['agent'], ['agents'], ['check']): daily()  # nobody stays awake here who could do it later. The last two are what an installer asks for
     sys.exit(code)

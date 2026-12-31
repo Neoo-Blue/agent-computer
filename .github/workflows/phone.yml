@@ -1,6 +1,6 @@
 name: phone
-# the questions of pc on the phone of its person (pc phone). First everything together: pc, the page in an invisible Chrome, and the letter box as Cloudflare runs it.
-# Then, on main only, the page goes up: https://neoo-blue.github.io/agent-computer/phone/  (GitHub, Settings, Pages, Source has to be "GitHub Actions"). The letter box is put up by hand: letterbox/README.md
+# the questions of pc on the phone of its person (pc phone): pc, the page in an invisible Chrome, and the letter box as Cloudflare runs it, all together.
+# The page and the letter box are put up by hand, as one: npx wrangler deploy in letterbox/ (its README says more). On main this looks whether the page that is up is the one that stands here.
 on:
   push: { branches: [main], paths: ["phone/**", "letterbox/**", "pc_phone.py", "test/test_phone.py", ".github/workflows/phone.yml"] }
   pull_request: { paths: ["phone/**", "letterbox/**", "pc_phone.py", "test/test_phone.py", ".github/workflows/phone.yml"] }
@@ -9,7 +9,7 @@ permissions: { contents: read }
 jobs:
   try:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -18,25 +18,21 @@ jobs:
         run: pip install -q pillow numpy; PC_PICS=$PWD/pics python test/test_phone.py
       - name: with the real one
         run: |
-          cp -r letterbox /tmp/box; sed -i 's/"limit": 120/"limit": 100000/' /tmp/box/wrangler.jsonc  # the test sends more in a minute than anybody else
-          (cd /tmp/box; WRANGLER_SEND_METRICS=false npx --yes wrangler@4.177.0 dev --port 8787 --ip 127.0.0.1 > log.txt 2>&1 &)
+          mkdir /tmp/up; cp -r letterbox phone /tmp/up; sed -i 's/"limit": 60/"limit": 100000/' /tmp/up/letterbox/wrangler.jsonc  # the test sends more in a minute than anybody else
+          (cd /tmp/up/letterbox; WRANGLER_SEND_METRICS=false npx --yes wrangler@4.177.0 dev --port 8787 --ip 127.0.0.1 > log.txt 2>&1 &)
           for i in $(seq 90); do curl -s -o /dev/null http://127.0.0.1:8787/ && break; sleep 1; done
-          PC_TEST_BOX=http://127.0.0.1:8787/box python test/test_phone.py || { tail -50 /tmp/box/log.txt; exit 1; }
+          PC_TEST_BOX=http://127.0.0.1:8787/box python test/test_phone.py || { tail -50 /tmp/up/letterbox/log.txt; exit 1; }
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: how-the-page-looks, path: pics }
-  page:
+  up:
     if: github.ref == 'refs/heads/main'
-    needs: try
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: { contents: read, pages: write, id-token: write }
-    environment: { name: github-pages, url: "${{ steps.up.outputs.page_url }}phone/" }
-    concurrency: { group: pages }
     steps:
       - uses: actions/checkout@v5
-      - run: mkdir site; cp -r phone site/phone
-      - uses: actions/upload-pages-artifact@v5
-        with: { path: site }
-      - id: up
-        uses: actions/deploy-pages@v5
+      - name: is the page that is up the one that stands here?
+        run: |
+          for f in $(ls phone | grep -v '^_'); do
+            curl -sfL -m 30 -o there "https://ask.cooli.ai/${f/#index.html/}" && cmp -s there "phone/$f" || echo "::warning::$f at ask.cooli.ai is not the one that stands here. npx wrangler deploy in letterbox/ puts it up"
+          done
