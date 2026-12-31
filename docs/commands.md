@@ -232,7 +232,7 @@ The offer of a new version came a moment too late for line 2, and swallowed the 
 |---|---|
 | `pc click notepad "Save"` | presses a control by its name, a word on the picture, or a point. At the end also `ctrl`, `shift`, `middle` or `triple` |
 | `pc double APP NAME`, `pc right APP NAME` | double click, right click |
-| `pc drag explorer photo.jpg to word` | drag and drop by names or points, inside a program or into another one. Also a frame round several things, or a line |
+| `pc drag explorer photo.jpg to word` | drag and drop by names or points, inside a program or into another one. Also a frame round several things, or a line. On Windows it says so when the place takes nothing |
 | `pc hover APP NAME` | rests on something and reads what comes up |
 | `pc scroll APP down 5` | scrolls to every side, to the top or bottom. `in` and `out` make larger and smaller |
 | `pc mark APP "these words"` | marks words in a text, also from here `to` there |

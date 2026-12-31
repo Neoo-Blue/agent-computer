@@ -278,5 +278,11 @@ GNOME on Wayland (`pc_gnome.py`):
 - A program made with GTK 2 tells its controls only when both `libgail` and `libatk-bridge` are loaded. `run` asks for them, `silent` says which package is missing.
 - A program tells places from the corner of its own window, and GTK 3 those in an open menu from a corner that nobody knows: menu and window are laid over each other until they fit (`heirs`).
 
+From one file that got lost on its way (31 December 2026). On GitHub's computer `drag` had said ok once in 41 runs, and nothing had arrived. That could not be brought about again in 959 tries, so its cause is not known. What the search has shown all the same:
+- Windows tells itself when something is really carried: the mouse then belongs to a window of the class `CLIPBRDWNDCLASS` in the program it is taken from (`H.carrying`). Mostly that is so a tenth of a second after the button went down, but 0.65 s were seen too. The hand waits for that sign and counts no time.
+- Over a place that takes nothing the pointer is the "no" sign (`H.refused`). What is let go there is lost, and `drag` says so now.
+- Whether ctrl is held is asked only when the thing is put down. The keys stay down until the carrying is over.
+- What was read of windows (`LOOKED_AT`) outlives a step. Whoever counts how many there are of one name takes only the look that was just made at this window: a file in a folder that was closed long ago had been counted as a second one, and the agent was asked which of the two it meant.
+
 ## Not done yet
 Wayland without GNOME and KDE: sway, Hyprland, niri. They let every program at the mouse, the keys and pictures with protocols like those that `pc_kde.py` speaks already (`Way`), and each tells by a socket of its own where its windows are. A game whose picture scrolls sideways: the pupil takes the moving ground for something that comes. A home screen that asks "How can I help you?" by voice. An Android phone as one more screen. Optional stricter checks for personal information on the computer itself.

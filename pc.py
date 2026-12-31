@@ -2787,7 +2787,7 @@ def beside_it(w, n):  # "Time zone:" is only the label of the button beside it, 
 def each_once(): return LOOKED_AT if WIN else list({c['ref_id'].element if c.get('ref_id') else i: c for i, c in enumerate(LOOKED_AT)}.values())  # it was looked twice, and the window has moved in between: only where each of them is now
 def spelled(c, n, name): return c.get('name') == name if n.get('name') == name else clean(c.get('name')) == clean(n.get('name'))  # is C called like N, which was found for NAME? readme.txt is not README.txt when that is how it was asked for
 def redrawn(w, n):  # two of that name in a list: it may just be drawing itself anew, and tell one file where it was and where it is. A moment later it is looked again, before anybody is asked
-    if WIN or n['role'] not in (*ROWS, 'cell') or n.get('win') not in (None, w['id']): return False
+    if n['role'] not in (*ROWS, 'cell') or n.get('win') not in (None, w['id']): return False
     time.sleep(.3); LOOKED_AT[:] = [{**c, 'win': n.get('win')} for c in tree(w)]; return True
 def one_of(app, w, n, name, nth=0, again=True):  # a field or a box: which of several with the same name is meant? What lies in another one of the same name is a part of it
     if not NAT or not n.get('ref_id'): return n
@@ -4502,8 +4502,8 @@ def placed(app, where='full'):  # puts the window there: a word, or left,top,wid
     if m: p = tuple(float(v) / 100 for v in m.groups())
     if not p or p[2] < .05 or p[3] < .05: raise Fail(f'pc place APP {"|".join(PLACES)}|max|min|restore|front, or left,top,width,height in hundredths of the screen')
     w = window(app); x, y, b, t = H.room(w['hwnd']); r = H.lay(w['hwnd'], round(x + p[0] * b), round(y + p[1] * t), round(p[2] * b), round(p[3] * t)); H.front(w['hwnd']); return f'ok, {r[2]} x {r[3]}'
-def plainly(w, name):  # something of exactly this name, also when it is nothing that can be pressed: a picture, a field to drop things on
-    q = clean(name); got = [c for c in tree(w) if clean(c.get('name')) == q and (c.get('bounds') or {}).get('width') and 'offscreen' not in (c.get('states') or [])]; return next((c for c in sorted(got, key=lambda c: c['name'] != name) if c.get('ref_id')), None) or (min(got, key=lambda c: c['bounds']['width'] * c['bounds']['height']) if got else None)
+def plainly(w, name):  # something of exactly this name, also when it is nothing that can be pressed: a picture, a field to drop things on. This is the only look that counts from here on: a file of that name in a window that was read some steps ago is no second one
+    q = clean(name); LOOKED_AT[:] = [{**c, 'win': w['id']} for c in tree(w)]; got = [c for c in LOOKED_AT if clean(c.get('name')) == q and (c.get('bounds') or {}).get('width') and 'offscreen' not in (c.get('states') or [])]; return next((c for c in sorted(got, key=lambda c: c['name'] != name) if c.get('ref_id')), None) or (min(got, key=lambda c: c['bounds']['width'] * c['bounds']['height']) if got else None)
 def place_of(app, name, secs=3, again=2):  # where on the screen that is: a point X,Y in the picture of the window, or something by its name. (window, (x, y), control)
     if re.fullmatch(POINT, name): w = pictured(app); x, y = point_in(w, name); b = w['bounds']; return w, (int(b['x']) + x, int(b['y']) + y), None
     asked_ = name; name, nth = numbered_name(app, name); w = window(app); n = None if nth else plainly(w, name)
