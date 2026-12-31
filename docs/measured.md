@@ -261,20 +261,22 @@ The checking of the results is not in these times. The steps were known beforeha
 
 **Nine everyday things that belong to no program** ([test/everyday.py](../test/everyday.py)): printing to a PDF, a folder made, filled and packed by its menus, a file made read only, a piece cut out of the screen, the Run window, the Start menu, a symbol, a terminal, a second desktop. 9 of 9 were right, in 49 s. Six of them had failed when the test was new.
 
-**An exam of basic skills** ([test/basics.py](../test/basics.py)) with 71 checks: what everybody does at a computer, each once, in the window, the folder or the page. Three of them need Word. GitHub runs the other 68.
+**An exam of basic skills** ([test/basics.py](../test/basics.py)) with 96 checks: what everybody does at a computer, each once, in the window, the folder or the page. Three of them need Word. GitHub runs the other 93.
 
 | Part | Checks | For example |
 |---|---:|---|
 | Controls | 14 | a drop-down list, a slider, a date, a menu inside a menu |
-| Mouse | 10 | the right and the middle button, resting on something, a button far outside of what can be seen |
+| Mouse | 11 | the right and the middle button, resting on something, a button far outside of what can be seen |
 | Keys | 7 | shortcuts, letters of every kind, marking and copying |
-| Drag and drop | 2 | inside a window, and as a copy with ctrl held |
-| Files | 11 | a file dragged into a folder, into another program, onto a web page |
+| Drag and drop | 4 | inside a window, and as a copy with ctrl held |
+| Files | 12 | a file dragged into a folder, into another program, onto a web page |
+| A folder with 300 files | 13 | one far down is chosen, and carried into a folder at the top |
+| The menus of the File Explorer | 7 | another view, a new name, a new folder, a file cut out and put into it |
 | Windows | 7 | large, small, away and back, moved and pulled larger |
 | Programs that start others | 2 | the button is pressed only once, however long it takes |
 | Long lists | 5 | a row far down is pressed by its name |
 | Pages | 3 | of three pages the one in front is meant |
-| Reading | 1 | a window that refuses to be read as a whole is read box by box |
+| Reading | 2 | a window that refuses to be read as a whole is read box by box |
 | Windows itself | 6 | the loudspeaker, the clipboard, the taskbar, the desktop |
 | Word | 3 | words marked and made bold |
 
