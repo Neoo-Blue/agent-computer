@@ -113,8 +113,9 @@ class Asks:
             else: s.want(f'The AI wants to press "{name[:80]}" in {P.short(r)}.\n\n{r["title"][:160]}', 'Just once', f'"{name}" was not pressed', w)
             s.yes = this, time.perf_counter()
         except (P.Fail, Wrong) as e:
-            no = f'the person was asked about "{name}" and has not answered, so it was not done. Do not ask again: stop, and tell them what is ready' if isinstance(e, P.Fail) and getattr(P.ask, 'silent', False) else str(e)
-            if getattr(e, 'code', '') != 'STALE_REF': s.denied = {**dict(s.denied), this: no}   # it is not asked again
+            silent = isinstance(e, P.Fail) and getattr(P.ask, 'silent', False); rest = silent and getattr(P.ask, 'rest', '')   # REST: they still have the question on their phone
+            no = f'the person was asked about "{name}" and has not answered, so it was not done{rest or ". Do not ask again: stop, and tell them what is ready" + getattr(P.ask, "hint", "")}' if silent else str(e)
+            if getattr(e, 'code', '') != 'STALE_REF' and not rest: s.denied = {**dict(s.denied), this: no}   # it is not asked again
             return no
         finally: s.asked += (d := time.perf_counter() - t) * (d > .5) * bool(risk and P.risk(r, name))
         return ''
@@ -148,8 +149,10 @@ class Asks:
         try: a = P.ask(question, yes)
         finally: s.asked += time.perf_counter() - t; w and P.ASKED.pop(w.id, None)
         if a != yes:
-            no = ('the person was asked and has not answered: ' if getattr(P.ask, 'silent', False) else 'the person did not allow it: ') + instead + '. Do not ask again, and do not look for another way: stop, and tell them what is ready'
-            s.denied = {**dict(s.denied), question: no}; raise Wrong(no)
+            silent = getattr(P.ask, 'silent', False); rest = silent and getattr(P.ask, 'rest', '')
+            no = ('the person was asked and has not answered: ' if silent else 'the person did not allow it: ') + instead + (rest or '. Do not ask again, and do not look for another way: stop, and tell them what is ready' + (getattr(P.ask, 'hint', '') if silent else ''))
+            if not rest: s.denied = {**dict(s.denied), question: no}
+            raise Wrong(no)
 
     # ---- with the mouse
     def near(s, w, x, y, box=None):

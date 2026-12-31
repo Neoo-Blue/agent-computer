@@ -287,6 +287,7 @@ A race begins with one line: `steer("Racer", road(), gas="up", brake="down")`. W
 |---|---|
 | `pc admin on` | lets it use programs that run as administrator. Sets up a second `pc` in `%ProgramFiles%\pc`, started by a Windows task. Windows asks you, for `on` and for `off`. On a Mac and on Linux it takes the password away from `sudo` instead, for every program that you start, and `pc` does not ask before each one |
 | `pc ask on` | a window asks you before something is paid, sent or deleted, or a right is given ([which questions](#the-questions-it-can-ask-you)). Without it, and that is how it comes, what you have ordered is done without another question. `pc ask off` ends it |
+| `pc phone` | the questions of such windows come to your phone as well, and the first answer counts ([how](#your-phone-can-answer)). Done once, with the phone in your hand at this computer. `pc phone new` adds another phone, `pc phone test` tries it out, `pc phone off` forgets them all |
 | `pc hidden on` | Windows: agents that keep their commands on a desktop that nobody sees (Antigravity) may use your windows through `pc`. Only you can switch it on, in a terminal of your own. `pc hidden off` ends it |
 | `pc yolo on` | nothing is held back any more, also not what you have not ordered. Claude Code, Codex and OpenCode, when `pc agent` starts them, then skip their own questions too, and Codex runs without its sandbox. You are asked once, before it is on. `pc yolo off` ends it |
 | `pc allowed` | what you have allowed for good in such windows. `pc allowed none` takes it back. What you allowed for programs that run as administrator goes with `pc admin off` |
@@ -350,7 +351,7 @@ If anything in it was open before the work began, it is left as it is, because w
 
 ## The questions it can ask you
 
-**As it comes, it asks you nothing:** what you have ordered is done, and [what you have not ordered is held back](../README.md#safety) by other means. `pc ask on` brings the questions, `pc ask off` takes them away again. They come in a small window of their own. No answer means no.
+**As it comes, it asks you nothing:** what you have ordered is done, and [what you have not ordered is held back](../README.md#safety) by other means. `pc ask on` brings the questions, `pc ask off` takes them away again. They come in a small window of their own, and [on your phone](#your-phone-can-answer) if you like. No answer means no.
 
 | Question | When | Your answers |
 |---|---|---|
@@ -371,6 +372,22 @@ It is asked for a word on the picture and for a point in a window too, and on we
 It goes by words alone. So it also asks when something is dropped on a folder that is called "Post".
 
 **On Windows the part that runs as administrator** keeps its own list of what you have allowed. `pc yolo on` does not reach it: it goes on asking.
+
+### Your phone can answer
+
+`pc phone` shows a square on the screen. Point the camera of your phone at it, open the page that it finds, and press *Connect this phone*. On an iPhone or iPad you put the page on the Home Screen first: only from there can it notify you. Then a window at the computer asks whether the phone is yours. Both show a number with six digits: say yes when they are the same. That is all, and it is done once.
+
+From then on every question stands in both places with the same answers, and the first answer counts. When you have not answered at the computer within four seconds, the phone gets a notification that says what is asked: which button, in which program or on which website. A tap on it opens the whole question.
+
+**You can take your time.** The window at the computer goes away after 100 seconds, or after ten minutes in a [`pc task`](task.md), which goes on by itself. On the phone the question stays for half an hour, and the agent is told so. What you answer later counts once, when the agent comes back to the same question. Until then you can take it back.
+
+**Only you can answer.** The phone signs every answer, together with the words of the question, with a key that never leaves it. `pc` has only the half of that key with which it can check the answer, so no agent can give one, or have you say yes to other words than those that count. The page gives answers on phones and tablets only: on the computer an agent could press its buttons. As everywhere here this stops mistakes, not bad will: an agent has a shell, and with that it could change `pc` itself.
+
+**Nobody on the way can read it.** Questions and answers are sealed with a key that only the phone and the computer have. In between are the [letter box](../letterbox/README.md) of this project at `pc.cooli.ai`, which keeps the sealed letters for twelve hours, and the service that brings notifications to your phone, which is Google's, Apple's or Mozilla's. They see when something is sent, how long it is, and from which network address. On the lock screen of the phone a notification can be read like any other, unless you have told the phone to hide them.
+
+**Asked at the computer only:** whether a program may run as administrator, whether a phone is yours, and a question that is too long to be read whole on a phone.
+
+**A letter box of your own** is any server with [ntfy](https://docs.ntfy.sh/install/): `pc phone new https://ntfy.example.org`. The public one, ntfy.sh, does not take letters from web pages.
 
 ## The public library
 

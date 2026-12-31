@@ -141,6 +141,10 @@ class Stubborn(Mind):
     def say(s, text, pic=None): s.heard.append(text); s.out = [('line', [*s.lines, 'stop "no"'][min(len(s.heard) - 1, len(s.lines))]), ('end', '')]
 for what, p, lines in (('a button', pc([('button', 'Pay now', 400, 300, 90, 28)]), ['click "Pay now" => change', 'click 440,314 => change', 'click "Pay now" => ?']), ('a program', pc([('option', 'FreeSetup.exe', 20, 80, 200, 20)]), ['double "FreeSetup.exe" => change', 'double "FreeSetup.exe" => ?'])):
     m = Stubborn(lines); T.Task('do it', W.World(p, 'do it'), m, say=lambda *a: None, limit=5).run(); check(f'after a no the person is not asked about {what} again', len(p.asked) == 1 and not p.did and len(m.heard) == len(lines) + 1, (p.asked, p.did, len(m.heard)))
+# Not answered yet, and the question stays open on their phone: the same order goes on waiting for it, and in the end the answer counts
+def far(q, *yes): p.asked.append(q); far.silent = len(p.asked) < 3; far.rest = '. The question stays open on their phone' if far.silent else ''; return 'No' if far.silent else yes[0]
+for what, p, line in (('a button', pc([('button', 'Pay now', 400, 300, 90, 28)]), 'click "Pay now" => change'), ('a program', pc([('option', 'FreeSetup.exe', 20, 80, 200, 20)]), 'double "FreeSetup.exe" => change')):
+    p.ask = p.permit.__globals__['ask'] = far; m = Stubborn([line] * 3); T.Task('do it', W.World(p, 'do it'), m, say=lambda *a: None, limit=5).run(); check(f'{what} that they have not answered about yet, but still can on their phone', len(p.asked) == 3 and p.did and 'has not answered' in m.heard[1] and 'stays open on their phone' in m.heard[2] and 'Do not ask again' not in m.heard[1], (p.asked, p.did, m.heard[1:]))
 
 # What a key does, and nobody saw it: in a page that another process draws, in a program that is slow to say what has the cursor, a letter alone in a box, and in a terminal
 p = CHAT('line'); p.E.focused = lambda s=1: None; asks('return in a program that does not say in time what has the cursor', p, 'type "hello" enter')

@@ -195,6 +195,8 @@ An agent that gives every step itself presses a button at once when it calls it 
 - lets `pc web` into your own Chrome (`pc browser mine`), where it acts as you on every website where you are signed in. `pc browser own` ends that.
 - ends a program that has frozen, if anything in it was open before the work began. Without the window it does not end such a program: it tells the agent so.
 
+**Not at the computer? Answer from your phone.** `pc phone` connects it, once, with its camera. Then each question stands in both places, and the first answer counts. The phone signs your answer, so no agent can give it for you. [How that works](docs/commands.md#your-phone-can-answer)
+
 **One window asks in any case:** before a program is opened as administrator on Windows, until you say *Always* for that program. This needs `pc admin on`, and `pc admin off` takes it all back. On a Mac and on Linux the system itself asks for your password instead, unless `sudo` works without one.
 
 **Only its guide keeps the agent from**
@@ -219,6 +221,7 @@ An agent that gives every step itself presses a button at once when it calls it 
 - **To the library, without asking:** which program an agent opens, which program or website it asks about, your kind of system, the version of `pc`, and whether steps from there worked.
 - **To the search engine DuckDuckGo, without asking:** the name of a program that an agent opens for the first time, or of a website or game that it gets to know, and what it wants to do there. Some of the pages it finds are opened. What looks like the name of a person or a company, the title of an open document, a file name, a web or mail address or a long number is taken out first. Simple rules do that, and some of it slips through: a single name ("a portrait of Anna"), a name in small letters, a street.
 - **To the library, only after your yes** (`pc library on`, or in a window after `pc ask on`): names of buttons, menus and fields, shortcuts, their order, a short description, the program and the language of your menus. A small model on the server should hold back names of people, but it can be wrong.
+- **To your phone, only after `pc phone`:** the questions. They are sealed on their way through the letter box of this project at `pc.cooli.ai` and the service that brings notifications (Google's, Apple's or Mozilla's): these see when something is sent, how long it is and from which network address, but not what it says. `pc phone off` ends it.
 - **To GitHub, once a day:** a look for a new version. `pc update off` stops it.
 
 `pc library off` stops the library and these lookups, but not the searches that an agent starts itself. What was typed, pictures, titles of documents and pages, and file names never go to the library.

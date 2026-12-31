@@ -1,0 +1,11 @@
+{
+  "name": "pc-letterbox",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [{ "pattern": "pc.cooli.ai/box/*", "zone_name": "cooli.ai" }],
+  "durable_objects": { "bindings": [{ "name": "BOX", "class_name": "Box" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Box"] }],
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "2202", "simple": { "limit": 120, "period": 60 } }],
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } }
+}
