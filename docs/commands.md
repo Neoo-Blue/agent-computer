@@ -246,7 +246,7 @@ The offer of a new version came a moment too late for line 2, and swallowed the 
 | Command | What it does |
 |---|---|
 | `pc place APP left` | puts a window where it is wanted, several side by side: `left`, `right`, `max`, `min`, `restore` |
-| `pc close APP` | closes a window that came up during the work. `discard` throws away what is not saved |
+| `pc close APP` | closes a window that came up during the work. `discard` throws away what is not saved. Where one window of Windows 11 holds several documents (Notepad, File Explorer, Terminal) only the one that was named is closed, or what came up with the work |
 | `pc clip "text"` | puts text or files on the clipboard. Without text it reads it, but not what a password manager has marked as secret |
 | `pc volume 30` | the loudspeaker |
 
