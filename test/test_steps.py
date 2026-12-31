@@ -1583,6 +1583,17 @@ if not pc.WIN:
     pc.own_press = own_; check('.. and when the window comes up in that very moment, that is no error of what has brought it up', (r, tried_), ('quiet', ['Page'])); E.act = staticmethod(had[0]); had[1] or delattr(E, 'caret')
 reset(Window('draw', 'Sign', Control('button', 'Fill', 60))); pc.MAPS.mkdir(exist_ok=True); pc.store(pc.MAPS / 'draw.json', {'lang': pc.tongue_(), 'items': {pc.clean(n): [n, 'menuitem', [['File', 'menu']], '', ''] for n in ('Export...', 'Save As...', 'Save a Copy...')}}); t0 = time.time(); r = step('save', 'draw', str(folder_ / 'x.png')); pc.press = press_
 check('what holds for all commands is said once, and soon', (len(asked_) > 1, r.count('no window for a file came up'), all(n in r for n in asked_), time.time() - t0 < 2 * len(asked_) + 2), (True, 1, True, True)); pc.LATE.pop(pc.MAPS / 'draw.json', None)
+if pc.WIN:
+    d_ = Control('document', 'Page', 200, 'Dear all', h=400); e_ = Control('textfield', 'File name:', 60, 'Untitled.txt'); b_ = Control('button', 'Save', 100, press=lambda: (pathlib.Path(e_.value).write_text(d_.value), setattr(v_, 'open', False))); w_, v_ = Window('scribe', 'Letter', d_), Window('scribe', 'Save As', e_, b_, cls='#32770'); v_.pid = w_.pid; reset(w_); PC.cursor = d_; got_ = []; names_ = 'press', 'mark', 'holds', 'root', 'focus'; had = {n: vars(H).get(n) for n in names_}
+    def press(h, c, mine=False):
+        got_.append(c); H.LAST[0] = time.time()
+        if c == 'backspace': d_.value = d_.value[:-1]
+        elif c == 'return': hit(v_, b_)
+        elif got_.count(c) < 2: threading.Timer(.1, lambda: setattr(d_, 'value', d_.value + 'S')).start()
+        else: PC.windows.insert(0, v_); PC.front, PC.cursor = v_, e_
+        return True
+    for n, f in zip(names_, (press, lambda h: (len(d_.value), len(d_.value) * 0x10001) if h == 5 else None, lambda h: d_.value, lambda h: w_.h, lambda: types.SimpleNamespace(focus=5 if PC.cursor is d_ else 6, flags=0, menu=0))): setattr(H, n, staticmethod(f))
+    r = step('save', 'scribe', str(folder_ / 'letter.txt')); [setattr(H, n, f) for n, f in had.items()]; check('when the shortcut for saving has come as its letter, that is not saved with the rest', (r[:11], got_[:3], (folder_ / 'letter.txt').read_text()), ('ok, written', ['ctrl+shift+s', 'backspace', 'ctrl+shift+s'], 'Dear all'))
 
 # a field that only gets its frame when it is clicked has unfolded no list, whatever can be read in it
 from PIL import Image; kept_ = pc.look, pc.piece, pc.words; was_ = Image.new('RGB', (900, 700), 'white'); was_.paste('red', (120, 120, 160, 130)); now_ = [None]; pc.look = lambda w=None: now_[0]; pc.piece = lambda x, y, b, h: now_[0].crop((x, y, x + b, y + h)); pc.words = lambda im, *a: [{'name': n, 'at': (9, 9), 'box': (5, 5, 20, 14)} for c, n in (((255, 0, 0), 'Arial'), ((0, 0, 255), 'Bold')) if any(q == c for _, q in im.getcolors(9999))]
