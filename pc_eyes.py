@@ -110,7 +110,7 @@ def windows():
     for h in all_:
         if not _shown(h) or _style(h) & TOOL and not _own_bar(h) and (h != front or _little(h)): continue  # the window in front counts, whatever it calls itself: Windows asks in such a one which program shall open a file
         cls = _class(h); pid = cls == 'ApplicationFrameWindow' and _hosted(h) or _pid(h)
-        if not pid: continue  # closed this very moment
+        if not pid or cls == BRIDGE and h != front: continue  # closed this very moment. Or only the frame around a menu or an explanation, which popups() tells
         title = create_unicode_buffer(512); user32.GetWindowTextW(h, title, 512); small = bool(user32.IsIconic(h)); r = RECT()
         if small or dwmapi.DwmGetWindowAttribute(h, VISIBLE_FRAME, byref(r), sizeof(r)) or r.right <= r.left: r = _rect(h)
         out.append({'id': f'w-{h}', 'app_name': _program(pid), 'title': title.value, 'pid': pid, 'bounds': _box(r), 'is_focused': h == front,
@@ -122,14 +122,15 @@ POPUP = {'#32768', 'ComboLBox', 'Xaml_WindowedPopupClass', 'Microsoft.UI.Content
 NO_POPUP = {'tooltips_class32', 'SysShadow', 'Shell_TrayWnd', 'Shell_SecondaryTrayWnd', 'Progman', 'WorkerW', 'IME', 'MSCTFIME UI', 'CiceroUIWndFrame', 'MSO_BORDEREFFECT_WINDOW_CLASS'}
 def box(h): return _box(_rect(h))
 def popups(pid):
-    """The windows of open menus, drop-down lists and flyouts of a process, the topmost first. windows() leaves them out, but for those
-    that agent-desktop lists as well: "PopupHost" of WinUI and the menus of Chromium."""
+    """The windows of open menus, drop-down lists and flyouts of a process, the topmost first. windows() leaves them out, but for the
+    menus of Chromium, which agent-desktop lists as well."""
     def is_one(h):
         if _pid(h) != pid or not _shown(h): return False
         s, c = _style(h), _class(h)
         if s & CLICK_THROUGH or c in NO_POPUP or user32.IsHungAppWindow(h): return False  # shadows and hints; and WinUI leaves dead popups behind
         return bool(s & (TOOL | NOACTIVATE)) and not _own_bar(h) or c in POPUP
     return [h for h in _handles() if is_one(h)]
+def open_menus(pid): return [h for h in popups(pid) if _class(h) in POPUP]  # without the tools that some programs let float beside their window all the time
 def hints(pid): return [h for h in _handles() if _pid(h) == pid and _shown(h) and (_style(h) & CLICK_THROUGH or _class(h) in NO_POPUP)]  # the little explanations that come up under the pointer, and shadows
 
 
@@ -772,7 +773,15 @@ def _hushed(h, nodes):
     if not hosts or any('modal' in n['states'] for n in nodes): return []
     of_popup = {j for i in hosts for j in range(i, next((j for j in range(i + 1, len(nodes)) if nodes[j]['depth'] <= 1), len(nodes)))}; parts = _parts(h); size = lambda b: b['width'] * b['height']
     big = max((_box(_rect(k)) for k in parts), key=size, default=None); lies = lambda b: b['width'] and big['x'] <= b['x'] + b['width'] / 2 < big['x'] + big['width'] and big['y'] <= b['y'] + b['height'] / 2 < big['y'] + big['height']
-    return [] if not big or any(lies(n['bounds']) for i, n in enumerate(nodes) if n['depth'] and i not in of_popup) else parts
+    return [] if not big or any(lies(n['bounds']) for i, n in enumerate(nodes) if n['depth'] and i not in of_popup and n['role'] != 'tooltip') else parts  # what Windows itself explains about the file under the pointer lies there too
+def _popup_on(h):  # does the frame of such a popup hang on that window? Asked in a thousandth of a second, when a name was not found there
+    if not any(_class(k).startswith('Microsoft.UI.Content.') for k in _parts(h)) or not any(_class(k) == BRIDGE and _pid(k) == _pid(h) for k in _handles()): return False  # the second is there from its first menu on
+    def work(w):
+        w.client(.4); root = _get('IUIAutomation.ElementFromHandle', w.uia, h); c = w.where('ClassName', BRIDGE); e = None
+        try: e = root and _get('IUIAutomationElement.FindFirst', root, CHILDREN, c); return bool(e)
+        finally: _drop(e, c, root)
+    try: return _ask(work, .5) is True
+    except Eyes: return False
 def _by_pieces(h, limit, secs, view, full):
     kind = _program(_pid(h)).lower(), _bare_class(h); fresh = kind not in PIECED; cost = PIECED.setdefault(kind, {}); end = time.monotonic() + secs; out = Nodes(); size = lambda k: (r := _rect(k)) and (r.right - r.left) * (r.bottom - r.top)
     if fresh: OWES[h] = time.monotonic()
@@ -1242,6 +1251,10 @@ def find(hwnd, name, secs=2.0, most=12, by='Name'):
         if kind[1].startswith('Chrome_WidgetWin') or not _leads_out(h, secs): _froze(h, app); raise Eyes('TIMEOUT', f'the program did not answer within {secs:g} s')
         _open.pop(h, None); r = None
     if r is None: q = name.lower(); return [{**n, 'up': None, 'depth': 0} for n in tree(h) if n['ref_id'] and (n['name' if by == 'Name' else 'aid'] or '').lower() == q][:most]  # taken out of the tree they stand alone
+    if not r[0] and by == 'Name' and h not in HUSHED and _popup_on(h):  # perhaps it tells of nothing but its last popup: reading it all shows that, and from then on its parts are asked
+        try: tree(h, secs=min(secs, 1))
+        except Eyes: pass
+        if h in HUSHED: return find(hwnd, name, secs, most, by)
     return _remember(f'find {h}', h, *r)
 HOLDERS, DULL, HOLD = {}, set(), {'list', 'listbox', 'table', 'grid', 'outline', 'group'}  # {window: the lists in it, as it was read last, and where they lie}; the programs that take too long to look into theirs
 def far(hwnd, secs=.6, want='', most=4000):
@@ -1346,7 +1359,16 @@ def hits(ref_id, x, y, secs=1.0):
         def alike():  # two controls that lie on each other in the same place are one thing for whoever clicks there
             a, b = RECT(), RECT(); ok = _call('IUIAutomationElement.get_CurrentBoundingRectangle', p.value, byref(a)) >= 0 and _call('IUIAutomationElement.get_CurrentBoundingRectangle', e, byref(b)) >= 0; size = lambda r: max(r.right - r.left, 0) * max(r.bottom - r.top, 0)
             both = max(min(a.right, b.right) - max(a.left, b.left), 0) * max(min(a.bottom, b.bottom) - max(a.top, b.top), 0); return ok and size(b) > 0 and both > .6 * size(b) and size(a) < 2.5 * size(b)
-        try: return climbs(p.value, e, 9) or climbs(e, p.value, 5) or alike()
+        def owner(a):  # the window that A stands in
+            now, first = a, True
+            for _ in range(12):
+                if h := _window(now): first or _drop(now); return h
+                up = _get('IUIAutomationTreeWalker.GetParentElement', walker, now); first or _drop(now); now, first = up, False
+                if not now: return 0
+            _drop(now); return 0
+        def ghost():  # the File Explorer of Windows 11 goes on saying that a menu lies there, long after it was closed. Which window the mouse would reach Windows itself knows
+            u, over, own = user32.WindowFromPoint(POINT(int(x), int(y))), owner(p.value), owner(e); holds = lambda a: a == u or bool(user32.IsChild(a, u)); return bool(u and over and own) and holds(own) and not holds(over)
+        try: return climbs(p.value, e, 9) or climbs(e, p.value, 5) or alike() or (None if ghost() else False)
         finally: _drop(p.value, walker)
     try: r = _ask(work, secs)
     except Eyes: return None

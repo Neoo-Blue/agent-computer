@@ -58,6 +58,7 @@ class E:
     def far(h, secs=2.0, want=''): return []
     def entries(ref, *a): return []
     def popups(pid): return [w.h for w in PC.windows if w.open and w.pid == pid and w.cls == 'menu']
+    def open_menus(pid): return E.popups(pid)
     def hints(pid): return []
     def box(h): return dict(win(h).b)
     def inside(ref, secs=1.0, most=80): return []
@@ -775,6 +776,9 @@ def page_(w=None): im = Img.new('RGB', (900, 700), 'white'); y = 320 if moved[0]
 def read_(w, want=None, im=None): y = pc.look(w).convert('L').point(lambda v: 255 - v).getbbox()[1]; moved[0] = True; return [{'name': 'Heading', 'role': 'word', 'line': 'Heading', 'box': (100, y, 200, y + 20), 'at': (150, y + 10)}]
 pc.look, pc.reads, H.click = page_, read_, lambda h, x, y, *a: hits.append(y); w = Window('slides.exe', 'Slides'); reset(w); r = step('click', 'slides', 'Heading'); pc.look, pc.reads, H.click = real, reads_, click_
 check('the page moves while it is being read: the word is clicked where it stands now', hits, [int(w.b['y']) + 330])
+for name_, noted_ in (('Heading', 'heading'), ('Invoice 2024.pdf', '*')):
+    pc.store(pc.KNOW / 'drawn.json', {**pc.known('drawn'), 'ways': {}}); w = Window('drawn.exe', 'Drawn'); reset(w); pc.reads = lambda w, want=None, im=None: [{'name': name_, 'role': 'word', 'line': name_, 'box': (100, 200, 200, 220), 'at': (150, 210)}]; r = step('click', 'drawn', name_); pc.reads = reads_
+    check(f'where a name was found on the picture is noted: {name_}' + ' is a document, so only that this program draws' * (noted_ == '*'), (r[:2], pc.known('drawn')['ways']), ('ok', {noted_: 'picture'}))
 w_ = lambda n, y, h: {'name': n, 'role': 'word', 'box': (0, y, 200, y + h), 'at': (100, y + h // 2)}; seen_ = [w_('Our plan', 10, 14), w_('Our plan', 300, 70), w_('Our plan for May', 500, 90)]
 check('the same words on a page and on the little picture of it beside: those on the page', (pc.pick_word(seen_, 'Our plan')['box'][1], pc.pick_word([seen_[0], w_('Our plan', 40, 17)], 'Our plan')['box'][1]), (300, 10))
 size = Control('textfield', 'Font Size', 10, '44'); w = Window('slides.exe', 'Slides', size); reset(w); lost = [0]; signs_ = H.signs; insert_ = H.insert; set_ = E.act
@@ -796,7 +800,7 @@ def once(a, text=None, sees='1'):  # a whole call, as the pc command makes it: (
     finally: mine.out, mine.err = kept; os.environ.pop('PC_SEES', None)
     return code, out.getvalue()
 def opened_(said): return Img.open(io_.BytesIO(base64.b64decode(said.split(',', 1)[1]))) if said.startswith('data:image/jpeg;base64,') else None
-real = pc.look, pc.unmoved; shade = [255]; pc.shown = pc.smaller = lambda: None
+real = pc.look, pc.unmoved; shade = [255]; smaller_ = pc.smaller; pc.shown = pc.smaller = lambda: None
 def pic_(w=None): im = Img.new('RGB', (int(w['bounds']['width']), int(w['bounds']['height'])) if w else (1600, 900), (shade[0],) * 3); pc.LOOK[:] = w and w['id'], time.time(), im; return im
 pc.look = pic_; pc.unmoved = lambda w, most=1: pic_(w)
 big = Window('draw.exe', 'Plan', Control('button', 'Save', 10), b=B(0, 0, 3136, 1600)); reset(big); code, said = once(['do'], 'click draw Save\nlook draw'); im = opened_(said)
@@ -858,7 +862,7 @@ if not pc.WIN:  # LibreOffice falls when a control is pressed from outside
     w_, p_ = pages_(); reset(w_); act_ = E.act; E.act = lambda r, what, *a, **k: (_ for _ in ()).throw(Fail('not from outside', 'ACTION_NOT_SUPPORTED')) if what == 'press' else act_(r, what, *a, **k); got_ = pc.reach(w_.row(), 'About Keys'); E.act = act_
     check('what lies on another page of a dialog is found there, with the mouse where nothing can be pressed from outside', (got_ and got_[1]['name'], w_.now), ('About Keys', 'Keys')); reset(big)
 shade[:] = [40]; code, said = once(['do'], 'click draw 500,90', ''); check('a click at a place that does nothing: that is said', 'nothing has changed in the window' in said, True)
-pc.look, pc.unmoved = real; pc.REST.unlink(missing_ok=True); pc.LATE.clear()
+pc.look, pc.unmoved = real; pc.smaller = smaller_; pc.REST.unlink(missing_ok=True); pc.LATE.clear()
 
 # ---- the turn: whoever is stopped while it waits for it leaves it with the one who has it
 import ctypes as C_; L_ = pc.L; in_, go_, log = threading.Event(), threading.Event(), []; who_ = {}
@@ -1052,8 +1056,10 @@ if pc.WIN:
     check('nor is it what is waited for', 'ok' == step('wait', 'explorer', 'only one.txt', '1')[:2], False)
     class Long(Window):  # the File Explorer of today: it tells only of the files in sight, yet its list finds each of them by its name, and brings it into sight
         late = 0  # so many seconds pass until it shows, and tells of, what it was to bring into sight
+        lost = 0; picked = None  # so many clicks get lost; the file that is chosen
         def __init__(s, *names, sight=6, app='explorer.exe'):
-            s.its = [Control('option', n, 0, w=600) for n in names]; s.sight = sight; super().__init__(app, 'papers - File Explorer', Control('listbox', 'Items View', 50, w=700, h=40 * sight), *s.its, cls='CabinetWClass'); s.c[0].cls = 'UIItemsView'; [setattr(c, 'cls', 'UIItem') for c in s.its]; s.to(0)
+            s.its = [Control('option', n, 0, w=600) for n in names]; s.sight = sight; super().__init__(app, 'papers - File Explorer', Control('listbox', 'Items View', 50, w=700, h=40 * sight), *s.its, cls='CabinetWClass'); s.c[0].cls = 'UIItemsView'; [(setattr(c, 'cls', 'UIItem'), setattr(c, 'on', lambda c=c: s.pick(c)), setattr(c, 'node', lambda c=c, n=c.node: {**n(), 'states': ['selected'] if s.picked is c else []})) for c in s.its]; s.to(0)
+        def pick(s, c): s.lost, s.picked = s.lost - 1, s.picked if s.lost > 0 else c
         def to(s, at): at = max(0, min(at, len(s.its) - s.sight)); [(setattr(c, 'gone', not at <= i < at + s.sight), c.b.update(y=55 + 40 * (i - at))) for i, c in enumerate(s.its)]
     def far(h, secs=.6, want=''): got = [{**c.node(), 'ref_id': f'far {c.ref}', 'states': ['offscreen'], 'available_actions': ['ScrollTo'], 'bounds': B(0, 0, 0, 0)} for c in getattr(win(h), 'its', []) if not want or c.name.lower() == want.lower()]; PC.did.append(f'asked for {want or "all"}'); return got[:3] if want else got
     def act(ref, what, *a, **k):
@@ -1072,15 +1078,50 @@ if pc.WIN:
     w = Long(*many, 'Invoice 2024.pdf'); reset(w); r = step('click', 'explorer', 'Invoice', secs=1.2); check('half a name is enough far down as well, and nobody scrolls for it', (r, presses(), wheels()), ('ok (it says "Invoice 2024.pdf")', ['Invoice 2024.pdf'], []))
     w = Long(*many); reset(w); r = step('click', 'explorer', 'f777.txt', secs=1.2); check('and one that is not there at all is not looked for in the menus, nor with the wheel', ('nothing called "f777.txt"' in r, presses(), wheels()), (True, [], []))
     w = Long('version 2.5', *many); reset(w); r = step('click', 'explorer', 'version 2.5'); check('a dot in the name of a folder does no harm', (r, presses()), ('ok', ['version 2.5']))
+    # a click on a file: where it goes, and whether it has chosen the file
+    spots, click_, inside_ = [], H.click, E.inside; H.click = lambda h, x, y, *a, **k: (spots.append((x, y)), click_(h, x, y, *a, **k))[1]
+    name_at = lambda x, y, w, h: lambda ref, secs=1.0, most=80: [{'role': 'textfield', 'name': 'Name', 'cls': 'UIProperty', 'bounds': B(by_ref(ref)[1].b['x'] + x, by_ref(ref)[1].b['y'] + y, w, h)}]
+    for where_, size_, name_, want_ in (('in a list, before its name', (600, 30), (60, 4, 200, 20), (45, 15)), ('under its picture', (100, 90), (10, 60, 80, 20), (50, 30)), ('and where its name is not told, as ever', (600, 30), None, (51, 15))):
+        w = Long('box', 'a.txt', 'b.txt'); w.its[1].b.update(width=size_[0], height=size_[1]); reset(w); spots.clear(); E.inside = name_at(*name_) if name_ else inside_; r = step('click', 'explorer', 'a.txt'); b_ = w.its[1].b
+        check(f'a file is clicked on its picture, for a click on the name of one that is chosen already begins to rename it: {where_}', (r, [(x - b_['x'], y - b_['y']) for x, y in spots]), ('ok', [want_]))
+    H.click, E.inside = click_, inside_
+    for lost_, before_, want_ in ((0, None, 'ok'), (1, None, 'ok (done once more: the click had not chosen it)'), (9, None, 'STOP "b.txt" was clicked, but nothing is chosen now'), (9, 1, 'STOP "b.txt" was clicked, but "a.txt" is what is chosen now')):
+        w = Long('box', 'a.txt', 'b.txt'); w.lost = lost_; w.picked = before_ and w.its[before_]; reset(w); r = step('click', 'explorer', 'b.txt'); check(f'a click on a file of which {min(lost_, 2)} get lost{", while another one is chosen" if before_ else ""}: it is only ok when the file is chosen', r, want_)
+    w = Long('box', 'a.txt', 'b.txt'); w.lost = 9; reset(w); r = step('click', 'explorer', 'b.txt', 'ctrl'); check('.. one that is added to others is not looked at that way', r, 'ok')
+    w = Long('box', 'a.txt'); reset(w); n_ = w.its[1].node(); hits_ = E.hits; E.hits = lambda ref, x, y, *a: x < 15; r = pc.in_reach(w.row(), n_, (60, 100)); E.hits = hits_; check('where nearly all of a row is covered it is taken at its first points, never beside it: there lies the list it stands in, and that would take the click', r, (13, 100))
     E.far, E.act = far_, act_
     import pc_eyes as Eyes, ctypes.wintypes as WT
-    def hushed(*rows, parts=((0, 40, 900, 600), (0, 0, 900, 40))):  # what a window of the size 900 x 640 tells: (class, depth, states, where) -> the parts that are read in its place
+    def hushed(*rows, parts=((0, 40, 900, 600), (0, 0, 900, 40))):  # what a window of the size 900 x 640 tells: (class, depth, states, where, role) -> the parts that are read in its place
         had, box = (Eyes._parts, Eyes._rect), lambda b: WT.RECT(b[0], b[1], b[0] + b[2], b[1] + b[3]); Eyes._parts, Eyes._rect = lambda h: list(range(len(parts))), lambda k: box(parts[k])
-        try: return Eyes._hushed(1, [{'cls': c, 'depth': d, 'states': list(s), 'bounds': B(*b)} for c, d, s, b in rows])
+        try: return Eyes._hushed(1, [{'cls': c, 'depth': d, 'states': list(s), 'bounds': B(*b), 'role': (*r, 'group')[0]} for c, d, s, b, *r in rows])
         finally: Eyes._parts, Eyes._rect = had
     all_ = ('CabinetWClass', 0, (), (0, 0, 900, 640)); bar = ('', 1, (), (0, 0, 900, 30)); host = (Eyes.BRIDGE, 1, (), (0, 0, 0, 0)); tip = ('ToolTip', 2, (), (50, 60, 90, 20)); entry = ('MenuItem', 3, ('modal',), (50, 90, 200, 30)); files_ = ('UIItemsView', 2, (), (0, 40, 900, 600))
     check('the File Explorer has shown an explanation and tells of nothing else any more: then its parts are read', hushed(all_, bar, host, tip), [0, 1]); check('.. not while a menu is open, which is what counts then', hushed(all_, bar, host, entry), [])
+    check('.. also while Windows explains the file under the pointer', hushed(all_, ('tooltips_class32', 1, (), (300, 200, 200, 50), 'tooltip'), host, bar), [0, 1])
     check('.. nor as long as it tells of its files', (hushed(all_, bar, host, tip, ('', 1, (), (0, 40, 900, 600)), files_), hushed(all_, bar, ('', 1, (), (0, 40, 900, 600)), files_)), ([], []))
+    # the menus of the File Explorer: SORT is open, and behind its last entry comes a further one
+    bar_ = [Control('menuitem', n, 10, x=10 + 210 * i) for i, n in enumerate(('Sort', 'View', 'System'))]; title_ = Control('menu', 'System', 10, x=430); title_.aid = 'SystemMenuBar'; w = Window('explorer.exe', 'papers - File Explorer', title_, *bar_, cls='CabinetWClass')
+    sort_, sub_, tip_ = Window('explorer.exe', '', Control('menuitem', 'Name', 60), Control('menuitem', 'Group by', 100), pid=w.pid, cls='menu'), Window('explorer.exe', '', Control('menuitem', 'Size', 100, x=300), pid=w.pid, cls='menu'), Window('explorer.exe', '', Control('statictext', 'Sorts what is in this folder', 60), pid=w.pid, cls='menu')
+    for c in (*bar_, sort_.c[1]): c.node = lambda n=c.node: {**n(), 'states': ['collapsed', 'haspopup']}
+    def only_open(*those): [setattr(x, 'open', x in those) for x in (sort_, sub_, tip_)]
+    def told(): return pc.told_open(w.row())
+    reset(w, sort_, sub_, tip_); r = []
+    for those in ((sort_,), (sort_,), (sort_, sub_), (), (sort_,), (tip_,)): only_open(*those); r.append(told())
+    check('what is in a menu that has opened is told once, then only what is new, and again when it is opened again. An explanation is no menu', r, [['[menu] menuitem: Name | Group by'], [], ['[menu] menuitem: Size'], [], ['[menu] menuitem: Name | Group by'], []])
+    know_ = lambda **k: pc.store(pc.MAPS / 'explorer.json', {'lang': pc.tongue_(), 'items': {a: [a, 'menuitem', [[b, 'menuitem']], '', ''] for a, b in k.items()}}); only_open(); told(); know_(name='Sort', **{'group by': 'Sort'}); only_open(sort_); check('.. nor is told what pc open has told already', told(), [])
+    import contextlib
+    def learns(known_, *those):
+        know_(**known_); only_open(*those); pc.CLAIMED[w.row()['id']] = pc.L.me(); pc.FACES.clear(); pc.AFTER_CALL.clear()
+        with contextlib.redirect_stdout(io.StringIO()): pc.new_face(w.row())
+        return len(pc.AFTER_CALL)
+    check('new menus are learned, but never while one is open: learning closes it before anybody has chosen something. The menu that every title bar has is none of them', (learns({'quit': 'File'}), learns({'quit': 'File'}, sort_), learns({'name': 'Sort'})), (1, 0, 0)); pc.AFTER_CALL.clear(); pc.CLAIMED.pop(w.row()['id']); pc.LATE.pop(pc.MAPS / 'explorer.json', None); (pc.MAPS / 'explorer.json').unlink(missing_ok=True)
+    plain_ = Window('explorer.exe', 'papers - File Explorer', title_, bar_[2], cls='CabinetWClass'); reset(plain_); know_(quit='File'); pc.CLAIMED[plain_.row()['id']] = pc.L.me(); pc.VAIN.clear(); tree_, looked_ = pc.tree, []; pc.tree = lambda *a, **k: looked_.append(1) or tree_(*a, **k)
+    def after(n): looked_.clear(); [pc.new_face(plain_.row()) for _ in range(n)]; return len(looked_)
+    r = after(6); plain_.title = 'box - File Explorer'; check('a window that has no row of menus is read for one three times, not after every step, and again when it shows something else', (r, after(6), after(6)), (3, 3, 0)); pc.tree = tree_; pc.CLAIMED.pop(plain_.row()['id']); pc.LATE.pop(pc.MAPS / 'explorer.json', None); (pc.MAPS / 'explorer.json').unlink(missing_ok=True)
+    pc.store(pc.KNOW / 'explorer.json', {**pc.known('explorer'), 'ways': {'letter': 'picture', 'view': 'larger window'}}); w_ = Window('explorer.exe', 'papers - File Explorer', Control('option', 'letter', 60), Control('option', 'notes', 100), cls='CabinetWClass'); reset(w_); reads_, seen_ = pc.reads, []; pc.reads = lambda w, want=None, im=None: seen_.append(want) or []
+    r = step('click', 'explorer', 'notes'); pc.reads = reads_; check('names that were read from the picture of the File Explorer while it was silent are forgotten: it tells every file, and nobody reads its picture first', (r, seen_, pc.known('explorer')['ways']), ('ok', [], {'view': 'larger window'})); pc.LATE.pop(pc.KNOW / 'explorer.json', None); (pc.KNOW / 'explorer.json').unlink(missing_ok=True)
+    reset(w, sort_, sub_, tip_); back_, back = H.back, []; H.back = lambda h, p: back.append(h); only_open(sort_); pc.windows(); pc.GROWN[w.row()['id']] = w.h, 'as it was'; pc.smaller(); r = back[:]; only_open(); pc.smaller(); H.back = back_; check('a window that was made larger for the moment is not put back while its menu is open, which would close it', (r, back), ([], [w.h]))
+    reset(w, sort_, sub_, tip_); only_open(sort_); can_, CAN['menuitem'] = CAN.get('menuitem'), ['Click', 'Expand']; click_, H.click = H.click, lambda h, x, y, *a, **k: click_(sort_.h if at(sort_, x, y) else h, x, y, *a, **k); sort_.c[1].on = lambda: threading.Timer(.3, only_open, [sort_, sub_]).start(); r = step('click', 'explorer', 'Group by'); check('an entry behind which a further menu comes up half a second later: the click is over when that is there', (r, sub_.open), ('ok', True)); H.click = click_; CAN['menuitem'] = can_; can_ or CAN.pop('menuitem')
 
 # ---- one rule for every system: what looks like something else on another one is told apart here
 shelf_ = Window('shelf.exe', 'Shelf', Control('option', 'photo.jpg', 50), Control('option', 'bin', 90), Control('option', 'firmware.bin', 130), Control('option', 'Recycle Bin', 170))

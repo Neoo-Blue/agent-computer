@@ -36,6 +36,7 @@ def windows():
 def drawn_in(h): return [list(_walk([e], h, 60, time.monotonic() + .6)) for e in getattr(S, 'inner', lambda h: [])(h)]  # what stands in the dialogs that are drawn into this window
 def _hint(s): return s.kind == 'hint' or s.kind == 'menu' and hasattr(S, 'mute') and S.mute(s.h)
 def popups(pid): return [s.h for s in S.stack() if s.kind == 'menu' and s.pid == pid and not _hint(s)]  # open menus and drop-down lists of a process, the topmost first
+def open_menus(pid): return popups(pid)  # on Windows popups() tells floating tools as well
 def hints(pid): return [s.h for s in S.stack() if s.pid == pid and _hint(s)]  # the little explanations that come up under the pointer
 def _belongs(k, h):  # was the window K called up by the window H?
     for _ in range(5):
