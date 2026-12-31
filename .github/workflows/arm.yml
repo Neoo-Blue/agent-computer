@@ -1,0 +1,18 @@
+name: arm
+on: { push: { branches: ["win-arm-try**"] } }
+permissions: { contents: read }
+jobs:
+  suites:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, macos-26, macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - name: the made-up computer and the windows for saving
+        shell: bash
+        run: |
+          set +e +o pipefail; pip install -q pillow numpy rapidocr onnxruntime; X=""; [ "$RUNNER_OS" = Linux ] && { sudo apt-get install -y -q xvfb xdotool dbus-x11 > /dev/null 2>&1; X='xvfb-run -a -s "-screen 0 1280x800x24"'; }
+          one() { n=$1; t=$SECONDS; eval "$X perl -e 'alarm shift; exec @ARGV' 600 python -u test/$n.py" > log-$n.txt 2>&1; c=$?; echo "== $n: exit $c, $((SECONDS - t)) s: $(grep -c '^ok' log-$n.txt) ok, $(grep -c '^BAD\|^WRONG' log-$n.txt) bad; $(tail -1 log-$n.txt | cut -c1-200)"; grep '^BAD\|^WRONG' log-$n.txt | cut -c1-900; [ $c != 0 ] && tail -40 log-$n.txt | grep -v '^BAD\|^ok' | cut -c1-700; return 0; }
+          for t in behind hand save rules; do one test_$t; done; one test_steps
