@@ -1,7 +1,7 @@
 # The answer from the phone: the sealing against the examples of the standards, the letters with a made-up phone, the window and the phone at the same time, and the page itself in an invisible Chrome.
 # The letter box and the service for notifications are servers of our own in here: nothing leaves this computer, and no window comes up. "python test_phone.py page" does only the page, "window" only the real window of this computer: that one comes up three times for some seconds, and nobody has to press anything.
 # PC_TEST_BOX=http://127.0.0.1:8787/box tries it with the real letter box and the page beside it (letterbox/README.md says how to run them here)
-import base64, collections, contextlib, hashlib, http.server, io, json, os, pathlib, re, shutil, socket, subprocess, sys, tempfile, threading, time, types, urllib.error, urllib.parse
+import base64, collections, contextlib, hashlib, http.server, io, json, os, pathlib, re, shutil, socket, socketserver, subprocess, sys, tempfile, threading, time, types, urllib.error, urllib.parse
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1])); sys.stdout.reconfigure(encoding='utf-8'); T = pathlib.Path(tempfile.mkdtemp(prefix='pcphone')); import atexit; atexit.register(shutil.rmtree, T, True); os.environ['PC_HOME'] = str(T); os.environ['PC_ALONE'] = '1'
 import pc_phone as P
 bad = 0; ONLY = sys.argv[1:]
@@ -59,7 +59,8 @@ class Here(http.server.BaseHTTPRequestHandler):
         except OSError: pass
         w.lines -= 1
         with contextlib.suppress(OSError): s.connection.shutdown(2)  # or whoever still reads there would hold it open
-srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Here); srv.daemon_threads = True; srv.handle_error = lambda *a: None; threading.Thread(target=srv.serve_forever, daemon=True).start(); U = f'http://127.0.0.1:{srv.server_port}'; BOX = os.environ.get('PC_TEST_BOX') or U + '/box'; OURS = BOX.startswith(U); PAGE = BOX.removesuffix('box')
+class Quiet(http.server.ThreadingHTTPServer): server_bind = socketserver.TCPServer.server_bind  # without asking the network for its own name first: a Mac asks the person whether this program may do that
+srv = Quiet(('127.0.0.1', 0), Here); srv.daemon_threads = True; srv.handle_error = lambda *a: None; threading.Thread(target=srv.serve_forever, daemon=True).start(); U = f'http://127.0.0.1:{srv.server_address[1]}'; BOX = os.environ.get('PC_TEST_BOX') or U + '/box'; OURS = BOX.startswith(U); PAGE = BOX.removesuffix('box')
 
 class Phone:  # what the page does, in Python
     def __init__(s, name='Pixel 8', rings=True):
@@ -118,7 +119,7 @@ if not ONLY:
     # ---- a question
     Q = 'The AI wants to press "Publish" in shop.example.\n\nNew page “Ä 书”'; W = 'Just once', 'Always here'
     x = P.asked(Q, W); d = a.asked(Q); check('the question is there, whole', (d['q'], d['a'], d['n'], until(lambda: x.sent), x.late), (Q, list(W), P.here(), True, False)); lies = json.dumps(P.lying(BOX, a.topic, 0)); check('and nobody in between can read it', [w in lies or P.b64(w.encode())[2:-3] in lies for w in ('Publish', 'shop.example', P.here())], [False] * 3)
-    until(lambda: a.told()); (n, head), = a.told()[-1:]; t_, k_ = re.fullmatch(r'vapid t=(\S+), k=(\S+)', head['authorization']).groups(); claim = json.loads(P.raw(t_.split('.')[1])); note = n['notification']
+    (n, head), = (until(lambda: [x_ for x_ in a.told() if x_[0]['notification']['body'] == Q]) or a.told())[-1:]; t_, k_ = re.fullmatch(r'vapid t=(\S+), k=(\S+)', head['authorization']).groups(); claim = json.loads(P.raw(t_.split('.')[1])); note = n['notification']
     check('the phone is told: what is asked, where, and which page', (n['web_push'], note['title'], note['body'], note['navigate'], note['tag'] == d['id']), (8030, f'pc asks: {P.here()}', Q, PAGE, True)); check('as the service wants it: signed for that phone, for some hours, in a hurry', (P.is_signed(P.raw(k_), t_.rsplit('.', 1)[0].encode(), P.raw(t_.rsplit('.', 1)[1])), P.raw(k_) == P.flat(P.times(a.v)), claim['aud'], 0 < claim['exp'] - time.time() < 86400, head['urgency'], head['ttl'], head['content-encoding']), (True, True, U, True, 'high', '1800', 'aes128gcm'))
     e = Phone('Thief'); e.topic, e.key = a.topic, a.key
     for name, f in (('with another key', lambda: e.says(d, 'Just once')), ('to another question', lambda: a.writes({'id': P.b64(os.urandom(16)), 'h': P.its(Q, W), 'a': 'Just once'})), ('to other words', lambda: a.writes({'id': d['id'], 'h': P.its(Q + '!', W), 'a': 'Just once'})), ('that nobody has offered', lambda: a.says(d, 'Always')), ('without a signature', lambda: P.post(BOX, a.topic + 'a', P.closed(a.key, {'d': json.dumps({'id': d['id'], 'h': P.its(Q, W), 'a': 'Just once'})}, 'answer'))), ('that is a question itself', lambda: P.post(BOX, a.topic + 'a', P.closed(a.key, {'d': '1', 's': ''}, 'question')))): f(); time.sleep(.15); check(f'an answer {name} is none', x.answer, None)
