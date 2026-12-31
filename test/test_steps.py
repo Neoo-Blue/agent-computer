@@ -139,7 +139,7 @@ class H:
         if w and w is not PC.front and getattr(w, 'cursor', None): PC.cursor = w.cursor
         PC.front = w; return h
     def click(h, x, y, which='left', count=1, hold=(), calm=False, until=None):
-        w = win(h); c = at(w, x, y); PC.did.append('click on nothing') if not c else hit(w, c); until and PC.did.append('up when it is there' if until() else 'up after a while')
+        H.go(h, x, y); w = win(h); c = at(w, x, y); PC.did.append('click on nothing') if not c else hit(w, c); until and PC.did.append('up when it is there' if until() else 'up after a while')
     def press(h, c, mine=False):
         PC.did.append(f'key {c}')
         if c == 'ctrl+a': PC.marked = True
@@ -1405,6 +1405,32 @@ if not pc.WIN:
         except TimeoutError as e: r = pc.broken(e, 'click')
         check('a desktop that does not answer is no fault of pc, and what came of it has to be looked at', ('pc itself' in r, 'Look first' in r), (False, True))
     E.in_bar = staticmethod(lambda ref: False)
+
+# Preview hands the cursor on from the name to the tags, right after the kind of file was chosen: the whole path became a tag, and pc said ok
+def wanders(times, after='ctrl+a', grows=False):  # a field that takes no text from outside. Right after it was marked the cursor is in the next one, so many times
+    name_ = Control('textfield', 'Export As:', 10, 'photo', takes=False); tags_ = Control('textfield', 'Tags:', 60, 'red'); reset(Window('preview', 'Export', name_, tags_)); left_ = [times]; press_, focused_ = H.press, E.focused; asked_ = [0]
+    def away(): left_[0] -= 1; PC.cursor = tags_
+    def press(h, c, mine=False): r = press_(h, c, mine); c == after and left_[0] > 0 and away(); return r
+    def focused(secs=1.0):  # LATE: only once it was asked who has the cursor
+        n = focused_(); asked_[0] += 1; after == 'late' and PC.marked and left_[0] > 0 and away(); return n
+    if grows: name_.on = lambda: name_.b.update(x=0, y=100, width=600)
+    H.press, E.focused = staticmethod(press), staticmethod(focused)
+    try: return step('type', 'preview', 'small', 'Export As:'), name_.value, tags_.value, len(presses())
+    finally: H.press, E.focused = staticmethod(press_), staticmethod(focused_)
+check('a field that is named gets the text, also when the cursor has gone on to the next one meanwhile: it is fetched back', wanders(2), ('ok (as keys)', 'small', 'red', 3))
+check('.. also when it goes only at the last moment', wanders(1, 'late'), ('ok (as keys)', 'small', 'red', 2))
+r = wanders(99); check('.. and when it never stays there nothing is typed, and that is said', ('nothing was typed: the field "Export As:" does not keep the cursor, it has gone to textfield "Tags:"' in r[0], *r[1:]), (True, 'photo', 'red', 4))
+check('.. a field that grows or moves when it takes the cursor is still the same one', wanders(0, grows=True), ('ok (as keys)', 'small', 'red', 1))
+def slides(when, steps=1, what='type'):  # Preview's window grows when another kind of file is chosen, and all in it slides up by a row, WHEN: while the pointer is on its way, or just before
+    name_ = Control('textfield', 'Export As:', 110, 'photo', takes=False); tags_ = Control('textfield', 'Tags:', 150, 'red'); ok_ = Control('button', 'Save', 230); no_ = Control('button', 'Delete', 270); reset(Window('preview', 'Export', name_, tags_, ok_, no_)); left_ = [steps]; go_, front_ = H.go, H.front
+    def slide(): left_[0] -= 1; [c.b.update(y=c.b['y'] - 40) for c in (name_, tags_, ok_, no_)]
+    def go(h, x, y, *a): when == 'on the way' and left_[0] > 0 and slide(); return go_(h, x, y, *a)
+    def front(h): when == 'before' and left_[0] > 0 and slide(); return front_(h)
+    H.go, H.front = staticmethod(go), staticmethod(front)
+    try: return (step('type', 'preview', 'small', 'Export As:'), name_.value, tags_.value) if what == 'type' else (step('click', 'preview', 'Save'), presses())
+    finally: H.go, H.front = staticmethod(go_), staticmethod(front_)
+check('a field that slides away while the pointer is on its way is clicked where it is then, and not what lies there now', [slides(k, n) for k in ('on the way', 'before') for n in (1, 2)], [('ok (as keys)', 'small', 'red')] * 4)
+check('.. and so is a button', [slides('on the way', n, 'click') for n in (1, 2)], [('ok', ['Save'])] * 2)
 
 # what a program can do with one text is said when it is studied
 def said_(name, app='x'):
