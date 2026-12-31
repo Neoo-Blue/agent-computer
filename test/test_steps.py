@@ -151,6 +151,7 @@ class H:
         elif c == 'alt+f4': H.closing(win(h))
         return True
     def tongue(want): return 'all'
+    EDGE = ()
     def is_front(h): return bool(PC.front) and PC.front.h == h
     def tap(h, c): H.press(h, c)
     class Lent:
@@ -981,6 +982,38 @@ for how, want in ((('drag', 'shelf', 'report', 'Old things'), 'carry report to O
 for role_ in ('button', 'textfield'):  # a bar that unfolds, or closes just now
     was_ = Fades(role_, 'Replace all', 90); reset(Window('shelf.exe', 'Shelf', Control(role_, 'Replace all', 50), was_)); was_.till = time.time() + .25; r = step('click', 'shelf', 'Replace all', secs=1); check(f'so may a bar that unfolds ({role_})', PC.did[-1] if PC.did else r, 'press Replace all')
     reset(Window('shelf.exe', 'Shelf', Control(role_, 'Replace all', 50), Control(role_, 'Replace all', 90))); r = str(step('click', 'shelf', 'Replace all', secs=1)); check(f'.. and two that stay are asked about ({role_})', ([x for x in PC.did if x.startswith('press')], 'Replace all#2' in r and 'Say which one' in r), ([], True))
+# a menu hangs open, and a window of another program comes up: that shuts it, as every window does. It is opened again by the same steps, and what does something is never done again
+had = H.family, H.press, dict(CAN), H.click, pc.trod; pc.trod = lambda *a: None; H.family = lambda a, b: a == b or bool(win(a) and win(b)) and win(a).pid == win(b).pid; CAN['menuitem'] = ['Click']
+def click_(h, x, y, which='left', *a, **k):  # what lies on top there is hit
+    v = next((v for v in PC.windows if v.open and v.pid == win(h).pid and at(v, x, y)), None); PC.did.append('right') if which == 'right' else None; hit(v, at(v, x, y)) if v else PC.did.append('click on nothing')
+paper_ = Window('paper.exe', 'Paper', Control('menubutton', 'File', 10), Control('button', 'Send', 300), Control('option', 'photo.jpg', 350), Control('menubutton', 'Share', 400), pid=91); other_ = Window('news.exe', 'An update', pid=92)
+file_ = Window('paper.exe', '', Control('menubutton', 'Export', 60), Control('menuitem', 'Ruler', 90), Control('menuitem', 'New sheet', 120), pid=91, cls='menu', b=B(0, 50, 220, 120)); sub_ = Window('paper.exe', '', Control('menuitem', 'As picture', 60, x=230), pid=91, cls='menu', b=B(220, 50, 220, 60)); more_ = Window('paper.exe', '', Control('menuitem', 'Print', 380), Control('menuitem', 'Rename', 410), pid=91, cls='menu', b=B(0, 370, 220, 90)); fly_ = Window('paper.exe', '', Control('button', 'Undo it', 330), pid=91, cls='tools', b=B(0, 320, 220, 60))
+rule_ = file_.c[1]; plain_ = rule_.node; rule_.node = lambda: {**plain_(), 'states': ['checked'] * (getattr(rule_, 'hits', 0) % 2)}
+def opens(v): v.open = True; v in PC.windows or PC.windows.insert(0, v); PC.front = paper_
+def shuts(*vs): [setattr(v, 'open', False) or v in PC.windows and PC.windows.remove(v) for v in vs or (file_, sub_, more_, fly_)]
+def comes_up(): shuts(); other_.open = True; other_ in PC.windows or PC.windows.insert(0, other_); PC.front = other_; pc.windows()
+def paper(): shuts(); reset(paper_); pc.UNROLLED[:] = None, [], 0, False, set(); H.LAST[0] = time.time()
+def key_(h, c, mine=False): PC.did.append(f'key {c}'); c == 'escape' and shuts(*[v for v in (sub_, file_, more_, fly_) if v.open and v in PC.windows][:1]); return True
+paper_.c[0].on = lambda: opens(file_); paper_.c[1].on = lambda: opens(fly_); paper_.c[2].on = lambda: opens(more_); file_.c[0].on = lambda: opens(sub_); file_.c[2].on = sub_.c[0].on = more_.c[0].on = more_.c[1].on = shuts; H.press = key_; H.click = click_; S_ = lambda *a, **k: str(step(a[0], 'paper', *a[1:], **k)); again_ = 'opened again first'
+paper(); S_('click', 'File'); comes_up(); r = S_('click', 'New sheet'); check('a window that comes up has shut the menu: it is opened again, and then the entry is pressed', (presses(), again_ in r), (['File', 'File', 'New sheet'], True))
+paper(); S_('click', 'File'); S_('click', 'Export'); comes_up(); r = S_('click', 'As picture'); check('.. a menu in a menu too, by both steps', (presses(), again_ in r), (['File', 'Export', 'File', 'Export', 'As picture'], True))
+paper(); S_('click', 'File'); comes_up(); S_('click', 'Export'); comes_up(); S_('click', 'As picture'); check('.. and once more, when another one comes up', presses(), ['File', 'File', 'Export', 'File', 'Export', 'As picture'])
+paper(); S_('click', 'File'); r = S_('click', 'New sheet'); check('where nobody comes in between nothing is done twice', (presses(), again_ in r), (['File', 'New sheet'], False))
+paper(); S_('click', 'File'); comes_up(); S_('click', 'File'); check('the same button once more opens it, and does not shut it again', (presses(), file_.open), (['File', 'File'], True))
+paper(); S_('click', 'File'); S_('click', 'Ruler'); comes_up(); S_('click', 'New sheet'); check('an entry after which the menu stays open has done something: that one is not pressed again', presses(), ['File', 'Ruler', 'File', 'New sheet'])
+paper(); S_('click', 'File'); S_('key', 'escape'); r = S_('click', 'New sheet'); check('a menu that was shut by ourselves stays shut', (r[:4], presses()), ('STOP', ['File'])); paper(); S_('click', 'File'); comes_up(); H.LAST[0] += 1; r = S_('click', 'New sheet'); check('and one after which something else was pressed', (r[:4], presses()), ('STOP', ['File']))
+paper(); S_('click', 'Send'); comes_up(); r = S_('click', 'Undo it'); check('what a button has brought up that does something is not brought up again', (r[:4], presses()), ('STOP', ['Send']))
+paper(); S_('right', 'photo.jpg'); S_('key', 'down'); comes_up(); PC.did.clear(); S_('key', 'return'); check('the menu of the right button, and the keys that move in it', [x for x in PC.did if x != 'press photo.jpg'], ['right', 'key down', 'key return'])
+paper(); S_('right', 'photo.jpg'); comes_up(); PC.did.clear(); r = S_('key', 'escape'); r2 = S_('key', 'ctrl+s'); check('escape would go to the window behind the menu, and shut that: nothing is pressed. A shortcut is meant for the window', ('nothing was pressed' in r, r2[:2], PC.did), (True, 'ok', ['key ctrl+s']))
+paper(); S_('click', 'File'); had_ = pc.rested; pc.rested = lambda w: (setattr(pc, 'rested', had_), comes_up()); r = S_('click', 'New sheet'); pc.rested = had_; check('it comes up in the very moment before the entry is pressed', (presses(), again_ in r), (['File', 'File', 'New sheet'], True))
+paper(); once_ = [1]; file_.c[0].on = lambda: comes_up() if once_ and once_.pop() else opens(sub_); r = do('click paper File\nclick paper Export'); file_.c[0].on = lambda: opens(sub_); check('the last step has opened a menu that was shut at once: it is opened again, and what is in it is told', (presses(), 'it was opened again' in r, not pc.WIN or 'As picture' in r[r.find('open in it'):]), (['File', 'Export', 'File', 'Export'], True, True))
+paper(); paper_.c[3].on = comes_up; r = do('click paper Share'); check('the window of another program may be what the button was to bring up: it is not pressed again', (presses(), 'opened again' in r), (['Share'], False))
+def seen_(what):
+    out, sys.stdout = sys.stdout, io.StringIO()
+    try: pc.main(['see', what])
+    finally: sys.stdout = out
+paper(); S_('click', 'File'); comes_up(); seen_('paper'); r = S_('click', 'New sheet'); check('whoever has looked since knows that it is shut', (r[:4], presses()), ('STOP', ['File']))
+paper(); H.family, H.press, H.click, pc.trod = had[0], had[1], had[3], had[4]; CAN.clear(); CAN.update(had[2]); H.LAST[0] = 0
 class Glides(Control): way = 0; b = property(lambda s: B(10, s.y0 + Glides.way, 200, 30), lambda s, v: setattr(s, 'y0', v['y']))  # an entry of a list that is still gliding to where it was sent
 had = E.now, H.settle, H.carry; reset(Window('shelf.exe', 'Shelf', *(Glides('option', n, 50 + 40 * i) for i, n in enumerate(('report', 'letter', 'photo', 'Old things')))))
 def on_its_way(ref, *a): Glides.way = min(Glides.way + 20, 120); return had[0](ref, *a)

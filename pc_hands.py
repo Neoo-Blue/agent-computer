@@ -156,15 +156,17 @@ def waiting(t, p):  # does this thread of the process P wait for somebody else: 
             if q and K.GetThreadIOPendingFlag(q, C.byref(io_)) and io_.value: return True
         finally: q and K.CloseHandle(q)
     return None if any(x.state == 1 for x in links) else False
-def reasons(p):  # what every thread of a process waits for, by the numbers of Windows: 4 it sleeps, 17 for the answer of a service or of another program
+def reasons(p, states=False):  # what every thread of a process waits for, by the numbers of Windows: 4 it sleeps, 13 for a message, 17 for the answer of a service or of another program. STATES: and before that whether it waits at all: 5 says so
     N = C.WinDLL('ntdll').NtQuerySystemInformation; sig(N, C.c_long, C.c_int, H, W.DWORD, H); z = 1 << 20; i = 0
     while (r := N(5, b := C.create_string_buffer(z), z, None)) and z < 1 << 25: z *= 2
     num = lambda at, k=C.c_uint: k.from_buffer(b, at).value
     while not r:
-        if num(i + 80, C.c_size_t) == p: return {num(j + 48, C.c_size_t): num(j + 72) for j in range(i + 256, i + 256 + 80 * num(i + 4), 80)}
+        if num(i + 80, C.c_size_t) == p: return {num(j + 48, C.c_size_t): (num(j + 68), num(j + 72)) if states else num(j + 72) for j in range(i + 256, i + 256 + 80 * num(i + 4), 80)}
         if not num(i): break
         i += num(i)
     return {}
+def at_rest(p, threads):  # do these threads of a program wait for what comes next, a key or the mouse? One that is at work does not, nor one that sleeps in the middle of its work, though that one may go on answering (PowerShell does). None: nobody can tell
+    s = reasons(p, True) if C.sizeof(H) == 8 else {}; s = [s.get(t) for t in threads]; return None if not s or None in s else all(q == (5, 13) for q in s)
 def talks(p):  # has this process a connection to somebody, or is it calling one?
     T = C.WinDLL('iphlpapi').GetExtendedTcpTable; sig(T, W.DWORD, H, C.POINTER(W.DWORD), W.BOOL, W.DWORD, C.c_int, W.DWORD)
     for net, row, of, at in ((2, 6, 5, 0), (23, 14, 13, 12)):  # the old and the new kind of addresses: how many numbers a line has, which one is the process, and which the state of the connection
@@ -351,14 +353,18 @@ def of_files(x, y):  # does a list of files lie there: in the Explorer, on the d
     f = U.WindowFromPoint(W.POINT(x, y))
     while f and cls(f) != 'SHELLDLL_DefView': f = U.GetAncestor(f, 1)
     return bool(f)
-def carry(h, a, g, b, which='left', hold=(), secs=.3, sure=None):  # takes something at A in the window H and puts it down at B in the window G, the way a hand does it: a small pull that says "I am taking it", the way there, a moment over the place until it is ready, and only then the keys and the button. SURE: it is an entry of a list, and does it still lie at A? False comes back when the place at B takes nothing
+def carry(h, a, g, b, which='left', hold=(), secs=.3, sure=None):  # takes something at A in the window H and puts it down at B in the window G, the way a hand does it: a small pull that says "I am taking it", the way there, a moment over the place until it is ready, and only then the keys and the button. SURE: it is an entry of a list, and does it still lie at A? False comes back when the place at B takes nothing, and COVERED when another window came up there after the button had been let go
     front(h); apart(*a); go(h, *a); here(h, *a); settle(.02, .3); k = [HELD[q] for q in hold]; dx, dy = (6 if b[0] >= a[0] else -6), (6 if b[1] >= a[1] else -6)
     if sure and not sure(): raise Fail('its list has moved in the very moment in which it was to be taken, and something else lies there now', 'MOVED')
-    its = carriers(h, *a); files = sure and of_files(*a); send(move(*a), button(which, 0)); down = []; no = False
+    its = carriers(h, *a); files = sure and of_files(*a); down = []; no = False; p = pid(h)[0]; rests = not files and (at_rest(p, its) or time.sleep(.03) or at_rest(p, its))
+    busy = lambda: rests and not carrying(its) and at_rest(p, its) is False  # it has not dealt with the hand yet. Said only of a program of which Windows could tell before the press that it had nothing to do
+    send(move(*a), button(which, 0))
     try:
         time.sleep(.07)
         for i in (1, 2, 3): send(move(a[0] + dx * i // 2, a[1] + dy * i // 2)); time.sleep(.02)
-        taken(h, 3); t0 = time.monotonic()  # it may have been busy until now
+        t0 = time.monotonic(); taken(h, 3)  # it may have been busy until now
+        while busy() and time.monotonic() - t0 < 3: time.sleep(.02)  # some go on answering while they are. Whoever leaves with an empty hand lets go of nothing, or of it over a window that has come up meanwhile
+        t0 = time.monotonic()
         while files and not carrying(its):  # with several files, or for the first time, the Explorer needs a while until it has them in its hand. When the button comes up before that, nothing is put down anywhere
             if time.monotonic() - t0 > 3: raise Fail('it could not be taken: it was pulled at for three seconds and stayed where it was', 'NOT_TAKEN')
             i += 1; send(move(a[0] + dx * 3 // 2 + i % 2, a[1] + dy * 3 // 2)); time.sleep(.02)
@@ -369,12 +375,14 @@ def carry(h, a, g, b, which='left', hold=(), secs=.3, sure=None):  # takes somet
         i = 0; t0 = time.monotonic(); late = lambda: time.monotonic() - t0 < 1.5 and refused() if carrying(its) else root(g) != root(h) and time.monotonic() - t0 < 1  # the place has not said yet that it takes it, or the program still has not got it in its hand
         while i < 9 or late(): send(move(b[0] + (i % 2) * 2, b[1])); time.sleep(.03); i += 1; foreign(g, *b) and covered()  # one that comes up in the very last moment would get it: a file was dropped on a Terminal that way
         send(move(*b)); time.sleep(.02); no = carrying(its) and refused()
-    except BaseException: send(key(27, 0, None), key(27, 1, None)); raise  # escape: it goes back to where it was
+    except BaseException:
+        if not is_front(h): U.SetForegroundWindow(h); time.sleep(.02)  # the window that has come up has the keyboard now, and escape would shut it unread
+        send(key(27, 0, None), key(27, 1, None)); raise  # it goes back to where it was
     finally:
-        send(button(which, 1)); time.sleep(.03); end = time.monotonic() + 2
-        while carrying(its) and time.monotonic() < end: time.sleep(.01)  # the program looks at the keys only when it deals with the drop: let go before that, what was to be copied is moved
+        had = carrying(its); send(button(which, 1)); time.sleep(.03); t0 = time.monotonic(); slow = False
+        while (carrying(its) or not had and busy()) and time.monotonic() - t0 < 2: slow = True; time.sleep(.01)  # the program looks at the keys only when it deals with the drop: let go before that, what was to be copied is moved
         send(*[key(q, 1, None) for q in reversed(down)])
-    seen([a, b], True); return not no
+    lost = slow and foreign(g, *b); seen([a, b], True); return 'COVERED' if lost else not no
 def glide(x, y, secs=.2):  # to a place as a hand goes there, so that whatever waits for a pointer on its way notices it
     a = whereabouts(); travel(a, (x, y), secs, 3 if a == POINTED[0] else 60)  # from one entry that unfolds to the next one it stays in its row
     for q in (x, x + 1, x): send(move(q, y)); time.sleep(.01)

@@ -1651,7 +1651,7 @@ LED = ['', '', None, None]  # which way was taken for the step that is being don
 def all_shut(w):  # every menu that this program has open, one level after the other
     for _ in range(6):
         if not (was := E.popups(w['pid'])): break
-        H.press(w['hwnd'], 'escape'); nap(.06, True); end = time.time() + .5
+        UNROLLED[1] = []; H.press(w['hwnd'], 'escape'); nap(.06, True); end = time.time() + .5
         while not WIN and (left := E.popups(w['pid'])) and (MAC or left == was) and time.time() < end: nap(.02)  # it fades away, or the desktop tells of it later than the program. A second escape would close what lies below it
         if not WIN and left == was: break
 DOTS = re.compile(r'(\.\.\.|\u2026)\s*$')
@@ -3030,9 +3030,9 @@ def press(verb, app, name, secs=3, held=''):  # HELD: ctrl, shift or both, as ct
         finally: ADDS[0] = False
     before_ = H.LAST[0] if NAT else 0  # when the step before this one was done
     HINT[:] = [('treeitem', 'listitem', 'option', 'row', 'cell'), .5] if verb == 'double' else [('treeitem',), .15]
-    UNFOLDED[0] = False; more = {**{'double': {'count': 2}, 'right': {'button': 'right'}}.get(verb, {}), **({'hold': [q for q in held.lower().split('+') if q in ('ctrl', 'shift', 'alt')], **({'button': 'middle'} if 'middle' in held.lower() else {}), **({'count': 3} if 'triple' in held.lower() else {})} if held else {})}; cmd = {'click': 'click', 'double': 'double_click', 'right': 'right_click'}[verb]
+    UNFOLDED[:] = False, False, set(); more = {**{'double': {'count': 2}, 'right': {'button': 'right'}}.get(verb, {}), **({'hold': [q for q in held.lower().split('+') if q in ('ctrl', 'shift', 'alt')], **({'button': 'middle'} if 'middle' in held.lower() else {}), **({'count': 3} if 'triple' in held.lower() else {})} if held else {})}; cmd = {'click': 'click', 'double': 'double_click', 'right': 'right_click'}[verb]
     held and by_own('a click with ctrl or shift held')
-    def at(w, x, y): return spot(w, x, y, **more)
+    def at(w, x, y): UNFOLDED[2] = set(E.popups(w['pid'])) if NAT else set(); return spot(w, x, y, **more)
     if re.fullmatch(POINT, name) and not (NAT and exact(window(app), name)): w = pictured(app); x, y = point_in(w, name); beside(w, x, y); was_ = still_picture(w); return at(w, x, y) + (s_ := stirred(w, was_)) + (f' (pressed at {x},{y} of its {int(w["bounds"]["width"])}x{int(w["bounds"]["height"])} points)' if s_ and f'{x},{y}' != name else ''), 'point'
     if re.fullmatch(r'#\d+', name):
         w = window(app); m = marked(w)
@@ -3127,6 +3127,7 @@ def press(verb, app, name, secs=3, held=''):  # HELD: ctrl, shift or both, as ct
         if lists and not menu and 'ScrollTo' in (n.get('available_actions') or []) and n['role'] in ('option', 'menuitem', 'listitem', 'treeitem', 'cell') and any((r := E.box(h))['x'] <= x < r['x'] + r['width'] for h in lists):  # it is in the list that has unfolded, further down than what is to be seen of it. A click there would hit whatever lies below the list
             try: E.act(n['ref_id'], 'show'); H.settle(.03, .5); b = E.where(n['ref_id']); n = {**n, 'bounds': b}; x, y = b['x'] + b['width'] / 2, b['y'] + b['height'] / 2; menu = [h for h in lists if lies(h)]
             except Fail: pass
+        UNFOLDED[1:] = bool(menu), set(lists)
         while lists and not menu and str(LAST_KEY[1]).startswith('esc') and time.time() - LAST_KEY[0] < .4: time.sleep(.015); lists = E.popups(w['pid'])  # that menu is just being closed: a click beside it would only close it once more
         if menu and (wait_ := .3 - time.time() + max(POPS[h] for h in menu)) > 0:  # it is just unfolding: what is pressed in this moment is not pressed at all
             until = time.time() + wait_; at_ = lambda: ([tuple(E.box(h).values()) for h in menu], (g := H.frame(menu[0])) and H.region(g[0], g[1], min(g[2], 240), min(g[3], 200))); was_ = at_()
@@ -4239,7 +4240,10 @@ def step(t, secs=3, redo=None):  # one step, with popups out of the way; returns
         except Fail as e: e.code == 'NOT_THERE' and from_tab(a[0])
     had = {v['id'] for v in EVERY}
     if NAT and a: brought('', list(EVERY)); q_ = clean(a[0]).removesuffix('.exe'); STEPPED[:] = [next((BROUGHT[v['id']] for v in EVERY if v['id'] in BROUGHT and (short(v) == q_ or q_ in clean(v['title']))), q_), had, time.time()]  # a step in such a window goes on with the program that has called for it
-    target = a[2] if c == 'type' and len(a) > 2 else a[1] if c not in ('type', 'key', 'place') and len(a) > 1 and not re.fullmatch(r'#\d+|\+?\d+,\d+', a[1]) else None
+    target = a[2] if c == 'type' and len(a) > 2 else a[1] if c not in ('type', 'key', 'place') and len(a) > 1 and not re.fullmatch(r'#\d+|\+?\d+,\d+', a[1]) else None; hung = gone = False; anew = []
+    if NAT and UNROLLED[1] and len(a) > 1 and c in ('click', 'double', 'right', 'hover', 'scroll', 'type', 'key'):  # a menu hangs open since the last step. Or it did
+        try: v_ = matching(a[0], SEEN)[0]; hung = UNROLLED[0] == v_['id'] and H.LAST[0] <= UNROLLED[2]; gone = hung and shut_since(v_) and not (c == 'key' and any(re.search(r'\+|^f\d', str(k).lower()) for k in a[1:]))  # a shortcut is meant for the window itself
+        except Fail: pass
     popups(a[0], target)
     def done(r):
         q = [*t, r[1]]
@@ -4253,6 +4257,7 @@ def step(t, secs=3, redo=None):  # one step, with popups out of the way; returns
         for i in range(3):
             try: return take(c, a, secs)
             except Fail as e:
+                if hung and w_ and not e.sent and i < 2 and e.code in ('OFF', 'NOT_THERE', 'STALE_REF', 'COVERED') and shut_since(w_, True) and unroll(w_): anew.append(1); continue  # a window came up in the very moment between
                 if e.code == 'NOT_THERE' and str(e).startswith('no open window matches') and not i and NAT and a and ((r_ := None if c == 'close' else RUNS.get(a[0])) and H.alive(r_.pid) or time.time() - H.LAST[0] < 3):  # it runs, and between its first window and the next there is none for a moment. Or something has just been pressed: the window that this brings up is a target like any other, and is waited for
                     at_ = H.LAST[0]; end = time.time() + (6 if r_ else max(3, secs)); last_ = end + 6
                     while time.time() < end and (not r_ or H.alive(r_.pid)):
@@ -4274,9 +4279,15 @@ def step(t, secs=3, redo=None):  # one step, with popups out of the way; returns
             for q in (a[0], *(a[a.index('to', 2) + 1:][:1] if c == 'drag' and 'to' in a[2:-1] else ())) if c in ('click', 'double', 'right', 'drag', 'hover', 'scroll') and os.environ.get('PC_HANDS') != 'off' else ():  # one that is folded away has no places: it comes back first
                 if w_ and (v := window(q)).get('minimized'): H.front(v['hwnd']); H.settle(.05, .8); windows(); w_ = matching(a[0], SEEN)[0]
             if w_: answers(w_); rested(w_); begun_in = w_['id'], owners(w_); c == 'key' and set(a[1:]) <= {'escape', 'esc'} or under_way(a[0], target)
+        if gone and w_ and c == 'key' and only_escapes(t): UNROLLED[1] = shut_some(UNROLLED[1], len(a) - 1); return done(('ok (nothing was pressed: a window that came up has shut that menu already)', 'key'))
+        if gone and w_:
+            i = next((i for i, q in enumerate(UNROLLED[1]) if c in ('click', 'right') and q[0] == c and clean(q[2]) == clean(a[1])), None)
+            if i is not None: UNROLLED[1] = UNROLLED[1][:i]  # the same one is meant once more: only what lies before it
+            if UNROLLED[1] and unroll(w_): anew.append(1)
         r = done(go()); NAT and c in ('click', 'double', 'right', 'drag') and H.settle(.016, .8)
-        if NAT and c in ('click', 'right') and SEEN:
-            try: pops(matching(a[0], SEEN)[0]['pid'])  # the menu this may have opened
+        if anew: r = r[0] + ' (a window that came up had shut its menu: that was opened again first)', r[1]
+        if NAT and (w_ or SEEN) and (c in ('click', 'right') or UNROLLED[1]):
+            try: unrolled(t, w_ or matching(a[0], SEEN)[0], r[1])  # the menu this may have opened
             except Fail: pass
         if NAT and a and a[0] not in RUNS and SEEN:
             try: RUNS[a[0]] = H.Held(matching(a[0], SEEN)[0]['pid'])
@@ -4346,7 +4357,40 @@ def one_key(w, k, again=False):
 POPS = {}  # menus and other small windows on top of a program, and when each was first seen
 def pops(pid):
     hs = E.popups(pid); now = time.time(); [POPS.pop(h) for h in list(POPS) if not H.U.IsWindow(h)]; [POPS.setdefault(h, now) for h in hs]; return hs
-UNFOLDED = [False]  # did the last click only unfold something, or put the cursor on a prompt? Then it may be done once more
+UNFOLDED = [False, False, set()]  # did the last click only unfold something, or put the cursor on a prompt? Then it may be done once more. Did it go into a menu that hung open, and which menus and lists were open before it?
+# Every window that comes up shuts the menu of the one that was in front. Whoever was just told what is in it goes on as if it still hung there: so it is opened again first, by the same steps
+UNROLLED = [None, [], 0, False, set()]  # the menu that hangs open: in which window, the steps that have opened it (only such as do nothing else), when the last thing was pressed, whether it was seen open, and what else hung open before it
+def only_moves(t): return t[0] in ('hover', 'scroll') or t[0] == 'key' and all(str(k).lower() in ('up', 'down', 'left', 'right', 'home', 'end', 'pageup', 'pagedown') for k in t[2:])
+def only_escapes(t): return t[0] == 'key' and {str(k).lower() for k in t[2:]} <= {'escape', 'esc'}
+def shut_some(way, n):  # N times escape: each shuts the last one
+    for _ in range(n):
+        while way and only_moves(way[-1]): way = way[:-1]
+        way = way[:-1]
+    return way
+def unrolled(t, w, role):  # after every step in the window W: does a menu hang open now, and how was it opened?
+    way, old = (UNROLLED[1], UNROLLED[4]) if UNROLLED[0] == w['id'] else ([], set()); hand = t[0] in ('click', 'right')
+    if not hand and not way: return
+    hs = set(pops(w['pid'])); inner = hand and UNFOLDED[1]
+    if not inner and not hs - old: way = []  # that one is shut, and what was pressed now lay elsewhere
+    if not way: old = UNFOLDED[2]
+    opens = hand and len(t) == 3 and t[2][:1] != '#' and (way or not inner or LED[0] or ' > ' in t[2]) and not risk(w, t[2]) and (t[0] == 'right' or role == 'combobox' or UNFOLDED[0] and role != 'tab' or bool((hs - UNFOLDED[2]).intersection(E.open_menus(w['pid']))))
+    if opens or way and hs - old and only_moves(t): way = [*way, t]
+    elif way and hs - old and only_escapes(t): way = shut_some(way, len(t) - 2)
+    elif t[0] != 'click' or not hs - old: way = []  # a click after which the menu still hangs there, as on a check mark in it, is never done again
+    if opens and not hs - old and (H.cls(w['hwnd']) in H.EDGE or not others_front(w)): way = []  # nothing has unfolded, and nobody has come in between
+    UNROLLED[:] = (w['id'], way, H.LAST[0], inner or bool(hs - old), old) if way else (None, [], 0, False, set())
+def others_front(w): f = H.root(H.U.GetForegroundWindow()); return bool(f) and f != w['hwnd'] and not H.family(f, w['hwnd'])  # does a window of another program have the keys now?
+def shut_since(w, pressed=False):  # is the menu gone that the last steps have opened, though nothing was pressed since? Then somebody else has shut it. PRESSED: whether something was is known already
+    return bool(UNROLLED[1]) and UNROLLED[0] == w['id'] and (pressed or H.LAST[0] <= UNROLLED[2]) and time.time() - UNROLLED[2] < 120 and bool(H.U.IsWindowVisible(w['hwnd'])) and not set(E.popups(w['pid'])) - UNROLLED[4]
+def unroll(w):  # opens it once more. Says whether it hangs open now
+    way, old = UNROLLED[1], UNROLLED[4]
+    for _ in range(2):
+        try:
+            if set(E.popups(w['pid'])) - old: all_shut(w)  # half of it: pressed once more, that would close it
+            for q in way: take(q[0], q[1:], 2); H.settle(.016, .8); pops(w['pid'])
+        except Fail: pass
+        if set(E.popups(w['pid'])) - old: UNROLLED[:] = w['id'], way, H.LAST[0], True, old; return True
+    UNROLLED[:] = None, [], 0, False, set(); return False
 COMING = [0, set()]  # when something was pressed whose name ends with ..., and which windows there were: a dialog is sure to come
 def come(most=3):  # whoever types at once would type into what lies behind it
     end = COMING[0] + most
@@ -4809,7 +4853,7 @@ def carried_over(app, a, other, b, held='', again=True, late=0):  # drag and dro
         except Fail as x:
             if x.code not in ('MOVED', 'NOT_TAKEN', 'COVERED') or late > 2 * (x.code == 'MOVED'): raise
             time.sleep(.3); return carried_over(app, a, other, b, held, again, late + 1)  # nothing was taken yet, or it is back where it was: another window came up over the goal while the hand was on its way
-        return 'ok (with the real mouse)' + aside_ + (', but the pointer said there that this place takes nothing: look whether it has arrived' if took is False else '')
+        return 'ok (with the real mouse)' + aside_ + {False: ', but the pointer said there that this place takes nothing: look whether it has arrived', 'COVERED': ', but another window came up there in the moment of letting go: look whether it has arrived'}.get(took, '')
     in_ = [*q]
     def along():
         c = m and m.get('ref_id') and not m.get('hwnd') and E.now(m['ref_id']); r = c and c.get('name') == m.get('name') and 'offscreen' not in (c.get('states') or []) and c['bounds']
@@ -5286,7 +5330,7 @@ def performed_(steps):
     kept(); print(f'all in {time.time() - t0:.1f} s'); return done
 def blank():  # the table of a lane that has just begun
     STEPPED[:] = ['', set(), 0]; BROUGHT.clear()
-    LAST_KEY[:] = [0, '', None]; CALLED[:] = [0, set()]; COMING[:] = [0, set()]; PENDING.clear(); WORD[:] = ['', (0, 0, 0, 0), 0]; ONCE.clear(); LOOKED_AT.clear(); LEFT.clear(); SENT[0] = False; FREE[0] = TIED[0] = 0; PROVEN[:] = [None, 0]; TIRED.clear(); USED.clear(); MEANT.clear(); GROWN.clear(); PICKED.clear(); DIARY.clear(); TRAIL.clear(); TAKEN.clear(); IN_PY[0] = False; PLAYING[0] = FIRST_ONE[0] = True; ADDS[0] = DRAGS[0] = False; SLID[:] = None, 0
+    LAST_KEY[:] = [0, '', None]; CALLED[:] = [0, set()]; COMING[:] = [0, set()]; PENDING.clear(); WORD[:] = ['', (0, 0, 0, 0), 0]; ONCE.clear(); LOOKED_AT.clear(); LEFT.clear(); SENT[0] = False; FREE[0] = TIED[0] = 0; PROVEN[:] = [None, 0]; TIRED.clear(); USED.clear(); MEANT.clear(); GROWN.clear(); PICKED.clear(); DIARY.clear(); TRAIL.clear(); TAKEN.clear(); IN_PY[0] = False; PLAYING[0] = FIRST_ONE[0] = True; ADDS[0] = DRAGS[0] = False; SLID[:] = None, 0; UNROLLED[:] = None, [], 0, False, set()
     if NAT: E.SAFE[0] = False
 def rowed(t):  # what stands inside an entry of a list or a table belongs to it: one line with all its columns
     out = []; i = 0; ROWS = ('option', 'listitem', 'row', 'treeitem')
@@ -5354,6 +5398,7 @@ def news(before, app=None):  # what the last steps have changed: new windows wit
             if (asks or bare(tree(w))) and only_frame(says) and (x := on_its_face(w)): says = ['on its picture stands: ' + x]
             print(f'new window: {short(w)} "{w["title"][:70]}"' + ''.join('\n   ' + l[:640 if len(says) == 1 else 260] for l in says))
         except Fail: pass
+    if UNROLLED[3] and (v := next((v for v in ws if v['id'] == UNROLLED[0]), None)) and others_front(v) and shut_since(v) and unroll(v): print('a window that came up has shut the menu: it was opened again'); ws = windows()
     if not WIN and not own and (r := RUNS.get(app)) and not H.alive(r.pid): print(f'{app} is not open any more' + (': it has crashed' if r.crashed() else ''))
     f = next((w for w in ws if w['is_focused']), None); o = laid_over(f) if f else None
     if o and INSIDE.get(f['id']) != o[0]:
@@ -5389,7 +5434,7 @@ def place(w, g):  # what kind of place this control is, as far as Windows knows 
     c = H.cls(g).lower() if g else ''; return 'word' if c.startswith('_wwg') else 'cells' if c.startswith('excel') else 'lines' if g and c != 'richedit60w' and H.mark(g) else 'drawn' if short(w) == 'powerpnt' else ''
 def stands(h, g): f = H.focus(); return H.is_front(h) and f.focus == g and not f.flags & 28
 def burst(steps):  # what came of the first steps, [what happened, role] each, as many as went through together; [] when they have to be done one by one. The last one may be a Fail
-    if not NAT or os.environ.get('PC_HANDS') == 'off' or (n := in_a_row(steps)) < 2 or PENDING or time.time() - COMING[0] < 3: return []
+    if not NAT or os.environ.get('PC_HANDS') == 'off' or (n := in_a_row(steps)) < 2 or PENDING or time.time() - COMING[0] < 3 or UNROLLED[1] and H.LAST[0] <= UNROLLED[2]: return []
     row = steps[:n]; app = row[0][1]; ONCE.clear(); wanted()
     try:
         windows()
@@ -7458,6 +7503,7 @@ def main(a, text=None):  # text: what came on stdin, when somebody else has read
     if a[1:] in (['-h'], ['--help']): return helped(a[0])
     c, a = a[0], a[1:]; c, a = ('see', []) if c in ('windows', 'list', 'ls') and not a else (c, to_write(a) if c == 'save' else a)
     if NAT and c not in OF_ITSELF and H.yours(): wanted()  # as long as the person has the computer nobody looks over their shoulder either
+    if NAT and c in ('see', 'look', 'shot', 'tour') and UNROLLED[1] and (v := next((v for v in windows() if v['id'] == UNROLLED[0]), None)) and shut_since(v): UNROLLED[:] = None, [], 0, False, set()  # whoever looks sees that no menu hangs open, and goes on from there
     if c == 'see' and not a:
         for w in windows(): print(f"{w['app_name']}: {w['title']}{'  (in front)' if w.get('is_focused') else '  (put away)' if w.get('minimized') else ''}" + ('  (runs as administrator: can only be looked at)' if NAT and not RAISED and H.above(w['hwnd']) else ''))
     elif c in ('see', 'text') and needs_admin(a[0]): print(by_admin([c, *a]))
@@ -8057,7 +8103,7 @@ def start(text=None):
     if NAT: os._exit(code)
     if a[:1] not in (['update'], ['agent'], ['agents'], ['check']): daily()  # nobody stays awake here who could do it later. The last two are what an installer asks for
     sys.exit(code)
-L.KEEP += [HINT, BROWSE_, TWICE, DIARY, TRAIL, TAKEN, LED, NAGGED, UNFOLDED, SHOT, IN_PY, SEEN, EVERY, FREE, TIED, PLAYING, LAST_KEY, CALLED, COMING, PENDING, WORD, ONCE, SENT, BY_OTHERS, LEFT, LOOKED_AT, FIRST_ONE, GROWN, PICKED, MEANT, USED, PROVEN, TIRED, OPENED, TABS, CHOSEN, SHOWN, STEPPED, BROUGHT, ADDS, DRAGS, SLID, *([H.LAST, H.PROVEN, E.SAFE] if NAT else [])]  # what belongs to one who works, and not to all
+L.KEEP += [HINT, BROWSE_, TWICE, DIARY, TRAIL, TAKEN, LED, NAGGED, UNFOLDED, UNROLLED, SHOT, IN_PY, SEEN, EVERY, FREE, TIED, PLAYING, LAST_KEY, CALLED, COMING, PENDING, WORD, ONCE, SENT, BY_OTHERS, LEFT, LOOKED_AT, FIRST_ONE, GROWN, PICKED, MEANT, USED, PROVEN, TIRED, OPENED, TABS, CHOSEN, SHOWN, STEPPED, BROUGHT, ADDS, DRAGS, SLID, *([H.LAST, H.PROVEN, E.SAFE] if NAT else [])]  # what belongs to one who works, and not to all
 def asked_there(f):  # does our own question lie there? Then it is waited for
     if H.title(f) != ASKS: return False
     def gone():

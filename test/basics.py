@@ -47,7 +47,7 @@ def last(want, secs=3): return until(lambda: any(want in x for x in state()['log
 def begin():
     if sys.platform == 'darwin': subprocess.run(['swiftc', '-O', str(HERE / 'window_mac.swift'), '-o', str(D / 'window')], check=True, stderr=subprocess.DEVNULL)
     if not WIN: p = subprocess.Popen([str(D / 'window'), str(STATE)] if sys.platform == 'darwin' else ['/usr/bin/python3', str(HERE / 'window_gtk.py'), str(STATE)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); assert until(lambda: STATE.exists(), 25), 'the window of the exam did not come up'; time.sleep(.5); return p
-    f = D / 'window.ps1'; f.write_text(WINDOW, 'utf-8-sig'); p = subprocess.Popen(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(f), str(STATE)], creationflags=0x08000000); assert until(lambda: STATE.exists(), 25), 'the window of the exam did not come up'; time.sleep(.5); return p
+    f = D / 'window.ps1'; f.write_text(WINDOW, 'utf-8-sig'); p = subprocess.Popen(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(f), str(STATE)], creationflags=0x08000000); assert until(lambda: STATE.exists(), 60), 'the window of the exam did not come up'; time.sleep(.5); return p
 
 def controls():
     r = do(f'click "{A}" "Remember me"', f'click "{A}" Large', f'type "{A}" Chile Country', f'type "{A}" 7 Count', f'type "{A}" 40 Loudness', f'type "{A}" "Anna Bell" Name', f'type "{A}" "first line\nsecond line" Remarks' if 0 else f'type "{A}" "just a remark" Remarks')
