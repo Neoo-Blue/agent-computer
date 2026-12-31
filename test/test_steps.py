@@ -655,22 +655,26 @@ w, c = word(); desk(w, c); do('type word "a"\n?type word "b"\nkey word return\nt
 n = Text('RichEditD2DPT', name='Text editor'); w = Window('notepad.exe', 'list.txt - Notepad', n); desk(w, n, lag=.006); r = do(row_('notepad', '[ ] milk', '+return', '[ ] bread \u9e21\u86cb', '+return', '+return', 'end')); check('Notepad: a message never overtakes the return before it', (n.value, Q.steps, 'STOP' in r), ('[ ] milk\n[ ] bread \u9e21\u86cb\n\nend', [], False))
 n = Text('RichEditD2DPT', name='Text editor'); w = Window('notepad.exe', 'list.txt - Notepad', n); desk(w, n); n.deaf = 0; real_took = n.took; lost = [1]; n.took = lambda k, x: lost.pop() and None if x == 'return' and lost else real_took(k, x); do(row_('notepad', 'a', '+return', 'b')); check('a return that got lost is pressed once more', n.value, 'a\nb')
 # The very first shortcut on a Windows 11 that was just set up: Notepad asks for ctrl only when that is up again, and an h stands in the text. The box for finding never came, and pc looked for it in the menus
-def first(keys, letter='h', at=0, value='the cat', late=.04, more=''):  # KEYS: the steps. LETTER: what the first shortcut writes AT this place of the text, LATE seconds later. MORE: what is written there as well
+def first(keys, letter='h', at=0, value='the cat', late=.04, more='', over=False):  # KEYS: the steps. LETTER: what the first shortcut writes AT this place of the text, LATE seconds later. MORE: what is written there as well. OVER: another window comes up at the same moment, and gets the keys
     n = Text('RichEditD2DPT', name='Text editor', value=value); box = Text('Edit', 'textfield', y=60, name='Find'); box.gone = True; w = Window('notepad.exe', 'list.txt - Notepad', n, box); desk(w, n); n.at = at; got = []; real_took = n.took
-    def write_(t): n.value = n.value[:n.at] + t + n.value[n.at:]; n.at += len(t)
+    def write_(t):
+        n.value = n.value[:n.at] + t + n.value[n.at:]; n.at += len(t)
+        if over and t != 'cat': PC.windows.insert(0, news); PC.front, PC.cursor = news, news.c[0]
+    def out_(h, i): n.value, n.at = n.value[:i] + n.value[i + 1:], i; got.append('out'); return True
+    news = Window('news.exe', 'News', Text('Edit', 'textfield', name='Search'))
     def took(kind, x):
         if kind == 'sign': return write_(x)
         got.append(x)
-        if x == 'backspace': n.value = n.value[:n.at - 1] + n.value[n.at:]; n.at -= 1
-        elif len([k for k in got if k == x]) < 2 and letter: threading.Timer(late, write_, (letter + more,)).start()
+        if len([k for k in got if k == x]) < 2 and letter: threading.Timer(late, write_, (letter + more,)).start()
         elif x == 'ctrl+h': box.gone = False; PC.cursor = box
-    n.took = took; had = H.mark, H.root, H.press; H.mark = staticmethod(lambda h: (len(c.value), c.at * 0x10001) if (c := by_number(h)) is n else had[0](h)); H.root = staticmethod(lambda h: w.h); H.press = staticmethod(lambda h, k, mine=False: (took('key', k), H.LAST.__setitem__(0, time.time())) and True)
+    n.took = took; had = H.mark, H.root, H.press; H.take_out = staticmethod(out_); H.mark = staticmethod(lambda h: (len(c.value), c.at * 0x10001) if (c := by_number(h)) is n else had[0](h)); H.root = staticmethod(lambda h: w.h); H.press = staticmethod(lambda h, k, mine=False: (setattr(PC, 'front', w), took('key', k), H.LAST.__setitem__(0, time.time())) and True)
     try: r = do(keys)
     finally: H.mark, H.root, H.press = map(staticmethod, had)
-    return n.value, box.value, got, r.split('\n')[0][:6]
+    return n.value, box.value, got, r.split('\n')[0][:6] if not news.c[0].value else news.c[0].value
 FIND = 'key notepad ctrl+h\ntype notepad "cat" "Find"'
-check('only the letter of a shortcut has come, as text: it is taken out, and the shortcut pressed once more', [first(FIND), first(FIND, at=4), first(FIND, 'H', at=7, late=.4)], [('the cat', 'cat', ['ctrl+h', 'backspace', 'ctrl+h'], '1 ok: ')] * 3)
-check('.. also when it is the last step', first('key notepad ctrl+n', 'n')[::2], ('the cat', ['ctrl+n', 'backspace', 'ctrl+n']))
+check('only the letter of a shortcut has come, as text: it is taken out, and the shortcut pressed once more', [first(FIND), first(FIND, at=4), first(FIND, 'H', at=7, late=.4)], [('the cat', 'cat', ['ctrl+h', 'out', 'ctrl+h'], '1 ok: ')] * 3)
+check('.. and when another window has come up in that very moment, and has the keys now', first(FIND, over=True), ('the cat', 'cat', ['ctrl+h', 'out', 'ctrl+h'], '1 ok: '))
+check('.. also when it is the last step', first('key notepad ctrl+n', 'n')[::2], ('the cat', ['ctrl+n', 'out', 'ctrl+n']))
 check('.. never anything else: another letter, more than one, or what was pasted', [first('key notepad ctrl+h', 'x')[::2], first('key notepad ctrl+h', 'h', more='i')[::2], first('key notepad ctrl+v', 'v')[::2]], [('xthe cat', ['ctrl+h']), ('hithe cat', ['ctrl+h']), ('vthe cat', ['ctrl+v'])])
 f, g_ = Text('Edit', 'textfield', name='Name'), Text('Edit', 'textfield', 'old', y=60, name='Street'); ok = Control('button', 'OK', 110); f.next = g_; w = Window('form.exe', 'Form', f, g_, ok); f.enter = lambda: hit(w, ok); g_.enter = lambda: hit(w, ok); desk(w, f, lag=.01); do(row_('form', 'Mia', '+tab', '4 Mill Lane')); check('fields of a dialog, one after the other', (f.value, g_.value, presses()), ('Mia', '4 Mill Lane', []))
 f = Text('Edit', 'textfield', name='Name'); ok = Control('button', 'OK', 110); w = Window('form.exe', 'Form', f, ok); f.next = ok; ok.took = lambda k, x: hit(w, ok); desk(w, f); r = do(row_('form', 'Mia', '+tab', 'yes')); check('no letters for a button', (f.value, presses(), 'the cursor is on the button' in r), ('Mia', [], True))
@@ -973,6 +977,30 @@ check('a file of that name in a window that was seen some steps ago, and is clos
 class Fades(Control): till = 0; gone = property(lambda s: time.time() > s.till, lambda s, v: None)  # what a list that is drawing itself anew still shows for a moment, where it was
 for how, want in ((('drag', 'shelf', 'report', 'Old things'), 'carry report to Old things'), (('click', 'shelf', 'report'), 'press report')):
     was_ = Fades('option', 'report', 90); reset(Window('shelf.exe', 'Shelf', Control('option', 'report', 50), was_, Control('option', 'Old things', 130))); was_.till = time.time() + .25; r = step(*how, secs=1); check(f'a list tells a file twice while it is drawing itself anew: it is looked at once more before anybody is asked ({how[0]})', PC.did[-1] if PC.did else r, want)
+for role_ in ('button', 'textfield'):  # a bar that unfolds, or closes just now
+    was_ = Fades(role_, 'Replace all', 90); reset(Window('shelf.exe', 'Shelf', Control(role_, 'Replace all', 50), was_)); was_.till = time.time() + .25; r = step('click', 'shelf', 'Replace all', secs=1); check(f'so may a bar that unfolds ({role_})', PC.did[-1] if PC.did else r, 'press Replace all')
+    reset(Window('shelf.exe', 'Shelf', Control(role_, 'Replace all', 50), Control(role_, 'Replace all', 90))); r = str(step('click', 'shelf', 'Replace all', secs=1)); check(f'.. and two that stay are asked about ({role_})', ([x for x in PC.did if x.startswith('press')], 'Replace all#2' in r and 'Say which one' in r), ([], True))
+class Glides(Control): way = 0; b = property(lambda s: B(10, s.y0 + Glides.way, 200, 30), lambda s, v: setattr(s, 'y0', v['y']))  # an entry of a list that is still gliding to where it was sent
+had = E.now, H.settle, H.carry; reset(Window('shelf.exe', 'Shelf', *(Glides('option', n, 50 + 40 * i) for i, n in enumerate(('report', 'letter', 'photo', 'Old things')))))
+def on_its_way(ref, *a): Glides.way = min(Glides.way + 20, 120); return had[0](ref, *a)
+def at_rest(*a): Glides.way = 120; return True
+E.now, H.settle = on_its_way, at_rest; r = step('drag', 'shelf', 'report', 'Old things', secs=1); E.now, H.settle = had[:2]; check('a list that is still gliding when both are looked for: that one of them lies elsewhere a moment later does not mean that they are never in sight together', PC.did[-1] if PC.did else r, 'carry report to Old things')
+def comes_up(*a, **k):  # another window, over the goal, while the hand is on its way
+    if comes: comes.pop(); PC.did.append('back'); raise Fail('it was not put down: over that place lies "An update"', 'COVERED')
+    had[2](*a, **k)
+r = []; H.carry = comes_up
+for comes in ([1], [1, 1, 1]): reset(shelf_); r.append(((step('drag', 'shelf', 'photo.jpg', 'Old things', secs=1) or '')[:4], PC.did[:]))
+H.carry = had[2]; check('a window that came up over the goal in the last moment: it is carried there once more, and when that does not help it is told', r, [('ok (', ['back', 'carry photo.jpg to Old things']), ('STOP', ['back', 'back'])])
+if pc.WIN:
+    news_ = Window('news.exe', 'News'); had = E.hits, H.family; H.family = lambda a, b: a == b
+    def hits_(ref, x, y, secs=1.0):  # it comes up between two looks
+        if comes: comes.pop(); PC.front = news_
+        return not stays and PC.front is shelf_ and had[0](ref, x, y, secs)
+    def here_(h, x, y):
+        if PC.front is not win(h) or stays: raise Fail('nothing was pressed: at that spot "News" lies over "Shelf"', 'COVERED')
+    r = []; E.hits, H.here = hits_, here_
+    for comes, stays in (([1], False), ([1], True)): reset(shelf_, news_); r.append(((step('double', 'shelf', 'letter.txt', secs=1) or '')[:60], presses()))
+    E.hits, H.family = had; del H.here; check('a window that comes up over a file in the very moment it is to be opened: before that one once more. One that stays there is named', r, [('ok', ['letter.txt']), ('STOP nothing was pressed: at that spot "News" lies over "Shelf"'[:60], [])])
 reset(shelf_); step('key', 'windows', 'win+e', 'volumeup'); check('keys for Windows itself go to no window', PC.did, ['chord win+e', 'chord volumeup'])
 main_ = 'cmd' if pc.MAC else 'ctrl'  # what agents call the keys, wherever they have learned it: never a letter that lands in a text
 for names_, want_ in ((['cmd+a'], [main_ + '+a']), (['Command+S', 'Enter'], [main_ + '+s', 'return']), (['ctrl', 'c'], ['ctrl+c']), (['Page_Down', 'Esc'], ['pagedown', 'escape']), (['ArrowLeft'], ['left']), (['alt', 'h', '1'], ['alt', 'h', '1'])):
@@ -1471,7 +1499,7 @@ try:
     n_ = Tabbed('explorer', 'Home', 'Pictures'); reset(n_); r = tried_(pc.closed, 'explorer'), names_(n_), n_.open; check('the program closes with all of them', r, ('ok', ['Home', 'Pictures'], False))
     n_ = Tabbed('windowsterminal', 'PowerShell', 'cmd'); reset(n_); plus_ = Control('button', '+', 10, x=300, w=31); plus_.aid = 'PrimaryButton'; more_ = [Control('button', n, 300, x=x, w=130, press=p) for n, x, p in (('Close all', 100, lambda: setattr(n_, 'open', False)), ('Cancel', 240, None))]; more_[0].aid, more_[1].aid = 'PrimaryButton', 'CloseButton'
     kept2_ = H.U.PostMessageW; H.U.PostMessageW = lambda h, *a: n_.asks.extend(more_); n_.shuts[n_.tabs[0]].b['x'] = 400; n_.all_ = lambda: [*Tabbed.all_(n_), plus_]
-    try: r = tried_(pc.closed, 'terminal'), n_.open, presses()
+    try: r = tried_(pc.closed, 'windowsterminal'), n_.open, presses()
     finally: H.U.PostMessageW = kept2_
     check('the terminal asks whether all of its tabs are meant: yes', r, ('ok', False, ['Close all']))
 finally: pc.WIN, E.act, H.press, pc.is_program = kept_; pc.TABS_OF.unlink(missing_ok=True)
@@ -1583,6 +1611,17 @@ if not pc.WIN:
     pc.own_press = own_; check('.. and when the window comes up in that very moment, that is no error of what has brought it up', (r, tried_), ('quiet', ['Page'])); E.act = staticmethod(had[0]); had[1] or delattr(E, 'caret')
 reset(Window('draw', 'Sign', Control('button', 'Fill', 60))); pc.MAPS.mkdir(exist_ok=True); pc.store(pc.MAPS / 'draw.json', {'lang': pc.tongue_(), 'items': {pc.clean(n): [n, 'menuitem', [['File', 'menu']], '', ''] for n in ('Export...', 'Save As...', 'Save a Copy...')}}); t0 = time.time(); r = step('save', 'draw', str(folder_ / 'x.png')); pc.press = press_
 check('what holds for all commands is said once, and soon', (len(asked_) > 1, r.count('no window for a file came up'), all(n in r for n in asked_), time.time() - t0 < 2 * len(asked_) + 2), (True, 1, True, True)); pc.LATE.pop(pc.MAPS / 'draw.json', None)
+if pc.WIN:
+    d_ = Control('document', 'Page', 200, 'Dear all', h=400); e_ = Control('textfield', 'File name:', 60, 'Untitled.txt'); b_ = Control('button', 'Save', 100, press=lambda: (pathlib.Path(e_.value).write_text(d_.value), setattr(v_, 'open', False))); w_, v_ = Window('scribe', 'Letter', d_), Window('scribe', 'Save As', e_, b_, cls='#32770'); v_.pid = w_.pid; reset(w_); PC.cursor = d_; got_ = []; names_ = 'press', 'mark', 'holds', 'root', 'focus', 'take_out'; had = {n: vars(H).get(n) for n in names_}
+    def press(h, c, mine=False):
+        got_.append(c); H.LAST[0] = time.time()
+        if c == 'return': hit(v_, b_)
+        elif got_.count(c) < 2: threading.Timer(.1, lambda: setattr(d_, 'value', d_.value + 'S')).start()
+        else: PC.windows.insert(0, v_); PC.front, PC.cursor = v_, e_
+        return True
+    def out_(h, i): got_.append('out'); d_.value = d_.value[:i] + d_.value[i + 1:]; return True
+    for n, f in zip(names_, (press, lambda h: (len(d_.value), len(d_.value) * 0x10001) if h == 5 else None, lambda h: d_.value, lambda h: w_.h, lambda: types.SimpleNamespace(focus=5 if PC.cursor is d_ else 6, flags=0, menu=0), out_)): setattr(H, n, staticmethod(f))
+    r = step('save', 'scribe', str(folder_ / 'letter.txt')); [setattr(H, n, f) for n, f in had.items()]; check('when the shortcut for saving has come as its letter, that is not saved with the rest', (r[:11], got_[:3], (folder_ / 'letter.txt').read_text()), ('ok, written', ['ctrl+shift+s', 'out', 'ctrl+shift+s'], 'Dear all'))
 
 # a field that only gets its frame when it is clicked has unfolded no list, whatever can be read in it
 from PIL import Image; kept_ = pc.look, pc.piece, pc.words; was_ = Image.new('RGB', (900, 700), 'white'); was_.paste('red', (120, 120, 160, 130)); now_ = [None]; pc.look = lambda w=None: now_[0]; pc.piece = lambda x, y, b, h: now_[0].crop((x, y, x + b, y + h)); pc.words = lambda im, *a: [{'name': n, 'at': (9, 9), 'box': (5, 5, 20, 14)} for c, n in (((255, 0, 0), 'Arial'), ((0, 0, 255), 'Bold')) if any(q == c for _, q in im.getcolors(9999))]
@@ -1689,7 +1728,9 @@ def pages(back):
         on[0] = n; hide.gone = n != 'Desk'
         if n == 'Desk' and left[0]: left[0] = 0; threading.Timer(.25, lambda: choose('Look')).start()
     for c in ones: c.on = lambda n=c.name: choose(n); c.node = lambda c=c, n=c.node: {**n(), 'states': ['selected'] if on[0] == c.name else []}
-    step('click', 'settings', 'Desk'); time.sleep(.35); return on
+    step('click', 'settings', 'Desk'); end = time.time() + 3
+    while on[0] == 'Desk' and time.time() < end: time.sleep(.02)  # on a busy computer it goes back later
+    time.sleep(.1); return on
 had_ = H.LAST[0]; on = pages(1); r = step('click', 'settings', 'Hide the bar', secs=4); check('a page that the program has left again by itself is chosen once more', (on[0], presses()), ('Desk', ['Desk', 'Desk', 'Hide the bar']))
 on = pages(1); H.LAST[0] = time.time(); r = step('click', 'settings', 'Hide the bar', secs=1.5); check('.. but not when something else was done since', (on[0], presses(), r.startswith('STOP')), ('Look', ['Desk'], True)); H.LAST[0] = had_; pc.look = look_
 

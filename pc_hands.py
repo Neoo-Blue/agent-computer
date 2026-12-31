@@ -337,6 +337,7 @@ def lies_open(g, x, y):  # is it this very window that can be seen there, or som
         if not f or f == g: return bool(f)
         f = U.GetWindow(f, 4)
     return False
+def foreign(g, x, y): f = under(x, y); return bool(f) and not lies_open(g, x, y) and not family(f, g)  # does a window of another program lie there?
 def carriers(h, x, y): return {pid(q)[1] for q in (h, U.WindowFromPoint(W.POINT(x, y))) if q}  # the threads that may be the ones to carry what is taken there
 def carrying(threads):  # has it been taken? Nearly every program lets Windows itself carry its files, words and pictures, and as long as that goes on a window of this kind has caught the mouse
     return any(U.GetGUIThreadInfo(t, C.byref(g := Focus(size=C.sizeof(Focus)))) and g.capture and cls(g.capture) == 'CLIPBRDWNDCLASS' for t in threads)
@@ -361,9 +362,10 @@ def carry(h, a, g, b, which='left', hold=(), secs=.3, sure=None):  # takes somet
             i += 1; send(move(a[0] + dx * 3 // 2 + i % 2, a[1] + dy * 3 // 2)); time.sleep(.02)
         travel((a[0] + dx, a[1] + dy), b, secs, 8); send(move(*b))  # only a slight bow: a tab that leaves its row becomes a window of its own
         for q in k: send(key(q, 0, None)); down.append(q)
-        if not lies_open(g, *b): raise Fail(f'it was not put down: over that place lies "{title(under(*b))[:60] or cls(under(*b))}"', 'COVERED')
+        def covered(): raise Fail(f'it was not put down: over that place lies "{title(under(*b))[:60] or cls(under(*b))}"', 'COVERED')
+        if not lies_open(g, *b): covered()
         i = 0; t0 = time.monotonic(); late = lambda: time.monotonic() - t0 < 1.5 and refused() if carrying(its) else root(g) != root(h) and time.monotonic() - t0 < 1  # the place has not said yet that it takes it, or the program still has not got it in its hand
-        while i < 9 or late(): send(move(b[0] + (i % 2) * 2, b[1])); time.sleep(.03); i += 1
+        while i < 9 or late(): send(move(b[0] + (i % 2) * 2, b[1])); time.sleep(.03); i += 1; foreign(g, *b) and covered()  # one that comes up in the very last moment would get it: a file was dropped on a Terminal that way
         send(move(*b)); time.sleep(.02); no = carrying(its) and refused()
     except BaseException: send(key(27, 0, None), key(27, 1, None)); raise  # escape: it goes back to where it was
     finally:
@@ -545,6 +547,7 @@ def mark(h):  # how much text an ordinary text field holds and where the cursor 
     c = cls(h).lower() if h else ''
     if not c.startswith(EDITS): return None
     n = ask(h, 0x0E, ms=200); return None if n is None else (n, ask(h, 0xB0, ms=200))
+def take_out(h, at): return ask(h, 0xB1, at, at + 1) is not None and ask(h, 0x303) is not None  # one sign out of such a field, without the keyboard: another window may have that now
 def many_lines(h): return bool(U.GetWindowLongW(h, -16) & 4) or cls(h).lower().startswith('richeditd2dpt')
 def units(text): b = text.replace('\r\n', '\n').replace('\n', '\r').encode('utf-16-le'); return [int.from_bytes(b[i:i + 2], 'little') for i in range(0, len(b), 2)]
 def chars(h, text):  # into the queue of the control with the cursor: no keyboard, no input method in between

@@ -477,6 +477,7 @@ def insert(h, text):  # straight into an ordinary text field: only Windows has s
     if not soon(lambda: S.save_on(e) is not False, 2): raise Fail(f'{whole} stands there, but the button that saves stays switched off in that window, and return would do nothing. When nothing else is missing there, it has come up broken, and so will the next one: end the program' + (f' (click {s.app} "Quit {s.app}")' if (s := S.win(h)) else '') + ' and open the file once more', 'OFF', sent=True)  # Preview, about once in a hundred times when it has just been started: from its first moment on. Nothing in it helps, and no second window (none of 9 times). Started anew it was right each time (15 of 15)
     return True
 def mark(h): return None
+def take_out(h, at): return False
 def unborn(h): return False
 def says(h): return ''
 def child(x, y): return under(x, y)

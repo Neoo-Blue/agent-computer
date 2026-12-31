@@ -1,5 +1,5 @@
 """The way the hand goes: quick, and never quite a straight line. Looked at on paper: nothing is moved or pressed on this screen."""
-import math, pathlib, sys, time, types; sys.stdout.reconfigure(encoding='utf-8')
+import math, pathlib, sys, threading, time, types; sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent)); import pc_live as V
 WIN = sys.platform == 'win32'; H = __import__('pc_hands' if WIN else 'pc_hands_else')
 if WIN:  # as long as Windows is the real one: the label asks it what the keys are called, and it has the pictures of all pointers
@@ -27,7 +27,7 @@ desk = Desk(); size = {0: 1920, 1: 1080, 76: 0, 77: 0, 78: 1920, 79: 1080, 23: 0
 U = types.SimpleNamespace(GetSystemMetrics=size.get, GetCursorInfo=desk.cursor, GetCursorPos=desk.pos, GetClipCursor=desk.clipped, GetDoubleClickTime=lambda: 0, GetForegroundWindow=lambda: 'window', GetWindowLongW=lambda *a: 0)
 if WIN: H.U = U; H.carriers = lambda *a: {1}; H.carrying = lambda its: False; H.refused = lambda: False; H.of_files = lambda *a: False
 H.send = desk.send; H.move = lambda x, y: ('to', x, y); H.button = lambda b, i: ('up' if i else 'down', b); H.key = lambda k, up, l=None: ('key', k, up); H.under = desk.under; H.root = lambda h: h; H.front = lambda h, *a: h; H.is_front = lambda h: True; H.here = lambda h, x, y: None; H.inside = lambda h, x, y: False
-H.settle = lambda *a: 0; H.region = lambda *a: b''; H.lies_open = lambda *a: True; H.taken = lambda *a: True; H.In = lambda kind, e: ('wheel', 0)
+H.settle = lambda *a: 0; H.region = lambda *a: b''; OVER = []; H.lies_open = lambda *a: not OVER; H.foreign = lambda *a: bool(OVER); H.title = H.cls = lambda h: 'News'; H.taken = lambda *a: True; H.In = lambda kind, e: ('wheel', 0)
 if not WIN:  # there the file of each system is asked, and a button says itself whether it goes down
     def win(h, kind, l, t, r, b): return types.SimpleNamespace(h=h, kind=kind, x=l, y=t, w=r - l, t=b - t, title=h, cls=h)
     H.send = lambda *e: desk.send(*[('down' if q[2] else 'up', q[1]) if q[0] == 'button' else q for q in e]); H.family = H.hangs_on = lambda *a: True
@@ -85,6 +85,7 @@ if WIN:  # Windows says when it truly has something in its hand, and the place s
     x, leaves, at = carried(None); check('and inside of one window not at all', x is True and at['up left'] < .95, (x, at))
     x, leaves, at = carried(.1, says=1.2); check('the place is slow to say that it takes it: the button waits', x is True and at['up left'] >= 1.3, (x, at)); x, leaves, at = carried(.1, says=None); check('a place that takes nothing is told', x is False and at['up left'] < 2.4, (x, at))
     x, leaves, at = carried(.1, ends=.4, hold=('ctrl',)); check('ctrl stays down until the program has dealt with it: a copy would become a move', x is True and at[f"key {H.HELD['ctrl']} 1"] - at['up left'] > .38, (x, at)); x, leaves, at = carried(.1, ends=9, hold=('ctrl',)); check('but not for ever', 1.9 < at[f"key {H.HELD['ctrl']} 1"] - at['up left'] < 2.4, at)
+    comes = threading.Timer(.75, lambda: OVER.append(1)); comes.start(); x, leaves, at = carried(.1, says=None); OVER.clear(); check('a window of another program comes up over the place while it is held there: it goes back with escape, and is not let go over that one', x == 'COVERED' and .7 < at['key 27 0'] <= at['up left'] < 1.1, (x, at))
     check('the sign for a place that takes nothing: that of Windows 11 and that of Windows 10, and neither an arrow nor the signs for moving and copying', SIGNS == [True, True, False, False, False, False], SIGNS)
     x, leaves, at = carried(.1, files=True, sure=lambda: False); check('a list that has moved just now: nothing is pressed', (x, at) == ('MOVED', {}), (x, at))
 p, _ = went((200, 900), (1400, 300), lambda: H.pull('window', (500, 500), (900, 800))); n = next(i for i, q in enumerate(desk.did) if q[1] == 'down'); a = [q[2:] for q in desk.did[:n] if q[1] == 'to']; b = [q[2:] for q in desk.did[n:] if q[1] == 'to']
