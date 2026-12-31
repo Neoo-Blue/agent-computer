@@ -1,0 +1,42 @@
+name: arm
+on: { push: { branches: ["win-arm-try**"] } }
+permissions: { contents: read }
+jobs:
+  menus:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-2025], seed: [1, 2, 3] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: traces
+        shell: bash
+        run: python test/t44.py trace
+      - name: install from this copy
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1; Stop-Process -Name WWAHost -Force -ErrorAction SilentlyContinue
+      - name: menus again and again
+        if: always()
+        timeout-minutes: 9
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe -X utf8 test/t44.py menus 400 ${{ matrix.seed }}
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: "menus-${{ matrix.os }}-${{ matrix.seed }}", path: pics, if-no-files-found: ignore }
+  orphan:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-2025], which: [new1, new2, before] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - { name: without what is new, if: "matrix.which == 'before'", shell: bash, run: "git fetch --depth 1 origin win-arm-try43 && git checkout FETCH_HEAD -- . ':!test' && git status --short | head" }
+      - name: install from this copy
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1; Stop-Process -Name WWAHost -Force -ErrorAction SilentlyContinue
+      - name: a window comes up while one menu hangs behind the other
+        if: always()
+        timeout-minutes: 9
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe -X utf8 test/t44.py orphan 380 ${{ matrix.which }}
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: "orphan-${{ matrix.os }}-${{ matrix.which }}", path: pics, if-no-files-found: ignore }
