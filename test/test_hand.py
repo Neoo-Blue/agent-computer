@@ -127,4 +127,14 @@ for dx, dy in [(x, y) for x in (0, 1, -7, 39, 60, -130, 188, -700, 2711, 16000) 
 check('a turn adds up to exactly as much as it was meant to be, in a slight bow', not wrong, wrong[:3])
 sent.clear(); v.swing(300, 0); check('to the side it goes a little up on the way, as the wrist does', sum(b for a, b in sent[:len(sent) // 2]) < 0, sent); sent.clear(); v.swing(-300, 0); check('to the left as well', sum(b for a, b in sent[:len(sent) // 2]) < 0, sent)
 sent.clear(); v.turn(300, 0); check('while the view is being measured it turns straight, in one go', sent == [(300, 0)], sent)
+
+if WIN:  # what is told when something lies over a window, or stays in front of it. A copy of its own, whose front() and here() are the true ones
+    import importlib.util; s_ = importlib.util.spec_from_file_location('hands_2', H.__file__); G = importlib.util.module_from_spec(s_); s_.loader.exec_module(G); signs = [0]; names = {1: 'Letter - Word', 7: ''}
+    G.U = types.SimpleNamespace(FindWindowW=lambda c, t: signs[0] if c == 'Shell_OOBEProxy' else 0, IsWindowVisible=lambda h: True, IsWindow=lambda h: True, IsWindowEnabled=lambda h: True, IsIconic=lambda h: False, GetForegroundWindow=lambda: 7, GetWindowLongW=lambda *a: 8)
+    G.root = lambda h: h; G.under = lambda x, y: 7; G.family = lambda a, b: a == b; G.title = names.get; G.pid = lambda h: (5, 6); G.file_of = lambda p: 'C:\\Windows\\OpenWith.exe'; G.cls = lambda h: 'Some'; G.COVER[0] = lambda f: None; G.QUESTION[0] = lambda f: False; G.stuck = G.above = G.yours = G.is_front = lambda *a: False; G.polite = lambda: None
+    def said(f, *a):
+        try: return f(*a)
+        except G.Fail as e: return str(e)
+    r = said(G.here, 1, 5, 5), said(G.front, 1, -1); check('a window without a title is called like its program', '"OpenWith.exe" lies over "Letter - Word"' in r[0] and '"OpenWith.exe" stays there' in r[1] and 'asks the person' not in r[0] + r[1], r)
+    signs[0] = 7; r = said(G.here, 1, 5, 5), said(G.front, 1, -1); check('the pages of the first sign-in are for the person: that is said, and not tried again and again', all('Windows itself asks the person something there' in x for x in r), r)
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(1 if bad else 0)

@@ -161,6 +161,11 @@ for n_, want_ in (('Title', 'Styles > Title'), ('Insert > Field > Title', 'Inser
 m.map_of, m.key_of = was_
 # the name of a program may have several words, and not everybody puts them in quotes
 was_ = m.start_apps, m.NAT; m.start_apps, m.NAT = lambda *a: [{'name': n} for n in ('LibreOffice Writer', 'LibreOffice', 'Files', 'Google Chrome')], True
+with tempfile.TemporaryDirectory() as d_:  # a path with blanks in it, written without quotes
+    d_ = pathlib.Path(d_).resolve() / 'my own files'; d_.mkdir(); (d_ / 'a b.txt').write_text('x'); (d_.parent / 'my').mkdir(); p_ = str(d_ / 'a b.txt'); q_ = p_.split(' '); n_ = str(d_ / 'new one.txt')
+    check('a path with blanks comes in pieces', (m.in_words(q_), m.in_words(['gimp', *q_, 'more']), m.in_words([str(d_.parent / 'no'), 'such.txt'])), ([q_[0]] + q_[1:], ['gimp'] + q_ + ['more'], [str(d_.parent / 'no'), 'such.txt']))  # its first piece is a folder of its own: then nobody knows
+    (d_.parent / 'my').rmdir(); check('.. and is put together where it is there', (m.in_words(q_), m.in_words(['gimp', *q_, 'more']), m.in_words([p_, 'x'])), ([p_], ['gimp', p_, 'more'], [p_, 'x']))
+    check('.. and where a file is to be written', (m.to_write(['word', *n_.split(' ')]), m.to_write(['word', *n_.split(' '), 'over']), m.to_write(['word', n_, 'over']), m.to_write(['word', 'save-as', 'save it as', 'x=1']), m.to_write(['word', n_, 'what it does']), m.to_write(['word'])), (['word', n_], ['word', n_, 'over'], ['word', n_, 'over'], ['word', 'save-as', 'save it as', 'x=1'], ['word', n_, 'what it does'], ['word']))
 for a_, want_ in ((['libreoffice', 'writer', 'a', 'title'], ['libreoffice writer', 'a', 'title']), (['Google', 'Chrome'], ['Google Chrome']), (['libreoffice', 'write', 'a', 'letter'], ['libreoffice', 'write', 'a', 'letter']), (['files', 'copy'], ['files', 'copy']), (['gimp'], ['gimp'])): check(' '.join(a_), m.in_words(a_), want_)
 m.start_apps, m.NAT = was_
 # code for the open GIMP: what is wrong is told with its place, and what a piece has named is there for the next one
@@ -227,7 +232,7 @@ for name, said, want in [('it sleeps before it has taken the work', b'', (None, 
 
 # The hands and the eyes are written twice, for Windows and for the others, and nobody can try both on one computer. So whatever a shared file asks of them is there in both layers. What only one has stands here by its name, and is only used behind a question about the system
 ONLY = {'pc_hands': 'FILES S admin among beyond filled_menus free_rights meant of_root on_path read to_desktop told_in', 'pc_eyes': 'behind caret drawn_in entries entry explains far file_at in_bar line_in_cell marked page_of put_in shelf untold',
-        'pc_hands_else': 'able hand shortcut K.CreateFileW U.GetDlgItem U.RegisterHotKey U.UnregisterHotKey', 'pc_eyes_else': '_pid'}
+        'pc_hands_else': 'able hand shortcut titles_in K.CreateFileW U.GetDlgItem U.RegisterHotKey U.UnregisterHotKey', 'pc_eyes_else': '_pid'}
 def has_(f):  # what stands at the top of a file, and what its classes U and K hold
     out = set()
     def tops(body, up=''):
