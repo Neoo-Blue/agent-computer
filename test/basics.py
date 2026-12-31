@@ -1,5 +1,5 @@
 # What everybody does at a computer all day, each of it once, with a program of its own, the File Explorer, the editor of Windows and a page in pc's own browser, and what counts is what truly happened there.
-#   python test/basics.py [mouse keys controls drops files crowd windows starts lists pages reading system words]     Word is used where it is installed. On Linux: files windows pages reading system as far as they are the same there, and the window is test/window_gtk.py
+#   python test/basics.py [mouse keys controls drops files crowd errand windows starts lists pages reading system words]     Word is used where it is installed. On Linux: files windows pages reading system as far as they are the same there, and the window is test/window_gtk.py
 import json, math, os, pathlib, re, shutil, subprocess, sys, tempfile, time; sys.stdout.reconfigure(encoding='utf-8')
 WIN = sys.platform == 'win32'; WAYLAND = os.environ.get('XDG_SESSION_TYPE') == 'wayland'; HERE = pathlib.Path(__file__).resolve().parent; PC = pathlib.Path(os.environ.get('PC') or pathlib.Path.home() / ('.pc/bin/pc.exe' if WIN else '.pc/bin/pc')); D = pathlib.Path(tempfile.mkdtemp(prefix='pcbasics-')); import atexit, shutil; atexit.register(shutil.rmtree, D, True); bad = []; times = {}
 def pc(*a, text=None, secs=90): r = subprocess.run([str(PC), *map(str, a)], input=text, capture_output=True, encoding='utf-8', errors='replace', timeout=secs); return (r.stdout + r.stderr).strip()
@@ -104,8 +104,18 @@ def crowd():  # a folder with 300 files, of which its window shows some twenty. 
     desk = os.environ.get('XDG_CURRENT_DESKTOP', ''); pc('key', W, 'ctrl+shift+6' if WIN else 'cmd+2' if sys.platform == 'darwin' else 'ctrl+1' if 'GNOME' in desk else 'ctrl+3' if 'KDE' in desk else 'ctrl+2'); time.sleep(1)  # its files one below the other, with their size and their day beside them
     for n in ('f199.txt', 'f011.txt', LONG): t = time.time(); r = pc('click', W, n); s = time.time() - t; r += pc('key', W, 'ctrl+c'); q = pc('clip'); check(f'in its list view: {n[:8]} ({s:.1f} s)', n in q and q.count('.txt') == 1, (r, q))
     pc('click', W, 'f199.txt'); r = pc('drag', W, 'f002.txt', 'box'); check('.. and one is carried into the folder above it, from further down', until(lambda: 'f002.txt' in inside() and not (f / 'f002.txt').exists()), (r, inside()))
+    pc('click', W, 'f011.txt'); time.sleep(.8); r = pc('click', W, 'f011.txt'); time.sleep(1); r += pc('key', W, 'ctrl+c'); q = pc('clip'); check('.. and one that is chosen already is clicked once more, slowly: it does not get a new name', 'f011.txt' in q and q.count('.txt') == 1, (r, q)); pc('key', W, 'escape')
     if WIN: pc('click', W, 'View'); pc('key', W, 'escape'); r = pc('see', W); check('one of its menus has been open, and the window still tells of its files', len(set(re.findall(r'\bf\d{3}\b', r))) > 9, r[:900])  # the File Explorer of Windows 11 tells only of that menu from then on, and pc asks its parts
     pc('close', W)
+def errand():  # a small job by the menus of the File Explorer of Windows 11: another view, a new name, a new folder, another order, and one file cut out and put into a folder. 0.5.0 got one of the five done, for it was blind after the first menu
+    if not WIN or sys.getwindowsversion().build < 22000: return print('     this is about the File Explorer of Windows 11')
+    f = D / 'pcbasicserrand'; W = f.name; shutil.rmtree(f, True); (f / 'box').mkdir(parents=True); [(f / f'f{i:03}.txt').write_text(str(i)) for i in range(300)]; pc('open', f); until(lambda: W in pc('see'), 6); t = time.time()
+    r = pc('click', W, 'View'); check('a menu that has opened tells at once what is in it', 'open in it' in r and 'Details' in r, r); q = pc('see'); check('.. and its frame is no window of its own', 'PopupHost' not in q, q); r = pc('click', W, 'Details'); check('another view, out of that menu', until(lambda: 'Size' in pc('see', W)), r)
+    r = do(f'click {W} f250.txt', f'key {W} f2', f'type {W} renamed', f'key {W} return'); check('a new name for a file far down', until(lambda: ((f / 'renamed.txt').exists() or (f / 'renamed').exists()) and not (f / 'f250.txt').exists()), r)
+    r = pc('click', W, 'New') + pc('click', W, 'Folder'); time.sleep(.6); r += do(f'type {W} "made here"', f'key {W} return'); check('a new folder', until(lambda: (f / 'made here').is_dir()), r)
+    pc('click', W, 'Sort'); r = pc('click', W, 'Group by'); check('a menu behind a menu tells what is in it as well', 'open in it' in r and 'Date created' in r, r); pc('key', W, 'escape'); pc('key', W, 'escape'); r = pc('click', W, 'Sort') + pc('click', W, 'Descending'); time.sleep(.4)
+    r += pc('click', W, 'f120.txt') + pc('key', W, 'ctrl+x') + pc('double', W, 'box'); time.sleep(.6); r += pc('key', 'box', 'ctrl+v'); check('a file lies on top where the menu was, is cut out and put into a folder', until(lambda: (f / 'box/f120.txt').exists() and not (f / 'f120.txt').exists()), r)
+    print(f'     the errand took {time.time() - t:.1f} s'); pc('close', 'box') if 'box - ' in pc('see') else pc('close', W)
 def windows():
     r = pc('place', A, 'max'); check('as large as the screen', is_('state', 'Maximized'), r); r = pc('place', A, 'restore'); check('and as it was', is_('state', 'Normal'), r); r = pc('place', A, 'min'); check('down to the taskbar', until(lambda: f'{A}  (put away)' in pc('see')) if WAYLAND else is_('state', 'Minimized'), r); r = pc('place', A, 'restore'); check('and back', is_('state', 'Normal'), (r, state()['state'])); r = pc('place', A, '10,10,40,60'); a = state()['at']; check('to a place of its own', until(lambda: json.loads(pc('py', text=f'import json; print(json.dumps([v["bounds"] for v in see() if v["title"] == "{A}"][0]))'))['x'] in range(120, 260)) if WAYLAND else until(lambda: (b := state()['at'])[0] > 0 and b[2] < 2000), (r, a))
     r = pc('py', text=f'''w = [v for v in see() if v["title"] == "{A}"][0]["bounds"]; drag("{A}", (w["width"] // 2, 14), (w["width"] // 2 + 60, 74)); v = [v for v in see() if v["title"] == "{A}"][0]["bounds"]; print("moved", v["x"] - w["x"], v["y"] - w["y"])
@@ -155,7 +165,7 @@ def words():
 if __name__ == '__main__':
     own = begin(); t0 = time.time()
     try:
-        for n in sys.argv[1:] or (['controls', 'mouse', 'keys', 'drops', 'files', 'windows', 'starts', 'lists', 'pages', 'reading', 'system', 'words'] if WIN else ['controls', 'mouse', 'keys', 'drops', 'files', 'crowd', 'windows', 'pages', 'system']):
+        for n in sys.argv[1:] or (['controls', 'mouse', 'keys', 'drops', 'files', 'crowd', 'errand', 'windows', 'starts', 'lists', 'pages', 'reading', 'system', 'words'] if WIN else ['controls', 'mouse', 'keys', 'drops', 'files', 'crowd', 'windows', 'pages', 'system']):
             print(f'== {n}', flush=True); t = time.time()
             try: globals()[n]()
             except Exception as e: check(f'{n}: {type(e).__name__}: {e}', False)
