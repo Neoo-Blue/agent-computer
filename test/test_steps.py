@@ -1117,6 +1117,9 @@ form = [n_('document', 'Order', None, (0, 0, 990, 690)), n_('table', None, 0, (2
 w = Window('book.exe', 'Book', Control('button', 'Delete...', 10), Control('button', 'Other', 50)); n_ = [0]; w.c[0].on = lambda: n_.__setitem__(0, n_[0] + 1); reset(w); PC.answer = 'Just once'; do('click book Other\nclick book "Delete..."'); check('one yes, one press', n_[0] <= 1, True); PC.answer = 'No'
 check('waiting for step 2 of 3 is not over at step 1 of 3', pc.misread('converted', 'converter') or pc.misread('installed', 'installer'), False)
 
+if pc.WIN:  # a text for a name whose field is not there
+    a_, f_ = Control('option', 'New folder', 60), Control('textfield', 'New folder', 60, ''); w = Window('explorer.exe', 'papers - File Explorer', a_, cls='CabinetWClass'); reset(w); PC.cursor = a_; r = str(step('type', 'explorer', 'made here')); r2 = [x for x in PC.did if x.startswith('lost')], a_.value
+    H.LAST[0] = time.time(); threading.Timer(.3, lambda: (w.c.append(f_), setattr(PC, 'cursor', f_))).start(); r3 = step('type', 'explorer', 'made here'); H.LAST[0] = 0; check('in its list letters would only choose another file: nothing is typed there, and the field for a new name is waited for', (r[:4], 'in no field' in r, r2, r3[:2], f_.value), ('STOP', True, ([], None), 'ok', 'made here'))
 w = Window('explorer.exe', 'papers - File Explorer', Control('option', 'letter', 60), Control('option', 'list', 100), cls='CabinetWClass'); reset(w)
 if pc.WIN: check('a file goes by its whole name also where Windows does not show the ending', (step('click', 'explorer', 'letter.docx')[:2], presses(), step('wait', 'explorer', 'list.txt', '1')[:2]), ('ok', ['letter'], 'ok'))
 

@@ -3538,8 +3538,9 @@ def only_typed(h, n, text):  # a table for sums goes on writing by itself, from 
 def in_field(g, n):  # the text is for the field N, when one was named, and the cursor is in G
     if n and strays(g, n): raise Fail(f'nothing was typed: the field "{n.get("name")}" does not keep the cursor, it has gone to {g["role"]} "{(g.get("name") or "")[:50]}"', 'ASTRAY')
 def put_text(w, text, again=False, over=False, meant=None):  # Windows: puts text where the cursor is, by the surest way that this kind of field knows, and looks whether it arrived. MEANT: the field that was named for it
-    g, n = cursor(w); end = time.time() + 1
-    while MAC and (n and n['role'] not in FIELDS or not n and short(w) == 'finder') and time.time() < end and time.time() - LAST_KEY[0] < 1.5: nap(.03); g, n = cursor(w)  # the field that this key has called for, as for the name of a new folder, is still on its way
+    g, n = cursor(w); end = time.time() + 1; list_ = WIN and w.get('cls') in ('CabinetWClass', 'Progman', 'WorkerW')  # the File Explorer and the desktop
+    while (MAC and (n and n['role'] not in FIELDS or not n and short(w) == 'finder') and time.time() - LAST_KEY[0] < 1.5 or list_ and n and n['role'] in (*ROWS, 'tab') and time.time() - H.LAST[0] < 1.5) and time.time() < end: nap(.03); g, n = cursor(w)  # the field that this key or click has called for, as for the name of a new folder, is still on its way
+    if list_ and n and n['role'] in (*ROWS, 'tab'): raise Fail(f'nothing was typed: the cursor is in no field, it is on "{(n.get("name") or "")[:60]}". There letters only choose another file. A file gets a new name so: click it, key f2, type', 'NO_FIELD')
     in_field(n, meant)
     c = H.cls(g).lower() if g else ''; n = n or {}; hides(n, text); had = str(n.get('value') or ''); can = 'SetValue' in (n.get('available_actions') or []) and 'readonly' not in (n.get('states') or [])
     if n.get('role') in ('tab', 'tablist') and not again and (f := on_page(w, n, over)): own_press('click', w, f, {}); return put_text(w, text, True, over, meant)
