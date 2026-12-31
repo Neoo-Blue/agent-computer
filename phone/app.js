@@ -233,6 +233,7 @@ async function show() {
 }
 async function begin() {
   if (top !== self) return // not inside of another page
+  if (location.protocol === 'http:' && !isSecureContext) return location.replace(location.href.replace('http:', 'https:')) // the address typed in without https: there a browser gives a page no key, no bell and no Home Screen
   document.documentElement.lang = ZH ? 'zh' : 'en'; navigator.serviceWorker?.register('sw.js').catch(() => { }); navigator.permissions?.query({ name: 'notifications' }).then(s => s.onchange = rings).catch(() => { })
   try { computers = await kept('computers') || []; saidBefore = await kept('said') || {}; await hand() }
   catch { return page(h1(say('Nothing can be kept here', '这里什么都存不下来')), p(say('This browser forgets everything about this page, so it cannot know your computer again. Is this a private window? Open the page in an ordinary one.', '这个浏览器不保存这个网页的任何内容，所以记不住你的电脑。是不是无痕窗口？请在普通窗口里打开。'))) }

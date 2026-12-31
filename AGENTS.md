@@ -67,6 +67,7 @@ From a security review of the questions on the phone (30 December 2026). Each wa
 From going through it once as the person and the agent do, on a real screen (the same night):
 - A page of our own is given to the program that opens `https`, not to the one for .html files (`shown` in `pc_phone.py`): that one may be an editor, and here Windows asked which program is meant.
 - What another program opens for us lies behind all other windows, because Windows lets nobody push one in front who has not just been clicked. So it is brought up (`brought_up` in `pc.py`), and only for that moment the turn is taken.
+- `localhost` is trusted by a browser without https, any other address is not: there a page gets no key, no bell and no Home Screen. That showed only when the page was up at its real address and was opened once with `http://` in front.
 
 From making it fast (December 2026). Each of these was a bug in one program and is a rule for all:
 - Press like a person: with the mouse, on the middle of the control, after asking Windows what lies under that point (`E.hits`). The control's own action is for what the mouse cannot reach. A toggle or a list that is set from outside often shows the new state and does not tell its program.
