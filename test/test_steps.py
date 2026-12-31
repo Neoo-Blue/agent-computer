@@ -101,6 +101,8 @@ class H:
     def menus(h, deep=3): return []
     def told_in(h): return 0
     def to_desktop(c): return False
+    @staticmethod
+    def leads_away(c): return c.lower() in ('alt+f4', 'cmd+q')
     def among(c, those): return c.lower() in those
     def chord(c): PC.did.append(f'chord {c}')
     def carry(h, a, g, b, which='left', hold=(), secs=.3, along=None, sure=None): PC.did.append(f'carry {at(win(h), *a).name} to {(at(win(g), *b) or win(g)).name if at(win(g), *b) else win(g).title}' + (' with ' + '+'.join(hold) if hold else ''))
@@ -139,7 +141,7 @@ class H:
         if w and w is not PC.front and getattr(w, 'cursor', None): PC.cursor = w.cursor
         PC.front = w; return h
     def click(h, x, y, which='left', count=1, hold=(), calm=False, until=None):
-        w = win(h); c = at(w, x, y); PC.did.append('click on nothing') if not c else hit(w, c); until and PC.did.append('up when it is there' if until() else 'up after a while')
+        H.go(h, x, y); w = win(h); c = at(w, x, y); PC.did.append('click on nothing') if not c else hit(w, c); until and PC.did.append('up when it is there' if until() else 'up after a while')
     def press(h, c, mine=False):
         PC.did.append(f'key {c}')
         if c == 'ctrl+a': PC.marked = True
@@ -1226,10 +1228,10 @@ if sys.platform != 'win32':  # a sheet that completes what is typed makes Januar
     finally: H.paste = kept_
 # keys that the desktop keeps for itself never reach a window: the command is pressed by its name, and when nobody knows one that is said
 w_ = Window('pages', 'Letter', Control('document', 'text', 60)); reset(w_); kept_ = pc.WIN, pc.map_of, pc.press, pc.quicker; pc.WIN = False; H.to_desktop = staticmethod(lambda k: k.lower() in ('ctrl+f12', 'ctrl+f11')); by_name_ = []
-pc.map_of = lambda k: {'items': {'insert table...': ['Insert Table...', 'menuitem', [['Table', 'menuitem']], 'ctrl+f12', ''], 'bold': ['Bold', 'menuitem', [['Format', 'menuitem']], 'ctrl+b', '']}}; pc.press = lambda verb, app, name, *a: by_name_.append(name) or ('ok (it says "Insert Table...") (found by Table)', 'menu')
+pc.map_of = lambda k: {'items': {'insert table...': ['Insert Table...', 'menuitem', [['Table', 'menuitem']], 'ctrl+f12', ''], 'bold': ['Bold', 'menuitem', [['Format', 'menuitem']], 'ctrl+b', ''], 'quit pages': ['Quit Pages', 'menuitem', [['Pages', 'menuitem']], 'cmd+q', '']}}; pc.press = lambda verb, app, name, *a: by_name_.append(name) or ('ok (it says "Insert Table...") (found by Table)', 'menu')
 try:
     r_ = [pc.one_key(w_.row(), k) for k in ('Ctrl+F12', 'ctrl+f11', 'ctrl+b')]; check('by its name, or said', (by_name_, r_, [x for x in PC.did if x.startswith('key')]), (['Table > Insert Table...'], ['ok (by its name, "Insert Table...": the desktop keeps Ctrl+F12 for itself)', 'ok, but the desktop keeps ctrl+f11 for itself, and pages has not seen it', None], ['key ctrl+f11', 'key ctrl+b']))
-    pc.TOLD_OF.clear(); check('and nobody is told to use such keys', [bool(pc.quicker(w_.row(), n)) for n in ('Insert Table...', 'Bold')], [False, True])
+    pc.TOLD_OF.clear(); check('and nobody is told to use such keys, nor those that are refused because they end the program', [bool(pc.quicker(w_.row(), n)) for n in ('Insert Table...', 'Bold', 'Quit Pages')], [False, True, False])
 finally: pc.WIN, pc.map_of, pc.press, pc.quicker = kept_; H.to_desktop = staticmethod(lambda c: False)
 # a page that asks "Leave site?" in the window of the browser itself: the answer that has not the cursor is the one that loses nothing
 b_ = Window('chrome', 'Shop'); reset(b_); q_ = [[{'role': 'button', 'name': n, 'states': s, 'bounds': B(x, 0, 60, 20), 'ref_id': n} for n, s, x in (('Leave', ['focused'], 200), ('Cancel', [], 100))]]; pressed_ = []; kept_ = pc.WIN, pc.NAT, pc.browser_pid, E.__dict__['act']
@@ -1405,6 +1407,32 @@ if not pc.WIN:
         except TimeoutError as e: r = pc.broken(e, 'click')
         check('a desktop that does not answer is no fault of pc, and what came of it has to be looked at', ('pc itself' in r, 'Look first' in r), (False, True))
     E.in_bar = staticmethod(lambda ref: False)
+
+# Preview hands the cursor on from the name to the tags, right after the kind of file was chosen: the whole path became a tag, and pc said ok
+def wanders(times, after='ctrl+a', grows=False):  # a field that takes no text from outside. Right after it was marked the cursor is in the next one, so many times
+    name_ = Control('textfield', 'Export As:', 10, 'photo', takes=False); tags_ = Control('textfield', 'Tags:', 60, 'red'); reset(Window('preview', 'Export', name_, tags_)); left_ = [times]; press_, focused_ = H.press, E.focused; asked_ = [0]
+    def away(): left_[0] -= 1; PC.cursor = tags_
+    def press(h, c, mine=False): r = press_(h, c, mine); c == after and left_[0] > 0 and away(); return r
+    def focused(secs=1.0):  # LATE: only once it was asked who has the cursor
+        n = focused_(); asked_[0] += 1; after == 'late' and PC.marked and left_[0] > 0 and away(); return n
+    if grows: name_.on = lambda: name_.b.update(x=0, y=100, width=600)
+    H.press, E.focused = staticmethod(press), staticmethod(focused)
+    try: return step('type', 'preview', 'small', 'Export As:'), name_.value, tags_.value, len(presses())
+    finally: H.press, E.focused = staticmethod(press_), staticmethod(focused_)
+check('a field that is named gets the text, also when the cursor has gone on to the next one meanwhile: it is fetched back', wanders(2), ('ok (as keys)', 'small', 'red', 3))
+check('.. also when it goes only at the last moment', wanders(1, 'late'), ('ok (as keys)', 'small', 'red', 2))
+r = wanders(99); check('.. and when it never stays there nothing is typed, and that is said', ('nothing was typed: the field "Export As:" does not keep the cursor, it has gone to textfield "Tags:"' in r[0], *r[1:]), (True, 'photo', 'red', 4))
+check('.. a field that grows or moves when it takes the cursor is still the same one', wanders(0, grows=True), ('ok (as keys)', 'small', 'red', 1))
+def slides(when, steps=1, what='type'):  # Preview's window grows when another kind of file is chosen, and all in it slides up by a row, WHEN: while the pointer is on its way, or just before
+    name_ = Control('textfield', 'Export As:', 110, 'photo', takes=False); tags_ = Control('textfield', 'Tags:', 150, 'red'); ok_ = Control('button', 'Save', 230); no_ = Control('button', 'Delete', 270); reset(Window('preview', 'Export', name_, tags_, ok_, no_)); left_ = [steps]; go_, front_ = H.go, H.front
+    def slide(): left_[0] -= 1; [c.b.update(y=c.b['y'] - 40) for c in (name_, tags_, ok_, no_)]
+    def go(h, x, y, *a): when == 'on the way' and left_[0] > 0 and slide(); return go_(h, x, y, *a)
+    def front(h): when == 'before' and left_[0] > 0 and slide(); return front_(h)
+    H.go, H.front = staticmethod(go), staticmethod(front)
+    try: return (step('type', 'preview', 'small', 'Export As:'), name_.value, tags_.value) if what == 'type' else (step('click', 'preview', 'Save'), presses())
+    finally: H.go, H.front = staticmethod(go_), staticmethod(front_)
+check('a field that slides away while the pointer is on its way is clicked where it is then, and not what lies there now', [slides(k, n) for k in ('on the way', 'before') for n in (1, 2)], [('ok (as keys)', 'small', 'red')] * 4)
+check('.. and so is a button', [slides('on the way', n, 'click') for n in (1, 2)], [('ok', ['Save'])] * 2)
 
 # what a program can do with one text is said when it is studied
 def said_(name, app='x'):

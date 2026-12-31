@@ -1256,6 +1256,15 @@ def saves_in(e, folder):  # does the window that this field for a name stands in
         while e and get(e, 'AXRole') not in ('AXWindow', 'AXSheet'): e = get(e, 'AXParent')
         return bool(e) and shows(e)
     except TimeoutError: return False
+def save_on(e):  # is the button switched on that return presses in the window in which this field for a name stands? None: there is no such button
+    try:
+        while e and get(e, 'AXRole') not in ('AXWindow', 'AXSheet'): e = get(e, 'AXParent')
+        left = [e] if e else []
+        for k in left:  # it grows while it is gone through
+            role, id_, on, kids = several(k, ('AXRole', 'AXIdentifier', 'AXEnabled', 'AXChildren')) or (None,) * 4
+            if id_ == 'OKButton': return on is True
+            if role not in ('AXOutline', 'AXTable', 'AXList', 'AXBrowser', 'AXPopUpButton') and len(left) < 400: left += kids or ()
+    except TimeoutError: pass
 def marked(e): v = get(e, 'AXSelectedTextRange'); return (v[0], v[0] + v[1]) if isinstance(v, tuple) and v[1] else None  # from where to where a text is marked
 def marks(e, a, z): t = get(e, 'AXValue'); return isinstance(t, str) and (put(e, 'AXFocused', True) or True) and put(e, 'AXSelectedTextRange', Span(u16(t, a), u16(t[a:], z - a)))
 def cell(e, where=None, down=0, right=0):  # (row, column) of a cell, or what another one of its table holds

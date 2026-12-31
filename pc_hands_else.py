@@ -370,6 +370,7 @@ def names_of(c): *m, last = c.lower().split('+') if not c.endswith('+') else [c.
 AWAY = {'cmd+q', 'cmd+tab', 'cmd+h', 'cmd+alt+escape', 'cmd+alt+h'} if MAC else {'alt+f4', 'alt+tab', 'alt+escape', 'ctrl+escape', 'ctrl+alt+delete', 'ctrl+alt+backspace', 'win+l', 'ctrl+alt+l'}  # they take the program away from the work, or close it
 NEVER = {'control+cmd+q', 'cmd+shift+q'} if MAC else {'win+l', 'ctrl+alt+l', 'ctrl+alt+delete', 'ctrl+alt+backspace'}  # they lock the computer or end everything, and only the person can open it again
 def among(c, those): c = same(c); return any(names_of(c) == names_of(x) for x in those)
+def leads_away(c): return among(c, AWAY) or among(c, NEVER)
 def to_desktop(c):  # a shortcut that the desktop keeps for itself: in Xfce ctrl+f12 leads to the twelfth workspace, and no window ever gets it
     if not hasattr(S, 'grabbed') or among(c, AWAY) or not re.search(r'\+|^f\d+$', c.lower()): return False
     q = combo(c); return bool(q) and S.grabbed(q[1], q[0])
@@ -473,6 +474,7 @@ def insert(h, text):  # straight into an ordinary text field: only Windows has s
         return True
     if not soon(lambda: not S.there(g[1]) and S.saves_in(e, folder), 4): raise Fail(f'it did not go to the folder {folder}: look where it stands', sent=True)
     if not S.act(e, 'set', name) or not soon(lambda: S.text(e) in (name, os.path.splitext(name)[0]), 1): raise Fail(f'it went to the folder {folder}, but did not take the name', sent=True)
+    if not soon(lambda: S.save_on(e) is not False, 2): raise Fail(f'{whole} stands there, but the button that saves stays switched off in that window, and return would do nothing. When nothing else is missing there, it has come up broken, and so will the next one: end the program' + (f' (click {s.app} "Quit {s.app}")' if (s := S.win(h)) else '') + ' and open the file once more', 'OFF', sent=True)  # Preview, about once in a hundred times when it has just been started: from its first moment on. Nothing in it helps, and no second window (none of 9 times). Started anew it was right each time (15 of 15)
     return True
 def mark(h): return None
 def unborn(h): return False

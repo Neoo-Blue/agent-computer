@@ -2050,7 +2050,7 @@ def quicker(w, name):  # there is a shortcut for what was just clicked: said onc
     try:
         app = key_of(w); q = clean(name); e = map_of(app).get('items', {}).get(q)
         k = e and e[3] or next((b for a, b in table(app) if clean(a) == q), ''); who = L.me().agent, app, q
-        if not k or who in TOLD_OF or not WIN and H.to_desktop(k) or not re.search(r'ctrl|cmd|alt\+|^f\d', k) or sum(x[:2] == who[:2] for x in TOLD_OF if len(x) > 2) > 40: return ''
+        if not k or who in TOLD_OF or H.leads_away(k) or not WIN and H.to_desktop(k) or not re.search(r'ctrl|cmd|alt\+|^f\d', k) or sum(x[:2] == who[:2] for x in TOLD_OF if len(x) > 2) > 40: return ''
         TOLD_OF.add(who); return f' (quicker the next time: key {k})'
     except (Fail, OSError, KeyError): return ''
 def say_keys(rows, most=40): [print(f'  {a}: {b}' + (f'   ({c})' if c else '')) for a, b, c, _ in rows[:most]]; len(rows) > most and print(f'  and {len(rows) - most} more: pc keys APP WORD')
@@ -3157,6 +3157,20 @@ def on_picture(n):  # where the picture of a file stands in its entry, counted f
     try: q = next(c['bounds'] for c in E.inside(n['ref_id'], most=12) if c['role'] == 'textfield' and c['cls'] in ('UIProperty', 'UISmartProperty') and c['bounds']['width'])
     except (Fail, StopIteration): return None
     x, y = q['x'] - b['x'], q['y'] - b['y']; return (b['width'] / 2, y / 2) if y > .4 * b['height'] else (x - min(x, b['height']) / 2, b['height'] / 2) if x > 8 else None  # above its name, or before it. A little box to tick may stand further to the left
+def lies(n):  # where a control is just now. None: nobody can tell, or it has been put anew
+    try: b = n.get('ref_id') and E.where(n['ref_id'])
+    except Fail: return None
+    return b if b and b.get('width') and b.get('height') else None
+def arrived(w, n, p, spot):  # the pointer goes to P in the control N, and that takes up to a tenth of a second. A window that still arranges itself has put something else there by then: the name of a file went into the field for tags below it. The place to press then. SPOT: where to press in such a box
+    for _ in range(4):
+        a = lies(n); H.go(w['hwnd'], *p); b = a and lies(n)
+        if not b or b['x'] <= p[0] < b['x'] + b['width'] and b['y'] <= p[1] < b['y'] + b['height'] or b == a and hits(w, n, p) is not False: break
+        end = time.time() + .8
+        while time.time() < end:  # until it stands still
+            a = b; nap(.04); b = lies(n) or a
+            if b == a: break
+        p = spot(b) or p
+    return p
 def own_press(verb, w, n, more):  # Windows
     NAT and not WIN and not MAC and past_no_dialog(w, n)
     E.PRESSED[:] = [clean(n.get('name')), str(n.get('aid') or '').lower()]
@@ -3225,7 +3239,7 @@ def own_press(verb, w, n, more):  # Windows
                 had = not WIN and verb == 'click' and n['role'] == 'menu' and getattr(H.S, 'kit', lambda h: '')(w['hwnd']) != 'GTK' and set(E.popups(w['pid']))  # an entry of an open menu that unfolds more. GTK 4 shows that in the same little window
                 menu_ = WIN and n['role'] == 'menuitem' and {'collapsed', 'haspopup'} <= set(n.get('states') or []) and set(E.popups(w['pid']))
                 stay = {'until': lambda: set(E.popups(w['pid'])) - had} if had and getattr(H.S, 'WAYLAND', False) else {}  # GNOME 46 refuses the further menu when the button is up again before the program has asked for it, and then all of them shut
-                try: H.click(w['hwnd'], *p, more.get('button', 'left'), more.get('count', 1), more.get('hold', ()), **stay)
+                try: H.click(w['hwnd'], *arrived(w, n, p, spot_), more.get('button', 'left'), more.get('count', 1), more.get('hold', ()), **stay)
                 except Fail as e:
                     if e.sent or e.code != 'COVERED' or verb != 'click' or not can: raise
                 else:
@@ -3279,6 +3293,7 @@ def by_notches(w, n, want):  # a slider that takes no number from outside: with 
 CONFIRMED = []  # the window in which a field has taken its text with return a moment ago: whoever presses return right after that means the same one
 def elsewhere(g, n):  # is the cursor in G, and that is not the field N?
     a, b = (g or {}).get('bounds') or {}, n.get('bounds') or {}; return bool(g and getattr(g.get('ref_id'), 'element', 0) != getattr(n.get('ref_id'), 'element', 1) and (g.get('role') in ('button', 'menuitem', 'link') or a.get('width') and b.get('width') and not (a['x'] >= b['x'] - 12 and a['y'] >= b['y'] - 12 and a['x'] + a['width'] <= b['x'] + b['width'] + 12 and a['y'] + a['height'] <= b['y'] + b['height'] + 12)))
+def strays(g, n): return bool(g) and elsewhere(g, {**n, 'bounds': lies(n) or n.get('bounds')})  # the same, by the place where that field is now: it may have grown when it took the cursor, or slid along, and then another one lies where it was
 def with_return(w, n):  # the size of the letters, the zoom, a path: a field in a bar with tools goes by what stands in it only after return. Whoever only hears "ok" goes on, and nothing has changed. What is to be said about it
     import pc_asks
     if WIN or a_dialog(w) or n['role'] not in ('textfield', 'combobox') or re.search(r'search|find|filter', clean(n.get('name'))) or a_terminal(w) or pc_asks.SHELL.search(n.get('name') or '') or not E.in_bar(n['ref_id']): return ''  # what a shell is given counts when the person has said yes to it, and that is asked with its return
@@ -3318,11 +3333,17 @@ def fill(w, n, text):  # a field, whatever its kind: at once if it takes that, e
         if e.sent and e.code == 'TIMEOUT': raise
     UNSET.add(kind_); len(UNSET) > 300 and UNSET.clear()
     if n['role'] == 'slider' and re.fullmatch(r'[-+]?\d+([.,]\d+)?', text): return by_notches(w, n, float(text.replace(',', '.')))
-    own_press('click', w, n, {}); H.settle(.03, .4); end = time.time() + .6
-    while ((g := E.focused()) is None or elsewhere(g, n)) and time.time() < end + 1.4 * (g is None and not WIN): time.sleep(.03)  # a program that is busy says nothing at all
-    if g is None: raise Fail(f'nothing was typed: it cannot be told whether the cursor is in the field "{n.get("name")}". Click it, then type without the name')
-    if elsewhere(g, n): raise Fail(f'nothing was typed: the field "{n.get("name")}" did not take the cursor, it is in {g["role"]} "{(g.get("name") or "")[:50]}"')  # selecting everything there would replace a whole document
-    H.press(w['hwnd'], 'ctrl+a'); return put_text(w, text, over=True)
+    who = lambda g: g and (g.get('role'), g.get('name'), g.get('bounds'))
+    for more in (3, 2, 1, 0):  # a window that still arranges itself puts another field under the pointer, or hands the cursor on a moment later: then once more
+        n = {**n, 'bounds': lies(n) or n.get('bounds')}; was = who(E.focused()); own_press('click', w, n, {}); H.settle(.03, .4); end = time.time() + .6
+        while ((g := E.focused()) is None or strays(g, n)) and time.time() < end + 1.4 * (g is None and not WIN): time.sleep(.03)  # a program that is busy says nothing at all
+        if g is None: raise Fail(f'nothing was typed: it cannot be told whether the cursor is in the field "{n.get("name")}". Click it, then type without the name')
+        if strays(g, n) and more > 1 and who(g) != was: continue  # the click has gone past it
+        if strays(g, n): raise Fail(f'nothing was typed: the field "{n.get("name")}" did not take the cursor, it is in {g["role"]} "{(g.get("name") or "")[:50]}"')  # selecting everything there would replace a whole document
+        H.press(w['hwnd'], 'ctrl+a')
+        try: return put_text(w, text, over=True, meant=n)
+        except Fail as e:
+            if e.code != 'ASTRAY' or not more: raise
 def same_words(t): return re.sub(r'[^\w]+', '', plain(t)).casefold()  # what is left when a program has set capitals, quotes and dashes its own way
 def plain(t): return re.sub(r'\s+', ' ', str(t or '').translate({0x201c: '"', 0x201d: '"', 0x2018: "'", 0x2019: "'", 0xa0: ' '})).strip()  # as it was typed, whatever the program made of the quotes
 def cursor(w, secs=2.5):  # where typed text would go: the control with the cursor, once the window is ready for it
@@ -3418,11 +3439,14 @@ def rows_in(t, text):  # how often these lines stand in T, one below the other a
 def only_typed(h, n, text):  # a table for sums goes on writing by itself, from the cells above: Eastwood stands there when East was typed, the end of it marked, and tab or return would take it. Delete takes away what nobody has typed. N: the cell that had the cursor before. In a list of files, where letters look for a name, it would delete one
     if re.match(r'[=+\-@\d]', text) or not (H.cls(H.focus().focus or h).lower().startswith('excel') or n.get('role') == 'cell' and re.fullmatch(r'"?[A-Z]{1,3}\d+"?', n.get('name') or '')): return
     H.press(h, 'delete')
-def put_text(w, text, again=False, over=False):  # Windows: puts text where the cursor is, by the surest way that this kind of field knows, and looks whether it arrived
+def in_field(g, n):  # the text is for the field N, when one was named, and the cursor is in G
+    if n and strays(g, n): raise Fail(f'nothing was typed: the field "{n.get("name")}" does not keep the cursor, it has gone to {g["role"]} "{(g.get("name") or "")[:50]}"', 'ASTRAY')
+def put_text(w, text, again=False, over=False, meant=None):  # Windows: puts text where the cursor is, by the surest way that this kind of field knows, and looks whether it arrived. MEANT: the field that was named for it
     g, n = cursor(w); end = time.time() + 1
     while MAC and (n and n['role'] not in FIELDS or not n and short(w) == 'finder') and time.time() < end and time.time() - LAST_KEY[0] < 1.5: nap(.03); g, n = cursor(w)  # the field that this key has called for, as for the name of a new folder, is still on its way
+    in_field(n, meant)
     c = H.cls(g).lower() if g else ''; n = n or {}; hides(n, text); had = str(n.get('value') or ''); can = 'SetValue' in (n.get('available_actions') or []) and 'readonly' not in (n.get('states') or [])
-    if n.get('role') in ('tab', 'tablist') and not again and (f := on_page(w, n, over)): own_press('click', w, f, {}); return put_text(w, text, True, over)
+    if n.get('role') in ('tab', 'tablist') and not again and (f := on_page(w, n, over)): own_press('click', w, f, {}); return put_text(w, text, True, over, meant)
     if g and H.insert(g, text): return 'ok'
     if not WIN and n.get('role') in ('button', 'menubutton', 'switch', None) and not again and not over and (f := sheet(w)): into(w, f); return put_text(w, text, True)  # left there by the step before: the document is what is meant
     if n.get('role') in ('button', 'checkbox', 'radiobutton', 'switch', 'menubutton', 'link', 'slider', 'menuitem') or n.get('role') == 'combobox' and not can: raise Fail(f'nothing was typed: the cursor is on the {n["role"]} "{(n.get("name") or "")[:50]}", where letters press things. Name the field: pc type APP TEXT FIELD')
@@ -3453,6 +3477,7 @@ def put_text(w, text, again=False, over=False):  # Windows: puts text where the 
     try: was_ = look(w) if old is None and len(same_words(text)) > 2 else None  # it tells nothing of its text: then what can be seen has to do
     except Fail: was_ = None
     dots = lambda: len(str(H.S.got(n['ref_id'].element, 'AXValue') or '')) if MAC and 'secure' in (n.get('states') or []) and hasattr(n.get('ref_id'), 'element') else 0; dots_ = dots()  # on a Mac a password tells how long it is
+    if meant: in_field(E.focused(), meant)  # what comes now goes where the cursor is
     word = c.startswith('_wwg'); many = '\n' in text.strip(); its_ = known(key_of(w)).get('types') if old is None and not word else None  # how a program that takes no signs wants its text
     if (many or len(text) > (50 if word else 300) or getattr(H, 'corrects', bool)()) and H.paste(w['hwnd'], text, there if old is not None else None, same=lambda: len(old) < 199000 and E.text_of(n['ref_id']) == old, refused=lambda had={v['id'] for v in windows()}: sorry(w, had)): how = 'ok (pasted; the clipboard is as it was)'  # Word takes a sign in 5 thousandths of a second, and any text at once. And a line break typed into a message would send it
     elif many and not word: raise Fail('the clipboard cannot be used right now, so nothing was typed: a line break typed here could send the text line by line. Try again, or type the lines one by one')
@@ -3481,7 +3506,7 @@ def put_text(w, text, again=False, over=False):  # Windows: puts text where the 
                     if moved and written_new(was_, im, text, None, w): break
                 if moved: k_ = key_of(w); q_ = known(k_); q_['types'] = way; store(KNOW / f'{k_}.json', q_); TOOK.add(w['id']); return ('ok (as keys)' if way == 'keys' else 'ok (pasted; the clipboard is as it was)') + ', the only way this program takes text'
         lost = moved and asked and nothing_in(look(w), box)  # the prompt has gone, the place is open, and there is nothing in it: the first letters came while it was still opening
-        if lost and not again: return put_text(w, text, True, over)
+        if lost and not again: return put_text(w, text, True, over, meant)
         if not moved or lost or asked and any(same_words(name) in same_words(x['name']) for x in reads(w, name)): raise Fail('nothing arrived: ' + (f'the place of "{name}" is still empty' if lost else f'"{name}" still stands there' if moved else 'nothing has changed in the window') + '. Click the place to write in first', 'NO_EFFECT')
         return how + ', but the text cannot be read in the window: look whether it arrived'
     if old is None or not plain(text): return how
@@ -3497,7 +3522,7 @@ def put_text(w, text, again=False, over=False):  # Windows: puts text where the 
     if not again and now != plain(old):  # it went in wrong, because the program was still busy: taken back, and done once more
         for i in range(1, 5):
             H.press(H.front(w['hwnd']), 'ctrl+z'); H.settle(.05, .5)
-            if plain(E.text_of(n['ref_id'])) == plain(old): time.sleep(.15); H.press(w['hwnd'], 'ctrl+end') if plain(old) and at_end else H.press(w['hwnd'], 'ctrl+a') if over else None; return put_text(w, text, True, over)
+            if plain(E.text_of(n['ref_id'])) == plain(old): time.sleep(.15); H.press(w['hwnd'], 'ctrl+end') if plain(old) and at_end else H.press(w['hwnd'], 'ctrl+a') if over else None; return put_text(w, text, True, over, meant)
         for _ in range(i): H.press(w['hwnd'], 'ctrl+y')
     if now == plain(old) and len(same_words(text)) > 2:
         try: at_ = pick_word(reads(w, text), text) or NAT and pick_word(again_read(w, text), text)
@@ -4796,12 +4821,14 @@ def loudness(a):  # volume [0-100 | mute | unmute]
     x = a[0].lower() if a else ''; n = re.sub(r'%$', '', x)
     if x and not n.isdigit() and x not in ('mute', 'unmute', 'on', 'off'): raise Fail('pc volume [0-100|mute|unmute]')
     v, m = H.shell(H.volume)(int(n) if n.isdigit() else None, {'mute': True, 'off': True, 'unmute': False, 'on': False}.get(x)); return f'volume {v}' + (', muted' if m else '')
-def ready_for(w):  # a window for saving looks first whether there is such a folder as was just typed. Until then its button is off, and return does nothing
-    end = time.time() + .8
-    while time.time() < end:
+def ready_for(w):  # a window for saving looks first whether there is such a folder as was just typed. Until then its button is off, and return does nothing. With the cursor in the field for the name return has no other use: when that button stays off nothing is pressed, and nobody hears "ok"
+    named = getattr(getattr(H, 'S', None), 'for_name', None); named = named and named(); end = time.time() + (3 if named else .8)
+    while True:
         b = [c for c in tree(w) if c['role'] == 'button' and clean(c.get('name')) in ANSWERS - NOT - {'close'} and c['bounds']['width']]  # the one in the title bar is always on
         if not b or any('disabled' not in c['states'] for c in b): return
+        if time.time() > end: break
         nap(.03)
+    if named: raise Fail(f'nothing was pressed: "{b[0]["name"]}" is switched off in "{w["title"][:60]}", and that is what return presses there. Look at what it still wants. When nothing is missing it has come up broken, and so will the next one: end the program' + (f' (click {short(w)} "Quit {w["app_name"]}")' if MAC else '') + ' and open the file once more', 'OFF')
 WRITTEN = TMP / 'written.json'  # the files that pc save has written, and when: over these it may write again
 def saved(app, path, over=''):  # the document goes into this file: the command for it, the entry in the list of kinds, the name, and what is asked after that. pc_save.py knows what each window wants
     import pc_save as V
@@ -4873,7 +4900,7 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
                 raise Fail(f'{app} asks: {q[1][:500] if q[0] == "says" else v["title"]}. Its buttons: ' + ' | '.join(str(c['name']) for c in cs if c['role'] == 'button' and c.get('name'))[:200] + f'. Answer it, then pc wait file "{f}"', sent=True)
             if q[0] == 'name':
                 try: why = named(v, cs, q[1])
-                except Fail as x: why = str(x)
+                except Fail as x: why = str(x); broken[:] = [why] * (x.code == 'OFF' and x.sent)
                 if why:  # the window goes again, also one that was open before: it would lie in the way of the next command. The first escape may only fold up its list
                     for _ in range(3):
                         if WIN and v['id'] in had or not any(u['id'] == v['id'] for u in windows()): break
@@ -4906,7 +4933,7 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
         if WIN or as_: out = [x for x in out if not re.fullmatch(V.SAVES + '|save (project|document|file|image|picture)', V.bare(x[1].split(' > ')[-1]))]  # what has a name already is written over by the plain Save, without a question
         if not as_: out.insert(sum(V.fits(x.split(' > ')[-1], e) > 0 for _, x in out), ('key', ('cmd+s' if MAC else 'ctrl+s') if short(v) in BROWSERS else 'cmd+shift+s' if MAC else 'f12' if short(v) in ('winword', 'excel', 'powerpnt', 'mspaint') else 'ctrl+shift+s'))  # it tells of no such command: then the usual keys. A browser always asks for a name
         return out
-    todo = [None]; no = {}; tries = 1; last = False
+    todo = [None]; no = {}; tries = 1; last = False; broken = []
     for i, way in enumerate(todo):  # first of all: is its window open already? At the end once more where the list did not name this kind
         had = {v['id'] for v in windows()}; last = i >= tries; why = ''; still = 0
         if way:
@@ -4917,6 +4944,7 @@ def saved(app, path, over=''):  # the document goes into this file: the command 
             H.settle(.05, .8)
         elif not a_dialog(top()) and not (still := int(lies_open())): todo += ways(); tries = len(todo); continue
         why = through(had, way, still)
+        if broken: raise Fail(f'{app} was not brought to write "{f.name}". {why}', 'OFF', sent=True)  # no other command helps: all of them bring up the same window
         if not why:
             size = -1; end = time.time() + 60
             while (x := f.stat()).st_size != size and time.time() < end: size = x.st_size; nap(.12, True)

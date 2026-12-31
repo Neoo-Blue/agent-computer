@@ -95,4 +95,23 @@ check('a window that does not take what stands in the field for the name has its
 rows = [(x.split(' > ')[-1], x.split(' > ')[:-1]) for x in 'File > Save Project > Save Project|File > Save Project > Save Project As...|File > Save Project > Backup Project...|File > Export Audio...|File > Export Other > Export Labels...|File > Export Other > Export MIDI...'.split('|')]
 check('a sound is not saved as a project', [V.ways(rows, e)[0][-1] for e in ('wav', 'mp3', 'ogg')] == ['Export Audio...'] * 3 and not any('Project' in w[-1] for e in ('wav', 'mp3') for w in V.ways(rows, e)), str([V.ways(rows, e) for e in ('wav', 'mp3')]))
 
+# ---- the whole way through that window, on a Mac made up here: about once in a hundred times Preview comes up broken, and then the button in it is switched off for good, in every window
+import atexit, importlib.util, os, shutil, types; home = tempfile.mkdtemp(); atexit.register(shutil.rmtree, home, True); os.environ['PC_HOME'] = home; os.environ['PC_NATIVE'] = 'off'
+s_ = importlib.util.spec_from_file_location('pc', str(pathlib.Path(V.__file__).with_name('pc.py'))); m = importlib.util.module_from_spec(s_); s_.loader.exec_module(m); m.SHARE.write_text('off'); m.WIN, m.MAC = False, True
+def saving(broken):  # -> what was done, and what is said in the end
+    did, over, shows, n = [], [], ['photo'], [0]; f = pathlib.Path(home) / f'new{broken}.png'; main = dict(id='w-1', title='photo.png', pid=7, hwnd=1, app_name='Preview', is_focused=True)
+    def press(verb, app, what, *a): n[0] += 1; did.append(what); shows[0] = 'photo'; over[:] = [dict(main, id=f'w-{n[0] + 1}', hwnd=n[0] + 1, title='Export')]; return 'ok'
+    def typing(i, text, name=None, *a):
+        if broken: raise m.Fail('the button that saves stays switched off', 'OFF', sent=True)
+        did.append('named'); shows[0] = pathlib.Path(text).name
+    def one_key(w, k): did.append(k); raise m.Fail('nothing came of it', 'NO_EFFECT')
+    def take(c, a, secs): did.append(a[1]); f.write_bytes(b'\x89PNG and the picture'); over.clear()
+    m.H = types.SimpleNamespace(S=types.SimpleNamespace(), settle=lambda *a: None, press=lambda h, k: (did.append(k), over.clear()), nap=m.time.sleep, U=types.SimpleNamespace(IsWindowEnabled=lambda h: True)); m.press, m.typing, m.one_key, m.take = press, typing, one_key, take
+    m.windows = lambda: [*over, main]; m.window = lambda app: m.windows()[0]; m.matching = lambda app, ws: ws; m.a_dialog = lambda v: v['id'] != 'w-1'; m.there_are = lambda had: {v['id'] for v in m.windows()}; m.late = lambda app: False; m.wanted = lambda *a: None; m.all_shut = lambda v: None; m.key_of = lambda v: 'preview'; m.map_of = lambda k: {}; m.commands_of = lambda k: [('Export as PNG...', ['File']), ('Save As...', ['File'])]
+    m.controls = lambda v, *a: [dict(c, bounds={}) for c in ([f_('button', 'Save'), f_('button', 'Cancel'), f_('textfield', 'Export As', shows[0], 'focused')] if v['id'] != 'w-1' else [])]
+    try: return did, m.saved('preview', str(f)).split(' (')[0].replace(str(f), 'the file')
+    except m.Fail as e: return did, str(e)
+got = saving(False); check('a picture is exported: the command, the name, return', got == (['File > Export as PNG...', 'named', 'return'], 'ok, written: the file'), str(got))
+got = saving(True); check('.. where the button stays off that window is shut and it is told, and nothing else is tried: all of them bring up the same one', got == (['File > Export as PNG...', 'escape'], 'preview was not brought to write "newTrue.png". the button that saves stays switched off'), str(got))
+
 print('all right' if not bad else f'{len(bad)} wrong: {bad}'); sys.exit(bool(bad))

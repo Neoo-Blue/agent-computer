@@ -487,6 +487,7 @@ def chord(c):  # keys for Windows itself, whichever window is in front: win+e, w
     if 18 in m and v == 115: raise Fail('alt+f4 needs a window: pc close APP', 'POLICY_DENIED')
     through(); polite(); send(*loose(), *[key(x, 0, None) for x in m], key(v, 0, None)); time.sleep(.03); send(key(v, 1, None)); time.sleep(.02); send(*[key(x, 1, None) for x in reversed(m)])
 AWAY = (({18}, 115), ({18}, 9), ({18}, 27), ({17}, 27), ({17, 16}, 27))  # alt+f4, alt+tab, alt+escape, ctrl+escape, ctrl+shift+escape: they take the program away from the work, or close it
+def leads_away(c): q = combo(c, tongue()); return bool(q) and any(a <= set(q[0]) and q[1] == b for a, b in AWAY)
 def loose(): return [key(v, 1, None) for v in (16, 17, 18, 91, 92) if U.GetAsyncKeyState(v) & 0x8000]  # what somebody happens to hold down
 def taken(h, most=.3):  # has the window dealt with the last key? Between two answers it takes one message out of its queue: ctrl down, the letter down, the letter up
     end = time.monotonic() + most; n = 0
@@ -497,7 +498,7 @@ def press(h, c, mine=False):  # mine: a window that came up during the work, so 
     not_theirs(c); h = front(h); l = tongue(); q = combo(c, l)
     if q is None: return False
     m, v = q
-    if not mine and any(a <= set(m) and v == b for a, b in AWAY): raise Fail(f'{c} is not pressed: it would close this window or leave it' + (', and it was open before the work began' if v == 115 else ''), 'POLICY_DENIED')
+    if not mine and leads_away(c): raise Fail(f'{c} is not pressed: it would close this window or leave it' + (', and it was open before the work began' if v == 115 else ''), 'POLICY_DENIED')
     if m in ([17], [17, 16]) and v in (67, 88, 45) or m == [91, 16] and v == 83: COPIED[:] = U.GetClipboardSequenceNumber(), time.monotonic()
     if not m and paints(focus().focus or h): shut(h); send(*loose(), key(v, 0, l)); time.sleep(.035); send(key(v, 1, l)); return True
     send(*loose(), *[key(x, 0, l) for x in m], key(v, 0, l), key(v, 1, l))
