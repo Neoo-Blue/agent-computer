@@ -427,15 +427,16 @@ So the goal, a program mastered within 30 to 60 seconds, is met by the tool. A w
 
 ## On GitHub, with every change
 
-[windows.yml](../.github/workflows/windows.yml) has twelve jobs, ten on Windows Server 2025 and two on Windows Server 2022. They run for every pull request and for every change that reaches `main`. Each installs `pc` first, from the copy that is tested.
+[windows.yml](../.github/workflows/windows.yml) has thirteen jobs: ten on Windows Server 2025, two on Windows Server 2022, and one on Windows 11 with an ARM processor. They run for every pull request and for every change that reaches `main`. Each installs `pc` first, from the copy that is tested.
 
-| Job | What it does | Windows Server |
+| Job | What it does | Windows |
 |---|---|---|
-| real-desktop, seven times | Notepad; a program that draws its own buttons; web pages; a website that is learned; popups; the library, on a shelf of its own for tests | 2025, Notepad also on 2022 |
-| basics | the 68 checks of the basic skills | 2025 and 2022 |
-| skills | the made-up computer and the other tests that open no visible window; single skills in real programs; Character Map learned and used with a stopwatch | 2025 |
-| admin | programs that run as administrator | 2025 |
-| over-an-old-one | the installer over the first version, while its files are in use | 2025 |
+| real-desktop, seven times | Notepad; a program that draws its own buttons; web pages; a website that is learned; popups; the library, on a shelf of its own for tests | Server 2025, Notepad also on Server 2022 |
+| basics | the exam of basic skills without Word: 93 checks, on the older one 86 | Server 2025 and 2022 |
+| windows-11 | the same 93 checks; documents in tabs, and kinds of files without a program; 17 single skills in the programs that come with it | 11, on ARM |
+| skills | the made-up computer and the other tests that open no visible window; single skills in real programs; Character Map learned and used with a stopwatch | Server 2025 |
+| admin | programs that run as administrator | Server 2025 |
+| over-an-old-one | the installer over the first version, while its files are in use | Server 2025 |
 
 Before a new version goes out, [release.yml](../.github/workflows/release.yml) installs it on a clean Windows with the line from the front page, and uses Notepad with it, from Git Bash and from PowerShell. It also installs it on Ubuntu 24.04 (Intel/AMD and ARM) and on macOS 15 (Apple chip and Intel), and writes a text there. Only then does it become the newest one. After that it checks that a copy which calls itself 0.0.1 updates itself.
 
@@ -511,6 +512,7 @@ $py = "$HOME\.pc\py\Scripts\python.exe"
 | [test_real.py](../test/test_real.py) | what GitHub runs in real programs: `notepad`, `blind`, `web`, `website`, `popup`, `shelf` | Chrome or Edge. It sets `pc library` to `read`. `shelf` shares steps for Notepad on a shelf for tests, and forgets the address of a library of your own |
 | [test_form.py](../test/test_form.py) | a web form with every kind of field, twice | the browser that is named after it, `chrome` if none is |
 | [test_steps.py](../test/test_steps.py), [test_rules.py](../test/test_rules.py) and the other `test_*.py` | the parts on their own: what is really pressed, what asks you, what is shared, the web helpers, the players in made-up worlds | nothing, but Chrome or Edge for `test_web.py`. They open no window that you see |
+| [test_tabs.py](../test/test_tabs.py) | documents in tabs of the new Notepad, and kinds of files without a program | GitHub. On any other computer it runs only with `--here`: it opens and closes documents in Notepad, where yours may lie |
 | [test_admin.py](../test/test_admin.py) | programs that run as administrator | GitHub. On any other computer it stops by itself |
 
 `bench.py`, `everyday.py`, `parts.py`, `together.py` and `new.py` take `--dev` to try the code of this folder without installing it.
