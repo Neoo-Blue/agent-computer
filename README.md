@@ -245,7 +245,7 @@ An agent that gives every step itself presses a button at once when it calls it 
 | **Windows 11** | Works. Measured here, on a laptop and on a desktop computer, both with English Windows. Other languages have not been tried |
 | **Windows Server 2025, 2022** | Tested by GitHub, the older one with fewer tests |
 | **Windows 10** | Not tried yet. It uses the same parts, so please report what fails |
-| **Windows on ARM** | Not tried yet. The installer fetches the right tools for it |
+| **Windows on ARM** | Tested by GitHub with Windows 11 (25H2): the exam of basic skills, and single skills in the programs that come with it. Nobody has tried it yet on a computer that is used every day |
 | **Mac** | New. GitHub installed it on macOS 15 and 26 with an Apple chip, and on macOS 15 with Intel. Nine jobs in programs of macOS were done there twice on each Mac, 53 of 54 right. Nobody has tried it yet on a Mac that is used every day. macOS wants two permissions from you: [Install](#install) |
 | **Linux** | New: desktops on **X11**, **GNOME on Wayland**, tried with GNOME 42, 46 and 50, and **KDE Plasma 6 on Wayland**, tried with Plasma 6.6. Other desktops on Wayland do not work yet. GitHub installed it on Ubuntu 22.04, 24.04 and 26.04, Debian 13, Fedora, Arch and openSUSE, with a small X11 desktop, and wrote and saved a text there. Programs learned, whole jobs, and 52 files saved in 20 programs: all that was tried on test machines only ([numbers](docs/measured.md#linux-and-mac)), not yet on a computer that is used every day |
 

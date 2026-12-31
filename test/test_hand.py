@@ -137,4 +137,6 @@ if WIN:  # what is told when something lies over a window, or stays in front of 
         except G.Fail as e: return str(e)
     r = said(G.here, 1, 5, 5), said(G.front, 1, -1); check('a window without a title is called like its program', '"OpenWith.exe" lies over "Letter - Word"' in r[0] and '"OpenWith.exe" stays there' in r[1] and 'asks the person' not in r[0] + r[1], r)
     signs[0] = 7; r = said(G.here, 1, 5, 5), said(G.front, 1, -1); check('the pages of the first sign-in are for the person: that is said, and not tried again and again', all('Windows itself asks the person something there' in x for x in r), r)
+    pressed = []; G.U.AttachThreadInput = G.U.BringWindowToTop = G.U.SetForegroundWindow = lambda *a: 0; G.send = lambda *e: pressed.append([(x.u.k.vk, x.u.k.flags & 2) for x in e if x.type == 1]); signs[0] = 0; said(G.front, 1, .3); taps = [q for q in pressed if (0x12, 0) in q]
+    check('Alt is never tapped alone, it would open the menu of a window that has come to the front meanwhile, and the next shortcut would end in there', taps and all(q.index((0x12, 2)) > q.index((0x12, 0)) + 1 for q in taps), pressed)
 print(f'{len(bad)} wrong' if bad else 'all right'); sys.exit(1 if bad else 0)
