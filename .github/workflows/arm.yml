@@ -1,0 +1,43 @@
+name: arm
+on: { push: { branches: ["win-arm-try**"] } }
+permissions: { contents: read }
+jobs:
+  menus:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-2025], seed: [1, 2, 3] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: traces
+        shell: bash
+        run: python test/t46.py trace
+      - name: install from this copy
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1; Stop-Process -Name WWAHost -Force -ErrorAction SilentlyContinue
+      - name: menus again and again
+        if: always()
+        timeout-minutes: 11
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe -X utf8 test/t46.py menus 500 ${{ matrix.seed }}
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: "menus-${{ matrix.os }}-${{ matrix.seed }}", path: pics, if-no-files-found: ignore }
+  exam:
+    strategy: { fail-fast: false, matrix: { os: [windows-11-arm, windows-2025], part: [1, 2, 3, 4] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: install from this copy
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File install.ps1; Stop-Process -Name WWAHost -Force -ErrorAction SilentlyContinue
+      - name: another window comes up again and again
+        if: always()
+        timeout-minutes: 9
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe -X utf8 test/t38.py exam 1${{ matrix.part }} controls mouse keys drops files crowd errand windows starts lists reading system
+      - name: once more
+        if: always()
+        timeout-minutes: 9
+        shell: bash
+        run: ~/.pc/py/Scripts/python.exe -X utf8 test/t38.py exam 2${{ matrix.part }} controls mouse keys drops files crowd errand windows starts lists reading system
